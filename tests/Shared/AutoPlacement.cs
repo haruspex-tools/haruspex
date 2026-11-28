@@ -14,6 +14,33 @@ internal static class AutoPlacement
         "id int NOT NULL, t_id int NULL, k int NOT NULL, n int NULL, nn int NOT NULL, s nvarchar(20) NULL, sn nvarchar(20) NOT NULL, de decimal(9,2) NULL, "
         + "f float NULL, d2 datetime2(3) NULL, dto datetimeoffset(3) NULL, mx nvarchar(max) NULL, vb varbinary(10) NULL, bg bigint NULL, x xml NULL";
 
+    /// <summary>A NULL literal for each column the forms read.</summary>
+    private const string Nulls = "NULL AS n, NULL AS nn, NULL AS s, NULL AS sn, NULL AS de, NULL AS f, NULL AS d2, NULL AS bg, NULL AS dto, NULL AS mx, NULL AS vb, NULL AS x";
+
+    /// <summary>A literal of each of the same columns' types.</summary>
+    private const string Values = "4 AS n, 4 AS nn, N'b' AS s, N'b' AS sn, 2.00 AS de, 2e0 AS f, CAST('2026-01-02' AS datetime2(3)) AS d2, "
+        + "CAST(2 AS bigint) AS bg, CAST('2026-01-02' AS datetimeoffset(3)) AS dto, N'[2]' AS mx, 0x02 AS vb, CAST(N'<a>2</a>' AS xml) AS x";
+
+    /// <summary>
+    /// The FROM clauses each form is observed over, with <c>t</c> and <c>u</c> the two tables, and an option after the query. In
+    /// those marked constant, <c>t</c>'s columns are literals, which the server may fold through: a NULL literal and a value, in
+    /// a derived table, a CTE (whose query's select list replaces <c>SELECT t.id</c>), an <c>APPLY</c> and <c>VALUES</c>.
+    /// </summary>
+    public static readonly (string Name, string From, string Option, bool Constant)[] Shapes =
+    [
+        ("join", "FROM dbo.t AS t JOIN dbo.u AS u ON u.t_id = t.id", "", false),
+        ("left join", "FROM dbo.t AS t LEFT JOIN dbo.u AS u ON u.t_id = t.id", "", false),
+        ("derived", "FROM (SELECT * FROM dbo.t) AS t JOIN (SELECT * FROM dbo.u) AS u ON u.t_id = t.id", "", false),
+        ("apply", "FROM dbo.t AS t CROSS APPLY (SELECT TOP (5) * FROM dbo.u AS x WHERE x.t_id = t.id) AS u", "", false),
+        ("recompile", "FROM dbo.t AS t JOIN dbo.u AS u ON u.t_id = t.id", " OPTION (RECOMPILE)", false),
+        ("where", "FROM dbo.t AS t JOIN dbo.u AS u ON u.t_id = t.id WHERE u.n = 4 AND t.n IS NOT NULL AND t.n = 3 AND u.n IS NOT NULL", "", false),
+        ("derived nulls", $"FROM (SELECT id, t_id, k, {Nulls} FROM dbo.t) AS t JOIN dbo.u AS u ON u.t_id = t.id", "", true),
+        ("derived values", $"FROM (SELECT id, t_id, k, {Values} FROM dbo.t) AS t JOIN dbo.u AS u ON u.t_id = t.id", "", true),
+        ("apply nulls", $"FROM dbo.t AS t0 CROSS APPLY (SELECT t0.id, t0.t_id, t0.k, {Nulls}) AS t JOIN dbo.u AS u ON u.t_id = t.id", "", true),
+        ("values nulls", "FROM (VALUES (1, 1, 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)) AS t (id, t_id, k, n, nn, s, sn, de, f, d2, bg, dto, mx, vb, x) JOIN dbo.u AS u ON u.t_id = t.id", "", true),
+        ("cte nulls", $"WITH c AS (SELECT id, t_id, k, {Nulls} FROM dbo.t) SELECT t.id FROM c AS t JOIN dbo.u AS u ON u.t_id = t.id", "", true),
+    ];
+
     /// <summary>The parameters the expressions read.</summary>
     public const string Parameters = "DECLARE @p int = 1, @ps nvarchar(20) = N'a';";
 

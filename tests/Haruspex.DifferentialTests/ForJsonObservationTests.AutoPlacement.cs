@@ -17,39 +17,16 @@ public partial class ForJsonObservationTests
 
         """;
 
-    public static TheoryData<string, string> TwoTableQueries => new()
-    {
-        { "FROM #t AS t JOIN #u AS u ON u.t_id = t.id", "" },
-        { "FROM #t AS t LEFT JOIN #u AS u ON u.t_id = t.id", "" },
-        { "FROM (SELECT * FROM #t) AS t JOIN (SELECT * FROM #u) AS u ON u.t_id = t.id", "" },
-        { "FROM #t AS t CROSS APPLY (SELECT TOP (5) * FROM #u AS x WHERE x.t_id = t.id) AS u", "" },
-        { "FROM #t AS t JOIN #u AS u ON u.t_id = t.id", " OPTION (RECOMPILE)" },
-        { "FROM #t AS t JOIN #u AS u ON u.t_id = t.id WHERE u.n = 4 AND t.n IS NOT NULL AND t.n = 3 AND u.n IS NOT NULL", "" },
-    };
+    public static TheoryData<string, string> TwoTableQueries => [.. AutoPlacement.Shapes.Where(q => !q.Constant).Select(q => (Temporary(q.From), q.Option))];
 
-    /// <summary>
-    /// One table's columns as constants, which the server may fold through: a NULL literal and a value, in a derived table, an
-    /// <c>APPLY</c> and <c>VALUES</c>. The other table's are stored, and each expression is written both ways round.
-    /// </summary>
-    public static TheoryData<string> ConstantQueries => [.. NullQueries, $"FROM {Constant(Values)} AS t JOIN #u AS u ON u.t_id = t.id"];
+    /// <summary>The shapes in which one table's columns are constants (<see cref="AutoPlacement.Shapes"/>).</summary>
+    public static TheoryData<string> ConstantQueries => [.. AutoPlacement.Shapes.Where(q => q.Constant).Select(q => Temporary(q.From))];
 
     /// <summary>The same, with NULL literals only.</summary>
-    public static TheoryData<string> NullQueries =>
-    [
-        $"FROM {Constant(Nulls)} AS t JOIN #u AS u ON u.t_id = t.id",
-        $"FROM #t AS t0 CROSS APPLY (SELECT t0.id, t0.t_id, t0.k, {Nulls}) AS t JOIN #u AS u ON u.t_id = t.id",
-        $"FROM (VALUES (1, 1, 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)) AS t (id, t_id, k, n, nn, s, sn, de, f, d2, bg, dto, mx, vb, x) JOIN #u AS u ON u.t_id = t.id",
-        $"WITH c AS (SELECT id, t_id, k, {Nulls} FROM #t) SELECT t.id FROM c AS t JOIN #u AS u ON u.t_id = t.id",
-    ];
+    public static TheoryData<string> NullQueries => [.. AutoPlacement.Shapes.Where(q => q.Constant && q.Name.Contains("null", StringComparison.Ordinal)).Select(q => Temporary(q.From))];
 
-    /// <summary>A NULL literal for each column the forms read.</summary>
-    private const string Nulls = "NULL AS n, NULL AS nn, NULL AS s, NULL AS sn, NULL AS de, NULL AS f, NULL AS d2, NULL AS bg, NULL AS dto, NULL AS mx, NULL AS vb, NULL AS x";
-
-    /// <summary>A literal of each of the same columns' types.</summary>
-    private const string Values = "4 AS n, 4 AS nn, N'b' AS s, N'b' AS sn, 2.00 AS de, 2e0 AS f, CAST('2026-01-02' AS datetime2(3)) AS d2, "
-        + "CAST(2 AS bigint) AS bg, CAST('2026-01-02' AS datetimeoffset(3)) AS dto, N'[2]' AS mx, 0x02 AS vb, CAST(N'<a>2</a>' AS xml) AS x";
-
-    private static string Constant(string columns) => $"(SELECT id, t_id, k, {columns} FROM #t)";
+    /// <summary>A shape over the tables here, which are temporary.</summary>
+    private static string Temporary(string from) => from.Replace("dbo.t", "#t", StringComparison.Ordinal).Replace("dbo.u", "#u", StringComparison.Ordinal);
 
     private const string Grouped = "FROM #t AS t LEFT JOIN #u AS u ON u.t_id = t.id GROUP BY t.id, u.k, t.n, u.n, t.s, u.s";
 

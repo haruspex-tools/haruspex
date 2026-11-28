@@ -55,6 +55,42 @@ public partial class ForJsonAutoTests
     [MemberData(nameof(Flat))]
     public void An_expression_of_a_kept_form_is_a_column_of_no_table(string expression) => AssertFlat(expression, TwoTables);
 
+    [Fact]
+    public void Every_kept_form_is_a_column_of_no_table_over_every_shape_observed()
+    {
+        // The shapes the observations run each kept form over, by name, so that none is dropped without a red test.
+        Assert.Equal(
+            ["join", "left join", "derived", "apply", "recompile", "where", "derived nulls", "derived values", "apply nulls", "values nulls", "cte nulls"],
+            AutoPlacement.Shapes.Select(q => q.Name));
+
+        // Over a column that may be a NULL literal, COALESCE with it first is not kept (the test above).
+        var problems = new List<string>();
+        foreach (var (name, from, option, constant) in AutoPlacement.Shapes)
+        {
+            foreach (var expression in AutoPlacement.Flat.Where(e => !constant || !Regex.IsMatch(e, @"^COALESCE\([(+]*A\.")))
+            {
+                foreach (var z in BothWays(expression))
+                {
+                    foreach (var (select, keys) in new[] { ("t.id", "id,z"), ("t.id, u.k", "id,u:k,z") })
+                    {
+                        var query = from.StartsWith("WITH", StringComparison.Ordinal)
+                            ? from.Replace("SELECT t.id FROM", $"SELECT {select}, {z} AS z FROM", StringComparison.Ordinal)
+                            : $"SELECT {select}, {z} AS z {from}";
+                        var doc = Over($"{query} FOR JSON AUTO{option};");
+                        if (Results(doc)[0].Type is not IrUnknownType && Keys(doc) != keys)
+                            problems.Add($"{name}: {z}: {Keys(doc)}");
+                        // A derived table's or an APPLY's column is no stored table's, so COALESCE with one first is unknown there too,
+                        // which claims less than the server does.
+                        if (Results(doc)[0].Type is IrUnknownType && !constant && !(name is "derived" or "apply" && Regex.IsMatch(expression, @"^COALESCE\([(+]*[AB]\.")))
+                            problems.Add($"{name}: {z}: unknown");
+                    }
+                }
+            }
+        }
+
+        Assert.Empty(problems);
+    }
+
     [Theory]
     [MemberData(nameof(FlatGrouped))]
     public void An_aggregate_is_a_column_of_no_table(string expression) => AssertFlat(expression, Grouped);
