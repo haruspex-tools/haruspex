@@ -138,7 +138,7 @@ public partial class FunctionTests
         Assert.Equal("numeric(38,0) session-state", Typed(doc, "b"));
         Assert.Equal("numeric(38,0)", Typed(doc, "c"));
         Assert.Contains("insert", Assert.Single(Field(doc, "a").NullableBecause).Detail, StringComparison.Ordinal);
-        Assert.Equal(IrDocument.CurrentVersion, doc.Version);
+        Assert.Equal(IrDocument.SessionStateVersion, doc.Version);
     }
 
     [Fact]

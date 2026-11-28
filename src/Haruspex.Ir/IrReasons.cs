@@ -61,6 +61,7 @@ public static class IrReasons
         IrNullRule.NotInBoth => "only one of the two databases returns it",
         IrNullRule.XmlValue => "XML's value(), or an OPENXML column, is null where its path finds no node, or the XML is null",
         IrNullRule.SessionState => "it reads the session's state, which holds no value in some states",
+        IrNullRule.ComputedAgain => "the server may compute it again after a filter tested it",
         _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, null),
     };
 

@@ -1045,8 +1045,10 @@ characters the code page has depends on the database's collation. It is a string
   over a subquery NULL half the time). That is the rule `read-twice`, at the argument, in place of the argument's own
   reasons: an argument found NULL is passed over, so only its second read can make the COALESCE NULL. No seed reaches it
   (another statement must change the rows between the two reads), so the differential coverage does not ask to see it, as for
-  the overflows. An aggregate is computed once for its group and is safe to read twice (the same test). A `NULL` literal adds
-  nothing but its place.
+  the overflows. An aggregate is computed once for its group and is safe to read twice (the same test). An argument that reads
+  a column the server may compute again is read twice the same way, and is `computed-again`, naming the call ("CLR functions"
+  below). Both are what `Typer.EvaluationsOf` says, the one rule for what may differ when an expression is evaluated again. A `NULL`
+  literal adds nothing but its place.
 - **`ISNULL(a, b)`** is `a`'s type (`b`'s when `a` is the `NULL` literal), to which `b` is converted, a longer string cut short
   (`Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short`). It reads `a` once: never null when `a` is
   never null (then it is `a`, with its facets), or when `b` is never null and converts to `a`'s type without overflow
@@ -1472,7 +1474,8 @@ compared by reference, since one table read twice is two sources.
 
 - **A column fact** (`Facts.Proved`): the column is non-null whenever its source's row is there. It removes `nullable-column`, or
   every reason of a CTE's, derived table's or temporary table's column (whatever made it nullable inside, the filter
-  proves it is not), but not `unmatched-row`.
+  proves it is not), but not `unmatched-row`. A column the server may compute again after the filter keeps every reason, and
+  gains `computed-again` (`Typer.Proved`, "CLR functions" below); its row fact still holds.
 - **A row fact** (`Facts.Matched`): the source's row is there, not null-extended by an outer join. A null-extended row has every
   column NULL, so a filter that proves any of the source's columns non-null removes it; the source's columns lose
   `unmatched-row` and keep `nullable-column` (`A_where_condition_on_the_optional_side_of_an_outer_join_drops_the_rows_that_did_not_match`).
@@ -1787,10 +1790,37 @@ assembly is never read. Each rule is observed in `ClrFunctionObservationTests`, 
   (`A_clr_function_takes_only_the_declared_type_its_net_type_maps_to`), nor a scalar one of `smallmoney` or `smalldatetime`
   (`A_clr_scalar_function_is_not_created_to_return_smallmoney_or_smalldatetime`), which a table function's column may be
   (`A_clr_table_functions_column_may_be_smallmoney_or_smalldatetime`).
-- **A known gap:** a filter or a `CASE` proves nothing of a column computed by a scalar method marked deterministic in its attribute that
-  isn't (`A_filter_proves_nothing_of_a_clr_scalar_function_wrongly_marked_deterministic`), and haruspex, which can't see the
-  mark, takes the proof. A table function's column keeps its proof
-  (`A_filter_holds_of_a_clr_table_functions_column_though_it_is_marked_deterministic`).
+- **A value the server may compute again** (`computed-again`, [decision
+  0150](../../docs/decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md); observed in
+  `ComputedAgainObservationTests`). A scalar method marked `[SqlFunction(IsDeterministic = true)]` is believed, so the server
+  copies its call into a filter and the select list and runs it for each: `SELECT x.v FROM (SELECT dbo.f(i.id) AS v …) AS x
+  WHERE x.v IS NOT NULL` returns NULL about half the time from a method that answers NULL at random
+  (`A_filter_proves_nothing_of_a_column_a_marked_clr_function_computes`). The attribute is in the assembly, not the SQL, so every
+  CLR scalar function's call counts, and so does a T-SQL scalar function's whose body reaches one through the functions, views and tables
+  it names (`ClrCallers`): the server copies one it may inline or calls deterministic
+  (`A_filter_proves_nothing_of_a_t_sql_scalar_function_that_calls_a_marked_clr_function`). So does a table's computed column over
+  one, persisted or not (`A_filter_proves_nothing_of_a_computed_column_over_a_marked_clr_function_persisted_or_not`), though one
+  declared `PERSISTED NOT NULL` is never null, since what was stored is read
+  (`A_persisted_not_null_computed_column_over_a_marked_clr_function_reads_what_was_stored`).
+  - **Where it is marked:** a select list's column (`Typer.Projected`), a `VALUES` list's and an inline function's argument,
+    when its expression holds such a call, or reads a column, a parameter or (inside a subquery, by name) a relation that holds
+    one (`Typer.EvaluationsOf`). It passes through derived tables, CTEs, views, inline functions, `APPLY`, joins, `TOP`,
+    `GROUP BY` and a set operation's column when any branch's is marked (`Value.ComputedAgain`, joined as either side's).
+  - **What it takes:** a filter's proof and a `CASE` branch's of the column (`Typer.Proved`, in `Typer.FromLocal` and for a table's
+    column): the value keeps its reasons and gains `computed-again`, whose detail names the call. `COALESCE` over it is
+    `computed-again` too (`Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null`). `ISNULL` reads it once, and that
+    a non-NULL copy proves its row is there still holds.
+  - **Where it clears:** rows stored, in a temporary table (`SELECT … INTO` and `INSERT … EXEC` included), a table variable and a
+    multi-statement function's table, keep what they hold
+    (`A_filter_holds_of_rows_a_marked_clr_function_computed_and_stored_first`): `TempColumn.Read`, and a declared table's
+    columns, which never carry it.
+  - **Not marked:** `NEWID()`, `CRYPT_GEN_RANDOM`, `RAND` with a seed or without, the runtime constants, and T-SQL functions over a
+    view of `NEWID()`, which differ between evaluations but were never computed again past a filter
+    (`A_filter_holds_of_a_value_no_marked_clr_function_computes_again`); nor a CLR table function's column
+    (`A_filter_holds_of_a_clr_table_functions_column_though_it_is_marked_deterministic`).
+  - **What it costs:** an unmarked method's call, a call with a constant argument (computed once for the query), and a T-SQL
+    function with `INLINE = OFF` were observed to hold, and are marked as well, since haruspex can tell none of them apart from
+    one that isn't.
 - **Unknown** (`external-code`): a table function whose columns a package doesn't list, and a CLR procedure, which declares
   no result set. JSON a CLR function returns is a string: its shape isn't declared yet.
 

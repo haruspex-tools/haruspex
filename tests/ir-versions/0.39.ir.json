@@ -1,0 +1,129 @@
+{
+  "irVersion": "0.39",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-preview-21981892",
+      "commit": "21981892f0a6341f0c530cab30174b18c9268db5"
+    },
+    "path": "database",
+    "session": {
+      "ansiWarnings": true,
+      "arithAbort": false
+    },
+    "files": {
+      "procedures/live_readings.sql": "0297abe0fc6742367759ccea30e2ea4525a8fb4638943f3572c5801b8285c45f",
+      "tables/meter.sql": "3f868426d419b958839467d2a08c1d9fb44b069a7a635feaf55a7aaa45c75b66"
+    }
+  },
+  "objects": [
+    {
+      "id": "meter.live_readings",
+      "name": "LiveReadings",
+      "kind": "procedure",
+      "at": "procedures/live_readings.sql:1:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "LiveReadingsRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "LiveReadingsRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "meter.live_readings",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "meter_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "meter.meter.meter_id",
+              "sql": "int",
+              "at": "tables/meter.sql:4:5"
+            }
+          ]
+        },
+        {
+          "name": "kwh",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "function-result",
+              "at": "procedures/live_readings.sql:3:26"
+            },
+            {
+              "rule": "computed-again",
+              "at": "procedures/live_readings.sql:3:26",
+              "detail": "meter.next_reading(m.meter_id) calls a CLR function, which SQL Server may run again after a filter or test of the value, so the test proves nothing of what is read."
+            }
+          ],
+          "from": [
+            {
+              "column": "meter.meter.meter_id",
+              "sql": "int",
+              "at": "tables/meter.sql:4:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

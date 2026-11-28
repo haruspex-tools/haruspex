@@ -55,6 +55,9 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// <summary>A masked column the scalar function <paramref name="function"/> may read (<see cref="MaskedReaders"/>); null when none.</summary>
     public string? ReadsMasked(Function function) => maskedReaders.Of(function);
 
+    /// <summary>Which functions, views, tables and synonyms may reach a CLR scalar function's call (<see cref="Inference.ClrCallers"/>).</summary>
+    public ClrCallers ClrCallers { get; } = new(model);
+
     private readonly FunctionSummaries functions = new(model, uncommitted: false);
     private readonly FunctionSummaries uncommittedFunctions = new(model, uncommitted: true);
     private readonly ViewSummaries views = new(model);

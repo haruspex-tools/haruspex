@@ -292,7 +292,7 @@ internal sealed partial class Typer
             : ordinal >= 0 && values.Values is { } all ? all[ordinal]
             : throw new InvalidOperationException($"Binding could not list the columns of {Text(source.Syntax)}, whose values are known.");
         if (value.Shape is not UnknownShape && ordinal >= 0 && scope.Facts.Proved(source, new RelationColumnKey(ordinal)) != Facts.Proof.None)
-            value = value.WithNullableBecause([]);
+            value = value.WithNullableBecause(Proved(value.NullableBecause, value.ComputedAgain));
         if (source.Optional is { } optional && !scope.Facts.Matched(source) && !AlwaysApplied(source, scope))
             value = value.WithNullableBecause(NullReasons.Join(value.NullableBecause, [new IrNullReason(optional.IsApplied ? IrNullRule.UnmatchedLateralRow : IrNullRule.UnmatchedRow, optional.At.ToString())]));
         if (Unmatched(source, scope) is { } unmatched && value.Shape is not UnknownShape)
@@ -300,9 +300,10 @@ internal sealed partial class Typer
         if (Rolled(source, scope) is { } rolled && value.Shape is not UnknownShape)
             value = value.WithNullableBecause(NullReasons.Join(value.NullableBecause, [rolled]));
 
-        // A CASE branch that tested this very value proves it, whatever made it nullable (Typer.Case.cs).
+        // A CASE branch that tested this very value proves it, whatever made it nullable (Typer.Case.cs), unless the server may
+        // compute it again after the test (Typer.ComputedAgain.cs).
         return value.Shape is not UnknownShape && ordinal >= 0 && scope.Facts.Proved(source, new RelationColumnKey(ordinal)) == Facts.Proof.OfTheValue
-            ? value.WithNullableBecause([])
+            ? value.WithNullableBecause(Proved(value.NullableBecause, value.ComputedAgain))
             : value;
     }
 

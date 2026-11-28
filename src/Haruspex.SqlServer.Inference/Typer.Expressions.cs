@@ -280,7 +280,9 @@ internal sealed partial class Typer
     /// never null, except that an argument before it that is a subquery or a call is read twice and may be NULL the second
     /// time (observed: Coalesce_reads_a_subquery_twice_so_it_can_be_null_where_isnull_cannot), which is <c>read-twice</c>: a value
     /// tested NULL is passed over, so only the second read can make it NULL. No seed reaches it, so it has a rule of its own.
-    /// A NULL literal adds nothing but its place.
+    /// An argument that reads a column the server may compute again is read twice the same way, which is <c>computed-again</c>,
+    /// naming the call (observed: <c>Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null</c>); both are what
+    /// <see cref="EvaluationsOf"/> says. A NULL literal adds nothing but its place.
     /// </summary>
     private Value Coalesce(CoalesceExpression coalesce, ReadScope scope)
     {
@@ -293,8 +295,12 @@ internal sealed partial class Typer
         var first = values.FindIndex(v => v.NullableBecause.Count == 0);
         var because = first < 0
             ? values.Select(v => v.NullableBecause).Aggregate(NullReasons.Join)
-            : values.Take(first).Select((v, i) => i).Where(i => ReadTwice(arguments[i]))
-                .Select(i => (EquatableArray<IrNullReason>)[new IrNullReason(IrNullRule.ReadTwice, At(arguments[i]).ToString())])
+            : values.Take(first).Select((v, i) => EvaluationsOf(arguments[i], scope) switch
+                {
+                    { MayDiffer: true } => (EquatableArray<IrNullReason>)[new IrNullReason(IrNullRule.ReadTwice, At(arguments[i]).ToString())],
+                    { Again: { } again } => [again.Reason],
+                    _ => [],
+                })
                 .Aggregate((EquatableArray<IrNullReason>)[], NullReasons.Join);
         if (values.Any(IsJson) || ReferenceEquals(coalesce, scope.FoldingMoot))
         {
@@ -318,33 +324,6 @@ internal sealed partial class Typer
             Digits = type.Type == BuiltInType.Int && !NeverConstant(arguments[0]) ? IntDigits.Foldable(values.Select(v => v.Digits)) : IntDigits.OfType,
             Pieces = EitherPieces(arguments, values, type),
         };
-    }
-
-    /// <summary>
-    /// Whether an expression may give another value when it is read again in one row: one with a subquery, or a call other
-    /// than an aggregate (computed once per group) or one of the built-ins modelled here, which read only their arguments.
-    /// </summary>
-    private static bool ReadTwice(ScalarExpression expression)
-    {
-        var finder = new VolatileFinder();
-        expression.Accept(finder);
-        return finder.Found;
-    }
-
-    private sealed class VolatileFinder : TSqlFragmentVisitor
-    {
-        // A built-in function the table says reads only its arguments: the date, string and numeric functions, ISNULL, CONCAT
-        // and CHOOSE; the current date and time do not, but are never NULL, so a COALESCE never reads them twice. LEFT and
-        // RIGHT are not FunctionCalls, so never counted.
-        public bool Found { get; private set; }
-
-        public override void Visit(ScalarSubquery node) => Found = true;
-
-        public override void Visit(FunctionCall node) =>
-            Found |= !(node.CallTarget is null && node.OverClause is null && (IsAggregate(node) || TypingOf(node) is { ReadsOnlyItsArguments: true }));
-
-        // A value of the session (@@IDENTITY) reads more than its arguments, so it counts as a call does.
-        public override void Visit(GlobalVariableExpression node) => Found |= TypingOf(node) is not { ReadsOnlyItsArguments: true };
     }
 
     /// <summary>

@@ -212,6 +212,7 @@ public static class IrJsonReader
         HoldsSchemaFactsAsLabelled(document, version);
         DeclaresEndpointsAsLabelled(document, version);
         DeclaresParametersAsLabelled(document, version);
+        HoldsComputedAgainAsLabelled(document, version);
         HoldsSessionStateAsLabelled(document, version);
         return document;
     }
@@ -345,10 +346,23 @@ public static class IrJsonReader
     private static void HoldsSessionStateAsLabelled(IrDocument document, string version)
     {
         var first = IrDocumentSessionState.First(document);
-        if (version == IrDocument.CurrentVersion && first is null)
+        if (version == IrDocument.SessionStateVersion && first is null)
             throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a value of the session's state, and this one holds none. One that holds none is labelled {IrDocument.ParametersVersion} or earlier, by what else it says.");
+        if (!IrDocument.IsSince(version, IrDocument.SessionStateVersion) && first is { } path)
+            throw new IrFormatException(path, $"is given in a document of IR {version}: a value of the session's state (the rule \"session-state\") is IR {IrDocument.SessionStateVersion} or later.");
+    }
+
+    /// <summary>
+    /// Refuses a value the server may compute again (0.39) in a document labelled earlier, by its path, and a document labelled 0.39
+    /// that holds none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
+    /// </summary>
+    private static void HoldsComputedAgainAsLabelled(IrDocument document, string version)
+    {
+        var first = IrDocumentSessionState.FirstOf(document, IrNullRule.ComputedAgain);
+        if (version == IrDocument.CurrentVersion && first is null)
+            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a value the server may compute again, and this one holds none. One that holds none is labelled {IrDocument.SessionStateVersion} or earlier, by what else it says.");
         if (version != IrDocument.CurrentVersion && first is { } path)
-            throw new IrFormatException(path, $"is given in a document of IR {version}: a value of the session's state (the rule \"session-state\") is IR {IrDocument.CurrentVersion}.");
+            throw new IrFormatException(path, $"is given in a document of IR {version}: a value the server may compute again (the rule \"computed-again\") is IR {IrDocument.CurrentVersion}.");
     }
 
     /// <summary>

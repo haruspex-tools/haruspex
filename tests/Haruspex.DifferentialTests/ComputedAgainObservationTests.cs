@@ -1,0 +1,229 @@
+using System.Globalization;
+using Haruspex.DifferentialTests.Server;
+using Haruspex.DifferentialTests.Validation;
+
+namespace Haruspex.DifferentialTests;
+
+/// <summary>
+/// Which values SQL Server computes again after a filter tested them, observed and kept as tests: what haruspex's mark of a value
+/// the server may compute again rests on (Haruspex.SqlServer.Inference's README.md, "CLR functions"; decision 0150). A CLR scalar
+/// function marked <c>IsDeterministic = true</c> is copied into the filter and the select list and run for each; every function
+/// here returns NULL or 1 at random, so of 2,000 rows about half come back NULL where it is, and none where it isn't. Each count
+/// is of rows kept in a temporary table first, so that counting doesn't change the plan. Observed on SQL Server 2025 RTM-CU10.
+/// </summary>
+public class ComputedAgainObservationTests(SqlServerFixture server)
+{
+    private const string Items = "CREATE TABLE dbo.item (id int NOT NULL PRIMARY KEY); INSERT dbo.item SELECT value FROM GENERATE_SERIES(1, 2000);";
+
+    /// <summary>The database with <c>dbo.item</c>, <c>dbo.marked</c> and <c>dbo.unmarked</c>, a view and an inline function of each.</summary>
+    private async Task<ClrDatabase> Database()
+    {
+        var clr = await ClrDatabase.CreateAsync(server);
+        foreach (var batch in Schema)
+            await clr.ExecuteAsync(batch);
+        return clr;
+    }
+
+    private static readonly string[] Schema =
+    [
+        Items,
+        "CREATE FUNCTION dbo.marked(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Marked;",
+        "CREATE FUNCTION dbo.unmarked(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Unmarked;",
+        "CREATE VIEW dbo.v_marked AS SELECT i.id, dbo.marked(i.id) AS v FROM dbo.item AS i;",
+        "CREATE VIEW dbo.v_unmarked AS SELECT i.id, dbo.unmarked(i.id) AS v FROM dbo.item AS i;",
+        "CREATE FUNCTION dbo.t_marked() RETURNS TABLE AS RETURN SELECT i.id, dbo.marked(i.id) AS v FROM dbo.item AS i;",
+        "CREATE FUNCTION dbo.t_unmarked() RETURNS TABLE AS RETURN SELECT i.id, dbo.unmarked(i.id) AS v FROM dbo.item AS i;",
+        "CREATE FUNCTION dbo.echo(@v int) RETURNS TABLE AS RETURN SELECT @v AS v;",
+    ];
+
+    /// <summary>Whether the rows a query returns, kept in a table first, hold a NULL, as <c>nulls: 1</c> or <c>nulls: 0</c>.</summary>
+    private static async Task<string> AnyNull(ClrDatabase clr, string query) => (await clr.CallAsync($"""
+        CREATE TABLE #seen (v int NULL);
+        INSERT #seen EXEC (N'{query.Replace("'", "''", StringComparison.Ordinal)}');
+        SELECT IIF(COUNT(*) > COUNT(v), 1, 0) AS nulls FROM #seen;
+        DROP TABLE #seen;
+        """)).ToString();
+
+    // {0} is the function, {1} its view, {2} its inline function.
+    [Theory]
+    [InlineData("SELECT x.v FROM (SELECT {0}(i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL")]
+    [InlineData("WITH x AS (SELECT {0}(i.id) AS v FROM dbo.item AS i) SELECT x.v FROM x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT y.v FROM (SELECT x.v FROM (SELECT {0}(i.id) AS v FROM dbo.item AS i) AS x) AS y WHERE y.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM (SELECT {0}(i.id) + 0 AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM {1} AS x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM {2} AS x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT t.v FROM dbo.item AS i CROSS APPLY dbo.echo({0}(i.id)) AS t WHERE t.v IS NOT NULL")]
+    [InlineData("SELECT a.v FROM dbo.item AS i CROSS APPLY (SELECT {0}(i.id) AS v) AS a WHERE a.v IS NOT NULL")]
+    [InlineData("SELECT a.v FROM dbo.item AS i OUTER APPLY (SELECT {0}(i.id) AS v) AS a WHERE a.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM dbo.item AS j JOIN (SELECT i.id, {0}(i.id) AS v FROM dbo.item AS i) AS x ON x.id = j.id AND x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM (SELECT i.id AS v FROM dbo.item AS i WHERE i.id < 0 UNION ALL SELECT {0}(i.id) FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM (SELECT TOP (100000) {0}(i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM (SELECT i.id, {0}(i.id) AS v FROM dbo.item AS i GROUP BY i.id) AS x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM (SELECT {0}(i.id) AS v FROM dbo.item AS i) AS x GROUP BY x.v HAVING x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM (SELECT (SELECT {0}(i.id)) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT x.v FROM (SELECT CASE WHEN {0}(i.id) > 0 THEN 1 END AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL")]
+    [InlineData("SELECT CASE WHEN x.v IS NOT NULL THEN x.v ELSE -1 END AS v FROM (SELECT {0}(i.id) AS v FROM dbo.item AS i) AS x")]
+    [InlineData("SELECT IIF(x.v IS NULL, -1, x.v) AS v FROM (SELECT {0}(i.id) AS v FROM dbo.item AS i) AS x")]
+    public async Task A_filter_proves_nothing_of_a_column_a_marked_clr_function_computes(string query)
+    {
+        await using var clr = await Database();
+
+        Assert.Equal("nulls: 1", await AnyNull(clr, string.Format(CultureInfo.InvariantCulture, query, "dbo.marked", "dbo.v_marked", "dbo.t_marked()")));
+        Assert.Equal("nulls: 0", await AnyNull(clr, string.Format(CultureInfo.InvariantCulture, query, "dbo.unmarked", "dbo.v_unmarked", "dbo.t_unmarked()")));
+    }
+
+    [Fact]
+    public async Task Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null()
+    {
+        // COALESCE(v, -1) is CASE WHEN v IS NOT NULL THEN v ELSE -1 END, so v is copied twice; ISNULL reads it once.
+        await using var clr = await Database();
+
+        Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT COALESCE(x.v, -1) AS v FROM (SELECT dbo.marked(i.id) AS v FROM dbo.item AS i) AS x"));
+        Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT COALESCE(x.v, -1) AS v FROM dbo.v_marked AS x"));
+        Assert.Equal("nulls: 0", await AnyNull(clr, "SELECT ISNULL(x.v, -1) AS v FROM (SELECT dbo.marked(i.id) AS v FROM dbo.item AS i) AS x"));
+        Assert.Equal("nulls: 0", await AnyNull(clr, "SELECT COALESCE(x.v, -1) AS v FROM (SELECT dbo.unmarked(i.id) AS v FROM dbo.item AS i) AS x"));
+    }
+
+    [Fact]
+    public async Task A_filter_proves_nothing_of_a_t_sql_scalar_function_that_calls_a_marked_clr_function()
+    {
+        // Copied as the call is when the server may inline it (sys.sql_modules says so) or calls it deterministic (schema-bound). With
+        // INLINE = OFF it held here, whether schema-bound or not; haruspex can't tell which a function the server inlines, so it
+        // marks each.
+        await using var clr = await Database();
+        await clr.ExecuteAsync("CREATE FUNCTION dbo.wrap(@a int) RETURNS int AS BEGIN RETURN dbo.marked(@a); END;");
+        await clr.ExecuteAsync("CREATE FUNCTION dbo.wrap_bound(@a int) RETURNS int WITH SCHEMABINDING AS BEGIN RETURN dbo.marked(@a); END;");
+        await clr.ExecuteAsync("CREATE FUNCTION dbo.wrap_off(@a int) RETURNS int WITH INLINE = OFF AS BEGIN RETURN dbo.marked(@a); END;");
+        await clr.ExecuteAsync("CREATE FUNCTION dbo.wrap_bound_off(@a int) RETURNS int WITH SCHEMABINDING, INLINE = OFF AS BEGIN RETURN dbo.marked(@a); END;");
+        await clr.ExecuteAsync("CREATE FUNCTION dbo.wrap_unmarked(@a int) RETURNS int WITH SCHEMABINDING AS BEGIN RETURN dbo.unmarked(@a); END;");
+        const string query = "SELECT x.v FROM (SELECT {0}(i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL";
+        static string Over(string function) => string.Format(CultureInfo.InvariantCulture, query, function);
+
+        Assert.Equal("nulls: 1", await AnyNull(clr, Over("dbo.wrap")));
+        Assert.Equal("nulls: 1", await AnyNull(clr, Over("dbo.wrap_bound")));
+        Assert.Equal("nulls: 0", await AnyNull(clr, Over("dbo.wrap_off")));
+        Assert.Equal("nulls: 0", await AnyNull(clr, Over("dbo.wrap_bound_off")));
+        Assert.Equal("nulls: 0", await AnyNull(clr, Over("dbo.wrap_unmarked")));
+    }
+
+    [Fact]
+    public async Task A_filter_proves_nothing_of_a_computed_column_over_a_marked_clr_function_persisted_or_not()
+    {
+        // The server computes a persisted column again from its definition, as it does one that isn't persisted.
+        await using var clr = await Database();
+        await clr.ExecuteAsync("CREATE TABLE dbo.dial (id int NOT NULL PRIMARY KEY, c AS dbo.marked(id), cp AS dbo.marked(id) PERSISTED); INSERT dbo.dial (id) SELECT i.id FROM dbo.item AS i;");
+
+        Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT d.c AS v FROM dbo.dial AS d WHERE d.c IS NOT NULL"));
+        Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT d.cp AS v FROM dbo.dial AS d WHERE d.cp IS NOT NULL"));
+        Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT COALESCE(d.cp, -1) AS v FROM dbo.dial AS d"));
+    }
+
+    [Fact]
+    public async Task An_indexed_view_over_a_marked_clr_function_computes_it_again_unless_read_by_its_index()
+    {
+        // A view read without NOEXPAND is expanded into the query, so the call is copied as any view's is; with NOEXPAND the
+        // index's stored values are read. haruspex marks both, since a query's hints don't say which the plan reads.
+        await using var clr = await Database();
+        await clr.ExecuteAsync("CREATE VIEW dbo.v_indexed WITH SCHEMABINDING AS SELECT i.id, dbo.marked(i.id) AS v FROM dbo.item AS i;");
+        await clr.ExecuteAsync("CREATE UNIQUE CLUSTERED INDEX ix_v_indexed ON dbo.v_indexed (id);");
+
+        Assert.Equal("nulls: 1", await AnyNull(clr, "SELECT x.v FROM dbo.v_indexed AS x WHERE x.v IS NOT NULL"));
+        Assert.Equal("nulls: 0", await AnyNull(clr, "SELECT x.v FROM dbo.v_indexed AS x WITH (NOEXPAND) WHERE x.v IS NOT NULL"));
+    }
+
+    [Fact]
+    public async Task A_persisted_not_null_computed_column_over_a_marked_clr_function_reads_what_was_stored()
+    {
+        // A row whose value is NULL is refused when it is written (here about half), and what was stored is read.
+        await using var clr = await Database();
+        await clr.ExecuteAsync("""
+            CREATE TABLE dbo.dial (id int NOT NULL PRIMARY KEY, c AS dbo.marked(id) PERSISTED NOT NULL);
+            DECLARE @i int = 1;
+            WHILE @i <= 2000
+            BEGIN
+                BEGIN TRY INSERT dbo.dial (id) VALUES (@i); END TRY BEGIN CATCH END CATCH;
+                SET @i += 1;
+            END;
+            """);
+
+        Assert.Equal("kept: 1", (await clr.CallAsync("SELECT IIF(COUNT(*) BETWEEN 1 AND 1999, 1, 0) AS kept FROM dbo.dial;")).ToString());
+        Assert.Equal("nulls: 0", await AnyNull(clr, "SELECT d.c AS v FROM dbo.dial AS d"));
+        Assert.Equal("nulls: 0", await AnyNull(clr, "SELECT d.c AS v FROM dbo.dial AS d WHERE d.c IS NOT NULL"));
+        Assert.Equal("nulls: 0", await AnyNull(clr, "SELECT x.v FROM (SELECT d.c AS v FROM dbo.dial AS d) AS x WHERE x.v IS NOT NULL"));
+        Assert.Equal("nulls: 0", await AnyNull(clr, "SELECT COALESCE(d.c, -1) AS v FROM dbo.dial AS d"));
+    }
+
+    [Theory]
+    [InlineData("CASE WHEN ABS(CHECKSUM(NEWID())) % 2 = 0 THEN NULL ELSE 1 END")]
+    [InlineData("IIF(CAST(CRYPT_GEN_RANDOM(1) AS int) % 2 = 0, NULL, 1)")]
+    [InlineData("IIF(RAND(CHECKSUM(NEWID())) < 0.5, NULL, 1)")]
+    [InlineData("IIF(RAND(i.id * 7919) < 0.5, NULL, 1)")]
+    [InlineData("IIF(DATEPART(microsecond, SYSDATETIME()) % 2 = 0, NULL, 1)")]
+    [InlineData("IIF(RAND() < 0.5, NULL, 1)")]
+    [InlineData("(SELECT c.v FROM dbo.coin AS c)")]
+    [InlineData("dbo.coin_of(i.id)")]
+    [InlineData("dbo.marked(1)")]
+    public async Task A_filter_holds_of_a_value_no_marked_clr_function_computes_again(string expression)
+    {
+        // NEWID, CRYPT_GEN_RANDOM and RAND differ between evaluations, but are never copied past the filter; a runtime constant and a
+        // marked function of a constant argument are computed once for the query.
+        await using var clr = await Database();
+        await clr.ExecuteAsync("CREATE VIEW dbo.coin AS SELECT IIF(ABS(CHECKSUM(NEWID())) % 2 = 0, NULL, 1) AS v;");
+        await clr.ExecuteAsync("CREATE FUNCTION dbo.coin_of(@a int) RETURNS int AS BEGIN RETURN (SELECT c.v FROM dbo.coin AS c); END;");
+        string[] shapes =
+        [
+            "SELECT x.v FROM (SELECT {0} AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL",
+            "WITH x AS (SELECT {0} AS v FROM dbo.item AS i) SELECT x.v FROM x WHERE x.v IS NOT NULL",
+            "SELECT a.v FROM dbo.item AS i CROSS APPLY (SELECT {0} AS v) AS a WHERE a.v IS NOT NULL",
+            "SELECT CASE WHEN x.v IS NOT NULL THEN x.v ELSE -1 END AS v FROM (SELECT {0} AS v FROM dbo.item AS i) AS x",
+            "SELECT COALESCE(x.v, -1) AS v FROM (SELECT {0} AS v FROM dbo.item AS i) AS x",
+        ];
+
+        foreach (var shape in shapes)
+            Assert.Equal("nulls: 0", await AnyNull(clr, string.Format(CultureInfo.InvariantCulture, shape, expression)));
+    }
+
+    [Fact]
+    public async Task A_filter_holds_of_rows_a_marked_clr_function_computed_and_stored_first()
+    {
+        await using var clr = await Database();
+        await clr.ExecuteAsync("CREATE PROCEDURE dbo.give AS SELECT dbo.marked(i.id) AS v FROM dbo.item AS i;");
+        await clr.ExecuteAsync("CREATE FUNCTION dbo.kept(@a int) RETURNS @t TABLE (v int NULL) AS BEGIN INSERT @t SELECT dbo.marked(@a); RETURN; END;");
+
+        Assert.Equal("nulls: 0", await AnyNull(clr, "SELECT dbo.marked(i.id) AS v INTO #s FROM dbo.item AS i; SELECT s.v FROM #s AS s WHERE s.v IS NOT NULL"));
+        Assert.Equal("nulls: 0", await AnyNull(clr, "DECLARE @s TABLE (v int NULL); INSERT @s SELECT dbo.marked(i.id) FROM dbo.item AS i; SELECT s.v FROM @s AS s WHERE s.v IS NOT NULL"));
+        // INSERT … EXEC can't be nested in AnyNull's own, so the stored rows are counted where they are.
+        Assert.Equal(
+            "nulls: 0",
+            (await clr.CallAsync("CREATE TABLE #g (v int NULL); INSERT #g EXEC dbo.give; SELECT IIF(COUNT(*) > COUNT(g.v), 1, 0) AS nulls FROM #g AS g WHERE g.v IS NOT NULL;")).ToString());
+        Assert.Equal("nulls: 0", await AnyNull(clr, "SELECT t.v FROM dbo.item AS i CROSS APPLY dbo.kept(i.id) AS t WHERE t.v IS NOT NULL"));
+    }
+
+    [Fact]
+    public async Task What_haruspex_infers_of_values_the_server_may_compute_again_holds_for_what_it_returns()
+    {
+        // Each procedure reads 2,000 rows, so that a column claimed never null and computed again is NULL in some of them.
+        string[] procedures =
+        [
+            "CREATE PROCEDURE dbo.derived AS SELECT x.v FROM (SELECT dbo.marked(i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL;",
+            "CREATE PROCEDURE dbo.through_view AS SELECT x.v, COALESCE(x.v, -1) AS c FROM dbo.v_marked AS x WHERE x.v IS NOT NULL;",
+            "CREATE PROCEDURE dbo.branch AS SELECT CASE WHEN x.v IS NOT NULL THEN x.v ELSE -1 END AS v, ISNULL(x.v, -1) AS i FROM (SELECT dbo.marked(i.id) AS v FROM dbo.item AS i) AS x;",
+            "CREATE PROCEDURE dbo.stored AS SELECT dbo.marked(i.id) AS v INTO #s FROM dbo.item AS i; SELECT s.v FROM #s AS s WHERE s.v IS NOT NULL;",
+            "CREATE PROCEDURE dbo.unmarked_filtered AS SELECT x.v FROM (SELECT dbo.unmarked(i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL;",
+            "CREATE PROCEDURE dbo.newid_filtered AS SELECT x.v FROM (SELECT CASE WHEN i.id > 0 THEN NEWID() END AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL;",
+        ];
+        await using var clr = await Database();
+        foreach (var procedure in procedures)
+            await clr.ExecuteAsync(procedure);
+
+        foreach (var (procedure, i) in procedures.Select((p, i) => (p, i)))
+        {
+            var name = procedure.Split(' ')[2];
+            var observed = await clr.RunAsync(name);
+            var ir = InferProcedure.Infer(name, [.. Schema.Skip(1).Select((s, k) => ($"s{k}.sql", s)), ("item.sql", "CREATE TABLE dbo.item (id int NOT NULL PRIMARY KEY);"), ($"p{i}.sql", procedure)]);
+
+            Assert.Empty(ir.Unknowns);
+            Assert.Empty(IrValidator.Validate(ir, name, observed).Violations);
+        }
+    }
+}

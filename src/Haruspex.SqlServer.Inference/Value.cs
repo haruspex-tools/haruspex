@@ -51,6 +51,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         IsLiveJson = original.IsLiveJson;
         JsonWhy = original.JsonWhy;
         MaskedBy = original.MaskedBy;
+        ComputedAgain = original.ComputedAgain;
         Digits = IntDigits.Unknown;
         Pieces = null;
     }
@@ -82,6 +83,14 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// computes from a masked value, whatever rule computed it.
     /// </summary>
     public string? MaskedBy { get; init; }
+
+    /// <summary>
+    /// For a value a relation's column holds that the server may compute again where it is read (a CLR scalar function's call, or
+    /// a T-SQL one's that reaches one), the call: a filter, a branch or <c>COALESCE</c> that tests the column then proves nothing
+    /// of what is read (<see cref="Inference.ComputedAgain"/>). Set where a select list's column is made, and cleared where rows are
+    /// stored. A fact of its own, joined as either side's, and kept by <c>with</c>, as <see cref="MaskedBy"/> is.
+    /// </summary>
+    public ComputedAgain? ComputedAgain { get; init; }
 
     /// <summary>Whether it is masked (<see cref="MaskedBy"/>).</summary>
     public bool IsMasked => MaskedBy is not null;
@@ -163,10 +172,16 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     {
         // Each side is masked before the join, not the join after it: the join keeps the left side's source for a fact both have,
         // and what a mask keeps depends on the source, so masking after it would depend on the order of the sides.
+        // A value either side may compute again may be computed again, whichever side gives it.
+        var again = a.ComputedAgain ?? b.ComputedAgain;
         if ((a.MaskedBy ?? b.MaskedBy) is not { } by)
-            return JoinUnmasked(a, b, at, what);
+        {
+            var plain = JoinUnmasked(a, b, at, what);
+            return again is null ? plain : plain with { ComputedAgain = again, Digits = plain.Digits, Pieces = plain.Pieces };
+        }
+
         var joined = JoinUnmasked(a.Masked(by, at), b.Masked(by, at), at, what);
-        return joined with { MaskedBy = by, Digits = joined.Digits, Pieces = joined.Pieces };
+        return joined with { MaskedBy = by, ComputedAgain = again, Digits = joined.Digits, Pieces = joined.Pieces };
     }
 
     /// <summary>The facets a mask of <paramref name="scalar"/> keeps: its type's (<see cref="ScalarFacets.Masked"/>).</summary>
@@ -269,6 +284,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         && a.Digits == b.Digits
         && a.IsLiveJson == b.IsLiveJson
         && a.IsMasked == b.IsMasked
+        && (a.ComputedAgain is null) == (b.ComputedAgain is null)
         && (a.JsonWhy is null) == (b.JsonWhy is null)
         && a.Pieces == b.Pieces
         && JsonShapes.Same(a.Shape, b.Shape);
@@ -285,7 +301,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     public static bool Below(Value a, Value b)
     {
         if (!NullReasons.Below(Explained(a), Explained(b)) || !IntDigits.Below(a.Digits, b.Digits) || (b.Pieces is not null && a.Pieces != b.Pieces)
-            || (a.IsMasked && !b.IsMasked))
+            || (a.IsMasked && !b.IsMasked) || (a.ComputedAgain is not null && b.ComputedAgain is null))
         {
             return false;
         }

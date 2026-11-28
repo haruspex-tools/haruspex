@@ -51,11 +51,12 @@ text a CLR function returns is a string: `haruspex.jsonSchema` is read on a tabl
 **A known gap.** A scalar method marked `[SqlFunction(IsDeterministic = true)]` that isn't deterministic is run again wherever
 the server copies its call: for `SELECT x.v FROM (SELECT dbo.f(i.id) AS v …) AS x WHERE x.v IS NOT NULL`, once for the filter and
 once for the select list, so about half the rows of a method that answers NULL at random are NULL
-(`A_filter_proves_nothing_of_a_clr_scalar_function_wrongly_marked_deterministic`; the same through a CTE, a view, `APPLY`,
-`TOP` and a `CASE` over the column). Unmarked, the filter held, and a table function's column held, marked or not
+(now `A_filter_proves_nothing_of_a_column_a_marked_clr_function_computes`; the same through a CTE, a view, `APPLY`, `TOP`
+and a `CASE` over the column). Unmarked, the filter held, and a table function's column held, marked or not
 (`A_filter_holds_of_a_clr_table_functions_column_though_it_is_marked_deterministic`). The mark can't be seen in the SQL, so the proof is
 taken, as it was before this decision. Refusing it needs a value computed by a CLR scalar call to be known as one through every
-expression and derived column, which is a change of its own; until then the README lists the gap.
+expression and derived column, which is a change of its own; until then the README lists the gap. **Closed** on 28 Nov 2026 by
+[decision 0150](0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md), which marks such a value and takes the proof.
 
 **The test assembly** is compiled by the C# compiler of the SDK that builds the tests, against declarations of the few .NET
 Framework members it uses, written in the tests (`ClrSources`), so that no reference-assembly package is needed and no binary is

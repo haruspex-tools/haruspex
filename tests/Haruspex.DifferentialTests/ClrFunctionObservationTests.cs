@@ -270,33 +270,6 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
         Assert.Equal(6522, (await clr.CallAsync("SELECT dbo.coded(N'abcdef') AS a;")).Error);
     }
 
-    [Theory]
-    [InlineData("SELECT x.v FROM (SELECT {0}(i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL")]
-    [InlineData("SELECT a.v FROM dbo.item AS i CROSS APPLY (SELECT {0}(i.id) AS v) AS a WHERE a.v IS NOT NULL")]
-    [InlineData("SELECT x.v FROM (SELECT TOP (100000) {0}(i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL")]
-    [InlineData("SELECT CASE WHEN x.v IS NOT NULL THEN x.v ELSE -1 END AS v FROM (SELECT {0}(i.id) AS v FROM dbo.item AS i) AS x")]
-    public async Task A_filter_proves_nothing_of_a_clr_scalar_function_wrongly_marked_deterministic(string query)
-    {
-        // The server copies a call it is told is deterministic into the filter and the select list, and runs it for each; the
-        // mark is the method's attribute, in the assembly. Each of 2,000 rows is NULL half the time, so no run misses it. A known
-        // gap: haruspex takes the filter's proof (decision 0148).
-        await using var clr = await ClrDatabase.CreateAsync(server);
-        await clr.ExecuteAsync("CREATE TABLE dbo.item (id int NOT NULL PRIMARY KEY); INSERT dbo.item SELECT value FROM GENERATE_SERIES(1, 2000);");
-        await clr.ExecuteAsync("CREATE FUNCTION dbo.marked(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Marked;");
-        await clr.ExecuteAsync("CREATE FUNCTION dbo.unmarked(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Unmarked;");
-
-        // Kept in a table first, so that counting doesn't change the plan.
-        async Task<string> AnyNull(string function) => (await clr.CallAsync($"""
-            CREATE TABLE #seen (v int NULL);
-            INSERT #seen {string.Format(CultureInfo.InvariantCulture, query, function)};
-            SELECT IIF(COUNT(*) > COUNT(v), 1, 0) AS nulls FROM #seen;
-            DROP TABLE #seen;
-            """)).ToString();
-
-        Assert.Equal("nulls: 1", await AnyNull("dbo.marked"));
-        Assert.Equal("nulls: 0", await AnyNull("dbo.unmarked"));
-    }
-
     [Fact]
     public async Task A_filter_holds_of_a_clr_table_functions_column_though_it_is_marked_deterministic()
     {

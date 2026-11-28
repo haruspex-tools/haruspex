@@ -52,7 +52,11 @@ internal sealed partial class Typer
             if (call.Parameters.Count != parameters.Count)
                 return Fails(IrUnknownReason.UnsupportedSource, $"{function.Name} takes {parameters.Count} arguments.");
 
-            var arguments = parameters.Select((p, i) => KeyValuePair.Create(new LocalName(p.Name), Argument(function, p, call.Parameters[i], scope)));
+            // An inline function's parameter is its argument, which the server puts in its place, so what it may compute again
+            // goes with it (Projected); any other function's parameter holds the value it was given.
+            var arguments = parameters.Select((p, i) => KeyValuePair.Create(
+                new LocalName(p.Name),
+                function is InlineFunction ? Projected(Argument(function, p, call.Parameters[i], scope), call.Parameters[i], scope) : Argument(function, p, call.Parameters[i], scope)));
             return summaries.TableFunction(function, [.. arguments], ReadUncommitted(scope), source);
         }
     }

@@ -115,6 +115,7 @@ public static class IrWireNames
         IrNullRule.NotInBoth => "not-in-both",
         IrNullRule.XmlValue => "xml-value",
         IrNullRule.SessionState => "session-state",
+        IrNullRule.ComputedAgain => "computed-again",
     };
 
     /// <summary>Why a value or a result is unknown (<c>reason</c>).</summary>

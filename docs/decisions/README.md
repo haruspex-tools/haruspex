@@ -123,6 +123,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0146](0146-a-session-value-is-nullable-unless-it-is-never-null-in-any-state.md) | 19 Nov 2026 | A session value is nullable unless it is never NULL in any state |
 | [0147](0147-a-key-a-writer-may-escape-may-be-missing-from-a-path.md) | 28 Nov 2026 | A key a writer may escape may be missing from a path |
 | [0148](0148-a-clr-function-is-typed-from-its-declaration.md) | 28 Nov 2026 | A CLR function is typed from its declaration |
+| [0150](0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md) | 28 Nov 2026 | A value the server may compute again is proved by no filter |
 
 ## Writing a record
 

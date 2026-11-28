@@ -178,7 +178,7 @@ internal sealed partial class Typer(
             switch (element)
             {
                 case SelectScalarExpression scalar:
-                    var value = Expression(scalar.Expression, row);
+                    var value = Projected(Expression(scalar.Expression, row), scalar.Expression, row);
                     columns.Add(new RowColumn(Binder.ColumnName(scalar, row.Bound), value, At(scalar), Origin(scalar.Expression, scope), scalar.Expression)
                     {
                         From = Reads(scalar.Expression, row),
@@ -542,10 +542,17 @@ internal sealed partial class Typer(
             return computed;
 
         // A computed column may be null as its expression may, unless declared PERSISTED NOT NULL (or in a key), whose rows are
-        // refused when they are written with NULL there.
+        // refused when they are written with NULL there, and whose stored value is read (observed:
+        // A_persisted_not_null_computed_column_over_a_marked_clr_function_reads_what_was_stored). A filter proves it, unless the
+        // server may compute it again after the filter, persisted or not (Typer.ComputedAgain.cs).
+        var again = column.ComputedExpression is { } computedBy ? EvaluationsOf(computedBy, null).Again : null;
+        var proof = scope.Facts.Proved(source, ColumnKey.Of(bound));
         var because = new List<IrNullReason>();
-        if (!SchemaRules.IsNeverNull(model, table, column) && scope.Facts.Proved(source, ColumnKey.Of(bound)) == Facts.Proof.None)
-            because.AddRange(computed?.NullableBecause ?? [new IrNullReason(IrNullRule.NullableColumn, $"{table.Name}.{column.Name}")]);
+        if (!SchemaRules.IsNeverNull(model, table, column))
+        {
+            var own = computed?.NullableBecause ?? [new IrNullReason(IrNullRule.NullableColumn, $"{table.Name}.{column.Name}")];
+            because.AddRange(proof == Facts.Proof.None ? own : Proved(own, again));
+        }
 
         // The optional side of an outer join, or of an OUTER APPLY, has no row when nothing matches, so every column read
         // from it can be null, whatever its declaration says; unless a filter proves the row matched.
@@ -556,9 +563,14 @@ internal sealed partial class Typer(
         if (Unmatched(source, scope) is { } unmatched)
             because.Add(unmatched);
 
-        // A CASE branch that tested this very value proves it, whatever made it nullable (Typer.Case.cs).
-        if (scope.Facts.Proved(source, ColumnKey.Of(bound)) == Facts.Proof.OfTheValue)
+        // A CASE branch that tested this very value proves it, whatever made it nullable (Typer.Case.cs), unless the server may
+        // compute it again after the test.
+        if (proof == Facts.Proof.OfTheValue)
+        {
+            var proved = Proved([.. because], again);
             because.Clear();
+            because.AddRange(proved);
+        }
 
         // A column declared to hold JSON of a schema holds it whoever wrote it: its type, completed by the config file. A json
         // column's is live JSON, as any json value is; any other's is a string of the column's type, holding JSON
@@ -582,7 +594,7 @@ internal sealed partial class Typer(
                 IsLiveJson: true);
         }
 
-        return Value.Computed(computed?.Shape ?? ColumnShape(table, table.Name.ToString(), column), [.. because]) with { MaskedBy = computed?.MaskedBy, Digits = IntDigits.OfType };
+        return Value.Computed(computed?.Shape ?? ColumnShape(table, table.Name.ToString(), column), [.. because]) with { MaskedBy = computed?.MaskedBy, ComputedAgain = again, Digits = IntDigits.OfType };
     }
 
     /// <summary>

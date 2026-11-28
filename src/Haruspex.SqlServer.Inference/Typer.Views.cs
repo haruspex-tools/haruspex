@@ -149,7 +149,8 @@ internal sealed partial class Typer
             return Fails("its column names are not distinct.");
 
         // Its rows are read with no FROM of their own: an enclosing query's columns, or an APPLY's left input's.
-        var rows = table.RowValues.Select(r => r.ColumnValues.Select(v => Expression(v, scope)).ToList()).ToList();
+        // Each is a select list's column, so it carries what the server may compute again (Projected).
+        var rows = table.RowValues.Select(r => r.ColumnValues.Select(v => Projected(Expression(v, scope), v, scope)).ToList()).ToList();
         var values = new List<Value>();
         for (var i = 0; i < names.Count; i++)
         {

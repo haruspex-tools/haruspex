@@ -42,7 +42,9 @@ internal sealed record TempColumn(string Name, Value Value, DeclaredTable? Decla
     {
         get
         {
+            // A value stored is read as it was stored, so nothing computes it again (Value.ComputedAgain).
             var value = Json is { } slot ? slot.Read(Value) : Value;
+            value = value.ComputedAgain is null ? value : value with { ComputedAgain = null, Digits = value.Digits, Pieces = value.Pieces };
             return RefusesNull && value.Shape is not UnknownShape ? value.WithNullableBecause([]) : value;
         }
     }
