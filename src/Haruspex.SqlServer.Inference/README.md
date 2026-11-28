@@ -2021,9 +2021,21 @@ columns by the sources they read. Microsoft's page describes the nesting only lo
   go in its object, wherever they stand, and the array of the object inside comes last
   (`For_json_auto_gathers_a_tables_columns_wherever_they_stand_and_writes_the_nested_array_last`). Two aliases of one table are
   two tables.
-- **Columns of no table.** An expression, a function, conversion or `CASE` of a column, a column under `COLLATE`, an enclosing
-  query's column, and a column of a source that is no table go in the deepest object opened before them, or the outermost
+- **Columns of no table.** An enclosing query's column, a column of a source that is no table, and an expression go in the
+  deepest object opened before them, or the outermost
   (`A_column_of_no_table_joins_the_deepest_object_opened_before_it`, `A_column_of_the_enclosing_query_is_a_column_of_no_table`).
+- **Which expressions are placed.** The server tells an expression from a column by what it simplifies to when the query
+  compiles, not by how it is written: `CAST(u.n AS int)` of a nullable `int`, `u.s COLLATE database_default` and
+  `IIF(1 = 1, u.n, 0)` nest under `u` (`An_expression_the_server_simplifies_to_a_column_is_placed_as_that_column`,
+  `A_conversion_collation_or_condition_that_changes_nothing_nests_under_its_columns_table`), though `CAST(u.n AS bigint)` doesn't
+  (`The_same_forms_are_columns_of_no_table_where_they_change_the_value`). So over more than one table an expression is placed
+  only in a form observed never to become a column, with operands from one table and from both
+  (`An_expression_of_a_kept_form_is_a_column_of_no_table_with_operands_from_one_table_or_both`,
+  `An_aggregate_is_a_column_of_no_table`): a literal or a variable, an operator (no identity folds, not `n + 0`), a scalar
+  subquery, an aggregate, a window function, a function of the catalogue, an `xml` method, `COALESCE` whose first argument is a
+  bare column, and a conversion, `COLLATE` or conditional all of whose results are such forms. Any other is `unsupported-query`,
+  naming the column. With one table there is one object, so every expression is placed
+  (`With_one_table_every_expression_is_in_the_one_object`). The probes are in `tests/Shared/AutoPlacement.cs`.
 - **Keys.** A column's key is its name; a dotted alias is one key, never a path
   (`For_json_auto_writes_a_dotted_alias_as_one_key`). An inner array's key is its table's alias, or else the name the `FROM`
   writes, its parts joined by dots, without brackets and in the `FROM`'s case: `dbo.Orders`, `#t`, `@t`

@@ -35,7 +35,7 @@ internal sealed record RowColumn(string? Name, Value Value, SourceLocation At, T
     /// <summary>
     /// What it reads when it is a bare column reference (<see cref="Binder.Reference"/>) or a column of a star, as
     /// binding resolves it; null for any other expression. <c>FOR JSON AUTO</c> nests a bare column under the source it reads,
-    /// and any other column where it stands (<c>Typer.ForJsonAuto.cs</c>).
+    /// and an expression that never becomes a column where it stands (<c>Typer.ForJsonAuto.cs</c>).
     /// </summary>
     public Resolution? Bare { get; init; }
 }
