@@ -157,7 +157,7 @@ internal sealed partial class Typer
     private static (BoundSource? In, UnknownShape? Why) Placed(RowColumn column, IReadOnlyList<BoundSource> sources)
     {
         // $IDENTITY, $ROWGUID and the rest name a table's column, but were not observed under AUTO.
-        if (WithoutParentheses(column.Expression) is ColumnReferenceExpression { ColumnType: not ColumnType.Regular } pseudo)
+        if (Binder.Reference(column.Expression) is { ColumnType: not ColumnType.Regular } pseudo)
             return (null, Unsupported(IrUnknownReason.UnsupportedQuery, $"FOR JSON AUTO's nesting of {Text(pseudo)} was not observed.", column.At));
 
         return column.Bare switch
@@ -179,9 +179,6 @@ internal sealed partial class Typer
             AutoSource.NotObserved => (null, NotObserved(source, column.At)),
         };
     }
-
-    private static ScalarExpression? WithoutParentheses(ScalarExpression? expression) =>
-        expression is ParenthesisExpression parenthesis ? WithoutParentheses(parenthesis.Expression) : expression;
 
     private static UnknownShape NotObserved(BoundSource source, SourceLocation at) =>
         Unsupported(IrUnknownReason.UnsupportedQuery, $"FOR JSON AUTO's nesting of {Text(source.Syntax)} was not observed.", at);

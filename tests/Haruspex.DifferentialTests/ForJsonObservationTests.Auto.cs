@@ -94,6 +94,15 @@ public partial class ForJsonObservationTests
     // A column in parentheses is still the table's.
     [InlineData("o.id, (l.sku) AS s", """[{"id":2,"l":[{"s":"C"}]}]""")]
     [InlineData("o.id, (l.sku)", """[{"id":2,"l":[{"sku":"C"}]}]""")]
+    // And after a unary plus, with parentheses in any order.
+    [InlineData("o.id, +l.id AS z", """[{"id":2,"l":[{"z":12}]}]""")]
+    [InlineData("o.id, +(l.id) AS z", """[{"id":2,"l":[{"z":12}]}]""")]
+    [InlineData("o.id, (+l.id) AS z", """[{"id":2,"l":[{"z":12}]}]""")]
+    [InlineData("o.id, +l.sku", """[{"id":2,"l":[{"sku":"C"}]}]""")]
+    // A unary minus and ~ make an expression, doubled too.
+    [InlineData("o.id, -l.id AS z", """[{"id":2,"z":-12}]""")]
+    [InlineData("o.id, -(-l.id) AS z", """[{"id":2,"z":12}]""")]
+    [InlineData("o.id, ~l.id AS z", """[{"id":2,"z":-13}]""")]
     public async Task A_column_of_no_table_joins_the_deepest_object_opened_before_it(string columns, string expected) =>
         Assert.Equal(expected, await Auto($"SELECT {columns} FROM #o AS o JOIN #l AS l ON l.order_id = o.id WHERE o.id = 2 FOR JSON AUTO;"));
 

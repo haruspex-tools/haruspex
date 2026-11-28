@@ -126,6 +126,13 @@ public class ForJsonAutoTests
     [InlineData("o.id, (l.sku) AS s", "[{id, l:[{s}]1..}]")]
     [InlineData("o.id, ((l.sku)) AS s", "[{id, l:[{s}]1..}]")]
     [InlineData("o.id, sku", "[{id, l:[{sku}]1..}]")]
+    [InlineData("o.id, +l.id AS z", "[{id, l:[{z}]1..}]")]
+    [InlineData("o.id, +(l.id) AS z", "[{id, l:[{z}]1..}]")]
+    [InlineData("o.id, (+l.id) AS z", "[{id, l:[{z}]1..}]")]
+    [InlineData("o.id, +l.order_id", "[{id, l:[{order_id}]1..}]")]
+    [InlineData("o.id, -l.id AS z", "[{id, z?}]")]
+    [InlineData("o.id, -(-l.id) AS z", "[{id, z?}]")]
+    [InlineData("o.id, ~l.id AS z", "[{id, z}]")]
     public void A_column_of_no_table_joins_the_deepest_object_opened_before_it(string columns, string expected) =>
         Assert.Equal(expected, Shape($"SELECT {columns} {Joined} FOR JSON AUTO;"));
 
@@ -258,9 +265,12 @@ public class ForJsonAutoTests
     public void Openxml_is_a_table() =>
         Assert.Equal("[{id, x:[{v?}]1..}]", Shape("DECLARE @h int = 1; SELECT o.id, x.v FROM dbo.orders AS o CROSS JOIN OPENXML(@h, N'/r/a') WITH (v int) AS x FOR JSON AUTO;"));
 
-    [Fact]
-    public void A_pseudo_column_makes_the_result_unknown() =>
-        AssertUnknown(Procedure($"SELECT o.id, l.$IDENTITY AS i {Joined} FOR JSON AUTO;"), "results[0]", IrUnknownReason.UnsupportedQuery);
+    [Theory]
+    [InlineData("l.$IDENTITY")]
+    [InlineData("(l.$IDENTITY)")]
+    [InlineData("+l.$IDENTITY")]
+    public void A_pseudo_column_makes_the_result_unknown(string column) =>
+        AssertUnknown(Procedure($"SELECT o.id, {column} AS i {Joined} FOR JSON AUTO;"), "results[0]", IrUnknownReason.UnsupportedQuery);
 
     // ---- subqueries -----------------------------------------------------------------------------------------------------
 

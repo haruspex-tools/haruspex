@@ -1,6 +1,6 @@
 namespace Haruspex.DifferentialTests;
 
-// A column written in parentheses in a select list: the name SQL Server gives it, which Binder.ColumnName follows.
+// A column written in parentheses or after a unary plus in a select list: the name SQL Server gives it, which Binder.ColumnName follows.
 public partial class BindingObservationTests
 {
     /// <summary>A table with an identity column, a ROWGUIDCOL, a name that needs brackets and a string, and one row.</summary>
@@ -29,6 +29,12 @@ public partial class BindingObservationTests
     [InlineData("SELECT (t.id) + 0 FROM dbo.obs_wrapped AS t")]
     [InlineData("SELECT (t.id + 0) FROM dbo.obs_wrapped AS t")]
     [InlineData("SELECT -(t.id) FROM dbo.obs_wrapped AS t")]
+    [InlineData("SELECT -(-t.id) FROM dbo.obs_wrapped AS t")]
+    [InlineData("SELECT +(-t.id) FROM dbo.obs_wrapped AS t")]
+    [InlineData("SELECT ~t.id FROM dbo.obs_wrapped AS t")]
+    [InlineData("SELECT ~~t.id FROM dbo.obs_wrapped AS t")]
+    [InlineData("SELECT CAST(t.id AS int) FROM dbo.obs_wrapped AS t")]
+    [InlineData("SELECT IIF(1 = 1, t.id, 0) FROM dbo.obs_wrapped AS t")]
     [InlineData("SELECT (1)")]
     [InlineData("DECLARE @v int = 1; SELECT (@v)")]
     [InlineData("SELECT (SELECT t.id) FROM dbo.obs_wrapped AS t")]
@@ -40,8 +46,29 @@ public partial class BindingObservationTests
     [InlineData("SELECT +t.id FROM dbo.obs_wrapped AS t")]
     [InlineData("SELECT +(t.id) FROM dbo.obs_wrapped AS t")]
     [InlineData("SELECT (+t.id) FROM dbo.obs_wrapped AS t")]
-    // Not modelled: haruspex leaves it unnamed, which claims nothing.
-    public async Task A_column_after_a_unary_plus_keeps_its_name(string query) => Assert.Equal("name: id", await Names(query));
+    [InlineData("SELECT +(+(t.id)) FROM dbo.obs_wrapped AS t")]
+    [InlineData("SELECT d.id FROM (SELECT +t.id FROM dbo.obs_wrapped AS t) AS d")]
+    [InlineData("SELECT +$IDENTITY FROM dbo.obs_wrapped")]
+    public async Task A_column_after_a_unary_plus_keeps_its_name(string query)
+    {
+        Assert.Equal("name: id", await Names(query));
+        Assert.EndsWith(""": [{"id":1}]""", (await Run([Wrapped], query + " FOR JSON PATH;")).ToString(), StringComparison.Ordinal);
+        Assert.EndsWith(""": [{"id":1}]""", (await Run([Wrapped], query + " FOR JSON AUTO;")).ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_string_after_a_unary_plus_keeps_its_name_and_select_into_copies_an_identity_through_one()
+    {
+        Assert.Equal("name: s", await Names("SELECT +t.s FROM dbo.obs_wrapped AS t"));
+        Assert.Equal(
+            "name,is_identity: id,True | name,is_identity: id,True",
+            (await Run([Wrapped], """
+                SELECT +t.id INTO #plus FROM dbo.obs_wrapped AS t;
+                SELECT (t.id) INTO #wrapped FROM dbo.obs_wrapped AS t;
+                SELECT name, is_identity FROM tempdb.sys.columns WHERE object_id = OBJECT_ID('tempdb..#plus');
+                SELECT name, is_identity FROM tempdb.sys.columns WHERE object_id = OBJECT_ID('tempdb..#wrapped');
+                """)).ToString());
+    }
 
     [Theory]
     [InlineData("SELECT t.s COLLATE Latin1_General_BIN2 FROM dbo.obs_wrapped AS t")]
@@ -49,6 +76,8 @@ public partial class BindingObservationTests
     [InlineData("SELECT (t.s) COLLATE Latin1_General_BIN2 FROM dbo.obs_wrapped AS t")]
     [InlineData("SELECT (t.s COLLATE Latin1_General_BIN2) FROM dbo.obs_wrapped AS t")]
     [InlineData("SELECT ((t.s) COLLATE Latin1_General_BIN2) FROM dbo.obs_wrapped AS t")]
+    [InlineData("SELECT +t.s COLLATE Latin1_General_BIN2 FROM dbo.obs_wrapped AS t")]
+    [InlineData("SELECT (+t.s) COLLATE DATABASE_DEFAULT FROM dbo.obs_wrapped AS t")]
     public async Task A_column_with_collate_has_no_name_in_parentheses_or_not(string query)
     {
         Assert.Equal("name: (none)", await Names(query));

@@ -1689,14 +1689,14 @@ the column of a view, a derived table, a CTE, `SELECT … INTO` and `OUTPUT`. Ea
 
 - **A column reference** is named after its column, and parentheses around it change nothing, however many: `(t.id)`, `((t.id))`
   and `(t.[id])` are `id` (`A_column_in_parentheses_keeps_its_name`, `A_column_in_parentheses_is_a_for_json_key_of_its_name`,
-  `A_column_in_parentheses_names_the_column_of_a_view_a_table_made_from_it_and_output`). `$IDENTITY` is named after the table's
-  identity column (`Identity_is_named_after_the_tables_identity_column`), and `$action` is `$action`, in parentheses too.
-- **Any other expression** has no name, in parentheses or not: `(t.id) + 0`, `(t.id + 0)`, `(SELECT t.id)`
+  `A_column_in_parentheses_names_the_column_of_a_view_a_table_made_from_it_and_output`). Nor does a unary plus, with
+  parentheses in any order: `+t.id`, `+(t.id)` and `(+t.id)` are `id` too (`A_column_after_a_unary_plus_keeps_its_name`). `$IDENTITY` is named after the table's
+  identity column (`Identity_is_named_after_the_tables_identity_column`), and `$action` is `$action`, in parentheses too. The
+  one rule, `Binder.Reference`, also says which columns `FOR JSON AUTO` nests by.
+- **Any other expression** has no name, in parentheses or not: `(t.id) + 0`, `-t.id`, `~t.id`, `CAST(t.id AS int)`, `(SELECT t.id)`
   (`An_expression_in_parentheses_has_no_name`). A column with `COLLATE` is one, even with the collation it has already
   (`A_column_with_collate_has_no_name_in_parentheses_or_not`). A rowset with such a column is `unnamed-column`, and so is
   `FOR JSON`, which refuses it (13605, `For_json_refuses_an_expression_in_parentheses_without_an_alias`).
-- **Not modelled:** a column after a unary plus, `+t.id`, which the server names `id`
-  (`A_column_after_a_unary_plus_keeps_its_name`), is left `unnamed-column`.
 
 ## `SELECT *`
 
@@ -2015,7 +2015,7 @@ columns by the sources they read. Microsoft's page describes the nesting only lo
   (`Derived_tables_and_values_are_tables_to_for_json_auto_and_built_in_rowset_functions_are_not`,
   `Openxml_and_a_system_view_are_tables_to_for_json_auto`). A `FROM` with no table is refused (13600,
   `For_json_auto_refuses_a_query_whose_from_has_no_table`), though a table no column reads is enough.
-- **One object per table, in a chain.** A table whose bare column (in parentheses or not, without `COLLATE`) the select list
+- **One object per table, in a chain.** A table whose bare column (in parentheses or after a unary plus or not, without `COLLATE`) the select list
   holds gets an object, nested inside the object of the table whose first column stands before its own, whatever the `FROM`'s
   order or joins (`For_json_auto_nests_tables_in_a_chain_in_the_order_their_first_columns_are_selected`). A table's columns all
   go in its object, wherever they stand, and the array of the object inside comes last

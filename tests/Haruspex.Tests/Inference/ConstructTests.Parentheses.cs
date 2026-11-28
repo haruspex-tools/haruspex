@@ -36,13 +36,18 @@ public partial class ConstructTests
     [InlineData("SELECT (SELECT t.id) FROM dbo.t AS t")]
     [InlineData("SELECT ((SELECT t.id)) FROM dbo.t AS t")]
     [InlineData("SELECT (1) FROM dbo.t AS t")]
-    // The server names this one id, which is not modelled (A_column_after_a_unary_plus_keeps_its_name).
-    [InlineData("SELECT +(t.id) FROM dbo.t AS t")]
+    [InlineData("SELECT -(-t.id) FROM dbo.t AS t")]
+    [InlineData("SELECT +(-t.id) FROM dbo.t AS t")]
+    [InlineData("SELECT ~t.id FROM dbo.t AS t")]
+    [InlineData("SELECT CAST(t.id AS int) FROM dbo.t AS t")]
+    [InlineData("SELECT IIF(1 = 1, t.id, 0) FROM dbo.t AS t")]
     // A column with COLLATE has no name, wherever the COLLATE stands (A_column_with_collate_has_no_name_in_parentheses_or_not).
     [InlineData("SELECT t.name COLLATE Latin1_General_BIN2 FROM dbo.t AS t")]
     [InlineData("SELECT (t.name) COLLATE Latin1_General_BIN2 FROM dbo.t AS t")]
     [InlineData("SELECT (t.name COLLATE Latin1_General_BIN2) FROM dbo.t AS t")]
     [InlineData("SELECT ((t.name) COLLATE Latin1_General_BIN2) FROM dbo.t AS t")]
+    [InlineData("SELECT +t.name COLLATE Latin1_General_BIN2 FROM dbo.t AS t")]
+    [InlineData("SELECT (+t.name) COLLATE DATABASE_DEFAULT FROM dbo.t AS t")]
     public void An_expression_in_parentheses_or_a_column_with_collate_has_no_name(string query)
     {
         foreach (var clause in new[] { "", " FOR JSON PATH", " FOR JSON AUTO" })
@@ -50,6 +55,36 @@ public partial class ConstructTests
     }
 
     [Theory]
+    [InlineData("SELECT +t.id, +t.code FROM dbo.t AS t")]
+    [InlineData("SELECT +(t.id), (+t.code) FROM dbo.t AS t")]
+    [InlineData("SELECT +(+(t.id)), (+(+code)) FROM dbo.t AS t")]
+    [InlineData("SELECT * FROM (SELECT +t.id, (+t.code) FROM dbo.t AS t) AS d")]
+    [InlineData("WITH c AS (SELECT +t.id, +(t.code) FROM dbo.t AS t) SELECT +c.id, c.code FROM c")]
+    public void A_column_after_a_unary_plus_is_named_after_the_column(string query)
+    {
+        // A_column_after_a_unary_plus_keeps_its_name.
+        foreach (var clause in new[] { "", " FOR JSON PATH", " FOR JSON AUTO" })
+        {
+            var doc = Procedure(query + clause + ";");
+
+            Assert.Empty(doc.Unknowns);
+            Assert.Equal(["id", "code"], RowFields(doc).Select(f => f.Name));
+        }
+    }
+
+    [Theory]
+    [InlineData("SELECT +o.order_id, o.note INTO #made FROM dbo.orders AS o;")]
+    [InlineData("SELECT (o.order_id), o.note INTO #made FROM dbo.orders AS o;")]
+    public void An_insert_that_skips_an_identity_made_through_a_unary_plus_or_parentheses_claims_nothing(string into)
+    {
+        // A_string_after_a_unary_plus_keeps_its_name_and_select_into_copies_an_identity_through_one: so this insert is accepted.
+        var doc = OrdersProcedure(into + " INSERT INTO #made VALUES ('a'); SELECT * FROM #made;");
+
+        Assert.NotEmpty(doc.Unknowns);
+    }
+
+    [Theory]
+    [InlineData("SELECT +$identity, o.note FROM dbo.orders AS o;")]
     [InlineData("SELECT ($identity), (o.note) FROM dbo.orders AS o;")]
     [InlineData("SELECT ((o.$identity)), o.note FROM dbo.orders AS o;")]
     public void Identity_in_parentheses_is_named_after_the_identity_column(string body) =>

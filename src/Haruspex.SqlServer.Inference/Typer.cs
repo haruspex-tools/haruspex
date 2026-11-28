@@ -210,15 +210,11 @@ internal sealed partial class Typer(
             : null;
 
     /// <summary>
-    /// What a select-list expression reads when it is a bare column reference, in parentheses or not and without <c>COLLATE</c>,
-    /// as binding resolves it; null for any other expression (see <see cref="RowColumn.Bare"/>).
+    /// What a select-list expression reads when it is a bare column reference (<see cref="Binder.Reference"/>), as binding
+    /// resolves it; null for any other expression (see <see cref="RowColumn.Bare"/>).
     /// </summary>
-    private Resolution? Bare(ScalarExpression expression, ReadScope scope) => expression switch
-    {
-        ParenthesisExpression { Collation: null } parenthesis => Bare(parenthesis.Expression, scope),
-        ColumnReferenceExpression { Collation: null } column => binder.Resolve(column, scope.Bound),
-        _ => null,
-    };
+    private Resolution? Bare(ScalarExpression expression, ReadScope scope) =>
+        Binder.Reference(expression) is { } column ? binder.Resolve(column, scope.Bound) : null;
 
     /// <summary>The name SQL Server gives the one column of top-level FOR JSON output.</summary>
     private const string JsonOutputColumn = "JSON_F52E2B61-18A1-11d1-B105-00805F49916B";
