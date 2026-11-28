@@ -2835,6 +2835,11 @@ Observed in `FunctionObservationTests.Session.cs`.
   start of a batch, after a query of no rows, in a `CATCH`, and inside a scalar function
   (`Rowcount_trancount_and_error_are_int_rowcount_big_a_bigint_and_none_is_ever_null`). The other global variables
   (`@@SPID`, `@@VERSION`, …) are not modelled.
+- **`XACT_STATE()`** is `smallint`, never null, and -1, 0 or 1, as a range and as a closed set, so the Zod is
+  `z.literal([-1, 0, 1])`: 0 outside a transaction, 1 in one that can commit (a trigger's statement among them) and -1 in one
+  that can only be rolled back, in a batch, a procedure, a function, a trigger and a `CATCH`. The server describes it as
+  nullable, as it does `ISDATE`, but gave a value in every state
+  (`Xact_state_is_a_smallint_of_minus_1_0_or_1_and_never_null_in_any_state`).
 - **`SCOPE_IDENTITY()`** and **`@@IDENTITY`** are `numeric(38,0)`, `session-state`: NULL before an insert gives an identity, in
   the scope or the session, and again after an insert into a table without one, even when an insert before it gave one. An
   insert of no rows leaves either as it was. A procedure called after an insert sees `@@IDENTITY` but not `SCOPE_IDENTITY()`

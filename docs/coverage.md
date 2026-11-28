@@ -15,8 +15,8 @@ type something, it claims nothing about it, and the unknown's reason links to wh
 | What | Count |
 |---|---:|
 | Built-in functions the reference documents | 340 |
-| In the catalogue | 147 |
-| Not in it, and unknown where they are called | 191 |
+| In the catalogue | 148 |
+| Not in it, and unknown where they are called | 190 |
 | Not in it, and read without an unknown, as a condition that proves nothing | 2 |
 | Constructs ScriptDom parses | 567 |
 | Modelled, wholly or in part | 179 |
@@ -501,7 +501,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### System functions
 
-16 of 33 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/system-functions-transact-sql?view=sql-server-ver17).
+17 of 33 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/system-functions-transact-sql?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
@@ -537,7 +537,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 | `SESSION_CONTEXT` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
 | `ERROR_MESSAGE` | `scalar.error_message` | nvarchar(4000) | `session-state` | [Error_functions_are_null_outside_a_catch_and_error_procedure_inside_one_for_an_error_outside_a_module](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Session.cs) |
 | `ERROR_NUMBER` | `scalar.error_number` | int | `session-state` | [Error_functions_are_null_outside_a_catch_and_error_procedure_inside_one_for_an_error_outside_a_module](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Session.cs) |
-| `XACT_STATE` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `XACT_STATE` | `scalar.xact_state` | smallint, -1, 0 or 1, never null |  | [Xact_state_is_a_smallint_of_minus_1_0_or_1_and_never_null_in_any_state](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Session.cs) |
 
 ### System statistical functions
 

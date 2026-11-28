@@ -1,0 +1,134 @@
+{
+  "irVersion": "0.25",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/transaction_state.sql": "42542373923b008bf44c8e664f6405026e675db564c30a53966643092c79d510"
+    }
+  },
+  "objects": [
+    {
+      "id": "gym.transaction_state",
+      "name": "TransactionState",
+      "kind": "procedure",
+      "at": "procedures/transaction_state.sql:1:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "TransactionStateRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "TransactionStateReport": {
+      "kind": "object",
+      "identity": {
+        "procedure": "gym.transaction_state",
+        "path": "results[0][].report<json>"
+      },
+      "fields": [
+        {
+          "name": "state",
+          "type": {
+            "kind": "number",
+            "format": "int16",
+            "sql": "smallint",
+            "min": {
+              "value": -1,
+              "inclusive": true,
+              "from": {
+                "engine": "XACT_STATE"
+              }
+            },
+            "max": {
+              "value": 1,
+              "inclusive": true,
+              "from": {
+                "engine": "XACT_STATE"
+              }
+            },
+            "values": {
+              "match": "exact",
+              "items": [-1,0,1
+              ],
+              "from": [
+                {
+                  "engine": "XACT_STATE"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "TransactionStateRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "gym.transaction_state",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "state",
+          "type": {
+            "kind": "number",
+            "format": "int16",
+            "sql": "smallint",
+            "min": {
+              "value": -1,
+              "inclusive": true,
+              "from": {
+                "engine": "XACT_STATE"
+              }
+            },
+            "max": {
+              "value": 1,
+              "inclusive": true,
+              "from": {
+                "engine": "XACT_STATE"
+              }
+            },
+            "values": {
+              "match": "exact",
+              "items": [-1,0,1
+              ],
+              "from": [
+                {
+                  "engine": "XACT_STATE"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "report",
+          "type": {
+            "kind": "json-text",
+            "content": {
+              "ref": "TransactionStateReport"
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}
