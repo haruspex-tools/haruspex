@@ -165,7 +165,7 @@ internal sealed partial class Typer
         {
             // With one table there is one object, whatever the expression becomes (observed:
             // With_one_table_every_expression_is_in_the_one_object).
-            null when sources.Count(s => SourceKind(s) != AutoSource.NotTable) <= 1 || NeverBecomesAColumn(column.Expression) => (null, null),
+            null when sources.Count(s => SourceKind(s) != AutoSource.NotTable) <= 1 || column.StaysAnExpression => (null, null),
             null => (null, Unsupported(
                 IrUnknownReason.UnsupportedQuery,
                 $"FOR JSON AUTO nests the column {Text(column.At)} by what the server simplifies its expression to, which may be a column of one of the query's tables.",
@@ -191,8 +191,8 @@ internal sealed partial class Typer
     /// Whether a select-list expression that is no bare column is of a form observed never to become one when the query
     /// compiles, so that <c>AUTO</c> places it as a column of no table: a literal or a variable, an operator (no identity
     /// folds, not <c>n + 0</c> nor <c>-(-n)</c>), a scalar subquery, an aggregate, a window function, a function of the catalogue,
-    /// an <c>xml</c> method, <c>COALESCE</c> whose first argument is a bare column, and a conversion, <c>COLLATE</c> or
-    /// conditional all of whose results are such forms (observed:
+    /// an <c>xml</c> method, <c>COALESCE</c> whose first argument is a bare column of a stored table (<paramref name="stored"/>),
+    /// and a conversion, <c>COLLATE</c> or conditional all of whose results are such forms (observed:
     /// An_expression_of_a_kept_form_is_a_column_of_no_table_with_operands_from_one_table_or_both,
     /// An_aggregate_is_a_column_of_no_table).
     /// </summary>
@@ -203,35 +203,47 @@ internal sealed partial class Typer
     /// columns of no table where they change the value (The_same_forms_are_columns_of_no_table_where_they_change_the_value). A
     /// form not listed here was not observed. The probes are <c>AutoPlacement</c>'s, in <c>tests/Shared</c>.
     /// </remarks>
-    private static bool NeverBecomesAColumn(ScalarExpression? expression) => expression switch
+    /// <param name="expression">The select-list expression.</param>
+    /// <param name="stored">
+    /// Whether a column reference reads a table's, a temporary table's or a table variable's column. Any other source's column
+    /// may be a NULL literal, which <c>COALESCE</c> drops (Coalesce_of_a_column_that_is_a_null_literal_is_placed_as_its_next_argument);
+    /// a stored column never is one. No other kept form folds through a constant
+    /// (An_expression_of_a_kept_form_is_a_column_of_no_table_over_a_column_that_is_a_constant).
+    /// </param>
+    internal static bool NeverBecomesAColumn(ScalarExpression? expression, Func<ColumnReferenceExpression, bool> stored)
     {
-        Literal or VariableReference or GlobalVariableExpression => true,
-        BinaryExpression or ScalarSubquery => true,
-        UnaryExpression { UnaryExpressionType: UnaryExpressionType.Positive } plus => NeverBecomesAColumn(plus.Expression),
-        UnaryExpression => true,
-        ParenthesisExpression parenthesis => NeverBecomesAColumn(parenthesis.Expression),
-        CastCall cast => NeverBecomesAColumn(cast.Parameter),
-        TryCastCall cast => NeverBecomesAColumn(cast.Parameter),
-        ConvertCall convert => NeverBecomesAColumn(convert.Parameter),
-        TryConvertCall convert => NeverBecomesAColumn(convert.Parameter),
-        CaseExpression @case => (@case.ElseExpression is null || NeverBecomesAColumn(@case.ElseExpression)) && @case switch
+        return Kept(expression);
+
+        bool Kept(ScalarExpression? expression) => expression switch
         {
-            SearchedCaseExpression searched => searched.WhenClauses.All(w => NeverBecomesAColumn(w.ThenExpression)),
-            SimpleCaseExpression simple => simple.WhenClauses.All(w => NeverBecomesAColumn(w.ThenExpression)),
+            Literal or VariableReference or GlobalVariableExpression => true,
+            BinaryExpression or ScalarSubquery => true,
+            UnaryExpression { UnaryExpressionType: UnaryExpressionType.Positive } plus => Kept(plus.Expression),
+            UnaryExpression => true,
+            ParenthesisExpression parenthesis => Kept(parenthesis.Expression),
+            CastCall cast => Kept(cast.Parameter),
+            TryCastCall cast => Kept(cast.Parameter),
+            ConvertCall convert => Kept(convert.Parameter),
+            TryConvertCall convert => Kept(convert.Parameter),
+            CaseExpression @case => (@case.ElseExpression is null || Kept(@case.ElseExpression)) && @case switch
+            {
+                SearchedCaseExpression searched => searched.WhenClauses.All(w => Kept(w.ThenExpression)),
+                SimpleCaseExpression simple => simple.WhenClauses.All(w => Kept(w.ThenExpression)),
+                _ => false,
+            },
+            IIfCall iif => Kept(iif.ThenExpression) && Kept(iif.ElseExpression),
+            NullIfExpression nullIf => Kept(nullIf.FirstExpression),
+            // A stored column is never a constant NULL, the one thing COALESCE drops, so with one first it stays a choice.
+            CoalesceExpression coalesce => (Binder.Reference(coalesce.Expressions[0]) is { } first && stored(first)) || coalesce.Expressions.All(Kept),
+            LeftFunctionCall or RightFunctionCall or AtTimeZoneCall => true,
+            ParameterlessCall { ParameterlessCallType: ParameterlessCallType.CurrentTimestamp } => true,
+            FunctionCall { CallTarget: not null } method => XmlMethods.Named(method.FunctionName.Value) is not null,
+            FunctionCall { OverClause: not null } call => BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Window) is not null,
+            FunctionCall call => BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) is not null
+                || BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Aggregate) is not null,
             _ => false,
-        },
-        IIfCall iif => NeverBecomesAColumn(iif.ThenExpression) && NeverBecomesAColumn(iif.ElseExpression),
-        NullIfExpression nullIf => NeverBecomesAColumn(nullIf.FirstExpression),
-        // A column is never a constant NULL, the one thing COALESCE drops, so with one first it stays a choice.
-        CoalesceExpression coalesce => Binder.Reference(coalesce.Expressions[0]) is not null || coalesce.Expressions.All(NeverBecomesAColumn),
-        LeftFunctionCall or RightFunctionCall or AtTimeZoneCall => true,
-        ParameterlessCall { ParameterlessCallType: ParameterlessCallType.CurrentTimestamp } => true,
-        FunctionCall { CallTarget: not null } method => XmlMethods.Named(method.FunctionName.Value) is not null,
-        FunctionCall { OverClause: not null } call => BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Window) is not null,
-        FunctionCall call => BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) is not null
-            || BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Aggregate) is not null,
-        _ => false,
-    };
+        };
+    }
 
     private static UnknownShape NotObserved(BoundSource source, SourceLocation at) =>
         Unsupported(IrUnknownReason.UnsupportedQuery, $"FOR JSON AUTO's nesting of {Text(source.Syntax)} was not observed.", at);

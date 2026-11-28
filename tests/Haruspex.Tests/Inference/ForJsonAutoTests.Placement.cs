@@ -22,6 +22,7 @@ public partial class ForJsonAutoTests
         "*.*",
         ("tables.sql", $"CREATE TABLE dbo.t ({AutoPlacement.Columns});\nGO\nCREATE TABLE dbo.u ({AutoPlacement.Columns});"),
         ("f.sql", "CREATE FUNCTION dbo.same (@x int) RETURNS int AS BEGIN RETURN @x; END"),
+        ("v.sql", "CREATE VIEW dbo.v AS SELECT id, t_id, k, n FROM dbo.t;"),
         ("p.sql", $"CREATE PROCEDURE dbo.p AS\n{AutoPlacement.Parameters}\n{query}"));
 
     private static IEnumerable<string> BothWays(string expression) =>
@@ -74,6 +75,31 @@ public partial class ForJsonAutoTests
             Assert.Contains("p.sql:3:14", unknown.Detail, StringComparison.Ordinal);
         }
     }
+
+    [Theory]
+    [InlineData("(SELECT id, t_id, k, NULL AS n FROM dbo.t) AS t")]
+    [InlineData("(SELECT d.id, d.t_id, d.k, d.n FROM (SELECT id, t_id, k, NULL AS n FROM dbo.t) AS d) AS t")]
+    [InlineData("c AS t")]
+    [InlineData("(VALUES (1, 1, 1, NULL)) AS t (id, t_id, k, n)")]
+    [InlineData("dbo.t AS t0 CROSS APPLY (SELECT t0.id, t0.t_id, t0.k, NULL AS n) AS t")]
+    [InlineData("dbo.v AS t")]
+    public void Coalesce_of_a_column_no_table_stores_makes_the_result_unknown(string source)
+    {
+        // Coalesce_of_a_column_that_is_a_null_literal_is_placed_as_its_next_argument. A view's column may be one too.
+        foreach (var z in new[] { "COALESCE(t.n, u.n)", "COALESCE(t.n, NULL, u.n)", "COALESCE((t.n), u.n)", "COALESCE(+t.n, u.n)" })
+        {
+            var unknown = Unknown(Over($"WITH c AS (SELECT id, t_id, k, NULL AS n FROM dbo.t) SELECT u.id, {z} AS z, t.id AS tid FROM dbo.u AS u JOIN {source} ON t.id = u.t_id FOR JSON AUTO;"), "results[0]");
+            Assert.Contains("simplifies", unknown.Detail, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData("CREATE TABLE #s (id int NOT NULL, n int NULL);", "#s")]
+    [InlineData("DECLARE @s TABLE (id int NOT NULL, n int NULL);", "@s")]
+    public void Coalesce_of_a_temporary_tables_or_a_table_variables_column_first_is_a_column_of_no_table(string declared, string table) =>
+        Assert.Equal(
+            "id,z",
+            Keys(Over($"{declared} SELECT t.id, COALESCE(s.n, t.n) AS z FROM dbo.t AS t JOIN {table} AS s ON s.id = t.id FOR JSON AUTO;")));
 
     [Theory]
     [MemberData(nameof(NotPlaced))]

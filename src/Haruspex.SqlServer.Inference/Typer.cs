@@ -185,6 +185,7 @@ internal sealed partial class Typer(
                         Description = Described(scalar.Expression, row),
                         JsonNeverFolded = value.IsLiveJson && NeverFoldedAsJson(scalar.Expression, row),
                         Bare = Bare(scalar.Expression, scope),
+                        StaysAnExpression = NeverBecomesAColumn(scalar.Expression, c => Stored(binder.Resolve(c, row.Bound))),
                     });
                     break;
                 case SelectStarExpression all:
@@ -215,6 +216,9 @@ internal sealed partial class Typer(
     /// </summary>
     private Resolution? Bare(ScalarExpression expression, ReadScope scope) =>
         Binder.Reference(expression) is { } column ? binder.Resolve(column, scope.Bound) : null;
+
+    /// <summary>A column a table, a temporary table or a table variable stores, which is never a literal.</summary>
+    private static bool Stored(Resolution? column) => column is TableColumn or RelationColumn { Relation: TemporaryTable or TableVariable };
 
     /// <summary>The name SQL Server gives the one column of top-level FOR JSON output.</summary>
     private const string JsonOutputColumn = "JSON_F52E2B61-18A1-11d1-B105-00805F49916B";

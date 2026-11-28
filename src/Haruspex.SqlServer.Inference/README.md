@@ -2033,8 +2033,11 @@ columns by the sources they read. Microsoft's page describes the nesting only lo
   (`An_expression_of_a_kept_form_is_a_column_of_no_table_with_operands_from_one_table_or_both`,
   `An_aggregate_is_a_column_of_no_table`): a literal or a variable, an operator (no identity folds, not `n + 0`), a scalar
   subquery, an aggregate, a window function, a function of the catalogue, an `xml` method, `COALESCE` whose first argument is a
-  bare column, and a conversion, `COLLATE` or conditional all of whose results are such forms. Any other is `unsupported-query`,
+  bare column of a table, a temporary table or a table variable, and a conversion, `COLLATE` or conditional all of whose results are such forms. Any other is `unsupported-query`,
   naming the column. With one table there is one object, so every expression is placed
+  A column of a derived table, a CTE, `VALUES` or an `APPLY` may be a NULL literal, which `COALESCE` drops and nests the next
+  argument as its column (`Coalesce_of_a_column_that_is_a_null_literal_is_placed_as_its_next_argument`); no other kept form
+  folds through a constant (`An_expression_of_a_kept_form_is_a_column_of_no_table_over_a_column_that_is_a_constant`).
   (`With_one_table_every_expression_is_in_the_one_object`). The probes are in `tests/Shared/AutoPlacement.cs`.
 - **Keys.** A column's key is its name; a dotted alias is one key, never a path
   (`For_json_auto_writes_a_dotted_alias_as_one_key`). An inner array's key is its table's alias, or else the name the `FROM`

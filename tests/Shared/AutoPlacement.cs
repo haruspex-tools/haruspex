@@ -96,6 +96,12 @@ internal static class AutoPlacement
         "IIF(1=1, A.x.query('.'), NULL)", "IDENT_CURRENT(A.s)", "A.n << 0", "A.n >> 0",
     ];
 
+    /// <summary>
+    /// <c>COALESCE</c> whose first argument is a column that may be a NULL literal, of a derived table, a CTE, <c>VALUES</c> or an
+    /// <c>APPLY</c>: the server drops it and nests the next argument as that column.
+    /// </summary>
+    public static readonly string[] CoalesceOverAConstant = ["COALESCE(A.n, B.n)", "COALESCE(A.n, NULL, B.n)", "COALESCE(A.n, NULL, NULL, B.n)", "COALESCE((A.n), B.n)", "COALESCE(+A.n, B.n)"];
+
     /// <summary>Aggregates, over a grouped query.</summary>
     public static readonly string[] FlatGrouped =
     [

@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
 
@@ -25,38 +27,100 @@ public partial class ForJsonObservationTests
         { "FROM #t AS t JOIN #u AS u ON u.t_id = t.id WHERE u.n = 4 AND t.n IS NOT NULL AND t.n = 3 AND u.n IS NOT NULL", "" },
     };
 
+    /// <summary>
+    /// One table's columns as constants, which the server may fold through: a NULL literal and a value, in a derived table, an
+    /// <c>APPLY</c> and <c>VALUES</c>. The other table's are stored, and each expression is written both ways round.
+    /// </summary>
+    public static TheoryData<string> ConstantQueries => [.. NullQueries, $"FROM {Constant(Values)} AS t JOIN #u AS u ON u.t_id = t.id"];
+
+    /// <summary>The same, with NULL literals only.</summary>
+    public static TheoryData<string> NullQueries =>
+    [
+        $"FROM {Constant(Nulls)} AS t JOIN #u AS u ON u.t_id = t.id",
+        $"FROM #t AS t0 CROSS APPLY (SELECT t0.id, t0.t_id, t0.k, {Nulls}) AS t JOIN #u AS u ON u.t_id = t.id",
+        $"FROM (VALUES (1, 1, 1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)) AS t (id, t_id, k, n, nn, s, sn, de, f, d2, bg, dto, mx, vb, x) JOIN #u AS u ON u.t_id = t.id",
+        $"WITH c AS (SELECT id, t_id, k, {Nulls} FROM #t) SELECT t.id FROM c AS t JOIN #u AS u ON u.t_id = t.id",
+    ];
+
+    /// <summary>A NULL literal for each column the forms read.</summary>
+    private const string Nulls = "NULL AS n, NULL AS nn, NULL AS s, NULL AS sn, NULL AS de, NULL AS f, NULL AS d2, NULL AS bg, NULL AS dto, NULL AS mx, NULL AS vb, NULL AS x";
+
+    /// <summary>A literal of each of the same columns' types.</summary>
+    private const string Values = "4 AS n, 4 AS nn, N'b' AS s, N'b' AS sn, 2.00 AS de, 2e0 AS f, CAST('2026-01-02' AS datetime2(3)) AS d2, "
+        + "CAST(2 AS bigint) AS bg, CAST('2026-01-02' AS datetimeoffset(3)) AS dto, N'[2]' AS mx, 0x02 AS vb, CAST(N'<a>2</a>' AS xml) AS x";
+
+    private static string Constant(string columns) => $"(SELECT id, t_id, k, {columns} FROM #t)";
+
     private const string Grouped = "FROM #t AS t LEFT JOIN #u AS u ON u.t_id = t.id GROUP BY t.id, u.k, t.n, u.n, t.s, u.s";
 
     /// <summary>
     /// Where the server writes each expression as <c>z</c>: <c>flat</c> when it is a column of no table wherever it stands and
-    /// whichever table is which, or else <c>column</c>. Each is written before <c>u</c> opens, where becoming one of <c>u</c>'s
-    /// columns would open it, and after, where becoming one of <c>t</c>'s would move it out.
+    /// whichever table is which; <c>column</c> when it moves; or the number of the error that refuses it, so that it writes nothing.
+    /// Each is written before <c>u</c> opens, where becoming one of <c>u</c>'s columns would open it, and after, where becoming one
+    /// of <c>t</c>'s would move it out. <paramref name="from"/> may begin with a <c>WITH</c>, whose query's select list is replaced.
     /// </summary>
     private async Task<IReadOnlyList<string>> Placed(string[] expressions, string from, string option)
     {
-        var batch = new StringBuilder(TwoTables);
+        await server.RequireAsync();
+        var token = TestContext.Current.CancellationToken;
+        await using var session = await server.ReadAsync(token);
+        await using (var setup = session.Command(TwoTables.Replace(AutoPlacement.Parameters, "", StringComparison.Ordinal)))
+            await setup.ExecuteNonQueryAsync(token);
+
+        var placed = new List<string>();
         foreach (var expression in expressions)
         {
-            foreach (var (a, b) in new[] { ("u.", "t."), ("t.", "u.") })
+            var outcome = "flat";
+            foreach (var (a, b) in new[] { ("u.", "t."), ("t.", "u."), })
             {
                 var z = expression.Replace("A.", a, StringComparison.Ordinal).Replace("B.", b, StringComparison.Ordinal);
-                batch.Append(CultureInfo.InvariantCulture, $"SELECT t.id, {z} AS z {from} FOR JSON AUTO, INCLUDE_NULL_VALUES{option};\n");
-                batch.Append(CultureInfo.InvariantCulture, $"SELECT t.id, u.k, {z} AS z {from} FOR JSON AUTO, INCLUDE_NULL_VALUES{option};\n");
+                foreach (var (select, flat) in new[] { ("t.id", """[{"id":1,"z":"""), ("t.id, u.k", """[{"id":1,"u":[{"k":1,"z":""") })
+                {
+                    var query = from.StartsWith("WITH", StringComparison.Ordinal)
+                        ? from.Replace("SELECT t.id FROM", $"SELECT {select}, {z} AS z FROM", StringComparison.Ordinal)
+                        : $"SELECT {select}, {z} AS z {from}";
+                    try
+                    {
+                        await using var command = session.Command($"{AutoPlacement.Parameters} {query} FOR JSON AUTO, INCLUDE_NULL_VALUES{option};");
+                        await using var reader = await command.ExecuteReaderAsync(token);
+                        var text = new StringBuilder();
+                        while (await reader.ReadAsync(token))
+                            text.Append(reader.GetString(0));
+                        if (outcome == "flat" && !text.ToString().StartsWith(flat, StringComparison.Ordinal))
+                            outcome = "column";
+                    }
+                    catch (SqlException error)
+                    {
+                        outcome = outcome == "column" ? outcome : $"refused {error.Number.ToString(CultureInfo.InvariantCulture)}";
+                    }
+                }
             }
+
+            placed.Add($"{expression}: {outcome}");
         }
 
-        var written = (await Query(batch.ToString())).Select(set => string.Concat(set)).ToList();
-        Assert.Equal(expressions.Length * 4, written.Count);
-        return [.. expressions.Select((e, i) =>
-            Enumerable.Range(i * 4, 4).All(n => written[n].StartsWith(n % 2 == 0 ? """[{"id":1,"z":""" : """[{"id":1,"u":[{"k":1,"z":""", StringComparison.Ordinal))
-                ? $"{e}: flat"
-                : $"{e}: column")];
+        return placed;
     }
 
     [Theory]
     [MemberData(nameof(TwoTableQueries))]
     public async Task An_expression_of_a_kept_form_is_a_column_of_no_table_with_operands_from_one_table_or_both(string from, string option) =>
         Assert.Equal(AutoPlacement.Flat.Select(e => $"{e}: flat"), await Placed(AutoPlacement.Flat, from, option));
+
+    [Theory]
+    [MemberData(nameof(ConstantQueries))]
+    public async Task An_expression_of_a_kept_form_is_a_column_of_no_table_over_a_column_that_is_a_constant(string from) =>
+        // A NULL literal leaves some forms untyped, which the server refuses; refused, nothing is written, so nothing is misplaced.
+        // COALESCE drops a NULL literal, so with one first (in parentheses or after a plus too) it is the next argument (the test
+        // below), and is left out here.
+        Assert.DoesNotContain(
+            await Placed([.. AutoPlacement.Flat.Where(e => !Regex.IsMatch(e, @"^COALESCE\([(+]*A\."))], from, ""),
+            p => p.EndsWith(": column", StringComparison.Ordinal));
+
+    [Theory]
+    [MemberData(nameof(NullQueries))]
+    public async Task Coalesce_of_a_column_that_is_a_null_literal_is_placed_as_its_next_argument(string from) =>
+        Assert.Equal(AutoPlacement.CoalesceOverAConstant.Select(e => $"{e}: column"), await Placed(AutoPlacement.CoalesceOverAConstant, from, ""));
 
     [Fact]
     public async Task An_aggregate_is_a_column_of_no_table() =>

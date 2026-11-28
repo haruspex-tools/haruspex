@@ -38,4 +38,10 @@ internal sealed record RowColumn(string? Name, Value Value, SourceLocation At, T
     /// and an expression that never becomes a column where it stands (<c>Typer.ForJsonAuto.cs</c>).
     /// </summary>
     public Resolution? Bare { get; init; }
+
+    /// <summary>
+    /// Whether its expression is of a form observed never to become a column when the query compiles, so that
+    /// <c>FOR JSON AUTO</c> over more than one table places it where it stands (<c>Typer.NeverBecomesAColumn</c>).
+    /// </summary>
+    public bool StaysAnExpression { get; init; }
 }
