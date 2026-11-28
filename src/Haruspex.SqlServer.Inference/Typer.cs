@@ -230,10 +230,10 @@ internal sealed partial class Typer(
     /// Why a column has no name haruspex knows: none at all, or, for <c>$IDENTITY</c> and <c>$ROWGUID</c>, the name of a column
     /// of the table, which only the table gives (<see cref="Binder.ColumnName(SelectScalarExpression, QueryScope)"/>).
     /// </summary>
-    private static string Unnamed(RowColumn column) => column.Expression switch
+    private static string Unnamed(RowColumn column) => Binder.Reference(column.Expression) switch
     {
-        ColumnReferenceExpression { ColumnType: ColumnType.PseudoColumnRowGuid } => $"The column {Text(column.At)} is named after its table's ROWGUIDCOL column, which the model of the project doesn't record.",
-        ColumnReferenceExpression { ColumnType: ColumnType.PseudoColumnIdentity } => $"The column {Text(column.At)} is named after the identity column of what it reads, which is known only for a table it names for certain.",
+        { ColumnType: ColumnType.PseudoColumnRowGuid } => $"The column {Text(column.At)} is named after its table's ROWGUIDCOL column, which the model of the project doesn't record.",
+        { ColumnType: ColumnType.PseudoColumnIdentity } => $"The column {Text(column.At)} is named after the identity column of what it reads, which is known only for a table it names for certain.",
         _ => $"The column {Text(column.At)} has no name.",
     };
 

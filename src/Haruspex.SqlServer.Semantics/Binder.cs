@@ -141,11 +141,19 @@ public sealed partial class Binder
     /// of the table it reads; null for any other expression without an alias.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// Parentheses around a column change nothing, however many (observed: A_column_in_parentheses_keeps_its_name,
+    /// A_column_in_parentheses_is_a_for_json_key_of_its_name), but around an expression they give no name either
+    /// (An_expression_in_parentheses_has_no_name). A column with <c>COLLATE</c> is an expression, so it has none, in parentheses or
+    /// not, even with the collation it has already (A_column_with_collate_has_no_name_in_parentheses_or_not).
+    /// </para>
+    /// <para>
     /// <c>$IDENTITY</c> and <c>$ROWGUID</c> are named after the column they stand for, which the table gives, never after their
     /// qualifier (observed: Identity_is_named_after_the_tables_identity_column, Rowguid_is_named_after_the_tables_rowguidcol).
     /// The model records a table's identity column, so <c>$IDENTITY</c> of a table is named; of anything else (a view, a
     /// derived table, an outer query's table bare), and <c>$ROWGUID</c>, whose column the model doesn't record, are left
     /// unnamed, which claims nothing of the result.
+    /// </para>
     /// </remarks>
     /// <param name="column">The column.</param>
     /// <param name="scope">The scope of the query whose select list it is in.</param>
@@ -153,7 +161,7 @@ public sealed partial class Binder
     {
         ArgumentNullException.ThrowIfNull(column);
         ArgumentNullException.ThrowIfNull(scope);
-        if (column.ColumnName is null && column.Expression is ColumnReferenceExpression { ColumnType: ColumnType.PseudoColumnIdentity } identity)
+        if (column.ColumnName is null && Reference(column.Expression) is { ColumnType: ColumnType.PseudoColumnIdentity } identity)
             return IdentityOf(identity, scope)?.Name;
         return ColumnName(column);
     }
@@ -167,10 +175,22 @@ public sealed partial class Binder
     public static string? ColumnName(SelectScalarExpression column)
     {
         ArgumentNullException.ThrowIfNull(column);
-        return column.ColumnName?.Value
-            ?? (column.Expression is ColumnReferenceExpression { ColumnType: ColumnType.PseudoColumnAction } ? "$action" : null)
-            ?? (column.Expression is ColumnReferenceExpression { ColumnType: ColumnType.Regular } regular ? regular.MultiPartIdentifier?.Identifiers[^1].Value : null);
+        return column.ColumnName?.Value ?? Reference(column.Expression) switch
+        {
+            { ColumnType: ColumnType.PseudoColumnAction } => "$action",
+            { ColumnType: ColumnType.Regular } regular => regular.MultiPartIdentifier?.Identifiers[^1].Value,
+            _ => null,
+        };
     }
+
+    /// <summary>
+    /// The column reference a select-list expression is named after: the expression, or what its parentheses hold, when that is
+    /// a column reference with no <c>COLLATE</c> on it or on any of them; null for any other
+    /// (<see cref="ColumnName(SelectScalarExpression, QueryScope)"/>).
+    /// </summary>
+    /// <param name="expression">The select-list expression.</param>
+    public static ColumnReferenceExpression? Reference(ScalarExpression? expression) =>
+        expression is null ? null : WithoutParentheses(expression) as ColumnReferenceExpression is { Collation: null } column ? column : null;
 
     /// <summary>
     /// The identity column <c>$IDENTITY</c> reads: of the table its qualifier names, in the innermost scope that has a source of

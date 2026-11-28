@@ -265,7 +265,7 @@ public class DiagnosticMessagesTests
         (2007, () => Cli(["CREATE PROCEDURE lib.p AS SELECT b.cover FROM lib.book AS b;"])),
         (2008, () => Cli(["CREATE PROCEDURE lib.p AS SELECT x.a FROM lib.missing AS x;"])),
         (2009, () => Cli(["CREATE PROCEDURE lib.p AS SELECT b.nope AS gone FROM lib.book AS b;"])),
-        (2010, () => Cli(["CREATE PROCEDURE lib.p AS SELECT (b.id) FROM lib.book AS b;"])),
+        (2010, () => Cli(["CREATE PROCEDURE lib.p AS SELECT (b.id + 1) FROM lib.book AS b;"])),
         (2011, () => Cli(["CREATE PROCEDURE lib.p AS SELECT b.id AS a, b.title AS a FROM lib.book AS b FOR JSON PATH;"])),
         (2012, () => Cli(["CREATE FUNCTION lib.again(@n int) RETURNS nvarchar(max) AS BEGIN RETURN json_query(lib.again(@n)); END", "CREATE PROCEDURE lib.p AS SELECT json_query(lib.again(b.id)) AS v FROM lib.book AS b FOR JSON PATH;"])),
         (2013, () => Cli(["CREATE PROCEDURE lib.p AS SELECT json_query(b.extra) AS data FROM lib.book AS b FOR JSON PATH;"])),

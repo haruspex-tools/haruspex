@@ -46,8 +46,8 @@ public partial class ConstructTests
         AssertUnknown(Procedure(body), "results[0]", IrUnknownReason.UnsupportedQuery);
 
     [Theory]
-    [InlineData("SELECT (t.id) FROM dbo.t AS t;")]
-    [InlineData("SELECT (t.id) FROM dbo.t AS t FOR JSON PATH;")]
+    [InlineData("SELECT t.id + 0 FROM dbo.t AS t;")]
+    [InlineData("SELECT t.id + 0 FROM dbo.t AS t FOR JSON PATH;")]
     public void An_unnamed_column_makes_the_result_unknown(string body) =>
         AssertUnknown(Procedure(body), "results[0]", IrUnknownReason.UnnamedColumn);
 

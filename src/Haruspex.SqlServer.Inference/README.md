@@ -1681,6 +1681,23 @@ only claiming less: a view grouped by a whole key (`ROLLUP` and its kind would r
 worth it yet), and a view with a join that matches at most one row (proving that needs the joined side's key fixed by its
 `ON`). A view's relation also carries its query's cardinality, so a view of at most one row counts as fixed.
 
+## A select list's names
+
+A column without an alias is named as SQL Server names it (`Binder.ColumnName`), in a result set, as a `FOR JSON` key, and as
+the column of a view, a derived table, a CTE, `SELECT … INTO` and `OUTPUT`. Each rule is observed in
+`BindingObservationTests.Parentheses.cs` and `BindingObservationTests.PseudoColumns.cs`:
+
+- **A column reference** is named after its column, and parentheses around it change nothing, however many: `(t.id)`, `((t.id))`
+  and `(t.[id])` are `id` (`A_column_in_parentheses_keeps_its_name`, `A_column_in_parentheses_is_a_for_json_key_of_its_name`,
+  `A_column_in_parentheses_names_the_column_of_a_view_a_table_made_from_it_and_output`). `$IDENTITY` is named after the table's
+  identity column (`Identity_is_named_after_the_tables_identity_column`), and `$action` is `$action`, in parentheses too.
+- **Any other expression** has no name, in parentheses or not: `(t.id) + 0`, `(t.id + 0)`, `(SELECT t.id)`
+  (`An_expression_in_parentheses_has_no_name`). A column with `COLLATE` is one, even with the collation it has already
+  (`A_column_with_collate_has_no_name_in_parentheses_or_not`). A rowset with such a column is `unnamed-column`, and so is
+  `FOR JSON`, which refuses it (13605, `For_json_refuses_an_expression_in_parentheses_without_an_alias`).
+- **Not modelled:** a column after a unary plus, `+t.id`, which the server names `id`
+  (`A_column_after_a_unary_plus_keeps_its_name`), is left `unnamed-column`.
+
 ## `SELECT *`
 
 `SELECT *` and `alias.*` are expanded wherever a query stands (`Typer.Star.cs`, with binding's `Binder.Star`): a procedure's
