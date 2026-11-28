@@ -39,8 +39,12 @@ internal sealed partial class Typer
         {
             if (function.Redefinition is { } redefinition)
                 return LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Redefined, Redefinitions.Why(redefinition), redefinition.At));
+            // Every table function has a column, so one whose declaration lists none is one whose columns a package didn't keep,
+            // which binding reads as not known rather than none.
             if (function is TableFunction { Body: ClrBody, Returns.Columns.Count: 0 })
                 return Fails(IrUnknownReason.ExternalCode, $"{function.Name} is a CLR function, and the columns it declares can't be read.");
+            if (function is TableFunction { Returns.Columns.Count: 0 })
+                return Fails(IrUnknownReason.EncryptedDefinition, $"{function.Name} lists no columns in the source, as a package keeps an encrypted function, so its columns can't be read.");
             if (function is ScalarFunction)
                 return Fails(IrUnknownReason.UnresolvedTable, $"{function.Name} is a scalar function, not a table.");
 

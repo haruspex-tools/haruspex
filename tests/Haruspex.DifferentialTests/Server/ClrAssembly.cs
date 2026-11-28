@@ -21,6 +21,23 @@ internal sealed record ClrAssembly(byte[] Bytes)
     /// <summary>The assembly, compiled the first time it is asked for.</summary>
     public static ClrAssembly Built => Compiled.Value;
 
+    /// <summary>
+    /// Why the assembly can't be compiled where the tests run; null when it can. The csproj records the <c>dotnet</c> that ran the
+    /// build (<c>DOTNET_HOST_PATH</c>) and its C# compiler, and a build by Visual Studio's MSBuild sets no host, so the tests that
+    /// need the assembly are skipped, saying so, rather than failing to compile it.
+    /// </summary>
+    public static string? WhyNotCompiled => WhyNotCompiledWith(Recorded("DotNetHost"), Recorded("CSharpCompiler"), File.Exists);
+
+    /// <summary>Why the assembly can't be compiled with this host and compiler; null when it can.</summary>
+    /// <param name="host">The <c>dotnet</c> the build recorded, empty when it recorded none.</param>
+    /// <param name="compiler">The C# compiler it recorded.</param>
+    /// <param name="exists">Whether a file is there.</param>
+    internal static string? WhyNotCompiledWith(string? host, string? compiler, Func<string, bool> exists) =>
+        string.IsNullOrEmpty(host) ? "The build recorded no dotnet host (DOTNET_HOST_PATH, which Visual Studio's MSBuild doesn't set), so the CLR test assembly can't be compiled and these observations did not run. Build the tests with dotnet build."
+        : !exists(host) ? $"The dotnet host the build recorded, {host}, isn't there, so the CLR test assembly can't be compiled and these observations did not run."
+        : string.IsNullOrEmpty(compiler) || !exists(compiler) ? $"The C# compiler the build recorded, {compiler}, isn't there, so the CLR test assembly can't be compiled and these observations did not run."
+        : null;
+
     /// <summary>The assembly as a T-SQL binary literal.</summary>
     public string Literal => "0x" + Convert.ToHexString(Bytes);
 
@@ -45,8 +62,9 @@ internal sealed record ClrAssembly(byte[] Bytes)
         if (!EmitCheckPackage.TryRun(Built("DotNetHost"), arguments, folder.Path, out var output, out var why))
             throw new InvalidOperationException($"{name} did not compile: {why}\n{output}");
 
-        static string Built(string key) =>
-            typeof(ClrAssembly).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == key).Value
-            ?? throw new InvalidOperationException($"The build did not record {key}.");
+        static string Built(string key) => Recorded(key) ?? throw new InvalidOperationException($"The build did not record {key}.");
     }
+
+    private static string? Recorded(string key) =>
+        typeof(ClrAssembly).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == key)?.Value;
 }

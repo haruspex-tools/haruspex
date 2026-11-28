@@ -333,6 +333,17 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task A_hash_another_run_withdrew_first_is_withdrawn_again_without_an_error()
+    {
+        // Two runs may both find a killed run's hash a day old; the one that withdraws it second must not fail its setup.
+        var never = "0x" + Convert.ToHexString(System.Security.Cryptography.SHA512.HashData(Guid.NewGuid().ToByteArray()));
+        await using var clr = await ClrDatabase.CreateAsync(server);
+
+        Assert.Equal(10346, await clr.ErrorAsync($"EXEC sys.sp_drop_trusted_assembly {never};"));
+        Assert.Null(await clr.ErrorAsync(ClrDatabase.Withdraw(never)));
+    }
+
+    [Fact]
     public async Task A_test_database_withdraws_the_trust_of_its_assembly_and_strict_security_stays_on()
     {
         const string state = """
@@ -344,8 +355,12 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
         await using (var clr = await ClrDatabase.CreateAsync(server))
             Assert.Equal("trusted,strict: 1,1", (await clr.CallAsync(query)).ToString());
 
+        // Every test of the run trusts the same hash in turn, so the trust is looked at while holding the lock they take
+        // (ClrDatabase), or another test may have trusted it again in between.
         await using var after = await server.ScratchAsync();
         await using var session = await after.SessionAsync(TestContext.Current.CancellationToken);
+        await using (var locking = session.Command($"EXEC master.sys.sp_getapplock @Resource = N'haruspex_test_{ClrAssembly.Built.Hash[..34]}', @LockMode = 'Exclusive', @LockOwner = 'Session';"))
+            await locking.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         await using var command = session.Command(query);
         Assert.Equal("trusted,strict: 0,1", (await ObservedCall.Read(command, errorsAsMessages: false, TestContext.Current.CancellationToken)).ToString());
     }

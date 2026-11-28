@@ -235,4 +235,27 @@ public class ClrFunctionTests
         Assert.NotEmpty(unknowns);
         Assert.All(unknowns, u => Assert.Equal(IrUnknownReason.ExternalCode, u.Reason));
     }
+
+    /// <summary>An encrypted multi-statement function's element, as an extract writes one: no body, and here no columns listed.</summary>
+    private const string EncryptedTableFunctionElement = """
+        <Element Type="SqlMultiStatementTableValuedFunction" Name="[dir].[group_members]">
+          <Property Name="IsAnsiNullsOn" /><Property Name="IsQuotedIdentifierOn" /><Property Name="IsEncrypted" Value="True" />
+          <Relationship Name="Columns"></Relationship>
+        </Element>
+        """;
+
+    [Theory]
+    [InlineData("m.member_id, m.display_name")]
+    [InlineData("member_id")]
+    [InlineData("*")]
+    [InlineData("m.*")]
+    public void A_t_sql_table_function_whose_package_lists_no_columns_is_unknown(string select)
+    {
+        // The binder's rule for a table function that lists no columns (its columns aren't known, rather than none) holds for
+        // one that isn't CLR: an encrypted multi-statement function an extract keeps without its columns. The typer failed on it.
+        var unknowns = FromPackage(EncryptedTableFunctionElement, select).Unknowns;
+
+        Assert.NotEmpty(unknowns);
+        Assert.All(unknowns, u => Assert.Equal(IrUnknownReason.EncryptedDefinition, u.Reason));
+    }
 }

@@ -29,6 +29,8 @@ internal sealed class ClrDatabase : IAsyncDisposable
     public static async Task<ClrDatabase> CreateAsync(SqlServerFixture server, string? collation = null)
     {
         var token = TestContext.Current.CancellationToken;
+        if (ClrAssembly.WhyNotCompiled is { } why)
+            Assert.Skip(why);
 #pragma warning disable CA2000 // The database and its session are the returned ClrDatabase's, or disposed below.
         var database = await server.ScratchAsync(collation);
         ClrDatabase? clr = null;
@@ -43,14 +45,15 @@ internal sealed class ClrDatabase : IAsyncDisposable
             // for the hash, taken in master, which every test's session shares, until this session closes.
             await clr.ExecuteAsync($"EXEC master.sys.sp_getapplock @Resource = N'haruspex_test_{assembly.Hash[..34]}', @LockMode = 'Exclusive', @LockOwner = 'Session';");
 
-            // What a killed run left trusted is withdrawn after a day, as its databases are dropped.
+            // What a killed run left trusted is withdrawn after a day, as its databases are dropped. Another run starting now may
+            // withdraw the same hash first.
             await clr.ExecuteAsync($"""
                 DECLARE @left varbinary(64);
                 WHILE 1 = 1
                 BEGIN
                     SET @left = (SELECT TOP (1) hash FROM sys.trusted_assemblies WHERE description = N'{Description}' AND create_date < DATEADD(day, -1, SYSUTCDATETIME()));
                     IF @left IS NULL BREAK;
-                    EXEC sys.sp_drop_trusted_assembly @left;
+                    {Withdraw("@left")}
                 END;
                 """);
             await clr.ExecuteAsync($"IF NOT EXISTS (SELECT 1 FROM sys.trusted_assemblies WHERE hash = {assembly.Hash}) EXEC sys.sp_add_trusted_assembly {assembly.Hash}, N'{Description}';");
@@ -67,6 +70,14 @@ internal sealed class ClrDatabase : IAsyncDisposable
             throw;
         }
     }
+
+    /// <summary>
+    /// A statement that withdraws the trust of the hash <paramref name="hash"/> names, and does nothing when it is no longer trusted:
+    /// another run may have withdrawn it first, and <c>sp_drop_trusted_assembly</c> of a hash not trusted is error 10346
+    /// (observed: <c>A_hash_another_run_withdrew_first_is_withdrawn_again_without_an_error</c>).
+    /// </summary>
+    internal static string Withdraw(string hash) =>
+        $"BEGIN TRY EXEC sys.sp_drop_trusted_assembly {hash}; END TRY BEGIN CATCH IF ERROR_NUMBER() <> 10346 THROW; END CATCH;";
 
     /// <summary>Runs a batch.</summary>
     public async Task ExecuteAsync(string batch)
