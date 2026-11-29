@@ -22,9 +22,13 @@ it. It is read from scripts and from a package alike, by the reader that reads `
 - **What can't be read is HAR4115**: a value that isn't literal text, a property set twice, updated or dropped, one on a
   procedure the source doesn't define, one on anything but a procedure itself, and one on a numbered procedure's group. The server
   takes it on the group (`dir.numbered`) and on no one number of it, and a source that defines only `;1` reads it as that procedure,
-  so the property can't say which number's results it declares; the model marks a numbered definition (`Procedure.Numbered`). A file that can't be read is HAR3001, a pointer to
-  nothing HAR3113, and a URL HAR3112, as for a schema the SQL names.
-- **Where it came from is said.** A problem with the declaration as a whole (HAR4201, HAR4202, HAR4203) is reported at the
+  so the property can't say which number's results it declares; the model marks a numbered definition (`Procedure.Numbered`). A
+  file that can't be read is HAR3001, a pointer to nothing HAR3113, an empty path HAR4115, and a URL HAR3112, as for a schema the
+  SQL names.
+- **No warning that nothing uses it.** The config file's declaration that no selected procedure uses is HAR4203, since the
+  application wrote it and can remove it. The SQL's isn't: a database declares its procedures for every application that reads
+  it, and one that calls none of them has nothing to remove, so the warning would say so on every run, for each one.
+- **Where it came from is said.** A problem with the declaration as a whole (HAR4201, HAR4202) is reported at the
   property, in its script or package, and names it and its file (`the results declared in the SQL (dir.apply_changes's
   haruspex.results, in schemas/apply-changes.results.json)`); one inside the file is reported in the file. The IR doesn't record
   whether a declaration is the config file's or the SQL's, so the texts made from it say neither: a value or a result declared
@@ -33,14 +37,18 @@ it. It is read from scripts and from a package alike, by the reader that reads `
   `results` override with its `why` on the procedure and every caller. `check` compares the claims, which the types are, and not
   the overrides, whose effect is in the types ([decision 0050](0050-check-compares-claims-not-files.md)). So a change to the file
   or the property that changes what is declared, the property removed or added included, is a change it reports, and one that
-  changes nothing declared (a blank, the order of keys, the words of `why` alone) changes no claim and no generated code. The
-  config file's `results` has always been recorded and checked so. A column's JSON is recorded with its files' hashes because
+  changes nothing declared (a blank, the order of keys) changes nothing. A change to the words of `why` alone changes no claim, so
+  `check` reports none as one; where the JSON Schema document is written, whose notes give each claim's `why`, it reports the
+  document as differing (HAR6015), as for a change of the config file's `why`. The config file's `results` has always been
+  recorded and checked so, and the property follows decision 0050 as it does. A column's JSON is recorded with its files' hashes because
   it is a fact of the column, which can change what a selected object may return without that showing in any one object's
   types; declared results are themselves the types of the procedure and of each caller.
 
 Observed on SQL Server 2025 RTM-CU10 (`ClrResultsObservationTests`): the server takes the property on a CLR procedure, on a
-numbered procedure's group and on a function, refuses it on one number of a numbered procedure (15135), refuses a second add of a name that differs only in case (15233), and refuses a
-value of more than 7,500 bytes (15097).
+numbered procedure's group and on a function, refuses it on one number of a numbered procedure (15135), refuses a second add of a name that differs only in case in a database that
+ignores case (15233), and refuses a value of more than 7,500 bytes (15097). In a database that compares names by case the server
+takes both `haruspex.results` and `HARUSPEX.RESULTS` on one procedure; haruspex takes the name ignoring case wherever it is, so
+the two are a property set twice, HAR4115, rather than one read and one passed over.
 
 **Context.** A procedure whose results haruspex can't infer (a CLR procedure, dynamic SQL, an encrypted module, one in another
 database) could be declared only in `haruspex.json`. On premises, the IO of a database often lives in CLR procedures it owns, and

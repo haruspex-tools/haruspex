@@ -654,22 +654,27 @@ and in the file it names:
   a schema inline or the path of a file relative to this one. `$schema` may be given for an editor. `name`, `sets` and `paths`
   belong to one application, so they stay in its `haruspex.json`, and in this file they are an error.
 - **Every rule of `results` holds**: any procedure can be declared; one haruspex can infer is an error when the declaration
-  disagrees and a warning when it agrees (HAR4201, HAR4202), reported at the property and naming it and its file; a call contributes the declared result sets to its
-  caller, whose IR lists the claim; `INSERT … EXEC` staging is unchanged; and `paths` in the config file for the procedure is
-  HAR3014.
+  disagrees and a warning when it agrees (HAR4201, HAR4202), reported at the property and naming it and its file; a call
+  contributes the declared result sets to its caller, whose IR lists the claim; `INSERT … EXEC` staging is unchanged; and `paths`
+  in the config file for the procedure is HAR3014. One rule doesn't: a declaration nothing selected uses is no warning here, as
+  it is in the config file (HAR4203), since the database declares its procedures for every application, and one that calls none
+  has nothing to remove.
 - **The config file may name it**: a `procedures` entry with `name` or `sets` and no `results` names the procedure and its sets,
   and the SQL declares what they are.
 - **Where both declare results, they must say the same**: the same result sets and types once translated, and the same `why`.
   Otherwise it is HAR4114, and haruspex takes neither.
 - **It is read from scripts and from a DACPAC alike**, and recorded in the IR as the config file's declaration is: the results, and
   a `results` claim with its `why` on the procedure and on every caller. So `check` reports a changed file, and a changed, added or
-  removed property, wherever it changes what is declared; as for the config file's `results`, a change to the words of `why` alone
-  changes no claim.
+  removed property, wherever it changes what is declared. As for the config file's `results`, a change to the words of `why` alone
+  changes no claim; where `emit` writes the JSON Schema document, whose notes give each claim's `why`, `check` reports the
+  document as differing (HAR6015).
 - **What can't be read is an error** (HAR4115): a value that isn't literal text, a property set twice, updated or dropped, one on a
   procedure the source doesn't define, one on anything but a procedure (a function, a table, a parameter), which SQL Server takes
-  but haruspex doesn't read there, and one on a numbered procedure (`get_order;1`), whose name SQL Server gives the whole group. A file that can't be read is
-  HAR3001, a pointer to nothing HAR3113, and a URL is refused (HAR3112).
-- **The name is compared ignoring case**, as SQL Server compares it in a database that ignores case.
+  but haruspex doesn't read there, one on a numbered procedure (`get_order;1`), whose name SQL Server gives the whole group, and
+  one naming no file (empty, or a pointer alone). A file that can't be read is HAR3001, a pointer to nothing HAR3113, and a URL is
+  refused (HAR3112).
+- **The name is compared ignoring case**, as SQL Server compares it in a database that ignores case. A database that compares
+  names by case takes `haruspex.results` and `HARUSPEX.RESULTS` on one procedure; haruspex reads them as one property set twice.
 
 
 ## JSON stored in a column: `columns`

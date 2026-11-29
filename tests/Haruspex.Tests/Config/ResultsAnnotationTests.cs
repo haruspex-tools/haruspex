@@ -215,11 +215,12 @@ public class ResultsAnnotationTests
     }
 
     [Fact]
-    public void A_declaration_of_a_procedure_not_selected_and_not_called_is_a_warning()
+    public void A_declaration_in_the_sql_nothing_selected_uses_is_no_warning_since_the_database_declares_for_every_application()
     {
-        var (code, message) = Only(Run("dir.list_members", On()));
+        var run = Run("dir.list_members", On());
 
-        Assert.Equal(("HAR4203", "the results declared in the SQL (dir.apply_changes's haruspex.results, in schemas/apply-changes.results.json) are not used: dir.apply_changes is not selected, and no selected procedure calls it."), (code, message));
+        Assert.Empty(run.Diagnostics);
+        Assert.Empty(run.Expected().Overrides);
     }
 
     [Fact]
@@ -286,6 +287,8 @@ public class ResultsAnnotationTests
     [InlineData("EXEC sp_addextendedproperty N'haruspex.results', N'a.json', N'SCHEMA', N'dir', N'PROCEDURE', N'nowhere';", "The results declared on dir.nowhere are passed over: the source doesn't define dir.nowhere.")]
     [InlineData("EXEC sp_updateextendedproperty N'haruspex.results', N'a.json', N'SCHEMA', N'dir', N'PROCEDURE', N'apply_changes';", "The results declared on dir.apply_changes are updated here, and what stands depends on the order the scripts run: declare them once, with sp_addextendedproperty.")]
     [InlineData("EXEC sp_dropextendedproperty N'haruspex.results', N'SCHEMA', N'dir', N'PROCEDURE', N'apply_changes';", "The results declared on dir.apply_changes are dropped here, and what stands depends on the order the scripts run: declare them once, with sp_addextendedproperty.")]
+    [InlineData("EXEC sp_addextendedproperty N'haruspex.results', N'#', N'SCHEMA', N'dir', N'PROCEDURE', N'apply_changes';", "The results of dir.apply_changes are declared by \"#\", which names no file: give the path of the file that declares them, relative to the config file's folder, before any #.")]
+    [InlineData("EXEC sp_addextendedproperty N'haruspex.results', N'#/apply_changes', N'SCHEMA', N'dir', N'PROCEDURE', N'apply_changes';", "The results of dir.apply_changes are declared by \"#/apply_changes\", which names no file: give the path of the file that declares them, relative to the config file's folder, before any #.")]
     [InlineData("EXEC sp_addextendedproperty N'haruspex.results', N'', N'SCHEMA', N'dir', N'PROCEDURE', N'apply_changes';", "The results of dir.apply_changes are declared by no text: give the path of the file that declares them, relative to the config file's folder.")]
     public void What_cant_be_read_is_an_error(string annotation, string message)
     {

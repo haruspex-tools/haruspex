@@ -131,6 +131,12 @@ public static class ResultsAnnotations
         var hash = reference.IndexOf('#', StringComparison.Ordinal);
         var filePath = hash < 0 ? reference : reference[..hash];
         var pointer = hash < 0 ? "" : reference[(hash + 1)..];
+        if (string.IsNullOrWhiteSpace(filePath))
+        {
+            problems.Add(ConfigCodes.AnnotationNotRead.At(at, $"The results of {procedure} are declared by \"{reference}\", which names no file: give the path of the file that declares them, relative to the config file's folder, before any #."));
+            return null;
+        }
+
         if (DeclaredSchema.IsRemote(filePath))
         {
             problems.Add(ConfigCodes.ForeignReference.At(at, DeclaredSchema.Remote(filePath)));

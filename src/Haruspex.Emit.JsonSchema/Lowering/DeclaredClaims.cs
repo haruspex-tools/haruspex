@@ -4,8 +4,10 @@ using Haruspex.Ir;
 namespace Haruspex.Emit.JsonSchema.Lowering;
 
 /// <summary>
-/// The claims the config file made rather than inference (<see cref="IrDocument.Overrides"/>), as notes at their places: what the
-/// database proves and what a person asserts stay distinguishable in the schema, as they are in the IR.
+/// The claims a person made rather than inference (<see cref="IrDocument.Overrides"/>), as notes at their places: what the
+/// database proves and what a person asserts stay distinguishable in the schema, as they are in the IR. A claim may be the config
+/// file's or the SQL's (<c>haruspex.jsonSchema</c>, <c>haruspex.results</c>), which the IR doesn't tell apart, so the note names
+/// neither (docs/decisions/0152-a-procedure-s-results-may-be-declared-in-the-sql.md).
 /// </summary>
 internal sealed class DeclaredClaims(IrDocument document)
 {
@@ -17,5 +19,5 @@ internal sealed class DeclaredClaims(IrDocument document)
         place is null
             ? []
             : byPlace[(place.Object, place.Path)].Select(o =>
-                new SchemaNote($"Declared by the config file ({IrWireNames.Of(o.Setting)}{(o.Via is { } via ? $", through {via}" : "")}){(o.Why is { } why ? ": " + why : "")}."));
+                new SchemaNote($"Declared, not inferred ({IrWireNames.Of(o.Setting)}{(o.Via is { } via ? $", through {via}" : "")}){(o.Why is { } why ? ": " + why : "")}."));
 }

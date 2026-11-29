@@ -290,10 +290,14 @@ internal sealed class ConfigApplying
     /// <summary>A declaration of a procedure that is not selected is there for its callers; with none, it does nothing.</summary>
     private void Unused(ProcedureOverride entry, string name)
     {
+        // The SQL's declaration is the database's, for every application that reads it: one that calls none of its procedures has
+        // nothing to remove (docs/decisions/0152-a-procedure-s-results-may-be-declared-in-the-sql.md).
+        if (entry is DeclaredResultsOverride { DeclaredBy: not null })
+            return;
         if (!document.Overrides.Any(o => string.Equals(o.Via, name, StringComparison.OrdinalIgnoreCase)))
         {
-            problems.Add(ConfigCodes.DeclarationUnused.At(DeclaredAt(entry),
-                $"{DeclaredResults(entry)} are not used: {name} is not selected, and no selected procedure calls it."));
+            problems.Add(ConfigCodes.DeclarationUnused.At(entry.At,
+                $"the declared results are not used: {name} is not selected, and no selected procedure calls it."));
         }
     }
 }

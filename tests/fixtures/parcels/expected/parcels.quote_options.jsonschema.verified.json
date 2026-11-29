@@ -4,7 +4,7 @@
   "$defs": {
     "QuoteOptions": {
       "title": "parcels.quote_options",
-      "description": "Returns rows. Declared by the config file (parameter-json, through parcels.quote_options.@options).",
+      "description": "Returns rows. Declared, not inferred (parameter-json, through parcels.quote_options.@options).",
       "type": "array",
       "items": {
         "$ref": "#/$defs/QuoteOptionsRow"

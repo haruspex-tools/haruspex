@@ -4,7 +4,7 @@
   "$defs": {
     "PlanTiers": {
       "title": "shop.plan_tiers",
-      "description": "Returns rows. Declared by the config file (function-json, through rest.get_plan).",
+      "description": "Returns rows. Declared, not inferred (function-json, through rest.get_plan).",
       "type": "array",
       "items": {
         "$ref": "#/$defs/PlanTiersRow"
@@ -78,7 +78,7 @@
     },
     "Plans": {
       "title": "shop.plans",
-      "description": "Returns JSON, null when no rows match. Declared by the config file (function-json, through rest.get_plan). Null when absent: no-rows (procedures/plans.sql:3:1).",
+      "description": "Returns JSON, null when no rows match. Declared, not inferred (function-json, through rest.get_plan). Null when absent: no-rows (procedures/plans.sql:3:1).",
       "type": [
         "array",
         "null"
@@ -144,7 +144,7 @@
     },
     "Stock": {
       "title": "shop.stock",
-      "description": "Returns rows. Declared by the config file (function-json, through io.read_lines.payload).",
+      "description": "Returns rows. Declared, not inferred (function-json, through io.read_lines.payload).",
       "type": "array",
       "items": {
         "$ref": "#/$defs/StockRow"
@@ -152,7 +152,7 @@
     },
     "StockLines": {
       "title": "shop.stock_lines",
-      "description": "Returns JSON, null when no rows match. Declared by the config file (function-json, through io.read_lines.payload). Null when absent: no-rows (procedures/stock_lines.sql:3:1).",
+      "description": "Returns JSON, null when no rows match. Declared, not inferred (function-json, through io.read_lines.payload). Null when absent: no-rows (procedures/stock_lines.sql:3:1).",
       "type": [
         "array",
         "null"

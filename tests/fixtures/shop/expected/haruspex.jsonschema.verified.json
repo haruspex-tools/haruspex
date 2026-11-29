@@ -241,7 +241,7 @@
           "maximum": 2147483647
         },
         "customerName": {
-          "description": "SQL type nvarchar(60). Declared by the config file (not-null): every basket belongs to a customer: there is no guest checkout.",
+          "description": "SQL type nvarchar(60). Declared, not inferred (not-null): every basket belongs to a customer: there is no guest checkout.",
           "type": "string",
           "maxLength": 60
         },
@@ -289,14 +289,14 @@
           "maxLength": 80
         },
         "status": {
-          "description": "SQL type varchar(8). Facts: values from the check shop.ck_product_status. Declared by the config file (exact-values): the application writes the status in lower case only.",
+          "description": "SQL type varchar(8). Facts: values from the check shop.ck_product_status. Declared, not inferred (exact-values): the application writes the status in lower case only.",
           "enum": [
             "active",
             "retired"
           ]
         },
         "attributes": {
-          "description": "Declared by the config file to be ProductAttributesSchema from @shop/types, an application's schema this document can't refer to, so any value is accepted here. May be null: nullable-column (shop.product.attributes). Declared by the config file (type)."
+          "description": "Declared by the config file to be ProductAttributesSchema from @shop/types, an application's schema this document can't refer to, so any value is accepted here. May be null: nullable-column (shop.product.attributes). Declared, not inferred (type)."
         },
         "price": {
           "description": "SQL type decimal(9,2). At most 2 decimal places, which multipleOf would check inexactly.",

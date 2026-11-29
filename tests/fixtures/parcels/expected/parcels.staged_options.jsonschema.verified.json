@@ -4,7 +4,7 @@
   "$defs": {
     "StagedOptions": {
       "title": "parcels.staged_options",
-      "description": "Returns JSON, null when no rows match. Declared by the config file (column-json, through parcels.parcel.options). Null when absent: no-rows (procedures/staged_options.sql:6:1).",
+      "description": "Returns JSON, null when no rows match. Declared, not inferred (column-json, through parcels.parcel.options). Null when absent: no-rows (procedures/staged_options.sql:6:1).",
       "type": [
         "array",
         "null"

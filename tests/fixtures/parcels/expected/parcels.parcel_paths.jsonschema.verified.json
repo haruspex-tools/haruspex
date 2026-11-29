@@ -4,7 +4,7 @@
   "$defs": {
     "ParcelPaths": {
       "title": "parcels.parcel_paths",
-      "description": "Returns 4 result sets: JSON, null when no rows match; rows; rows; rows. Declared by the config file (column-json, through parcels.parcel.extra). Declared by the config file (column-json, through parcels.parcel.options). Declared by the config file (column-json, through parcels.parcel.route).",
+      "description": "Returns 4 result sets: JSON, null when no rows match; rows; rows; rows. Declared, not inferred (column-json, through parcels.parcel.extra). Declared, not inferred (column-json, through parcels.parcel.options). Declared, not inferred (column-json, through parcels.parcel.route).",
       "type": "array",
       "prefixItems": [
         {

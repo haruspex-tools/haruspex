@@ -4,7 +4,7 @@
   "$defs": {
     "GetParcel": {
       "title": "parcels.get_parcel",
-      "description": "Returns rows. Declared by the config file (column-json, through parcels.parcel.extra). Declared by the config file (column-json, through parcels.parcel.options). Declared by the config file (column-json, through parcels.parcel.route).",
+      "description": "Returns rows. Declared, not inferred (column-json, through parcels.parcel.extra). Declared, not inferred (column-json, through parcels.parcel.options). Declared, not inferred (column-json, through parcels.parcel.route).",
       "type": "array",
       "items": {
         "$ref": "#/$defs/GetParcelRow"

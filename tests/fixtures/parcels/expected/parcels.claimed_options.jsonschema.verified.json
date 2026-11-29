@@ -4,7 +4,7 @@
   "$defs": {
     "ClaimedOptions": {
       "title": "parcels.claimed_options",
-      "description": "Returns JSON, null when no rows match. Declared by the config file (column-json, through parcels.parcel.extra). Declared by the config file (column-json, through parcels.parcel.options). Declared by the config file (column-json, through parcels.parcel.route). Null when absent: no-rows (procedures/claimed_options.sql:8:1).",
+      "description": "Returns JSON, null when no rows match. Declared, not inferred (column-json, through parcels.parcel.extra). Declared, not inferred (column-json, through parcels.parcel.options). Declared, not inferred (column-json, through parcels.parcel.route). Null when absent: no-rows (procedures/claimed_options.sql:8:1).",
       "type": [
         "array",
         "null"

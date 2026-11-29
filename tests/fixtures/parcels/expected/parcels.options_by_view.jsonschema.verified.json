@@ -4,7 +4,7 @@
   "$defs": {
     "OptionsByView": {
       "title": "parcels.options_by_view",
-      "description": "Returns JSON, null when no rows match. Declared by the config file (column-json, through parcels.parcel.options). Null when absent: no-rows (procedures/options_by_view.sql:4:1).",
+      "description": "Returns JSON, null when no rows match. Declared, not inferred (column-json, through parcels.parcel.options). Null when absent: no-rows (procedures/options_by_view.sql:4:1).",
       "type": [
         "array",
         "null"

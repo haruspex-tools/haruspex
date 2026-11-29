@@ -22,7 +22,7 @@
           "maximum": 2147483647
         },
         "prefs": {
-          "description": "Declared by the config file to be ProductAttributesSchema from @shop/types, an application's schema this document can't refer to, so any value is accepted here. May be null: nullable-column (admin.users.prefs). Declared by the config file (type)."
+          "description": "Declared by the config file to be ProductAttributesSchema from @shop/types, an application's schema this document can't refer to, so any value is accepted here. May be null: nullable-column (admin.users.prefs). Declared, not inferred (type)."
         }
       },
       "required": [

@@ -5,7 +5,7 @@
     "OptionsOfOne": {
       "$ref": "#/$defs/OptionsOfOneRow",
       "title": "parcels.options_of_one",
-      "description": "Returns JSON. Declared by the config file (column-json, through parcels.parcel.options)."
+      "description": "Returns JSON. Declared, not inferred (column-json, through parcels.parcel.options)."
     },
     "OptionsOfOneCalled": {
       "description": "The type at results[0].called in parcels.options_of_one.",

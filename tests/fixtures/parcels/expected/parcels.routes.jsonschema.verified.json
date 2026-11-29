@@ -4,7 +4,7 @@
   "$defs": {
     "Routes": {
       "title": "parcels.routes",
-      "description": "Returns rows. Declared by the config file (column-json, through parcels.parcel.route).",
+      "description": "Returns rows. Declared, not inferred (column-json, through parcels.parcel.route).",
       "type": "array",
       "items": {
         "$ref": "#/$defs/RoutesRow"

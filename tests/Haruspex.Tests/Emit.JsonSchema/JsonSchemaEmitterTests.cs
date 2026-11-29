@@ -460,7 +460,7 @@ public partial class JsonSchemaEmitterTests
 
         var customer = Definition(Emit(document), "ListBasketsRow")["properties"]!["customer"]!;
 
-        Assert.Equal("Declared by the config file (not-null): every basket has a customer.", Description(customer));
+        Assert.Equal("Declared, not inferred (not-null): every basket has a customer.", Description(customer));
     }
 
     [Fact]
