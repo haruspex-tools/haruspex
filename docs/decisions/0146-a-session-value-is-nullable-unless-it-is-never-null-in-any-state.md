@@ -2,7 +2,7 @@
 
 **Date:** 19 Nov 2026
 
-**Decision.** Each value a call reads from its session or its database (`@@ROWCOUNT`, `@@TRANCOUNT`, `@@ERROR`, the error
+**Decision.** Each value a call reads from its session or its database (`@@ROWCOUNT`, `@@TRANCOUNT`, `XACT_STATE()`, `@@ERROR`, the error
 functions, the identities, `NEXT VALUE FOR`) has the type the server fixes for it, and is nullable unless it is never NULL in
 any state the server can be in. Each claim rests on an observation test. Where a statement stands never makes such a value
 non-null: `ERROR_MESSAGE()` inside a `CATCH` and `SCOPE_IDENTITY()` straight after an `INSERT` are as nullable as anywhere else.

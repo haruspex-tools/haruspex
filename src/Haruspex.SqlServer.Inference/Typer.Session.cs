@@ -5,11 +5,26 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
 
-// The values a call reads from its session or its database that take arguments or a name: IDENT_CURRENT, USER_NAME of an id and
-// NEXT VALUE FOR. Each has the type the server fixes and is nullable unless it is never NULL in any state (decision 0146).
+// The values a call reads from its session or its database that take arguments or a name (IDENT_CURRENT, USER_NAME of an id and
+// NEXT VALUE FOR), and XACT_STATE, whose values the engine fixes. Each has the type the server fixes and is nullable unless it is never NULL in any state (decision 0146).
 // README.md in this folder ("Session values") gives the rules, observed in FunctionObservationTests.Session.cs.
 internal sealed partial class Typer
 {
+    /// <summary>
+    /// <c>XACT_STATE()</c>: a smallint, never null, and -1 (a transaction that can only be rolled back), 0 (none) or 1 (one that
+    /// can commit), the engine's range and its closed set. The server describes it as nullable, but gives a value in every state
+    /// (observed: Xact_state_is_a_smallint_of_minus_1_0_or_1_and_never_null_in_any_state).
+    /// </summary>
+    private Value TransactionState(ScalarExpression call)
+    {
+        const string Function = "XACT_STATE";
+        var value = Within(Typed(ScalarType.Of(BuiltInType.SmallInt), [], call), -1, 1, Function);
+        if (value.Shape is not ScalarShape scalar)
+            return value;
+        var set = new IrValueSet([new IrValue("-1", IsString: false), new IrValue("0", IsString: false), new IrValue("1", IsString: false)], IrValueMatch.Exact, [new IrFactSource(IrFactSourceKind.Engine, Function)]);
+        return value with { Shape = scalar with { Type = scalar.Type with { Facets = WithValues(scalar.Type.Facets, set) } } };
+    }
+
     /// <summary>
     /// <c>IDENT_CURRENT(name)</c> of a string: numeric(38,0), always <c>out-of-range</c>, since it is NULL for a name that names no
     /// table, a table without an identity, and a table the caller isn't allowed to see, which depends on the caller, not the

@@ -12,7 +12,7 @@ namespace Haruspex.Tests.Inference;
 /// A shape is written on one line: an object's keys in order, <c>?</c> after a key left out when null, <c>~</c> after one always
 /// written that may be null, a nested object or array after a colon, and an array's bounds after it (<c>1..</c>, <c>1..1</c>).
 /// </remarks>
-public class ForJsonAutoTests
+public partial class ForJsonAutoTests
 {
     private const string Tables = """
         CREATE TABLE dbo.orders (id int NOT NULL PRIMARY KEY, placed_on date NOT NULL, note nvarchar(10) NULL);
@@ -119,13 +119,17 @@ public class ForJsonAutoTests
     [InlineData("o.id, l.sku, o.placed_on, 1 AS e", "[{id, placed_on, l:[{sku, e}]1..}]")]
     [InlineData("o.id, upper(l.sku) AS u", "[{id, u}]")]
     [InlineData("upper(l.sku) AS u, o.id", "[{u, id}]")]
-    [InlineData("o.id, CAST(l.id AS bigint) AS lid", "[{id, lid}]")]
-    [InlineData("o.id, l.sku COLLATE Latin1_General_BIN AS s", "[{id, s}]")]
-    [InlineData("o.id, (l.sku) COLLATE Latin1_General_BIN AS s", "[{id, s}]")]
     [InlineData("o.id, CASE WHEN l.id > 0 THEN 1 END AS big", "[{id, big?}]")]
     [InlineData("o.id, (l.sku) AS s", "[{id, l:[{s}]1..}]")]
     [InlineData("o.id, ((l.sku)) AS s", "[{id, l:[{s}]1..}]")]
     [InlineData("o.id, sku", "[{id, l:[{sku}]1..}]")]
+    [InlineData("o.id, +l.id AS z", "[{id, l:[{z}]1..}]")]
+    [InlineData("o.id, +(l.id) AS z", "[{id, l:[{z}]1..}]")]
+    [InlineData("o.id, (+l.id) AS z", "[{id, l:[{z}]1..}]")]
+    [InlineData("o.id, +l.order_id", "[{id, l:[{order_id}]1..}]")]
+    [InlineData("o.id, -l.id AS z", "[{id, z?}]")]
+    [InlineData("o.id, -(-l.id) AS z", "[{id, z?}]")]
+    [InlineData("o.id, ~l.id AS z", "[{id, z}]")]
     public void A_column_of_no_table_joins_the_deepest_object_opened_before_it(string columns, string expected) =>
         Assert.Equal(expected, Shape($"SELECT {columns} {Joined} FOR JSON AUTO;"));
 
@@ -258,9 +262,12 @@ public class ForJsonAutoTests
     public void Openxml_is_a_table() =>
         Assert.Equal("[{id, x:[{v?}]1..}]", Shape("DECLARE @h int = 1; SELECT o.id, x.v FROM dbo.orders AS o CROSS JOIN OPENXML(@h, N'/r/a') WITH (v int) AS x FOR JSON AUTO;"));
 
-    [Fact]
-    public void A_pseudo_column_makes_the_result_unknown() =>
-        AssertUnknown(Procedure($"SELECT o.id, l.$IDENTITY AS i {Joined} FOR JSON AUTO;"), "results[0]", IrUnknownReason.UnsupportedQuery);
+    [Theory]
+    [InlineData("l.$IDENTITY")]
+    [InlineData("(l.$IDENTITY)")]
+    [InlineData("+l.$IDENTITY")]
+    public void A_pseudo_column_makes_the_result_unknown(string column) =>
+        AssertUnknown(Procedure($"SELECT o.id, {column} AS i {Joined} FOR JSON AUTO;"), "results[0]", IrUnknownReason.UnsupportedQuery);
 
     // ---- subqueries -----------------------------------------------------------------------------------------------------
 

@@ -185,6 +185,7 @@ internal sealed partial class Typer(
                         Description = Described(scalar.Expression, row),
                         JsonNeverFolded = value.IsLiveJson && NeverFoldedAsJson(scalar.Expression, row),
                         Bare = Bare(scalar.Expression, scope),
+                        StaysAnExpression = NeverBecomesAColumn(scalar.Expression, c => Stored(binder.Resolve(c, row.Bound))),
                     });
                     break;
                 case SelectStarExpression all:
@@ -210,15 +211,14 @@ internal sealed partial class Typer(
             : null;
 
     /// <summary>
-    /// What a select-list expression reads when it is a bare column reference, in parentheses or not and without <c>COLLATE</c>,
-    /// as binding resolves it; null for any other expression (see <see cref="RowColumn.Bare"/>).
+    /// What a select-list expression reads when it is a bare column reference (<see cref="Binder.Reference"/>), as binding
+    /// resolves it; null for any other expression (see <see cref="RowColumn.Bare"/>).
     /// </summary>
-    private Resolution? Bare(ScalarExpression expression, ReadScope scope) => expression switch
-    {
-        ParenthesisExpression { Collation: null } parenthesis => Bare(parenthesis.Expression, scope),
-        ColumnReferenceExpression { Collation: null } column => binder.Resolve(column, scope.Bound),
-        _ => null,
-    };
+    private Resolution? Bare(ScalarExpression expression, ReadScope scope) =>
+        Binder.Reference(expression) is { } column ? binder.Resolve(column, scope.Bound) : null;
+
+    /// <summary>A column a table, a temporary table or a table variable stores, which is never a literal.</summary>
+    private static bool Stored(Resolution? column) => column is TableColumn or RelationColumn { Relation: TemporaryTable or TableVariable };
 
     /// <summary>The name SQL Server gives the one column of top-level FOR JSON output.</summary>
     private const string JsonOutputColumn = "JSON_F52E2B61-18A1-11d1-B105-00805F49916B";
@@ -230,10 +230,10 @@ internal sealed partial class Typer(
     /// Why a column has no name haruspex knows: none at all, or, for <c>$IDENTITY</c> and <c>$ROWGUID</c>, the name of a column
     /// of the table, which only the table gives (<see cref="Binder.ColumnName(SelectScalarExpression, QueryScope)"/>).
     /// </summary>
-    private static string Unnamed(RowColumn column) => column.Expression switch
+    private static string Unnamed(RowColumn column) => Binder.Reference(column.Expression) switch
     {
-        ColumnReferenceExpression { ColumnType: ColumnType.PseudoColumnRowGuid } => $"The column {Text(column.At)} is named after its table's ROWGUIDCOL column, which the model of the project doesn't record.",
-        ColumnReferenceExpression { ColumnType: ColumnType.PseudoColumnIdentity } => $"The column {Text(column.At)} is named after the identity column of what it reads, which is known only for a table it names for certain.",
+        { ColumnType: ColumnType.PseudoColumnRowGuid } => $"The column {Text(column.At)} is named after its table's ROWGUIDCOL column, which the model of the project doesn't record.",
+        { ColumnType: ColumnType.PseudoColumnIdentity } => $"The column {Text(column.At)} is named after the identity column of what it reads, which is known only for a table it names for certain.",
         _ => $"The column {Text(column.At)} has no name.",
     };
 

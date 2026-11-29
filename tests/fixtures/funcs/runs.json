@@ -3,7 +3,13 @@
 {
   "setups": {
     "lenient": "SET ANSI_WARNINGS OFF; SET ARITHABORT OFF;",
-    "an empty gym": "DELETE FROM gym.visit; DELETE FROM gym.member;"
+    "an empty gym": "DELETE FROM gym.visit; DELETE FROM gym.member;",
+    "writes": "SET NOCOUNT ON;"
+  },
+
+  "edgesNotReached": {
+    "gym.transaction_state results[0][].state: value -1": "a doomed transaction, which the server rolls back at the end of its batch (3998), so no setup can leave one for a run; Xact_state_is_a_smallint_of_minus_1_0_or_1_and_never_null_in_any_state observes it",
+    "gym.transaction_state results[0][].report<json>.state: value -1": "as above"
   },
 
   "runs": [
@@ -20,6 +26,9 @@
     { "name": "visit_windows", "procedure": "gym.visit_windows" },
     { "name": "visit_money", "procedure": "gym.visit_money" },
     { "name": "series, up to 3", "procedure": "gym.series", "parameters": { "@upto": 3 } },
-    { "name": "series, up to NULL", "procedure": "gym.series", "parameters": { "@upto": null } }
+    { "name": "series, up to NULL", "procedure": "gym.series", "parameters": { "@upto": null } },
+    { "name": "transaction_state, outside a transaction", "procedure": "gym.transaction_state" },
+    // A run with a setup is inside the transaction that is rolled back after it.
+    { "name": "transaction_state, inside a transaction", "procedure": "gym.transaction_state", "setup": "writes" }
   ]
 }

@@ -101,6 +101,7 @@ scalar.db_name
 scalar.@@rowcount
 scalar.rowcount_big
 scalar.@@trancount
+scalar.xact_state
 scalar.@@error
 scalar.scope_identity
 scalar.@@identity

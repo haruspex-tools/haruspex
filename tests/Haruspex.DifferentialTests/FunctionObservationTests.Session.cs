@@ -1,9 +1,12 @@
+using Haruspex.DifferentialTests.Server;
+using Microsoft.Data.SqlClient;
+
 namespace Haruspex.DifferentialTests;
 
-// The values a call reads from its session or its database: the counters (@@ROWCOUNT, ROWCOUNT_BIG, @@TRANCOUNT, @@ERROR), the
-// error functions, the identities (SCOPE_IDENTITY, @@IDENTITY, IDENT_CURRENT), USER_NAME of an id, and NEXT VALUE FOR. Each has
-// a type the server fixes, and is nullable unless it is never NULL in any state (decision 0146). Inference's README.md,
-// "Session values", gives the rules these rest on.
+// The values a call reads from its session or its database: the counters (@@ROWCOUNT, ROWCOUNT_BIG, @@TRANCOUNT, @@ERROR),
+// XACT_STATE, the error functions, the identities (SCOPE_IDENTITY, @@IDENTITY, IDENT_CURRENT), USER_NAME of an id, and
+// NEXT VALUE FOR. Each has a type the server fixes, and is nullable unless it is never NULL in any state (decision 0146).
+// Inference's README.md, "Session values", gives the rules these rest on.
 public partial class FunctionObservationTests
 {
     [Fact]
@@ -30,6 +33,91 @@ public partial class FunctionObservationTests
                 SELECT {Four} AS d;
                 SELECT dbo.obs_counters() AS e;
                 """)).ToString());
+    }
+
+    [Fact]
+    public async Task Xact_state_is_a_smallint_of_minus_1_0_or_1_and_never_null_in_any_state()
+    {
+        // The server describes it as nullable, as it does ISDATE and DB_NAME() and not @@TRANCOUNT, but gives a value in every
+        // state below.
+        Assert.Equal("a smallint", await Describe("SELECT XACT_STATE() AS a"));
+        Assert.Equal(
+            "name,is_nullable: a,True;b,True;c,True;d,False",
+            (await Run([], "SELECT name, is_nullable FROM sys.dm_exec_describe_first_result_set(N'SELECT XACT_STATE() AS a, ISDATE(''x'') AS b, DB_NAME() AS c, @@TRANCOUNT AS d', NULL, 0) ORDER BY column_ordinal;")).ToString());
+
+        var token = TestContext.Current.CancellationToken;
+
+        // A database of its own, since the shared one's sessions are each inside a transaction already.
+        await using var scratch = await server.ScratchAsync();
+        foreach (var batch in new[]
+        {
+            "CREATE PROCEDURE dbo.obs_proc AS SELECT XACT_STATE() AS in_procedure;",
+            "CREATE FUNCTION dbo.obs_scalar() RETURNS smallint AS BEGIN RETURN XACT_STATE(); END;",
+            "CREATE FUNCTION dbo.obs_inline() RETURNS TABLE AS RETURN SELECT XACT_STATE() AS x;",
+            "CREATE TABLE dbo.obs_keyed (id int NOT NULL PRIMARY KEY);",
+            "CREATE TRIGGER dbo.obs_inserted ON dbo.obs_keyed AFTER INSERT AS SELECT XACT_STATE() AS in_trigger;",
+            "CREATE TRIGGER dbo.obs_updated ON dbo.obs_keyed AFTER UPDATE AS BEGIN ROLLBACK; SELECT XACT_STATE() AS in_trigger_rolled_back; END;",
+            "CREATE TRIGGER dbo.obs_deleted ON dbo.obs_keyed AFTER DELETE AS BEGIN BEGIN TRY SELECT 1 / 0 AS e; END TRY BEGIN CATCH SELECT XACT_STATE() AS in_trigger_catch; END CATCH; END;",
+        })
+        {
+            await scratch.ExecuteAsync(batch, token);
+        }
+
+        async Task<string> Outside(string call)
+        {
+            await using var connection = await scratch.OpenAsync(token);
+#pragma warning disable CA2100 // Observation tests' own batches.
+            await using var command = new SqlCommand(call, connection);
+#pragma warning restore CA2100
+            return (await ObservedCall.Read(command, errorsAsMessages: false, token)).ToString();
+        }
+
+        // 0 outside a transaction: in a batch, a procedure and a CATCH, and once one is rolled back.
+        Assert.Equal(
+            "batch: 0 | in_procedure: 0 | e:  | in_catch: 0 | after: 0",
+            await Outside("""
+                SELECT XACT_STATE() AS batch;
+                EXECUTE dbo.obs_proc;
+                BEGIN TRY SELECT 1 / 0 AS e; END TRY BEGIN CATCH SELECT XACT_STATE() AS in_catch; END CATCH;
+                BEGIN TRANSACTION; ROLLBACK;
+                SELECT XACT_STATE() AS after;
+                """));
+
+        // 1 in one that can commit: nested too, in a CATCH after an error that dooms nothing, and in a trigger, whose statement
+        // is a transaction. In the first statement, which calls two functions outside any transaction of the caller's, both give 1.
+        Assert.Equal(
+            "f,t: 1,1 | open_transaction: 1 | nested: 1 | in_procedure: 1 | in_trigger: 1 | committable_catch: 1 | in_trigger: 1",
+            await Outside("""
+                SELECT dbo.obs_scalar() AS f, (SELECT x FROM dbo.obs_inline()) AS t;
+                BEGIN TRANSACTION; SELECT XACT_STATE() AS open_transaction;
+                BEGIN TRANSACTION; SELECT XACT_STATE() AS nested; COMMIT;
+                EXECUTE dbo.obs_proc;
+                BEGIN TRY INSERT INTO dbo.obs_keyed VALUES (1); INSERT INTO dbo.obs_keyed VALUES (1); END TRY BEGIN CATCH SELECT XACT_STATE() AS committable_catch; END CATCH;
+                ROLLBACK;
+                INSERT INTO dbo.obs_keyed VALUES (2);
+                """));
+
+        // -1 in one that is doomed, wherever it is read; 0 once it is rolled back.
+        Assert.Equal(
+            "doomed,f,t,n: -1,-1,-1,1 | in_procedure: -1 | after: 0",
+            await Outside("""
+                SET XACT_ABORT ON;
+                BEGIN TRY BEGIN TRANSACTION; THROW 50000, 'x', 1; END TRY
+                BEGIN CATCH
+                    SELECT XACT_STATE() AS doomed, dbo.obs_scalar() AS f, (SELECT x FROM dbo.obs_inline()) AS t, @@TRANCOUNT AS n;
+                    EXECUTE dbo.obs_proc;
+                    ROLLBACK;
+                END CATCH;
+                SELECT XACT_STATE() AS after;
+                """));
+
+        // In a trigger: -1 in a CATCH, where any error dooms it, and 0 after its own ROLLBACK.
+        Assert.Equal("e:  | in_trigger_catch: -1 ! 3616", await Outside("DELETE FROM dbo.obs_keyed;"));
+        Assert.Equal("in_trigger: 1 | in_trigger_rolled_back: 0 ! 3609", await Outside("INSERT INTO dbo.obs_keyed VALUES (3); UPDATE dbo.obs_keyed SET id = id + 10;"));
+
+        // No option of the caller's changes it, and it takes no argument (174).
+        Assert.Equal("v: 0", await Outside("SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; SET ANSI_NULLS OFF; SELECT XACT_STATE() AS v;"));
+        Assert.Equal(" ! 174", await Outside("SELECT XACT_STATE(1) AS v;"));
     }
 
     [Fact]

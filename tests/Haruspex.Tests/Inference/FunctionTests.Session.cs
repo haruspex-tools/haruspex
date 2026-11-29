@@ -27,6 +27,32 @@ public partial class FunctionTests
     }
 
     [Fact]
+    public void Xact_state_is_a_smallint_of_minus_1_0_or_1_never_null_wherever_it_is_read()
+    {
+        // Xact_state_is_a_smallint_of_minus_1_0_or_1_and_never_null_in_any_state: in a batch, a transaction and a CATCH alike.
+        var doc = Procedure("""
+            BEGIN TRY
+                BEGIN TRANSACTION;
+                COMMIT;
+            END TRY
+            BEGIN CATCH
+                SELECT XACT_STATE() AS a, xact_state() AS b, XACT_STATE() + 1 AS c, XACT_STATE(1) AS d;
+            END CATCH;
+            """);
+        Assert.Equal("smallint", Typed(doc, "a"));
+        Assert.Equal("smallint", Typed(doc, "b"));
+        Assert.Equal(("-1", "1", "XACT_STATE"), Range(doc, "a"));
+        var values = Assert.IsType<IrScalar>(Field(doc, "a").Type).Facets?.Values;
+        Assert.Equal(["-1", "0", "1"], values?.Items.Select(v => v.Text));
+        Assert.DoesNotContain(values!.Items, v => v.IsString);
+
+        // Neither passes through arithmetic, which is typed as any smallint's is, and it takes no argument.
+        Assert.Equal("int arithmetic-overflow", Typed(doc, "c"));
+        Assert.Null(Assert.IsType<IrScalar>(Field(doc, "c").Type).Facets?.Values);
+        Unknown(doc, "d");
+    }
+
+    [Fact]
     public void A_global_variable_not_in_the_catalogue_is_still_unknown()
     {
         var doc = Procedure("SELECT @@SPID AS a, @@VERSION AS b;");

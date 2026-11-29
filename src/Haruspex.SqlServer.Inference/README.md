@@ -1684,6 +1684,23 @@ only claiming less: a view grouped by a whole key (`ROLLUP` and its kind would r
 worth it yet), and a view with a join that matches at most one row (proving that needs the joined side's key fixed by its
 `ON`). A view's relation also carries its query's cardinality, so a view of at most one row counts as fixed.
 
+## A select list's names
+
+A column without an alias is named as SQL Server names it (`Binder.ColumnName`), in a result set, as a `FOR JSON` key, and as
+the column of a view, a derived table, a CTE, `SELECT … INTO` and `OUTPUT`. Each rule is observed in
+`BindingObservationTests.Parentheses.cs` and `BindingObservationTests.PseudoColumns.cs`:
+
+- **A column reference** is named after its column, and parentheses around it change nothing, however many: `(t.id)`, `((t.id))`
+  and `(t.[id])` are `id` (`A_column_in_parentheses_keeps_its_name`, `A_column_in_parentheses_is_a_for_json_key_of_its_name`,
+  `A_column_in_parentheses_names_the_column_of_a_view_a_table_made_from_it_and_output`). Nor does a unary plus, with
+  parentheses in any order: `+t.id`, `+(t.id)` and `(+t.id)` are `id` too (`A_column_after_a_unary_plus_keeps_its_name`). `$IDENTITY` is named after the table's
+  identity column (`Identity_is_named_after_the_tables_identity_column`), and `$action` is `$action`, in parentheses too. The
+  one rule, `Binder.Reference`, also says which columns `FOR JSON AUTO` nests by.
+- **Any other expression** has no name, in parentheses or not: `(t.id) + 0`, `-t.id`, `~t.id`, `CAST(t.id AS int)`, `(SELECT t.id)`
+  (`An_expression_in_parentheses_has_no_name`). A column with `COLLATE` is one, even with the collation it has already
+  (`A_column_with_collate_has_no_name_in_parentheses_or_not`). A rowset with such a column is `unnamed-column`, and so is
+  `FOR JSON`, which refuses it (13605, `For_json_refuses_an_expression_in_parentheses_without_an_alias`).
+
 ## `SELECT *`
 
 `SELECT *` and `alias.*` are expanded wherever a query stands (`Typer.Star.cs`, with binding's `Binder.Star`): a procedure's
@@ -2064,15 +2081,30 @@ columns by the sources they read. Microsoft's page describes the nesting only lo
   (`Derived_tables_and_values_are_tables_to_for_json_auto_and_built_in_rowset_functions_are_not`,
   `Openxml_and_a_system_view_are_tables_to_for_json_auto`). A `FROM` with no table is refused (13600,
   `For_json_auto_refuses_a_query_whose_from_has_no_table`), though a table no column reads is enough.
-- **One object per table, in a chain.** A table whose bare column (in parentheses or not, without `COLLATE`) the select list
+- **One object per table, in a chain.** A table whose bare column (in parentheses or after a unary plus or not, without `COLLATE`) the select list
   holds gets an object, nested inside the object of the table whose first column stands before its own, whatever the `FROM`'s
   order or joins (`For_json_auto_nests_tables_in_a_chain_in_the_order_their_first_columns_are_selected`). A table's columns all
   go in its object, wherever they stand, and the array of the object inside comes last
   (`For_json_auto_gathers_a_tables_columns_wherever_they_stand_and_writes_the_nested_array_last`). Two aliases of one table are
   two tables.
-- **Columns of no table.** An expression, a function, conversion or `CASE` of a column, a column under `COLLATE`, an enclosing
-  query's column, and a column of a source that is no table go in the deepest object opened before them, or the outermost
+- **Columns of no table.** An enclosing query's column, a column of a source that is no table, and an expression go in the
+  deepest object opened before them, or the outermost
   (`A_column_of_no_table_joins_the_deepest_object_opened_before_it`, `A_column_of_the_enclosing_query_is_a_column_of_no_table`).
+- **Which expressions are placed.** The server tells an expression from a column by what it simplifies to when the query
+  compiles, not by how it is written: `CAST(u.n AS int)` of a nullable `int`, `u.s COLLATE database_default` and
+  `IIF(1 = 1, u.n, 0)` nest under `u` (`An_expression_the_server_simplifies_to_a_column_is_placed_as_that_column`,
+  `A_conversion_collation_or_condition_that_changes_nothing_nests_under_its_columns_table`), though `CAST(u.n AS bigint)` doesn't
+  (`The_same_forms_are_columns_of_no_table_where_they_change_the_value`). So over more than one table an expression is placed
+  only in a form observed never to become a column, with operands from one table and from both
+  (`An_expression_of_a_kept_form_is_a_column_of_no_table_with_operands_from_one_table_or_both`,
+  `An_aggregate_is_a_column_of_no_table`): a literal or a variable, an operator (no identity folds, not `n + 0`), a scalar
+  subquery, an aggregate, a window function, a function of the catalogue, an `xml` method, `COALESCE` whose first argument is a
+  bare column of a table, a temporary table or a table variable, and a conversion, `COLLATE` or conditional all of whose results are such forms. Any other is `unsupported-query`,
+  naming the column. With one table there is one object, so every expression is placed
+  A column of a derived table, a CTE, `VALUES` or an `APPLY` may be a NULL literal, which `COALESCE` drops and nests the next
+  argument as its column (`Coalesce_of_a_column_that_is_a_null_literal_is_placed_as_its_next_argument`); no other kept form
+  folds through a constant (`An_expression_of_a_kept_form_is_a_column_of_no_table_over_a_column_that_is_a_constant`).
+  (`With_one_table_every_expression_is_in_the_one_object`). The probes are in `tests/Shared/AutoPlacement.cs`.
 - **Keys.** A column's key is its name; a dotted alias is one key, never a path
   (`For_json_auto_writes_a_dotted_alias_as_one_key`). An inner array's key is its table's alias, or else the name the `FROM`
   writes, its parts joined by dots, without brackets and in the `FROM`'s case: `dbo.Orders`, `#t`, `@t`
@@ -2884,6 +2916,11 @@ Observed in `FunctionObservationTests.Session.cs`.
   start of a batch, after a query of no rows, in a `CATCH`, and inside a scalar function
   (`Rowcount_trancount_and_error_are_int_rowcount_big_a_bigint_and_none_is_ever_null`). The other global variables
   (`@@SPID`, `@@VERSION`, …) are not modelled.
+- **`XACT_STATE()`** is `smallint`, never null, and -1, 0 or 1, as a range and as a closed set, so the Zod is
+  `z.literal([-1, 0, 1])`: 0 outside a transaction, 1 in one that can commit (a trigger's statement among them) and -1 in one
+  that can only be rolled back, in a batch, a procedure, a function, a trigger and a `CATCH`. The server describes it as
+  nullable, as it does `ISDATE`, but gave a value in every state
+  (`Xact_state_is_a_smallint_of_minus_1_0_or_1_and_never_null_in_any_state`).
 - **`SCOPE_IDENTITY()`** and **`@@IDENTITY`** are `numeric(38,0)`, `session-state`: NULL before an insert gives an identity, in
   the scope or the session, and again after an insert into a table without one, even when an insert before it gave one. An
   insert of no rows leaves either as it was. A procedure called after an insert sees `@@IDENTITY` but not `SCOPE_IDENTITY()`

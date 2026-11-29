@@ -9,8 +9,7 @@ is named `__proto__` ([HAR5008](../diagnostics/HAR5008.md)), as it already refus
 inherits, a name of `Object.prototype` such as `constructor`, `toString` or `valueOf` ([HAR5009](../diagnostics/HAR5009.md)),
 which the mssql driver hands over as an array. The IR keeps each name: it is a claim about what SQL Server writes, and the JSON
 Schema emitter writes it, since in JSON Schema a key of `properties` is only data. As keys of JSON, and as parameters, those
-other names are ordinary, and so is `prototype` everywhere. This is provisional: recommended on 21 Nov 2026 and awaiting the
-maintainer.
+other names are ordinary, and so is `prototype` everywhere. The maintainer accepted this on 28 Nov 2026.
 
 **Context.** The Zod emitter printed such a key bare, `z.object({ __proto__: z.string() })`, which in JavaScript sets the shape
 object's prototype rather than adding a key, so the schema had no such key. Observed with the versions `tests/emit-check` pins

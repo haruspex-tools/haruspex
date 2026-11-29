@@ -291,6 +291,7 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.RowCount, null, "int, never null", [], [Counters], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.RowCountBig, (0, 0), "bigint, never null", [], [Counters], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.BigInt), [], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.TranCount, null, "int, never null", [], [Counters], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.TransactionState, (0, 0), "smallint, -1, 0 or 1, never null", [], ["Xact_state_is_a_smallint_of_minus_1_0_or_1_and_never_null_in_any_state"], (a, e, s) => a.TransactionState(e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.Error, null, "int, never null", [], [Counters], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.ScopeIdentity, (0, 0), "numeric(38,0)", [SessionState], [Identities], (a, e, s) => a.Typed(Identity, [a.SessionStateAt(e, "NULL before an insert gives an identity in this scope, and after an insert into a table without one")], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.Identity, null, "numeric(38,0)", [SessionState], [Identities], (a, e, s) => a.Typed(Identity, [a.SessionStateAt(e, "NULL before an insert gives an identity in this session, and after an insert into a table without one")], e), readsOnlyItsArguments: false),
@@ -386,7 +387,8 @@ internal sealed partial class Typer
     /// type's own, from the engine (<see cref="IrFactSourceKind.Engine"/>, named by the function). The function table applies it,
     /// beside the rule it states: ASCII's byte, 0 to 255, whatever the character or collation, since it reads the string as
     /// varchar (observed: Ascii_is_a_byte_from_0_to_255_whatever_the_character_or_collation); ISDATE's and ISJSON's 0 or 1
-    /// (Isdate_and_isjson_give_0_or_1_and_isjson_null_for_null); REGEXP_INSTR's and REGEXP_COUNT's from 0; and STRING_SPLIT's
+    /// (Isdate_and_isjson_give_0_or_1_and_isjson_null_for_null); XACT_STATE's -1 to 1
+    /// (Xact_state_is_a_smallint_of_minus_1_0_or_1_and_never_null_in_any_state); REGEXP_INSTR's and REGEXP_COUNT's from 0; and STRING_SPLIT's
     /// ordinal, a bigint from 1.
     /// </summary>
     private static Value Within(Value value, long least, long greatest, string function)

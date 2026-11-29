@@ -7,8 +7,10 @@ array it wraps. Under `AUTO` a source of the query's `FROM` is a table or not: a
 a function of the project, a temporary table, a table variable, `OPENXML` and `nodes()` are; `OPENJSON`, `STRING_SPLIT` and
 `GENERATE_SERIES` are not. A table whose bare column the select list holds gets an object of its own, and the objects nest in
 a chain, each inside the one before it, in the order their tables' first columns stand. A table's columns all go in its object,
-wherever they stand. Any other column (an expression, a function or conversion of a column, a column under `COLLATE`, an
-enclosing query's column, or a column of a source that is no table) goes in the deepest object opened before it. Each inner
+wherever they stand. An enclosing query's column, a column of a source that is no table, and an expression go in the deepest
+object opened before them; but over more than one table, only an expression of a form observed never to become a column, since
+the server nests by what an expression simplifies to (added on 28 Nov 2026: `CAST(u.n AS int)`, `u.s COLLATE database_default`
+and `IIF(1 = 1, u.n, 0)` had been placed as columns of no table, and nest under `u`). Each inner
 object is in an array under its table's alias, or the name the `FROM` writes, as it writes it, and the array is the last key of
 the object around it.
 
@@ -41,6 +43,9 @@ an object of no keys, never an empty array.
   apart is written twice, and an order is not proof, so the shape claims every order.
 - *Model the sources not observed by their likeness* (a full-text function as a function). Every likeness checked so far had
   exceptions (`OPENXML` against `OPENJSON`), so a form not observed is unknown until it is.
+- *Model the server's simplification*, and place `CAST(u.n AS bigint)` or `CASE WHEN u.n > 0 THEN u.n END` where it stays an
+  expression. What folds depends on types, nullability, joins and constant conditions (`u.n = NULL` is one), none of it
+  documented, so a form with both outcomes is unknown.
 - *Accept a repeated key and take the last value*, as JSON parsers do. Which value a parser keeps is the parser's choice, not
   the server's.
 
@@ -52,5 +57,5 @@ version shows as a red test rather than a wrong type.
 source not observed, or over a set operation, stays unknown though the server would answer it.
 
 **In the code:** `Typer.ForJsonAuto.cs` (the nesting), `Typer.ForJson` (the array, `WITHOUT_ARRAY_WRAPPER` and `ROOT`),
-`BoundSource.WrittenName` (the key), `RowColumn.Bare`; `ForJsonAutoTests`, `ForJsonObservationTests.Auto.cs`, the `nests` fixture;
+`BoundSource.WrittenName` (the key), `RowColumn.Bare`, `Typer.NeverBecomesAColumn`; `ForJsonAutoTests`, `ForJsonObservationTests.Auto.cs`, the `nests` fixture;
 the rules in [the inference reference](../../src/Haruspex.SqlServer.Inference/README.md#for-json-auto-and-root).

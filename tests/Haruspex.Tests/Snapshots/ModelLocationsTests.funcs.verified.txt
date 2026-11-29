@@ -27,6 +27,7 @@ procedure gym.lenient at procedures/lenient.sql:1:1
 procedure gym.member_dates at procedures/member_dates.sql:1:1
 procedure gym.member_names at procedures/member_names.sql:1:1
 procedure gym.series at procedures/series.sql:1:1
+procedure gym.transaction_state at procedures/transaction_state.sql:1:1
 procedure gym.visit_money at procedures/visit_money.sql:1:1
 procedure gym.visit_totals at procedures/visit_totals.sql:1:1
 procedure gym.visit_windows at procedures/visit_windows.sql:1:1
