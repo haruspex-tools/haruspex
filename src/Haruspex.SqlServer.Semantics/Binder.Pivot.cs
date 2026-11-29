@@ -25,8 +25,8 @@ public sealed partial class Binder
     /// less the aggregated and the <c>FOR</c> column, in order, then one for each name in its <c>IN</c> list, named as written
     /// between its brackets, <c>[02025]</c> and <c>[ 2025]</c> included (observed: A_pivot_column_is_named_as_its_in_item_is_written).
     /// SQL Server refuses two input columns of one name (8156), two <c>IN</c> names it compares as one (8156: <c>[a]</c> and
-    /// <c>[A]</c> under a case-insensitive catalogue, <c>[a]</c> and <c>[a ]</c> under any), and an <c>IN</c> name equal to a
-    /// grouping column's (265) (observed: Pivot_refuses_a_name_given_twice). Names are compared ignoring case here, which under a
+    /// <c>[A]</c> under a case-insensitive catalogue, <c>[a]</c> and <c>[a ]</c> under any), and an <c>IN</c> name equal to any
+    /// input column's, the aggregated and the <c>FOR</c> column's too (265) (observed: Pivot_refuses_a_name_given_twice). Names are compared ignoring case here, which under a
     /// case-sensitive catalogue refuses more than the server does and so claims less.
     /// </summary>
     private PivotTable Pivot(Adding adding, PivotedTableReference pivot)
@@ -52,8 +52,8 @@ public sealed partial class Binder
         var names = pivot.InColumns.Select(i => i.Value).ToList();
         if (Repeated(names) is { } repeated)
             return Refuse($"its IN list names {repeated} twice (8156).");
-        if (names.FirstOrDefault(n => grouping.Any(g => SameName(g.Name, n))) is { } clash)
-            return Refuse($"its IN list names {clash}, which is a column it groups by (265).");
+        if (names.FirstOrDefault(n => columns.Any(c => SameName(c.Name, n))) is { } clash)
+            return Refuse($"its IN list names {clash}, which is a column of its input (265).");
 
         return new(pivot, input, read, [.. grouping], aggregated, over, null, [.. grouping.Select(g => g.Name), .. names]);
     }

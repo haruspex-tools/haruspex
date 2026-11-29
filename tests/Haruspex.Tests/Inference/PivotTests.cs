@@ -148,7 +148,10 @@ public class PivotTests
     [InlineData($"SELECT * {Pivoted} PIVOT (SUM(total) FOR yr IN ([2025], [2025])) AS p;", "names 2025 twice (8156)")]
     [InlineData("SELECT * FROM (SELECT region, label, qty FROM shop.orders) AS s PIVOT (SUM(qty) FOR label IN ([a], [A])) AS p;", "names A twice (8156)")]
     [InlineData("SELECT * FROM (SELECT region, label, qty FROM shop.orders) AS s PIVOT (SUM(qty) FOR label IN ([a], [a ])) AS p;", "twice (8156)")]
-    [InlineData($"SELECT * {Pivoted} PIVOT (SUM(total) FOR yr IN ([REGION])) AS p;", "a column it groups by (265)")]
+    [InlineData($"SELECT * {Pivoted} PIVOT (SUM(total) FOR yr IN ([REGION])) AS p;", "a column of its input (265)")]
+    [InlineData("SELECT * FROM (SELECT region, label, qty FROM shop.orders) AS s PIVOT (SUM(qty) FOR label IN ([label])) AS p;", "a column of its input (265)")]
+    [InlineData("SELECT * FROM (SELECT region, label, qty FROM shop.orders) AS s PIVOT (SUM(qty) FOR label IN ([QTY])) AS p;", "a column of its input (265)")]
+    [InlineData($"SELECT * {Pivoted} PIVOT (SUM(total) FOR yr IN ([yr])) AS p;", "a column of its input (265)")]
     [InlineData($"SELECT * {Pivoted} PIVOT (CHECKSUM_AGG(qty) FOR yr IN ([2025])) AS p;", "not invariant to NULLs (406)")]
     [InlineData($"SELECT * {Pivoted} PIVOT (SUM(missing) FOR yr IN ([2025])) AS p;", "not a column of its input")]
     [InlineData($"SELECT * {Pivoted} PIVOT (SUM(total) FOR yr IN ([2025], [x])) AS p;", "x is not a value of its FOR column's type (8114, 473)")]
@@ -216,12 +219,14 @@ public class PivotTests
         Assert.Equal(["order_id", "qty", "part"], Names(doc, Assert.Single(Results(doc)).Type));
     }
 
-    [Fact]
-    public void An_unpivot_s_value_is_never_null_and_holds_only_what_every_column_holds()
+    [Theory]
+    [InlineData("wheels, frames")]
+    [InlineData("frames, wheels")]
+    public void An_unpivot_s_value_is_never_null_and_holds_only_what_every_column_holds(string columns)
     {
         // Unpivot_drops_a_null_and_gives_a_row_for_each_other_value: wheels is nullable, frames is not; a NULL makes no row.
-        // frames's check bounds it from 1, but wheels has only int's bound, so the value has only that.
-        var doc = Procedure("SELECT u.qty FROM shop.order_parts UNPIVOT (qty FOR part IN (wheels, frames)) AS u;");
+        // frames's check bounds it from 1, but wheels has only int's bound, so the value has only that, in either order.
+        var doc = Procedure($"SELECT u.qty FROM shop.order_parts UNPIVOT (qty FOR part IN ({columns})) AS u;");
 
         Assert.Equal("int", Scalar(doc, "qty").Sql);
         Assert.Empty(Rules(doc, "qty"));

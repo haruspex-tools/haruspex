@@ -1709,7 +1709,8 @@ as a star over the input would, so each keeps its type, its facts and where it c
   `IN` columns unknown.
 - **Refused** (each unknown, `unsupported-source`, its detail giving the server's error): two input columns of one name or two
   `IN` names SQL Server compares as one (8156: `[a]` and `[A]` under a case-insensitive catalogue, `[a]` and `[a ]` under any),
-  an `IN` name equal to a grouping column's in any case (265; `Pivot_refuses_a_name_given_twice`); `CHECKSUM_AGG`, which is
+  an `IN` name equal to any input column's in any case, the aggregated and the `FOR` column's included, which is refused
+  before its conversion (265; `Pivot_refuses_a_name_given_twice`); `CHECKSUM_AGG`, which is
   not invariant to NULLs (406; `Pivot_refuses_an_aggregate_that_is_not_invariant_to_nulls`); an `IN` name that is no integer
   against an integer `FOR` column (8114 and 473: `[x]`, `[2025.0]`, `[0x10]`, `[null]`;
   `Pivot_refuses_an_in_name_that_does_not_convert_to_the_for_columns_type`). `COUNT(*)`, `DISTINCT` and an expression in the

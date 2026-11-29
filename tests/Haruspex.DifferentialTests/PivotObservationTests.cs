@@ -135,8 +135,12 @@ public class PivotObservationTests(SqlServerFixture server)
         // A leading space makes another name, and another value: ' b' matches no label.
         Assert.Equal("region,a, b: north,1,null", await Select("SELECT * FROM (SELECT region, label, qty FROM dbo.obs_order) AS s PIVOT (SUM(qty) FOR label IN ([a], [ b])) AS p WHERE p.region = 'north';"));
 
-        // An IN name equal to a grouping column's, in any case.
+        // An IN name equal to any input column's, in any case: a grouping column, the aggregated one, the FOR column, even
+        // where its conversion would fail too.
         Assert.Equal(265, await Error($"SELECT * {Orders} PIVOT (SUM(total) FOR yr IN ([REGION])) AS p;"));
+        Assert.Equal(265, await Error("SELECT * FROM (SELECT region, label, qty FROM dbo.obs_order) AS s PIVOT (SUM(qty) FOR label IN ([label])) AS p;"));
+        Assert.Equal(265, await Error("SELECT * FROM (SELECT region, label, qty FROM dbo.obs_order) AS s PIVOT (SUM(qty) FOR label IN ([QTY])) AS p;"));
+        Assert.Equal(265, await Error($"SELECT * {Orders} PIVOT (SUM(total) FOR yr IN ([yr])) AS p;"));
     }
 
     [Fact]
