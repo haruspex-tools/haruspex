@@ -308,4 +308,32 @@ public class PivotTests
 
         AllTyped(doc);
     }
+    [Theory]
+    [InlineData("SELECT p.[2025] FROM (SELECT region, yr, qty FROM shop.orders) AS s PIVOT (SUM(qty) FOR yr IN ([2025])) AS p WHERE p.[2025] IN (1, 2);", "2025")]
+    [InlineData("SELECT u.qty FROM shop.order_parts UNPIVOT (qty FOR part IN (wheels, frames)) AS u WHERE u.qty IN (1, 2);", "qty")]
+    public void A_filter_over_a_pivot_or_unpivot_proves_the_values_it_compares_a_column_with(string query, string name)
+    {
+        // Decision 0153, over these relations as over any: the filter's set, and the column non-null.
+        var doc = Procedure(query);
+
+        var values = Scalar(doc, name).Facets?.Values;
+        Assert.Equal(IrValueMatch.Exact, values?.Match);
+        Assert.Equal(["1", "2"], values?.Items.Select(v => v.Text));
+        Assert.Equal([IrFactSourceKind.Filter], values?.From.Select(f => f.Kind));
+        Assert.Empty(Rules(doc, name));
+    }
+
+    [Theory]
+    [InlineData("'wheels'")]
+    [InlineData("'WHEELS'")]
+    public void A_string_filter_on_an_unpivot_s_name_keeps_the_names_the_engine_gives(string literal)
+    {
+        // The name is compared under the column's collation, which the project doesn't give here, so the filter proves no set
+        // of its own ('WHEELS' keeps the row named wheels under a case-insensitive one), as over a derived table's column.
+        var doc = Procedure($"SELECT u.part FROM shop.order_parts UNPIVOT (qty FOR part IN (wheels, frames)) AS u WHERE u.part = {literal};");
+
+        var values = Scalar(doc, "part").Facets?.Values;
+        Assert.Equal(["wheels", "frames"], values?.Items.Select(v => v.Text));
+        Assert.Equal([IrFactSourceKind.Engine], values?.From.Select(f => f.Kind));
+    }
 }
