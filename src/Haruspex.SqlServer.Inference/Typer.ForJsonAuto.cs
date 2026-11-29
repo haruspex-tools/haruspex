@@ -1,5 +1,6 @@
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
@@ -249,20 +250,22 @@ internal sealed partial class Typer
         Unsupported(IrUnknownReason.UnsupportedQuery, $"FOR JSON AUTO's nesting of {Text(source.Syntax)} was not observed.", at);
 
     /// <summary>
-    /// What a source is to <c>AUTO</c>. A table, a view (a system view too), a derived table, <c>VALUES</c>, a CTE, a function of
-    /// the project, a temporary table, a table variable, <c>OPENXML</c> and <c>nodes()</c> are tables (observed:
-    /// Derived_tables_and_values_are_tables_to_for_json_auto_and_built_in_rowset_functions_are_not,
+    /// What a source is to <c>AUTO</c>. A table, a view (a system view too), a derived table, <c>VALUES</c>, a CTE, a T-SQL
+    /// function of the project (inline or multi-statement), a temporary table, a table variable, <c>OPENXML</c> and <c>nodes()</c>
+    /// are tables (observed: Derived_tables_and_values_are_tables_to_for_json_auto_and_built_in_rowset_functions_are_not,
     /// A_cte_and_a_table_variable_are_tables_to_for_json_auto, Openxml_and_a_system_view_are_tables_to_for_json_auto,
     /// An_xml_nodes_source_is_a_table_to_for_json_auto_whose_column_is_never_bare,
-    /// A_source_without_an_alias_is_keyed_by_its_name_as_the_from_clause_writes_it); <c>OPENJSON</c>, <c>STRING_SPLIT</c> and
-    /// <c>GENERATE_SERIES</c> are not. The full-text functions, <c>inserted</c> and <c>deleted</c>, and a source or function
-    /// binding can't resolve were not observed.
+    /// A_source_without_an_alias_is_keyed_by_its_name_as_the_from_clause_writes_it); <c>OPENJSON</c>, <c>STRING_SPLIT</c>,
+    /// <c>GENERATE_SERIES</c> and a CLR table function are not, so a CLR function's columns go where they stand, and alone in the
+    /// FROM it is refused (For_json_auto_takes_a_clr_table_function_for_no_table_and_a_t_sql_one_for_a_table). The full-text
+    /// functions, <c>inserted</c> and <c>deleted</c>, and a source or function binding can't resolve were not observed.
     /// </summary>
     private static AutoSource SourceKind(BoundSource source) => source.Target switch
     {
         TableTarget => AutoSource.Table,
         RelationTarget { Relation: var relation } => relation switch
         {
+            TableFunctionCall { Callee: KnownCallee { Function: TableFunction { Body: ClrBody } } } => AutoSource.NotTable,
             CommonTable or DerivedTable or ValuesTable or ViewRelation or TableFunctionCall { Callee: KnownCallee } or TableVariable
                 or TemporaryTable or OpenXmlCall or XmlNodesCall => AutoSource.Table,
 

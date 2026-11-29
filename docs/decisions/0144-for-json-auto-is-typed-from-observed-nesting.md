@@ -4,8 +4,11 @@
 
 **Decision.** `FOR JSON AUTO` is typed by rules observed on the server, each one a test, and `ROOT` as the object around the
 array it wraps. Under `AUTO` a source of the query's `FROM` is a table or not: a table, a view, a derived table, `VALUES`, a CTE,
-a function of the project, a temporary table, a table variable, `OPENXML` and `nodes()` are; `OPENJSON`, `STRING_SPLIT` and
-`GENERATE_SERIES` are not. A table whose bare column the select list holds gets an object of its own, and the objects nest in
+a T-SQL function of the project (inline or multi-statement), a temporary table, a table variable, `OPENXML` and `nodes()` are;
+`OPENJSON`, `STRING_SPLIT`, `GENERATE_SERIES` and a CLR table function are not. (Until 29 Nov 2026 a CLR table function was
+taken for a table, as a function of the project, and its columns nested under its alias, which the server never writes: they go
+flat in the object before them, and alone in the `FROM` the query is refused, 13600; observed in
+`For_json_auto_takes_a_clr_table_function_for_no_table_and_a_t_sql_one_for_a_table`.) A table whose bare column the select list holds gets an object of its own, and the objects nest in
 a chain, each inside the one before it, in the order their tables' first columns stand. A table's columns all go in its object,
 wherever they stand. An enclosing query's column, a column of a source that is no table, and an expression go in the deepest
 object opened before them; but over more than one table, only an expression of a form observed never to become a column, since

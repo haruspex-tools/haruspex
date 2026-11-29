@@ -2075,11 +2075,12 @@ columns by the sources they read. Microsoft's page describes the nesting only lo
 `ForJsonObservationTests.Auto.cs`, unit-tested in `ForJsonAutoTests` and run through the `nests` fixture; a form not observed is
 `unsupported-query`, naming the form.
 
-- **Which sources are tables.** A table, a view (a system view too), a derived table, `VALUES`, a CTE, a function of the project
-  (inline or not), a temporary table, a table variable, `OPENXML` and `nodes()` are tables to `AUTO`; `OPENJSON`, `STRING_SPLIT`
-  and `GENERATE_SERIES` are not
+- **Which sources are tables.** A table, a view (a system view too), a derived table, `VALUES`, a CTE, a T-SQL function of the
+  project (inline or multi-statement), a temporary table, a table variable, `OPENXML` and `nodes()` are tables to `AUTO`;
+  `OPENJSON`, `STRING_SPLIT`, `GENERATE_SERIES` and a CLR table function are not, so their columns go where they stand
   (`Derived_tables_and_values_are_tables_to_for_json_auto_and_built_in_rowset_functions_are_not`,
-  `Openxml_and_a_system_view_are_tables_to_for_json_auto`). A `FROM` with no table is refused (13600,
+  `Openxml_and_a_system_view_are_tables_to_for_json_auto`,
+  `For_json_auto_takes_a_clr_table_function_for_no_table_and_a_t_sql_one_for_a_table`). A `FROM` with no table is refused (13600,
   `For_json_auto_refuses_a_query_whose_from_has_no_table`), though a table no column reads is enough.
 - **One object per table, in a chain.** A table whose bare column (in parentheses or after a unary plus or not, without `COLLATE`) the select list
   holds gets an object, nested inside the object of the table whose first column stands before its own, whatever the `FROM`'s

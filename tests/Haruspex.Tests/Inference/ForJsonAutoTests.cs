@@ -29,6 +29,10 @@ public partial class ForJsonAutoTests
         GO
         CREATE SYNONYM dbo.lines_of_synonym FOR dbo.lines_of;
         GO
+        CREATE FUNCTION dbo.lines_ms (@o int) RETURNS @r TABLE (sku varchar(5) NOT NULL) AS BEGIN INSERT INTO @r SELECT l.sku FROM dbo.lines AS l WHERE l.order_id = @o; RETURN; END;
+        GO
+        CREATE FUNCTION dbo.members (@group nvarchar(256)) RETURNS TABLE (member_id int, display_name nvarchar(200)) AS EXTERNAL NAME DirTools.[Dir.Groups].Members;
+        GO
         """;
 
     private const string Joined = "FROM dbo.orders AS o JOIN dbo.lines AS l ON l.order_id = o.id";
@@ -150,11 +154,26 @@ public partial class ForJsonAutoTests
     [InlineData("CROSS JOIN (VALUES (5)) AS x (sku)", "x.sku", "[{id, x:[{sku}]1..}]")]
     [InlineData("JOIN dbo.order_view AS x ON x.id = o.id", "x.placed_on", "[{id, x:[{placed_on}]1..}]")]
     [InlineData("CROSS APPLY dbo.lines_of(o.id) AS x", "x.sku", "[{id, x:[{sku}]1..}]")]
+    [InlineData("CROSS APPLY dbo.lines_ms(o.id) AS x", "x.sku", "[{id, x:[{sku}]1..}]")]
+
+    // A CLR table function is no table, as the built-in rowset functions are not (observed:
+    // For_json_auto_takes_a_clr_table_function_for_no_table_and_a_t_sql_one_for_a_table).
+    [InlineData("CROSS APPLY dbo.members(N'x') AS x", "x.member_id", "[{id, member_id?}]")]
     [InlineData("CROSS APPLY OPENJSON(N'[{\"v\":1}]') WITH (v int) AS x", "x.v", "[{id, v}]")]
     [InlineData("CROSS APPLY STRING_SPLIT(N'a', N',') AS x", "x.value", "[{id, value}]")]
     [InlineData("CROSS APPLY GENERATE_SERIES(7, 7) AS x", "x.value", "[{id, value}]")]
     public void Derived_tables_values_views_and_functions_are_tables_and_built_in_rowset_functions_are_not(string source, string column, string expected) =>
         Assert.Equal(expected, Shape($"SELECT o.id, {column} FROM dbo.orders AS o {source} FOR JSON AUTO;"));
+
+    [Theory]
+    [InlineData("m.member_id, o.id", "[{member_id?, id}]")]
+    [InlineData("o.id, l.sku, m.member_id", "[{id, l:[{sku, member_id?}]1..}]")]
+    public void A_clr_table_functions_column_goes_in_the_deepest_object_opened_before_it(string columns, string expected) =>
+        Assert.Equal(expected, Shape($"SELECT {columns} {Joined} CROSS APPLY dbo.members(N'x') AS m FOR JSON AUTO;"));
+
+    [Fact]
+    public void A_clr_table_function_first_in_the_from_and_joined_is_no_table_either() =>
+        Assert.Equal("[{member_id, id}]", Shape("SELECT m.member_id, o.id FROM dbo.members(N'x') AS m JOIN dbo.orders AS o ON o.id = m.member_id FOR JSON AUTO;"));
 
     [Fact]
     public void A_cte_a_table_variable_and_a_temporary_table_are_tables() =>
@@ -226,6 +245,8 @@ public partial class ForJsonAutoTests
     [Theory]
     [InlineData("SELECT 1 AS a FOR JSON AUTO;")]
     [InlineData("SELECT x.v FROM OPENJSON(N'[1]') WITH (v int '$') AS x FOR JSON AUTO;")]
+    [InlineData("SELECT m.member_id FROM dbo.members(N'x') AS m FOR JSON AUTO;")]
+    [InlineData("SELECT m.member_id, n.member_id AS other FROM dbo.members(N'x') AS m CROSS APPLY dbo.members(N'y') AS n FOR JSON AUTO;")]
     public void A_from_without_a_table_is_refused_so_the_result_is_unknown(string body)
     {
         var unknown = Unknown(Procedure(body), "results[0]");

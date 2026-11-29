@@ -305,6 +305,54 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
         Assert.Empty(IrValidator.Validate(ir, "dbo.reconcile", observed).Violations);
     }
 
+    /// <summary>
+    /// <c>FOR JSON AUTO</c> takes a CLR table function for no table, as it takes <c>OPENJSON</c>: its columns go where they stand,
+    /// in the deepest object opened before them, and alone in the FROM it is refused (13600). A T-SQL inline or multi-statement
+    /// function over the same rows is a table, whose columns nest under its alias.
+    /// </summary>
+    [Fact]
+    public async Task For_json_auto_takes_a_clr_table_function_for_no_table_and_a_t_sql_one_for_a_table()
+    {
+        await using var clr = await ClrDatabase.CreateAsync(server);
+        await clr.ExecuteAsync(Members("member_id int, display_name nvarchar(200)"));
+        await clr.ExecuteAsync("CREATE TABLE dbo.grp (id int NOT NULL); INSERT dbo.grp VALUES (1);");
+        await clr.ExecuteAsync("CREATE TABLE dbo.tag (grp_id int NOT NULL, label nvarchar(5) NOT NULL); INSERT dbo.tag VALUES (1, N't');");
+        await clr.ExecuteAsync("CREATE FUNCTION dbo.inline_members(@group nvarchar(256)) RETURNS TABLE AS RETURN SELECT m.member_id, m.display_name FROM (VALUES (1, N'Ada')) AS m (member_id, display_name);");
+        await clr.ExecuteAsync("CREATE FUNCTION dbo.ms_members(@group nvarchar(256)) RETURNS @r TABLE (member_id int, display_name nvarchar(200)) AS BEGIN INSERT @r VALUES (1, N'Ada'); RETURN; END;");
+
+        async Task<string> Json(string sql) => (await clr.CallAsync(sql)).ToString();
+        const string Key = "JSON_F52E2B61-18A1-11d1-B105-00805F49916B: ";
+
+        Assert.Equal(Key + """[{"id":1,"member_id":1,"display_name":"Ada"},{"id":1}]""", await Json("SELECT g.id, m.member_id, m.display_name FROM dbo.grp AS g CROSS APPLY dbo.members(N'x') AS m FOR JSON AUTO;"));
+        Assert.Equal(Key + """[{"member_id":1,"id":1},{"id":1}]""", await Json("SELECT m.member_id, g.id FROM dbo.grp AS g CROSS APPLY dbo.members(N'x') AS m FOR JSON AUTO;"));
+        Assert.Equal(Key + """[{"id":1,"t":[{"label":"t","member_id":1},{"label":"t"}]}]""", await Json("SELECT g.id, t.label, m.member_id FROM dbo.grp AS g JOIN dbo.tag AS t ON t.grp_id = g.id CROSS APPLY dbo.members(N'x') AS m FOR JSON AUTO;"));
+        // Before the table in the FROM, and joined rather than applied, the same.
+        Assert.Equal(Key + """[{"id":1,"member_id":1,"display_name":"Ada"},{"id":1}]""", await Json("SELECT g.id, m.member_id, m.display_name FROM dbo.members(N'x') AS m CROSS JOIN dbo.grp AS g FOR JSON AUTO;"));
+        Assert.Equal(Key + """[{"id":1,"member_id":1,"display_name":"Ada"}]""", await Json("SELECT g.id, m.member_id, m.display_name FROM dbo.grp AS g JOIN dbo.members(N'x') AS m ON m.member_id = g.id FOR JSON AUTO;"));
+        Assert.Equal(Key + """[{"member_id":1,"id":1}]""", await Json("SELECT m.member_id, g.id FROM dbo.members(N'x') AS m JOIN dbo.grp AS g ON g.id = m.member_id FOR JSON AUTO;"));
+        Assert.Equal(" ! 13600", await Json("SELECT m.member_id FROM dbo.members(N'x') AS m FOR JSON AUTO;"));
+        Assert.Equal(" ! 13600", await Json("SELECT m.member_id, n.member_id AS other FROM dbo.members(N'x') AS m CROSS APPLY dbo.members(N'y') AS n FOR JSON AUTO;"));
+        Assert.Equal(Key + """[{"id":1,"m":[{"member_id":1,"display_name":"Ada"}]}]""", await Json("SELECT g.id, m.member_id, m.display_name FROM dbo.grp AS g CROSS APPLY dbo.inline_members(N'x') AS m FOR JSON AUTO;"));
+        Assert.Equal(Key + """[{"id":1,"m":[{"member_id":1,"display_name":"Ada"}]}]""", await Json("SELECT g.id, m.member_id, m.display_name FROM dbo.grp AS g CROSS APPLY dbo.ms_members(N'x') AS m FOR JSON AUTO;"));
+    }
+
+    [Fact]
+    public async Task What_haruspex_infers_of_for_json_auto_over_a_clr_table_function_holds_for_what_it_returns()
+    {
+        const string members = "CREATE FUNCTION dbo.members(@group nvarchar(256)) RETURNS TABLE (member_id int, display_name nvarchar(200)) AS EXTERNAL NAME Shelf.Shelf.Members;";
+        const string grp = "CREATE TABLE dbo.grp (id int NOT NULL);";
+        const string read = "CREATE PROCEDURE dbo.roster AS SELECT g.id, m.member_id, m.display_name FROM dbo.grp AS g CROSS APPLY dbo.members(N'x') AS m FOR JSON AUTO;";
+        await using var clr = await ClrDatabase.CreateAsync(server);
+        foreach (var batch in new[] { members, grp, "INSERT dbo.grp VALUES (1), (2);", read })
+            await clr.ExecuteAsync(batch);
+
+        var observed = await clr.RunAsync("dbo.roster");
+        var ir = InferProcedure.Infer("dbo.roster", ("m.sql", members), ("g.sql", grp), ("p.sql", read));
+
+        Assert.Empty(ir.Unknowns);
+        Assert.Empty(IrValidator.Validate(ir, "dbo.roster", observed).Violations);
+    }
+
     [Fact]
     public async Task A_hash_another_run_withdrew_first_is_withdrawn_again_without_an_error()
     {
