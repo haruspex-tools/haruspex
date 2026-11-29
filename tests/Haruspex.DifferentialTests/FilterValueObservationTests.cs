@@ -27,6 +27,7 @@ public class FilterValueObservationTests(SqlServerFixture server)
             v_ai varchar(10) COLLATE Latin1_General_CS_AI NULL,
             v_sql varchar(10) COLLATE SQL_Latin1_General_CP1_CS_AS NULL,
             n_cs nvarchar(10) COLLATE Latin1_General_CS_AS NULL,
+            n_ci nvarchar(10) COLLATE Latin1_General_CI_AS NULL,
             n_bin2 nvarchar(10) COLLATE Latin1_General_BIN2 NULL,
             c_bin2 char(4) COLLATE Latin1_General_BIN2 NULL,
             qty int NULL,
@@ -36,8 +37,8 @@ public class FilterValueObservationTests(SqlServerFixture server)
         """;
 
     private const string Rows = """
-        INSERT INTO dbo.obs_tag (id, label, v_bin2, v_ci, v_ai, v_sql, n_cs, n_bin2, c_bin2, qty, price, ratio, placed)
-        SELECT r.id, r.label, r.x, r.x, r.x, r.x, r.n, r.n, r.x, r.qty, r.price, r.ratio, r.placed
+        INSERT INTO dbo.obs_tag (id, label, v_bin2, v_ci, v_ai, v_sql, n_cs, n_ci, n_bin2, c_bin2, qty, price, ratio, placed)
+        SELECT r.id, r.label, r.x, r.x, r.x, r.x, r.n, r.n, r.n, r.x, r.qty, r.price, r.ratio, r.placed
         FROM (VALUES
             (1, 'a', 'a', N'a', 1, 1.00, 1.0000001e0, '2026-01-02T00:00:00'),
             (2, 'A', 'A', N'A', 2, 1.01, 0.1e0, '2026-01-01T00:00:00'),
@@ -111,6 +112,8 @@ public class FilterValueObservationTests(SqlServerFixture server)
     // But not under another comparison: a COLLATE, or an N'' literal against a varchar column under a SQL collation.
     [InlineData("t.v_ci = 'a'", "CASE t.v_ci WHEN 'a' COLLATE Latin1_General_BIN2 THEN 1 END", 2)]
     [InlineData("t.v_sql = N'a'", "CASE t.v_sql WHEN 'a' THEN 1 END", 1)]
+    // Another text under a case-insensitive nvarchar column: every row kept takes it, so FALSE would be a wrong decision.
+    [InlineData("t.n_ci = N'a'", "CASE t.n_ci WHEN N'A' THEN 1 END", 0)]
     public async Task A_case_compares_as_the_filter_did_only_under_the_same_comparison(string filter, string expression, int nulls) =>
         Assert.Equal(nulls, await Query($"SELECT COUNT(*) - COUNT({expression}) FROM dbo.obs_tag AS t WHERE {filter};"));
 
@@ -140,6 +143,8 @@ public class FilterValueObservationTests(SqlServerFixture server)
         "CREATE PROCEDURE dbo.obs_collated AS SELECT t.v_bin2, CASE t.v_bin2 WHEN 'a' THEN 1 END AS hit FROM dbo.obs_tag AS t WHERE t.v_bin2 = 'a' COLLATE Latin1_General_CI_AS;",
         "CREATE PROCEDURE dbo.obs_numbers AS SELECT t.qty, t.price FROM dbo.obs_tag AS t WHERE t.qty IN (1, 2, 3) AND t.price IN (1, 1.010, 5);",
         "CREATE PROCEDURE dbo.obs_rounding AS SELECT t.ratio, t.placed FROM dbo.obs_tag AS t WHERE t.ratio = 1.0000001 AND t.placed = '2026-01-01T23:59:59.999';",
+        "CREATE PROCEDURE dbo.obs_ci_other AS SELECT t.n_ci, CASE t.n_ci WHEN N'A' THEN 1 ELSE 2 END AS k FROM dbo.obs_tag AS t WHERE t.n_ci = N'a';",
+        "CREATE PROCEDURE dbo.obs_not_case AS SELECT CASE WHEN NOT (t.qty = 1) THEN 1 ELSE 2 END AS n, CASE WHEN t.qty <> 1 THEN 1 ELSE 2 END AS d, CASE WHEN NOT (t.qty = 2) THEN 1 ELSE 2 END AS m FROM dbo.obs_tag AS t WHERE t.qty = 1;",
         "CREATE PROCEDURE dbo.obs_case AS SELECT CASE t.qty WHEN 1 THEN 1 WHEN 2 THEN 2.5 END AS c, CASE WHEN t.qty = 3 THEN 'x' WHEN t.qty IN (1, 2) THEN 'y' END AS w FROM dbo.obs_tag AS t WHERE t.qty IN (1, 2);",
         "CREATE PROCEDURE dbo.obs_outer AS SELECT t.v_bin2, u.v_bin2 AS other, CASE u.v_bin2 WHEN 'a' THEN 1 END AS hit FROM dbo.obs_tag AS t LEFT JOIN dbo.obs_tag AS u ON u.id = t.id AND u.v_bin2 = 'a' AND t.v_bin2 = 'a';",
         "CREATE PROCEDURE dbo.obs_inner AS SELECT t.v_bin2, u.qty FROM dbo.obs_tag AS t JOIN dbo.obs_tag AS u ON u.id = t.id AND u.qty IN (1, 2) AND t.v_bin2 = 'a';",
@@ -192,6 +197,10 @@ public class FilterValueObservationTests(SqlServerFixture server)
         Assert.Equal(IrValueMatch.Canonical, Scalar(Infer("dbo.obs_ci"), "v_ci").Facets?.Values?.Match);
         Assert.Empty(Field(Infer("dbo.obs_ci"), "hit").NullableBecause);
         Assert.Equal(IrValueMatch.Collation, Scalar(Infer("dbo.obs_wide"), "n_cs").Facets?.Values?.Match);
+        Assert.Equal(["1", "2"], Scalar(Infer("dbo.obs_ci_other"), "k").Facets?.Values?.Items.Select(i => i.Text));
+        Assert.Equal(["2"], Scalar(Infer("dbo.obs_not_case"), "n").Facets?.Values?.Items.Select(i => i.Text));
+        Assert.Equal(["2"], Scalar(Infer("dbo.obs_not_case"), "d").Facets?.Values?.Items.Select(i => i.Text));
+        Assert.Equal(["1"], Scalar(Infer("dbo.obs_not_case"), "m").Facets?.Values?.Items.Select(i => i.Text));
         Assert.NotEmpty(Field(Infer("dbo.obs_sql"), "hit").NullableBecause);
         Assert.Equal(IrValueMatch.Collation, Scalar(Infer("dbo.obs_collated"), "v_bin2").Facets?.Values?.Match);
         Assert.Equal(IrValueMatch.Exact, Scalar(Infer("dbo.obs_having"), "qty").Facets?.Values?.Match);

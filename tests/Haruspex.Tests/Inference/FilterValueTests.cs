@@ -210,9 +210,11 @@ public class FilterValueTests
             "dbo.p",
             ("m.sql", "CREATE TABLE inv.meter (id int NOT NULL PRIMARY KEY);"),
             ("n.sql", "CREATE FUNCTION inv.next_reading(@meter int) RETURNS int AS EXTERNAL NAME MeterTools.[Meters].Next;"),
-            ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT x.r, CASE x.r WHEN 1 THEN 1 END AS c FROM (SELECT inv.next_reading(m.id) AS r FROM inv.meter AS m) AS x WHERE x.r = 1;"));
+            ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT x.r, CASE x.r WHEN 1 THEN 'one' WHEN 2 THEN 'two' END AS c FROM (SELECT inv.next_reading(m.id) AS r FROM inv.meter AS m) AS x WHERE x.r = 1;"));
 
+        // The CASE reads the call again, so the filter's 1 decides none of its tests: each branch can be taken, and none.
         NoSet(doc, "r");
+        Assert.Equal(["one", "two"], Set(doc, "c").Items.Select(i => i.Text));
         Assert.Contains(Field(doc, "c").NullableBecause, r => r.Rule == IrNullRule.NoBranchMatched);
     }
 
@@ -259,6 +261,21 @@ public class FilterValueTests
         Assert.Empty(Field(doc, "c").NullableBecause);
         Assert.Equal(["one"], Set(doc, "w").Items.Select(i => i.Text));
     }
+
+    [Theory]
+    // Under a collation set nothing but the filter's own text is decided: N'A' may or may not equal what N'a' kept, so both the
+    // WHEN and the ELSE can be taken.
+    [InlineData("WHERE o.kind = N'a'", "CASE o.kind WHEN N'A' THEN 'x' ELSE 'y' END", "x", "y")]
+    [InlineData("WHERE o.kind = N'a'", "CASE o.kind WHEN N'A' THEN 'x' WHEN N'a' THEN 'y' END", "x", "y")]
+    [InlineData("WHERE o.kind = N'a'", "CASE o.kind WHEN N'a' THEN 'x' ELSE 'y' END", "x")]
+    // NOT and <> are read through the same logic as the filter's own tests.
+    [InlineData("WHERE o.qty = 1", "CASE WHEN NOT (o.qty = 1) THEN 'x' ELSE 'y' END", "y")]
+    [InlineData("WHERE o.qty = 1", "CASE WHEN o.qty <> 1 THEN 'x' ELSE 'y' END", "y")]
+    [InlineData("WHERE o.qty = 1", "CASE WHEN NOT (o.qty = 2) THEN 'x' ELSE 'y' END", "x")]
+    [InlineData("WHERE o.qty IN (1, 2)", "CASE WHEN o.qty NOT IN (2) THEN 'x' ELSE 'y' END", "x", "y")]
+    [InlineData("WHERE o.status = 'open'", "CASE WHEN o.status <> 'shut' THEN 'x' ELSE 'y' END", "x")]
+    public void A_case_takes_the_results_of_the_branches_its_values_can_reach(string filter, string expression, params string[] results) =>
+        Assert.Equal(results, Set(Procedure($"SELECT {expression} AS c FROM shop.orders AS o {filter};"), "c").Items.Select(i => i.Text));
 
     [Fact]
     public void A_case_over_a_column_that_may_still_be_null_keeps_the_branch_none_match()
