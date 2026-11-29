@@ -49,7 +49,7 @@ public class IrVersionTests
 
     [Fact]
     public void The_reader_reads_the_current_version_and_those_a_document_saying_less_is_written_in() =>
-        Assert.Equal([IrDocument.CurrentVersion, IrDocument.ComputedAgainVersion, IrDocument.SessionStateVersion, IrDocument.ParametersVersion, IrDocument.EndpointsVersion, IrDocument.SchemaFactsVersion, IrDocument.XmlVersion, IrDocument.DescribedVersion, IrDocument.FoldersVersion, IrDocument.BuildsVersion, IrDocument.StampedVersion, IrDocument.ExplainedVersion, IrDocument.DeclaredVersion, IrDocument.BytesVersion, IrDocument.TableTypesVersion, IrDocument.SourcesVersion, IrDocument.CombinedVersion, IrDocument.OneDatabaseVersion], IrDocument.ReadableVersions);
+        Assert.Equal([IrDocument.CurrentVersion, IrDocument.FunctionsVersion, IrDocument.ComputedAgainVersion, IrDocument.SessionStateVersion, IrDocument.ParametersVersion, IrDocument.EndpointsVersion, IrDocument.SchemaFactsVersion, IrDocument.XmlVersion, IrDocument.DescribedVersion, IrDocument.FoldersVersion, IrDocument.BuildsVersion, IrDocument.StampedVersion, IrDocument.ExplainedVersion, IrDocument.DeclaredVersion, IrDocument.BytesVersion, IrDocument.TableTypesVersion, IrDocument.SourcesVersion, IrDocument.CombinedVersion, IrDocument.OneDatabaseVersion], IrDocument.ReadableVersions);
 
     [Fact]
     public void A_document_is_labelled_0_39_exactly_when_it_holds_a_value_the_server_may_compute_again()
@@ -87,6 +87,23 @@ public class IrVersionTests
     }
 
     [Fact]
+    public void A_document_is_labelled_0_41_exactly_when_it_holds_a_fact_a_filter_proves()
+    {
+        var filtered = File.ReadAllText(FileOf("0.41"));
+        var declared = File.ReadAllText(FileOf("0.40"));
+
+        Assert.Equal("0.41", IrJsonReader.Read(filtered).Version);
+
+        var early = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(filtered.Replace("\"irVersion\": \"0.41\"", "\"irVersion\": \"0.40\"", StringComparison.Ordinal)));
+        Assert.EndsWith(".facets.values", early.Path, StringComparison.Ordinal);
+        Assert.Contains("a fact a filter proves (from \"filter\") is IR 0.41", early.Problem, StringComparison.Ordinal);
+
+        var late = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(declared.Replace("\"irVersion\": \"0.40\"", "\"irVersion\": \"0.41\"", StringComparison.Ordinal)));
+        Assert.Equal("$.irVersion", late.Path);
+        Assert.Contains("holds a fact a filter proves, and this one holds none", late.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_document_is_labelled_0_27_exactly_when_it_holds_a_binary_value_however_deep()
     {
         var photo = IrSamples.Bytes("varbinary(10)", 10, isFixed: false);
@@ -113,7 +130,7 @@ public class IrVersionTests
 
         Assert.Equal("$.irVersion", e.Path);
         Assert.Equal(
-            $"$.irVersion is \"{version}\", and this reader reads IR 0.40, 0.39, 0.38, 0.37, 0.36, 0.35, 0.34, 0.33, 0.32, 0.31, 0.30, 0.29, 0.28, 0.27, 0.26, 0.25, 0.24 and 0.23 only. Run haruspex generate again to write the file in this version.",
+            $"$.irVersion is \"{version}\", and this reader reads IR 0.41, 0.40, 0.39, 0.38, 0.37, 0.36, 0.35, 0.34, 0.33, 0.32, 0.31, 0.30, 0.29, 0.28, 0.27, 0.26, 0.25, 0.24 and 0.23 only. Run haruspex generate again to write the file in this version.",
             e.Message);
     }
 

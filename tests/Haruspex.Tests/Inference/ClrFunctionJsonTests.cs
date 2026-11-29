@@ -182,7 +182,7 @@ public class ClrFunctionJsonTests
     {
         var doc = Run(Nested, config: Functions).Expected();
 
-        Assert.Equal(IrDocument.CurrentVersion, doc.Version);
+        Assert.Equal(IrDocument.FunctionsVersion, doc.Version);
         var declared = Assert.Single(doc.Functions);
         Assert.Equal("rest.get_plan", declared.Function);
         Assert.Null(declared.Column);
@@ -210,7 +210,7 @@ public class ClrFunctionJsonTests
 
         Assert.Empty(doc.Functions);
         Assert.Empty(doc.Overrides);
-        Assert.NotEqual(IrDocument.CurrentVersion, doc.Version);
+        Assert.NotEqual(IrDocument.FunctionsVersion, doc.Version);
     }
 
     [Fact]
@@ -294,7 +294,7 @@ public class ClrFunctionJsonTests
     {
         var doc = Run(Lines, config: Columns).Expected();
 
-        Assert.Equal(IrDocument.CurrentVersion, doc.Version);
+        Assert.Equal(IrDocument.FunctionsVersion, doc.Version);
         Assert.Empty(doc.Columns);
         var declared = Assert.Single(doc.Functions);
         Assert.Equal(("io.read_lines", "payload"), (declared.Function, declared.Column));

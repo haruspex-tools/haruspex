@@ -1326,6 +1326,16 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   function that reads another row (`LAG`, `LEAD`, `FIRST_VALUE`, `LAST_VALUE`) reads its value without the branch's proofs of
   columns, rows and aggregates, which hold only in the current row ("Window functions"). CHOOSE's
   values are not refined: which one is taken is a number, not a condition.
+- **Decided by a filter** (`A_case_compares_as_the_filter_did_only_under_the_same_comparison`). A test of a column a filter
+  proves a set of ("What a filter proves of a value", below) is read once for each value of the set, and once for NULL where the
+  column may still be NULL as read, by `Typer.Possible` given that assumption (`Typer.Reached`). A comparison with a literal is
+  decided only where it compares as the filter did: the same comparison and fold, the same kind of literal (`N'…'` or not), and
+  no `COLLATE` on either side. It is TRUE where it names the value's text (or, under a canonical comparison, its canonical
+  form), and FALSE where it names none, under `exact`, `padded` and `canonical` only. A branch no value takes adds nothing to
+  what makes the `CASE` NULL nor to its set, and where every value takes a branch there is no `no-branch-matched`; the type is
+  still over every result (`A_case_decided_by_a_filter_keeps_the_type_of_every_result`). Only the first such column the tests
+  read decides, and only a filter of the query being read: a `CASE` outside the CTE or derived table whose filter proved the set
+  is not decided.
 - **Closed sets.** When every result other than `NULL` is a string literal, or every one a number, the value is one of them,
   exactly: a `values` facet with `match` `exact` and `from` `{ "expression": <location> }`. A literal is `varchar` or
   `nvarchar`, never padded, so `'a '` keeps its space (`A_literal_result_keeps_its_trailing_spaces_and_a_fixed_length_result_pads`);
@@ -1526,6 +1536,31 @@ compared by reference, since one table read twice is two sources.
 select list by its text as written (`AggregateKey`, which says why that is sound: a call written otherwise is kept apart,
 which loses the fact and claims less). Refinement passes through CTEs, derived tables and `SELECT … INTO` tables with the values
 themselves: what a query proved is what its row holds.
+
+### What a filter proves of a value
+
+A filter's top-level `col = literal` or `col IN (literal, …)` also proves that every non-null value read from the column, in the
+rows kept, is one of the literals, compared as the filter compared them ([decision
+0153](../../docs/decisions/0153-a-filter-proves-the-values-it-compares-a-column-with.md); observed in
+`FilterValueObservationTests`). The forms and the comparison are a CHECK's, read by the same reader (`CheckReader.ReadFilter`):
+a filter keeps a row when its condition is TRUE and a CHECK refuses one when it is FALSE, and for a non-null value each form read
+is one or the other. So exact numbers give an `exact` set, for literals within the column's scale; strings a `padded` one under
+a binary collation, a `canonical` one under a code-page collation whose fold is proven, and one under the `collation` otherwise or
+with a `COLLATE` on either side. No string set is exact: every collation ignores trailing spaces
+(`An_equality_keeps_every_value_its_collation_compares_equal_trailing_spaces_always`). `float`, `real`, `bit`, the dates and
+times, and a comparison that converts the column prove none, since the value kept is what converts equal, not the literal
+(`A_number_or_date_compared_with_a_literal_keeps_what_converts_equal_not_the_literal`). Nor do `<>`, `NOT IN`, `NOT`, a
+parameter, a variable or another column. A NULL in an `IN` list keeps no row, so is left out of the set.
+
+The set is recorded where a column fact is (`Facts.Sets`, the table above), so not of an outer join's kept side, nor of an
+enclosing query's column in an aggregate without `GROUP BY`, and is met with what the column already has (`Typer.Filtered`). A
+column the server may compute again gets none ("CLR functions"). A table's column compares under its collation; a CTE's,
+derived table's or temporary table's column filtered outside it is read for numbers only, its collation not being tracked. The
+fact source is `filter` (IR 0.41), naming the condition.
+
+A filter also proves a variable or parameter non-null where it keeps the row read: `WHERE`, `HAVING` and an inner join's `ON`
+outside an optional side, not in an aggregate without `GROUP BY` (`A_filter_on_a_variable_keeps_no_row_when_it_is_null`). So an
+inline function's `SELECT @n AS n WHERE @n IS NOT NULL` returns `n` never null.
 
 ### Aggregates and scalar subqueries
 

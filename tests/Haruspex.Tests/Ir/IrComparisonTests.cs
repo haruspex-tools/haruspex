@@ -223,6 +223,9 @@ public partial class IrComparisonTests
             [
                 "shop.list_orders results[0]: rows changed from many to atMostOne",
                 "shop.list_orders results[0][]: type renamed from ListOrdersRow to ListOrdersResult1Row",
+
+                // The filter proves the key's value too (decision 0153).
+                "shop.list_orders results[0][].order_id: now drawn from a value set (1)",
                 "shop.list_orders results[1]: added",
             ],
             Changes(before, after));

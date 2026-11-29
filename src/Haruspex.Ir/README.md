@@ -116,8 +116,8 @@ A **document** is a JSON text, UTF-8 without a byte order mark, whose root is an
 of program handle one.
 
 **A writer** (a front end, or a tool that transforms documents):
-- must write `irVersion` as the oldest version that says all the document says: `"0.40"` when it declares the JSON a CLR
-  function returns (it has `functions`, or a `function-json` claim); else `"0.39"` when it holds a value the server may
+- must write `irVersion` as the oldest version that says all the document says: `"0.41"` when it holds a fact a filter
+  proves (a facet from `filter`, anywhere); else `"0.40"` when it declares the JSON a CLR function returns (it has `functions`, or a `function-json` claim); else `"0.39"` when it holds a value the server may
   compute again (a reason whose rule is `computed-again`, anywhere); else `"0.38"` when it holds a value of the session's
   state (a reason whose rule is `session-state`, anywhere); else `"0.37"` when it declares a parameter's JSON
   (it has `parameters`, a parameter's `content`, or a `parameter-json` claim); else `"0.36"` when it declares an endpoint's
@@ -169,7 +169,8 @@ of program handle one.
   labelled 0.35 that holds none; and must refuse a reason whose rule is `session-state` in a document labelled before 0.38, and
   a document labelled 0.38 that holds none; and must refuse a reason whose rule is `computed-again` in a document labelled before
   0.39, and a document labelled 0.39 that holds none; and must refuse `functions` or a `function-json` claim in a document labelled
-  before 0.40, and a document labelled 0.40 that has neither;
+  before 0.40, and a document labelled 0.40 that has neither; and must refuse a fact from `filter` in a document labelled before
+  0.41, and a document labelled 0.41 that holds none;
 - must refuse an empty `description`;
 - must refuse a source's `paths` with fewer than two folders, a folder twice or an empty one, and `paths` beside `path`;
 - must refuse a binary value with a `format`, or with any facet but `length` or `maxLength`, and a binary value's length in
@@ -223,9 +224,10 @@ in it, so it can't state:
   result sets of one name, a column, an endpoint, a parameter, or a function's value or column declared twice, and two columns of a table type whose names differ only in case;
 - **what a label says of the whole document**: a document labelled 0.25 must say where something came from, one labelled 0.27
   hold a binary value, one labelled 0.28 declare something, one labelled 0.29 explain something, one labelled 0.33 record a
-  description, one labelled 0.34 hold an XML value and one labelled 0.35 a fact from `xml-schema`, each anywhere in it; and a
-  binary value before 0.27, any JSON or a fact from a declaration before 0.28, a reason's `detail` or a minimum in code points
-  before 0.29, an XML value before 0.34, and a fact from `xml-schema` before 0.35, are
+  description, one labelled 0.34 hold an XML value, one labelled 0.35 a fact from `xml-schema` and one labelled 0.41 a fact
+  from `filter`, each anywhere in it; and a binary value before 0.27, any JSON or a fact from a declaration before 0.28, a
+  reason's `detail` or a minimum in code points before 0.29, an XML value before 0.34, a fact from `xml-schema` before 0.35,
+  and a fact from `filter` before 0.41, are
   refused wherever they are. JSON Schema can require or refuse a property at a fixed place, which the schema does
   for the rest of each label's rules, but not a kind of node at any depth.
 
@@ -236,7 +238,8 @@ in it, so it can't state:
 ```jsonc
 {
   "irVersion": "0.33",                // versioned separately from the tool; a reader checks it first; the oldest that says it all
-                                      // (0.40 when it declares the JSON a CLR function returns:
+                                      // (0.41 when it holds a fact a filter proves: "Facets", below;
+                                      // 0.40 when it declares the JSON a CLR function returns:
                                       // "Function declarations", below;
                                       // 0.39 when it holds a value the server may compute again,
                                       // 0.38 when it holds a value of the session's state:
@@ -666,7 +669,10 @@ declaration in the config file states (`<what>` is the column declared, `schema.
 declared), or (0.35) `{ "xml-schema": "<collection> <declaration>" }` for a facet of the simple type of the node XML's
 `value()` reads, in an instance typed by the collection, carried where the conversion to the value's type keeps it
 (`shop.order_schema {urn:shop}order/@id`;
-[decision 0139](../../docs/decisions/0139-xml-is-typed-from-its-schema-collection-where-the-schema-proves-it.md)), for the origins graph. A facet that is not proved is left out:
+[decision 0139](../../docs/decisions/0139-xml-is-typed-from-its-schema-collection-where-the-schema-proves-it.md)), or (0.41)
+`{ "filter": "<location>" }` for a value set a filter of the query that reads the value proves, a `WHERE`, `HAVING` or join's
+`ON` that keeps only rows whose value equals one of a list of literals, by the comparison it made, at the condition's location
+([decision 0153](../../docs/decisions/0153-a-filter-proves-the-values-it-compares-a-column-with.md)), for the origins graph. A facet that is not proved is left out:
 absence claims nothing. None says anything about null, which is the field's `nullable`: a CHECK constraint passes when
 its condition is UNKNOWN, as it is for null, so a constraint never makes a value non-null and a value set never excludes
 null.
@@ -849,6 +855,11 @@ from each version is kept in [`tests/ir-versions`](../../tests/ir-versions/READM
 A version says which properties a document uses, not whose rules made its claims: a fix to a rule may change a claim without
 changing the format. From 0.30 a document names the build that wrote it (`source.writtenBy`), which says that; a document labelled
 before 0.30 names none, and its label says only which properties it uses.
+
+**0.41** (29 Nov 2026, facts a filter proves; provisional until the maintainer settles it at the merge). The fact source
+`filter` ("Facets", above; [decision 0153](../../docs/decisions/0153-a-filter-proves-the-values-it-compares-a-column-with.md)):
+a value set a filter proves, of any match the format has. Only a document that holds one is labelled 0.41: a document that holds
+none is written as before, labelled 0.40 or earlier by what else it says, and means what it meant: this reader reads it.
 
 **0.40** (29 Nov 2026, declared CLR functions; provisional until the maintainer settles it at the merge). The document's
 `functions` and the override setting `function-json` ("Function declarations" and "Unknowns and overrides", above; [decision

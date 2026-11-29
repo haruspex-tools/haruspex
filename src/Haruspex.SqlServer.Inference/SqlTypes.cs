@@ -211,24 +211,25 @@ internal static class SqlTypes
             Digits: facts.Digits is { } digits ? new IrDigits(digits.Precision, digits.Scale, Source(digits.From)) : null,
             Min: Bound(facts.Min),
             Max: Bound(facts.Max),
-            Values: facts.Values is { } values
-                ? new IrValueSet(
-                    values.Numbers is { } numbers
-                        ? [.. numbers.Select(n => new IrValue(n.ToString(), IsString: false))]
-                        // Never null: a value set holds numbers or strings (ValueSetFact).
-                        : [.. values.Strings!.Select(s => new IrValue(s, IsString: true))],
-                    values.Comparison switch
-                    {
-                        ValueComparison.Exact => IrValueMatch.Exact,
-                        ValueComparison.Padded => IrValueMatch.Padded,
-                        ValueComparison.Canonical => IrValueMatch.Canonical,
-                        _ => IrValueMatch.Collation,
-                    },
-                    [.. values.From.Select(Source)],
-                    values.Fold?.Name)
-                : null);
+            Values: facts.Values is { } values ? ValueSet(values) : null);
         return irFacets.IsEmpty ? null : irFacets;
     }
+
+    /// <summary>A value set as the IR holds it.</summary>
+    public static IrValueSet ValueSet(ValueSetFact values) => new(
+        values.Numbers is { } numbers
+            ? [.. numbers.Select(n => new IrValue(n.ToString(), IsString: false))]
+            // Never null: a value set holds numbers or strings (ValueSetFact).
+            : [.. values.Strings!.Select(s => new IrValue(s, IsString: true))],
+        values.Comparison switch
+        {
+            ValueComparison.Exact => IrValueMatch.Exact,
+            ValueComparison.Padded => IrValueMatch.Padded,
+            ValueComparison.Canonical => IrValueMatch.Canonical,
+            _ => IrValueMatch.Collation,
+        },
+        [.. values.From.Select(Source)],
+        values.Fold?.Name);
 
     /// <summary>A fold as the IR holds it.</summary>
     public static IrFold Fold(CollationFold fold) => new(fold.Ignored, fold.Classes);
@@ -255,5 +256,6 @@ internal static class SqlTypes
         CheckSource { Check.Name: { } name, Table: Table table } => new IrFactSource(IrFactSourceKind.Check, $"{table.Name.DatabasePrefix}{table.Name.Schema}.{name}"),
         CheckSource check => new IrFactSource(IrFactSourceKind.Check, check.Check.At.ToString()),
         XmlSchemaSource xml => new IrFactSource(IrFactSourceKind.XmlSchema, $"{xml.Collection} {xml.Declaration}"),
+        FilterSource filter => new IrFactSource(IrFactSourceKind.Filter, filter.At),
     };
 }

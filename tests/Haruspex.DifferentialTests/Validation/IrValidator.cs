@@ -555,7 +555,7 @@ public static partial class IrValidator
                     IrValueMatch.Exact => i.Text.Equals(text, StringComparison.Ordinal),
                     IrValueMatch.Padded => text.TrimEnd(' ').Equals(i.Text.TrimEnd(' '), StringComparison.Ordinal),
                     IrValueMatch.Canonical => Canonical(folds, strings.Fold, i.Text) == Canonical(folds, strings.Fold, text),
-                    _ => i.Text.TrimEnd(' ').Equals(text.TrimEnd(' '), StringComparison.OrdinalIgnoreCase),
+                    _ => Loosely(i.Text, text),
                 });
                 if (match is null)
 #pragma warning disable CA1308 // Lower case to write the match in a message, not to compare it.
@@ -603,6 +603,20 @@ public static partial class IrValidator
     }
 
     // ---- scalars ------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Whether two strings may compare equal under some collation, as a set under one is checked here: without NUL and trailing
+    /// spaces, and ignoring case, accents and width, each of which a collation may ignore (observed: FilterValueObservationTests).
+    /// The server's own comparison isn't computed, so this is looser than any collation, but still refuses a value that differs in
+    /// a letter.
+    /// </summary>
+    private static bool Loosely(string a, string b) =>
+        CultureInfo.InvariantCulture.CompareInfo.Compare(
+            Bare(a),
+            Bare(b),
+            CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace | CompareOptions.IgnoreWidth | CompareOptions.IgnoreKanaType) == 0;
+
+    private static string Bare(string text) => text.Replace("\0", "", StringComparison.Ordinal).TrimEnd(' ');
 
     /// <summary>
     /// A string's canonical form under the document's fold <paramref name="name"/>, as the IR README defines it: drop the ignored
