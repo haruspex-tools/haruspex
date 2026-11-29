@@ -1,0 +1,148 @@
+{
+  "irVersion": "0.25",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/part_counts.sql": "eca1cc845ba8008528ebdc00734b051cefdad5daed2c870507219824192388bd",
+      "tables/build.sql": "19cae906e4482c2ce00edb6c2cb2699ca8e60a239034f7502b53e9a792d6837c"
+    }
+  },
+  "objects": [
+    {
+      "id": "tally.part_counts",
+      "name": "PartCounts",
+      "kind": "procedure",
+      "at": "procedures/part_counts.sql:3:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "PartCountsRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "PartCountsRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "tally.part_counts",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "build_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "tally.build.build_id",
+              "sql": "int",
+              "at": "tables/build.sql:4:5"
+            }
+          ]
+        },
+        {
+          "name": "part",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(128)",
+            "maxLength": {
+              "value": 128,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(128)"
+              }
+            },
+            "values": {
+              "match": "exact",
+              "items": [
+                "wheels",
+                "frames",
+                "saddles"
+              ],
+              "from": [
+                {
+                  "engine": "UNPIVOT's name column at procedures/part_counts.sql:8:6"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "counted",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "tally.build.wheels",
+              "sql": "int",
+              "at": "tables/build.sql:5:5"
+            },
+            {
+              "column": "tally.build.frames",
+              "sql": "int",
+              "at": "tables/build.sql:6:5"
+            },
+            {
+              "column": "tally.build.saddles",
+              "sql": "int",
+              "at": "tables/build.sql:7:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

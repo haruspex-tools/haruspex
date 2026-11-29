@@ -60,6 +60,8 @@ internal sealed partial class Typer
         SplitCall split => MaskedByArguments(split.Syntax.Parameters, scope.In(split.Arguments), StringSplit(split, scope.In(split.Arguments)), split.Syntax),
         TemporaryTable temporary => Temporary(temporary.Local, scope.State),
         TableVariable variable => AsWritten(variable.Local, TableVariableValues(variable.Declaration), scope.State),
+        PivotTable pivot => Pivot(pivot, scope),
+        UnpivotTable unpivot => Unpivot(unpivot, scope),
     };
 
     /// <summary>What a temporary table holds in <paramref name="state"/>, or why it is not known there.</summary>

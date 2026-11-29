@@ -1,0 +1,534 @@
+{
+  "irVersion": "0.25",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/sale_measures.sql": "564a3613acd6f0af6ecab05a1dc8ff205bf5c2c7211308b683d7a49b13cf4446",
+      "tables/sale.sql": "b2bb2e17dff97d165db46715503e8b36715e237cf7b2f1f7b04af7dcb9120a70"
+    }
+  },
+  "objects": [
+    {
+      "id": "tally.sale_measures",
+      "name": "SaleMeasures",
+      "kind": "procedure",
+      "at": "procedures/sale_measures.sql:3:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "SaleMeasuresResult1Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        },
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "SaleMeasuresResult2Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        },
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "SaleMeasuresResult3Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        },
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "SaleMeasuresResult4Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        },
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "SaleMeasuresResult5Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        },
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "SaleMeasuresResult6Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "SaleMeasuresResult1Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "tally.sale_measures",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "region",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(10)",
+            "maxLength": {
+              "value": 10,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(10)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "tally.sale.region"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.region",
+              "sql": "varchar(10)",
+              "at": "tables/sale.sql:5:5"
+            }
+          ]
+        },
+        {
+          "name": "mean_units",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "procedures/sale_measures.sql:9:8"
+            },
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_measures.sql:9:8"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.units",
+              "sql": "int",
+              "at": "tables/sale.sql:8:5"
+            }
+          ]
+        }
+      ]
+    },
+    "SaleMeasuresResult2Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "tally.sale_measures",
+        "path": "results[1][]"
+      },
+      "fields": [
+        {
+          "name": "region",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(10)",
+            "maxLength": {
+              "value": 10,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(10)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "tally.sale.region"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.region",
+              "sql": "varchar(10)",
+              "at": "tables/sale.sql:5:5"
+            }
+          ]
+        },
+        {
+          "name": "mean_amount",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(38,6)",
+            "digits": {
+              "precision": 38,
+              "scale": 6,
+              "from": {
+                "type": "decimal(38,6)"
+              }
+            },
+            "min": {
+              "value": -99999999999999999999999999999999.999999,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(38,6)"
+              }
+            },
+            "max": {
+              "value": 99999999999999999999999999999999.999999,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(38,6)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "procedures/sale_measures.sql:14:8"
+            },
+            {
+              "rule": "precision-loss",
+              "at": "procedures/sale_measures.sql:14:8"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.amount",
+              "sql": "decimal(9,2)",
+              "at": "tables/sale.sql:7:5"
+            }
+          ]
+        }
+      ]
+    },
+    "SaleMeasuresResult3Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "tally.sale_measures",
+        "path": "results[2][]"
+      },
+      "fields": [
+        {
+          "name": "region",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(10)",
+            "maxLength": {
+              "value": 10,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(10)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "tally.sale.region"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.region",
+              "sql": "varchar(10)",
+              "at": "tables/sale.sql:5:5"
+            }
+          ]
+        },
+        {
+          "name": "first_sold",
+          "type": {
+            "kind": "date",
+            "sql": "date"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "procedures/sale_measures.sql:19:8"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.sold_on",
+              "sql": "date",
+              "at": "tables/sale.sql:11:5"
+            }
+          ]
+        }
+      ]
+    },
+    "SaleMeasuresResult4Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "tally.sale_measures",
+        "path": "results[3][]"
+      },
+      "fields": [
+        {
+          "name": "region",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(10)",
+            "maxLength": {
+              "value": 10,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(10)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "tally.sale.region"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.region",
+              "sql": "varchar(10)",
+              "at": "tables/sale.sql:5:5"
+            }
+          ]
+        },
+        {
+          "name": "top_price",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "money",
+            "digits": {
+              "precision": 19,
+              "scale": 4,
+              "from": {
+                "type": "money"
+              }
+            },
+            "min": {
+              "value": -922337203685477.5808,
+              "inclusive": true,
+              "from": {
+                "type": "money"
+              }
+            },
+            "max": {
+              "value": 922337203685477.5807,
+              "inclusive": true,
+              "from": {
+                "type": "money"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "procedures/sale_measures.sql:24:8"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.price",
+              "sql": "money",
+              "at": "tables/sale.sql:9:5"
+            }
+          ]
+        }
+      ]
+    },
+    "SaleMeasuresResult5Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "tally.sale_measures",
+        "path": "results[4][]"
+      },
+      "fields": [
+        {
+          "name": "region",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(10)",
+            "maxLength": {
+              "value": 10,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(10)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "tally.sale.region"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.region",
+              "sql": "varchar(10)",
+              "at": "tables/sale.sql:5:5"
+            }
+          ]
+        },
+        {
+          "name": "spread",
+          "type": {
+            "kind": "number",
+            "format": "float",
+            "sql": "float"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "procedures/sale_measures.sql:29:8"
+            },
+            {
+              "rule": "too-few-values",
+              "at": "procedures/sale_measures.sql:29:8"
+            },
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_measures.sql:29:8"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.weight",
+              "sql": "float",
+              "at": "tables/sale.sql:10:5"
+            }
+          ]
+        }
+      ]
+    },
+    "SaleMeasuresResult6Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "tally.sale_measures",
+        "path": "results[5][]"
+      },
+      "fields": [
+        {
+          "name": "region",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(10)",
+            "maxLength": {
+              "value": 10,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(10)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "tally.sale.region"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.region",
+              "sql": "varchar(10)",
+              "at": "tables/sale.sql:5:5"
+            }
+          ]
+        },
+        {
+          "name": "variance",
+          "type": {
+            "kind": "number",
+            "format": "float",
+            "sql": "float"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "procedures/sale_measures.sql:34:8"
+            },
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_measures.sql:34:8"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.weight",
+              "sql": "float",
+              "at": "tables/sale.sql:10:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

@@ -258,7 +258,8 @@ internal sealed partial class Typer
     /// A_source_without_an_alias_is_keyed_by_its_name_as_the_from_clause_writes_it); <c>OPENJSON</c>, <c>STRING_SPLIT</c>,
     /// <c>GENERATE_SERIES</c> and a CLR table function are not, so a CLR function's columns go where they stand, and alone in the
     /// FROM it is refused (For_json_auto_takes_a_clr_table_function_for_no_table_and_a_t_sql_one_for_a_table). The full-text
-    /// functions, <c>inserted</c> and <c>deleted</c>, and a source or function binding can't resolve were not observed.
+    /// functions, <c>inserted</c> and <c>deleted</c>, <c>PIVOT</c>, <c>UNPIVOT</c>, and a source or function binding can't resolve were
+    /// not observed.
     /// </summary>
     private static AutoSource SourceKind(BoundSource source) => source.Target switch
     {
@@ -272,7 +273,7 @@ internal sealed partial class Typer
             // A call binding can't resolve (a synonym for a function among them) was not observed.
             TableFunctionCall => AutoSource.NotObserved,
             OpenJsonCall or SplitCall or SeriesCall => AutoSource.NotTable,
-            FullTextCall or PseudoTable => AutoSource.NotObserved,
+            FullTextCall or PseudoTable or PivotTable or UnpivotTable => AutoSource.NotObserved,
         },
         UnresolvedTarget => AutoSource.NotObserved,
     };

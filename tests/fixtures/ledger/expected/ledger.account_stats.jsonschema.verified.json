@@ -173,7 +173,7 @@
       "type": "object",
       "properties": {
         "avg_price": {
-          "description": "SQL type decimal(38,6). At most 6 decimal places, which multipleOf would check inexactly. decimal(38,6) has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: empty-aggregate (procedures/account_stats.sql:25:8), precision-loss (procedures/account_stats.sql:25:8). Its type is decimal(38,6), where ledger.line.unit_price is decimal(19,2): what it is computed with makes it another type. May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate). May be null: a decimal rounded to fewer places is null under a caller's NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off (precision-loss). To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's \"session\". Why: haruspex explain ledger.account_stats '#2.avg_price'",
+          "description": "SQL type decimal(38,6). At most 6 decimal places, which multipleOf would check inexactly. decimal(38,6) has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: empty-aggregate (procedures/account_stats.sql:25:8), precision-loss (procedures/account_stats.sql:25:8). Its type is decimal(38,6), where ledger.line.unit_price is decimal(19,2): what it is computed with makes it another type. May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate). May be null: a decimal rounded to fewer places is null under a caller's NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off (precision-loss). To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's \"session\". Why: haruspex explain ledger.account_stats '#2.avg_price'",
           "type": [
             "number",
             "null"
@@ -182,14 +182,14 @@
           "maximum": 99999999999999999999999999999999.999999
         },
         "sd_price": {
-          "description": "SQL type float. May be null: empty-aggregate (procedures/account_stats.sql:26:8), too-few-values (procedures/account_stats.sql:26:8). Its type is float, where ledger.line.unit_price is decimal(19,2): what it is computed with makes it another type. May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate). May be null: STDEV and VAR are null over fewer than two values (too-few-values). To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. Why: haruspex explain ledger.account_stats '#2.sd_price'",
+          "description": "SQL type float. May be null: empty-aggregate (procedures/account_stats.sql:26:8), too-few-values (procedures/account_stats.sql:26:8). Its type is float, where ledger.line.unit_price is decimal(19,2): what it is computed with makes it another type. May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate). May be null: STDEV and VAR are null over fewer than two values (too-few-values). To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. Why: haruspex explain ledger.account_stats '#2.sd_price'",
           "type": [
             "number",
             "null"
           ]
         },
         "varp_units": {
-          "description": "SQL type float. May be null: empty-aggregate (procedures/account_stats.sql:27:8). Its type is float, where ledger.line.units is tinyint: what it is computed with makes it another type. May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate). To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. Why: haruspex explain ledger.account_stats '#2.varp_units'",
+          "description": "SQL type float. May be null: empty-aggregate (procedures/account_stats.sql:27:8). Its type is float, where ledger.line.units is tinyint: what it is computed with makes it another type. May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate). To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. Why: haruspex explain ledger.account_stats '#2.varp_units'",
           "type": [
             "number",
             "null"

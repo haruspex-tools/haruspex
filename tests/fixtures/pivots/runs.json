@@ -1,0 +1,30 @@
+// The runs of the pivots fixture against SQL Server, found by the differential tests. tests/fixtures/README.md says
+// what each key means.
+{
+  "setups": {
+    "no sales": "DELETE FROM tally.sale;",
+    // Rows, but none in 2025: a PIVOT with nothing to group by still returns its one row, with the 2025 column NULL.
+    "only 2026": "DELETE FROM tally.sale WHERE sold_in IS NULL OR sold_in <> 2026;",
+    // Rows, but none in 2026, for the 2026 column NULL in that one row.
+    "none in 2026": "DELETE FROM tally.sale WHERE sold_in = 2026;",
+    "no builds": "DELETE FROM tally.build;"
+  },
+
+  "runs": [
+    { "name": "sales_by_year", "procedure": "tally.sales_by_year" },
+    { "name": "sales_by_year, no sales", "procedure": "tally.sales_by_year", "setup": "no sales" },
+    { "name": "sale_measures", "procedure": "tally.sale_measures" },
+    { "name": "year_totals", "procedure": "tally.year_totals" },
+    { "name": "year_totals, only 2026", "procedure": "tally.year_totals", "setup": "only 2026" },
+    { "name": "year_totals, none in 2026", "procedure": "tally.year_totals", "setup": "none in 2026" },
+    { "name": "year_totals, no sales", "procedure": "tally.year_totals", "setup": "no sales" },
+    { "name": "sales_json", "procedure": "tally.sales_json" },
+    { "name": "sales_json, no sales", "procedure": "tally.sales_json", "setup": "no sales" },
+    { "name": "strong_regions", "procedure": "tally.strong_regions" },
+    { "name": "part_counts", "procedure": "tally.part_counts" },
+    { "name": "part_counts, no builds", "procedure": "tally.part_counts", "setup": "no builds" },
+    { "name": "part_counts_json", "procedure": "tally.part_counts_json" },
+    { "name": "part_counts_json, no builds", "procedure": "tally.part_counts_json", "setup": "no builds" },
+    { "name": "finishes", "procedure": "tally.finishes" }
+  ]
+}

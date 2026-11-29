@@ -138,6 +138,7 @@ todatetimeoffset
 tran
 trancount
 unpivot
+unpivoted
 updateextendedproperty
 updlock
 varbinary

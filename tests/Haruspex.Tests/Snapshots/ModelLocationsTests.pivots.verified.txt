@@ -1,0 +1,27 @@
+column tally.build.build_id int at tables/build.sql:4:5
+column tally.build.frames int at tables/build.sql:6:5
+column tally.build.paint varchar(12) at tables/build.sql:8:5
+column tally.build.saddles int at tables/build.sql:7:5
+column tally.build.tape varchar(12) at tables/build.sql:9:5
+column tally.build.wheels int at tables/build.sql:5:5
+column tally.sale.amount decimal(9,2) at tables/sale.sql:7:5
+column tally.sale.price money at tables/sale.sql:9:5
+column tally.sale.region varchar(10) at tables/sale.sql:5:5
+column tally.sale.sale_id int at tables/sale.sql:4:5
+column tally.sale.sold_in int at tables/sale.sql:6:5
+column tally.sale.sold_on date at tables/sale.sql:11:5
+column tally.sale.units int at tables/sale.sql:8:5
+column tally.sale.weight float at tables/sale.sql:10:5
+key tally.build pk_build (build_id) at tables/build.sql:4:37
+key tally.sale pk_sale (sale_id) at tables/sale.sql:4:37
+procedure tally.finishes at procedures/finishes.sql:3:1
+procedure tally.part_counts at procedures/part_counts.sql:3:1
+procedure tally.part_counts_json at procedures/part_counts_json.sql:2:1
+procedure tally.sale_measures at procedures/sale_measures.sql:3:1
+procedure tally.sales_by_year at procedures/sales_by_year.sql:3:1
+procedure tally.sales_json at procedures/sales_json.sql:2:1
+procedure tally.strong_regions at procedures/strong_regions.sql:2:1
+procedure tally.year_totals at procedures/year_totals.sql:3:1
+table tally.build at tables/build.sql:2:1
+table tally.sale at tables/sale.sql:2:1
+view tally.sale_year at views/sale_year.sql:2:1

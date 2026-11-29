@@ -1,0 +1,272 @@
+{
+  "irVersion": "0.25",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/year_totals.sql": "f58f9b8f353b79a2bac12e45915b49c3db41e862a376163b4193aec77c395f15",
+      "tables/sale.sql": "b2bb2e17dff97d165db46715503e8b36715e237cf7b2f1f7b04af7dcb9120a70"
+    }
+  },
+  "objects": [
+    {
+      "id": "tally.year_totals",
+      "name": "YearTotals",
+      "kind": "procedure",
+      "at": "procedures/year_totals.sql:3:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "YearTotalsResult1Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "atMostOne"
+        },
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "YearTotalsResult2Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "YearTotalsResult1Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "tally.year_totals",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "2025",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(38,2)",
+            "digits": {
+              "precision": 38,
+              "scale": 2,
+              "from": {
+                "type": "decimal(38,2)"
+              }
+            },
+            "min": {
+              "value": -999999999999999999999999999999999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(38,2)"
+              }
+            },
+            "max": {
+              "value": 999999999999999999999999999999999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(38,2)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "procedures/year_totals.sql:9:8"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.amount",
+              "sql": "decimal(9,2)",
+              "at": "tables/sale.sql:7:5"
+            }
+          ]
+        },
+        {
+          "name": "02025",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(38,2)",
+            "digits": {
+              "precision": 38,
+              "scale": 2,
+              "from": {
+                "type": "decimal(38,2)"
+              }
+            },
+            "min": {
+              "value": -999999999999999999999999999999999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(38,2)"
+              }
+            },
+            "max": {
+              "value": 999999999999999999999999999999999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(38,2)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "procedures/year_totals.sql:9:8"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.amount",
+              "sql": "decimal(9,2)",
+              "at": "tables/sale.sql:7:5"
+            }
+          ]
+        },
+        {
+          "name": "2026",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(38,2)",
+            "digits": {
+              "precision": 38,
+              "scale": 2,
+              "from": {
+                "type": "decimal(38,2)"
+              }
+            },
+            "min": {
+              "value": -999999999999999999999999999999999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(38,2)"
+              }
+            },
+            "max": {
+              "value": 999999999999999999999999999999999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(38,2)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "procedures/year_totals.sql:9:8"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.amount",
+              "sql": "decimal(9,2)",
+              "at": "tables/sale.sql:7:5"
+            }
+          ]
+        }
+      ]
+    },
+    "YearTotalsResult2Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "tally.year_totals",
+        "path": "results[1][]"
+      },
+      "fields": [
+        {
+          "name": "region",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(10)",
+            "maxLength": {
+              "value": 10,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(10)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "tally.sale.region"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.region",
+              "sql": "varchar(10)",
+              "at": "tables/sale.sql:5:5"
+            }
+          ]
+        },
+        {
+          "name": "2026",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(9,2)",
+            "digits": {
+              "precision": 9,
+              "scale": 2,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            },
+            "min": {
+              "value": -9999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            },
+            "max": {
+              "value": 9999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "empty-aggregate",
+              "at": "procedures/year_totals.sql:14:8"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.amount",
+              "sql": "decimal(9,2)",
+              "at": "tables/sale.sql:7:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}
