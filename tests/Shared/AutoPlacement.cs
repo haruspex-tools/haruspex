@@ -159,4 +159,102 @@ internal static class AutoPlacement
         "CASE WHEN A.n > 0 THEN A.n END", "COALESCE(@p, A.n)", "COALESCE(1, A.n)", "COALESCE(CAST(A.n AS int), B.n)", "NULLIF(A.n, B.n)", "NULLIF(A.n, @p)", "CASE WHEN 1=1 THEN NULL ELSE A.n END",
         "NCHAR(A.n)", "FORMAT(A.n, N'0')", "CHECKSUM(A.n, B.n)",
     ];
+
+    // ---- SELECT … INTO and IDENTITY ---------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Of <see cref="BecomesTheColumn"/>, the forms that <c>SELECT … INTO</c> copies no IDENTITY through when written over
+    /// <c>t</c>'s identity column (<see cref="OverIdentity"/>): a conversion to the column's own type. The rules agree: a
+    /// conversion becomes the column only when the column may be null, as <c>A.n</c> may be and a NOT NULL identity column of
+    /// one table can't. Over one an outer join may make null, they copy it (<see cref="NullableIdentityShapes"/>). haruspex
+    /// keeps neither form, so over an identity column never null it claims less.
+    /// </summary>
+    public static readonly string[] BecomesTheColumnButCopiesNoIdentity =
+    [
+        "CAST(A.n AS int)", "(CAST(A.n AS int))", "+CAST(A.n AS int)", "CAST((A.n) AS int)", "CAST(+A.n AS int)", "CAST(CAST(A.n AS int) AS int)",
+        "CONVERT(int, A.n)", "TRY_CAST(A.n AS int)", "TRY_CONVERT(int, A.n)", "IIF(1=1, CAST(A.n AS int), 0)",
+    ];
+
+    /// <summary>FROM clauses in which <c>t</c>'s identity column may be null, where a conversion to its own type copies it.</summary>
+    public static readonly string[] NullableIdentityShapes =
+    [
+        "FROM (VALUES (1)) AS v (q) LEFT JOIN dbo.t AS t ON t.id = v.q",
+        "FROM (VALUES (1)) AS v (q) OUTER APPLY (SELECT t0.id, t0.n FROM dbo.t AS t0) AS t",
+    ];
+
+    /// <summary>The columns of the one table a form over an identity column reads, <c>t</c>: <c>id</c> is the identity column.</summary>
+    public const string IdentityColumns = "id int IDENTITY(1, 1) NOT NULL PRIMARY KEY, n int NULL, k int NOT NULL";
+
+    /// <summary>
+    /// A form of the lists above written over <c>t</c>'s identity column: <c>A</c>'s <c>int</c> columns become <c>t.id</c> and
+    /// <c>B.n</c> becomes <c>t.n</c>. Null for a form that reads any other column, which an identity column can't be.
+    /// </summary>
+    public static string? OverIdentity(string expression) =>
+        System.Text.RegularExpressions.Regex.Matches(expression, @"\b[AB]\.\w+").Any(m => m.Value is not ("A.n" or "A.nn" or "A.id" or "B.n"))
+            ? null
+            : System.Text.RegularExpressions.Regex.Replace(expression, @"\bA\.(n|nn|id)\b", "t.id").Replace("B.n", "t.n", StringComparison.Ordinal);
+
+    /// <summary>Each list's forms over <c>t</c>'s identity column (<see cref="OverIdentity"/>), with the list's name.</summary>
+    public static IEnumerable<(string List, string Form)> FormsOverIdentity() =>
+        new[] { (nameof(Flat), Flat), (nameof(FlatGrouped), FlatGrouped), (nameof(BecomesTheColumn), BecomesTheColumn), (nameof(FlatButNotKept), FlatButNotKept) }
+            .SelectMany(l => l.Item2.Select(OverIdentity).OfType<string>().Select(f => (l.Item1, f)));
+
+    /// <summary>Forms of no kept kind that read columns of <c>t</c> other than its identity column, which they can only become.</summary>
+    public static readonly string[] OverOtherColumns = ["IIF(1=1, t.n, 0)", "CAST(t.n AS int)", "NULLIF(t.k, NULL)", "CASE WHEN 1=1 THEN t.n END", "+t.n", "COALESCE(NULL, t.k)"];
+
+    /// <summary>A <c>GROUP BY</c> for the forms of <see cref="FlatGrouped"/> over <c>t</c>.</summary>
+    public const string IdentityGroupBy = " GROUP BY t.id, t.n, t.k";
+
+    /// <summary>
+    /// The <c>FROM</c> clauses a column read unchanged from <c>t</c>'s identity column was observed in, and whether
+    /// <c>SELECT … INTO</c> copies the IDENTITY property there. <c>p</c> has no identity column; <c>v</c> is a view of <c>t</c>.
+    /// haruspex claims a copy only through one table named in <c>FROM</c>, and claims none of the others either way.
+    /// </summary>
+    public static readonly (string Name, string From, bool Copies, bool OneTable)[] IdentityShapes =
+    [
+        ("one table", "FROM dbo.t AS t", true, true),
+        ("where", "FROM dbo.t AS t WHERE t.id = 1 AND t.n > 0", true, true),
+        ("exists", "FROM dbo.t AS t WHERE EXISTS (SELECT 1 FROM dbo.p AS p WHERE p.t_id = t.id)", true, true),
+        ("group by", "FROM dbo.t AS t GROUP BY t.id, t.k HAVING COUNT(*) > 0", true, true),
+        ("order by", "FROM dbo.t AS t ORDER BY t.k", true, true),
+        ("recompile", "FROM dbo.t AS t OPTION (RECOMPILE)", true, true),
+        ("join", "FROM dbo.t AS t JOIN dbo.p AS p ON p.t_id = t.id", false, false),
+        ("left join", "FROM dbo.t AS t LEFT JOIN dbo.p AS p ON p.t_id = t.id", false, false),
+        ("right join", "FROM dbo.p AS p RIGHT JOIN dbo.t AS t ON p.t_id = t.id", false, false),
+        ("comma", "FROM dbo.t AS t, dbo.p AS p", false, false),
+        ("outer apply", "FROM dbo.t AS t OUTER APPLY (SELECT p.m FROM dbo.p AS p WHERE p.t_id = t.id) AS o", false, false),
+        ("cross apply", "FROM dbo.t AS t CROSS APPLY (SELECT 1 AS z) AS o", true, false),
+        ("cross join of one row", "FROM dbo.t AS t CROSS JOIN (SELECT 1 AS z) AS o", true, false),
+        ("derived", "FROM (SELECT t0.id, t0.n, t0.k FROM dbo.t AS t0) AS t", true, false),
+        ("derived star", "FROM (SELECT * FROM dbo.t) AS t", true, false),
+        ("cte", "FROM c AS t", true, false),
+        ("view", "FROM dbo.v AS t", true, false),
+    ];
+
+    /// <summary>
+    /// Select lists with <c>IDENTITY(…)</c> beside another column, over <c>t</c>, and the error that refuses each, 0 for none: a
+    /// column that inherits the property (8108) or a second <c>IDENTITY(…)</c> (8109).
+    /// </summary>
+    public static readonly (string List, int Refused)[] IdentityBeside =
+    [
+        ("IDENTITY(int, 1, 1) AS a, t.id", 8108), ("IDENTITY(int, 1, 1) AS a, +t.id AS b", 8108), ("IDENTITY(int, 1, 1) AS a, IIF(1=1, t.id, 0) AS b", 8108),
+        ("IDENTITY(int, 1, 1) AS a, IDENTITY(int, 1, 1) AS b", 8109), ("IDENTITY(int, 1, 1) AS a, CAST(t.id AS int) AS b", 0), ("IDENTITY(int, 1, 1) AS a, t.id + 0 AS b", 0),
+    ];
+
+    /// <summary>The <c>WITH</c> the shape named <c>cte</c> reads.</summary>
+    public const string IdentityCte = "WITH c AS (SELECT t0.id, t0.n, t0.k FROM dbo.t AS t0) ";
+
+    /// <summary>
+    /// Select lists that list <c>t</c>'s identity column more than once, with the columns <c>SELECT … INTO</c> makes identity
+    /// columns: a second listing that becomes the column copies the property to neither, and one that stays an expression
+    /// leaves the first copying it. haruspex claims a copy only where no other column may become the same column.
+    /// </summary>
+    public static readonly (string List, string Identities, bool Claimed)[] ListedTwice =
+    [
+        ("t.id, t.id AS b", "", false), ("t.id, +t.id AS b", "", false), ("t.id, (t.id) AS b", "", false), ("t.id, $IDENTITY AS b", "", false),
+        ("t.id, IIF(1=1, t.id, 0) AS b", "", false), ("t.id, NULLIF(t.id, NULL) AS b", "", false), ("+t.id AS a, NULLIF(t.id, NULL) AS b", "", false),
+        ("*, t.id AS b", "", false), ("t.id, CAST(t.id AS int) AS b", "id", false),
+        ("t.id, t.id + 0 AS b", "id", true), ("t.id, (SELECT t.id) AS b", "id", true), ("t.id, t.k + t.id AS b", "id", true),
+        ("t.id, MAX(t.id) OVER () AS b", "id", true), ("t.id + 0 AS a, t.id", "id", true), ("t.*, t.k AS b", "id", true),
+    ];
 }

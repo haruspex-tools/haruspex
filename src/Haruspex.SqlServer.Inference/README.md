@@ -279,7 +279,11 @@ primary key, unique constraints and unfiltered unique indexes it declares (`A_ta
   (`Select_into_a_column_from_a_not_null_column_refuses_null_but_others_take_it`; a column from a variable takes null
   whatever the variable holds, `Select_into_a_column_from_a_variable_takes_null`), so every later write is joined in:
   `Value.JoinConverted` keeps the column's SQL type (the write converts to it), keeps the facets both sides prove and
-  at least the type's own, and unions the reasons to be null. A column an `INSERT` leaves out gets null.
+  at least the type's own, and unions the reasons to be null. A column an `INSERT` leaves out gets null, but an identity column
+  takes its next value. Without a column list, `INSERT`'s `VALUES` and `SELECT` and a `MERGE`'s `INSERT` skip an identity or
+  computed column, as `INSERT … EXEC` does (below, "Calls"), and when a column may be an identity column the table becomes
+  unknown (`An_insert_without_a_column_list_skips_an_identity_and_a_computed_column`). Under `SET IDENTITY_INSERT … ON`, which
+  is not tracked, an insert without a column list always fails (545, 8101), so it writes nothing that this claim misses.
 - **JSON** stored in a column is text once stored (`Json_stored_in_a_temporary_table_is_text_but_json_through_a_cte_stays_json`).
   `SELECT … INTO` makes `nvarchar(max)` of a `FOR JSON` subquery or a constructor, so the column is JSON text of its content
   ("JSON built here, traced", below), but `json` of one `RETURNING json`, which is not tracked, so other live JSON selected into a table is unknown. A
@@ -638,12 +642,27 @@ to it, as with `INSERT`. What a successful one never received is left out:
 - `INSERT … EXEC` cannot be nested (8164, `Insert_exec_cannot_be_nested`), so under `CallContext.Inserting` it ends its path too.
 
 Without a column list, the rows go into every column but an identity column, which takes its next value. `SELECT … INTO`
-copies a column's IDENTITY when it reads it unchanged from one table, and not through an expression
-(`Select_into_copies_identity_and_insert_exec_without_a_column_list_skips_it`), so each column of a temporary table knows
-whether it is one (`TempColumn.Identity`): a declared column from its declaration; a `SELECT … INTO` column is not one when
-it isn't a plain column reference or reads a column that isn't, is one when it reads an identity column of the one table
-in FROM, listed once, and may be one otherwise (a join, a CTE, a column listed twice). When a column may be one, which
-columns an insert without a column list fills is not known, and the table becomes unknown.
+copies a column's IDENTITY when the column's expression becomes that column as the query compiles, the same simplification
+by which `FOR JSON AUTO` nests it (below, "FOR JSON AUTO and ROOT"), so each column of a temporary table knows whether it is one
+(`TempColumn.Identity`, observed in `ExecObservationTests.SelectIntoIdentity.cs` over `AutoPlacement`'s forms and shapes,
+shared with `AUTO`'s tests). A declared column knows from its declaration. A `SELECT … INTO` column:
+
+- **read unchanged**, through parentheses and unary pluses too, is one when it reads an identity column of the one table in
+  FROM and no other column may become the same one, and none when what it reads isn't one. Through a join to another table the
+  server copies none; through a join to `VALUES` or to what reads no table, a derived table, a CTE, a view, a table variable or `CROSS APPLY` it copies it; neither is claimed, so it may be one. Two
+  columns that become the same identity column copy it to neither, while a second that stays an expression (`t.id + 0`) leaves
+  the first copying it.
+- **made by `IDENTITY(…)`** is one, whatever the FROM.
+- **of a form that never becomes a column** (`Typer.NeverBecomesAColumn`) is none: an operator, a scalar subquery, an
+  aggregate, a window function, a built-in function, `ISNULL`, `COALESCE` with a stored column first.
+- **of any other form** is none when no column it reads may be one, and may be one otherwise. A folded `IIF` or `CASE`,
+  `NULLIF(x, NULL)` and `COALESCE(NULL, x)` copy it. A conversion to the column's own type becomes the column, for `AUTO`
+  and here alike, only when the column may be null. So it copies none from a NOT NULL identity column of one table, but does
+  from one an outer join may make null (`Select_into_copies_identity_through_a_conversion_of_an_identity_column_that_may_be_null`,
+  `AutoPlacement.BecomesTheColumnButCopiesNoIdentity`). It is kept as neither, so this claims less where the column is
+  never null.
+
+When a column may be one, which columns an insert without a column list fills is not known, and the table becomes unknown.
 
 `INSERT … EXEC` into a table variable works (`Insert_exec_into_a_table_variable_works`). Its columns are their declarations,
 as for any write, and what its traced columns hold as JSON (below, "JSON built here, traced") is what the callee's columns
