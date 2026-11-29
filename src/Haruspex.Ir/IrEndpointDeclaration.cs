@@ -14,13 +14,22 @@ namespace Haruspex.Ir;
 /// template, not a URL that can be parsed.
 /// </param>
 /// <param name="Schema">
-/// The schema file, relative to the folder of the config file that declares it and <c>/</c>-separated, so the same on every machine.
+/// The file the response's schema is in, relative to the folder of the config file that declares it and <c>/</c>-separated, so the
+/// same on every machine: a schema file, or for an operation of a service (<paramref name="Document"/>) its OpenAPI document as the
+/// config file names it, which may be a URL.
 /// </param>
-/// <param name="Pointer">The JSON Pointer into the file of the schema used (<c>/$defs/plan</c>), or null for the whole file.</param>
+/// <param name="Pointer">
+/// The JSON Pointer into the file of the schema used (<c>/$defs/plan</c>), or null for the whole file; for an operation, its
+/// responses (<c>/paths/~1plans~1{id}/get/responses</c>).
+/// </param>
 /// <param name="Files">
-/// The SHA-256 of every schema file the declaration read, by path, as <see cref="IrColumnDeclaration.Files"/> gives them.
+/// The SHA-256 of every schema file the declaration read, by path, as <see cref="IrColumnDeclaration.Files"/> gives them; for an
+/// operation, every document it read, a URL by the URL.
 /// </param>
-public sealed record IrEndpointDeclaration(string Method, string Address, string Schema, string? Pointer, EquatableMap<string, string> Files)
+/// <param name="Document">
+/// The service it is an operation of (0.42), or null for an endpoint the config file declares (<c>endpoints</c>).
+/// </param>
+public sealed record IrEndpointDeclaration(string Method, string Address, string Schema, string? Pointer, EquatableMap<string, string> Files, IrServiceDocument? Document = null)
 {
     /// <summary>The endpoint as a claim names it (<see cref="IrOverride.Via"/>): its method, a space and its URL.</summary>
     public string Endpoint => $"{Method} {Address}";

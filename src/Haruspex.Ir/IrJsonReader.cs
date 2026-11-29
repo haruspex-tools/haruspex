@@ -203,6 +203,7 @@ public static class IrJsonReader
         if (version == IrDocument.SourcesVersion && !document.SaysSources)
             throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that says where a field's value came from or where its source was read, and this one says neither. One that says neither is labelled {IrDocument.CombinedVersion} or {IrDocument.OneDatabaseVersion}, by whether it combines two databases.");
         // The newest first, so that a document labelled before what it holds is told of the newest thing it holds.
+        DocumentsServicesAsLabelled(document, version);
         HoldsFilterFactsAsLabelled(document, version);
         DeclaresFunctionsAsLabelled(document, version);
         HoldsBytesAsLabelled(document, version);
@@ -262,6 +263,16 @@ public static class IrJsonReader
             var files = entry.Object("files");
             var endpoint = new IrEndpointDeclaration(entry.String("method"), entry.String("url"), entry.String("schema"), entry.OptionalString("pointer"), files.Names.ToList().ToEquatableMap(name => name, files.Sha256));
             files.End();
+            if (entry.Optional("document") is not null)
+            {
+                var service = entry.Object("document");
+                var named = new IrServiceDocument(service.String("url"), service.String("openapi"));
+                service.End();
+                if (named.OpenApi != endpoint.Schema)
+                    throw new IrFormatException(entry.PathOf("schema"), $"is \"{endpoint.Schema}\", but an operation's schema is its document, \"{named.OpenApi}\".");
+                endpoint = endpoint with { Document = named };
+            }
+
             entry.End();
             if (!endpoint.Files.ContainsKey(endpoint.Schema))
                 throw new IrFormatException(entry.PathOf("files"), $"has no hash of \"{endpoint.Schema}\", the schema file itself: it lists every file the declaration read.");
@@ -424,10 +435,23 @@ public static class IrJsonReader
     private static void HoldsFilterFactsAsLabelled(IrDocument document, string version)
     {
         var first = IrDocumentFactSource.First(document, IrFactSourceKind.Filter);
-        if (version == IrDocument.CurrentVersion && first is null)
+        if (version == IrDocument.FilterVersion && first is null)
             throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a fact a filter proves, and this one holds none. One that holds none is labelled {IrDocument.FunctionsVersion} or earlier, by what else it says.");
-        if (!IrDocument.IsSince(version, IrDocument.CurrentVersion) && first is { } path)
-            throw new IrFormatException(path, $"is given in a document of IR {version}: a fact a filter proves (from \"filter\") is IR {IrDocument.CurrentVersion} or later.");
+        if (!IrDocument.IsSince(version, IrDocument.FilterVersion) && first is { } path)
+            throw new IrFormatException(path, $"is given in a document of IR {version}: a fact a filter proves (from \"filter\") is IR {IrDocument.FilterVersion} or later.");
+    }
+
+    /// <summary>
+    /// Refuses an operation of a service's document (0.42, an endpoint's <c>document</c>) in a document labelled earlier, by its path,
+    /// and a document labelled 0.42 that records none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
+    /// </summary>
+    private static void DocumentsServicesAsLabelled(IrDocument document, string version)
+    {
+        var first = IrDocumentOrder.Endpoints(document).Select((e, i) => (e, i)).FirstOrDefault(p => p.e.Document is not null);
+        if (version == IrDocument.CurrentVersion && first.e is null)
+            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that records an operation of a service's OpenAPI document, and this one records none. One that records none is labelled {IrDocument.FilterVersion} or earlier, by what else it says.");
+        if (!IrDocument.IsSince(version, IrDocument.CurrentVersion) && first.e is not null)
+            throw new IrFormatException($"$.endpoints[{first.i}].document", $"is given in a document of IR {version}: an operation of a service's OpenAPI document is IR {IrDocument.CurrentVersion} or later.");
     }
 
     /// <summary>

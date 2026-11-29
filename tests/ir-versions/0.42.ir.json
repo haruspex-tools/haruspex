@@ -1,0 +1,270 @@
+{
+  "irVersion": "0.42",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-preview-33995e35",
+      "commit": "33995e351bc1c6c4fa009cf5e5438277c30ff998"
+    },
+    "path": "database",
+    "files": {
+      "procedures/get_plan_v2.sql": "f9863d5b5de67b5565e7b8775d7651462be4adea5d53a214d964eb86fd524dfd"
+    }
+  },
+  "objects": [
+    {
+      "id": "billing.get_plan_v2",
+      "name": "GetPlanV2",
+      "kind": "procedure",
+      "at": "procedures/get_plan_v2.sql:3:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@plan_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "GetPlanV2Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "GetPlanV2Body": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "billing.get_plan_v2",
+        "path": "results[0][].body<json>"
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "number",
+            "format": "int32"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": {
+            "kind": "string",
+            "maxLength": {
+              "value": 40,
+              "unit": "code-points",
+              "from": {
+                "declared": "GET https://billing.example/v2/plans/{planId}"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "retired",
+          "type": {
+            "kind": "date"
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "declared",
+              "at": "GET https://billing.example/v2/plans/{planId}"
+            }
+          ]
+        }
+      ]
+    },
+    "GetPlanV2Body2": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "billing.get_plan_v2",
+        "path": "results[0][].body<json>"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": {
+            "kind": "number"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "GetPlanV2Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "billing.get_plan_v2",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(4000)",
+            "maxLength": {
+              "value": 4000,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(4000)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/get_plan_v2.sql:6:8",
+              "detail": "`$.result` may be left out, as it is when the reply has no body; `$.result.name` is not a key the type lists, and the object may hold others of any value; JSON_VALUE gives NULL for an object, an array or text longer than 4,000 characters there under a lax path"
+            }
+          ]
+        },
+        {
+          "name": "problem",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(4000)",
+            "maxLength": {
+              "value": 4000,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(4000)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/get_plan_v2.sql:6:56",
+              "detail": "`$.result` may be left out, as it is when the reply has no body; `$.result.title` is not a key the type lists, and the object may hold others of any value; JSON_VALUE gives NULL for an object, an array or text longer than 4,000 characters there under a lax path"
+            }
+          ]
+        },
+        {
+          "name": "body",
+          "type": {
+            "kind": "json-text",
+            "content": {
+              "kind": "union",
+              "variants": [
+                {
+                  "ref": "GetPlanV2Body"
+                },
+                {
+                  "ref": "GetPlanV2Body2"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/get_plan_v2.sql:6:108",
+              "detail": "`$.result` may be left out, as it is when the reply has no body"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "endpoints": [
+    {
+      "method": "GET",
+      "url": "https://billing.example/plans",
+      "schema": "schemas/plans.schema.json",
+      "files": {
+        "schemas/plan.schema.json": "16b43e502f3ca993944870590409ae175265757f008ef52786eccbc249c34b97",
+        "schemas/plans.schema.json": "3cb4c06021ba214a46bd8c7ce3b8e8e0b9142533fb66899c44877b1c80136d75"
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://billing.example/plans/{id}",
+      "schema": "schemas/plan.schema.json",
+      "files": {
+        "schemas/plan.schema.json": "16b43e502f3ca993944870590409ae175265757f008ef52786eccbc249c34b97"
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://billing.example/plans?tier={tier}",
+      "schema": "schemas/plans.schema.json",
+      "files": {
+        "schemas/plan.schema.json": "16b43e502f3ca993944870590409ae175265757f008ef52786eccbc249c34b97",
+        "schemas/plans.schema.json": "3cb4c06021ba214a46bd8c7ce3b8e8e0b9142533fb66899c44877b1c80136d75"
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://billing.example/v2/plans/{planId}",
+      "schema": "openapi/billing.json",
+      "pointer": "/paths/~1plans~1{planId}/get/responses",
+      "files": {
+        "openapi/billing.json": "fb4c5a0b4a69bbd0755b978841d2f202e7e2779ab692b651cde394cb95b80b59"
+      },
+      "document": {
+        "url": "https://billing.example/v2",
+        "openapi": "openapi/billing.json"
+      }
+    }
+  ],
+  "unknowns": [],
+  "overrides": [
+    {
+      "object": "billing.get_plan_v2",
+      "path": "results",
+      "setting": "endpoint-json",
+      "via": "GET https://billing.example/v2/plans/{planId}"
+    }
+  ],
+  "folds": {}
+}

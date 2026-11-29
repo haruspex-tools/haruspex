@@ -89,11 +89,20 @@ internal sealed class OpenApiDocuments(string directory, List<Diagnostic> proble
         try
         {
             // No credentials and no cookies are ever sent: the document is fetched as anyone may fetch it.
-            using var handler = new SocketsHttpHandler { Credentials = null, UseCookies = false, PreAuthenticate = false };
+            // No redirect is followed: the IR names the document by the URL the config file writes, so a document served from another
+            // is named there instead.
+            using var handler = new SocketsHttpHandler { Credentials = null, UseCookies = false, PreAuthenticate = false, AllowAutoRedirect = false };
             using var client = new HttpClient(handler, disposeHandler: false) { Timeout = Timeout };
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             request.Headers.Accept.ParseAdd("application/json");
             using var response = client.Send(request);
+            if (response.StatusCode is >= HttpStatusCode.MultipleChoices and < HttpStatusCode.BadRequest)
+            {
+                var location = response.Headers.Location is { } to ? new Uri(uri, to).AbsoluteUri : "nowhere it says";
+                problems.Add(ConfigCodes.Unreadable.At(at, $"cannot fetch the OpenAPI document {uri}: it answered {(int)response.StatusCode} {response.ReasonPhrase}, pointing to {location}. A redirect is not followed, since the IR names a document by the URL written: name the URL it points to instead."));
+                return null;
+            }
+
             if (response.StatusCode is < HttpStatusCode.OK or >= HttpStatusCode.MultipleChoices)
             {
                 problems.Add(ConfigCodes.Unreadable.At(at, $"cannot fetch the OpenAPI document {uri}: it answered {(int)response.StatusCode} {response.ReasonPhrase}. A run never falls back to an earlier copy: keep a copy beside the config file and name that to work without it."));

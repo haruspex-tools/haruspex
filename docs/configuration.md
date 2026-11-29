@@ -959,10 +959,12 @@ With a document whose `GET /plans/{id}` answers `200` with a `Plan` and `default
 - **`openapi`** is the document: OpenAPI 3.0 or 3.1, in JSON. A file relative to this file is the reproducible form: the same
   file gives the same output on every machine. A URL (`https`) is fetched on every run, sending no credentials; a run that
   can't fetch it, or gets a status other than 2xx, or a document that isn't JSON, stops with an error naming the URL, and never
-  falls back to an earlier copy. To work without the network, keep a copy beside this file and name that. A document in YAML
+  falls back to an earlier copy. A redirect is not followed: the error names where it points, and you name that URL instead. To
+  work without the network, keep a copy beside this file and name that. A document in YAML
   is refused: convert it to JSON, whose content is the same. Swagger 2.0 is refused too: convert it to OpenAPI 3.
 - **`unlisted`**, if given, is the JSON Schema file of the body of a reply whose status the document lists no response for,
-  relative to this file, with a JSON Pointer after `#` when it isn't the whole file.
+  relative to this file, with a JSON Pointer after `#` when it isn't the whole file. Most documents give no `default`, so this
+  is the usual way to say what a gateway's errors (a 401, a 429) and the platform's (a 500) hold.
 - **Which calls take an operation.** A call's URL and method are read as for `endpoints`. The service's URL followed by the
   operation's path is matched as an endpoint's URL is, with any query after it, since an OpenAPI path holds none: a `{name}`
   stands for one segment. Where every URL and method a call may send match one operation, `result` is its response. A call
@@ -988,7 +990,7 @@ With a document whose `GET /plans/{id}` answers `200` with a `Plan` and `default
   objects, a recursive schema, or a keyword neither JSON Schema nor OpenAPI has, which may allow values the type would refuse
   (`nullable` in 3.1 is one). An assertion that only refuses values, such as `minimum` or `pattern`, isn't checked, and is warned
   of once (HAR3151): the type is wider than the document's, never narrower.
-- **The IR records each operation a call reads**, with the document, the operation's responses as a pointer
+- **The IR records each operation a call reads** (IR 0.42), with the service's URL and document, the operation's responses as a pointer
   (`/paths/~1plans~1{id}/get/responses`) and the SHA-256 of every document and file it read, so a changed document is a change
   `check` reports. An operation no call reads isn't recorded.
 

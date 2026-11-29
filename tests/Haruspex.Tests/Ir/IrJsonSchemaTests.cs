@@ -52,6 +52,9 @@ public class IrJsonSchemaTests
         (typeof(IrEndpointDeclaration), nameof(IrEndpointDeclaration.Pointer), "endpointDeclaration", "pointer"),
         (typeof(IrEndpointDeclaration), nameof(IrEndpointDeclaration.Files), "endpointDeclaration", "files"),
         (typeof(IrEndpointDeclaration), nameof(IrEndpointDeclaration.Endpoint), "endpointDeclaration", null), // derived from its method and URL; not written
+        (typeof(IrEndpointDeclaration), nameof(IrEndpointDeclaration.Document), "endpointDeclaration", "document"),
+        (typeof(IrServiceDocument), nameof(IrServiceDocument.Address), "serviceDocument", "url"),
+        (typeof(IrServiceDocument), nameof(IrServiceDocument.OpenApi), "serviceDocument", "openapi"),
         (typeof(IrTableType), nameof(IrTableType.Schema), "tableType", "schema"),
         (typeof(IrTableType), nameof(IrTableType.Name), "tableType", "name"),
         (typeof(IrTableType), nameof(IrTableType.Columns), "tableType", "columns"),

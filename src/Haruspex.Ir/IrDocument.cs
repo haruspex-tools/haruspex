@@ -19,12 +19,19 @@ public sealed record IrDocument(
     EquatableArray<IrUnknown> Unknowns)
 {
     /// <summary>
-    /// The newest IR format version, the one a document that holds a fact a filter proves is written in (0.41, a value set from
-    /// <see cref="IrFactSourceKind.Filter"/>). The IR is versioned separately from the tool, because it is a file that other programs
-    /// read: a change that would break a reader changes this.
+    /// The newest IR format version, the one a document that records an operation of a service's OpenAPI document is written in
+    /// (0.42, an endpoint with its <see cref="IrEndpointDeclaration.Document"/>). The IR is versioned separately from the tool, because
+    /// it is a file that other programs read: a change that would break a reader changes this.
+    /// Why: docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md.
+    /// </summary>
+    public const string CurrentVersion = "0.42";
+
+    /// <summary>
+    /// The version a document that records no operation of a service's document but holds a fact a filter proves is written in
+    /// (0.41, a value set from <see cref="IrFactSourceKind.Filter"/>).
     /// Why: docs/decisions/0153-a-filter-proves-the-values-it-compares-a-column-with.md.
     /// </summary>
-    public const string CurrentVersion = "0.41";
+    public const string FilterVersion = "0.41";
 
     /// <summary>
     /// The version a document that holds no fact a filter proves but declares the JSON a CLR function returns is written in (0.40, a
@@ -156,7 +163,7 @@ public sealed record IrDocument(
     /// that means the same (0.30 back to 0.23, each a document that says nothing a later version added). Any other is refused.
     /// Why: docs/decisions/0024-an-ir-reader-reads-only-versions-whose-documents-mean-what-its-own-do.md, which says why 0.22 is not one.
     /// </summary>
-    public static IReadOnlyList<string> ReadableVersions { get; } = [CurrentVersion, FunctionsVersion, ComputedAgainVersion, SessionStateVersion, ParametersVersion, EndpointsVersion, SchemaFactsVersion, XmlVersion, DescribedVersion, FoldersVersion, BuildsVersion, StampedVersion, ExplainedVersion, DeclaredVersion, BytesVersion, TableTypesVersion, SourcesVersion, CombinedVersion, OneDatabaseVersion];
+    public static IReadOnlyList<string> ReadableVersions { get; } = [CurrentVersion, FilterVersion, FunctionsVersion, ComputedAgainVersion, SessionStateVersion, ParametersVersion, EndpointsVersion, SchemaFactsVersion, XmlVersion, DescribedVersion, FoldersVersion, BuildsVersion, StampedVersion, ExplainedVersion, DeclaredVersion, BytesVersion, TableTypesVersion, SourcesVersion, CombinedVersion, OneDatabaseVersion];
 
     /// <summary>
     /// Whether <paramref name="version"/> is <paramref name="since"/> or later, both of <see cref="ReadableVersions"/>: by their order
@@ -169,7 +176,8 @@ public sealed record IrDocument(
 
     /// <summary>
     /// The version this document is written in, the oldest whose reader reads all it says (decision 0072's labelling by content):
-    /// <see cref="CurrentVersion"/> when it holds a fact a filter proves (<see cref="HoldsFilterFacts"/>); else
+    /// <see cref="CurrentVersion"/> when it records an operation of a service's document (<see cref="DocumentsServices"/>); else
+    /// <see cref="FilterVersion"/> when it holds a fact a filter proves (<see cref="HoldsFilterFacts"/>); else
     /// <see cref="FunctionsVersion"/> when it declares the JSON a CLR function returns (<see cref="DeclaresFunctions"/>); else
     /// <see cref="ComputedAgainVersion"/> when it holds a value the server may compute again (<see cref="HoldsComputedAgain"/>); else
     /// <see cref="SessionStateVersion"/> when it holds a value of the session's state (<see cref="HoldsSessionState"/>); else
@@ -191,7 +199,8 @@ public sealed record IrDocument(
     /// docs/decisions/0077-the-ir-carries-a-table-type-s-definition.md.
     /// </summary>
     public string Version =>
-        HoldsFilterFacts ? CurrentVersion
+        DocumentsServices ? CurrentVersion
+        : HoldsFilterFacts ? FilterVersion
         : DeclaresFunctions ? FunctionsVersion
         : HoldsComputedAgain ? ComputedAgainVersion
         : HoldsSessionState ? SessionStateVersion
@@ -258,6 +267,9 @@ public sealed record IrDocument(
     /// that an object reads one (<see cref="IrOverrideSetting.EndpointJson"/>).
     /// </summary>
     internal bool DeclaresEndpoints => Endpoints.Count > 0 || Overrides.Any(o => o.Setting == IrOverrideSetting.EndpointJson);
+
+    /// <summary>Whether it records an operation of a service's OpenAPI document (0.42): an endpoint with its document.</summary>
+    internal bool DocumentsServices => Endpoints.Any(e => e.Document is not null);
 
     /// <summary>
     /// Whether it declares a parameter's JSON (0.37): a declaration in <see cref="Parameters"/>, a parameter's

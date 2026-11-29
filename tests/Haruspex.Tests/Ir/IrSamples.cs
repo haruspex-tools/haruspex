@@ -541,6 +541,26 @@ internal static class IrSamples
             StringComparer.Ordinal),
     };
 
+    /// <summary>
+    /// <see cref="Filtered"/> with what 0.42 added: an operation of a service's OpenAPI document, recorded with its service, and the
+    /// claim that <c>sales.get_order</c> reads it, so that it holds every property the format has.
+    /// </summary>
+    public static IrDocument Documented { get; } = Filtered with
+    {
+        Endpoints =
+        [
+            .. Filtered.Endpoints,
+            new IrEndpointDeclaration(
+                "GET",
+                "https://gateway.example/billing/plans/{id}",
+                "openapi/billing.json",
+                "/paths/~1plans~1{id}/get/responses",
+                new Dictionary<string, string> { ["openapi/billing.json"] = Hash('f'), ["openapi/shared.json"] = Hash('a') }.ToEquatableMap(f => f.Key, f => f.Value),
+                new IrServiceDocument("https://gateway.example/billing", "openapi/billing.json")),
+        ],
+        Overrides = [.. Filtered.Overrides, new IrOverride("sales.get_order", "results", IrOverrideSetting.EndpointJson, null) { Via = "GET https://gateway.example/billing/plans/{id}" }],
+    };
+
     /// <summary>A SHA-256 as the IR writes one, made of one digit: a sample needs its form, not a real file's.</summary>
     private static string Hash(char digit) => new(digit, 64);
 }

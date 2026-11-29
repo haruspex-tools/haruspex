@@ -24,7 +24,7 @@ public class IrReaderSchemaAgreementTests
     /// <summary>A key no object of the format has.</summary>
     private const string Stranger = "notInTheFormat";
 
-    private static readonly string File = IrJsonWriter.Write(IrSamples.Filtered);
+    private static readonly string File = IrJsonWriter.Write(IrSamples.Documented);
 
     /// <summary>Every property of every object in the sample's file, as the JSON Pointer of the object and the key.</summary>
     public static TheoryData<string, string> Properties { get; } = [.. PropertyLocations()];
@@ -98,6 +98,15 @@ public class IrReaderSchemaAgreementTests
         {
             Assert.Empty(schemaErrors);
             Assert.NotNull(refusal);
+            return;
+        }
+
+        // An operation of a service's document (0.42), which a document labelled 0.42 must record somewhere: the schema's subset
+        // can't say "some endpoint has one".
+        if (location.StartsWith("/endpoints/", StringComparison.Ordinal) && key == "document")
+        {
+            Assert.Empty(schemaErrors);
+            Assert.Equal("$.irVersion", refusal?.Path);
             return;
         }
 

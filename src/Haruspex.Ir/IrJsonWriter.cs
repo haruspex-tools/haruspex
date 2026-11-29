@@ -136,6 +136,14 @@ public static class IrJsonWriter
                     foreach (var (file, sha256) in endpoint.Files.OrderBy(f => f.Key, StringComparer.Ordinal))
                         json.WriteString(file, sha256);
                     json.WriteEndObject();
+                    if (endpoint.Document is { } service)
+                    {
+                        json.WriteStartObject("document");
+                        json.WriteString("url", service.Address);
+                        json.WriteString("openapi", service.OpenApi);
+                        json.WriteEndObject();
+                    }
+
                     json.WriteEndObject();
                 }
 

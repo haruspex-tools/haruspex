@@ -38,7 +38,8 @@ public static class IrClaimText
     /// </summary>
     public static string Declaration(IrEndpointDeclaration? declaration) => declaration is null
         ? "none"
-        : Declaration(new IrColumnDeclaration(declaration.Endpoint, declaration.Schema, declaration.Pointer, declaration.Files));
+        : Declaration(new IrColumnDeclaration(declaration.Endpoint, declaration.Schema, declaration.Pointer, declaration.Files))
+            + (declaration.Document is { } service ? $", an operation of the service at {service.Address}" : "");
 
     /// <summary>A parameter's declared JSON (0.37): its schema, with the pointer, and the hash of each file it read, abridged; or <c>none</c>.</summary>
     public static string Declaration(IrParameterDeclaration? declaration) => declaration is null

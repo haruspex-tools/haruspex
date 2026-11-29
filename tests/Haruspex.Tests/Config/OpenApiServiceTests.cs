@@ -417,6 +417,20 @@ public class OpenApiServiceTests
     }
 
     [Fact]
+    public void A_redirect_is_not_followed_and_fails_naming_where_it_points()
+    {
+        // The IR names a document by the URL written, so one served from elsewhere is named there instead.
+        using var dir = new TempDirectory();
+        using var server = new LocalServer(path => path == "/moved.json" ? (200, Billing) : (302, "/moved.json"));
+
+        var problem = Assert.Single(Read(dir, $$"""{ "services": [{ "url": "https://billing.example/api", "openapi": "{{server.Url}}openapi.json" }] }""").Diagnostics);
+
+        Assert.Equal("HAR3001", problem.Code.ToString());
+        Assert.Contains($"it answered 302 Found, pointing to {server.Url}moved.json", problem.Message, StringComparison.Ordinal);
+        Assert.Equal(["/openapi.json"], server.Paths);
+    }
+
+    [Fact]
     public void A_fetch_that_can_t_connect_fails_naming_the_url_and_is_never_unknown()
     {
         using var dir = new TempDirectory();
@@ -499,6 +513,8 @@ public class OpenApiServiceTests
                 var (status, body) = answer(context.Request.Url!.AbsolutePath);
                 var bytes = Encoding.UTF8.GetBytes(body);
                 context.Response.StatusCode = status;
+                if (status is >= 300 and < 400)
+                    context.Response.RedirectLocation = body;
                 context.Response.ContentType = "application/json";
                 context.Response.OutputStream.Write(bytes);
                 context.Response.Close();

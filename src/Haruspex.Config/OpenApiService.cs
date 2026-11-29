@@ -93,7 +93,8 @@ internal sealed class OpenApiService(OpenApiDocuments documents, SchemaFiles fil
 
                 schemas.Files.Add(document.Key);
                 var hashes = schemas.Files.ToEquatableMap(documents.Shown, documents.Sha256);
-                var record = new IrEndpointDeclaration(upper, address, documents.Shown(document.Key), pointer + "/responses", hashes);
+                var shown = documents.Shown(document.Key);
+                var record = new IrEndpointDeclaration(upper, address, shown, pointer + "/responses", hashes, new IrServiceDocument(url, shown));
                 endpoints.Add(new EndpointDeclaration(content, types, record, at, urlAt) { Unknown = unknown, Operation = true });
             }
         }

@@ -116,7 +116,8 @@ A **document** is a JSON text, UTF-8 without a byte order mark, whose root is an
 of program handle one.
 
 **A writer** (a front end, or a tool that transforms documents):
-- must write `irVersion` as the oldest version that says all the document says: `"0.41"` when it holds a fact a filter
+- must write `irVersion` as the oldest version that says all the document says: `"0.42"` when it records an operation of a
+  service's OpenAPI document (an endpoint with a `document`); else `"0.41"` when it holds a fact a filter
   proves (a facet from `filter`, anywhere); else `"0.40"` when it declares the JSON a CLR function returns (it has `functions`, or a `function-json` claim); else `"0.39"` when it holds a value the server may
   compute again (a reason whose rule is `computed-again`, anywhere); else `"0.38"` when it holds a value of the session's
   state (a reason whose rule is `session-state`, anywhere); else `"0.37"` when it declares a parameter's JSON
@@ -170,7 +171,8 @@ of program handle one.
   a document labelled 0.38 that holds none; and must refuse a reason whose rule is `computed-again` in a document labelled before
   0.39, and a document labelled 0.39 that holds none; and must refuse `functions` or a `function-json` claim in a document labelled
   before 0.40, and a document labelled 0.40 that has neither; and must refuse a fact from `filter` in a document labelled before
-  0.41, and a document labelled 0.41 that holds none;
+  0.41, and a document labelled 0.41 that holds none; and must refuse an endpoint's `document` in a document labelled before
+  0.42, and a document labelled 0.42 that has none, and an endpoint whose `schema` isn't its document's `openapi`;
 - must refuse an empty `description`;
 - must refuse a source's `paths` with fewer than two folders, a folder twice or an empty one, and `paths` beside `path`;
 - must refuse a binary value with a `format`, or with any facet but `length` or `maxLength`, and a binary value's length in
@@ -225,7 +227,7 @@ in it, so it can't state:
 - **what a label says of the whole document**: a document labelled 0.25 must say where something came from, one labelled 0.27
   hold a binary value, one labelled 0.28 declare something, one labelled 0.29 explain something, one labelled 0.33 record a
   description, one labelled 0.34 hold an XML value, one labelled 0.35 a fact from `xml-schema` and one labelled 0.41 a fact
-  from `filter`, each anywhere in it; and a binary value before 0.27, any JSON or a fact from a declaration before 0.28, a
+  from `filter`, each anywhere in it, and one labelled 0.42 an endpoint with a `document`; and a binary value before 0.27, any JSON or a fact from a declaration before 0.28, a
   reason's `detail` or a minimum in code points before 0.29, an XML value before 0.34, a fact from `xml-schema` before 0.35,
   and a fact from `filter` before 0.41, are
   refused wherever they are. JSON Schema can require or refuse a property at a fixed place, which the schema does
@@ -238,7 +240,9 @@ in it, so it can't state:
 ```jsonc
 {
   "irVersion": "0.33",                // versioned separately from the tool; a reader checks it first; the oldest that says it all
-                                      // (0.41 when it holds a fact a filter proves: "Facets", below;
+                                      // (0.42 when it records an operation of a service's document:
+                                      // "Endpoint declarations", below;
+                                      // 0.41 when it holds a fact a filter proves: "Facets", below;
                                       // 0.40 when it declares the JSON a CLR function returns:
                                       // "Function declarations", below;
                                       // 0.39 when it holds a value the server may compute again,
@@ -808,6 +812,13 @@ declaration types the body of the reply that a call of `sys.sp_invoke_external_r
 the generated code checks. The envelope around it is the server's, observed, and claimed without a declaration
 ([decision 0140](../../docs/decisions/0140-a-rest-response-is-typed-from-a-schema-declared-for-its-endpoint.md)).
 
+An endpoint that is an operation of a service's OpenAPI document (0.42, the config file's `services`) has `document`, `{ "url",
+"openapi" }`: the service's URL, which the operation's path follows in `url`, and the document as the config file names it, a
+file relative to its folder or a URL. Its `schema` is that document, its `pointer` the operation's responses
+(`/paths/~1plans~1{id}/get/responses`), and `files` every document it read, a URL by the URL. Only an operation a claim rests
+on is recorded; each carries every document's hash, so a changed document is a change whichever operations are read
+([decision 0156](../../docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md)).
+
 ## Parameter declarations
 
 `parameters` (0.37) lists the procedures' and functions' parameters declared to hold JSON of a schema that the document's objects
@@ -855,6 +866,12 @@ from each version is kept in [`tests/ir-versions`](../../tests/ir-versions/READM
 A version says which properties a document uses, not whose rules made its claims: a fix to a rule may change a claim without
 changing the format. From 0.30 a document names the build that wrote it (`source.writtenBy`), which says that; a document labelled
 before 0.30 names none, and its label says only which properties it uses.
+
+**0.42** (29 Nov 2026, operations of services' OpenAPI documents; provisional until the maintainer settles it at the merge). An
+endpoint's `document` ("Endpoint declarations", above; [decision
+0156](../../docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md)). Only a document that records
+one is labelled 0.42: a document that records none is written as before, labelled 0.41 or earlier by what else it says, and
+means what it meant: this reader reads it.
 
 **0.41** (29 Nov 2026, facts a filter proves; provisional until the maintainer settles it at the merge). The fact source
 `filter` ("Facets", above; [decision 0153](../../docs/decisions/0153-a-filter-proves-the-values-it-compares-a-column-with.md)):

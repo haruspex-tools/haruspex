@@ -129,8 +129,8 @@ public class FilterValueTests
     [Fact]
     public void A_set_is_the_oldest_label_that_says_so_0_41()
     {
-        Assert.Equal(IrDocument.CurrentVersion, Procedure("SELECT o.status FROM shop.orders AS o WHERE o.status = 'open';").Version);
-        Assert.NotEqual(IrDocument.CurrentVersion, Procedure("SELECT o.status FROM shop.orders AS o WHERE o.status <> 'open';").Version);
+        Assert.Equal(IrDocument.FilterVersion, Procedure("SELECT o.status FROM shop.orders AS o WHERE o.status = 'open';").Version);
+        Assert.NotEqual(IrDocument.FilterVersion, Procedure("SELECT o.status FROM shop.orders AS o WHERE o.status <> 'open';").Version);
     }
 
     // ---- where a set holds ----------------------------------------------------------------------------------------------

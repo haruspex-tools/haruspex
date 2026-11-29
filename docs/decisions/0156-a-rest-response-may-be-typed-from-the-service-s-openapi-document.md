@@ -34,7 +34,8 @@ the document doesn't give for every status, or gives in a form haruspex can't re
 - **A status the document doesn't list.** A reply may have a status the document doesn't list: a gateway's 401 or 429, a
   platform's 500, a proxy's 502. Without `default`, the document says nothing of such a body, so the operation's response is
   unknown, saying which statuses it lists. The service's `unlisted` declares such a body, once for every operation, and joins
-  the union; `default` in the document does the same for its operation. A declared response is checked at runtime, as every
+  the union; `default` in the document does the same for its operation. Most documents give no `default`, so `unlisted` is the
+  usual way to say what a gateway's errors hold. A declared response is checked at runtime, as every
   declaration is, so a reply whose body the union doesn't allow fails the generated validator, loudly, never silently.
   `haruspex explain` names the document and the operation the type came from.
 - **Translating a schema, exactly or not at all.** A schema is rewritten into the JSON Schema 2020-12 that declarations read
@@ -52,21 +53,29 @@ the document doesn't give for every status, or gives in a form haruspex can't re
   - Every `$ref` is followed and written in place: within the document, to another file relative to it, or to a URL, fetched. A
     file that declares no OpenAPI version is read in the version of the document that refers to it. A schema that refers to
     itself is unknown, since a recursive one isn't supported yet.
-- **A keyword not translated.** An assertion that only refuses values (`minimum`, `pattern`, `uniqueItems`, `not`, …) is not
-  checked, and is warned of once for the document (HAR3151), as in any declared JSON Schema: the type is then wider than the
-  document's, never narrower. Any other keyword, one neither of JSON Schema nor of OpenAPI, and not an `x-` extension, may allow
+- **A keyword not translated.** An assertion that only refuses values (`minimum`, `pattern`, `uniqueItems`, `not`, `if`, `then`,
+  `else`, …) is not checked, and is warned of once for the document for each keyword (HAR3151), as in any declared JSON Schema.
+  This is sound because a JSON Schema's keywords are conjoined: a value is valid only where every keyword accepts it, so leaving
+  one out can only accept more values, never fewer. `not` and `if`, `then` and `else` are no exception, since each only adds a
+  condition the value must also meet. The type is then wider than the document's, and every value the document allows passes it. Any other keyword, one neither of JSON Schema nor of OpenAPI, and not an `x-` extension, may allow
   values the type would refuse (a misspelt `nullable`, or `nullable` in 3.1), so it makes the operation's response unknown,
   naming it.
 - **A URL is a fetch, on every run.** The document is fetched with the platform's HTTP client, sending no credentials and no
   cookies, over `https`, or over `http` from the machine itself only (`localhost`, `127.0.0.1`, `::1`), within 30 seconds. A
   fetch that can't connect, a status other than 2xx and a document that isn't JSON are errors naming the URL, which stop the
-  run: never an unknown, and never an earlier copy. A local file is the reproducible form, and the documentation says so. A
+  run: never an unknown, and never an earlier copy. No redirect is followed: the IR names a document by the URL the config file
+  writes, so a redirect is an error naming where it points, and the person names that URL instead. A redirect followed could
+  leave `https` or reach another host while the IR named the first URL. A local file is the reproducible form, and the documentation says so. A
   document written in YAML is not read (it is an error saying to convert it), and Swagger 2.0 is not read (an error saying so):
   each needs a reader of its own, and the first a new dependency.
-- **The IR (0.36, unchanged).** Each operation a call reads is recorded as an endpoint declaration: its method and URL; the
-  document as `schema`, as the config file names it (a URL as it is); the operation's responses as `pointer`
-  (`/paths/~1plans~1{id}/get/responses`); and the SHA-256 of every document and schema file it read, so a changed document is
-  a change `check` reports. An operation nothing reads isn't recorded: a document may hold hundreds, of which the SQL calls a few.
+- **The IR (0.42).** Each operation a call reads is recorded as an endpoint declaration with its `document`: the service's
+  `url` and `openapi` as the config file names them. Its `schema` is the document (a URL as it is), its `pointer` the
+  operation's responses (`/paths/~1plans~1{id}/get/responses`), and `files` the SHA-256 of every document and schema file it
+  read, so a changed document is a change `check` reports. An operation nothing reads isn't recorded: a document may hold
+  hundreds, of which the SQL calls a few. That loses nothing `check` needs, since each record carries every document's hash, and
+  an operation the SQL starts to read is a new claim, which is a change too. Only a document that records an operation is
+  labelled 0.42; the reader refuses an operation's `document` in a document labelled earlier, and a document labelled 0.42
+  that records none.
 
 **Context.** REST1 typed a response from a JSON Schema declared for each endpoint. Most services publish an OpenAPI document
 instead, holding every operation's responses, so a team would write again for each endpoint what the document already says.
@@ -91,4 +100,5 @@ never haruspex's guess, and the statuses it doesn't speak for stay unknown until
 
 **In the code:** `OpenApiService`, `OpenApiSchemas`, `OpenApiDocuments` and `ConfigReader` in the config layer;
 `DeclaredEndpoint.Unknown` and `DeclaredEndpoint.Operation`, `UrlTemplate`'s query after an operation's path, and
-`IrInference`, which records the operations read, in Inference; `docs/configuration.md`, "Calls to REST services: `services`".
+`IrInference`, which records the operations read, in Inference; `IrServiceDocument` and `IrEndpointDeclaration.Document` in the
+IR; `docs/configuration.md`, "Calls to REST services: `services`".
