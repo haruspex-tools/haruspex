@@ -208,7 +208,8 @@ internal sealed partial class Walker
 
         var at = At(insert);
 
-        var targets = InsertTargets(table, spec.Columns, spec.InsertSource);
+        if (InsertTargets(table, spec.Columns, spec.InsertSource) is not { } targets)
+            return state.WithTemp(name, MayBeIdentity(table, name, at));
         if (targets.Any(i => i < 0))
             return state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnresolvedColumn, "The insert names a column the table does not have.", at)));
 
@@ -221,12 +222,20 @@ internal sealed partial class Walker
 
     /// <summary>
     /// The column of the table each value of an inserted row goes to, by position, -1 for a name it doesn't have. DEFAULT VALUES
-    /// writes no column: each gets its default, or null, and a column SELECT … INTO made has no default.
+    /// writes no column: each gets its default, or null, and a column SELECT … INTO made has no default. Without a column list
+    /// the values go into every column but an identity or computed column (observed:
+    /// An_insert_without_a_column_list_skips_an_identity_and_a_computed_column), so null when a column may be an identity
+    /// column: which columns they go into is not known (<see cref="MayBeIdentity"/>).
     /// </summary>
-    private static List<int> InsertTargets(KnownTable table, IList<ColumnReferenceExpression> columns, InsertSource source) =>
+    private static List<int>? InsertTargets(KnownTable table, IList<ColumnReferenceExpression> columns, InsertSource source) =>
         source is ValuesInsertSource { IsDefaultValues: true } ? []
-            : columns.Count == 0 ? [.. Enumerable.Range(0, table.Columns.Count)]
-            : [.. Binder.Written(columns, [.. table.Columns.Select(c => c.Name)])];
+            : columns.Count > 0 ? [.. Binder.Written(columns, [.. table.Columns.Select(c => c.Name)])]
+            : table.Columns.Any(c => c.Identity is null) ? null
+            : [.. Enumerable.Range(0, table.Columns.Count).Where(i => table.Columns[i].Identity != true && !table.Columns[i].IsComputed)];
+
+    /// <summary>The table after an insert without a column list into it, when one of its columns may be an identity column.</summary>
+    private static UnknownTable MayBeIdentity(KnownTable table, LocalName name, SourceLocation at) => Unknown(name, Unsupported(IrUnknownReason.UnsupportedStatement,
+        $"{table.Columns.First(c => c.Identity is null).Name} may be an identity column SELECT … INTO copied, which the insert at {at} skips without a column list, so which columns its rows go into is not known.", at));
 
     /// <summary>
     /// The table after rows are inserted into it: a declared column is unchanged (the engine converts each value to its type
@@ -458,7 +467,8 @@ internal sealed partial class Walker
 
         if (written.Direct is not { IsTemporary: true } name || state.Temp(name) is not KnownTable table)
             return state;
-        var targets = InsertTargets(table, insert.Columns, insert.Source);
+        if (InsertTargets(table, insert.Columns, insert.Source) is not { } targets)
+            return state.WithTemp(name, MayBeIdentity(table, name, at));
         if (targets.Any(i => i < 0))
             return state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnresolvedColumn, "The merge's insert names a column the table does not have.", at)));
         var rows = InsertedRows(insert.Source, targets.Count, at, scope);

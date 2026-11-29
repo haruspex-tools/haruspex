@@ -155,6 +155,41 @@ public partial class ExecObservationTests
     }
 
     [Fact]
+    public async Task An_insert_without_a_column_list_skips_an_identity_and_a_computed_column()
+    {
+        // INSERT's VALUES, SELECT and DEFAULT VALUES and MERGE's INSERT, into a declared identity column and one SELECT … INTO
+        // copied. Under IDENTITY_INSERT ON an insert without a column list fails, one value short (545) or not (8101).
+        await server.RequireAsync();
+        var token = TestContext.Current.CancellationToken;
+        await using var database = await server.ScratchAsync();
+        foreach (var batch in IdentitySetup)
+            await database.ExecuteAsync(batch, token);
+        const string Merged = "MERGE #x AS x USING (SELECT 7 AS n) AS s ON x.n = s.n WHEN NOT MATCHED THEN INSERT VALUES (s.n);";
+        string[] calls =
+        [
+            $"CREATE TABLE #x (id int IDENTITY(1, 1) NOT NULL, n int NULL, c AS n + 1); INSERT INTO #x SELECT 5; INSERT INTO #x VALUES (6); INSERT INTO #x DEFAULT VALUES; {Merged} SELECT x.id, x.n, x.c FROM #x AS x ORDER BY x.id;",
+            $"DECLARE @v int = 1; SELECT +t.id AS id, @v AS n INTO #x FROM dbo.t AS t; INSERT INTO #x SELECT NULL; INSERT INTO #x VALUES (6); {Merged} SELECT x.id, x.n FROM #x AS x ORDER BY x.id;",
+            "CREATE TABLE #x (id int IDENTITY(1, 1) NOT NULL, n int NULL); SET IDENTITY_INSERT #x ON; INSERT INTO #x SELECT 6;",
+            "CREATE TABLE #x (id int IDENTITY(1, 1) NOT NULL, n int NULL); SET IDENTITY_INSERT #x ON; INSERT INTO #x VALUES (10, 6);",
+            "CREATE TABLE #x (id int IDENTITY(1, 1) NOT NULL, n int NULL); SET IDENTITY_INSERT #x ON; INSERT INTO #x (id, n) VALUES (10, 6); SET IDENTITY_INSERT #x OFF; INSERT INTO #x VALUES (7); SELECT x.id, x.n FROM #x AS x ORDER BY x.id;",
+        ];
+
+        var outcomes = new List<string>();
+        foreach (var call in calls)
+        {
+            await using var connection = await database.OpenAsync(token);
+#pragma warning disable CA2100 // The test's own batch.
+            await using var command = new SqlCommand(call, connection);
+#pragma warning restore CA2100
+            outcomes.Add((await ObservedCall.Read(command, errorsAsMessages: false, token)).ToString());
+        }
+
+        Assert.Equal(
+            ["id,n,c: 1,5,6;2,6,7;3,null,null;4,7,8", "id,n: 1,1;2,1;3,null;4,6;5,7", " ! 545", " ! 8101", "id,n: 10,6;11,7"],
+            outcomes);
+    }
+
+    [Fact]
     public async Task An_insert_without_a_column_list_fills_the_columns_after_a_copied_identity_by_position()
     {
         // Two values for a table of three int columns: the server skips id, made through a unary plus, so the NULLs go into

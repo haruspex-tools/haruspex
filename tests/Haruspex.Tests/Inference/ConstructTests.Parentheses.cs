@@ -75,12 +75,14 @@ public partial class ConstructTests
     [Theory]
     [InlineData("SELECT +o.order_id, o.note INTO #made FROM dbo.orders AS o;")]
     [InlineData("SELECT (o.order_id), o.note INTO #made FROM dbo.orders AS o;")]
-    public void An_insert_that_skips_an_identity_made_through_a_unary_plus_or_parentheses_claims_nothing(string into)
+    public void An_insert_that_skips_an_identity_made_through_a_unary_plus_or_parentheses_is_typed(string into)
     {
-        // A_string_after_a_unary_plus_keeps_its_name_and_select_into_copies_an_identity_through_one: so this insert is accepted.
+        // A_string_after_a_unary_plus_keeps_its_name_and_select_into_copies_an_identity_through_one: so this insert is accepted,
+        // and puts 'a' in note (An_insert_without_a_column_list_skips_an_identity_and_a_computed_column).
         var doc = OrdersProcedure(into + " INSERT INTO #made VALUES ('a'); SELECT * FROM #made;");
 
-        Assert.NotEmpty(doc.Unknowns);
+        Assert.Empty(doc.Unknowns);
+        Assert.Equal(["order_id", "note"], RowFields(doc).Select(f => f.Name));
     }
 
     [Theory]

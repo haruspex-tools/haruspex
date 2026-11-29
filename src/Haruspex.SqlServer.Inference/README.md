@@ -279,7 +279,11 @@ primary key, unique constraints and unfiltered unique indexes it declares (`A_ta
   (`Select_into_a_column_from_a_not_null_column_refuses_null_but_others_take_it`; a column from a variable takes null
   whatever the variable holds, `Select_into_a_column_from_a_variable_takes_null`), so every later write is joined in:
   `Value.JoinConverted` keeps the column's SQL type (the write converts to it), keeps the facets both sides prove and
-  at least the type's own, and unions the reasons to be null. A column an `INSERT` leaves out gets null.
+  at least the type's own, and unions the reasons to be null. A column an `INSERT` leaves out gets null, but an identity column
+  takes its next value. Without a column list, `INSERT`'s `VALUES` and `SELECT` and a `MERGE`'s `INSERT` skip an identity or
+  computed column, as `INSERT … EXEC` does (below, "Calls"), and when a column may be an identity column the table becomes
+  unknown (`An_insert_without_a_column_list_skips_an_identity_and_a_computed_column`). Under `SET IDENTITY_INSERT … ON`, which
+  is not tracked, an insert without a column list always fails (545, 8101), so it writes nothing that this claim misses.
 - **JSON** stored in a column is text once stored (`Json_stored_in_a_temporary_table_is_text_but_json_through_a_cte_stays_json`).
   `SELECT … INTO` makes `nvarchar(max)` of a `FOR JSON` subquery or a constructor, so the column is JSON text of its content
   ("JSON built here, traced", below), but `json` of one `RETURNING json`, which is not tracked, so other live JSON selected into a table is unknown. A

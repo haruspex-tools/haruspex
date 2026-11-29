@@ -168,4 +168,61 @@ public partial class ExecTests
         Assert.True(Field(doc, "j").Nullable);
         Assert.True(Field(doc, "k").Nullable);
     }
+
+    // ---- INSERT and MERGE without a column list ----------------------------------------------------------------------
+
+    private static IrDocument Inserted(string list, string insert) => InferProcedure.Infer("*.*", ("tables.sql", IdentityTables), ("p.sql", $"""
+        CREATE PROCEDURE dbo.p AS
+        {AutoPlacement.Parameters}
+        SELECT {list} INTO #x FROM dbo.t AS t;
+        {insert}
+        SELECT x.k FROM #x AS x;
+        """));
+
+    public static TheoryData<string> InsertsOfOneNull =>
+    [
+        "INSERT INTO #x SELECT t.n FROM dbo.t AS t;",
+        "INSERT INTO #x VALUES (NULL);",
+        "MERGE #x AS x USING (SELECT CAST(NULL AS int) AS n) AS s ON x.k = s.n WHEN NOT MATCHED THEN INSERT VALUES (s.n);",
+    ];
+
+    [Theory]
+    [MemberData(nameof(InsertsOfOneNull))]
+    public void An_insert_without_a_column_list_skips_an_identity_column(string insert)
+    {
+        // Observed: An_insert_without_a_column_list_skips_an_identity_and_a_computed_column. The one null goes into k.
+        var doc = Inserted("+t.id AS a, @p AS k", insert);
+
+        Assert.DoesNotContain(doc.Unknowns, u => u.Object == "dbo.p");
+        Assert.True(Field(doc, "k").Nullable);
+    }
+
+    [Theory]
+    [MemberData(nameof(InsertsOfOneNull))]
+    public void An_insert_without_a_column_list_into_a_table_whose_column_may_be_an_identity_column_is_unknown(string insert) =>
+        AssertMayBeIdentity(Inserted("IIF(1=1, t.id, 0) AS a, @p AS k", insert));
+
+    [Fact]
+    public void An_insert_without_a_column_list_skips_a_declared_identity_and_a_computed_column()
+    {
+        var doc = InferProcedure.Infer("*.*", ("tables.sql", IdentityTables), ("p.sql", """
+            CREATE PROCEDURE dbo.p AS
+            CREATE TABLE #x (id int IDENTITY(1, 1) NOT NULL, k int NULL, c AS k + 1);
+            INSERT INTO #x SELECT t.k FROM dbo.t AS t;
+            SELECT x.id, x.k FROM #x AS x;
+            """));
+
+        Assert.DoesNotContain(doc.Unknowns, u => u.Object == "dbo.p");
+        Assert.False(Field(doc, "id").Nullable);
+    }
+
+    [Fact]
+    public void An_insert_one_column_short_of_a_table_made_with_a_copied_identity_column_is_typed()
+    {
+        // An insert one column short of a table SELECT … INTO made with an identity column through a unary plus.
+        var doc = Inserted("+t.id AS id, @p AS k", "INSERT INTO #x SELECT t.k FROM dbo.t AS t;");
+
+        Assert.DoesNotContain(doc.Unknowns, u => u.Object == "dbo.p");
+        Assert.False(Field(doc, "k").Nullable);
+    }
 }
