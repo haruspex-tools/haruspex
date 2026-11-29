@@ -58,51 +58,78 @@ internal sealed partial class Walker
     private static UnknownTable Unknown(LocalName name, UnknownShape why) => new(why with { Detail = $"{name}: {why.Detail}" });
 
     /// <summary>
-    /// Whether each column <c>SELECT … INTO</c> makes is an identity column: SQL Server copies the IDENTITY property of a
-    /// column read unchanged from one table (observed), which matters to an insert without a column list, which skips it.
-    /// It is documented not to be copied through an expression, so a column that is not a plain column reference is not one.
-    /// Through a join, a column listed twice, or a relation whose columns' properties are not known (a CTE, a table
-    /// variable, a caller's table), it may be: null.
+    /// Whether each column <c>SELECT … INTO</c> makes is an identity column, which matters to an insert without a column list,
+    /// which skips it. The server copies the IDENTITY property of a column that its expression becomes when the query compiles,
+    /// as <c>FOR JSON AUTO</c> nests it (<see cref="NeverBecomesAColumn"/>), so this is the same rule (observed:
+    /// Select_into_copies_identity_through_a_form_that_becomes_the_column_and_an_insert_without_a_column_list_skips_it,
+    /// Select_into_copies_no_identity_through_a_form_auto_keeps_as_an_expression):
+    /// <list type="bullet">
+    /// <item>a column read unchanged, through parentheses and unary pluses (<see cref="Binder.Reference"/>), is one when it reads an
+    /// identity column of the one table in FROM and no other column may become the same one; none when what it reads isn't one;
+    /// and may be one otherwise: a join, a derived table, a CTE, a view or a table variable (observed:
+    /// Select_into_copies_identity_from_one_table_and_not_through_a_join,
+    /// Select_into_copies_identity_listed_twice_to_neither_unless_the_second_stays_an_expression);</item>
+    /// <item><c>IDENTITY(…)</c> makes one, in any FROM;</item>
+    /// <item>an expression of a form that never becomes a column is none;</item>
+    /// <item>any other is none when no column it reads may be one, and may be one otherwise (null), since it may become any of them.</item>
+    /// </list>
     /// </summary>
+    /// <remarks>
+    /// One difference from <c>AUTO</c>: a conversion to the column's own type becomes the column for <c>AUTO</c> only when the
+    /// column is nullable, and copies no IDENTITY, since an identity column is never null (<c>AutoPlacement.BecomesTheColumnButCopiesNoIdentity</c>).
+    /// Neither rule keeps a conversion of a column, so here it may be one, which claims less.
+    /// </remarks>
     /// <param name="query">The SELECT … INTO's query.</param>
     /// <param name="at">The statement's scope, its WITH's CTEs included.</param>
     private bool?[] Identities(QuerySpecification query, ReadScope at)
     {
         var scope = ((BoundSpecification)binder.Bind(query, null, at.Names)).Scope;
         var single = query.FromClause?.TableReferences is [NamedTableReference];
-        // Each column the query gives, with what it reads when it is a column read unchanged: a star's columns are (observed:
-        // Select_star_into_copies_an_identity_from_one_table).
-        var columns = new List<(Resolution? Bound, bool Parenthesised)>();
+
+        // Each column the query gives: what it reads when it is a column read unchanged, a star's columns among them (observed:
+        // Select_star_into_copies_an_identity_from_one_table), or else its expression, with the columns it may become.
+        var columns = new List<(Resolution? Bare, ScalarExpression? Expression, List<Resolution> Becomes)>();
         foreach (var element in query.SelectElements)
         {
             switch (element)
             {
+                case SelectScalarExpression scalar when Binder.Reference(scalar.Expression) is { } reference:
+                    columns.Add((binder.Resolve(reference, scope), null, []));
+                    break;
                 case SelectScalarExpression scalar:
-                    columns.Add((scalar.Expression is ColumnReferenceExpression column ? binder.Resolve(column, scope) : null, scalar.Expression is ParenthesisExpression));
+                    var becomes = scalar.Expression is IdentityFunctionCall || NeverBecomesAColumn(scalar.Expression, c => Typer.Stored(binder.Resolve(c, scope)))
+                        ? []
+                        : Read(scalar.Expression).Select(c => binder.Resolve(c, scope)).ToList();
+                    columns.Add((null, scalar.Expression, becomes));
                     break;
                 case SelectStarExpression star when binder.Star(star, scope) is ExpandedStar { Columns: var expanded }:
-                    columns.AddRange(expanded.Select(c => ((Resolution?)c.Column, false)));
+                    columns.AddRange(expanded.Select(c => ((Resolution?)c.Column, (ScalarExpression?)null, new List<Resolution>())));
                     break;
             }
         }
 
-        var bound = columns.Select(c => c.Bound).ToList();
         return [.. columns.Select((listed, i) =>
         {
-            if (bound[i] is not { } binding)
-                return listed.Parenthesised ? null : false;
-            var identity = binding switch
-            {
-                TableColumn column => column.Column.IsIdentity,
-                RelationColumn { Relation: TemporaryTable temporary, Ordinal: var ordinal }
-                    when at.State.Temp(temporary.Local) is KnownTable known => known.Columns[ordinal].Identity,
-                _ => null,
-            };
+            if (listed.Expression is IdentityFunctionCall)
+                return true;
+            if (listed.Expression is not null)
+                return listed.Becomes.All(c => Identity(c) == false) ? false : null;
+            if (listed.Bare is not { } binding)
+                return null;
+            var identity = Identity(binding);
 
-            // Listed twice, the property is documented not to be copied; claimed only of a column listed once.
-            var once = bound.Count(b => Same(b, binding)) == 1;
-            return identity == false ? false : single && once ? identity : null;
+            // Listed twice, or with another column that may become it, the property is copied to neither.
+            var alone = !columns.Where((_, j) => j != i).Any(other => Same(other.Bare, binding) || other.Becomes.Any(c => Same(c, binding)));
+            return identity == false ? false : single && alone ? identity : null;
         })];
+
+        bool? Identity(Resolution column) => column switch
+        {
+            TableColumn table => table.Column.IsIdentity,
+            RelationColumn { Relation: TemporaryTable temporary, Ordinal: var ordinal }
+                when at.State.Temp(temporary.Local) is KnownTable known => known.Columns[ordinal].Identity,
+            _ => null,
+        };
 
         static bool Same(Resolution? a, Resolution b) => (a, b) switch
         {
@@ -110,6 +137,28 @@ internal sealed partial class Walker
             (RelationColumn x, RelationColumn y) => ReferenceEquals(x.Relation, y.Relation) && x.Ordinal == y.Ordinal,
             _ => ReferenceEquals(a, b),
         };
+    }
+
+    /// <summary>
+    /// The column references of an expression outside its scalar subqueries: the columns it may become when it compiles, since a
+    /// scalar subquery never becomes one (<see cref="NeverBecomesAColumn"/>).
+    /// </summary>
+    private static List<ColumnReferenceExpression> Read(ScalarExpression expression)
+    {
+        var finder = new ColumnsRead();
+        expression.Accept(finder);
+        return finder.Found;
+    }
+
+    private sealed class ColumnsRead : TSqlFragmentVisitor
+    {
+        public List<ColumnReferenceExpression> Found { get; } = [];
+
+        public override void Visit(ColumnReferenceExpression node) => Found.Add(node);
+
+        public override void ExplicitVisit(ScalarSubquery node)
+        {
+        }
     }
 
     /// <param name="expression">

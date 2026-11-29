@@ -638,12 +638,25 @@ to it, as with `INSERT`. What a successful one never received is left out:
 - `INSERT … EXEC` cannot be nested (8164, `Insert_exec_cannot_be_nested`), so under `CallContext.Inserting` it ends its path too.
 
 Without a column list, the rows go into every column but an identity column, which takes its next value. `SELECT … INTO`
-copies a column's IDENTITY when it reads it unchanged from one table, and not through an expression
-(`Select_into_copies_identity_and_insert_exec_without_a_column_list_skips_it`), so each column of a temporary table knows
-whether it is one (`TempColumn.Identity`): a declared column from its declaration; a `SELECT … INTO` column is not one when
-it isn't a plain column reference or reads a column that isn't, is one when it reads an identity column of the one table
-in FROM, listed once, and may be one otherwise (a join, a CTE, a column listed twice). When a column may be one, which
-columns an insert without a column list fills is not known, and the table becomes unknown.
+copies a column's IDENTITY when the column's expression becomes that column as the query compiles, the same simplification
+by which `FOR JSON AUTO` nests it (below, "FOR JSON AUTO and ROOT"), so each column of a temporary table knows whether it is one
+(`TempColumn.Identity`, observed in `ExecObservationTests.SelectIntoIdentity.cs` over `AutoPlacement`'s forms and shapes,
+shared with `AUTO`'s tests). A declared column knows from its declaration. A `SELECT … INTO` column:
+
+- **read unchanged**, through parentheses and unary pluses too, is one when it reads an identity column of the one table in
+  FROM and no other column may become the same one, and none when what it reads isn't one. Through a join the server copies
+  none; through a derived table, a CTE, a view, a table variable or `CROSS APPLY` it copies it; neither is claimed, so it may be one. Two
+  columns that become the same identity column copy it to neither, while a second that stays an expression (`t.id + 0`) leaves
+  the first copying it.
+- **made by `IDENTITY(…)`** is one, whatever the FROM.
+- **of a form that never becomes a column** (`Typer.NeverBecomesAColumn`) is none: an operator, a scalar subquery, an
+  aggregate, a window function, a built-in function, `ISNULL`, `COALESCE` with a stored column first.
+- **of any other form** is none when no column it reads may be one, and may be one otherwise. A folded `IIF` or `CASE`,
+  `NULLIF(x, NULL)` and `COALESCE(NULL, x)` copy it. A conversion to the column's own type becomes the column for `AUTO`
+  only when the column is nullable, so over an identity column, never null, it copies none; that is the one difference
+  between the two rules (`AutoPlacement.BecomesTheColumnButCopiesNoIdentity`), and haruspex keeps neither, so claims less.
+
+When a column may be one, which columns an insert without a column list fills is not known, and the table becomes unknown.
 
 `INSERT … EXEC` into a table variable works (`Insert_exec_into_a_table_variable_works`). Its columns are their declarations,
 as for any write, and what its traced columns hold as JSON (below, "JSON built here, traced") is what the callee's columns
