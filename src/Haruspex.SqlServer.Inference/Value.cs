@@ -272,6 +272,49 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     }
 
     /// <summary>
+    /// What a declared column of a body's own table reads as, given its declaration and what its writes stored in it (the
+    /// join of each value converted to its type, <see cref="Typer.AsStored"/>): both hold, so their facets are met
+    /// (<see cref="ScalarFacets.Meet"/>), and it is null only where both allow it, since a NOT NULL column refuses a null. Before
+    /// any write (<paramref name="stored"/> null) it holds no row, and reads as its declaration; so does a stored value that is
+    /// not a scalar of the declared type. Decision 0155.
+    /// </summary>
+    public static Value Held(Value declared, Value? stored)
+    {
+        if (stored?.Shape is NeverShape)
+            return declared.WithNullableBecause(declared.NullableBecause.Count == 0 ? [] : stored.NullableBecause);
+        if (stored is null || declared.IsLiveJson || stored.IsLiveJson || declared.Shape is not ScalarShape own || stored.Shape is not ScalarShape held || !own.SameType(held))
+            return declared;
+        var shape = held.WithFacets(ScalarFacets.Meet(held.Type.Facets, own.Type.Facets));
+        return Computed(shape, declared.NullableBecause.Count == 0 ? [] : stored.NullableBecause) with { MaskedBy = stored.MaskedBy ?? declared.MaskedBy, Digits = IntDigits.OfType };
+    }
+
+    /// <summary>
+    /// What a declared column stores from either of two writes or paths (<see cref="Held"/>): the knowledge join, but where nothing
+    /// is stored yet (<paramref name="a"/> null) or only NULL is (<see cref="StoredNull"/>), the other side, null for the reasons both give. A NULL says
+    /// nothing of a non-null value, so it keeps the facts the other side's values have: a column that holds <c>'G'</c> or NULL is
+    /// <c>'G'</c> when it is not null.
+    /// </summary>
+    public static Value JoinStored(Value? a, Value b, SourceLocation at, string what)
+    {
+        if (a is null)
+            return b;
+        if (a.Shape is NeverShape || b.Shape is NeverShape)
+        {
+            var (some, other) = a.Shape is NeverShape ? (b, a) : (a, b);
+            return some.WithNullableBecause(NullReasons.Join(some.NullableBecause, other.NullableBecause));
+        }
+
+        return Join(a, b, at, what);
+    }
+
+    /// <summary>
+    /// A write of NULL alone, for <see cref="JoinStored"/>: no value but NULL, for <paramref name="because"/>. Its shape is
+    /// <see cref="NeverShape"/>, no value at all, which never leaves the stored facts: <see cref="Held"/> reads it as the
+    /// declaration, null for these reasons.
+    /// </summary>
+    public static Value StoredNull(EquatableArray<IrNullReason> because, SourceLocation at) => new(new NeverShape(at), because);
+
+    /// <summary>
     /// Whether two values say the same: equal but for witnesses, which a join keeps from its left side. The reasons are
     /// compared as sets (<see cref="NullReasons.Same"/>), a scalar's facets ignoring their sources and value sets' order
     /// (<see cref="ScalarFacets.Same"/>), JSON content up to its unions' order (<see cref="JsonShapes.Same"/>), and an unknown,

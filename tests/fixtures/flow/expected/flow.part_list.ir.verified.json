@@ -118,7 +118,11 @@
           "nullableBecause": [
             {
               "rule": "nullable-column",
-              "at": "#p.unit"
+              "at": "flow.part.unit"
+            },
+            {
+              "rule": "null-literal",
+              "at": "procedures/part_list.sql:24:26"
             }
           ]
         },

@@ -151,7 +151,11 @@
           "nullableBecause": [
             {
               "rule": "nullable-column",
-              "at": "#stage.grams"
+              "at": "calls.batch.weight_g"
+            },
+            {
+              "rule": "nullable-column",
+              "at": "calls.oven.rack_count"
             }
           ]
         }

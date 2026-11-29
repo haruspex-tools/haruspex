@@ -43,6 +43,11 @@ public class ResultsDeclarationTests
         INSERT INTO #s (item_id) EXEC rpt.search N'1 = 1';
         SELECT s.item_id FROM #s AS s;
         GO
+        CREATE PROCEDURE rpt.staged_in_a_variable AS
+        DECLARE @s TABLE (item_id int NULL, label nvarchar(20) NULL);
+        INSERT INTO @s (item_id, label) EXEC rpt.search N'1 = 1';
+        SELECT s.item_id, s.label FROM @s AS s;
+        GO
         CREATE PROCEDURE rpt.logged AS
         EXEC audit.write_log N'listed';
         SELECT i.item_id FROM rpt.item AS i;
@@ -280,6 +285,23 @@ public class ResultsDeclarationTests
         Assert.Equal(2, results.Count);
         Assert.Equal(["item_id", "label"], Fields(doc, results[1].Type).Select(f => f.Name));
         Assert.Equal([new IrOverride("rpt.search_page", "results", IrOverrideSetting.Results, "the filter is SQL the caller builds") { Via = "rpt.search" }], doc.Overrides);
+    }
+
+    [Fact]
+    public void A_table_insert_exec_fills_from_a_declared_callee_rests_on_the_declaration()
+    {
+        // What the table stores is the declaration's (decision 0155): item_id is never null, as declared. So a field read from it
+        // lists the claim with via, as a direct call's fields do: the declaration is checked when it runs, not proven. (Into a
+        // temporary table, rpt.staged_through, the callee's unknown body may change it, so it is unknown.)
+        var run = Apply($$"""{ "schemas": { "rpt": { "include": ["staged_in_a_variable"] } }, "procedures": { "rpt.search": { {{SearchRows}} } } }""", "rpt.staged_in_a_variable");
+
+        var doc = run.Document;
+        Assert.Empty(run.Problems);
+        Assert.DoesNotContain(doc.Unknowns, u => u.Object == "rpt.staged_in_a_variable");
+        var fields = Fields(doc, doc.Objects.Single().Results!.Single().Type);
+        Assert.False(fields.Single(f => f.Name == "item_id").Nullable);
+        Assert.True(fields.Single(f => f.Name == "label").Nullable);
+        Assert.Equal([new IrOverride("rpt.staged_in_a_variable", "results", IrOverrideSetting.Results, "the filter is SQL the caller builds") { Via = "rpt.search" }], doc.Overrides);
     }
 
     [Fact]

@@ -15,23 +15,27 @@
       "type": "object",
       "properties": {
         "variable_code": {
-          "description": "SQL type char(3). char(3) pads to 3 bytes and its collation isn't declared, so the length is 1 to 3 code points.",
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 3
+          "description": "SQL type char(3). Facts: values from the expression at procedures/variable_and_temp_of_one_name.sql:10:33; values from the expression at procedures/variable_and_temp_of_one_name.sql:10:42.",
+          "enum": [
+            "new",
+            "old"
+          ]
         },
         "temp_code": {
-          "description": "SQL type varchar(10). varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 code points. May be null: nullable-column (#tag.code).",
+          "description": "SQL type varchar(10). Facts: values from the expression at procedures/variable_and_temp_of_one_name.sql:11:40. varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 code points. May be null: null-literal (procedures/variable_and_temp_of_one_name.sql:11:65). May be null: it is, or may be, the NULL literal (null-literal). Why: haruspex explain lib.variable_and_temp_of_one_name temp_code",
           "type": [
             "string",
             "null"
           ],
+          "pattern": "^(?:new) *$",
           "maxLength": 10
         },
         "label": {
-          "description": "SQL type nvarchar(20).",
-          "type": "string",
-          "maxLength": 20
+          "description": "SQL type nvarchar(20). Facts: values from the expression at procedures/variable_and_temp_of_one_name.sql:11:47; values from the expression at procedures/variable_and_temp_of_one_name.sql:11:71.",
+          "enum": [
+            "Newly added",
+            "Unsorted"
+          ]
         }
       },
       "required": [

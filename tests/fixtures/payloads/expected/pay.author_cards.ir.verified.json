@@ -3,6 +3,7 @@
   "source": {
     "dialect": "tsql",
     "files": {
+      "procedures/author_card_rows.sql": "589b231ce0a945eb662ad8ce7d76d5f6d888b85c819c7eb4a7d6d623d098abed",
       "procedures/author_cards.sql": "4c63427367dcf1bcfa83132c469b94c8be1e61f3c1a556d44a9563b77cc4408c",
       "tables/book.sql": "053e9977cc318e875367cf0f26854ca6e321d652e00e86da99fbda45ef0589bf"
     }
@@ -239,8 +240,8 @@
           "nullable": true,
           "nullableBecause": [
             {
-              "rule": "nullable-column",
-              "at": "@cards.card"
+              "rule": "null-literal",
+              "at": "procedures/author_cards.sql:21:72"
             }
           ]
         },
@@ -253,8 +254,12 @@
           "nullable": true,
           "nullableBecause": [
             {
-              "rule": "nullable-column",
-              "at": "@cards.about"
+              "rule": "no-branch-matched",
+              "at": "procedures/author_card_rows.sql:9:8"
+            },
+            {
+              "rule": "null-literal",
+              "at": "procedures/author_cards.sql:21:78"
             }
           ]
         },
@@ -270,8 +275,12 @@
           "nullable": true,
           "nullableBecause": [
             {
-              "rule": "nullable-column",
-              "at": "@cards.books"
+              "rule": "read-twice",
+              "at": "procedures/author_card_rows.sql:10:28"
+            },
+            {
+              "rule": "null-literal",
+              "at": "procedures/author_cards.sql:21:84"
             }
           ]
         }

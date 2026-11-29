@@ -22,8 +22,26 @@ export type AuthorCardsBook = z.infer<typeof AuthorCardsBookSchema>
 
 export const AuthorCardsRowSchema = z.object({
   authorId: z.int32(),
+  /**
+   * May be null: it is, or may be, the NULL literal (null-literal).
+   * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
+   * Why: haruspex explain pay.author_cards card
+   */
   card: AuthorCardsCardSchema.optional(),
+  /**
+   * May be null: a CASE without ELSE is null when no condition holds (no-branch-matched).
+   * May be null: it is, or may be, the NULL literal (null-literal).
+   * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
+   * To change it: give the CASE an ELSE.
+   * Why: haruspex explain pay.author_cards about
+   */
   about: AuthorCardsAboutSchema.optional(),
+  /**
+   * May be null: COALESCE reads its argument a second time, which may then be null (read-twice).
+   * May be null: it is, or may be, the NULL literal (null-literal).
+   * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
+   * Why: haruspex explain pay.author_cards books
+   */
   books: z.array(AuthorCardsBookSchema).optional(),
 })
 export type AuthorCardsRow = z.infer<typeof AuthorCardsRowSchema>

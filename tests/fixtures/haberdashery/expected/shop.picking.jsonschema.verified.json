@@ -120,7 +120,7 @@
           "maxLength": 12
         },
         "qty": {
-          "description": "SQL type int. May be null: nullable-column (@short.qty).",
+          "description": "SQL type int. May be null: nullable-column (shop.order_line.qty).",
           "type": [
             "integer",
             "null"

@@ -1,5 +1,6 @@
 using Haruspex.Collections;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Inference.Lattice;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -242,35 +243,10 @@ internal sealed partial class Typer
         var facets = scalar.Type.Facets;
         var met = facets?.Values;
         foreach (var set in scope.Facts.Sets(source, key))
-            met = Met(met, SqlTypes.ValueSet(set.Values));
+            met = ScalarFacets.Met(met, SqlTypes.ValueSet(set.Values));
         return ReferenceEquals(met, facets?.Values)
             ? value
             : value with { Shape = scalar with { Type = scalar.Type with { Facets = (facets ?? new IrFacets()) with { Values = met } } } };
-    }
-
-    /// <summary>
-    /// Two sets a value is in, met: their items in common where both compare alike, exactly or but for trailing spaces, and
-    /// otherwise the stronger, which alone is still true (an exact or padded set says more than a canonical one, which says more
-    /// than one under the collation). A meet with no item in common keeps the first, which is true, rather than claim no value.
-    /// </summary>
-    private static IrValueSet Met(IrValueSet? a, IrValueSet b)
-    {
-        if (a is null)
-            return b;
-        if (a.Match == b.Match && a.Match is IrValueMatch.Exact or IrValueMatch.Padded && a.Items.All(i => i.IsString) == b.Items.All(i => i.IsString))
-        {
-            static bool Same(IrValue x, IrValue y) => x.IsString ? string.Equals(x.Text, y.Text, StringComparison.Ordinal) : ExactDecimal.TryParse(x.Text, out var p) && ExactDecimal.TryParse(y.Text, out var q) && p.CompareTo(q) == 0;
-            var common = a.Items.Where(i => b.Items.Any(j => Same(i, j))).ToList();
-            return common.Count == 0 ? a : a with { Items = [.. common], From = [.. a.From.Concat(b.From).Distinct()] };
-        }
-
-        static int Rank(IrValueMatch match) => match switch
-        {
-            IrValueMatch.Exact or IrValueMatch.Padded => 2,
-            IrValueMatch.Canonical => 1,
-            _ => 0,
-        };
-        return Rank(b.Match) > Rank(a.Match) ? b : a;
     }
 
     /// <summary>Two bound columns compared by their source, by reference, and their key.</summary>

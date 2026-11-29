@@ -21,8 +21,8 @@ export type PlaceOrderResult1Row = z.infer<typeof PlaceOrderResult1RowSchema>
 
 export const PlaceOrderResult2RowSchema = z.object({
   part_id: z.int32(),
-  was: z.int32(),
-  now: z.int32(),
+  was: z.int32().min(0),
+  now: z.int32().min(0),
 })
 export type PlaceOrderResult2Row = z.infer<typeof PlaceOrderResult2RowSchema>
 

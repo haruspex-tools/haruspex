@@ -29,11 +29,15 @@ internal sealed partial class Walker
     /// <summary>The procedures whose declared results were taken, at any depth of calls.</summary>
     private EquatableArray<ObjectName> declaredUsed = [];
 
+    /// <summary>Under <c>INSERT … EXEC</c>, why some rows this body sends into the table are not known (<see cref="Walked.Unread"/>).</summary>
+    private UnknownShape? unread;
+
     /// <summary>What a call gave: the caller's state after it, before its result sets are placed, and those result sets.</summary>
     /// <param name="After">The caller's state once the callee has returned, its temporary tables as the callee left them; null when no call returns.</param>
     /// <param name="Received">The result sets the callee returned, in its order.</param>
     /// <param name="Unknowable">Why nothing is known of what the call did, when that is so; then the others are not set.</param>
-    private sealed record Called(FlowState? After, ResultTrack Received, UnknownShape? Unknowable);
+    /// <param name="Unread">Under <c>INSERT … EXEC</c>, why some rows the callee sent into the table are not in <paramref name="Received"/>.</param>
+    private sealed record Called(FlowState? After, ResultTrack Received, UnknownShape? Unknowable, UnknownShape? Unread = null);
 
     /// <summary>
     /// <c>EXEC</c>: the callee's result sets arrive where it is called, in order (observed), and its writes to the caller's
@@ -52,8 +56,12 @@ internal sealed partial class Walker
                 return Outcome.Ends;
             }
 
+            // Its result sets go into the caller's table, which so receives rows not known here.
+            unread ??= why;
             return Continue(Assigned(execute.ExecuteSpecification, Forgotten(state, why, At(execute))));
         }
+
+        unread ??= called.Unread;
 
         if (called.After is not { } after)
             return Outcome.Ends;
@@ -99,6 +107,16 @@ internal sealed partial class Walker
         if (called.After is not { } after)
             return Outcome.Ends;
         after = Assigned(execute, after);
+
+        // Rows the callee sent from a call it doesn't follow are not known: the table holds what it doesn't read.
+        if (called.Unread is { } unread && written.Direct is { } filled)
+        {
+            if (filled.IsVariable)
+                return Continue(TableVariableWritten(after, filled, null, null, null, at, $"by a call whose result sets are not all known: {unread.Detail.TrimEnd('.')}"));
+            if (filled.IsTemporary && after.Temp(filled) is KnownTable)
+                return Continue(after.WithTemp(filled, Unknown(filled, unread)));
+        }
+
         if (written.Direct is not { } target)
             return Continue(Output(insert, spec, null, null, insert.WithCtesAndXmlNamespaces, written, state, Triggered(after, reached, at)));
 
@@ -106,7 +124,7 @@ internal sealed partial class Walker
         if (target.IsVariable)
         {
             var into = TableVariableTargets(target, spec.Columns);
-            return Continue(TableVariableWritten(after, target, into, into is null ? null : RowsReceived(called.Received, into.Count, target), null, at));
+            return Continue(TableVariableWritten(after, target, into, into is null ? null : RowsReceived(called.Received, into.Count, target), null, at, received: true));
         }
 
         if (!target.IsTemporary)
@@ -128,7 +146,7 @@ internal sealed partial class Walker
         if (targets.Any(i => i < 0))
             return Continue(after.WithTemp(target, Unknown(target, Unsupported(IrUnknownReason.UnresolvedColumn, "The insert names a column the table does not have.", at))));
 
-        return Continue(after.WithTemp(target, Written(table, targets, RowsReceived(called.Received, targets.Count, target), at)));
+        return Continue(after.WithTemp(target, Written(table, targets, RowsReceived(called.Received, targets.Count, target), at, after, received: true)));
     }
 
     /// <summary>
@@ -251,9 +269,23 @@ internal sealed partial class Walker
                 return inserting ? back : back.WithResults(state.Results.Then(e.Results));
             })]);
         }
-        return walked.End is { } end
-            ? new Called(Returned(state, end, own, at), end.Results, null)
-            : new Called(null, ResultTrack.None, null);
+        if (walked.End is not { } end)
+            return new Called(null, ResultTrack.None, null);
+
+        // Under INSERT … EXEC, a call inside the callee that is not followed sends it rows not known here: a declaration of the
+        // callee's results stands in for them all, as for a call whose results can't be known; without one they are not known.
+        if (inserting && walked.Unread is { } rows)
+        {
+            if (name is { } calledName && summaries.Declared(calledName) is var (declaredName, declaration))
+            {
+                declaredUsed = Walked.Union(declaredUsed, [declaredName]);
+                return new Called(Returned(state, end, own, at), Declared(declaration, declaredName, at), null);
+            }
+
+            return new Called(Returned(state, end, own, at), end.Results, null, rows);
+        }
+
+        return new Called(Returned(state, end, own, at), end.Results, null);
     }
 
     /// <summary>

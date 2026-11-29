@@ -61,7 +61,7 @@ public partial class DmlTests
     }
 
     [Fact]
-    public void Merge_into_a_declared_temporary_table_leaves_it_as_declared()
+    public void Merge_into_a_declared_temporary_table_stores_what_each_action_writes()
     {
         var doc = Doc(("p", """
             CREATE PROCEDURE dbo.p AS
@@ -73,7 +73,9 @@ public partial class DmlTests
 
         Assert.Empty(doc.Unknowns);
         Assert.False(Field(doc, "hr").Nullable);
-        Assert.Equal([IrNullRule.NullableColumn], Rules(Field(doc, "n")));
+
+        // Both actions write dbo.item.qty, which is never null (decision 0155).
+        Assert.False(Field(doc, "n").Nullable);
     }
 
     [Fact]

@@ -124,7 +124,7 @@
           "$ref": "#/$defs/KitSheetsResult1Card"
         },
         "copied": {
-          "description": "Left out when null: nullable-column (#sheets.parts).",
+          "description": "Left out when null: nullable-column (@sheets.parts).",
           "type": "array",
           "items": {
             "$ref": "#/$defs/KitSheetsResult1CopiedItem"
@@ -187,7 +187,7 @@
           "maximum": 2147483647
         },
         "parts": {
-          "description": "A string holding JSON, which contentSchema describes. May be null: nullable-column (#sheets.parts).",
+          "description": "A string holding JSON, which contentSchema describes. May be null: nullable-column (@sheets.parts).",
           "type": [
             "string",
             "null"

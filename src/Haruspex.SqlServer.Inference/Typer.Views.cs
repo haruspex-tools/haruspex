@@ -59,7 +59,7 @@ internal sealed partial class Typer
         XmlNodesCall nodes => MaskedByArguments([nodes.Target], scope.In(nodes.Arguments), XmlNodes(nodes, scope.In(nodes.Arguments)), nodes.Syntax),
         SplitCall split => MaskedByArguments(split.Syntax.Parameters, scope.In(split.Arguments), StringSplit(split, scope.In(split.Arguments)), split.Syntax),
         TemporaryTable temporary => Temporary(temporary.Local, scope.State),
-        TableVariable variable => AsWritten(variable.Local, TableVariableValues(variable.Declaration), scope.State),
+        TableVariable variable => AsWritten(variable.Local, TableVariableValues(variable.Declaration), scope.State, variable.Declaration),
     };
 
     /// <summary>What a temporary table holds in <paramref name="state"/>, or why it is not known there.</summary>
@@ -101,11 +101,19 @@ internal sealed partial class Typer
         }
     }
 
-    /// <summary>A table variable's columns as they stand in <paramref name="state"/>: each declared, holding the JSON written to it.</summary>
-    private static LocalRelationValues AsWritten(LocalName name, LocalRelationValues declared, FlowState state) =>
+    /// <summary>
+    /// A table variable's columns as they stand in <paramref name="state"/>: each its declaration met with what the body stored in it
+    /// (<see cref="Value.Held"/>; a computed column is computed when it is read), holding the JSON written to it.
+    /// </summary>
+    private static LocalRelationValues AsWritten(LocalName name, LocalRelationValues declared, FlowState state, DeclaredTable table) =>
         declared is not { Names: { } columns, Values: { } values } ? declared : declared with
         {
-            Values = [.. columns.Select((c, i) => state.Json.TryGetValue(new ColumnSlot(name, c), out var slot) ? slot.Read(values[i]) : values[i])],
+            Values = [.. columns.Select((c, i) =>
+            {
+                var key = new ColumnSlot(name, c);
+                var held = table.Column(c) is { IsComputed: false } ? Value.Held(values[i], state.Stored.GetValueOrDefault(key)) : values[i];
+                return state.Json.TryGetValue(key, out var slot) ? slot.Read(held) : held;
+            })],
         };
 
     /// <summary>A placeholder location for an unknown that has none of its own; each read reports its own location instead.</summary>

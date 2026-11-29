@@ -3,6 +3,7 @@
   "source": {
     "dialect": "tsql",
     "files": {
+      "procedures/make_picks.sql": "d02bfade210eb28663aa9a43915dad4394dfd1087067375019ede01bab149b38",
       "procedures/picks_from_a_call.sql": "5587b1d60617869afd44e678a81aeb08525450bc220ad390f7452b9bbb39491b"
     }
   },
@@ -78,8 +79,8 @@
           "nullable": true,
           "nullableBecause": [
             {
-              "rule": "nullable-column",
-              "at": "#picks.title"
+              "rule": "null-literal",
+              "at": "procedures/make_picks.sql:9:48"
             }
           ]
         }

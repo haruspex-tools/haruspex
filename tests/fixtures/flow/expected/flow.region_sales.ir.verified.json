@@ -102,7 +102,7 @@
               "value": 0,
               "inclusive": true,
               "from": {
-                "check": "procedures/region_sales.sql:10:35"
+                "check": "flow.ck_sale_amount"
               }
             },
             "max": {
@@ -134,7 +134,7 @@
           "nullableBecause": [
             {
               "rule": "nullable-column",
-              "at": "@acc.note"
+              "at": "flow.sale.note"
             }
           ]
         }

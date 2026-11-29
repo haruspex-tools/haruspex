@@ -75,14 +75,14 @@
         },
         "card": {
           "$ref": "#/$defs/AuthorCardsCard",
-          "description": "Left out when null: nullable-column (@cards.card)."
+          "description": "Left out when null: null-literal (procedures/author_cards.sql:21:72). May be null: it is, or may be, the NULL literal (null-literal). Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null. Why: haruspex explain pay.author_cards card"
         },
         "about": {
           "$ref": "#/$defs/AuthorCardsAbout",
-          "description": "Left out when null: nullable-column (@cards.about)."
+          "description": "Left out when null: no-branch-matched (procedures/author_card_rows.sql:9:8), null-literal (procedures/author_cards.sql:21:78). May be null: a CASE without ELSE is null when no condition holds (no-branch-matched). May be null: it is, or may be, the NULL literal (null-literal). Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null. To change it: give the CASE an ELSE. Why: haruspex explain pay.author_cards about"
         },
         "books": {
-          "description": "Left out when null: nullable-column (@cards.books).",
+          "description": "Left out when null: read-twice (procedures/author_card_rows.sql:10:28), null-literal (procedures/author_cards.sql:21:84). May be null: COALESCE reads its argument a second time, which may then be null (read-twice). May be null: it is, or may be, the NULL literal (null-literal). Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null. Why: haruspex explain pay.author_cards books",
           "type": "array",
           "items": {
             "$ref": "#/$defs/AuthorCardsBook"

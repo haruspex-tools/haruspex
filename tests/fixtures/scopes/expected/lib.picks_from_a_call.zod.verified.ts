@@ -4,6 +4,10 @@ import { z } from 'zod'
 
 export const PicksFromACallRowSchema = z.object({
   book_id: z.int32(),
+  /**
+   * May be null: it is, or may be, the NULL literal (null-literal).
+   * Why: haruspex explain lib.picks_from_a_call title
+   */
   title: z.string().max(80).nullable(),
 })
 export type PicksFromACallRow = z.infer<typeof PicksFromACallRowSchema>

@@ -19,6 +19,7 @@ internal sealed record FlowState
         ResultTrack results,
         bool readUncommitted,
         EquatableMap<JsonSlotKey, JsonSlot> json,
+        EquatableMap<ColumnSlot, Value> stored,
         EquatableArray<LocalName> unassigned,
         EquatableArray<PossibleAssignment> possible,
         SessionFacts session)
@@ -28,6 +29,7 @@ internal sealed record FlowState
         Results = results;
         ReadUncommitted = readUncommitted;
         Json = json;
+        Stored = stored;
         Unassigned = unassigned;
         Possible = possible;
         Transactions = session.Transactions;
@@ -83,6 +85,14 @@ internal sealed record FlowState
     public EquatableMap<JsonSlotKey, JsonSlot> Json { get; }
 
     /// <summary>
+    /// What the body's writes stored in each column of a table variable: the join of every value written, converted to the
+    /// column's type (<see cref="Typer.AsStored"/>), as <see cref="TempColumn.Stored"/> is for a temporary table's. A table variable
+    /// starts empty and only this body can write it, so a column not here holds no row yet, and reads as its declaration
+    /// (<see cref="Value.Held"/>); a write that isn't read stores the declaration. Decision 0155.
+    /// </summary>
+    public EquatableMap<ColumnSlot, Value> Stored { get; }
+
+    /// <summary>
     /// Whether the procedure may read uncommitted here: <c>SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED</c> came first on some
     /// path, here or in a caller (observed: A_procedures_isolation_level_holds_in_the_procedures_it_calls_and_ends_when_it_returns).
     /// An isolation level the outermost caller set is not seen: haruspex assumes it does not read uncommitted, because
@@ -103,45 +113,48 @@ internal sealed record FlowState
     /// <param name="variables">Each variable's and parameter's value at the start.</param>
     /// <param name="declared">The variables the body declares, each NULL until assigned.</param>
     public static FlowState Start(IEnumerable<KeyValuePair<LocalName, Value>> variables, IEnumerable<LocalName>? declared = null) =>
-        new([], [.. variables], ResultTrack.None, false, [], [.. declared ?? []], [], SessionFacts.None);
+        new([], [.. variables], ResultTrack.None, false, [], [], [.. declared ?? []], [], SessionFacts.None);
 
     /// <summary>The table's state; null when the procedure has not touched it, which makes it the caller's.</summary>
     public TempTable? Temp(LocalName name) => Temps.GetValueOrDefault(name);
 
-    public FlowState WithTemp(LocalName name, TempTable table) => new(Temps.SetItem(name, table), Variables, Results, ReadUncommitted, Json, Unassigned, Possible, Session);
+    public FlowState WithTemp(LocalName name, TempTable table) => new(Temps.SetItem(name, table), Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session);
 
-    public FlowState WithTemps(EquatableMap<LocalName, TempTable> temps) => new(temps, Variables, Results, ReadUncommitted, Json, Unassigned, Possible, Session);
+    public FlowState WithTemps(EquatableMap<LocalName, TempTable> temps) => new(temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session);
 
-    public FlowState WithVariable(LocalName name, Value value) => new(Temps, Variables.SetItem(name, value), Results, ReadUncommitted, Json, Unassigned, Possible, Session);
+    public FlowState WithVariable(LocalName name, Value value) => new(Temps, Variables.SetItem(name, value), Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session);
 
-    public FlowState WithResults(ResultTrack results) => new(Temps, Variables, results, ReadUncommitted, Json, Unassigned, Possible, Session);
+    public FlowState WithResults(ResultTrack results) => new(Temps, Variables, results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session);
 
-    public FlowState WithReadUncommitted(bool readUncommitted) => new(Temps, Variables, Results, readUncommitted, Json, Unassigned, Possible, Session);
+    public FlowState WithReadUncommitted(bool readUncommitted) => new(Temps, Variables, Results, readUncommitted, Json, Stored, Unassigned, Possible, Session);
 
-    public FlowState WithJson(JsonSlotKey place, JsonSlot slot) => new(Temps, Variables, Results, ReadUncommitted, Json.SetItem(place, slot), Unassigned, Possible, Session);
+    /// <summary>This state with what the body's writes stored in a table variable's column.</summary>
+    public FlowState WithStored(ColumnSlot column, Value stored) => new(Temps, Variables, Results, ReadUncommitted, Json, Stored.SetItem(column, stored), Unassigned, Possible, Session);
+
+    public FlowState WithJson(JsonSlotKey place, JsonSlot slot) => new(Temps, Variables, Results, ReadUncommitted, Json.SetItem(place, slot), Stored, Unassigned, Possible, Session);
 
     /// <summary>
     /// This state after <paramref name="name"/> is assigned: no longer certainly NULL, and every possible assignment that
     /// names it ended, since what it holds is no longer the SELECT's.
     /// </summary>
     public FlowState Assigned(LocalName name) =>
-        new(Temps, Variables, Results, ReadUncommitted, Json, [.. Unassigned.Where(n => n != name)], [.. Possible.Where(p => !p.Values.ContainsKey(name))], Session with { Found = [.. Found.Where(f => !f.Reads(name))] });
+        new(Temps, Variables, Results, ReadUncommitted, Json, Stored, [.. Unassigned.Where(n => n != name)], [.. Possible.Where(p => !p.Values.ContainsKey(name))], Session with { Found = [.. Found.Where(f => !f.Reads(name))] });
 
     /// <summary>This state with what a SELECT that may have read no row assigned if it read one.</summary>
     public FlowState WithPossible(PossibleAssignment possible) =>
-        new(Temps, Variables, Results, ReadUncommitted, Json, Unassigned, [.. Possible, possible], Session);
+        new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, [.. Possible, possible], Session);
 
     /// <summary>This state with the isolation level a <c>SET TRANSACTION ISOLATION LEVEL</c> in the body sets.</summary>
     public FlowState WithIsolation(IsolationLevel isolation) =>
-        new(Temps, Variables, Results, ReadUncommitted, Json, Unassigned, Possible, Session with { Isolation = isolation });
+        new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { Isolation = isolation });
 
     /// <summary>This state after <c>SET ROWCOUNT</c>: the limit it sets, or null when that is not known.</summary>
     public FlowState WithRowLimit(int? limit) =>
-        new(Temps, Variables, Results, ReadUncommitted, Json, Unassigned, Possible, Session with { RowLimit = limit });
+        new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { RowLimit = limit });
 
     /// <summary>This state after <c>BEGIN TRANSACTION</c>.</summary>
     public FlowState Begun() =>
-        new(Temps, Variables, Results, ReadUncommitted, Json, Unassigned, Possible, Session with { Transactions = Transactions + 1 });
+        new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { Transactions = Transactions + 1 });
 
     /// <summary>
     /// This state after <c>COMMIT</c>: one transaction fewer, and when none of the body's is left, no row held any more. A
@@ -150,7 +163,7 @@ internal sealed record FlowState
     public FlowState Committed()
     {
         var depth = Math.Max(0, Transactions - 1);
-        return new(Temps, Variables, Results, ReadUncommitted, Json, Unassigned, Possible, Session with
+        return new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with
         {
             Transactions = depth,
             Found = depth == 0 ? [.. Found.Select(f => f.Raced)] : Found,
@@ -163,7 +176,7 @@ internal sealed record FlowState
     /// </summary>
     public FlowState Written(bool rolledBack = false) => Found.Count == 0 && !rolledBack
         ? this
-        : new(Temps, Variables, Results, ReadUncommitted, Json, Unassigned, Possible, Session with { Transactions = rolledBack ? 0 : Transactions, Found = [] });
+        : new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { Transactions = rolledBack ? 0 : Transactions, Found = [] });
 
     /// <summary>
     /// The state a CATCH starts from: no row held any more, and none of the body's transactions known to be open. Whether every
@@ -173,15 +186,15 @@ internal sealed record FlowState
     /// </summary>
     public FlowState Caught() => Found.Count == 0 && Transactions == 0
         ? this
-        : new(Temps, Variables, Results, ReadUncommitted, Json, Unassigned, Possible, Session with { Transactions = 0, Found = [.. Found.Select(f => f.Raced)] });
+        : new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { Transactions = 0, Found = [.. Found.Select(f => f.Raced)] });
 
     /// <summary>This state with a row an existence guard found.</summary>
     public FlowState WithFound(FoundRow found) =>
-        new(Temps, Variables, Results, ReadUncommitted, Json, Unassigned, Possible, Session with { Found = [.. Found, found] });
+        new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { Found = [.. Found, found] });
 
     /// <summary>This state after a statement that resets <c>@@ROWCOUNT</c>: no possible assignment is counted by it any more.</summary>
     public FlowState Uncounted() => Possible.Any(p => p.Counted)
-        ? new(Temps, Variables, Results, ReadUncommitted, Json, Unassigned, [.. Possible.Select(p => p with { Counted = false })], Session)
+        ? new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, [.. Possible.Select(p => p with { Counted = false })], Session)
         : this;
 
     /// <summary>The state after either of two groups of paths; null stands for no path (every one ended before here).</summary>
@@ -212,6 +225,11 @@ internal sealed record FlowState
         foreach (var place in a.Json.Keys.Where(k => !b.Json.ContainsKey(k)))
             json = json.Remove(place);
 
+        // A column stored in on one path only holds, on the other, no row.
+        var stored = a.Stored;
+        foreach (var (column, value) in b.Stored)
+            stored = stored.SetItem(column, Value.JoinStored(a.Stored.GetValueOrDefault(column), value, at, column.ToString()));
+
         // Uncommitted on either path may be uncommitted here. A variable is certainly NULL here only if it is on both paths, and
         // a SELECT's possible assignment and a guard's found row hold only if both paths hold them. A transaction is open only
         // as deep as the shallower path's, and an isolation level or a row limit is known only where both paths set the same.
@@ -221,6 +239,7 @@ internal sealed record FlowState
             a.Results.Join(b.Results),
             a.ReadUncommitted || b.ReadUncommitted,
             json,
+            stored,
             [.. a.Unassigned.Where(b.Unassigned.Contains)],
             [.. a.Possible.Where(b.Possible.Contains)],
             new SessionFacts(Math.Min(a.Transactions, b.Transactions), a.Isolation == b.Isolation ? a.Isolation : null, FoundRows(a.Found, b.Found), a.RowLimit == b.RowLimit ? a.RowLimit : null));

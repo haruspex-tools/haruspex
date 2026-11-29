@@ -57,6 +57,12 @@ internal sealed partial class Walker
         return new TempColumn(column.Name, value, definition, identity, json);
     }
 
+    /// <summary>
+    /// A column <c>ALTER TABLE</c> adds or changes, whose rows already there, if any, hold what it doesn't read (NULL, a default, a
+    /// value converted to the new type): it stores its declaration, which every later write joins (decision 0155).
+    /// </summary>
+    private static TempColumn Filled(TempColumn column) => column.IsComputed ? column : column with { Stored = column.Value };
+
     private FlowState Alter(AlterTableStatement alter, LocalName name, FlowState state)
     {
         var at = At(alter);
@@ -76,10 +82,11 @@ internal sealed partial class Walker
                 var keys = definition.UniqueKeys;
                 if (add.ExistingRowsCheckEnforcement == ConstraintEnforcement.NoCheck)
                     definition = Disabled(definition, null, at);
+                // The rows already there take NULL or the default in a new column, which is not read: it stores its declaration.
                 var widened = table with
                 {
-                    Columns = [.. table.Columns, .. definition.Columns.Select(c => Fresh(definition, c, name, c.IsIdentity, add.Definition.ColumnDefinitions
-                        .Any(d => d.ColumnIdentifier.Value.Equals(c.Name, StringComparison.OrdinalIgnoreCase) && d.DefaultConstraint is not null) ? at : null))],
+                    Columns = [.. table.Columns, .. definition.Columns.Select(c => Filled(Fresh(definition, c, name, c.IsIdentity, add.Definition.ColumnDefinitions
+                        .Any(d => d.ColumnIdentifier.Value.Equals(c.Name, StringComparison.OrdinalIgnoreCase) && d.DefaultConstraint is not null) ? at : null)))],
                 };
                 return state.WithTemp(name, keys.Aggregate(widened, Added));
             }
@@ -102,7 +109,7 @@ internal sealed partial class Walker
                     change.Collation?.Value);
                 var definition = new DeclaredTable(name.Text, source.Within(alter), [column], [], [], []);
                 var columns = table.Columns.ToList();
-                columns[i] = Fresh(definition, column, name, table.Columns[i].Identity, at);
+                columns[i] = Filled(Fresh(definition, column, name, table.Columns[i].Identity, at));
                 return state.WithTemp(name, table.WithoutKeysOver(column.Name) with { Columns = [.. columns] });
             }
 

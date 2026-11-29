@@ -48,6 +48,21 @@
               "from": {
                 "type": "char(3)"
               }
+            },
+            "values": {
+              "match": "exact",
+              "items": [
+                "new",
+                "old"
+              ],
+              "from": [
+                {
+                  "expression": "procedures/variable_and_temp_of_one_name.sql:10:33"
+                },
+                {
+                  "expression": "procedures/variable_and_temp_of_one_name.sql:10:42"
+                }
+              ]
             }
           },
           "presence": "always",
@@ -64,14 +79,25 @@
               "from": {
                 "type": "varchar(10)"
               }
+            },
+            "values": {
+              "match": "padded",
+              "items": [
+                "new"
+              ],
+              "from": [
+                {
+                  "expression": "procedures/variable_and_temp_of_one_name.sql:11:40"
+                }
+              ]
             }
           },
           "presence": "always",
           "nullable": true,
           "nullableBecause": [
             {
-              "rule": "nullable-column",
-              "at": "#tag.code"
+              "rule": "null-literal",
+              "at": "procedures/variable_and_temp_of_one_name.sql:11:65"
             }
           ]
         },
@@ -86,6 +112,21 @@
               "from": {
                 "type": "nvarchar(20)"
               }
+            },
+            "values": {
+              "match": "exact",
+              "items": [
+                "Newly added",
+                "Unsorted"
+              ],
+              "from": [
+                {
+                  "expression": "procedures/variable_and_temp_of_one_name.sql:11:47"
+                },
+                {
+                  "expression": "procedures/variable_and_temp_of_one_name.sql:11:71"
+                }
+              ]
             }
           },
           "presence": "always",

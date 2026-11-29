@@ -6,17 +6,20 @@ namespace Haruspex.Tests.Inference;
 public partial class StatementFlowTests
 {
     [Fact]
-    public void A_table_variable_is_read_as_declared_whatever_is_inserted()
+    public void A_table_variable_holds_what_is_inserted_within_its_declaration()
     {
         var doc = Procedure("""
-            DECLARE @v TABLE (id int NOT NULL PRIMARY KEY, name nvarchar(10) NULL, c dbo.code);
+            DECLARE @v TABLE (id int NOT NULL PRIMARY KEY, name nvarchar(10) NULL, c dbo.code, d nvarchar(10) NULL);
             INSERT INTO @v (id, name, c) SELECT u.id, u.name, N'x' FROM dbo.u AS u;
-            SELECT v.id, v.name, v.c FROM @v AS v;
+            SELECT v.id, v.name, v.c, v.d FROM @v AS v;
             """);
 
         Assert.Empty(doc.Unknowns);
         Assert.False(Field(doc, "id").Nullable);
-        Assert.Equal([new IrNullReason(IrNullRule.NullableColumn, "@v.name")], Field(doc, "name").NullableBecause);
+
+        // name holds only u.name, never null; d is left out, so NULL (decision 0155).
+        Assert.False(Field(doc, "name").Nullable);
+        Assert.Equal([new IrNullReason(IrNullRule.NullableColumn, "@v.d")], Field(doc, "d").NullableBecause);
 
         // A table variable takes the database's alias types, NOT NULL included (observed).
         Assert.False(Field(doc, "c").Nullable);

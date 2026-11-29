@@ -9,7 +9,7 @@ import { z } from 'zod'
 export const BusyPeopleResult1RowSchema = z.object({
   person_id: z.int32(),
   /** varchar(6) counts bytes and its collation isn't declared, so the length is at most 6. */
-  kind: z.string().max(6),
+  kind: z.string().regex(/^(?:guest|member)\u0020*$/).max(6),
 })
 export type BusyPeopleResult1Row = z.infer<typeof BusyPeopleResult1RowSchema>
 

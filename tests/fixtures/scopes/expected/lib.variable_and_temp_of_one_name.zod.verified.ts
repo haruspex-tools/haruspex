@@ -7,11 +7,14 @@
 import { z } from 'zod'
 
 export const VariableAndTempOfOneNameRowSchema = z.object({
-  /** char(3) pads to 3 bytes and its collation isn't declared, so the length is 1 to 3 code points. */
-  variable_code: z.string().min(1).max(3),
-  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
-  temp_code: z.string().max(10).nullable(),
-  label: z.string().max(20),
+  variable_code: z.enum(["new", "old"]),
+  /**
+   * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10.
+   * May be null: it is, or may be, the NULL literal (null-literal).
+   * Why: haruspex explain lib.variable_and_temp_of_one_name temp_code
+   */
+  temp_code: z.string().regex(/^(?:new)\u0020*$/).max(10).nullable(),
+  label: z.enum(["Newly added", "Unsorted"]),
 })
 export type VariableAndTempOfOneNameRow = z.infer<typeof VariableAndTempOfOneNameRowSchema>
 

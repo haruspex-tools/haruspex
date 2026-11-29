@@ -247,6 +247,7 @@ split into parts along the constructs it covers. The families today:
 | CLR functions | `ClrFunctionTests` | `ClrFunctionObservationTests` | none | "CLR functions", [decision 0148](docs/decisions/0148-a-clr-function-is-typed-from-its-declaration.md) |
 | A value the server may compute again | `ComputedAgainTests` | `ComputedAgainObservationTests` | none | "CLR functions", [decision 0150](docs/decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md) |
 | What a filter proves of a column's value | `FilterValueTests` | `FilterValueObservationTests` | `tests/fixtures/sets` | "Refinement", [decision 0153](docs/decisions/0153-a-filter-proves-the-values-it-compares-a-column-with.md) |
+| What a declared temporary table or table variable holds | `StoredFactsTests` | `StoredFactsObservationTests` | `tests/fixtures/scopes`, `tests/fixtures/sets` | "What a declared column stores", [decision 0155](docs/decisions/0155-a-declared-table-holds-what-its-writes-stored.md) |
 | Full-text table functions | `FullTextTests` | `FullTextObservationTests` | `tests/fixtures/glossary` | "Full-text table functions", [decision 0135](docs/decisions/0135-a-full-text-search-s-key-is-its-key-column-s-type-and-its-rank-is-nullable.md) |
 | Set operations and joins | `SetJoinTests` | `SetJoinObservationTests` | `tests/fixtures/sets` | "Set operations", "CROSS JOIN and FULL OUTER JOIN", "OPENJSON" |
 | Combining types | `SetTypeTests` | `SetTypeObservationTests`, `SetTypeGridTests` | `tests/fixtures/bazaar` | "Combining types" |

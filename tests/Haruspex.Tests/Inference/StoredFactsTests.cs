@@ -1,0 +1,443 @@
+using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
+using static Haruspex.TestSupport.IrNavigation;
+
+namespace Haruspex.Tests.Inference;
+
+/// <summary>
+/// What a declared temporary table or table variable holds: the join of every value its writes stored, each converted to the
+/// column's type, met with its declaration. Observed in the differential tests' <c>StoredFactsObservationTests</c>; decision 0155.
+/// </summary>
+public class StoredFactsTests
+{
+    private const string Orders = """
+        CREATE SCHEMA shop;
+        GO
+        CREATE TABLE shop.orders (
+            order_id int NOT NULL PRIMARY KEY,
+            status varchar(10) COLLATE Latin1_General_BIN2 NOT NULL,
+            total decimal(9,2) NOT NULL,
+            note nvarchar(40) NULL);
+        """;
+
+    private static IrDocument Procedure(string body, params string[] others) =>
+        InferProcedure.Infer("dbo.p", [("o.sql", Orders), .. others.Select((sql, i) => ($"q{i}.sql", sql)), ("p.sql", $"CREATE PROCEDURE dbo.p AS\n{body}")]);
+
+    private static IrDocument Procedure(SessionOptions session, string body) =>
+        InferProcedure.Infer("dbo.p", session, ("o.sql", Orders), ("p.sql", $"CREATE PROCEDURE dbo.p AS\n{body}"));
+
+    private static IrScalar Scalar(IrDocument doc, string name)
+    {
+        Assert.DoesNotContain(doc.Unknowns, u => u.Object == "dbo.p");
+        return Assert.IsType<IrScalar>(Field(doc, name).Type);
+    }
+
+    /// <summary>The value set of a column, its match and its items, in any order: the order a set lists them in claims nothing.</summary>
+    private static void Holds(IrDocument doc, string name, IrValueMatch match, params string[] items)
+    {
+        var set = Assert.IsType<IrValueSet>(Scalar(doc, name).Facets?.Values);
+        Assert.Equal(match, set.Match);
+        Assert.Equal(items.Order(StringComparer.Ordinal), set.Items.Select(i => i.Text).Order(StringComparer.Ordinal));
+    }
+
+    private static void NoSet(IrDocument doc, string name) => Assert.Null(Scalar(doc, name).Facets?.Values);
+
+    // ---- what starts the table --------------------------------------------------------------------------------------
+
+    [Fact]
+    public void A_table_variable_holds_each_value_its_inserts_stored_converted_and_null_for_a_column_left_out()
+    {
+        var doc = Procedure("""
+            DECLARE @lines TABLE (kind varchar(20) NULL, amount decimal(9, 2) NOT NULL, code char(4) NULL);
+            INSERT @lines (kind, amount, code) SELECT 'goods', o.total, 'G' FROM shop.orders AS o;
+            INSERT @lines (kind, amount) VALUES ('carriage', 4.5);
+            SELECT l.kind, l.amount, l.code FROM @lines AS l;
+            """);
+
+        Holds(doc, "kind", IrValueMatch.Exact, "carriage", "goods");
+        Assert.False(Field(doc, "kind").Nullable);
+        Assert.Equal(new IrDigits(9, 2, Scalar(doc, "amount").Facets!.Digits!.From), Scalar(doc, "amount").Facets!.Digits);
+        NoSet(doc, "amount");
+        Holds(doc, "code", IrValueMatch.Exact, "G   ");
+        Assert.True(Field(doc, "code").Nullable);
+    }
+
+    [Fact]
+    public void A_table_variable_nothing_was_written_to_reads_as_its_declaration()
+    {
+        var doc = Procedure("DECLARE @t TABLE (kind varchar(20) NULL); SELECT t.kind FROM @t AS t;");
+
+        Assert.True(Field(doc, "kind").Nullable);
+        NoSet(doc, "kind");
+    }
+
+    [Fact]
+    public void A_temporary_table_the_body_creates_holds_what_its_inserts_stored()
+    {
+        var doc = Procedure("""
+            CREATE TABLE #t (kind nvarchar(20) NULL, n int NULL);
+            INSERT #t (kind, n) VALUES (N'goods', 1), (N'carriage', 2);
+            SELECT t.kind, t.n FROM #t AS t;
+            """);
+
+        Holds(doc, "kind", IrValueMatch.Exact, "carriage", "goods");
+        Holds(doc, "n", IrValueMatch.Exact, "1", "2");
+        Assert.False(Field(doc, "kind").Nullable);
+        Assert.False(Field(doc, "n").Nullable);
+    }
+
+    [Fact]
+    public void A_callers_temporary_table_is_not_known_to_a_procedure_read_alone()
+    {
+        var doc = Procedure("INSERT #t (kind) VALUES ('goods'); SELECT t.kind FROM #t AS t;");
+
+        Assert.Contains(doc.Unknowns, u => u.Object == "dbo.p" && u.Reason == IrUnknownReason.CallerTempTable);
+    }
+
+    [Fact]
+    public void A_not_null_column_is_never_null_whatever_is_written()
+    {
+        // A null written to it fails the insert (515).
+        var doc = Procedure("DECLARE @t TABLE (k varchar(5) NOT NULL); INSERT @t (k) SELECT o.note FROM shop.orders AS o; SELECT t.k FROM @t AS t;");
+
+        Assert.False(Field(doc, "k").Nullable);
+    }
+
+    // ---- what an insert stores: the value converted ------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("DECLARE @t TABLE (c char(4) NULL)", "@t", IrValueMatch.Exact, "G   ")]
+    [InlineData("CREATE TABLE #t (c char(4) NOT NULL)", "#t", IrValueMatch.Exact, "G   ")]
+    [InlineData("CREATE TABLE #t (c char(4) NULL)", "#t", IrValueMatch.Padded, "G")]
+    [InlineData("CREATE TABLE #t (c varchar(4) NOT NULL)", "#t", IrValueMatch.Padded, "G")]
+    [InlineData("DECLARE @t TABLE (c nchar(3) NULL)", "@t", IrValueMatch.Exact, "G  ")]
+    public void A_string_is_stored_padded_to_a_fixed_length_and_a_temporary_table_may_lose_its_trailing_spaces(string declare, string table, IrValueMatch match, string item)
+    {
+        var doc = Procedure($"{declare}; INSERT {table} (c) VALUES ('G'); SELECT t.c FROM {table} AS t;");
+
+        Holds(doc, "c", match, item);
+    }
+
+    [Fact]
+    public void A_string_too_long_is_stored_cut_short()
+    {
+        // With ANSI_WARNINGS on the insert fails (2628), and off it stores the string cut short: either way 'abc' is what is stored.
+        var doc = Procedure("DECLARE @t TABLE (v varchar(3) NULL); INSERT @t (v) VALUES ('abcdef'), ('xy'); SELECT t.v FROM @t AS t;");
+
+        Holds(doc, "v", IrValueMatch.Exact, "abc", "xy");
+    }
+
+    [Fact]
+    public void A_string_too_long_is_stored_cut_short_under_the_callers_ansi_warnings_off()
+    {
+        var doc = Procedure(new SessionOptions(AnsiWarnings: false), "DECLARE @t TABLE (v varchar(3) NULL); INSERT @t (v) VALUES ('abcdef'); SELECT t.v FROM @t AS t;");
+
+        Holds(doc, "v", IrValueMatch.Exact, "abc");
+    }
+
+    [Theory]
+    [InlineData("d decimal(5,2)", "7", "7")]
+    [InlineData("d decimal(5,2)", "4.565", "4.57")]
+    [InlineData("d decimal(5,2)", "-4.565", "-4.57")]
+    [InlineData("d decimal(5,2)", "99.995", "100")]
+    [InlineData("d int", "4.7", "4")]
+    [InlineData("d int", "-4.7", "-4")]
+    public void A_number_is_stored_rounded_to_the_columns_places_or_truncated_into_an_integer(string column, string literal, string stored)
+    {
+        var doc = Procedure($"DECLARE @t TABLE ({column} NULL); INSERT @t (d) VALUES ({literal}); SELECT t.d FROM @t AS t;");
+
+        Holds(doc, "d", IrValueMatch.Exact, stored);
+    }
+
+    [Fact]
+    public void Two_numbers_that_round_to_one_are_one_item()
+    {
+        var doc = Procedure("DECLARE @t TABLE (d decimal(5,2) NULL); INSERT @t (d) VALUES (4.565), (4.57); SELECT t.d FROM @t AS t;");
+
+        Holds(doc, "d", IrValueMatch.Exact, "4.57");
+    }
+
+    [Fact]
+    public void A_rounding_may_be_null_unless_the_callers_session_rules_it_out()
+    {
+        // NULL only under NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off; undeclared, it may be.
+        const string Body = "DECLARE @t TABLE (d decimal(5,2) NULL); INSERT @t (d) VALUES (4.565); SELECT t.d FROM @t AS t;";
+
+        Assert.Contains(IrNullRule.PrecisionLoss, Rules(Procedure(Body), "d"));
+        Assert.False(Field(Procedure(new SessionOptions(NumericRoundAbort: false), Body), "d").Nullable);
+        Assert.False(Field(Procedure(new SessionOptions(AnsiWarnings: true), Body), "d").Nullable);
+    }
+
+    [Fact]
+    public void A_char_set_stored_is_met_with_what_a_filter_proves_when_it_is_read()
+    {
+        // A table variable's string column is read for numbers only by a filter (its collation isn't tracked), so the stored set
+        // stands; a filter on the column it was read from first narrows it.
+        var doc = Procedure("""
+            DECLARE @t TABLE (c char(4) NULL);
+            INSERT @t (c) VALUES ('ab'), ('cd');
+            SELECT t.c, CASE t.c WHEN 'AB' THEN 1 ELSE 2 END AS k FROM @t AS t WHERE t.c = 'AB';
+            """);
+
+        Holds(doc, "c", IrValueMatch.Exact, "ab  ", "cd  ");
+        Assert.False(Field(doc, "c").Nullable);
+
+        // The stored set is exact, but the CASE compares under the column's collation, where 'ab  ' may equal 'AB': it is not
+        // decided by the set, so both results stay.
+        Holds(doc, "k", IrValueMatch.Exact, "1", "2");
+    }
+
+    [Fact]
+    public void A_number_that_overflows_is_left_out_and_may_be_null_unless_the_callers_make_it_an_error()
+    {
+        const string Body = "DECLARE @t TABLE (d decimal(5,2) NULL); INSERT @t (d) VALUES (12345), (7); SELECT t.d FROM @t AS t;";
+
+        var unknown = Procedure(Body);
+        Holds(unknown, "d", IrValueMatch.Exact, "7");
+        Assert.Contains(IrNullRule.ArithmeticOverflow, Rules(unknown, "d"));
+
+        var declared = Procedure(new SessionOptions(AnsiWarnings: true), Body);
+        Holds(declared, "d", IrValueMatch.Exact, "7");
+        Assert.False(Field(declared, "d").Nullable);
+    }
+
+    [Fact]
+    public void A_character_a_code_page_may_lack_proves_no_value_into_varchar_but_does_into_nvarchar()
+    {
+        var doc = Procedure("""
+            DECLARE @t TABLE (v varchar(5) NULL, n nvarchar(5) NULL);
+            INSERT @t (v, n) VALUES (N'é', N'é');
+            SELECT t.v, t.n FROM @t AS t;
+            """);
+
+        NoSet(doc, "v");
+        Holds(doc, "n", IrValueMatch.Exact, "é");
+    }
+
+    [Fact]
+    public void A_date_keeps_its_type_and_its_nullability_but_no_value()
+    {
+        var doc = Procedure("DECLARE @t TABLE (d date NULL); INSERT @t (d) VALUES (SYSDATETIME()); SELECT t.d FROM @t AS t;");
+
+        Assert.Equal("date", Scalar(doc, "d").Sql);
+        Assert.False(Field(doc, "d").Nullable);
+    }
+
+    // ---- omitted columns ----------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void An_omitted_column_stores_its_default_or_null_or_its_next_identity()
+    {
+        var doc = Procedure("""
+            DECLARE @t TABLE (id int IDENTITY(5, 1) NULL, a varchar(10) NULL DEFAULT 'dflt', b varchar(10) NULL, c datetime2 NULL DEFAULT SYSDATETIME(), k varchar(5) NULL);
+            INSERT @t (k) VALUES ('x');
+            SELECT t.id, t.a, t.b, t.c FROM @t AS t;
+            """);
+
+        Assert.False(Field(doc, "id").Nullable);
+        Holds(doc, "a", IrValueMatch.Exact, "dflt");
+        Assert.False(Field(doc, "a").Nullable);
+        Assert.True(Field(doc, "b").Nullable);
+        Assert.False(Field(doc, "c").Nullable);
+    }
+
+    [Fact]
+    public void Default_values_store_every_columns_default()
+    {
+        var doc = Procedure("DECLARE @t TABLE (a varchar(10) NULL DEFAULT 'dflt', b int NULL); INSERT @t DEFAULT VALUES; SELECT t.a, t.b FROM @t AS t;");
+
+        Holds(doc, "a", IrValueMatch.Exact, "dflt");
+        Assert.True(Field(doc, "b").Nullable);
+    }
+
+    [Fact]
+    public void A_null_left_out_keeps_the_values_the_column_has_when_it_is_not_null()
+    {
+        var doc = Procedure("""
+            DECLARE @t TABLE (k varchar(5) NULL, code varchar(4) NULL);
+            INSERT @t (k) VALUES ('x');
+            INSERT @t (k, code) VALUES ('y', 'G');
+            SELECT t.code FROM @t AS t;
+            """);
+
+        Holds(doc, "code", IrValueMatch.Exact, "G");
+        Assert.True(Field(doc, "code").Nullable);
+    }
+
+    // ---- paths, loops and later writes -------------------------------------------------------------------------------
+
+    [Fact]
+    public void Inserts_on_two_paths_are_joined()
+    {
+        var doc = Procedure("""
+            DECLARE @t TABLE (k varchar(5) NULL);
+            IF @@ROWCOUNT = 0 INSERT @t (k) VALUES ('a'); ELSE INSERT @t (k) VALUES ('b');
+            SELECT t.k FROM @t AS t;
+            """);
+
+        Holds(doc, "k", IrValueMatch.Exact, "a", "b");
+    }
+
+    [Fact]
+    public void A_path_that_inserts_nothing_adds_nothing_to_what_the_other_stored()
+    {
+        // A table that holds no row on one path joins as nothing there, not as its declaration.
+        var doc = Procedure("""
+            DECLARE @t TABLE (k varchar(5) NULL);
+            IF @@ROWCOUNT = 0 INSERT @t (k) VALUES ('a');
+            SELECT t.k FROM @t AS t;
+            """);
+
+        Holds(doc, "k", IrValueMatch.Exact, "a");
+        Assert.False(Field(doc, "k").Nullable);
+    }
+
+    [Fact]
+    public void An_insert_in_a_loop_is_joined_for_every_pass()
+    {
+        // The first pass copies 'a' into @b; only a later one copies the 'b' the first wrote into @a.
+        var doc = Procedure("""
+            DECLARE @a TABLE (k varchar(5) NULL); DECLARE @b TABLE (k varchar(5) NULL); DECLARE @i int = 0;
+            INSERT @a (k) VALUES ('a');
+            WHILE @i < 3 BEGIN INSERT @b (k) SELECT x.k FROM @a AS x; INSERT @a (k) VALUES ('b'); SET @i += 1; END;
+            SELECT b.k FROM @b AS b;
+            """);
+
+        Holds(doc, "k", IrValueMatch.Exact, "a", "b");
+    }
+
+    [Theory]
+    [InlineData("DECLARE @t TABLE (k varchar(5) NULL)", "@t")]
+    [InlineData("CREATE TABLE #t (k nvarchar(5) NULL)", "#t")]
+    public void An_update_after_the_inserts_joins_what_it_stores(string declare, string table)
+    {
+        var doc = Procedure($"{declare}; INSERT {table} (k) VALUES ('a'); UPDATE {table} SET k = NULL WHERE k = 'a'; UPDATE {table} SET k = 'c'; SELECT t.k FROM {table} AS t;");
+
+        Holds(doc, "k", IrValueMatch.Exact, "a", "c");
+        Assert.True(Field(doc, "k").Nullable);
+    }
+
+    [Fact]
+    public void An_update_of_a_table_with_no_row_changes_nothing()
+    {
+        var doc = Procedure("DECLARE @t TABLE (k varchar(5) NULL); UPDATE @t SET k = 'c'; INSERT @t (k) VALUES ('a'); SELECT t.k FROM @t AS t;");
+
+        Holds(doc, "k", IrValueMatch.Exact, "a");
+    }
+
+    [Fact]
+    public void A_merge_and_an_output_into_store_their_rows()
+    {
+        var doc = Procedure("""
+            DECLARE @t TABLE (k varchar(8) NULL); DECLARE @u TABLE (k varchar(8) NULL);
+            MERGE @t AS t USING shop.orders AS o ON 1 = 0 WHEN NOT MATCHED THEN INSERT (k) VALUES ('merged');
+            UPDATE @t SET k = 'updated' OUTPUT 'output' INTO @u (k);
+            SELECT t.k, u.k AS v FROM @t AS t CROSS JOIN @u AS u;
+            """);
+
+        Holds(doc, "k", IrValueMatch.Exact, "merged", "updated");
+        Holds(doc, "v", IrValueMatch.Exact, "output");
+    }
+
+    [Fact]
+    public void A_write_through_a_cte_stores_the_declaration()
+    {
+        var doc = Procedure("""
+            DECLARE @t TABLE (k varchar(5) NULL);
+            INSERT @t (k) VALUES ('a');
+            WITH c AS (SELECT t.k FROM @t AS t) UPDATE c SET k = 'b';
+            SELECT t.k FROM @t AS t;
+            """);
+
+        NoSet(doc, "k");
+        Assert.True(Field(doc, "k").Nullable);
+    }
+
+    [Fact]
+    public void A_table_variable_keeps_what_it_stored_through_a_rollback()
+    {
+        // A rollback leaves a table variable's rows (observed), and rows only leave, so what it holds still holds.
+        var doc = Procedure("""
+            DECLARE @t TABLE (k varchar(5) NULL);
+            BEGIN TRANSACTION; INSERT @t (k) VALUES ('a'); ROLLBACK;
+            SELECT t.k FROM @t AS t;
+            """);
+
+        Holds(doc, "k", IrValueMatch.Exact, "a");
+    }
+
+    [Fact]
+    public void A_filters_values_pass_into_what_is_stored()
+    {
+        var doc = Procedure("""
+            DECLARE @t TABLE (s varchar(10) NULL);
+            INSERT @t (s) SELECT o.status FROM shop.orders AS o WHERE o.status IN ('open', 'shut');
+            SELECT t.s FROM @t AS t;
+            """);
+
+        Holds(doc, "s", IrValueMatch.Padded, "open", "shut");
+        Assert.False(Field(doc, "s").Nullable);
+    }
+
+    // ---- calls --------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void A_callee_writing_its_callers_temporary_table_stores_in_it()
+    {
+        var doc = Procedure(
+            "CREATE TABLE #t (k varchar(8) NULL); INSERT #t (k) VALUES ('caller'); EXEC dbo.q; SELECT t.k FROM #t AS t;",
+            "CREATE PROCEDURE dbo.q AS INSERT #t (k) VALUES ('callee');");
+
+        // A temporary table's varchar may lose trailing spaces under the caller's ANSI_PADDING off, so the set is padded.
+        Holds(doc, "k", IrValueMatch.Padded, "callee", "caller");
+    }
+
+    [Theory]
+    [InlineData("DECLARE @t TABLE (k char(4) NULL, n decimal(5,2) NULL)", "@t")]
+    [InlineData("CREATE TABLE #t (k char(4) NOT NULL, n decimal(5,2) NULL)", "#t")]
+    public void Insert_exec_stores_the_callees_columns_by_position_converted(string declare, string table)
+    {
+        var doc = Procedure(
+            $"{declare}; INSERT {table} (k, n) EXEC dbo.q; SELECT t.k, t.n FROM {table} AS t;",
+            "CREATE PROCEDURE dbo.q AS SELECT IIF(1 = 1, 'G', 'carriage') AS a, IIF(1 = 1, 7, 12345) AS b;");
+
+        Holds(doc, "k", IrValueMatch.Exact, "carr", "G   ");
+        Holds(doc, "n", IrValueMatch.Exact, "7");
+
+        // An overflow fails INSERT … EXEC whatever the callers' options (observed), so it makes no NULL.
+        Assert.DoesNotContain(IrNullRule.ArithmeticOverflow, Rules(doc, "n"));
+    }
+
+    [Fact]
+    public void Insert_exec_of_a_callee_whose_results_are_not_known_stores_the_declaration()
+    {
+        var doc = Procedure("DECLARE @t TABLE (k varchar(8) NOT NULL); INSERT @t (k) VALUES ('a'); INSERT @t (k) EXEC ('SELECT 1'); SELECT t.k FROM @t AS t;");
+
+        NoSet(doc, "k");
+        Assert.False(Field(doc, "k").Nullable);
+    }
+
+    [Fact]
+    public void Insert_exec_of_a_callee_that_also_runs_a_call_not_followed_stores_the_declaration()
+    {
+        // The dynamic SQL's rows go into the table too, and they are not known.
+        var doc = Procedure(
+            "DECLARE @t TABLE (k varchar(8) NOT NULL); INSERT @t (k) EXEC dbo.q; SELECT t.k FROM @t AS t;",
+            "CREATE PROCEDURE dbo.q AS SELECT 'known' AS k; EXEC (N'SELECT ''other'' AS k');");
+
+        NoSet(doc, "k");
+        Assert.False(Field(doc, "k").Nullable);
+    }
+
+    [Fact]
+    public void Insert_exec_of_a_callee_that_declares_its_call_s_sets_stores_the_declared_columns()
+    {
+        var doc = Procedure(
+            "DECLARE @t TABLE (k varchar(8) NULL); INSERT @t (k) EXEC dbo.r; SELECT t.k FROM @t AS t;",
+            "CREATE PROCEDURE dbo.q AS SELECT o.status FROM shop.orders AS o;",
+            "CREATE PROCEDURE dbo.r AS EXEC dbo.q WITH RESULT SETS ((k varchar(8) NOT NULL));");
+
+        Assert.False(Field(doc, "k").Nullable);
+        NoSet(doc, "k");
+    }
+}

@@ -27,13 +27,13 @@
           "maximum": 2147483647
         },
         "amount": {
-          "description": "SQL type decimal(9,2). Facts: min from the check procedures/region_sales.sql:10:35. At most 2 decimal places, which multipleOf would check inexactly.",
+          "description": "SQL type decimal(9,2). Facts: min from the check flow.ck_sale_amount. At most 2 decimal places, which multipleOf would check inexactly.",
           "type": "number",
           "minimum": 0,
           "maximum": 9999999.99
         },
         "note": {
-          "description": "SQL type nvarchar(40). May be null: nullable-column (@acc.note).",
+          "description": "SQL type nvarchar(40). May be null: nullable-column (flow.sale.note).",
           "type": [
             "string",
             "null"

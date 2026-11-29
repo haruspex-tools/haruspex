@@ -73,10 +73,11 @@ internal sealed partial class Walker
 
     // ---- table variables ----------------------------------------------------------------------------------------------
     //
-    // A table variable is its declaration, but what its nvarchar(max) columns hold as JSON is what the body writes to
-    // them, kept in FlowState.Json under a ColumnSlot. Only this body can write one; every statement that does is read: INSERT
-    // (VALUES or a query), UPDATE's SET, OUTPUT … INTO, MERGE, and INSERT … EXEC, whose rows are the callee's columns
-    // (Walker.Calls.cs). A write whose values are not read makes the columns it may write not JSON known here.
+    // A table variable holds what the body stores in it, kept in FlowState.Stored under a ColumnSlot and read met with its
+    // declaration, and what its nvarchar(max) columns hold as JSON is what the body writes to them, kept in FlowState.Json.
+    // Only this body can write one, and it starts empty; every statement that does is read: INSERT (VALUES or a query),
+    // UPDATE's SET, OUTPUT … INTO, MERGE, and INSERT … EXEC, whose rows are the callee's columns (Walker.Calls.cs). A write
+    // whose values are not read stores the declaration in the columns it may write, and makes them not JSON known here.
 
     /// <summary>The traced columns of a table variable, by position in its declaration; empty when none is.</summary>
     private static IEnumerable<(int Position, ColumnSlot Key)> TracedColumns(FlowState state, LocalName name, IReadOnlyList<string> columns) =>
@@ -97,11 +98,16 @@ internal sealed partial class Walker
         return targets.Any(i => i < 0) ? null : targets;
     }
 
-    /// <summary>Rows written to a table variable: each traced column joins with what they put in it.</summary>
+    /// <summary>
+    /// Rows written to a table variable: each column stores what they put in it, converted to its type (<see cref="Typer.AsStored"/>),
+    /// or what it takes when they leave it out (<see cref="Omitted"/>), and each traced column joins with the JSON they put in it.
+    /// Rows whose values or columns are not read store the declaration in every column they may write.
+    /// </summary>
     /// <param name="how">How the statement writes it, when its values are not read.</param>
-    private FlowState TableVariableWritten(FlowState state, LocalName name, List<int>? targets, IReadOnlyList<IReadOnlyList<Value>>? rows, IReadOnlyList<IReadOnlyList<ScalarExpression?>>? expressions, SourceLocation at, string how = "by a statement whose values are not read")
+    /// <param name="received">Whether the rows are <c>INSERT … EXEC</c>'s (<see cref="Written"/>).</param>
+    private FlowState TableVariableWritten(FlowState state, LocalName name, List<int>? targets, IReadOnlyList<IReadOnlyList<Value>>? rows, IReadOnlyList<IReadOnlyList<ScalarExpression?>>? expressions, SourceLocation at, string how = "by a statement whose values are not read", bool received = false)
     {
-        if (names.TableVariable(name)?.Columns is not { } columns)
+        if (names.TableVariable(name) is not { Declaration: { } table, Columns: { } columns })
             return state;
         foreach (var (position, key) in TracedColumns(state, name, columns).ToList())
         {
@@ -111,20 +117,43 @@ internal sealed partial class Walker
             state = state.WithJson(key, JsonSlot.Join(state.Json[key], written));
         }
 
+        var declared = typer.TableVariableValues(table).Values;
+        for (var i = 0; i < table.Columns.Count; i++)
+        {
+            var column = table.Columns[i];
+            if (column.IsComputed || declared is null)
+                continue;
+            var key = new ColumnSlot(name, column.Name);
+            var position = targets?.IndexOf(i) ?? -1;
+            var stored = targets is null || rows is null ? [declared[i]]
+                : position < 0 ? [Omitted(declared[i], column, column.IsIdentity, cutsPadding: false, state, at, key.ToString())]
+                : rows.Select((r, n) => typer.AsStored(r[position], expressions?[n][position], declared[i], cutsPadding: false, received, at));
+            var held = stored.Aggregate(state.Stored.GetValueOrDefault(key), (all, value) => Value.JoinStored(all, value, at, key.ToString()));
+            if (held is not null)
+                state = state.WithStored(key, held);
+        }
+
         return state;
+    }
+
+    /// <summary>The declared value of a table variable's column named <paramref name="column"/>, ignoring case; null when it has none.</summary>
+    private Value? TableVariableColumn(LocalName name, string column)
+    {
+        if (names.TableVariable(name)?.Declaration is not { } table)
+            return null;
+        var i = table.Columns.ToList().FindIndex(c => c.Name.Equals(column, StringComparison.OrdinalIgnoreCase));
+        return i < 0 || typer.TableVariableValues(table).Values is not { } values ? null : values[i];
     }
 
     private FlowState TableVariableInsert(InsertStatement insert, LocalName name, FlowState state)
     {
         var spec = insert.InsertSpecification;
         var at = At(insert);
-        if (names.TableVariable(name)?.Columns is not { } columns || !TracedColumns(state, name, columns).Any())
-            return state;
         var targets = spec.InsertSource is ValuesInsertSource { IsDefaultValues: true } ? [] : TableVariableTargets(name, spec.Columns);
         if (targets is null)
             return TableVariableWritten(state, name, null, null, null, at);
         var rows = typer.WithCtes(insert.WithCtesAndXmlNamespaces, Reading(state), scope => InsertedRows(spec.InsertSource, targets.Count, at, scope), why => [[.. targets.Select(_ => Value.Unknown(why))]]);
-        return TableVariableWritten(state, name, targets, rows, rows is null ? null : InsertedExpressions(spec.InsertSource, rows.Count), at);
+        return TableVariableWritten(state, name, rows is null ? null : targets, rows, rows is null ? null : InsertedExpressions(spec.InsertSource, rows.Count), at);
     }
 
     /// <summary>

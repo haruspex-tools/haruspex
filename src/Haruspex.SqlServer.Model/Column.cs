@@ -32,6 +32,13 @@ public sealed record Column(string Name, SqlType? Type, DeclaredNullability Null
     /// </summary>
     public bool HasDefault { get; init; }
 
+    /// <summary>
+    /// The expression of the <c>DEFAULT</c> a column of a body's own table declares (<c>CREATE TABLE #t</c>, <c>DECLARE @t TABLE</c>),
+    /// which an insert that leaves the column out stores; null when it declares none, and for a column of the schema's tables,
+    /// whose defaults are not read. Decision 0155.
+    /// </summary>
+    public ScalarExpression? Default { get; init; }
+
     /// <summary>Whether it is declared <c>HIDDEN</c> (a period column of a temporal table), which <c>SELECT *</c> leaves out.</summary>
     public bool IsHidden { get; init; }
 

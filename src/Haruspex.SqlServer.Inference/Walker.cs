@@ -225,7 +225,7 @@ internal sealed partial class Walker
         // An error after the last statement's results were sent leaves with all of them.
         if (end is not null)
             escapes?.Add(end);
-        return new Walked(end, escapes is null ? [] : [.. escapes], null, declaredUsed);
+        return new Walked(end, escapes is null ? [] : [.. escapes], null, declaredUsed) { Unread = unread };
     }
 
     // ---- statements ---------------------------------------------------------------------------------------------

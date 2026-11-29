@@ -21,7 +21,7 @@
           "maximum": 2147483647
         },
         "title": {
-          "description": "SQL type nvarchar(80). May be null: nullable-column (#picks.title).",
+          "description": "SQL type nvarchar(80). May be null: null-literal (procedures/make_picks.sql:9:48). May be null: it is, or may be, the NULL literal (null-literal). Why: haruspex explain lib.picks_from_a_call title",
           "type": [
             "string",
             "null"
