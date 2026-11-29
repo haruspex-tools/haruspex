@@ -27,6 +27,7 @@ public static class ModuleReader
             Body(definition.StatementList, definition.MethodSpecifier))
         {
             RunsAsAnother = RunsAsAnother(definition.Options, definition.StatementList),
+            Numbered = definition.ProcedureReference.Number is not null,
         };
     }
 

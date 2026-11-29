@@ -561,7 +561,7 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 | `domain-error` | it is a math function that may be given a value outside its domain, and the caller's session may make that null |
 | `too-few-values` | it is a sample statistic, null over fewer than two values |
 | `unknown` | its type is unknown, so nothing is proved about it |
-| `declared` | the config file declares it may be null, or absent (in declared results); `at` is the procedure declared |
+| `declared` | its declaration says it may be null, or absent (in declared results, in the config file or the SQL); `at` is the procedure declared |
 | `not-in-both` | (0.24, of a result in a combined document) only one of the two databases returns it, so against the other it is missing; `at` is the object |
 | `xml-value` | (0.34) it is read from XML by `.value()`, or as an `OPENXML` column, which is null where its path finds no node, or the XML is null; `at` is the `.value()` or `OPENXML` call |
 | `session-state` | (0.38) it reads the session's state, which holds no value in some states: SQL Server's `SCOPE_IDENTITY()` and `@@IDENTITY` before an insert gives an identity, the error functions outside a `CATCH`; where it is read never removes it; `detail` says which states; `at` is the call |

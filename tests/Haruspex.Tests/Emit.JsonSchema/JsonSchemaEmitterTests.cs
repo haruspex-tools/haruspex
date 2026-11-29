@@ -522,6 +522,6 @@ public partial class JsonSchemaEmitterTests
             new Dictionary<string, IrObjectType>(),
             []);
 
-        Assert.StartsWith("Returns JSON, null when absent, as the config file declares.", Description(Definition(Emit(document), "ListBaskets")), StringComparison.Ordinal);
+        Assert.StartsWith("Returns JSON, null when absent, as its declaration says.", Description(Definition(Emit(document), "ListBaskets")), StringComparison.Ordinal);
     }
 }

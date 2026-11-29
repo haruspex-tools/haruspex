@@ -57,7 +57,7 @@ public static class IrReasons
         IrNullRule.DomainError => "a math function outside its domain is null when the caller's session has ANSI_WARNINGS and ARITHABORT off",
         IrNullRule.TooFewValues => "STDEV and VAR are null over fewer than two values",
         IrNullRule.Unknown => "its type is unknown, so nothing is proved of it",
-        IrNullRule.Declared => "the config file declares it may be",
+        IrNullRule.Declared => "its declaration says it may be",
         IrNullRule.NotInBoth => "only one of the two databases returns it",
         IrNullRule.XmlValue => "XML's value(), or an OPENXML column, is null where its path finds no node, or the XML is null",
         IrNullRule.SessionState => "it reads the session's state, which holds no value in some states",

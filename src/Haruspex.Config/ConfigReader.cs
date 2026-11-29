@@ -82,6 +82,23 @@ public static class ConfigReader
         });
     }
 
+    /// <summary>
+    /// A procedure's results declared in a file of their own, as the extended property <c>haruspex.results</c> names one
+    /// (<see cref="ResultsAnnotations"/>): an object holding what a <c>procedures</c> entry declares, <c>results</c> and its
+    /// <c>why</c>, read by the same code as the config file's, so that the two declare alike. A schema it names by path is
+    /// relative to <paramref name="file"/>, as the config file's are relative to the config file.
+    /// </summary>
+    /// <param name="file">The file, as a full path.</param>
+    /// <param name="value">The object the declaration is: the file's root, or what a pointer names in it.</param>
+    /// <param name="path">Where <paramref name="value"/> is in the file, as problems write a place; empty for the whole file.</param>
+    /// <param name="procedure">The procedure, as the declared types are keyed and a declared null is attributed.</param>
+    /// <returns>The declaration, or null when it has an error; and every problem found, reported in the file.</returns>
+    internal static (ResultsDeclaration? Declared, IReadOnlyList<Diagnostic> Problems) ReadResults(string file, JsonValue value, string path, string procedure)
+    {
+        var reader = new Checker(file, Path.GetDirectoryName(file) ?? ".", ReservedWords.None);
+        return (reader.ResultsFile(value, path, procedure), reader.Problems);
+    }
+
     private sealed class Checker(string file, string directory, ReservedWords reserved)
     {
         public List<Diagnostic> Problems { get; } = [];
@@ -952,12 +969,62 @@ public static class ConfigReader
             return paths;
         }
 
+        /// <summary>
+        /// A results file's declaration (<see cref="ReadResults"/>): <c>results</c> and <c>why</c>, checked together as a
+        /// <c>procedures</c> entry's are, and <c>$schema</c> for an editor. What only names the procedure in one application
+        /// (<c>name</c>, <c>sets</c>) or corrects its inferred results (<c>paths</c>) belongs in that application's config file.
+        /// </summary>
+        public ResultsDeclaration? ResultsFile(JsonValue value, string path, string procedure)
+        {
+            if (Object(value, path) is not { } body)
+                return null;
+            JsonMember? results = null;
+            string? why = null;
+            foreach (var member in body.Members)
+            {
+                var memberPath = Child(path, member.Name);
+                switch (member.Name)
+                {
+                    case "$schema":
+                        String(member.Value, memberPath);
+                        break;
+                    case "results":
+                        results = member;
+                        break;
+                    case "why":
+                        why = NonEmpty(member.Value, memberPath);
+                        break;
+                    case "name" or "sets" or "paths":
+                        Problems.Add(ConfigCodes.UnknownSetting.At(
+                            new JsonLocation(file, memberPath, member.Line, member.Column),
+                            $"\"{member.Name}\" isn't read in a file of declared results: it is one application's, so give it in that application's {HaruspexConfig.FileName}, under procedures[\"{procedure}\"]. The settings here are results, why."));
+                        break;
+                    default:
+                        Unknown(member, memberPath, "results, why");
+                        break;
+                }
+            }
+
+            if (results is null)
+            {
+                Report(ConfigCodes.NeedsAnother, body, path, "needs \"results\": \"none\", a result or an array of them, as procedures[…].results in the config file takes.");
+                return null;
+            }
+
+            // "paths" is refused above, so of CheckTogether's rules only "why" is left to check.
+            if (!body.Members.Any(m => m.Name == "why"))
+                Report(ConfigCodes.ClaimWithoutWhy, body, path, WhyNeeded);
+            return Declared(results, Child(path, "results"), procedure, why ?? "");
+        }
+
+        private const string WhyNeeded = "\"results\" needs \"why\": the project doesn't show them, so say what does.";
+
         /// <summary>The settings of a procedure's block that must come together, or never.</summary>
         private void CheckTogether(JsonObjectValue body, string path)
         {
             var has = body.Members.Select(m => m.Name).ToHashSet(StringComparer.Ordinal);
             if (has.Contains("results") && !has.Contains("why"))
-                Report(ConfigCodes.ClaimWithoutWhy, body, path, "\"results\" needs \"why\": the project doesn't show them, so say what does.");
+                Report(ConfigCodes.ClaimWithoutWhy, body, path, WhyNeeded);
             if (has.Contains("why") && !has.Contains("results"))
                 Report(ConfigCodes.WhyWithoutClaim, body, path, "\"why\" explains declared results, but there are none here: give \"results\", or move \"why\" into the path it explains.");
             if (has.Contains("results") && has.Contains("paths"))

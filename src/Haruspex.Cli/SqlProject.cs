@@ -248,6 +248,13 @@ internal sealed class SqlProject
     {
         ArgumentNullException.ThrowIfNull(selected);
         ArgumentNullException.ThrowIfNull(config);
+
+        // The SQL may declare a procedure's results too (haruspex.results), as the config file does, so that from here on the two
+        // are one declaration under every rule; where both do, they must say the same (decision 0152).
+        var (merged, resultsProblems) = ResultsAnnotations.Merge(config, model);
+        if (resultsProblems.Any(d => d.IsError))
+            return new Failed<IrDocument>([.. resultsProblems]);
+        config = merged;
         var declarations = new Dictionary<ObjectName, DeclaredResults>();
         foreach (var entry in config.Procedures)
         {
@@ -294,6 +301,8 @@ internal sealed class SqlProject
         // Each script the locations point into is recorded with its hash, for explain to match a file against before it shows a line.
         var applied = inferred.Then(document => ConfigApplication.Apply(document, config, Procedures, selectedByFile, outputDirectory, declaredDocument, Queries))
             .Select(document => document with { Source = document.Source with { Files = ScriptFiles.Of(document, folderOf) } });
-        return annotationProblems.Count == 0 ? applied : Outcome.Combine(new Succeeded<int>(0, [.. annotationProblems]), applied).Select(both => both.Second);
+        return annotationProblems.Count == 0 && resultsProblems.Count == 0
+            ? applied
+            : Outcome.Combine(new Succeeded<int>(0, [.. resultsProblems, .. annotationProblems]), applied).Select(both => both.Second);
     }
 }

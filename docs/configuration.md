@@ -600,7 +600,7 @@ exits as before (the `check` command will fail it).
   JSON Schema of **one row** (an object whose `properties` are its columns, each a scalar and always there), or
   `{ "json": schema }`, the JSON Schema of the document `FOR JSON` writes, with `"mayBeAbsent": true` when it may match no
   rows (FOR JSON then returns no row at all); the generated schema then accepts `null`, and its summary names the declaration as
-  the reason ("null when absent, as the config file declares"). A schema is written inline, or as the path of a file holding it, relative to
+  the reason ("null when absent, as its declaration says"). A schema is written inline, or as the path of a file holding it, relative to
   this file; a problem in a file is reported in that file, with its line.
 - **The schema keywords read** are those of [The JSON Schemas a declaration reads](#the-json-schemas-a-declaration-reads), below.
   A key of a JSON object that is not `required` may be left out but is never null, as `FOR JSON` writes it; one that may be both
@@ -620,6 +620,56 @@ exits as before (the `check` command will fail it).
   their paths under `paths` with `type` and `import`.
 - **Declared results are checked at runtime**, like everything else: the generated validator rejects output that doesn't
   fit the declaration, so a wrong one fails loudly on real data.
+
+### Declaring results in the SQL
+
+**For a team whose database should carry its procedures' results**, such as the CLR procedures an on-premises database does its
+IO with, so that they travel with its scripts and its DACPAC rather than with one application's `haruspex.json`.
+
+The extended property `haruspex.results` on a procedure names a file, written as a column's schema is named in the SQL (a path
+relative to the config file's folder, with a JSON Pointer after `#` when the declaration is inside the file rather than the
+whole of it), that holds what a `procedures` entry declares: `results` and its `why`
+([decision 0152](decisions/0152-a-procedure-s-results-may-be-declared-in-the-sql.md)):
+
+```sql
+CREATE PROCEDURE dir.apply_changes @group nvarchar(64) AS EXTERNAL NAME DirTools.[Groups].Apply;
+GO
+EXEC sp_addextendedproperty N'haruspex.results', N'schemas/apply-changes.results.json',
+    N'SCHEMA', N'dir', N'PROCEDURE', N'apply_changes';
+```
+
+and in the file it names:
+
+```json
+{
+  "results": { "rowset": { "type": "object", "properties": {
+      "member_id": { "type": "integer", "format": "int32" },
+      "action": { "enum": ["add", "remove"] },
+      "error": { "type": ["string", "null"] } } } },
+  "why": "a CLR procedure: DirTools applies each change to the group and returns a row for it"
+}
+```
+
+- **The file** is read as `results` and `why` are above, by the same code: `"none"`, one result or an array, `why` required, and
+  a schema inline or the path of a file relative to this one. `$schema` may be given for an editor. `name`, `sets` and `paths`
+  belong to one application, so they stay in its `haruspex.json`, and in this file they are an error.
+- **Every rule of `results` holds**: any procedure can be declared; one haruspex can infer is an error when the declaration
+  disagrees and a warning when it agrees (HAR4201, HAR4202), reported at the property and naming it and its file; a call contributes the declared result sets to its
+  caller, whose IR lists the claim; `INSERT … EXEC` staging is unchanged; and `paths` in the config file for the procedure is
+  HAR3014.
+- **The config file may name it**: a `procedures` entry with `name` or `sets` and no `results` names the procedure and its sets,
+  and the SQL declares what they are.
+- **Where both declare results, they must say the same**: the same result sets and types once translated, and the same `why`.
+  Otherwise it is HAR4114, and haruspex takes neither.
+- **It is read from scripts and from a DACPAC alike**, and recorded in the IR as the config file's declaration is: the results, and
+  a `results` claim with its `why` on the procedure and on every caller. So `check` reports a changed file, and a changed, added or
+  removed property, wherever it changes what is declared; as for the config file's `results`, a change to the words of `why` alone
+  changes no claim.
+- **What can't be read is an error** (HAR4115): a value that isn't literal text, a property set twice, updated or dropped, one on a
+  procedure the source doesn't define, one on anything but a procedure (a function, a table, a parameter), which SQL Server takes
+  but haruspex doesn't read there, and one on a numbered procedure (`get_order;1`), whose name SQL Server gives the whole group. A file that can't be read is
+  HAR3001, a pointer to nothing HAR3113, and a URL is refused (HAR3112).
+- **The name is compared ignoring case**, as SQL Server compares it in a database that ignores case.
 
 
 ## JSON stored in a column: `columns`

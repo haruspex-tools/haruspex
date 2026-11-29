@@ -1,10 +1,11 @@
 # The null rule `declared`
 
-A null rule, `IrNullRule.Declared` in the IR's model. A value may be null, or a result missing, because the config file declares it may be.
+A null rule, `IrNullRule.Declared` in the IR's model. A value may be null, or a result missing, because its declaration says it may be.
 
 ## What it means
 
-The config file declares it may be null, or absent: in results declared for a procedure whose results cannot be inferred. `IrNullReason.At` is the procedure declared.
+Its declaration says it may be null, or absent: in results declared for a procedure whose results cannot be inferred, in the
+config file (`results`) or in the SQL (`haruspex.results`). The IR doesn't say which, so neither does the text. `IrNullReason.At` is the procedure declared.
 
 
 ## What it rests on

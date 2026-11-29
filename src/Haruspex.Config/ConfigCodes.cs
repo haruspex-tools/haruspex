@@ -225,14 +225,19 @@ public static class ConfigCodes
     /// </summary>
     public static DiagnosticCode ColumnNotDeclarable { get; } = new(4113, Error, "A column that can't hold declared JSON");
 
-    /// <summary>The SQL names a column's or parameter's JSON Schema (<c>haruspex.jsonSchema</c>) other than the one the config file declares it with.</summary>
-    public static DiagnosticCode AnnotationDisagrees { get; } = new(4114, Error, "A JSON Schema named in the SQL that disagrees with the config");
+    /// <summary>
+    /// The SQL declares what the config file declares too, and differently: a column's, parameter's or CLR function's JSON Schema
+    /// (<c>haruspex.jsonSchema</c>) other than the one the config file names, or a procedure's results (<c>haruspex.results</c>)
+    /// other than those its <c>procedures</c> entry gives.
+    /// </summary>
+    public static DiagnosticCode AnnotationDisagrees { get; } = new(4114, Error, "A declaration in the SQL that disagrees with the config");
 
     /// <summary>
-    /// A column's or parameter's JSON Schema named in the SQL can't be read: its value isn't text, it is named twice, updated or dropped, or it
-    /// is on something the source doesn't define.
+    /// A declaration in the SQL can't be read: a JSON Schema (<c>haruspex.jsonSchema</c>) or a procedure's results
+    /// (<c>haruspex.results</c>) whose value isn't text, named twice, updated or dropped, on something the source doesn't define, or,
+    /// for results, on anything but a procedure.
     /// </summary>
-    public static DiagnosticCode AnnotationNotRead { get; } = new(4115, Error, "A JSON Schema named in the SQL that can't be read");
+    public static DiagnosticCode AnnotationNotRead { get; } = new(4115, Error, "A declaration in the SQL that can't be read");
 
     /// <summary>A JSON Schema named in the SQL on something other than a column or a parameter, such as an object, which haruspex doesn't read.</summary>
     public static DiagnosticCode AnnotationNotDeclarable { get; } = new(4116, Warning, "A JSON Schema named in the SQL where haruspex doesn't read one");

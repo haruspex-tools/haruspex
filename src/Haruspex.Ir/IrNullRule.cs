@@ -169,8 +169,8 @@ public enum IrNullRule
     Unknown,
 
     /// <summary>
-    /// The config file declares it may be null, or absent: in results declared for a procedure whose results cannot be
-    /// inferred, where <see cref="IrNullReason.At"/> is the procedure declared; or (0.28) in the JSON a column is declared to
+    /// Its declaration says it may be null, or absent: in results declared for a procedure whose results cannot be inferred (in the
+    /// config file, or in the SQL by <c>haruspex.results</c>), where <see cref="IrNullReason.At"/> is the procedure declared; or (0.28) in the JSON a column is declared to
     /// hold, where it is the column, <c>schema.table.column</c>.
     /// </summary>
     Declared,

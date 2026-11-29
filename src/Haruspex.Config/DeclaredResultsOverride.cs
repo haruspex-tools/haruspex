@@ -24,4 +24,18 @@ public sealed record DeclaredResultsOverride : ProcedureOverride
 
     /// <summary>The declared results.</summary>
     public ResultsDeclaration Results { get; }
+
+    /// <summary>
+    /// Where the results are declared when the SQL declares them (<see cref="ResultsAnnotations"/>): the extended property
+    /// <c>haruspex.results</c>, in a script or a package, which names their file. A problem with the declaration as a whole (it
+    /// agrees or disagrees with the inference, or nothing uses it) is reported there, and one inside the file in the file. Null when
+    /// the config file declares them.
+    /// </summary>
+    public DiagnosticLocation? DeclaredAt { get; init; }
+
+    /// <summary>
+    /// How a message names the declaration when the SQL makes it: the property and the file it names
+    /// (<c>dir.apply_changes's haruspex.results, in schemas/apply-changes.results.json</c>). Null when the config file declares them.
+    /// </summary>
+    public string? DeclaredBy { get; init; }
 }

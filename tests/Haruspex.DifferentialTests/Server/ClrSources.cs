@@ -61,7 +61,8 @@ internal static class ClrSources
     /// <summary>
     /// The assembly: a scalar and a table function for each of <see cref="Types"/>, a table function that splits a line of
     /// comma-separated values, one that gives a row for each row of a small table, one that returns JSON text, those whose
-    /// answer doesn't depend on their argument, and those that answer NULL at random, marked deterministic or not.
+    /// answer doesn't depend on their argument, those that answer NULL at random, marked deterministic or not, and a procedure that
+    /// does nothing.
     /// </summary>
     /// <param name="run">A text no other run has, so that the assembly's hash, which the server trusts it by, is this run's alone.</param>
     public static string Assembly(string run)
@@ -104,6 +105,7 @@ internal static class ClrSources
                 [SqlFunction(FillRowMethodName = "FillCoin", IsDeterministic = true, IsPrecise = true)] public static IEnumerable MarkedRows(SqlInt32 a) { return new object[] { 1, 2 }; }
                 public static void FillCoin(object row, out SqlInt32 v) { v = Coin(); }
                 public static SqlString Json(SqlInt32 id) { return new SqlString("{\"id\":" + id.ToString() + "}"); }
+                public static void Apply(SqlString group) { }
             }
             """);
         return source.ToString();

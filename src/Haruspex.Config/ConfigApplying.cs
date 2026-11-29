@@ -268,18 +268,32 @@ internal sealed class ConfigApplying
     /// <summary>A declaration of results haruspex infers: an error if they differ, a warning if not (it can go).</summary>
     private void Check(ProcedureOverride entry, ResultsDeclaration declared, string id, IReadOnlyList<IrResult> inferred, IReadOnlyDictionary<string, IrObjectType> inferredTypes) =>
         problems.Add(ResultsComparison.Difference(inferred, inferredTypes, declared) is { } difference
-            ? ConfigCodes.DeclarationDisagrees.At(entry.At,
-                $"haruspex infers the results of {id}, and the declaration disagrees at {difference} A declaration is for results that can't be inferred; to correct inferred results, override a path under \"paths\".")
-            : ConfigCodes.DeclarationAgrees.At(entry.At,
-                $"the declared results agree with the inference, which already infers the results of {id}. Remove the declaration."));
+            ? ConfigCodes.DeclarationDisagrees.At(DeclaredAt(entry),
+                $"haruspex infers the results of {id}, and {Declaration(entry)} disagrees at {difference} A declaration is for results that can't be inferred; to correct inferred results, override a path under \"paths\".")
+            : ConfigCodes.DeclarationAgrees.At(DeclaredAt(entry),
+                $"{DeclaredResults(entry)} agree with the inference, which already infers the results of {id}. Remove the declaration."));
+
+    /// <summary>
+    /// Where an entry's results are declared: in the entry, or by the property in the SQL that names their file
+    /// (<see cref="DeclaredResultsOverride.DeclaredAt"/>), which a message names as the place to change.
+    /// </summary>
+    private static DiagnosticLocation DeclaredAt(ProcedureOverride entry) => (entry as DeclaredResultsOverride)?.DeclaredAt ?? entry.At;
+
+    /// <summary>The declaration as a message names it: the config file's, or the SQL's, by its property and file.</summary>
+    private static string Declaration(ProcedureOverride entry) =>
+        entry is DeclaredResultsOverride { DeclaredBy: { } by } ? $"the declaration in the SQL ({by})" : "the declaration";
+
+    /// <summary>The declared results as a message names them: the config file's, or the SQL's, by its property and file.</summary>
+    private static string DeclaredResults(ProcedureOverride entry) =>
+        entry is DeclaredResultsOverride { DeclaredBy: { } by } ? $"the results declared in the SQL ({by})" : "the declared results";
 
     /// <summary>A declaration of a procedure that is not selected is there for its callers; with none, it does nothing.</summary>
     private void Unused(ProcedureOverride entry, string name)
     {
         if (!document.Overrides.Any(o => string.Equals(o.Via, name, StringComparison.OrdinalIgnoreCase)))
         {
-            problems.Add(ConfigCodes.DeclarationUnused.At(entry.At,
-                $"the declared results are not used: {name} is not selected, and no selected procedure calls it."));
+            problems.Add(ConfigCodes.DeclarationUnused.At(DeclaredAt(entry),
+                $"{DeclaredResults(entry)} are not used: {name} is not selected, and no selected procedure calls it."));
         }
     }
 }

@@ -8,7 +8,11 @@ Results produced by code outside the project, such as a CLR procedure.
 
 ## What to do
 
-To change it, declare the results in the config file's `"results"`.
+To change it, declare the results: in the config file's `"results"`
+([Declared results](../configuration.md#declared-results-results)), or in the SQL, by the extended property `haruspex.results` on
+the procedure, which names a file holding the same declaration and travels with the database's scripts and DACPAC
+([Declaring results in the SQL](../configuration.md#declaring-results-in-the-sql)). A caller of the procedure is then typed by the
+declaration too.
 
 ## What it rests on
 

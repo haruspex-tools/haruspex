@@ -125,6 +125,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0148](0148-a-clr-function-is-typed-from-its-declaration.md) | 28 Nov 2026 | A CLR function is typed from its declaration |
 | [0150](0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md) | 28 Nov 2026 | A value the server may compute again is proved by no filter |
 | [0151](0151-json-a-clr-function-returns-may-be-declared.md) | 29 Nov 2026 | JSON a CLR function returns may be declared |
+| [0152](0152-a-procedure-s-results-may-be-declared-in-the-sql.md) | 29 Nov 2026 | A procedure's results may be declared in the SQL |
 
 ## Writing a record
 

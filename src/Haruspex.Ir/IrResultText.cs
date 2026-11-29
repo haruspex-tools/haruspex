@@ -29,14 +29,15 @@ public static class IrResultText
         var what = result.Encoding == IrEncoding.Rowset ? "rows" : "JSON";
         var absent = result.Encoding == IrEncoding.Rowset ? "[]" : "null";
 
-        // A result the config file declares may be absent says so, but not why: the declaration is the reason.
+        // A result declared to be maybe absent says so, but not why: the declaration is the reason. It may be the config file's or the
+        // SQL's (haruspex.results), which the IR doesn't tell apart, so the text names neither.
         var declared = result.AbsentBecause.Any(r => r.Rule == IrNullRule.Declared);
         return (when, declared) switch
         {
             (null, false) => what,
-            (null, true) => $"{what}, {absent} when absent, as the config file declares",
+            (null, true) => $"{what}, {absent} when absent, as its declaration says",
             (_, false) => $"{what}, {absent} {when}",
-            (_, true) => $"{what}, {absent} {when}, or when absent, as the config file declares",
+            (_, true) => $"{what}, {absent} {when}, or when absent, as its declaration says",
         };
     }
 }

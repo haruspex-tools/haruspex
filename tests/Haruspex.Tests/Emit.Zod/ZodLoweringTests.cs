@@ -287,6 +287,6 @@ public class ZodLoweringTests
     public void A_result_the_config_declares_may_be_absent_names_the_declaration_as_its_reason() =>
         // The config file says the result may be absent, not why, so its summary names the declaration.
         Assert.Equal(
-            "s.p: returns JSON, null when absent, as the config file declares.",
+            "s.p: returns JSON, null when absent, as its declaration says.",
             Procedure(Lower(Document([], new IrResult(IrEncoding.Json, new IrArray(Flag), [new IrNullReason(IrNullRule.Declared, "s.p")])))).Summary);
 }
