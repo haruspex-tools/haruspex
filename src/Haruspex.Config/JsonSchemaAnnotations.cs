@@ -4,11 +4,13 @@ using Haruspex.SqlServer.Model;
 namespace Haruspex.Config;
 
 /// <summary>
-/// A JSON Schema named in the SQL, by the extended property <c>haruspex.jsonSchema</c> on a table's column or on a procedure's or
-/// function's parameter, read from scripts and packages alike (<see cref="DatabaseModel.ExtendedProperties"/>). It declares what
-/// <c>columns</c> or <c>parameters</c> in the config file declares, and is recorded the same way: declared, not proven. Where both
-/// declare a column or a parameter they must name the same schema; a disagreement is an error, never a choice
-/// (docs/decisions/0141-a-column-s-json-schema-may-be-named-in-the-sql.md, docs/decisions/0143-a-parameter-s-json-may-be-declared.md).
+/// A JSON Schema named in the SQL, by the extended property <c>haruspex.jsonSchema</c> on a table's column, on a procedure's or
+/// function's parameter, on a CLR scalar function or on a CLR table function's column, read from scripts and packages alike
+/// (<see cref="DatabaseModel.ExtendedProperties"/>). It declares what <c>columns</c>, <c>parameters</c> or <c>functions</c> in the
+/// config file declares, and is recorded the same way: declared, not proven. Where both declare the same thing they must name the
+/// same schema; a disagreement is an error, never a choice
+/// (docs/decisions/0141-a-column-s-json-schema-may-be-named-in-the-sql.md, docs/decisions/0143-a-parameter-s-json-may-be-declared.md,
+/// docs/decisions/0151-json-a-clr-function-returns-may-be-declared.md).
 /// </summary>
 public static class JsonSchemaAnnotations
 {
@@ -17,12 +19,13 @@ public static class JsonSchemaAnnotations
 
     /// <summary>
     /// The config file's declarations with the SQL's added, and the problems found. An error stops the run; a warning is an
-    /// annotation haruspex doesn't read where it is (an object's, say), which declares nothing.
+    /// annotation haruspex doesn't read where it is (an object's, say), which declares nothing. A CLR table function's column,
+    /// declared by <c>columns</c> or on the column, is a function's declaration, recorded as one.
     /// </summary>
     /// <param name="config">The config file, whose <c>columns</c>, <c>parameters</c> and folder (the schema's path is relative to it) are used.</param>
     /// <param name="model">The project, with every extended property its source sets.</param>
     /// <param name="viewSources">The table columns a view's column reads, as <see cref="ColumnDeclarationCheck"/> takes them.</param>
-    public static (IReadOnlyList<ColumnDeclaration> Columns, IReadOnlyList<ParameterDeclaration> Parameters, IReadOnlyList<Diagnostic> Diagnostics) Merge(HaruspexConfig config, DatabaseModel model, Func<ObjectName, string, IReadOnlyList<string>> viewSources)
+    public static (IReadOnlyList<ColumnDeclaration> Columns, IReadOnlyList<ParameterDeclaration> Parameters, IReadOnlyList<FunctionDeclaration> Functions, IReadOnlyList<Diagnostic> Diagnostics) Merge(HaruspexConfig config, DatabaseModel model, Func<ObjectName, string, IReadOnlyList<string>> viewSources)
     {
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(model);
@@ -30,9 +33,11 @@ public static class JsonSchemaAnnotations
         var problems = new List<Diagnostic>();
         var columns = new List<ColumnDeclaration>(config.Columns);
         var parameters = new List<ParameterDeclaration>(config.Parameters);
+        var functions = new List<FunctionDeclaration>(config.Functions);
         var files = new SchemaFiles(config.Directory, problems);
         var found = new Dictionary<Column, (ObjectName Table, List<ExtendedProperty> Adds)>(ReferenceEqualityComparer.Instance);
         var foundParameters = new Dictionary<Parameter, (ObjectName Owner, List<ExtendedProperty> Adds)>(ReferenceEqualityComparer.Instance);
+        var foundFunctions = new Dictionary<ScalarFunction, List<ExtendedProperty>>(ReferenceEqualityComparer.Instance);
 
         foreach (var property in model.ExtendedProperties)
         {
@@ -51,6 +56,11 @@ public static class JsonSchemaAnnotations
                         foundParameters[parameter] = onParameter = (owner, []);
                     onParameter.Adds.Add(property);
                     break;
+                case (_, ScalarFunction function):
+                    if (!foundFunctions.TryGetValue(function, out var onFunction))
+                        foundFunctions[function] = onFunction = [];
+                    onFunction.Add(property);
+                    break;
             }
         }
 
@@ -63,7 +73,7 @@ public static class JsonSchemaAnnotations
                 continue;
 
             // The config file's declaration of the same column, found through the model, so that its spelling doesn't matter.
-            var configured = config.Columns.FirstOrDefault(c => ReferenceEquals(model.FindTable(c.Table)?.Column(c.Column), column));
+            var configured = config.Columns.FirstOrDefault(c => ReferenceEquals(ColumnDeclarationCheck.Find(c.Table, c.Column, model), column));
             if (configured is null)
                 columns.Add(declared);
             else if (Disagreement(key, declared.Record.Schema, declared.Record.Pointer, configured.Record.Schema, configured.Record.Pointer, configured.At, property.At) is { } disagreement)
@@ -85,7 +95,34 @@ public static class JsonSchemaAnnotations
                 problems.Add(disagreement);
         }
 
-        return (columns, parameters, problems);
+        foreach (var (function, adds) in foundFunctions)
+        {
+            if (Reference(adds, function.Name.ToString(), problems) is not var (property, reference))
+                continue;
+            if (ColumnSchema.DeclareFunction(files, config.Directory, function.Name, reference, property.At, problems) is not { } declared)
+                continue;
+
+            // The config file's declaration of the same function, found through the model, so that its spelling doesn't matter.
+            var configured = config.Functions.FirstOrDefault(f => ReferenceEquals(model.FindFunction(f.Function), function));
+            if (configured is null)
+                functions.Add(declared);
+            else if (Disagreement(declared.Record.Function, declared.Record.Schema, declared.Record.Pointer, configured.Record.Schema, configured.Record.Pointer, configured.At, property.At) is { } disagreement)
+                problems.Add(disagreement);
+        }
+
+        // A CLR table function's column is declared as a column is, and recorded as what its function returns: its key names a
+        // function, not a table (docs/decisions/0151-json-a-clr-function-returns-may-be-declared.md).
+        var ofFunctions = new List<ColumnDeclaration>();
+        foreach (var column in columns)
+        {
+            if (model.FindTable(column.Table) is not null || model.FindFunction(column.Table) is not TableFunction { Body: ClrBody } function)
+                continue;
+            var name = ColumnDeclarationCheck.Find(column.Table, column.Column, model)?.Name ?? column.Column;
+            functions.Add(FunctionDeclaration.OfColumn(column, function.Name, name));
+            ofFunctions.Add(column);
+        }
+
+        return ([.. columns.Except(ofFunctions)], parameters, functions, problems);
     }
 
     /// <summary>
@@ -144,7 +181,7 @@ public static class JsonSchemaAnnotations
 
         if (levels is not [var schema, var owner, ..] || !Is(schema, "SCHEMA"))
         {
-            problems.Add(ConfigCodes.AnnotationNotDeclarable.At(property.At, $"The JSON Schema named on {(named.Length == 0 ? "the database" : named)} isn't read: haruspex reads one on a table's column or a procedure's or function's parameter only."));
+            problems.Add(ConfigCodes.AnnotationNotDeclarable.At(property.At, $"The JSON Schema named on {(named.Length == 0 ? "the database" : named)} isn't read: haruspex reads one on a table's column, a procedure's or function's parameter, a CLR scalar function, or a CLR table function's column only."));
             return null;
         }
 
@@ -179,16 +216,35 @@ public static class JsonSchemaAnnotations
 
                 return model.FindTable(name) is { } held && held.Column(column) is { } found ? (held.Name, found) : null;
             case [_, _, var functionPart] when Is(owner, "FUNCTION") && Is(functionPart, "COLUMN"):
-                if (model.FindFunction(name) is null)
+                if (model.FindFunction(name) is not { } function)
                 {
                     problems.Add(ConfigCodes.AnnotationNotRead.At(property.At, $"The JSON Schema of {name}.{functionPart.Name} is passed over: the source doesn't define {name}."));
                     return null;
                 }
 
-                problems.Add(ConfigCodes.ColumnNotDeclarable.At(
-                    property.At,
-                    $"The JSON Schema of {name}.{functionPart.Name} can't be declared: {name} is a table function, whose column holds what its query returns: declare the table column it reads instead, and the function's gets the declaration from it."));
-                return null;
+                // A CLR table function's column reads nothing in the project, so a declaration is all that can say what it holds; a
+                // T-SQL one's holds what its query returns (decision 0151).
+                if (ColumnDeclarationCheck.Problem(name, functionPart.Name, model, viewSources) is { } functionProblem)
+                {
+                    problems.Add(ConfigCodes.ColumnNotDeclarable.At(property.At, $"The JSON Schema of {name}.{functionPart.Name} can't be declared: {functionProblem}"));
+                    return null;
+                }
+
+                return ColumnDeclarationCheck.Find(name, functionPart.Name, model) is { } clrColumn ? (function.Name, clrColumn) : null;
+            case [_, _] when Is(owner, "FUNCTION") && model.FindFunction(name) is ScalarFunction scalar:
+                // A CLR scalar function's value is declared on the function itself: SQL Server has no level for a function's result.
+                // A T-SQL one's JSON is inferred from its body, so an annotation there declares nothing (decision 0151).
+                switch (FunctionDeclarationCheck.Find(name, model))
+                {
+                    case ({ } declarable, _):
+                        return (declarable.Name, declarable);
+                    case (_, var tsql) when scalar.Body is not ClrBody:
+                        problems.Add(ConfigCodes.AnnotationNotDeclarable.At(property.At, $"The JSON Schema named on {named} isn't read: {tsql}"));
+                        return null;
+                    case (_, var notDeclarable):
+                        problems.Add(ConfigCodes.FunctionNotDeclarable.At(property.At, $"The JSON Schema of {name} can't be declared: {notDeclarable}"));
+                        return null;
+                }
             case [_, _, var parameter] when (Is(owner, "PROCEDURE") || Is(owner, "FUNCTION")) && Is(parameter, "PARAMETER"):
                 var defined = Is(owner, "PROCEDURE")
                     ? model.FindProcedure(name)?.Parameters.Any(p => p.Name.Equals(parameter.Name, StringComparison.OrdinalIgnoreCase))
@@ -208,7 +264,7 @@ public static class JsonSchemaAnnotations
 
                 return (model.FindProcedure(name)?.Name ?? model.FindFunction(name)?.Name ?? name, taking);
             default:
-                problems.Add(ConfigCodes.AnnotationNotDeclarable.At(property.At, $"The JSON Schema named on {named} isn't read: haruspex reads one on a table's column or a procedure's or function's parameter only."));
+                problems.Add(ConfigCodes.AnnotationNotDeclarable.At(property.At, $"The JSON Schema named on {named} isn't read: haruspex reads one on a table's column, a procedure's or function's parameter, a CLR scalar function, or a CLR table function's column only."));
                 return null;
         }
     }

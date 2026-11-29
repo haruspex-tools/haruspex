@@ -846,6 +846,14 @@ internal sealed partial class Typer(
         if (result.NullOnNullInput && MayBeNullInput(call, callee, scope))
             because.Add(new IrNullReason(IrNullRule.NullInput, at.ToString()));
 
+        // A CLR function's value declared to be JSON of a schema is text holding that JSON, as a declared column's is: its declared
+        // type's string, whose facts hold (SqlTypes.ToClrShape), parsing to the content. The server reads its text as any string's
+        // (observed: A_clr_functions_text_is_read_by_the_json_functions_as_any_strings_is), so json_query nests it live and a path walks
+        // the schema. NULL stays the call's own, for function-result
+        // (docs/decisions/0151-json-a-clr-function-returns-may-be-declared.md).
+        if (model.FindFunction(callee) is ScalarFunction { Body: ClrBody } clr && summaries.DeclaredFunctions.Content(clr, source) is var (declaredJson, _))
+            return MaskedCall(Value.Computed(new JsonTextShape(declaredJson) { Text = result.Declared as ScalarShape }, [.. because]), clr, call);
+
         var value = result switch
         {
             { AsText: true, Content: { } assembled } => new Value(result.Declared, [.. because]) { Digits = IntDigits.OfType, Pieces = [new JsonPiece(assembled)] },

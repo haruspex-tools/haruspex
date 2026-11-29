@@ -49,7 +49,7 @@ public class IrVersionTests
 
     [Fact]
     public void The_reader_reads_the_current_version_and_those_a_document_saying_less_is_written_in() =>
-        Assert.Equal([IrDocument.CurrentVersion, IrDocument.SessionStateVersion, IrDocument.ParametersVersion, IrDocument.EndpointsVersion, IrDocument.SchemaFactsVersion, IrDocument.XmlVersion, IrDocument.DescribedVersion, IrDocument.FoldersVersion, IrDocument.BuildsVersion, IrDocument.StampedVersion, IrDocument.ExplainedVersion, IrDocument.DeclaredVersion, IrDocument.BytesVersion, IrDocument.TableTypesVersion, IrDocument.SourcesVersion, IrDocument.CombinedVersion, IrDocument.OneDatabaseVersion], IrDocument.ReadableVersions);
+        Assert.Equal([IrDocument.CurrentVersion, IrDocument.ComputedAgainVersion, IrDocument.SessionStateVersion, IrDocument.ParametersVersion, IrDocument.EndpointsVersion, IrDocument.SchemaFactsVersion, IrDocument.XmlVersion, IrDocument.DescribedVersion, IrDocument.FoldersVersion, IrDocument.BuildsVersion, IrDocument.StampedVersion, IrDocument.ExplainedVersion, IrDocument.DeclaredVersion, IrDocument.BytesVersion, IrDocument.TableTypesVersion, IrDocument.SourcesVersion, IrDocument.CombinedVersion, IrDocument.OneDatabaseVersion], IrDocument.ReadableVersions);
 
     [Fact]
     public void A_document_is_labelled_0_39_exactly_when_it_holds_a_value_the_server_may_compute_again()
@@ -67,6 +67,23 @@ public class IrVersionTests
         var late = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(session.Replace("\"irVersion\": \"0.38\"", "\"irVersion\": \"0.39\"", StringComparison.Ordinal)));
         Assert.Equal("$.irVersion", late.Path);
         Assert.Contains("holds a value the server may compute again, and this one holds none", late.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_document_is_labelled_0_40_exactly_when_it_declares_a_clr_functions_json()
+    {
+        var declared = File.ReadAllText(FileOf("0.40"));
+        var again = File.ReadAllText(FileOf("0.39"));
+
+        Assert.Equal("0.40", IrJsonReader.Read(declared).Version);
+
+        var early = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(declared.Replace("\"irVersion\": \"0.40\"", "\"irVersion\": \"0.39\"", StringComparison.Ordinal)));
+        Assert.Equal("$.functions", early.Path);
+        Assert.Contains("is IR 0.40", early.Problem, StringComparison.Ordinal);
+
+        var late = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(again.Replace("\"irVersion\": \"0.39\"", "\"irVersion\": \"0.40\"", StringComparison.Ordinal)));
+        Assert.Equal("$.irVersion", late.Path);
+        Assert.Contains("declares the JSON a CLR function returns, and this one declares none", late.Problem, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -96,7 +113,7 @@ public class IrVersionTests
 
         Assert.Equal("$.irVersion", e.Path);
         Assert.Equal(
-            $"$.irVersion is \"{version}\", and this reader reads IR 0.39, 0.38, 0.37, 0.36, 0.35, 0.34, 0.33, 0.32, 0.31, 0.30, 0.29, 0.28, 0.27, 0.26, 0.25, 0.24 and 0.23 only. Run haruspex generate again to write the file in this version.",
+            $"$.irVersion is \"{version}\", and this reader reads IR 0.40, 0.39, 0.38, 0.37, 0.36, 0.35, 0.34, 0.33, 0.32, 0.31, 0.30, 0.29, 0.28, 0.27, 0.26, 0.25, 0.24 and 0.23 only. Run haruspex generate again to write the file in this version.",
             e.Message);
     }
 

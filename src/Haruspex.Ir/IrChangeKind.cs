@@ -183,4 +183,10 @@ public enum IrChangeKind
     /// changed, which may change what the body's reads of the parameter are claimed to hold and what a caller may send.
     /// </summary>
     ParameterDeclarationChanged,
+
+    /// <summary>
+    /// The JSON a CLR function's value or column is declared to return (0.40) was added, removed, or reads another schema: another
+    /// file or pointer, or a file whose text changed, which may change what a caller's reads of it are claimed to hold.
+    /// </summary>
+    FunctionDeclarationChanged,
 }

@@ -29,7 +29,25 @@ public sealed record ColumnDeclaration(ObjectName Table, string Column, IrType C
         table = default;
         column = null;
         ArgumentNullException.ThrowIfNull(key);
-        var parts = new List<string>();
+        if (!TryParseParts(key, out var parts, out problem))
+            return false;
+        if (parts.Count != 3 || parts.Any(p => p.Length == 0))
+        {
+            problem = $"'{key}' is not a column named schema.table.column; write a part that holds a dot in brackets, as [a.b].";
+            return false;
+        }
+
+        (table, column, problem) = (new ObjectName(parts[0], parts[1]), parts[2], null);
+        return true;
+    }
+
+    /// <summary>
+    /// The parts of a dotted name, each in brackets when it holds a dot or a bracket, as T-SQL quotes a name (<c>]]</c> for a bracket
+    /// inside one); or why it is not one.
+    /// </summary>
+    internal static bool TryParseParts(string key, out List<string> parts, [NotNullWhen(false)] out string? problem)
+    {
+        parts = [];
         var part = new System.Text.StringBuilder();
         for (var i = 0; i < key.Length; i++)
         {
@@ -66,13 +84,7 @@ public sealed record ColumnDeclaration(ObjectName Table, string Column, IrType C
         }
 
         parts.Add(part.ToString());
-        if (parts.Count != 3 || parts.Any(p => p.Length == 0))
-        {
-            problem = $"'{key}' is not a column named schema.table.column; write a part that holds a dot in brackets, as [a.b].";
-            return false;
-        }
-
-        (table, column, problem) = (new ObjectName(parts[0], parts[1]), parts[2], null);
+        problem = null;
         return true;
     }
 }

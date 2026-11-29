@@ -25,7 +25,8 @@ namespace Haruspex.SqlServer.Inference;
 /// <param name="columns">The columns declared to hold JSON of a schema.</param>
 /// <param name="endpoints">The external REST endpoints declared to send a response of a schema.</param>
 /// <param name="parameters">The procedures' and functions' parameters declared to hold JSON of a schema.</param>
-internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectName, DeclaredResults> declarations, List<Diagnostic> warnings, SessionOptions session, IReadOnlyList<DeclaredColumn> columns, IReadOnlyList<DeclaredEndpoint> endpoints, IReadOnlyList<DeclaredParameter> parameters)
+/// <param name="declaredFunctions">The CLR functions' values and table functions' columns declared to return JSON of a schema.</param>
+internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectName, DeclaredResults> declarations, List<Diagnostic> warnings, SessionOptions session, IReadOnlyList<DeclaredColumn> columns, IReadOnlyList<DeclaredEndpoint> endpoints, IReadOnlyList<DeclaredParameter> parameters, IReadOnlyList<DeclaredFunction> declaredFunctions)
 {
     /// <summary>
     /// The options the callers' connections are declared to set, which every body runs under: a procedure, the procedures it
@@ -74,6 +75,9 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
 
     /// <summary>The procedures' and functions' parameters declared to hold JSON of a schema.</summary>
     public DeclaredParameters DeclaredParameters => field ??= new(model, parameters, Reads);
+
+    /// <summary>The CLR functions' values and table functions' columns declared to return JSON of a schema.</summary>
+    public DeclaredFunctions DeclaredFunctions => field ??= new(model, declaredFunctions, Reads);
 
     /// <summary>What every body of the model binds to, shared by every body read, so each query is bound once.</summary>
     public Bindings Bindings { get; } = new(model);

@@ -39,4 +39,11 @@ public enum IrOverrideSetting
     /// on the declaration, a claim about every caller, not on the database (<see cref="IrDocument.Parameters"/>).
     /// </summary>
     ParameterJson,
+
+    /// <summary>
+    /// The object reads JSON a CLR function is declared to return (0.40), its value or a table function's column, named by
+    /// <see cref="IrOverride.Via"/> as <see cref="IrFunctionDeclaration.Declared"/> gives it, so what it returns of that JSON rests
+    /// on the declaration, a claim about the function's .NET code, not on the database (<see cref="IrDocument.Functions"/>).
+    /// </summary>
+    FunctionJson,
 }

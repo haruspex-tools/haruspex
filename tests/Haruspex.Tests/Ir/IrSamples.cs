@@ -473,6 +473,26 @@ internal static class IrSamples
         Overrides = [.. Endpoints.Overrides, new IrOverride("sales.get_order", "results", IrOverrideSetting.ParameterJson, null) { Via = "sales.get_order.@order_id" }],
     };
 
+    /// <summary>
+    /// <see cref="Parameters"/> with the JSON CLR functions are declared to return (0.40): a scalar function's value and a table
+    /// function's column, each declared, and the claim that <c>sales.get_order</c> reads each, so that it holds every property the
+    /// format has.
+    /// </summary>
+    public static IrDocument Functions { get; } = Parameters with
+    {
+        Functions =
+        [
+            new IrFunctionDeclaration("rest.get_plan", null, "schemas/plan.schema.json", null, new Dictionary<string, string> { ["schemas/plan.schema.json"] = Hash('a'), ["schemas/tier.schema.json"] = Hash('c') }.ToEquatableMap(f => f.Key, f => f.Value)),
+            new IrFunctionDeclaration("io.read_lines", "payload", "schemas/line.schema.json", "/$defs/line", new Dictionary<string, string> { ["schemas/line.schema.json"] = Hash('b'), ["schemas/sku.schema.json"] = Hash('d') }.ToEquatableMap(f => f.Key, f => f.Value)),
+        ],
+        Overrides =
+        [
+            .. Parameters.Overrides,
+            new IrOverride("sales.get_order", "results", IrOverrideSetting.FunctionJson, null) { Via = "rest.get_plan" },
+            new IrOverride("sales.get_order", "results", IrOverrideSetting.FunctionJson, null) { Via = "io.read_lines.payload" },
+        ],
+    };
+
     /// <summary>A SHA-256 as the IR writes one, made of one digit: a sample needs its form, not a real file's.</summary>
     private static string Hash(char digit) => new(digit, 64);
 }

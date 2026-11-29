@@ -641,7 +641,9 @@ haruspex types it only when it is declared ([decision 0017](decisions/0017-store
 - **The key** is the column, `schema.table.column`, a part that holds a dot in brackets (`[sales.eu].orders.settings`). It must be
   a table's column, not computed, of a string type (`char`, `varchar`, `nchar`, `nvarchar`, directly or through an alias type) or
   `json`; anything else is HAR4113. A view's column holds what it reads, so it gets the declaration from the table column, and
-  declaring it is HAR4113, naming that column.
+  declaring it is HAR4113, naming that column. A CLR table function's `nvarchar` column can be declared too, as
+  `schema.function.column` ([JSON a CLR function returns](#json-a-clr-function-returns-functions), below); a T-SQL table
+  function's can't, for the reason a view's can't.
 - **`json`** is the schema file, relative to this file, with a JSON Pointer after `#` to a schema inside it when it isn't the
   whole file. A reference in the schema to another file is read relative to the file it is written in.
 - **The declaration is part of the column's type**, so it goes wherever the column's value goes: through views, functions,
@@ -701,10 +703,13 @@ EXEC sp_addextendedproperty N'haruspex.jsonSchema', N'schemas/order-lines.schema
   added or removed annotation, as it reports the same change in `haruspex.json`.
 - **Where both declare a column, they must name the same schema** (the same file and pointer); naming two is HAR4114, and
   haruspex chooses neither.
-- **Only a table's column takes one**, of the columns. One on a view's or a table function's column is HAR4113, as `columns` would
-  be, naming the table column to declare instead. One on a procedure's or function's parameter declares the parameter's JSON, as
-  `parameters` does ([JSON a parameter takes](#json-a-parameter-takes-parameters), below). One on an object is HAR4116, a warning:
-  it declares nothing there. SQL Server takes none on a numbered procedure (`get_order;2`) or a scalar function's result.
+- **Only a table's column and a CLR table function's take one**, of the columns. One on a view's or a T-SQL table function's
+  column is HAR4113, as `columns` would be, naming the table column to declare instead. One on a procedure's or function's
+  parameter declares the parameter's JSON, as `parameters` does ([JSON a parameter takes](#json-a-parameter-takes-parameters),
+  below). One on a CLR scalar function declares its value, as `functions` does
+  ([JSON a CLR function returns](#json-a-clr-function-returns-functions), below). One on any other object is HAR4116, a warning:
+  it declares nothing there; on a T-SQL scalar function the message says its JSON is inferred from its body. SQL Server takes none
+  on a numbered procedure (`get_order;2`) or on a scalar function's result, which is why a function's goes on the function.
 - **What can't be read is an error** (HAR4115): a value that isn't literal text, a property named twice, updated or dropped
   (which stands depends on the order the scripts run), or one on something the source doesn't define. A URL is refused
   (HAR3112): haruspex never fetches a schema, so keep a copy in the repository and name that.
@@ -756,6 +761,66 @@ for the parameter, with a JSON Schema file:
   ```sql
   EXEC sp_addextendedproperty N'haruspex.jsonSchema', N'schemas/order.schema.json',
       N'SCHEMA', N'shop', N'PROCEDURE', N'place_order', N'PARAMETER', N'@order';
+  ```
+
+## JSON a CLR function returns: `functions`
+
+**For a CLR function that returns JSON**, such as a wrapper of a REST service or a reader of a file of JSON lines.
+
+A CLR function's code is .NET, which the project doesn't hold, so its value is a string of the type it declares and nothing says
+what its text holds ([decision 0148](decisions/0148-a-clr-function-is-typed-from-its-declaration.md)). `functions` declares a CLR
+scalar function's value, and `columns` a CLR table function's column, with a JSON Schema file
+([decision 0151](decisions/0151-json-a-clr-function-returns-may-be-declared.md)):
+
+```jsonc
+"functions": {
+  "rest.get_plan": { "json": "schemas/plan.schema.json" }
+},
+"columns": {
+  "io.read_lines.payload": { "json": "schemas/stock-line.schema.json" }   // a CLR table function's column
+}
+```
+
+```sql
+CREATE FUNCTION rest.get_plan(@id int) RETURNS nvarchar(max) AS EXTERNAL NAME RestTools.[Rest].GetPlan;
+CREATE FUNCTION io.read_lines(@path nvarchar(260)) RETURNS TABLE (line_no int, payload nvarchar(max))
+    AS EXTERNAL NAME FileTools.[Lines].ReadAll;
+
+SELECT p.id, json_query(rest.get_plan(p.id)) AS [plan] FROM shop.plan_request AS p FOR JSON PATH;
+SELECT l.line_no, j.sku, j.qty
+FROM io.read_lines(N'/data/stock.jsonl') AS l CROSS APPLY OPENJSON(l.payload) WITH (sku nvarchar(20), qty int) AS j;
+```
+
+- **The key** is the function, `schema.function`, a part that holds a dot in brackets. It must be a CLR scalar function of the
+  project returning `nvarchar`, of a length or `max`, directly or through an alias type; anything else is HAR4118. A CLR table
+  function's column is a key of `columns`, `schema.function.column`, of `nvarchar`; anything else there is HAR4113.
+- **A T-SQL function's JSON is inferred from its body**, so it can't be declared: a `functions` entry for one is HAR4118, and the
+  property on one HAR4116, a warning. A T-SQL table function's column holds what its query returns, so declare the table column it
+  reads (HAR4113).
+- **`json`** is the schema file, as for [`columns`](#json-stored-in-a-column-columns), and is read as
+  [the JSON Schemas a declaration reads](#the-json-schemas-a-declaration-reads) says. Its top can't allow `null` (HAR3115): the
+  server's JSON functions refuse the text `null` as any bare scalar, and a function with no value returns NULL.
+- **It gives the content only.** A call is text holding JSON of the schema's type, as a declared column is: `json_query` nests it
+  live, in `FOR JSON PATH` and `AUTO` alike, and `JSON_VALUE`, `JSON_QUERY` and `OPENJSON` walk the schema, a key a writer may
+  escape included. The server reads a CLR function's text as any string's, observed in `ClrJsonObservationTests`: text that isn't
+  JSON fails the query (13609) in every JSON function, lax or strict, and JSON of another shape gives NULL under a lax path, which
+  is the claim the declaration makes about the function's code.
+- **NULL stays wherever the server can give it.** A scalar call is nullable for `function-result` (and `null-input` under
+  `RETURNS NULL ON NULL INPUT`), a table function's column for `nullable-column`, and a filter proves nothing of a value the server
+  may compute again ([decision 0150](decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md)).
+- **The IR records each declaration** an object reads, with the SHA-256 of every schema file it read, in `functions` (0.40), so
+  `check` reports a changed schema file or declaration. Each object that calls the function, or reads the column, or reaches a body
+  that does, lists the claim (`function-json`, its `via` the function or `function.column`).
+- **A declaration is checked at runtime**, like everything else: the generated validator rejects a value that doesn't fit it.
+- **In the SQL**, the extended property `haruspex.jsonSchema` on the function, or on the table function's column, declares the
+  same, read from scripts and from a DACPAC as on a table's column
+  ([Naming a column's schema in the SQL](#naming-a-columns-schema-in-the-sql)), and the two must agree (HAR4114):
+
+  ```sql
+  EXEC sp_addextendedproperty N'haruspex.jsonSchema', N'schemas/plan.schema.json',
+      N'SCHEMA', N'rest', N'FUNCTION', N'get_plan';
+  EXEC sp_addextendedproperty N'haruspex.jsonSchema', N'schemas/stock-line.schema.json',
+      N'SCHEMA', N'io', N'FUNCTION', N'read_lines', N'COLUMN', N'payload';
   ```
 
 ## Calls to REST endpoints: `endpoints`
@@ -818,7 +883,7 @@ SELECT JSON_VALUE(@response, '$.result.name') AS name, JSON_QUERY(@response, '$.
 
 **For whoever writes the JSON Schema** of declared results, of a column's JSON or of an endpoint's response.
 
-Declared results, declared columns and declared endpoints read a JSON Schema (draft 2020-12), and translate it into haruspex's own types. The subset
+Declared results, declared columns, parameters, functions and endpoints read a JSON Schema (draft 2020-12), and translate it into haruspex's own types. The subset
 read:
 
 | Keyword | How it is read |

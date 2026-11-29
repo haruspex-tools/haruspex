@@ -1,0 +1,15 @@
+// The config file of an invented database that reads a REST service and a file of JSON lines through CLR functions: a project, so
+// that it is not deployed with the fixtures the differential tests share, which hold no assembly. The plan service's reply is
+// declared here; the stock file's line is declared in the SQL, on the function's column.
+{
+  "$schema": "../../../schemas/haruspex.schema.json",
+  "source": "database",
+  "out": "generated",
+  "emit": ["zod", "json-schema"],
+  "schemas": {
+    "shop": { "include": ["*"] },
+  },
+  "functions": {
+    "rest.get_plan": { "json": "schemas/plan.schema.json" },
+  },
+}

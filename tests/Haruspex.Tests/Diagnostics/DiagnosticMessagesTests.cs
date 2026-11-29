@@ -333,6 +333,7 @@ public class DiagnosticMessagesTests
         (4115, () => Cli([GetBook, Annotated("schemas/extra.schema.json", "N'TABLE', N'book', N'COLUMN', N'extras'")], $"{{ {Plain} }}", arrange: f => f.File("schemas/extra.schema.json", "{}"))),
         (4116, () => Cli([GetBook, Annotated("schemas/extra.schema.json", "N'PROCEDURE', N'save_book'"), "CREATE PROCEDURE lib.save_book @extra nvarchar(max) AS SELECT 1 AS one;"], $"{{ {Plain} }}", arrange: f => f.File("schemas/extra.schema.json", "{}"))),
         (4117, () => Cli([GetBook, "CREATE PROCEDURE lib.save_book @copies int AS SELECT 1 AS one;"], $$"""{ {{Plain}}, "parameters": { "lib.save_book.@copies": { "json": "schemas/extra.schema.json" } } }""", arrange: f => f.File("schemas/extra.schema.json", "{}"))),
+        (4118, () => Cli([GetBook, "CREATE FUNCTION lib.title_of(@id int) RETURNS nvarchar(max) AS BEGIN RETURN N'{}'; END;"], $$"""{ {{Plain}}, "functions": { "lib.title_of": { "json": "schemas/extra.schema.json" } } }""", arrange: f => f.File("schemas/extra.schema.json", "{}"))),
         (3150, () => Declares("{ \"json\": { \"type\": \"string\", \"format\": \"ipv4\" } }")),
         (3151, () => Declares("{ \"json\": { \"type\": \"string\", \"pattern\": \"^a\" } }")),
         (3152, () => Declares("{ \"json\": { \"$ref\": \"#/$defs/a\", \"type\": \"string\", \"$defs\": { \"a\": { \"type\": \"string\" } } } }")),

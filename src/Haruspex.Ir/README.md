@@ -116,7 +116,8 @@ A **document** is a JSON text, UTF-8 without a byte order mark, whose root is an
 of program handle one.
 
 **A writer** (a front end, or a tool that transforms documents):
-- must write `irVersion` as the oldest version that says all the document says: `"0.39"` when it holds a value the server may
+- must write `irVersion` as the oldest version that says all the document says: `"0.40"` when it declares the JSON a CLR
+  function returns (it has `functions`, or a `function-json` claim); else `"0.39"` when it holds a value the server may
   compute again (a reason whose rule is `computed-again`, anywhere); else `"0.38"` when it holds a value of the session's
   state (a reason whose rule is `session-state`, anywhere); else `"0.37"` when it declares a parameter's JSON
   (it has `parameters`, a parameter's `content`, or a `parameter-json` claim); else `"0.36"` when it declares an endpoint's
@@ -167,7 +168,8 @@ of program handle one.
   labelled 0.34 that holds none; and must refuse a fact from `xml-schema` in a document labelled before 0.35, and a document
   labelled 0.35 that holds none; and must refuse a reason whose rule is `session-state` in a document labelled before 0.38, and
   a document labelled 0.38 that holds none; and must refuse a reason whose rule is `computed-again` in a document labelled before
-  0.39, and a document labelled 0.39 that holds none;
+  0.39, and a document labelled 0.39 that holds none; and must refuse `functions` or a `function-json` claim in a document labelled
+  before 0.40, and a document labelled 0.40 that has neither;
 - must refuse an empty `description`;
 - must refuse a source's `paths` with fewer than two folders, a folder twice or an empty one, and `paths` beside `path`;
 - must refuse a binary value with a `format`, or with any facet but `length` or `maxLength`, and a binary value's length in
@@ -212,12 +214,13 @@ in it, so it can't state:
 - **a key given twice** in one object, which a parser keeps one of;
 - **a name that names nothing**: a `ref` must name a type in `types`, a value set's `fold` a fold in `folds`, a parameter's
   `tableType` a table type in `tableTypes`, a `column-json` claim's `via` a declared column, an `endpoint-json` claim's `via` a
-  declared endpoint, a `parameter-json` claim's `via` a declared parameter, and a source's `builds` its `package`
+  declared endpoint, a `parameter-json` claim's `via` a declared parameter, a `function-json` claim's `via` a declared function's
+  value or column, and a source's `builds` its `package`
   or a reference with a `sha256`; a declaration's `files` must hold
   its own `schema`; a table type must be one a parameter takes, a parameter may refer to a named type only as the rows of its table
   type, a table type's row has scalar fields, and a key's columns are the table type's;
 - **a name given twice**: two objects of one `id`, two fields of one name in a type, two parameters of one name in an object, two
-  result sets of one name, a column, an endpoint or a parameter declared twice, and two columns of a table type whose names differ only in case;
+  result sets of one name, a column, an endpoint, a parameter, or a function's value or column declared twice, and two columns of a table type whose names differ only in case;
 - **what a label says of the whole document**: a document labelled 0.25 must say where something came from, one labelled 0.27
   hold a binary value, one labelled 0.28 declare something, one labelled 0.29 explain something, one labelled 0.33 record a
   description, one labelled 0.34 hold an XML value and one labelled 0.35 a fact from `xml-schema`, each anywhere in it; and a
@@ -233,7 +236,9 @@ in it, so it can't state:
 ```jsonc
 {
   "irVersion": "0.33",                // versioned separately from the tool; a reader checks it first; the oldest that says it all
-                                      // (0.39 when it holds a value the server may compute again,
+                                      // (0.40 when it declares the JSON a CLR function returns:
+                                      // "Function declarations", below;
+                                      // 0.39 when it holds a value the server may compute again,
                                       // 0.38 when it holds a value of the session's state:
                                       // "Null reasons", below; 0.37 when it declares a parameter's JSON:
                                       // "Parameter declarations", below; 0.36 when it declares an
@@ -604,7 +609,10 @@ reads a column declared to hold JSON of a schema, named by `via` as `schema.tabl
 `path` is `results`) or (0.36) `endpoint-json` (the object reads the response declared for an external REST endpoint, named by
 `via` as its method and URL, `GET https://billing.example/plans/{id}`, which `endpoints` must declare; its `path` is `results`)
 or (0.37) `parameter-json` (the object takes a parameter declared to hold JSON of a schema, or reaches a body that does, named by
-`via` as `schema.object.@name`, which `parameters` must declare; its `path` is `results`).
+`via` as `schema.object.@name`, which `parameters` must declare; its `path` is `results`) or (0.40) `function-json` (the object
+calls a CLR function whose value is declared to be JSON of a schema, or reads such a CLR table function's column, or reaches a body
+that does, named by `via` as `schema.function` or `schema.function.column`, which `functions` must declare; its `path` is
+`results`).
 `why` is the reason the config
 file gives, when it needs one. An emitter needs neither: the types already carry the result.
 
@@ -813,6 +821,25 @@ parameter take as given until it is assigned, and which the generated code check
   "files": { "schemas/order.schema.json": "…" } }]
 ```
 
+## Function declarations
+
+`functions` (0.40) lists the CLR functions' values and table functions' columns declared to return JSON of a schema that the
+document's objects rest on, sorted by `function` and then `column`, a value before any column; it is left out when there is none,
+and must not be written empty. Each is `{ "function", "column"?, "schema", "pointer"?, "files" }`: the function as
+`schema.function`, each part as the source names it, in brackets when it holds a dot or a bracket; the table function's column,
+left out for a scalar function's value; and the schema, pointer and `files` as a column declaration has them. The function's .NET
+code is not in the project, so a declaration is a claim about it, which every call or read takes as what the text holds, typed
+as JSON text of the schema's type, and which the generated code checks. It says nothing of NULL, which stays the value's own
+([decision 0151](../../docs/decisions/0151-json-a-clr-function-returns-may-be-declared.md)). A table function's column is listed
+here, not in `columns`, which holds a table's.
+
+```jsonc
+"functions": [
+  { "function": "rest.get_plan", "schema": "schemas/plan.schema.json", "files": { "schemas/plan.schema.json": "…" } },
+  { "function": "io.read_lines", "column": "payload", "schema": "schemas/stock-line.schema.json", "files": { … } }
+]
+```
+
 ## Changelog
 
 The format's versions, newest first. While the version is 0.x, every change a reader would notice moves it, and a reader
@@ -822,6 +849,12 @@ from each version is kept in [`tests/ir-versions`](../../tests/ir-versions/READM
 A version says which properties a document uses, not whose rules made its claims: a fix to a rule may change a claim without
 changing the format. From 0.30 a document names the build that wrote it (`source.writtenBy`), which says that; a document labelled
 before 0.30 names none, and its label says only which properties it uses.
+
+**0.40** (29 Nov 2026, declared CLR functions; provisional until the maintainer settles it at the merge). The document's
+`functions` and the override setting `function-json` ("Function declarations" and "Unknowns and overrides", above; [decision
+0151](../../docs/decisions/0151-json-a-clr-function-returns-may-be-declared.md)). Only a document that declares the JSON a CLR
+function returns is labelled 0.40: a document that declares none is written as before, labelled 0.39 or earlier by what else it
+says, and means what it meant: this reader reads it.
 
 **0.39** (28 Nov 2026, values the server may compute again; provisional until the maintainer settles it at the merge). The null
 rule `computed-again` ("Null reasons", above; [decision

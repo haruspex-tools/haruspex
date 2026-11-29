@@ -243,6 +243,13 @@ public static class ConfigCodes
     /// </summary>
     public static DiagnosticCode ParameterNotDeclarable { get; } = new(4117, Error, "A parameter that can't hold declared JSON");
 
+    /// <summary>
+    /// A function declared to return JSON that can't be: not a function the project defines, a table function (whose column is
+    /// declared instead), a T-SQL function (whose JSON is inferred from its body), or not of <c>nvarchar</c>; declared in the
+    /// config file or in the SQL.
+    /// </summary>
+    public static DiagnosticCode FunctionNotDeclarable { get; } = new(4118, Error, "A function that can't return declared JSON");
+
     /// <summary>Declared results that disagree with what haruspex infers.</summary>
     public static DiagnosticCode DeclarationDisagrees { get; } = new(4201, Error, "Declared results disagree with the inference");
 

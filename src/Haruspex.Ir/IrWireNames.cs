@@ -158,6 +158,7 @@ public static class IrWireNames
         IrOverrideSetting.ColumnJson => "column-json",
         IrOverrideSetting.EndpointJson => "endpoint-json",
         IrOverrideSetting.ParameterJson => "parameter-json",
+        IrOverrideSetting.FunctionJson => "function-json",
     };
 
     /// <summary>Where a fact came from (the key in <c>from</c>).</summary>

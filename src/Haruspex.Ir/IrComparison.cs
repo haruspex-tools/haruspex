@@ -38,6 +38,7 @@ public static class IrComparison
         Columns(before, after, changes);
         Endpoints(before, after, changes);
         Parameters(before, after, changes);
+        Functions(before, after, changes);
 
         var earlier = before.Objects.ToDictionary(o => o.Id, StringComparer.Ordinal);
         var later = after.Objects.ToDictionary(o => o.Id, StringComparer.Ordinal);
@@ -174,6 +175,24 @@ public static class IrComparison
             var now = later.GetValueOrDefault(parameter);
             if (was != now)
                 changes.Add(new IrChange(IrChangeKind.ParameterDeclarationChanged, "", "parameters" + IrPath.Key(parameter), IrClaimText.Declaration(was), IrClaimText.Declaration(now)));
+        }
+    }
+
+    /// <summary>
+    /// The CLR functions' values and columns declared to return JSON of a schema (0.40), compared as the columns are
+    /// (<see cref="Columns"/>): a schema file whose text changed is a change, since what a caller reads of the function is held to the
+    /// new text.
+    /// </summary>
+    private static void Functions(IrDocument before, IrDocument after, List<IrChange> changes)
+    {
+        var earlier = before.Functions.ToDictionary(f => f.Declared, StringComparer.Ordinal);
+        var later = after.Functions.ToDictionary(f => f.Declared, StringComparer.Ordinal);
+        foreach (var function in earlier.Keys.Union(later.Keys).Order(StringComparer.Ordinal))
+        {
+            var was = earlier.GetValueOrDefault(function);
+            var now = later.GetValueOrDefault(function);
+            if (was != now)
+                changes.Add(new IrChange(IrChangeKind.FunctionDeclarationChanged, "", "functions" + IrPath.Key(function), IrClaimText.Declaration(was), IrClaimText.Declaration(now)));
         }
     }
 

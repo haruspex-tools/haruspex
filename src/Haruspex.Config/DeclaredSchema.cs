@@ -225,6 +225,25 @@ internal sealed class DeclaredSchema
     }
 
     /// <summary>
+    /// The JSON a CLR function is declared to return, its value or a table function's column, read as a column's is
+    /// (<see cref="Column"/>): its top can't be <c>null</c> but as any JSON, since the server's JSON functions refuse the text
+    /// <c>null</c> as any bare scalar (13609), and a function with no value returns NULL, which the value's own nullability says.
+    /// </summary>
+    public IrType? Function()
+    {
+        var (root, rootPath) = top;
+        if (Node(root, rootPath, "<json>") is not var (type, nullable))
+            return null;
+        if (nullable && type is not IrAnyJson)
+        {
+            Report(ConfigCodes.NullColumnJson, root, rootPath, "allows the JSON null at its top, which the server's JSON functions refuse in a function's text (13609, as any bare scalar). A function with no value returns NULL, which the value's own nullability says, so leave \"null\" out here.");
+            return null;
+        }
+
+        return type;
+    }
+
+    /// <summary>
     /// The type of the body of an external REST endpoint's response, read as a column's JSON is (<see cref="Column"/>) but for its
     /// top: a body that is JSON <c>null</c> fails the call (11558), so <c>null</c> allowed there never arrives, and is left out.
     /// </summary>

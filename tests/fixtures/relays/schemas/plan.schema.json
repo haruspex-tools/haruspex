@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["tier", "seats"],
+  "properties": {
+    "tier": { "enum": ["free", "team", "enterprise"] },
+    "seats": { "type": "integer", "format": "int32" },
+    "renews_on": { "type": "string", "format": "date" }
+  }
+}

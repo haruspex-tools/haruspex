@@ -46,4 +46,8 @@ internal static class IrDocumentOrder
     /// <summary>Parameter declarations by parameter.</summary>
     public static IEnumerable<IrParameterDeclaration> Parameters(IrDocument document) =>
         document.Parameters.OrderBy(p => p.Parameter, StringComparer.Ordinal);
+
+    /// <summary>Function declarations by function, then column, a scalar function's value (no column) first.</summary>
+    public static IEnumerable<IrFunctionDeclaration> Functions(IrDocument document) =>
+        document.Functions.OrderBy(f => f.Function, StringComparer.Ordinal).ThenBy(f => f.Column, StringComparer.Ordinal);
 }

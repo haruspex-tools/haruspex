@@ -192,6 +192,7 @@ public static class IrJsonReader
             Columns = Columns(json),
             Endpoints = Endpoints(json),
             Parameters = Parameters(json),
+            Functions = Functions(json),
         };
         source.End();
         json.End();
@@ -201,6 +202,8 @@ public static class IrJsonReader
             SaysNothingOfSources(document, version);
         if (version == IrDocument.SourcesVersion && !document.SaysSources)
             throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that says where a field's value came from or where its source was read, and this one says neither. One that says neither is labelled {IrDocument.CombinedVersion} or {IrDocument.OneDatabaseVersion}, by whether it combines two databases.");
+        // The newest first, so that a document labelled before what it holds is told of the newest thing it holds.
+        DeclaresFunctionsAsLabelled(document, version);
         HoldsBytesAsLabelled(document, version);
         DeclaresAsLabelled(document, version);
         ExplainsAsLabelled(document, version);
@@ -359,10 +362,58 @@ public static class IrJsonReader
     private static void HoldsComputedAgainAsLabelled(IrDocument document, string version)
     {
         var first = IrDocumentSessionState.FirstOf(document, IrNullRule.ComputedAgain);
-        if (version == IrDocument.CurrentVersion && first is null)
+        if (version == IrDocument.ComputedAgainVersion && first is null)
             throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a value the server may compute again, and this one holds none. One that holds none is labelled {IrDocument.SessionStateVersion} or earlier, by what else it says.");
-        if (version != IrDocument.CurrentVersion && first is { } path)
-            throw new IrFormatException(path, $"is given in a document of IR {version}: a value the server may compute again (the rule \"computed-again\") is IR {IrDocument.CurrentVersion}.");
+        if (!IrDocument.IsSince(version, IrDocument.ComputedAgainVersion) && first is { } path)
+            throw new IrFormatException(path, $"is given in a document of IR {version}: a value the server may compute again (the rule \"computed-again\") is IR {IrDocument.ComputedAgainVersion} or later.");
+    }
+
+    /// <summary>
+    /// The CLR functions' values and table functions' columns declared to return JSON of a schema (0.40); none when the file leaves
+    /// <c>functions</c> out. An empty array is refused: the writer leaves it out, so there is one way to say "none". Each is
+    /// declared once.
+    /// </summary>
+    private static EquatableArray<IrFunctionDeclaration> Functions(IrJsonObject json)
+    {
+        if (json.Optional("functions") is null)
+            return [];
+        var functions = new List<IrFunctionDeclaration>();
+        foreach (var (item, path) in json.Array("functions"))
+        {
+            var entry = IrJsonObject.At(item, path);
+            var files = entry.Object("files");
+            var function = new IrFunctionDeclaration(entry.String("function"), entry.OptionalString("column"), entry.String("schema"), entry.OptionalString("pointer"), files.Names.ToList().ToEquatableMap(name => name, files.Sha256));
+            files.End();
+            entry.End();
+            if (!function.Files.ContainsKey(function.Schema))
+                throw new IrFormatException(entry.PathOf("files"), $"has no hash of \"{function.Schema}\", the schema file itself: it lists every file the declaration read.");
+            if (functions.Any(f => f.Function == function.Function && f.Column == function.Column))
+                throw new IrFormatException(entry.PathOf("function"), $"declares {function.Declared} twice: a function's value or column is declared once.");
+            functions.Add(function);
+        }
+
+        return functions.Count > 0 ? [.. functions] : throw new IrFormatException(json.PathOf("functions"), "is empty: a document that declares no function leaves it out.");
+    }
+
+    /// <summary>
+    /// Refuses a declared function (0.40), or a claim that an object reads one, in a document labelled earlier, by its path, and a
+    /// document labelled 0.40 that declares none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>). A
+    /// claim that an object reads a declared function must name one the document declares.
+    /// </summary>
+    private static void DeclaresFunctionsAsLabelled(IrDocument document, string version)
+    {
+        if (document.Functions.Count == 0 && document.DeclaresFunctions)
+            throw new IrFormatException("$.functions", "is missing: a document that claims an object reads JSON a function is declared to return lists the functions it declares.");
+        foreach (var (claim, i) in IrDocumentOrder.Overrides(document).Select((o, i) => (o, i)))
+        {
+            if (claim.Setting == IrOverrideSetting.FunctionJson && !document.Functions.Any(f => f.Declared == claim.Via))
+                throw new IrFormatException($"$.overrides[{i}].via", $"is {(claim.Via is null ? "missing" : $"\"{claim.Via}\"")}, but a \"function-json\" claim names a function or a function's column the document declares in $.functions.");
+        }
+
+        if (version == IrDocument.CurrentVersion && !document.DeclaresFunctions)
+            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that declares the JSON a CLR function returns, and this one declares none. One that declares none is labelled {IrDocument.ComputedAgainVersion} or earlier, by what else it says.");
+        if (version != IrDocument.CurrentVersion && document.DeclaresFunctions)
+            throw new IrFormatException("$.functions", $"is given in a document of IR {version}: a document that declares the JSON a CLR function returns is IR {IrDocument.CurrentVersion}.");
     }
 
     /// <summary>

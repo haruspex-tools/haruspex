@@ -1,0 +1,14 @@
+column shop.plan_request.customer nvarchar(100) at tables/plan_request.sql:3:5
+column shop.plan_request.id int at tables/plan_request.sql:2:5
+function io.read_lines at functions/read_lines.sql:2:1
+function rest.get_plan at functions/get_plan.sql:2:1
+key shop.plan_request unnamed (id) at tables/plan_request.sql:2:21
+named function io.read_lines
+named function rest.get_plan
+parameter io.read_lines @path at functions/read_lines.sql:2:31
+parameter rest.get_plan @id at functions/get_plan.sql:2:31
+procedure shop.plan_tiers at procedures/plan_tiers.sql:2:1
+procedure shop.plans at procedures/plans.sql:2:1
+procedure shop.stock at procedures/stock.sql:2:1
+procedure shop.stock_lines at procedures/stock_lines.sql:2:1
+table shop.plan_request at tables/plan_request.sql:1:1

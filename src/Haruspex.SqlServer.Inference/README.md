@@ -1838,8 +1838,19 @@ assembly is never read. Each rule is observed in `ClrFunctionObservationTests`, 
   - **What it costs:** an unmarked method's call, a call with a constant argument (computed once for the query), and a T-SQL
     function with `INLINE = OFF` were observed to hold, and are marked as well, since haruspex can tell none of them apart from
     one that isn't.
+- **JSON a CLR function returns** is a string of unknown content unless it is declared, by `functions` for a scalar function's
+  value and by `columns` for a table function's `nvarchar` column, or by `haruspex.jsonSchema` on either
+  ([decision 0151](../../docs/decisions/0151-json-a-clr-function-returns-may-be-declared.md), `DeclaredFunctions`). The server
+  reads a CLR function's text as any string's under `json_query`, `OPENJSON`, `JSON_VALUE` and `JSON_QUERY`, lax and strict,
+  whatever the text (`A_clr_functions_text_is_read_by_the_json_functions_as_any_strings_is`), so a declared value is JSON text of
+  the schema's type, as a declared column is (`Typer.CallFunction`, `Typer.ReadClrTable`): its declared type's facts kept, its
+  NULL its own (`function-result`, `null-input`, `nullable-column`, and `computed-again` where it applies). Each read is recorded
+  for the `function-json` claim of every object that reaches it (`DeclarationReads`).
+- **Under `FOR JSON AUTO`** a CLR table function is no table, as `OPENJSON` is not: its columns go where they stand, and alone in
+  the `FROM` the query is refused (13600)
+  (`For_json_auto_takes_a_clr_table_function_for_no_table_and_a_t_sql_one_for_a_table`; "FOR JSON AUTO and ROOT" above).
 - **Unknown** (`external-code`): a table function whose columns a package doesn't list, and a CLR procedure, which declares
-  no result set. JSON a CLR function returns is a string: its shape isn't declared yet.
+  no result set.
 
 ## Full-text table functions
 

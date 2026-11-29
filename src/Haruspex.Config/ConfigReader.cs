@@ -178,6 +178,9 @@ public static class ConfigReader
                     case "parameters":
                         config = config with { Parameters = [.. Parameters(member.Value, path)] };
                         break;
+                    case "functions":
+                        config = config with { Functions = [.. Functions(member.Value, path)] };
+                        break;
                     case "endpoints":
                         config = config with { Endpoints = [.. Endpoints(member.Value, path)] };
                         break;
@@ -203,7 +206,7 @@ public static class ConfigReader
 
                         break;
                     default:
-                        Unknown(member, path, "$schema, source, baseline, references, builds, collation, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, endpoints, session, check, acknowledge");
+                        Unknown(member, path, "$schema, source, baseline, references, builds, collation, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, session, check, acknowledge");
                         break;
                 }
             }
@@ -1168,6 +1171,57 @@ public static class ConfigReader
             }
 
             return parameters;
+        }
+
+        /// <summary>
+        /// <c>functions</c>: each a CLR scalar function, <c>schema.function</c>, and what it returns, <c>{ "json": "file#pointer" }</c>,
+        /// as <c>columns</c> takes it. Whether the project has the function, and whether its value can be declared, is checked against
+        /// the project (<see cref="FunctionDeclarationCheck"/>).
+        /// </summary>
+        private List<FunctionDeclaration> Functions(JsonValue value, string path)
+        {
+            var functions = new List<FunctionDeclaration>();
+            if (Object(value, path) is not { } block)
+                return functions;
+            foreach (var entry in block.Members)
+            {
+                var entryPath = Child(path, entry.Name);
+                var at = new JsonLocation(file, entryPath, entry.Line, entry.Column);
+                if (!FunctionDeclaration.TryParseKey(entry.Name, out var function, out var problem))
+                {
+                    Problems.Add(ConfigCodes.BadPattern.At(at, problem));
+                    continue;
+                }
+
+                if (functions.Any(f => f.Function == function))
+                {
+                    Problems.Add(ConfigCodes.KeyTwice.At(at, "names a function declared above under another spelling: a function is declared once."));
+                    continue;
+                }
+
+                if (Object(entry.Value, entryPath) is not { } body)
+                    continue;
+                JsonStringValue? json = null;
+                foreach (var member in body.Members)
+                {
+                    if (member.Name == "json")
+                        json = NonEmpty(member.Value, Child(entryPath, "json")) is not null ? (JsonStringValue)member.Value : null;
+                    else
+                        Unknown(member, Child(entryPath, member.Name), "json");
+                }
+
+                if (json is null)
+                {
+                    if (!body.Members.Any(m => m.Name == "json"))
+                        Report(ConfigCodes.NeedsAnother, body, entryPath, "needs \"json\": the path of the JSON Schema of what the function returns, relative to this file.");
+                    continue;
+                }
+
+                if (ColumnSchema.DeclareFunction(SchemaFiles, directory, function, json.Value, At(json, Child(entryPath, "json")), Problems) is { } declared)
+                    functions.Add(declared with { At = at });
+            }
+
+            return functions;
         }
 
         /// <summary>One column's declaration, its schema read and translated; null when it has a problem (reported).</summary>

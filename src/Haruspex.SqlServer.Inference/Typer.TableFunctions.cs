@@ -130,12 +130,20 @@ internal sealed partial class Typer
             Checks = [],
             UniqueKeys = [],
         };
-        var values = declared.Columns.Select(c => c.IsComputed
+        var values = declared.Columns.Zip(table.Columns, (c, original) => c.IsComputed
             ? Value.Unknown(Unsupported(IrUnknownReason.ExternalCode, $"{name}.{c.Name} is declared as a computed column, which SQL Server refuses in a CLR function (6526).", c.At))
             : SqlTypes.ClrRefuses(model, c.Type, column: true, c.At) is { } refused
                 ? Value.Unknown(refused)
-                : DeclaredValue(declared, c, name, temporary: false));
+                : Declared(DeclaredValue(declared, c, name, temporary: false), original));
         return new LocalRelationValues([.. declared.Columns.Select(c => c.Name)], [.. values], null);
+
+        // A column declared to return JSON of a schema holds text of that JSON, as a declared table column does, still nullable
+        // (docs/decisions/0151-json-a-clr-function-returns-may-be-declared.md). The declaration is found by the column the model
+        // holds, before its nullability was cleared above.
+        Value Declared(Value value, Column original) =>
+            value.Shape is ScalarShape text && summaries.DeclaredFunctions.Content(original, source) is { } content
+                ? value with { Shape = new JsonTextShape(content) { Text = text } }
+                : value;
     }
 
     /// <summary>

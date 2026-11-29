@@ -44,6 +44,21 @@ internal static class ColumnSchema
             : null;
     }
 
+    /// <summary>The declaration of a CLR scalar function's JSON <paramref name="reference"/> makes; null when it has a problem, reported at <paramref name="at"/>.</summary>
+    /// <param name="files">The schema files read so far, which reports a file it can't read.</param>
+    /// <param name="directory">The config file's folder, which the reference is relative to.</param>
+    /// <param name="function">The function.</param>
+    /// <param name="reference">The schema's file, relative to <paramref name="directory"/>, then <c>#</c> and a JSON Pointer inside it when it isn't the whole file.</param>
+    /// <param name="at">Where the reference is written: a problem with it, rather than inside the schema, is reported there.</param>
+    /// <param name="problems">Where every problem is reported.</param>
+    public static FunctionDeclaration? DeclareFunction(SchemaFiles files, string directory, ObjectName function, string reference, DiagnosticLocation at, List<Diagnostic> problems)
+    {
+        var key = FunctionDeclaration.Key(function);
+        return Read(files, directory, key, reference, at, problems, DeclaredJson.Function) is var (content, types, schema, pointer, hashes)
+            ? new FunctionDeclaration(function, null, content, types, new IrFunctionDeclaration(key, null, schema, pointer, hashes), at)
+            : null;
+    }
+
     /// <summary>
     /// The JSON a schema named by <paramref name="reference"/> describes, read as a column's JSON is, whose writer isn't the database:
     /// an object may hold keys it doesn't list, and a key it doesn't require may be left out. Shared with the response declared for
@@ -82,6 +97,7 @@ internal static class ColumnSchema
         {
             DeclaredJson.Response => translator.Response(),
             DeclaredJson.Parameter => translator.Parameter(),
+            DeclaredJson.Function => translator.Function(),
             _ => translator.Column(),
         };
         if (content is null || problems.Count(p => p.IsError) != errors)

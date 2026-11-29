@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["sku", "qty"],
+  "properties": {
+    "sku": { "type": "string", "maxLength": 20 },
+    "qty": { "type": "integer", "format": "int32" }
+  }
+}

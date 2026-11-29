@@ -1,0 +1,652 @@
+{
+  "irVersion": "0.40",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-test",
+      "commit": "0000000000000000000000000000000000000000"
+    },
+    "path": "database",
+    "files": {
+      "procedures/plan_tiers.sql": "864592ef62e620b601bf7219f60156e0d7caa593c9007ebeb8f2fd53fa4ac2b8",
+      "procedures/plans.sql": "923af9970c76310706d33aef80d79c4bd498797b9e2d249b69fe6e26a41bbd7d",
+      "procedures/stock.sql": "91139673407bc2701d2ea1e1446e0412eb726887da497f31a458c05b4b983116",
+      "procedures/stock_lines.sql": "4e36a945d4903c90dcf5c58e0bbde32fce58b351f9562db4ff8193e86909e17a",
+      "tables/plan_request.sql": "ca19cdb4aa41cb766f5bafe0a0ab3ad5e6fbfbc9c2cdbabbca89d51f72a6ad39"
+    }
+  },
+  "objects": [
+    {
+      "id": "shop.plan_tiers",
+      "name": "PlanTiers",
+      "kind": "procedure",
+      "at": "procedures/plan_tiers.sql:2:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "PlanTiersRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "shop.plans",
+      "name": "Plans",
+      "kind": "procedure",
+      "at": "procedures/plans.sql:2:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "json",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "PlansRow"
+            }
+          },
+          "mayBeAbsent": true,
+          "absentBecause": [
+            {
+              "rule": "no-rows",
+              "at": "procedures/plans.sql:3:1"
+            }
+          ],
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "shop.stock",
+      "name": "Stock",
+      "kind": "procedure",
+      "at": "procedures/stock.sql:2:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "StockRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "shop.stock_lines",
+      "name": "StockLines",
+      "kind": "procedure",
+      "at": "procedures/stock_lines.sql:2:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "json",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "StockLinesRow"
+            }
+          },
+          "mayBeAbsent": true,
+          "absentBecause": [
+            {
+              "rule": "no-rows",
+              "at": "procedures/stock_lines.sql:3:1"
+            }
+          ],
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "PlanTiersPlanText": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "shop.plan_tiers",
+        "path": "results[0][].plan_text<json>"
+      },
+      "fields": [
+        {
+          "name": "tier",
+          "type": {
+            "kind": "string",
+            "values": {
+              "match": "exact",
+              "items": [
+                "free",
+                "team",
+                "enterprise"
+              ],
+              "from": [
+                {
+                  "declared": "rest.get_plan"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "seats",
+          "type": {
+            "kind": "number",
+            "format": "int32"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "renews_on",
+          "type": {
+            "kind": "date"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "PlanTiersRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "shop.plan_tiers",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "shop.plan_request.id",
+              "sql": "int",
+              "at": "tables/plan_request.sql:2:5"
+            }
+          ]
+        },
+        {
+          "name": "tier",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(4000)",
+            "maxLength": {
+              "value": 4000,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(4000)"
+              }
+            },
+            "values": {
+              "match": "exact",
+              "items": [
+                "free",
+                "team",
+                "enterprise"
+              ],
+              "from": [
+                {
+                  "declared": "rest.get_plan"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "function-result",
+              "at": "procedures/plan_tiers.sql:3:25"
+            }
+          ],
+          "from": [
+            {
+              "column": "shop.plan_request.id",
+              "sql": "int",
+              "at": "tables/plan_request.sql:2:5"
+            }
+          ]
+        },
+        {
+          "name": "plan_text",
+          "type": {
+            "kind": "json-text",
+            "content": {
+              "ref": "PlanTiersPlanText"
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "function-result",
+              "at": "procedures/plan_tiers.sql:3:65"
+            }
+          ],
+          "from": [
+            {
+              "column": "shop.plan_request.id",
+              "sql": "int",
+              "at": "tables/plan_request.sql:2:5"
+            }
+          ]
+        }
+      ]
+    },
+    "PlansPlan": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "shop.plans",
+        "path": "results[0][].plan"
+      },
+      "fields": [
+        {
+          "name": "tier",
+          "type": {
+            "kind": "string",
+            "values": {
+              "match": "exact",
+              "items": [
+                "free",
+                "team",
+                "enterprise"
+              ],
+              "from": [
+                {
+                  "declared": "rest.get_plan"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "seats",
+          "type": {
+            "kind": "number",
+            "format": "int32"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "renews_on",
+          "type": {
+            "kind": "date"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "PlansRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "shop.plans",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "shop.plan_request.id",
+              "sql": "int",
+              "at": "tables/plan_request.sql:2:5"
+            }
+          ]
+        },
+        {
+          "name": "customer",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(100)",
+            "maxLength": {
+              "value": 100,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(100)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "shop.plan_request.customer",
+              "sql": "nvarchar(100)",
+              "at": "tables/plan_request.sql:3:5"
+            }
+          ]
+        },
+        {
+          "name": "plan",
+          "type": {
+            "ref": "PlansPlan"
+          },
+          "presence": "omittedWhenNull",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "function-result",
+              "at": "procedures/plans.sql:3:37"
+            }
+          ],
+          "from": [
+            {
+              "column": "shop.plan_request.id",
+              "sql": "int",
+              "at": "tables/plan_request.sql:2:5"
+            }
+          ]
+        }
+      ]
+    },
+    "StockLinesLine": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "shop.stock_lines",
+        "path": "results[0][].line"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string",
+            "maxLength": {
+              "value": 20,
+              "unit": "code-points",
+              "from": {
+                "declared": "io.read_lines.payload"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "qty",
+          "type": {
+            "kind": "number",
+            "format": "int32"
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "StockLinesRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "shop.stock_lines",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "shop.plan_request.id",
+              "sql": "int",
+              "at": "tables/plan_request.sql:2:5"
+            }
+          ]
+        },
+        {
+          "name": "line_no",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "omittedWhenNull",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "io.read_lines.line_no"
+            }
+          ]
+        },
+        {
+          "name": "line",
+          "type": {
+            "ref": "StockLinesLine"
+          },
+          "presence": "omittedWhenNull",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "io.read_lines.payload"
+            }
+          ]
+        }
+      ]
+    },
+    "StockRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "shop.stock",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "line_no",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "io.read_lines.line_no"
+            }
+          ]
+        },
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(20)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "qty",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/stock.sql:5:57"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "functions": [
+    {
+      "function": "io.read_lines",
+      "column": "payload",
+      "schema": "schemas/stock-line.schema.json",
+      "files": {
+        "schemas/stock-line.schema.json": "8b964a0e50df2884776210de10f9e4b5471a60d00363150203599e6a31744a36"
+      }
+    },
+    {
+      "function": "rest.get_plan",
+      "schema": "schemas/plan.schema.json",
+      "files": {
+        "schemas/plan.schema.json": "8f2b69d6f681a3a4253650b0a6e85eb26711f73336829fca44dba1eaedc5d6ea"
+      }
+    }
+  ],
+  "unknowns": [],
+  "overrides": [
+    {
+      "object": "shop.plan_tiers",
+      "path": "results",
+      "setting": "function-json",
+      "via": "rest.get_plan"
+    },
+    {
+      "object": "shop.plans",
+      "path": "results",
+      "setting": "function-json",
+      "via": "rest.get_plan"
+    },
+    {
+      "object": "shop.stock",
+      "path": "results",
+      "setting": "function-json",
+      "via": "io.read_lines.payload"
+    },
+    {
+      "object": "shop.stock_lines",
+      "path": "results",
+      "setting": "function-json",
+      "via": "io.read_lines.payload"
+    }
+  ],
+  "folds": {}
+}

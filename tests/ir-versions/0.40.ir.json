@@ -1,0 +1,197 @@
+{
+  "irVersion": "0.40",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-preview-571accfe",
+      "commit": "571accfeb93070dc785789b656d88d41a2280ff6"
+    },
+    "path": "database",
+    "files": {
+      "procedures/plans.sql": "923af9970c76310706d33aef80d79c4bd498797b9e2d249b69fe6e26a41bbd7d",
+      "tables/plan_request.sql": "ca19cdb4aa41cb766f5bafe0a0ab3ad5e6fbfbc9c2cdbabbca89d51f72a6ad39"
+    }
+  },
+  "objects": [
+    {
+      "id": "shop.plans",
+      "name": "Plans",
+      "kind": "procedure",
+      "at": "procedures/plans.sql:2:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "json",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "PlansRow"
+            }
+          },
+          "mayBeAbsent": true,
+          "absentBecause": [
+            {
+              "rule": "no-rows",
+              "at": "procedures/plans.sql:3:1"
+            }
+          ],
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "PlansPlan": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "shop.plans",
+        "path": "results[0][].plan"
+      },
+      "fields": [
+        {
+          "name": "tier",
+          "type": {
+            "kind": "string",
+            "values": {
+              "match": "exact",
+              "items": [
+                "free",
+                "team",
+                "enterprise"
+              ],
+              "from": [
+                {
+                  "declared": "rest.get_plan"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "seats",
+          "type": {
+            "kind": "number",
+            "format": "int32"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "renews_on",
+          "type": {
+            "kind": "date"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "PlansRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "shop.plans",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "shop.plan_request.id",
+              "sql": "int",
+              "at": "tables/plan_request.sql:2:5"
+            }
+          ]
+        },
+        {
+          "name": "customer",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(100)",
+            "maxLength": {
+              "value": 100,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(100)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "shop.plan_request.customer",
+              "sql": "nvarchar(100)",
+              "at": "tables/plan_request.sql:3:5"
+            }
+          ]
+        },
+        {
+          "name": "plan",
+          "type": {
+            "ref": "PlansPlan"
+          },
+          "presence": "omittedWhenNull",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "function-result",
+              "at": "procedures/plans.sql:3:37"
+            }
+          ],
+          "from": [
+            {
+              "column": "shop.plan_request.id",
+              "sql": "int",
+              "at": "tables/plan_request.sql:2:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "functions": [
+    {
+      "function": "rest.get_plan",
+      "schema": "schemas/plan.schema.json",
+      "files": {
+        "schemas/plan.schema.json": "8f2b69d6f681a3a4253650b0a6e85eb26711f73336829fca44dba1eaedc5d6ea"
+      }
+    }
+  ],
+  "unknowns": [],
+  "overrides": [
+    {
+      "object": "shop.plans",
+      "path": "results",
+      "setting": "function-json",
+      "via": "rest.get_plan"
+    }
+  ],
+  "folds": {}
+}

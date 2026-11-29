@@ -39,6 +39,13 @@ public class IrJsonSchemaTests
         (typeof(IrParameterDeclaration), nameof(IrParameterDeclaration.Schema), "parameterDeclaration", "schema"),
         (typeof(IrParameterDeclaration), nameof(IrParameterDeclaration.Pointer), "parameterDeclaration", "pointer"),
         (typeof(IrParameterDeclaration), nameof(IrParameterDeclaration.Files), "parameterDeclaration", "files"),
+        (typeof(IrDocument), nameof(IrDocument.Functions), "", "functions"),
+        (typeof(IrFunctionDeclaration), nameof(IrFunctionDeclaration.Function), "functionDeclaration", "function"),
+        (typeof(IrFunctionDeclaration), nameof(IrFunctionDeclaration.Column), "functionDeclaration", "column"),
+        (typeof(IrFunctionDeclaration), nameof(IrFunctionDeclaration.Schema), "functionDeclaration", "schema"),
+        (typeof(IrFunctionDeclaration), nameof(IrFunctionDeclaration.Pointer), "functionDeclaration", "pointer"),
+        (typeof(IrFunctionDeclaration), nameof(IrFunctionDeclaration.Files), "functionDeclaration", "files"),
+        (typeof(IrFunctionDeclaration), nameof(IrFunctionDeclaration.Declared), "functionDeclaration", null), // derived: what a claim's via names
         (typeof(IrEndpointDeclaration), nameof(IrEndpointDeclaration.Method), "endpointDeclaration", "method"),
         (typeof(IrEndpointDeclaration), nameof(IrEndpointDeclaration.Address), "endpointDeclaration", "url"),
         (typeof(IrEndpointDeclaration), nameof(IrEndpointDeclaration.Schema), "endpointDeclaration", "schema"),
@@ -312,11 +319,11 @@ public class IrJsonSchemaTests
         Assert.All(Corpus.Corpus.Runs, r => AssertValid(IrJsonWriter.Write(r.Document)));
 
     [Fact]
-    public void The_sample_with_every_node_passes_the_schema() => AssertValid(IrJsonWriter.Write(IrSamples.Parameters));
+    public void The_sample_with_every_node_passes_the_schema() => AssertValid(IrJsonWriter.Write(IrSamples.Functions));
 
     [Fact]
     public void The_samples_of_each_version_the_reader_reads_pass_the_schema() =>
-        Assert.All([IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.Built, IrSamples.Folders, IrSamples.Described, IrSamples.Xml, IrSamples.SchemaFacts, IrSamples.Endpoints, IrSamples.Parameters], d => AssertValid(IrJsonWriter.Write(d)));
+        Assert.All([IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.Built, IrSamples.Folders, IrSamples.Described, IrSamples.Xml, IrSamples.SchemaFacts, IrSamples.Endpoints, IrSamples.Parameters, IrSamples.Functions], d => AssertValid(IrJsonWriter.Write(d)));
 
     /// <summary>
     /// Every file haruspex writes passes the schema in Ajv too, a validator a consumer would use, compiled strictly: what the tests
@@ -333,7 +340,7 @@ public class IrJsonSchemaTests
             documents[$"{fixture.Name}, inferred"] = IrJsonWriter.Write(fixture.Ir);
         foreach (var run in Corpus.Corpus.Runs)
             documents[$"{run.Corpus.Name}, inferred"] = IrJsonWriter.Write(run.Document);
-        foreach (var (sample, i) in ((IrDocument[])[IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.Built, IrSamples.Folders, IrSamples.Described, IrSamples.Xml, IrSamples.SchemaFacts, IrSamples.Endpoints, IrSamples.Parameters]).Select((d, i) => (d, i)))
+        foreach (var (sample, i) in ((IrDocument[])[IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.Built, IrSamples.Folders, IrSamples.Described, IrSamples.Xml, IrSamples.SchemaFacts, IrSamples.Endpoints, IrSamples.Parameters, IrSamples.Functions]).Select((d, i) => (d, i)))
             documents[$"sample {i}"] = IrJsonWriter.Write(sample);
 
         var verdicts = AjvVerdicts.Of(SchemaPath, documents);

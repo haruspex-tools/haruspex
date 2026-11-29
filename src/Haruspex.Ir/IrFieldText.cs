@@ -33,15 +33,19 @@ public static class IrFieldText
         const string Rest = "the reply of a REST endpoint had no body, or the schema its response is declared with doesn't require the key";
         // A parameter's declared JSON (0.37) is a value a caller sends, which may leave out a key its schema doesn't require.
         const string Parameter = "the schema a parameter is declared to hold doesn't require the key";
+        // A CLR function's declared JSON (0.40) is what its .NET code returns, which may leave out a key its schema doesn't require.
+        const string Function = "the schema a CLR function is declared to return doesn't require the key";
         var combined = document.Source.Baseline is not null;
         var columns = document.Columns.Count > 0;
         var parameters = document.Parameters.Count > 0;
+        var functions = document.Functions.Count > 0;
         string[] why =
         [
             .. combined ? [Combined] : (string[])[],
             .. columns ? [Declared] : (string[])[],
             .. parameters ? [Parameter] : (string[])[],
-            .. document.Endpoints.Count > 0 || (!combined && !columns && !parameters) ? [Rest] : (string[])[],
+            .. functions ? [Function] : (string[])[],
+            .. document.Endpoints.Count > 0 || (!combined && !columns && !parameters && !functions) ? [Rest] : (string[])[],
         ];
         return string.Join("; or ", why);
     }

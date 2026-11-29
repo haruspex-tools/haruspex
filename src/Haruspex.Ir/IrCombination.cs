@@ -135,6 +135,7 @@ public static partial class IrCombination
                 Columns = candidate.Columns,
                 Endpoints = candidate.Endpoints,
                 Parameters = candidate.Parameters,
+                Functions = candidate.Functions,
             };
             document = document with { Folds = Folds(document) };
             return new IrCombined(document, [.. findings.Distinct().OrderBy(f => f.Object, StringComparer.Ordinal)]);

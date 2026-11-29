@@ -44,6 +44,11 @@ public static class IrInference
     /// it is assigned, and what a caller is to send; none when null. The document records each, gives each parameter its content,
     /// and lists a claim on each object whose results may rest on one.
     /// </param>
+    /// <param name="functions">
+    /// The CLR functions' values and table functions' columns declared to return JSON of a schema, what every call or read of one is
+    /// taken to hold; none when null. The document records each an object reads, and lists a claim on each object whose results may
+    /// rest on one.
+    /// </param>
     /// <exception cref="ArgumentException">A name is not a procedure of the model: a fault of the caller, which selected it.</exception>
     public static Succeeded<IrDocument> Infer(
         DatabaseModel model,
@@ -53,7 +58,8 @@ public static class IrInference
         IReadOnlyList<QueryFile>? queries = null,
         IReadOnlyList<DeclaredColumn>? columns = null,
         IReadOnlyList<DeclaredEndpoint>? endpoints = null,
-        IReadOnlyList<DeclaredParameter>? parameters = null)
+        IReadOnlyList<DeclaredParameter>? parameters = null,
+        IReadOnlyList<DeclaredFunction>? functions = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(procedures);
@@ -63,8 +69,9 @@ public static class IrInference
         columns ??= [];
         endpoints ??= [];
         parameters ??= [];
+        functions ??= [];
         var warnings = new List<Diagnostic>();
-        var summaries = new Summaries(model, declarations, warnings, session, columns, endpoints, parameters);
+        var summaries = new Summaries(model, declarations, warnings, session, columns, endpoints, parameters, functions);
 
         // UNMASK declared, but a module runs as another user, whose permissions decide what it reads: every mask is kept.
         if (session.MasksAreLifted && summaries.RunsAsAnother is { } another)
@@ -91,13 +98,13 @@ public static class IrInference
             .Select(c => new IrOverride(c.Object, "results", IrOverrideSetting.Results, declarations[c.Callee].Why) { Via = c.Callee.ToString() })
             .ToList();
 
-        // Results that may hold a declared column's JSON, a declared endpoint's response or a declared parameter's JSON rest on its
-        // declaration: listed for each object whose body, or a body it reaches, reads it (a parameter's: takes it). Results that can't
-        // be listed claim nothing to rest on.
+        // Results that may hold a declared column's JSON, a declared endpoint's response, a declared parameter's JSON or a CLR
+        // function's declared JSON rest on its declaration: listed for each object whose body, or a body it reaches, reads it (a
+        // parameter's: takes it). Results that can't be listed claim nothing to rest on.
         claims.AddRange(analysed.Select(a => (Object: a.procedure.Name.ToString(), a.procedure.Span, Analysis: a.Item2))
             .Concat(queried.Select(q => (Object: q.query.Path, q.query.Span, Analysis: q.Item2)))
             .Where(a => a.Analysis.Results is not null)
-            .SelectMany(a => ((IrOverrideSetting[])[IrOverrideSetting.ColumnJson, IrOverrideSetting.EndpointJson, IrOverrideSetting.ParameterJson]).SelectMany(setting =>
+            .SelectMany(a => ((IrOverrideSetting[])[IrOverrideSetting.ColumnJson, IrOverrideSetting.EndpointJson, IrOverrideSetting.ParameterJson, IrOverrideSetting.FunctionJson]).SelectMany(setting =>
                 summaries.Reads.ReadFrom(a.Span, setting).Select(name => new IrOverride(a.Object, "results", setting, null) { Via = name }))));
         var folds = IrDocumentFolds.Named(document).ToEquatableMap(name => name, name => SqlTypes.Fold(CollationFold.Named(name)));
 
@@ -115,7 +122,11 @@ public static class IrInference
             .Where(p => taken.Any(t => t.Owner == p.Owner && t.Name.Equals(p.Parameter, StringComparison.OrdinalIgnoreCase))
                 || claims.Any(c => c.Setting == IrOverrideSetting.ParameterJson && c.Via == p.Record.Parameter))
             .Select(p => p.Record);
-        return new Succeeded<IrDocument>(document with { Overrides = [.. claims], Folds = folds, Columns = [.. columns.Select(c => c.Record)], Endpoints = [.. endpoints.Select(e => e.Record)], Parameters = [.. recorded] }, [.. warnings]);
+
+        // A function's declaration is recorded where an object's claim rests on it, for the same reason: one nothing here reads would
+        // only move the document's version.
+        var read = functions.Select(f => f.Record).Where(f => claims.Any(c => c.Setting == IrOverrideSetting.FunctionJson && c.Via == f.Declared));
+        return new Succeeded<IrDocument>(document with { Overrides = [.. claims], Folds = folds, Columns = [.. columns.Select(c => c.Record)], Endpoints = [.. endpoints.Select(e => e.Record)], Parameters = [.. recorded], Functions = [.. read] }, [.. warnings]);
     }
 
     /// <summary>
@@ -131,7 +142,7 @@ public static class IrInference
         ArgumentNullException.ThrowIfNull(column);
         if (model.FindReadable(view) is not View found)
             return [];
-        var read = new Summaries(model, new Dictionary<ObjectName, DeclaredResults>(), [], SessionOptions.NotKnown, [], [], []).View(found, uncommitted: false, found.Span);
+        var read = new Summaries(model, new Dictionary<ObjectName, DeclaredResults>(), [], SessionOptions.NotKnown, [], [], [], []).View(found, uncommitted: false, found.Span);
         var index = read.Names?.ToList().FindIndex(n => n.Equals(column, StringComparison.OrdinalIgnoreCase)) ?? -1;
         return index >= 0 && read.From is { } from && index < from.Count ? [.. from[index].Select(c => c.Column).Distinct(StringComparer.Ordinal)] : [];
     }

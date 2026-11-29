@@ -110,6 +110,12 @@ public sealed record HaruspexConfig
     /// </summary>
     public EquatableArray<ParameterDeclaration> Parameters { get; init; } = [];
 
+    /// <summary>
+    /// The CLR scalar functions declared to return JSON of a schema (<c>functions</c>), each translated into the IR, in the order
+    /// written; empty when the file declares none. A CLR table function's column is declared under <see cref="Columns"/>.
+    /// </summary>
+    public EquatableArray<FunctionDeclaration> Functions { get; init; } = [];
+
     /// <summary>The warnings the file acknowledges (<c>acknowledge</c>), each by its code and subject, in the order written.</summary>
     public EquatableArray<Acknowledgement> Acknowledged { get; init; } = [];
 

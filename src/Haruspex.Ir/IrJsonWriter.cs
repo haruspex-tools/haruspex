@@ -163,6 +163,29 @@ public static class IrJsonWriter
                 json.WriteEndArray();
             }
 
+            // Left out when no function is declared, so that such a document reads as it did in 0.39.
+            if (document.Functions.Count > 0)
+            {
+                json.WriteStartArray("functions");
+                foreach (var function in IrDocumentOrder.Functions(document))
+                {
+                    json.WriteStartObject();
+                    json.WriteString("function", function.Function);
+                    if (function.Column is not null)
+                        json.WriteString("column", function.Column);
+                    json.WriteString("schema", function.Schema);
+                    if (function.Pointer is not null)
+                        json.WriteString("pointer", function.Pointer);
+                    json.WriteStartObject("files");
+                    foreach (var (file, sha256) in function.Files.OrderBy(f => f.Key, StringComparer.Ordinal))
+                        json.WriteString(file, sha256);
+                    json.WriteEndObject();
+                    json.WriteEndObject();
+                }
+
+                json.WriteEndArray();
+            }
+
             json.WriteStartArray("unknowns");
             foreach (var unknown in IrDocumentOrder.Unknowns(document))
             {
