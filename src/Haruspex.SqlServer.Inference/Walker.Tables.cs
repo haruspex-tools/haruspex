@@ -49,6 +49,17 @@ internal sealed partial class Walker
                 return Unknown(name, Unsupported(IrUnknownReason.UnnamedColumn, $"{how} {name} has a column without a name, or two of one name, which SQL Server refuses.", at));
             // Through a set operation SQL Server does not copy IDENTITY (observed: Select_into_from_a_union_does_not_copy_an_identity).
             var identity = select.QueryExpression is QuerySpecification query ? Identities(query, scope) : new bool?[row.Columns.Count];
+
+            // IDENTITY(…) beside a column that inherits the property, or beside another IDENTITY(…), is refused (8108, 8109,
+            // observed: The_identity_function_beside_another_identity_column_is_refused), so a column that may be one makes
+            // what the statement does unknown.
+            if (select.QueryExpression is QuerySpecification made && made.SelectElements.Any(e => e is SelectScalarExpression { Expression: IdentityFunctionCall })
+                && identity.Count(i => i != false) > 1)
+            {
+                return Unknown(name, Unsupported(IrUnknownReason.UnsupportedStatement,
+                    $"{how} {name} makes an identity column by IDENTITY() beside another column that may be one, which SQL Server refuses (8108).", at));
+            }
+
             // Never null: a column without a name was refused above.
             return new KnownTable(name, [.. row.Columns.Select((c, i) => new TempColumn(c.Name!, Stored(c.Value, $"{name}.{c.Name}", c.At, c.Expression), null, identity[i]))]);
         }, why => Unknown(name, why));

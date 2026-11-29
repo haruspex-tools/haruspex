@@ -223,6 +223,16 @@ internal static class AutoPlacement
         ("view", "FROM dbo.v AS t", true, false),
     ];
 
+    /// <summary>
+    /// Select lists with <c>IDENTITY(…)</c> beside another column, over <c>t</c>, and the error that refuses each, 0 for none: a
+    /// column that inherits the property (8108) or a second <c>IDENTITY(…)</c> (8109).
+    /// </summary>
+    public static readonly (string List, int Refused)[] IdentityBeside =
+    [
+        ("IDENTITY(int, 1, 1) AS a, t.id", 8108), ("IDENTITY(int, 1, 1) AS a, +t.id AS b", 8108), ("IDENTITY(int, 1, 1) AS a, IIF(1=1, t.id, 0) AS b", 8108),
+        ("IDENTITY(int, 1, 1) AS a, IDENTITY(int, 1, 1) AS b", 8109), ("IDENTITY(int, 1, 1) AS a, CAST(t.id AS int) AS b", 0), ("IDENTITY(int, 1, 1) AS a, t.id + 0 AS b", 0),
+    ];
+
     /// <summary>The <c>WITH</c> the shape named <c>cte</c> reads.</summary>
     public const string IdentityCte = "WITH c AS (SELECT t0.id, t0.n, t0.k FROM dbo.t AS t0) ";
 

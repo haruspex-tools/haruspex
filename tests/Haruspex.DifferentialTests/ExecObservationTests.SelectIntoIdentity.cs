@@ -124,6 +124,37 @@ public partial class ExecObservationTests
     }
 
     [Fact]
+    public async Task The_identity_function_beside_another_identity_column_is_refused()
+    {
+        // Refused when the procedure is created, where the table exists, and when it runs: no table is made.
+        await server.RequireAsync();
+        var token = TestContext.Current.CancellationToken;
+        await using var database = await server.ScratchAsync();
+        foreach (var batch in IdentitySetup)
+            await database.ExecuteAsync(batch, token);
+        await using var connection = await database.OpenAsync(token);
+
+        var refused = new List<string>();
+        foreach (var (list, _) in AutoPlacement.IdentityBeside)
+        {
+#pragma warning disable CA2100 // The test's own batch.
+            await using var command = new SqlCommand($"EXEC (N'SELECT {list.Replace("'", "''", StringComparison.Ordinal)} INTO #x FROM dbo.t AS t;');", connection);
+#pragma warning restore CA2100
+            try
+            {
+                await command.ExecuteNonQueryAsync(token);
+                refused.Add($"{list}: 0");
+            }
+            catch (SqlException error)
+            {
+                refused.Add($"{list}: {error.Number.ToString(CultureInfo.InvariantCulture)}");
+            }
+        }
+
+        Assert.Equal(AutoPlacement.IdentityBeside.Select(b => $"{b.List}: {b.Refused.ToString(CultureInfo.InvariantCulture)}"), refused);
+    }
+
+    [Fact]
     public async Task An_insert_without_a_column_list_fills_the_columns_after_a_copied_identity_by_position()
     {
         // Two values for a table of three int columns: the server skips id, made through a unary plus, so the NULLs go into

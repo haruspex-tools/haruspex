@@ -96,6 +96,24 @@ public partial class ExecTests
     public void The_identity_function_makes_an_identity_column_over_a_join() =>
         AssertIdentity(MadeAndInserted("IDENTITY(int, 1, 1) AS a, @p AS k", "FROM dbo.t AS t JOIN dbo.p AS p ON p.t_id = t.id"));
 
+    public static TheoryData<string> IdentityBeside => [.. AutoPlacement.IdentityBeside.Where(b => b.Refused != 0 || b.List.Contains("CAST", StringComparison.Ordinal)).Select(b => b.List)];
+
+    [Theory]
+    [MemberData(nameof(IdentityBeside))]
+    public void The_identity_function_beside_a_column_that_may_be_an_identity_column_makes_no_table(string list)
+    {
+        // Observed: The_identity_function_beside_another_identity_column_is_refused. CAST(t.id AS int) is accepted there, but it
+        // may be an identity column here, so claims less.
+        var doc = InferProcedure.Infer("*.*", ("tables.sql", IdentityTables), ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT {list}, t.k INTO #x FROM dbo.t AS t; SELECT x.k FROM #x AS x;"));
+
+        Assert.Contains(doc.Unknowns, u => u.Object == "dbo.p" && u.Detail.Contains("8108", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_identity_function_beside_an_expression_that_stays_one_makes_a_table() =>
+        // Observed: The_identity_function_beside_another_identity_column_is_refused (t.id + 0 is accepted).
+        AssertIdentity(MadeAndInserted("IDENTITY(int, 1, 1) AS a, t.id + 0 AS b, @p AS k", callee: "dbo.two"));
+
     public static TheoryData<string> OverOtherColumns => [.. AutoPlacement.OverOtherColumns];
 
     [Theory]
