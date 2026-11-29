@@ -1,0 +1,94 @@
+# A REST response may be typed from the service's OpenAPI document
+
+**Date:** 29 Nov 2026; provisional until the coordinator agrees it and the maintainer settles it at the merge.
+
+**Decision.** A service entry in the config file (`services`) names the URL the SQL calls a service at and the service's OpenAPI
+document, a local file or a URL. Each operation of the document declares an endpoint, as an `endpoints` entry does
+([decision 0140](0140-a-rest-response-is-typed-from-a-schema-declared-for-its-endpoint.md)). Its URL is the service's followed
+by the operation's path, and its response is the union of the JSON every status it lists may hold. An operation whose responses
+the document doesn't give for every status, or gives in a form haruspex can't read exactly, is unknown, saying why.
+
+- **The form.** `"services": [{ "url": "https://gateway.example/billing", "openapi": "openapi/billing.json" }]`. `url` is an
+  `https` URL with its host and any path a gateway puts before the service's own, without a `{name}`, a query or a fragment; a
+  `/` at its end is dropped. `openapi` is a JSON document of OpenAPI 3.0 or 3.1: a file relative to the config file, or a URL.
+  `unlisted`, if given, is a JSON Schema file of the body of a status the document lists no response for (below).
+- **The URL is the service's, never the document's.** The document's `servers` are never read: a gateway, a proxy or another
+  deployment calls the service at another URL, and the SQL says which. An operation or a path that names `servers` of its own
+  may not be under `url`, so it is unknown.
+- **Matching.** An operation's URL is matched as an endpoint's is: the scheme and host without case, the rest exactly, and a
+  `{name}` one segment, never empty, never `.` or `..`, holding none of `/`, `?`, `#`, `&` or `=`. A name the document writes
+  with other characters (`{plan-id}`) is written with `_` for each (`{plan_id}`), since only its place matters. An OpenAPI
+  path holds no query, which belongs to its operation's parameters, so any query may follow it: `…/plans?tier=basic` is
+  `GET /plans`. A call that more than one operation may match is unknown, as for endpoints. OpenAPI says a path without names
+  is matched before one with them (`/plans/current` before `/plans/{id}`), but the service routes the call, not the
+  document, so haruspex claims neither. Only `get`, `put`, `post`, `delete` and `patch` are read: an endpoint is declared for
+  those.
+- **Beside `endpoints`.** Both may be given. An endpoint whose method and URL are an operation's, its names aside, takes the
+  operation's place: it is the person's word on what that operation sends, as for a gateway that changes the reply. Any other
+  overlap is two matches for a call that may reach both, which is unknown.
+- **What every status holds.** `result` is the body of a reply of any status (decision 0140), so an operation's response is
+  the union of the schemas of every status it lists, each range (`4XX`) and `default` included. A media type is JSON when
+  it is `application/json`, a type of it (`application/problem+json`), or a range that holds it (`*/*`, `application/*`), its
+  parameters aside. A JSON media type without a schema holds any JSON. A response with no content has no body, which leaves
+  `result` out, and a body that isn't JSON fails a call that accepts JSON (11558), so neither adds to the union.
+- **A status the document doesn't list.** A reply may have a status the document doesn't list: a gateway's 401 or 429, a
+  platform's 500, a proxy's 502. Without `default`, the document says nothing of such a body, so the operation's response is
+  unknown, saying which statuses it lists. The service's `unlisted` declares such a body, once for every operation, and joins
+  the union; `default` in the document does the same for its operation. A declared response is checked at runtime, as every
+  declaration is, so a reply whose body the union doesn't allow fails the generated validator, loudly, never silently.
+  `haruspex explain` names the document and the operation the type came from.
+- **Translating a schema, exactly or not at all.** A schema is rewritten into the JSON Schema 2020-12 that declarations read
+  ([the subset](../configuration.md#the-json-schemas-a-declaration-reads)), and read as an endpoint's response is.
+  - OpenAPI 3.0's `nullable: true` allows null, also beside `$ref` or `allOf`: 3.0 says the siblings of `$ref` don't apply, but a
+    service whose document writes `nullable` there may send null, and allowing it is wider than the document, never narrower.
+  - A 3.0 `type` is one name; anything else is unknown. 3.0 has no `const`.
+  - A key that is `writeOnly` is sent in a request, not a reply, so a reply may leave it out whatever `required` says.
+  - `readOnly`, `discriminator`, `example`, `xml`, `externalDocs`, `deprecated` and `x-` extensions are annotations: they change
+    no value's validity.
+  - `allOf` is one object of its branches' keys where each branch is an object schema of `properties` and `required` alone, and
+    a key two branches give has the same schema in both. Any other `allOf` is unknown.
+  - OpenAPI 3.1 is JSON Schema 2020-12 as it is, with the same `allOf`, and a `jsonSchemaDialect` of any other dialect is unknown.
+    `nullable` is no keyword of 3.1.
+  - Every `$ref` is followed and written in place: within the document, to another file relative to it, or to a URL, fetched. A
+    file that declares no OpenAPI version is read in the version of the document that refers to it. A schema that refers to
+    itself is unknown, since a recursive one isn't supported yet.
+- **A keyword not translated.** An assertion that only refuses values (`minimum`, `pattern`, `uniqueItems`, `not`, …) is not
+  checked, and is warned of once for the document (HAR3151), as in any declared JSON Schema: the type is then wider than the
+  document's, never narrower. Any other keyword, one neither of JSON Schema nor of OpenAPI, and not an `x-` extension, may allow
+  values the type would refuse (a misspelt `nullable`, or `nullable` in 3.1), so it makes the operation's response unknown,
+  naming it.
+- **A URL is a fetch, on every run.** The document is fetched with the platform's HTTP client, sending no credentials and no
+  cookies, over `https`, or over `http` from the machine itself only (`localhost`, `127.0.0.1`, `::1`), within 30 seconds. A
+  fetch that can't connect, a status other than 2xx and a document that isn't JSON are errors naming the URL, which stop the
+  run: never an unknown, and never an earlier copy. A local file is the reproducible form, and the documentation says so. A
+  document written in YAML is not read (it is an error saying to convert it), and Swagger 2.0 is not read (an error saying so):
+  each needs a reader of its own, and the first a new dependency.
+- **The IR (0.36, unchanged).** Each operation a call reads is recorded as an endpoint declaration: its method and URL; the
+  document as `schema`, as the config file names it (a URL as it is); the operation's responses as `pointer`
+  (`/paths/~1plans~1{id}/get/responses`); and the SHA-256 of every document and schema file it read, so a changed document is
+  a change `check` reports. An operation nothing reads isn't recorded: a document may hold hundreds, of which the SQL calls a few.
+
+**Context.** REST1 typed a response from a JSON Schema declared for each endpoint. Most services publish an OpenAPI document
+instead, holding every operation's responses, so a team would write again for each endpoint what the document already says.
+
+**Alternatives.**
+- *Type an unlisted status as the union of those listed.* The document says nothing of it, and a gateway's error is not the
+  service's, so that claims what nobody said. The validator would catch it at runtime, but a type that is wrong in the common
+  case of a gateway's 401 is one a reader can't trust.
+- *Read the document's `servers`.* A service is often called through a gateway at another URL, or at a deployment the document
+  doesn't name; `url` is what the SQL sends, so it is what a call is matched against.
+- *Prefer a path without names, as OpenAPI does.* The service routes the call; a gateway's rules or a service's own may not
+  follow the document's, so a call two paths match claims neither.
+- *Make the whole response unknown for any keyword not checked.* Leaving out an assertion that only refuses values gives a wider
+  type, which no value the document allows breaks; an operation with `minimum: 0` in it would otherwise lose its type for no
+  gain in soundness.
+- *Keep a copy of a fetched document for a run without the network.* A copy may be stale without anyone knowing; a local file
+  the person keeps is a copy they chose.
+
+**Reason.** What a service sends is the service's, so only a declaration can say it; its OpenAPI document is that declaration,
+written once by the service's owners. Reading it exactly, or not at all, keeps a declared response a claim of the document's,
+never haruspex's guess, and the statuses it doesn't speak for stay unknown until someone does.
+
+**In the code:** `OpenApiService`, `OpenApiSchemas`, `OpenApiDocuments` and `ConfigReader` in the config layer;
+`DeclaredEndpoint.Unknown` and `DeclaredEndpoint.Operation`, `UrlTemplate`'s query after an operation's path, and
+`IrInference`, which records the operations read, in Inference; `docs/configuration.md`, "Calls to REST services: `services`".

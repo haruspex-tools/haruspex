@@ -149,7 +149,7 @@ HAR3003
 haruspex.json:1:97: error HAR3003: objects: The key "objects" is written twice in one object.
 
 HAR3004
-haruspex.json:1:77: error HAR3004: colour: unknown setting "colour". The settings here are $schema, source, baseline, references, builds, collation, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, session, check, acknowledge.
+haruspex.json:1:77: error HAR3004: colour: unknown setting "colour". The settings here are $schema, source, baseline, references, builds, collation, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge.
 
 HAR3005
 haruspex.json:1:88: error HAR3005: objects: must be "strip" or "strict", not "loose".
@@ -249,6 +249,9 @@ haruspex.json:1:224: error HAR3114: procedures["lib.p"].results.json.$defs.node.
 
 HAR3115
 schemas/extra.schema.json:1:1: error HAR3115: allows the JSON null at its top, which haruspex can't type in a column's text yet. A column with no value is NULL in SQL, which its own nullability says, so leave "null" out here.
+
+HAR3116
+haruspex.json:1:139: error HAR3116: services[0].openapi: openapi/loans.json is Swagger 2.0, which haruspex doesn't read: convert it to OpenAPI 3.0 or 3.1, which the tools that write Swagger also write.
 
 HAR3150
 haruspex.json:1:155: warning HAR3150: procedures["lib.p"].results.json.format: "ipv4" is not a format haruspex checks, so the generated schema does not check it.

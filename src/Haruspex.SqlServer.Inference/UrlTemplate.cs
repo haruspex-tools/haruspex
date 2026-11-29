@@ -20,10 +20,14 @@ internal sealed class UrlTemplate
     /// <summary>The template's parts: a character it holds, or null for a <c>{name}</c>. Its scheme and host are upper case, so that they compare without case.</summary>
     private readonly char?[] parts;
 
-    private UrlTemplate(string text, char?[] parts)
+    /// <summary>Whether any query may follow the template, as one may follow an OpenAPI operation's path, which never holds one.</summary>
+    private readonly bool anyQuery;
+
+    private UrlTemplate(string text, char?[] parts, bool anyQuery)
     {
         Text = text;
         this.parts = parts;
+        this.anyQuery = anyQuery;
     }
 
     /// <summary>The URL as the declaration writes it.</summary>
@@ -32,9 +36,11 @@ internal sealed class UrlTemplate
     /// <summary>
     /// The template <paramref name="url"/> writes; null when it isn't one, with why: it must be an absolute <c>https</c> URL, its host
     /// written out, each <c>{</c> closed by a <c>}</c> around a name, and no two names side by side, which would leave where one ends
-    /// unsaid.
+    /// unsaid. With <paramref name="anyQuery"/>, a URL that holds no query stands also for itself followed by <c>?</c> and any
+    /// query: the URL of an operation of an OpenAPI document, whose query parameters are the operation's
+    /// (docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md).
     /// </summary>
-    public static UrlTemplate? Parse(string url, out string problem)
+    public static UrlTemplate? Parse(string url, out string problem, bool anyQuery = false)
     {
         ArgumentNullException.ThrowIfNull(url);
         problem = "";
@@ -84,7 +90,7 @@ internal sealed class UrlTemplate
             }
         }
 
-        return new UrlTemplate(url, [.. parts]);
+        return new UrlTemplate(url, [.. parts], anyQuery && url.IndexOf('?', host) < 0);
     }
 
     /// <summary>
@@ -126,7 +132,7 @@ internal sealed class UrlTemplate
         bool From(int t, int s)
         {
             if (t == parts.Length)
-                return s == text.Count;
+                return s == text.Count || (anyQuery && text[s] == '?');
             if (memo.TryGetValue((t, s), out var known))
                 return known;
             bool matched;

@@ -106,6 +106,9 @@ public static class ConfigReader
         /// <summary>The schema files the declarations read, each read once.</summary>
         private SchemaFiles SchemaFiles => field ??= new(directory, Problems);
 
+        /// <summary>The OpenAPI documents the services read, each read or fetched once.</summary>
+        private OpenApiDocuments Documents => field ??= new(directory, Problems);
+
         public HaruspexConfig Root(JsonValue value, string directory)
         {
             var config = new HaruspexConfig { File = file, Directory = directory, Reserved = reserved };
@@ -114,6 +117,7 @@ public static class ConfigReader
 
             // serverOnly is about the functions' file, which "emit" may name after it.
             JsonValue? serverOnlyAt = null;
+            List<EndpointDeclaration> operations = [];
 
             foreach (var member in root.Members)
             {
@@ -201,6 +205,9 @@ public static class ConfigReader
                     case "endpoints":
                         config = config with { Endpoints = [.. Endpoints(member.Value, path)] };
                         break;
+                    case "services":
+                        operations = Services(member.Value, path);
+                        break;
                     case "session":
                         config = config with { Session = Session(member.Value, path) };
                         break;
@@ -223,9 +230,17 @@ public static class ConfigReader
 
                         break;
                     default:
-                        Unknown(member, path, "$schema, source, baseline, references, builds, collation, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, session, check, acknowledge");
+                        Unknown(member, path, "$schema, source, baseline, references, builds, collation, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge");
                         break;
                 }
+            }
+
+            // An endpoint the config file declares is the person's word on it, so it takes the place of an operation of a service's
+            // document for the same method and URL: a gateway may change what the service sends.
+            if (operations.Count > 0)
+            {
+                var declared = config.Endpoints.Select(e => Template(e.Record.Method, e.Record.Address)).ToHashSet(StringComparer.Ordinal);
+                config = config with { Endpoints = [.. config.Endpoints, .. operations.Where(o => !declared.Contains(Template(o.Record.Method, o.Record.Address)))] };
             }
 
             if (serverOnlyAt is not null && !config.Emitters.Contains(Emitter.Mssql))
@@ -1366,6 +1381,108 @@ public static class ConfigReader
             }
 
             return endpoints;
+        }
+
+        /// <summary>
+        /// <c>services</c>: each <c>{ "url", "openapi", "unlisted" }</c>, a service the SQL calls at <c>url</c> (its gateway's prefix
+        /// included) and the OpenAPI document of its operations, a file relative to this file or a URL, which is fetched. Each URL
+        /// once. Read into the endpoints its operations declare (<see cref="OpenApiService"/>).
+        /// </summary>
+        private List<EndpointDeclaration> Services(JsonValue value, string path)
+        {
+            var endpoints = new List<EndpointDeclaration>();
+            var urls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (value is not JsonArrayValue array)
+            {
+                Report(ConfigCodes.WrongKind, value, path, "must be an array of services, each { \"url\", \"openapi\" }.");
+                return endpoints;
+            }
+
+            for (var i = 0; i < array.Items.Count; i++)
+            {
+                var itemPath = Index(path, i);
+                if (Object(array.Items[i], itemPath) is not { } entry)
+                    continue;
+                string? url = null, document = null;
+                JsonLocation? urlAt = null, documentAt = null;
+                (string File, string Pointer, JsonLocation At)? unlisted = null;
+                foreach (var member in entry.Members)
+                {
+                    var memberPath = Child(itemPath, member.Name);
+                    switch (member.Name)
+                    {
+                        case "url":
+                            url = NonEmpty(member.Value, memberPath);
+                            urlAt = At(member.Value, memberPath);
+                            if (url is not null && ServiceUrlProblem(url) is { } problem)
+                            {
+                                Problems.Add(ConfigCodes.BadPattern.At(urlAt, problem));
+                                url = null;
+                            }
+
+                            break;
+                        case "openapi":
+                            document = NonEmpty(member.Value, memberPath);
+                            documentAt = At(member.Value, memberPath);
+                            break;
+                        case "unlisted":
+                            if (NonEmpty(member.Value, memberPath) is not { } reference)
+                                break;
+                            var hash = reference.IndexOf('#', StringComparison.Ordinal);
+                            var schemaPath = hash < 0 ? reference : reference[..hash];
+                            if (DeclaredSchema.IsRemote(schemaPath))
+                            {
+                                Problems.Add(ConfigCodes.ForeignReference.At(At(member.Value, memberPath), DeclaredSchema.Remote(schemaPath)));
+                                break;
+                            }
+
+                            unlisted = (Path.GetFullPath(Path.Combine(directory, schemaPath)), hash < 0 ? "" : reference[(hash + 1)..], At(member.Value, memberPath));
+                            break;
+                        default:
+                            Unknown(member, memberPath, "url, openapi, unlisted");
+                            break;
+                    }
+                }
+
+                var at = new JsonLocation(file, itemPath, array.Items[i].Line, array.Items[i].Column);
+                var missing = new[] { ("url", url is null), ("openapi", document is null) }
+                    .Where(m => m.Item2 && !entry.Members.Any(e => e.Name == m.Item1)).Select(m => $"\"{m.Item1}\"").ToList();
+                if (missing.Count > 0)
+                {
+                    Problems.Add(ConfigCodes.NeedsAnother.At(at, $"a service needs {string.Join(" and ", missing)}: the URL the SQL calls it at, and its OpenAPI document, a file relative to this file or a URL."));
+                    continue;
+                }
+
+                if (url is null || document is null || urlAt is null || documentAt is null)
+                    continue;
+                url = url.TrimEnd('/');
+                if (!urls.Add(url))
+                {
+                    Problems.Add(ConfigCodes.KeyTwice.At(at, $"declares the service at {url} again: a service is declared once."));
+                    continue;
+                }
+
+                var key = OpenApiDocuments.IsUrl(document) ? new Uri(document).AbsoluteUri : Path.GetFullPath(Path.Combine(directory, document));
+                endpoints.AddRange(new OpenApiService(Documents, SchemaFiles, Problems).Read(url, key, unlisted, at, documentAt, urlAt));
+            }
+
+            return endpoints;
+        }
+
+        /// <summary>Why a service's URL can't be the start of the URLs the SQL calls; null when it can.</summary>
+        private static string? ServiceUrlProblem(string url) =>
+            !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Host.Length == 0
+                ? $"'{url}' is not an https URL with its host: SQL Server calls only https endpoints (31610)."
+                : url.IndexOfAny(['{', '}', '?', '#']) >= 0
+                    ? $"'{url}' has a {{name}}, a query or a fragment: a service's URL is the start of every URL it is called at, and its document's paths follow it."
+                    : null;
+
+        /// <summary>A method and URL with each <c>{name}</c> written <c>{}</c>, and its scheme and host in upper case: the same endpoint whatever its names.</summary>
+        private static string Template(string method, string address)
+        {
+            var host = address.IndexOf('/', address.IndexOf("://", StringComparison.Ordinal) is var s and >= 0 ? s + 3 : 0);
+            var text = host < 0 ? address.ToUpperInvariant() : address[..host].ToUpperInvariant() + address[host..];
+            return method + " " + Regex.Replace(text, @"\{[^{}]*\}", "{}");
         }
 
         private PathOverride? PathOverride(JsonMember entry, string path)

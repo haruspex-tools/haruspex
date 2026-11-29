@@ -934,11 +934,69 @@ SELECT JSON_VALUE(@response, '$.result.name') AS name, JSON_QUERY(@response, '$.
   `via` the method and URL). A declaration is a claim about someone else's service, which the generated validator checks on every
   reply.
 
+## Calls to REST services: `services`
+
+**For a procedure that calls a service whose OpenAPI document you have**, rather than one schema per endpoint.
+
+A service entry names the URL the SQL calls the service at and its OpenAPI document, once, and each of the document's operations
+declares an endpoint as an [`endpoints`](#calls-to-rest-endpoints-endpoints) entry does
+([decision 0156](decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md)):
+
+```jsonc
+"services": [
+  { "url": "https://billing.example/api", "openapi": "openapi/billing.json" },
+  { "url": "https://gateway.example/payments", "openapi": "https://payments.example/openapi.json", "unlisted": "schemas/gateway-error.json" }
+]
+```
+
+With a document whose `GET /plans/{id}` answers `200` with a `Plan` and `default` with an `Error`, a procedure that calls
+`https://billing.example/api/plans/` and a plan's number with `GET` reads `result` as `Plan | Error`.
+
+- **`url`** is the `https` URL the SQL calls the service at, with any path a gateway puts before the service's own: each of the
+  document's paths follows it. It holds no `{name}`, query or fragment, and a `/` at its end is dropped. The document's
+  `servers` are never read, so a service called through a gateway, such as Azure API Management, is matched at the gateway's
+  URL, which is what the SQL sends. An operation or path that names `servers` of its own may be elsewhere, and is unknown.
+- **`openapi`** is the document: OpenAPI 3.0 or 3.1, in JSON. A file relative to this file is the reproducible form: the same
+  file gives the same output on every machine. A URL (`https`) is fetched on every run, sending no credentials; a run that
+  can't fetch it, or gets a status other than 2xx, or a document that isn't JSON, stops with an error naming the URL, and never
+  falls back to an earlier copy. To work without the network, keep a copy beside this file and name that. A document in YAML
+  is refused: convert it to JSON, whose content is the same. Swagger 2.0 is refused too: convert it to OpenAPI 3.
+- **`unlisted`**, if given, is the JSON Schema file of the body of a reply whose status the document lists no response for,
+  relative to this file, with a JSON Pointer after `#` when it isn't the whole file.
+- **Which calls take an operation.** A call's URL and method are read as for `endpoints`. The service's URL followed by the
+  operation's path is matched as an endpoint's URL is, with any query after it, since an OpenAPI path holds none: a `{name}`
+  stands for one segment. Where every URL and method a call may send match one operation, `result` is its response. A call
+  that may match no operation, or more than one, leaves `result` unknown, saying why: OpenAPI's rule that `/plans/current` is
+  matched before `/plans/{id}` is the document's, not the service's, so both match.
+- **The response is what every status holds.** `result` is the union of the JSON schemas of every status the operation lists,
+  ranges such as `4XX` and `default` included, for `application/json`, a type of it such as `application/problem+json`, `*/*`
+  and `application/*`. A response with no content, or with content that isn't JSON, adds nothing: a reply with no body leaves
+  `result` out, and one that isn't JSON fails the call.
+- **A status the document doesn't list.** A gateway's 401 or 429, or a platform's 500, may reach the procedure with any body.
+  Where an operation has no `default`, the document says nothing of such a body, so its response is unknown, saying which
+  statuses it lists, until the service gives `unlisted`. The declared response is checked at runtime, as every declaration is:
+  a reply whose body it doesn't allow fails the generated validator, and `haruspex explain` names the document the type came
+  from.
+- **A gateway that changes the reply** (a policy that rewrites the body) sends what the service's document doesn't say. Name
+  the gateway's own exported document, or declare the operation in `endpoints`: an endpoint whose method and URL are an
+  operation's takes its place, whatever its `{name}`s are called.
+- **The schemas** are read as [any declared JSON Schema](#the-json-schemas-a-declaration-reads) is, after OpenAPI's own forms are
+  rewritten exactly: 3.0's `nullable` allows null (beside a `$ref` too), a `writeOnly` key may be left out of a reply,
+  `discriminator`, `example`, `readOnly` and `x-` extensions change nothing, and `allOf` of objects is one object of their
+  keys. 3.1's schemas are JSON Schema 2020-12 as they are. Every `$ref` is followed, to another file or a URL too, which is
+  fetched. What can't be rewritten exactly makes the operation's response unknown, saying why: an `allOf` that isn't of
+  objects, a recursive schema, or a keyword neither JSON Schema nor OpenAPI has, which may allow values the type would refuse
+  (`nullable` in 3.1 is one). An assertion that only refuses values, such as `minimum` or `pattern`, isn't checked, and is warned
+  of once (HAR3151): the type is wider than the document's, never narrower.
+- **The IR records each operation a call reads**, with the document, the operation's responses as a pointer
+  (`/paths/~1plans~1{id}/get/responses`) and the SHA-256 of every document and file it read, so a changed document is a change
+  `check` reports. An operation no call reads isn't recorded.
+
 ## The JSON Schemas a declaration reads
 
 **For whoever writes the JSON Schema** of declared results, of a column's JSON or of an endpoint's response.
 
-Declared results, declared columns, parameters, functions and endpoints read a JSON Schema (draft 2020-12), and translate it into haruspex's own types. The subset
+Declared results, declared columns, parameters, functions, endpoints and services read a JSON Schema (draft 2020-12), and translate it into haruspex's own types. The subset
 read:
 
 | Keyword | How it is read |
@@ -951,7 +1009,7 @@ read:
 | `anyOf`, `oneOf` | A value of any branch: a union. `oneOf` is read as `anyOf`, which also accepts a value two branches accept: wider, so never refusing a value the schema allows. A branch of `null` alone makes the value nullable. A keyword beside them is a warning, and not checked. |
 | `minLength`, `maxLength` | A string's minimum and maximum length, counted in code points as JSON Schema counts them, as the generated checks do too (Zod's own check counts code points, observed in `ZodObservationTests`). |
 | `format` | `date`, `time`, `date-time` (with an offset), `date-time-local` (without one, as SQL Server writes `datetime2`), `uuid`, and `int32` or `int64` on an `integer`. An `integer` without a format is checked as a number; one of `int64` follows the rule for large integers in JSON. In a column's JSON, `time`, `date-time` and `date-time-local` are read as strings, with HAR3150: an application may write forms RFC 3339 allows (a time's offset, a lower-case `t` or `z`, a leap second) that the checks of SQL Server's forms refuse. Any other format is a warning, HAR3150, and not checked. |
-| `$ref` | A JSON Pointer in the same document (`#/$defs/person`), or another local file, relative to the file that refers to it, with a pointer after `#` or without one for the whole file. A reference to a schema on the network is an error: haruspex never fetches one. A schema that refers to itself is an error, since a recursive one isn't supported yet. |
+| `$ref` | A JSON Pointer in the same document (`#/$defs/person`), or another local file, relative to the file that refers to it, with a pointer after `#` or without one for the whole file. A reference to a schema on the network is an error: haruspex never fetches one, except from a [service's OpenAPI document](#calls-to-rest-services-services). A schema that refers to itself is an error, since a recursive one isn't supported yet. |
 | `{}`, `true` | Any JSON value: an object, an array, a string, a number, a boolean or `null`, of any content. It is a type of its own, not an unknown ([decision 0094](decisions/0094-any-json-is-a-type-of-its-own.md)). |
 
 Annotations (`title`, `description`, `$schema`, `$comment`, `examples`, …) are ignored. **Any other keyword is a warning**,

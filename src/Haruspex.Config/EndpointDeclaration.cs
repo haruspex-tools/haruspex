@@ -17,6 +17,18 @@ namespace Haruspex.Config;
 /// <param name="UrlAt">Where its URL is written, for a problem with it.</param>
 public sealed record EndpointDeclaration(IrType Content, EquatableMap<string, IrObjectType> Types, IrEndpointDeclaration Record, JsonLocation At, JsonLocation UrlAt)
 {
+    /// <summary>
+    /// Why the response is unknown, for an operation of a service's OpenAPI document whose responses can't be read exactly
+    /// (<c>services</c>); null when <see cref="Content"/> is its type. Its <see cref="Content"/> is then any JSON, and never read.
+    /// </summary>
+    public string? Unknown { get; init; }
+
+    /// <summary>
+    /// Whether it is an operation of a service's OpenAPI document (<c>services</c>), whose path is followed by any query, and which
+    /// the IR records only where a call reads it; false for an endpoint the config file declares (<c>endpoints</c>).
+    /// </summary>
+    public bool Operation { get; init; }
+
     /// <summary>The methods an endpoint may be declared for: those SQL Server sends that may have a body in reply.</summary>
     public static IReadOnlyList<string> Methods { get; } = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 }

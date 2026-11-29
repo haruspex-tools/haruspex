@@ -92,6 +92,7 @@ HAR3112 E A reference outside the schema [Haruspex.Config.ConfigCodes.ForeignRef
 HAR3113 E A reference to nothing [Haruspex.Config.ConfigCodes.MissingReference]
 HAR3114 E A recursive schema [Haruspex.Config.ConfigCodes.RecursiveSchema]
 HAR3115 E A column's JSON declared null at its top [Haruspex.Config.ConfigCodes.NullColumnJson]
+HAR3116 E A document that isn't OpenAPI 3.0 or 3.1 [Haruspex.Config.ConfigCodes.NotOpenApi]
 HAR3150 W A format haruspex doesn't check [Haruspex.Config.ConfigCodes.UncheckedFormat]
 HAR3151 W A keyword haruspex doesn't check [Haruspex.Config.ConfigCodes.UncheckedKeyword]
 HAR3152 W A keyword ignored beside a reference [Haruspex.Config.ConfigCodes.IgnoredBesideReference]

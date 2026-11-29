@@ -23,7 +23,7 @@ internal sealed class DeclaredEndpoints
         this.reads = reads;
         foreach (var declared in endpoints)
         {
-            if (UrlTemplate.Parse(declared.Record.Address, out _) is { } url)
+            if (UrlTemplate.Parse(declared.Record.Address, out _, anyQuery: declared.Operation) is { } url)
                 this.endpoints.Add((url, declared));
         }
     }
@@ -63,9 +63,19 @@ internal sealed class DeclaredEndpoints
 
         if (found is null)
             return Unknown("it sends nothing that can be read");
+        if (found.Unknown is { } why)
+            return Unknown($"it sends to {found.Record.Endpoint}, an operation of {found.Record.Schema} whose response is not known: {why}");
         reads.Read(reader, IrOverrideSetting.EndpointJson, found.Record.Endpoint);
         if (!contents.TryGetValue(found, out var content))
-            contents[found] = content = Narrowed(IrShapes.ToShape(found.Content, found.Types, $"The response declared for {found.Record.Endpoint}", at), found.Record.Endpoint, at);
+        {
+            // An operation's response is what its document lists for every status, which explain says, since a status it doesn't list
+            // is one only a default or the service's unlisted speaks for.
+            var source = found.Operation
+                ? $"The responses {found.Record.Schema} lists for {found.Record.Endpoint}, for every status"
+                : $"The response declared for {found.Record.Endpoint}";
+            contents[found] = content = Narrowed(IrShapes.ToShape(found.Content, found.Types, source, at), found.Record.Endpoint, at);
+        }
+
         return content;
 
         UnknownShape Unknown(string why) =>

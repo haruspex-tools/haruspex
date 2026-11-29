@@ -16,14 +16,17 @@ const jsonText = (content: () => z.ZodType): z.ZodString => {
   }, { error: 'Expected JSON text holding a value of its content type' })
 }
 
-export const CallApiRowSchema = z.object({
-  /**
-   * Not known (json-shape-unknown); the IR's unknowns say why.
-   * To change it: type it in the config file with "type" and "import".
-   * Why: haruspex explain billing.call_api body
-   */
+/** A shape several types share, declared once; each is exported under its own name. */
+const shape35466d = z.object({
+  /** Not known (json-shape-unknown); the IR's unknowns say why. */
   body: z.unknown(),
 })
+
+/**
+ * body: To change it: type it in the config file with "type" and "import".
+ * body: Why: haruspex explain billing.call_api body
+ */
+export const CallApiRowSchema = shape35466d
 export type CallApiRow = z.infer<typeof CallApiRowSchema>
 
 /** billing.call_api: its parameters, checked before anything is sent. */
@@ -71,6 +74,57 @@ export type GetPlanParams = z.infer<typeof GetPlanParamsSchema>
 export const GetPlanSchema = z.array(GetPlanRowSchema).length(1, { error: "Expected exactly one row" })
 export type GetPlan = z.infer<typeof GetPlanSchema>
 
+export const GetPlanV2BodySchema = z.looseObject({
+  id: z.int32(),
+  name: z.string().max(40),
+  /**
+   * May be left out: the reply of a REST endpoint had no body, or the schema its response is declared with doesn't require the key.
+   * Why: haruspex explain billing.get_plan_v2 'body<json>.retired'
+   */
+  retired: z.iso.date().nullable().optional(),
+})
+export type GetPlanV2Body = z.infer<typeof GetPlanV2BodySchema>
+
+export const GetPlanV2Body2Schema = z.looseObject({
+  title: z.string(),
+  /**
+   * May be left out: the reply of a REST endpoint had no body, or the schema its response is declared with doesn't require the key.
+   * Why: haruspex explain billing.get_plan_v2 'body<json>.status'
+   */
+  status: z.number().optional(),
+})
+export type GetPlanV2Body2 = z.infer<typeof GetPlanV2Body2Schema>
+
+export const GetPlanV2RowSchema = z.object({
+  /**
+   * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent): `$.result` may be left out, as it is when the reply has no body; `$.result.name` is not a key the type lists, and the object may hold others of any value; JSON_VALUE gives NULL for an object, an array or text longer than 4,000 characters there under a lax path.
+   * Why: haruspex explain billing.get_plan_v2 name
+   */
+  name: z.string().max(4000).nullable(),
+  /**
+   * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent): `$.result` may be left out, as it is when the reply has no body; `$.result.title` is not a key the type lists, and the object may hold others of any value; JSON_VALUE gives NULL for an object, an array or text longer than 4,000 characters there under a lax path.
+   * Why: haruspex explain billing.get_plan_v2 problem
+   */
+  problem: z.string().max(4000).nullable(),
+  /**
+   * A string holding JSON, checked against the schema inside.
+   * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent): `$.result` may be left out, as it is when the reply has no body.
+   * Why: haruspex explain billing.get_plan_v2 body
+   */
+  body: jsonText(() => z.union([GetPlanV2BodySchema, GetPlanV2Body2Schema])).nullable(),
+})
+export type GetPlanV2Row = z.infer<typeof GetPlanV2RowSchema>
+
+/** billing.get_plan_v2: its parameters, checked before anything is sent. */
+export const GetPlanV2ParamsSchema = z.strictObject({
+  plan_id: z.int32().nullable(),
+})
+export type GetPlanV2Params = z.infer<typeof GetPlanV2ParamsSchema>
+
+/** billing.get_plan_v2: returns rows. */
+export const GetPlanV2Schema = z.array(GetPlanV2RowSchema).length(1, { error: "Expected exactly one row" })
+export type GetPlanV2 = z.infer<typeof GetPlanV2Schema>
+
 export const LinkedPageRowSchema = z.object({
   http_code: z.string().max(4000),
   /**
@@ -91,6 +145,17 @@ export type LinkedPageParams = z.infer<typeof LinkedPageParamsSchema>
 /** billing.linked_page: returns rows. */
 export const LinkedPageSchema = z.array(LinkedPageRowSchema).length(1, { error: "Expected exactly one row" })
 export type LinkedPage = z.infer<typeof LinkedPageSchema>
+
+/**
+ * body: To change it: type it in the config file with "type" and "import".
+ * body: Why: haruspex explain billing.list_invoices body
+ */
+export const ListInvoicesRowSchema = shape35466d
+export type ListInvoicesRow = z.infer<typeof ListInvoicesRowSchema>
+
+/** billing.list_invoices: returns rows. */
+export const ListInvoicesSchema = z.array(ListInvoicesRowSchema).length(1, { error: "Expected exactly one row" })
+export type ListInvoices = z.infer<typeof ListInvoicesSchema>
 
 /**
  * tier: May be left out: the reply of a REST endpoint had no body, or the schema its response is declared with doesn't require the key.

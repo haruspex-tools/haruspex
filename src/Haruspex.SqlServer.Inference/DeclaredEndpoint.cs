@@ -14,6 +14,19 @@ namespace Haruspex.SqlServer.Inference;
 public sealed record DeclaredEndpoint(IrType Content, EquatableMap<string, IrObjectType> Types, IrEndpointDeclaration Record)
 {
     /// <summary>
+    /// Why a call of it reads an unknown body, for an operation of a service's OpenAPI document whose responses can't be read
+    /// exactly; null when <see cref="Content"/> is its type
+    /// (docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md).
+    /// </summary>
+    public string? Unknown { get; init; }
+
+    /// <summary>
+    /// Whether it is an operation of a service's OpenAPI document: its URL is followed by any query, which an operation's path never
+    /// holds, and the IR records it only where a call reads it.
+    /// </summary>
+    public bool Operation { get; init; }
+
+    /// <summary>
     /// Why <paramref name="address"/> can't be an endpoint's URL; null when it can: an absolute <c>https</c> URL with its host, each
     /// <c>{name}</c> in its path or query, no two side by side (<see cref="UrlTemplate"/>).
     /// </summary>

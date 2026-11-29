@@ -28,6 +28,9 @@
   "endpoints": [
     { "url": "https://billing.example/plans/{id}", "method": "GET", "response": "../../../../fixtures/parcels/schemas/stops.schema.json#/$defs/route" },
   ],
+  "services": [
+    { "url": "https://billing.example/v2", "openapi": "../../../../fixtures/tariffs/openapi/billing.json", "unlisted": "../../../../fixtures/parcels/schemas/stops.schema.json#/$defs/route" },
+  ],
   "naming": {
     "replace": [{ "pattern": "#$", "with": "Row" }],
     "case": "camel",

@@ -1,5 +1,6 @@
 // The config file of an invented billing database that calls an invented REST service: a project, so that it is not deployed with
-// the fixtures the differential tests share, whose server can't call a REST endpoint. Each endpoint's response is declared.
+// the fixtures the differential tests share, whose server can't call a REST endpoint. Each endpoint's response is declared, and
+// version 2 of the service is named with its OpenAPI document.
 {
   "$schema": "../../../schemas/haruspex.schema.json",
   "source": "database",
@@ -12,5 +13,8 @@
     { "url": "https://billing.example/plans/{id}", "method": "GET", "response": "schemas/plan.schema.json" },
     { "url": "https://billing.example/plans", "method": "GET", "response": "schemas/plans.schema.json" },
     { "url": "https://billing.example/plans?tier={tier}", "method": "GET", "response": "schemas/plans.schema.json" },
+  ],
+  "services": [
+    { "url": "https://billing.example/v2", "openapi": "openapi/billing.json" },
   ],
 }

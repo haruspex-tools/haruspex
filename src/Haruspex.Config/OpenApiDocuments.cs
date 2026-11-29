@@ -1,0 +1,115 @@
+using System.Net;
+using System.Security.Cryptography;
+using Haruspex.Diagnostics;
+
+namespace Haruspex.Config;
+
+/// <summary>
+/// The documents a service's OpenAPI document reads: the document itself and every one a <c>$ref</c> reaches, each a local file
+/// or a URL fetched once, parsed, and hashed as a schema file is (<see cref="SchemaFiles.Text"/>), so that the IR records what was
+/// read and <c>check</c> reports a change. A document that can't be read, fetched or parsed is an error naming it: never an unknown,
+/// and never a copy kept from an earlier run
+/// (docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md).
+/// </summary>
+/// <param name="directory">The config file's folder, which a file's name in the IR is relative to.</param>
+/// <param name="problems">Where a document that can't be read is reported, once.</param>
+internal sealed class OpenApiDocuments(string directory, List<Diagnostic> problems)
+{
+    /// <summary>How long a fetch may take before it fails.</summary>
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+
+    private readonly Dictionary<string, (JsonValue? Root, string? Sha256)> read = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether <paramref name="location"/> names a document on the network, which is fetched: an <c>https</c> URL, or an <c>http</c>
+    /// one of the machine itself (<c>localhost</c>, <c>127.0.0.1</c>, <c>::1</c>), which never leaves it. Any other URL is refused
+    /// (<see cref="Refused"/>).
+    /// </summary>
+    public static bool IsUrl(string location) =>
+        Uri.TryCreate(location, UriKind.Absolute, out var uri) && uri.Scheme != Uri.UriSchemeFile && !Path.IsPathRooted(location);
+
+    /// <summary>Why a URL can't be fetched; null when it can.</summary>
+    public static string? Refused(Uri uri) =>
+        uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)
+            ? null
+            : $"{uri} is not an https URL: a document is fetched only over https, or over http from this machine itself.";
+
+    /// <summary>
+    /// The document <paramref name="key"/> names (a full path, or an absolute URL), parsed; null when it can't be read (reported at
+    /// <paramref name="at"/> the first time).
+    /// </summary>
+    public JsonValue? Load(string key, DiagnosticLocation at)
+    {
+        if (read.TryGetValue(key, out var known))
+            return known.Root;
+        var bytes = IsUrl(key) ? Fetch(new Uri(key), at) : ReadFile(key, at);
+        if (bytes is null)
+        {
+            read[key] = (null, null);
+            return null;
+        }
+
+        var parsed = ConfigJson.Parse(bytes, key);
+        JsonValue? root = null;
+        if (parsed is Succeeded<JsonValue> { Value: var value })
+            root = value;
+        else
+            problems.Add(ConfigCodes.NotJson.At(at, $"the OpenAPI document {Shown(key)} is not JSON ({string.Join("; ", parsed.Diagnostics.Select(d => d.Message))}). A document written in YAML is not read: convert it to JSON, whose content is the same, and name that."));
+        read[key] = (root, root is null ? null : Convert.ToHexStringLower(SHA256.HashData(SchemaFiles.Text(bytes))));
+        return root;
+    }
+
+    /// <summary>The SHA-256 of a document read, as <see cref="SchemaFiles.Sha256"/> gives a file's.</summary>
+    public string Sha256(string key) => read[key].Sha256 ?? throw new InvalidOperationException($"{key} was not read.");
+
+    /// <summary>A document's name as the IR writes it: a file relative to the config file's folder, <c>/</c>-separated; a URL as it is.</summary>
+    public string Shown(string key) => IsUrl(key) ? key : Path.GetRelativePath(directory, key).Replace('\\', '/');
+
+    private byte[]? ReadFile(string fullPath, DiagnosticLocation at)
+    {
+        try
+        {
+            return File.ReadAllBytes(fullPath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            problems.Add(ConfigCodes.Unreadable.At(at, $"cannot read the OpenAPI document {Shown(fullPath)}: {e.Message}"));
+            return null;
+        }
+    }
+
+    private byte[]? Fetch(Uri uri, DiagnosticLocation at)
+    {
+        if (Refused(uri) is { } why)
+        {
+            problems.Add(ConfigCodes.Unreadable.At(at, why));
+            return null;
+        }
+
+        try
+        {
+            // No credentials and no cookies are ever sent: the document is fetched as anyone may fetch it.
+            using var handler = new SocketsHttpHandler { Credentials = null, UseCookies = false, PreAuthenticate = false };
+            using var client = new HttpClient(handler, disposeHandler: false) { Timeout = Timeout };
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            request.Headers.Accept.ParseAdd("application/json");
+            using var response = client.Send(request);
+            if (response.StatusCode is < HttpStatusCode.OK or >= HttpStatusCode.MultipleChoices)
+            {
+                problems.Add(ConfigCodes.Unreadable.At(at, $"cannot fetch the OpenAPI document {uri}: it answered {(int)response.StatusCode} {response.ReasonPhrase}. A run never falls back to an earlier copy: keep a copy beside the config file and name that to work without it."));
+                return null;
+            }
+
+            using var body = response.Content.ReadAsStream();
+            using var copy = new MemoryStream();
+            body.CopyTo(copy);
+            return copy.ToArray();
+        }
+        // A fetch that takes too long ends with an exception whose inner one is a TimeoutException.
+        catch (Exception e) when (e is HttpRequestException or IOException or InvalidOperationException || e.InnerException is TimeoutException)
+        {
+            problems.Add(ConfigCodes.Unreadable.At(at, $"cannot fetch the OpenAPI document {uri}: {e.Message} A run never falls back to an earlier copy: keep a copy beside the config file and name that to work without the network."));
+            return null;
+        }
+    }
+}

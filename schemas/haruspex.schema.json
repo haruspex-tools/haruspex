@@ -287,9 +287,39 @@
       "items": {
         "$ref": "#/$defs/endpoint"
       }
+    },
+    "services": {
+      "description": "External REST services named with their OpenAPI document: a call of sys.sp_invoke_external_rest_endpoint whose every URL starts with a service's URL, and whose path and method match one of the document's operations, reads its body as the union of what the operation's responses hold, a claim the generated code checks. An endpoint in endpoints takes the place of an operation of the same method and URL.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/service"
+      }
     }
   },
   "$defs": {
+    "service": {
+      "description": "An external REST service and its OpenAPI document (3.0 or 3.1, in JSON).",
+      "type": "object",
+      "properties": {
+        "url": {
+          "description": "The https URL the SQL calls the service at, a gateway's prefix included, which each of the document's paths follows. The document's servers are never read.",
+          "type": "string",
+          "pattern": "^[Hh][Tt][Tt][Pp][Ss]://[^/?#{}]+[^?#{}]*$"
+        },
+        "openapi": {
+          "description": "The service's OpenAPI document: a file relative to this file, the reproducible form, or an https URL, fetched on every run. A document that can't be read or fetched stops the run.",
+          "type": "string",
+          "minLength": 1
+        },
+        "unlisted": {
+          "description": "The JSON Schema file of the body of a reply whose status the document lists no response for, where an operation gives no default (a gateway's 401 or 429, a platform's 500), relative to this file, with a JSON Pointer after # when it isn't the whole file. Without it, such an operation's response is unknown.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["url", "openapi"],
+      "additionalProperties": false
+    },
     "endpoint": {
       "description": "An external REST endpoint and the response it sends.",
       "type": "object",

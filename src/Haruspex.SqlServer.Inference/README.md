@@ -2416,6 +2416,15 @@ where the argument may be. So a wrapper is walked again for each call with the t
 temporary tables, and its own results, which an application may call with any text, stay unknown. What a walk of it read is
 recorded for that walk (`DeclarationReads.Walk`), so a caller lists only the endpoints its own calls reach.
 
+**Operations of a service's OpenAPI document** (`services`, decision
+[0156](../../docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md)) reach the inference as
+declarations too, each marked `DeclaredEndpoint.Operation`, its URL the service's followed by the operation's path. Two things
+differ. Its template may be followed by `?` and any query (`UrlTemplate.Parse`'s `anyQuery`), since an OpenAPI path holds none.
+And it may carry a reason it is unknown (`DeclaredEndpoint.Unknown`): the document lists no response for some status and gives
+no default, or says something the config layer can't read exactly. A call that reads such an operation is unknown with that
+reason, and lists no claim. The IR records an operation only where an object's claim rests on it (`IrInference`), since a
+document may hold hundreds.
+
 ## Paths into JSON
 
 The code is `JsonPath.cs` (the grammar), `JsonPathWalk.cs` (the walk) and `Typer.JsonReads.cs` (each function's rules);

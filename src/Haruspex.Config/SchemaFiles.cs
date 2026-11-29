@@ -45,7 +45,7 @@ internal sealed class SchemaFiles(string directory, List<Diagnostic> problems)
     /// A file's bytes as the hash reads them: without a UTF-8 byte order mark, and with each CRLF and each lone CR as LF. The same
     /// schema checked out on Windows, where git may write CRLF, and elsewhere then gives the same hash, so the IR is the same.
     /// </summary>
-    private static byte[] Text(byte[] bytes)
+    internal static byte[] Text(byte[] bytes)
     {
         var start = bytes.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]) ? 3 : 0;
         var text = new List<byte>(bytes.Length);

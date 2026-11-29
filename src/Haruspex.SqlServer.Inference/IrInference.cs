@@ -126,7 +126,12 @@ public static class IrInference
         // A function's declaration is recorded where an object's claim rests on it, for the same reason: one nothing here reads would
         // only move the document's version.
         var read = functions.Select(f => f.Record).Where(f => claims.Any(c => c.Setting == IrOverrideSetting.FunctionJson && c.Via == f.Declared));
-        return new Succeeded<IrDocument>(document with { Overrides = [.. claims], Folds = folds, Columns = [.. columns.Select(c => c.Record)], Endpoints = [.. endpoints.Select(e => e.Record)], Parameters = [.. recorded], Functions = [.. read] }, [.. warnings]);
+
+        // An endpoint the config file declares is recorded always, as a declared column is. An operation of a service's OpenAPI
+        // document is recorded where a claim rests on it: a document may hold hundreds, of which the SQL calls a few
+        // (docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md).
+        var called = endpoints.Where(e => !e.Operation || claims.Any(c => c.Setting == IrOverrideSetting.EndpointJson && c.Via == e.Record.Endpoint)).Select(e => e.Record);
+        return new Succeeded<IrDocument>(document with { Overrides = [.. claims], Folds = folds, Columns = [.. columns.Select(c => c.Record)], Endpoints = [.. called], Parameters = [.. recorded], Functions = [.. read] }, [.. warnings]);
     }
 
     /// <summary>

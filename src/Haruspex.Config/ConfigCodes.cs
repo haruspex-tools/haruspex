@@ -141,6 +141,9 @@ public static class ConfigCodes
     /// <summary>A column's declared JSON allows the JSON null at its top, which the IR's JSON text can't say yet.</summary>
     public static DiagnosticCode NullColumnJson { get; } = new(3115, Error, "A column's JSON declared null at its top");
 
+    /// <summary>A service's document that isn't OpenAPI 3.0 or 3.1 (Swagger 2.0, or no <c>openapi</c> version).</summary>
+    public static DiagnosticCode NotOpenApi { get; } = new(3116, Error, "A document that isn't OpenAPI 3.0 or 3.1");
+
     /// <summary>A <c>format</c> haruspex doesn't check, so the generated schema doesn't either.</summary>
     public static DiagnosticCode UncheckedFormat { get; } = new(3150, Warning, "A format haruspex doesn't check");
 
