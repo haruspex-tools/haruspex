@@ -1,6 +1,7 @@
 using Haruspex.Collections;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference.Lattice;
+using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
@@ -60,9 +61,16 @@ internal sealed partial class Typer
     private ComputedAgain? ComputedAgainIn(ColumnReferenceExpression column, ReadScope scope) => binder.Resolve(column, scope.Bound) switch
     {
         RelationColumn { Ordinal: >= 0 } local when scope.Of(local.Source) is { Values: { } values } && local.Ordinal < values.Count => values[local.Ordinal].ComputedAgain,
-        TableColumn { Column.ComputedExpression: { } computed } => EvaluationsOf(computed, null).Again,
+        TableColumn { Table: var table, Column.ComputedExpression: { } computed } => ComputedAgainOf(table, computed),
         _ => null,
     };
+
+    /// <summary>
+    /// What a table's computed column holds that the server may compute again, PERSISTED or not; null when it holds none. Its
+    /// expression is in the table's own file, so it is read by a typer over that file, as <see cref="ComputedColumn"/> reads it.
+    /// </summary>
+    private ComputedAgain? ComputedAgainOf(Table table, ScalarExpression expression) =>
+        new Typer(model, table.Span, SchemaSearch.Caller, summaries, inComputedColumn: true).EvaluationsOf(expression, null).Again;
 
     private sealed class EvaluationFinder(Typer typer, ReadScope? scope) : TSqlFragmentVisitor
     {

@@ -1,4 +1,7 @@
 using Haruspex.Ir;
+using Haruspex.SqlServer.Inference;
+using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Sources;
 using static Haruspex.TestSupport.IrNavigation;
 
 namespace Haruspex.Tests.Inference;
@@ -160,6 +163,52 @@ public class ComputedAgainTests
         ComputedAgain(Procedure("SELECT COALESCE(d.r, -1) AS r FROM inv.dial AS d;", schema), "r", "inv.next_reading(id)");
         ComputedAgain(Procedure("SELECT CASE WHEN d.r IS NULL THEN -1 ELSE d.r END AS r FROM inv.dial AS d;", schema), "r", "inv.next_reading(id)");
         ComputedAgain(Procedure("SELECT x.r FROM (SELECT d.r FROM inv.dial AS d) AS x WHERE x.r IS NOT NULL;", schema), "r", "inv.next_reading(id)");
+    }
+
+    [Fact]
+    public void A_computed_columns_reason_is_where_the_table_declares_it()
+    {
+        // The column's expression is in the table's file, not the procedure's, read directly or through a derived table.
+        string[] schema = ["CREATE TABLE inv.dial (id int NOT NULL PRIMARY KEY, r AS inv.next_reading(id));"];
+
+        foreach (var query in (string[])["SELECT d.r FROM inv.dial AS d WHERE d.r IS NOT NULL;", "SELECT x.r FROM (SELECT d.r FROM inv.dial AS d) AS x WHERE x.r IS NOT NULL;"])
+        {
+            var because = Field(Procedure(query, schema), "r").NullableBecause;
+            var again = Assert.Single(because, r => r.Rule == IrNullRule.ComputedAgain);
+            Assert.StartsWith("s0.sql:", again.At, StringComparison.Ordinal);
+            Assert.Equal(Assert.Single(because, r => r.Rule == IrNullRule.FunctionResult).At, again.At);
+        }
+    }
+
+    [Fact]
+    public void An_encrypted_scalar_function_may_reach_a_clr_scalar_function()
+    {
+        // Its body isn't in the source, so it may call one when the model has any; when it has none, it can't.
+        static IrDocument Hidden(bool clr)
+        {
+            using var dir = new TempDirectory();
+            dir.File("m.sql", Meter);
+            if (clr)
+                dir.File("n.sql", NextReading);
+            dir.File("h.sql", "CREATE FUNCTION inv.hidden(@meter int) RETURNS int AS BEGIN RETURN @meter; END;");
+            dir.File("p.sql", "CREATE PROCEDURE dbo.p AS\nSELECT x.r FROM (SELECT inv.hidden(m.id) AS r FROM inv.meter AS m) AS x WHERE x.r IS NOT NULL;");
+            var model = SqlScriptFolder.Read(dir.Path).Model;
+            var hidden = new DatabaseModel(
+                model.Tables,
+                model.UserTypes,
+                model.Procedures,
+                model.Functions.Select(f => f is ScalarFunction { Name.Name: "hidden" } scalar ? scalar with { Body = new EncryptedBody() } : f),
+                model.Views,
+                model.Synonyms,
+                model.Triggers,
+                model.CascadingKeys,
+                model.TableRedefinitions);
+            return IrInference.Infer(hidden, [.. hidden.Procedures.Select(p => p.Name)]).Value;
+        }
+
+        ComputedAgain(Hidden(clr: true), "r", "inv.hidden(m.id)");
+        Assert.Contains("isn't in the source", Assert.Single(Field(Hidden(clr: true), "r").NullableBecause, r => r.Rule == IrNullRule.ComputedAgain).Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain(IrNullRule.ComputedAgain, Rules(Hidden(clr: false), "r"));
     }
 
     [Fact]

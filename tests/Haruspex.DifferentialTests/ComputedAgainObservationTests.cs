@@ -199,6 +199,46 @@ public class ComputedAgainObservationTests(SqlServerFixture server)
         Assert.Equal("nulls: 0", await AnyNull(clr, "SELECT t.v FROM dbo.item AS i CROSS APPLY dbo.kept(i.id) AS t WHERE t.v IS NOT NULL"));
     }
 
+    /// <summary>
+    /// Objects that reach <c>dbo.marked</c> only by name: a synonym of its view, a table's computed column, and a T-SQL function
+    /// reading that column. The table's rows are written apart, so that haruspex reads the same definitions.
+    /// </summary>
+    private static readonly string[] ByName =
+    [
+        "CREATE SYNONYM dbo.s_marked FOR dbo.v_marked;",
+        "CREATE TABLE dbo.dial (id int NOT NULL PRIMARY KEY, c AS dbo.marked(id));",
+        "CREATE FUNCTION dbo.dial_of(@a int) RETURNS int AS BEGIN RETURN (SELECT d.c FROM dbo.dial AS d WHERE d.id = @a); END;",
+    ];
+
+    /// <summary>
+    /// Procedures over <see cref="ByName"/>, each a path the mark takes with a shape the server computes again through: a name read
+    /// in a scalar subquery (a view, a synonym of it, a table by its computed column), a VALUES list, and a union whose first
+    /// branch calls the function.
+    /// </summary>
+    private static readonly string[] ReadByName =
+    [
+        "CREATE PROCEDURE dbo.sub_view AS SELECT x.v FROM (SELECT (SELECT TOP (1) m.v FROM dbo.v_marked AS m WHERE m.id = i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL;",
+        "CREATE PROCEDURE dbo.sub_synonym AS SELECT x.v FROM (SELECT (SELECT TOP (1) m.v FROM dbo.s_marked AS m WHERE m.id = i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL;",
+        "CREATE PROCEDURE dbo.sub_column AS SELECT x.v FROM (SELECT (SELECT TOP (1) d.c FROM dbo.dial AS d WHERE d.id = i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL;",
+        "CREATE PROCEDURE dbo.column_function AS SELECT x.v FROM (SELECT dbo.dial_of(i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL;",
+        "CREATE PROCEDURE dbo.values_applied AS SELECT a.v FROM dbo.item AS i CROSS APPLY (VALUES (dbo.marked(i.id))) AS a(v) WHERE a.v IS NOT NULL;",
+        "CREATE PROCEDURE dbo.union_first AS SELECT x.v FROM (SELECT dbo.marked(i.id) AS v FROM dbo.item AS i UNION ALL SELECT i.id FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL;",
+    ];
+
+    [Fact]
+    public async Task A_filter_proves_nothing_of_a_value_reached_by_name_held_in_values_or_in_a_unions_first_branch()
+    {
+        await using var clr = await Database();
+        foreach (var batch in ByName)
+            await clr.ExecuteAsync(batch);
+        await clr.ExecuteAsync("INSERT dbo.dial (id) SELECT i.id FROM dbo.item AS i;");
+        foreach (var procedure in ReadByName)
+            await clr.ExecuteAsync(procedure);
+
+        foreach (var procedure in ReadByName)
+            Assert.Equal("nulls: 1", await AnyNull(clr, $"EXEC {procedure.Split(' ')[2]}"));
+    }
+
     [Fact]
     public async Task What_haruspex_infers_of_values_the_server_may_compute_again_holds_for_what_it_returns()
     {
@@ -211,8 +251,12 @@ public class ComputedAgainObservationTests(SqlServerFixture server)
             "CREATE PROCEDURE dbo.stored AS SELECT dbo.marked(i.id) AS v INTO #s FROM dbo.item AS i; SELECT s.v FROM #s AS s WHERE s.v IS NOT NULL;",
             "CREATE PROCEDURE dbo.unmarked_filtered AS SELECT x.v FROM (SELECT dbo.unmarked(i.id) AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL;",
             "CREATE PROCEDURE dbo.newid_filtered AS SELECT x.v FROM (SELECT CASE WHEN i.id > 0 THEN NEWID() END AS v FROM dbo.item AS i) AS x WHERE x.v IS NOT NULL;",
+            .. ReadByName,
         ];
         await using var clr = await Database();
+        foreach (var batch in ByName)
+            await clr.ExecuteAsync(batch);
+        await clr.ExecuteAsync("INSERT dbo.dial (id) SELECT i.id FROM dbo.item AS i;");
         foreach (var procedure in procedures)
             await clr.ExecuteAsync(procedure);
 
@@ -220,7 +264,7 @@ public class ComputedAgainObservationTests(SqlServerFixture server)
         {
             var name = procedure.Split(' ')[2];
             var observed = await clr.RunAsync(name);
-            var ir = InferProcedure.Infer(name, [.. Schema.Skip(1).Select((s, k) => ($"s{k}.sql", s)), ("item.sql", "CREATE TABLE dbo.item (id int NOT NULL PRIMARY KEY);"), ($"p{i}.sql", procedure)]);
+            var ir = InferProcedure.Infer(name, [.. Schema.Skip(1).Concat(ByName).Select((s, k) => ($"s{k}.sql", s)), ("item.sql", "CREATE TABLE dbo.item (id int NOT NULL PRIMARY KEY);"), ($"p{i}.sql", procedure)]);
 
             Assert.Empty(ir.Unknowns);
             Assert.Empty(IrValidator.Validate(ir, name, observed).Violations);

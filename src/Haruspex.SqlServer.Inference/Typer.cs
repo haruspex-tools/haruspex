@@ -545,7 +545,7 @@ internal sealed partial class Typer(
         // refused when they are written with NULL there, and whose stored value is read (observed:
         // A_persisted_not_null_computed_column_over_a_marked_clr_function_reads_what_was_stored). A filter proves it, unless the
         // server may compute it again after the filter, persisted or not (Typer.ComputedAgain.cs).
-        var again = column.ComputedExpression is { } computedBy ? EvaluationsOf(computedBy, null).Again : null;
+        var again = column.ComputedExpression is { } computedBy ? ComputedAgainOf(table, computedBy) : null;
         var proof = scope.Facts.Proved(source, ColumnKey.Of(bound));
         var because = new List<IrNullReason>();
         if (!SchemaRules.IsNeverNull(model, table, column))
