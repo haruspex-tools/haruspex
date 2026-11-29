@@ -76,6 +76,18 @@ public partial class ExecObservationTests
     }
 
     [Fact]
+    public async Task Select_into_copies_identity_through_a_conversion_of_an_identity_column_that_may_be_null()
+    {
+        // Under an outer join or OUTER APPLY, t.id may be null, and a conversion to its own type becomes it, as AUTO nests it.
+        var forms = AutoPlacement.BecomesTheColumnButCopiesNoIdentity.Select(AutoPlacement.OverIdentity).ToList();
+        var queries = AutoPlacement.NullableIdentityShapes.SelectMany(from => forms.Select(f => (From: from, Form: f))).ToList();
+
+        var made = await Made(queries.Select(q => ("", $"{q.Form} AS a, v.q AS k", q.From)));
+
+        Assert.Equal(queries.Select(q => $"{q.Form} {q.From}: a 2"), queries.Select((q, i) => $"{q.Form} {q.From}: {made[i]}"));
+    }
+
+    [Fact]
     public async Task Select_into_copies_no_identity_through_a_form_auto_keeps_as_an_expression()
     {
         // Every kept form, every form AUTO places flat but haruspex does not keep, and forms that may become a column other

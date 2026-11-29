@@ -648,17 +648,19 @@ by which `FOR JSON AUTO` nests it (below, "FOR JSON AUTO and ROOT"), so each col
 shared with `AUTO`'s tests). A declared column knows from its declaration. A `SELECT … INTO` column:
 
 - **read unchanged**, through parentheses and unary pluses too, is one when it reads an identity column of the one table in
-  FROM and no other column may become the same one, and none when what it reads isn't one. Through a join the server copies
-  none; through a derived table, a CTE, a view, a table variable or `CROSS APPLY` it copies it; neither is claimed, so it may be one. Two
+  FROM and no other column may become the same one, and none when what it reads isn't one. Through a join to another table the
+  server copies none; through a join to `VALUES` or to what reads no table, a derived table, a CTE, a view, a table variable or `CROSS APPLY` it copies it; neither is claimed, so it may be one. Two
   columns that become the same identity column copy it to neither, while a second that stays an expression (`t.id + 0`) leaves
   the first copying it.
 - **made by `IDENTITY(…)`** is one, whatever the FROM.
 - **of a form that never becomes a column** (`Typer.NeverBecomesAColumn`) is none: an operator, a scalar subquery, an
   aggregate, a window function, a built-in function, `ISNULL`, `COALESCE` with a stored column first.
 - **of any other form** is none when no column it reads may be one, and may be one otherwise. A folded `IIF` or `CASE`,
-  `NULLIF(x, NULL)` and `COALESCE(NULL, x)` copy it. A conversion to the column's own type becomes the column for `AUTO`
-  only when the column is nullable, so over an identity column, never null, it copies none; that is the one difference
-  between the two rules (`AutoPlacement.BecomesTheColumnButCopiesNoIdentity`), and haruspex keeps neither, so claims less.
+  `NULLIF(x, NULL)` and `COALESCE(NULL, x)` copy it. A conversion to the column's own type becomes the column, for `AUTO`
+  and here alike, only when the column may be null. So it copies none from a NOT NULL identity column of one table, but does
+  from one an outer join may make null (`Select_into_copies_identity_through_a_conversion_of_an_identity_column_that_may_be_null`,
+  `AutoPlacement.BecomesTheColumnButCopiesNoIdentity`). It is kept as neither, so this claims less where the column is
+  never null.
 
 When a column may be one, which columns an insert without a column list fills is not known, and the table becomes unknown.
 

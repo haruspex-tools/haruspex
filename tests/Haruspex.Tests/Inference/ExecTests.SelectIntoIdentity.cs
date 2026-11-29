@@ -70,7 +70,7 @@ public partial class ExecTests
     [MemberData(nameof(NotKeptOverIdentity))]
     public void A_form_that_may_become_an_identity_column_may_be_one_after_select_into(string form) =>
         // Observed: Select_into_copies_identity_through_a_form_that_becomes_the_column_and_an_insert_without_a_column_list_skips_it.
-        // A conversion to the column's own type copies none, but haruspex doesn't keep it, so claims less there.
+        // A conversion to the column's own type copies none from this NOT NULL column, but haruspex doesn't keep it, so claims less.
         AssertMayBeIdentity(MadeAndInserted($"{form} AS a, @p AS k"));
 
     [Theory]
@@ -141,7 +141,8 @@ public partial class ExecTests
     [Theory]
     [MemberData(nameof(OtherShapes))]
     public void An_identity_column_read_through_a_join_or_any_other_source_may_be_one(string shape) =>
-        // Through a join the server copies none, through a derived table, a CTE or a view it copies it: neither is claimed.
+        // Through a join to another table the server copies none, through a derived table, a CTE or a view it copies it: neither
+        // is claimed.
         AssertMayBeIdentity(OverShape(shape));
 
     public static TheoryData<string, bool> ListedTwice => [.. AutoPlacement.ListedTwice.Select(l => (l.List, l.Claimed))];

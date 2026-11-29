@@ -86,9 +86,11 @@ internal sealed partial class Walker
     /// </list>
     /// </summary>
     /// <remarks>
-    /// One difference from <c>AUTO</c>: a conversion to the column's own type becomes the column for <c>AUTO</c> only when the
-    /// column is nullable, and copies no IDENTITY, since an identity column is never null (<c>AutoPlacement.BecomesTheColumnButCopiesNoIdentity</c>).
-    /// Neither rule keeps a conversion of a column, so here it may be one, which claims less.
+    /// A conversion to the column's own type becomes the column, for <c>AUTO</c> and here alike, only when the column may be null.
+    /// So a NOT NULL identity column of one table is copied through none, and one an outer join may make null is copied through
+    /// it (observed: Select_into_copies_identity_through_a_conversion_of_an_identity_column_that_may_be_null;
+    /// <c>AutoPlacement.BecomesTheColumnButCopiesNoIdentity</c>). Neither rule keeps a conversion of a column, so here it may be
+    /// one, which claims less where the column is never null.
     /// </remarks>
     /// <param name="query">The SELECT … INTO's query.</param>
     /// <param name="at">The statement's scope, its WITH's CTEs included.</param>

@@ -163,15 +163,23 @@ internal static class AutoPlacement
     // ---- SELECT … INTO and IDENTITY ---------------------------------------------------------------------------------
 
     /// <summary>
-    /// Of <see cref="BecomesTheColumn"/>, the forms over an identity column that <c>SELECT … INTO</c> copies no IDENTITY through,
-    /// though <c>AUTO</c> places them as the column: a conversion to the column's own type. <c>AUTO</c> nests one of a nullable
-    /// column, and an identity column is never null. This is the one place where the two rules differ; haruspex keeps neither
-    /// form, so over an identity column the made column may be one, which claims less.
+    /// Of <see cref="BecomesTheColumn"/>, the forms that <c>SELECT … INTO</c> copies no IDENTITY through when written over
+    /// <c>t</c>'s identity column (<see cref="OverIdentity"/>): a conversion to the column's own type. The rules agree: a
+    /// conversion becomes the column only when the column may be null, as <c>A.n</c> may be and a NOT NULL identity column of
+    /// one table can't. Over one an outer join may make null, they copy it (<see cref="NullableIdentityShapes"/>). haruspex
+    /// keeps neither form, so over an identity column never null it claims less.
     /// </summary>
     public static readonly string[] BecomesTheColumnButCopiesNoIdentity =
     [
         "CAST(A.n AS int)", "(CAST(A.n AS int))", "+CAST(A.n AS int)", "CAST((A.n) AS int)", "CAST(+A.n AS int)", "CAST(CAST(A.n AS int) AS int)",
         "CONVERT(int, A.n)", "TRY_CAST(A.n AS int)", "TRY_CONVERT(int, A.n)", "IIF(1=1, CAST(A.n AS int), 0)",
+    ];
+
+    /// <summary>FROM clauses in which <c>t</c>'s identity column may be null, where a conversion to its own type copies it.</summary>
+    public static readonly string[] NullableIdentityShapes =
+    [
+        "FROM (VALUES (1)) AS v (q) LEFT JOIN dbo.t AS t ON t.id = v.q",
+        "FROM (VALUES (1)) AS v (q) OUTER APPLY (SELECT t0.id, t0.n FROM dbo.t AS t0) AS t",
     ];
 
     /// <summary>The columns of the one table a form over an identity column reads, <c>t</c>: <c>id</c> is the identity column.</summary>
