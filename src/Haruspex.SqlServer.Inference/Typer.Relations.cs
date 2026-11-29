@@ -302,9 +302,11 @@ internal sealed partial class Typer
 
         // A CASE branch that tested this very value proves it, whatever made it nullable (Typer.Case.cs), unless the server may
         // compute it again after the test (Typer.ComputedAgain.cs).
-        return value.Shape is not UnknownShape && ordinal >= 0 && scope.Facts.Proved(source, new RelationColumnKey(ordinal)) == Facts.Proof.OfTheValue
-            ? value.WithNullableBecause(Proved(value.NullableBecause, value.ComputedAgain))
-            : value;
+        if (value.Shape is not UnknownShape && ordinal >= 0 && scope.Facts.Proved(source, new RelationColumnKey(ordinal)) == Facts.Proof.OfTheValue)
+            value = value.WithNullableBecause(Proved(value.NullableBecause, value.ComputedAgain));
+
+        // What the filters prove of its values (Typer.Refinement.cs), under the same proviso.
+        return ordinal >= 0 ? Filtered(value, source, new RelationColumnKey(ordinal), scope) : value;
     }
 
     /// <summary>

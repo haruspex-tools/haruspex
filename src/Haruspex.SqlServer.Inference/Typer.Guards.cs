@@ -75,7 +75,7 @@ internal sealed partial class Typer
     /// Whether an <c>IF</c>'s arm is taken only when <c>@@ROWCOUNT</c> is not 0: were it 0, the condition could not take the
     /// truth value the arm needs (TRUE for <paramref name="held"/>, FALSE or UNKNOWN otherwise). <c>@@ROWCOUNT</c> is never
     /// NULL or below 0, so a comparison of it with an integer literal is TRUE or FALSE at 0; anything else in the condition
-    /// may be anything, and AND, OR and NOT combine as in <see cref="Possible"/>.
+    /// may be anything, and AND, OR and NOT combine as in <see cref="Possible(BooleanExpression, Assumption)"/>.
     /// </summary>
     internal static bool ProvesRows(BooleanExpression condition, bool held) =>
         (AtNoRows(condition) & (held ? Truth.True : Truth.False | Truth.Unknown)) == Truth.None;

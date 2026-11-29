@@ -75,7 +75,7 @@ public class IrWireNamesTests
 
     [Fact]
     public void Fact_source_kinds_keep_their_names() => Assert.Equal(
-        ["type", "check", "engine", "expression", "declared", "xml-schema"],
+        ["type", "check", "engine", "expression", "declared", "xml-schema", "filter"],
         Names<IrFactSourceKind>(IrWireNames.Of));
 
     [Fact]

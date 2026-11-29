@@ -75,6 +75,13 @@ internal sealed class Facts
         Proof.OfTheValue => 2,
     };
 
+    /// <summary>
+    /// The value sets filters prove of a column, by its source and key (<see cref="Found.Set"/>): every non-null value read from it
+    /// is in each. Only a filter proves one; a branch's tests decide later branches instead (Typer.Case.cs).
+    /// </summary>
+    public IEnumerable<FilterValues> Sets(BoundSource source, ColumnKey key) =>
+        frames.SelectMany(f => f.Sets.TryGetValue(source, out var keys) && keys.TryGetValue(key, out var sets) ? sets : []);
+
     /// <summary>Whether a source's row is proved there, not null-extended by an outer join.</summary>
     public bool Matched(BoundSource source) => frames.Any(f => f.Rows.Contains(source));
 
@@ -104,7 +111,8 @@ internal sealed class Facts
         ImmutableDictionary<BoundSource, ImmutableHashSet<ColumnKey>> values,
         ImmutableHashSet<BoundSource> rows,
         ImmutableHashSet<LocalName> variables,
-        ImmutableHashSet<AggregateKey> aggregates)
+        ImmutableHashSet<AggregateKey> aggregates,
+        ImmutableDictionary<BoundSource, ImmutableDictionary<ColumnKey, ImmutableList<FilterValues>>> sets)
     {
         public Proof Strength { get; } = strength;
 
@@ -122,6 +130,8 @@ internal sealed class Facts
 
         public ImmutableHashSet<AggregateKey> Aggregates { get; } = aggregates;
 
+        public ImmutableDictionary<BoundSource, ImmutableDictionary<ColumnKey, ImmutableList<FilterValues>>> Sets { get; } = sets;
+
         /// <summary>This frame with only what it proves of variables, which hold the same value in every row.</summary>
         public Frame OfVariablesOnly() => new(
             Strength,
@@ -131,7 +141,8 @@ internal sealed class Facts
             ImmutableDictionary.Create<BoundSource, ImmutableHashSet<ColumnKey>>(ReferenceEqualityComparer.Instance),
             ImmutableHashSet.Create<BoundSource>(ReferenceEqualityComparer.Instance),
             Variables,
-            []);
+            [],
+            Sets);
     }
 
     /// <summary>
@@ -147,6 +158,7 @@ internal sealed class Facts
         private readonly HashSet<BoundSource> rows = new(ReferenceEqualityComparer.Instance);
         private readonly HashSet<LocalName> variables = [];
         private readonly HashSet<AggregateKey> aggregates = [];
+        private readonly Dictionary<BoundSource, Dictionary<ColumnKey, List<FilterValues>>> sets = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>The query's own sources, those of its FROM, not an enclosing query's.</summary>
         public ImmutableHashSet<BoundSource> Own { get; } = ImmutableHashSet.CreateRange<BoundSource>(ReferenceEqualityComparer.Instance, own);
@@ -165,6 +177,16 @@ internal sealed class Facts
             keys.Add(key);
         }
 
+        /// <summary>A value set a filter proves of a column, by its source and key: what each non-null value read from it is one of.</summary>
+        public void Set(BoundSource source, ColumnKey key, FilterValues set)
+        {
+            if (!sets.TryGetValue(source, out var keys))
+                sets[source] = keys = [];
+            if (!keys.TryGetValue(key, out var list))
+                keys[key] = list = [];
+            list.Add(set);
+        }
+
         /// <summary>A source whose row is proved there: a null-extended row has every column NULL.</summary>
         public void Row(BoundSource source) => rows.Add(source);
 
@@ -181,6 +203,7 @@ internal sealed class Facts
             rows.Clear();
             variables.Clear();
             aggregates.Clear();
+            sets.Clear();
         }
 
         internal Facts AddedTo(Facts facts) => new(facts.frames.Add(new Frame(
@@ -191,6 +214,10 @@ internal sealed class Facts
             values.ToImmutableDictionary<KeyValuePair<BoundSource, HashSet<ColumnKey>>, BoundSource, ImmutableHashSet<ColumnKey>>(p => p.Key, p => [.. p.Value], ReferenceEqualityComparer.Instance),
             ImmutableHashSet.CreateRange<BoundSource>(ReferenceEqualityComparer.Instance, rows),
             [.. variables],
-            [.. aggregates])));
+            [.. aggregates],
+            sets.ToImmutableDictionary<KeyValuePair<BoundSource, Dictionary<ColumnKey, List<FilterValues>>>, BoundSource, ImmutableDictionary<ColumnKey, ImmutableList<FilterValues>>>(
+                p => p.Key,
+                p => p.Value.ToImmutableDictionary(q => q.Key, q => q.Value.ToImmutableList()),
+                ReferenceEqualityComparer.Instance))));
     }
 }

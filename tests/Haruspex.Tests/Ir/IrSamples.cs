@@ -493,6 +493,54 @@ internal static class IrSamples
         ],
     };
 
+    /// <summary>
+    /// <see cref="Functions"/> with what 0.41 added: <c>FindOrdersRow</c>'s <c>weight</c> drawn from a set a filter proves, and a new
+    /// field of <c>OrderRow</c>, <c>rank</c>, drawn from another, so that it holds every property and kind the format has, and still
+    /// holds such a fact with any one property, or either type, taken away.
+    /// </summary>
+    public static IrDocument Filtered { get; } = Functions with
+    {
+        Types = Functions.Types.ToDictionary(
+            t => t.Key,
+            t => t.Key == "OrderRow"
+                ? t.Value with
+                {
+                    Fields =
+                    [
+                        .. t.Value.Fields,
+                        new IrField(
+                            "rank",
+                            new IrScalar(IrScalarKind.Number, IrFormat.Int32, "int", new IrFacets(Values: new IrValueSet([new IrValue("1", IsString: false)], IrValueMatch.Exact, [new IrFactSource(IrFactSourceKind.Filter, "procedures/list_orders.sql:5:7")]))),
+                            IrPresence.Always,
+                            []),
+                    ],
+                }
+                : t.Key == "FindOrdersRow"
+                ? t.Value with
+                {
+                    Fields =
+                    [
+                        .. t.Value.Fields.Select(f => f.Name == "weight"
+                            ? f with
+                            {
+                                Type = ((IrScalar)f.Type) with
+                                {
+                                    Facets = (((IrScalar)f.Type).Facets ?? new IrFacets()) with
+                                    {
+                                        Values = new IrValueSet(
+                                            [new IrValue("10", IsString: false), new IrValue("20", IsString: false)],
+                                            IrValueMatch.Exact,
+                                            [new IrFactSource(IrFactSourceKind.Filter, "procedures/find_orders.sql:6:7")]),
+                                    },
+                                },
+                            }
+                            : f),
+                    ],
+                }
+                : t.Value,
+            StringComparer.Ordinal),
+    };
+
     /// <summary>A SHA-256 as the IR writes one, made of one digit: a sample needs its form, not a real file's.</summary>
     private static string Hash(char digit) => new(digit, 64);
 }

@@ -59,6 +59,7 @@ internal static class Origins
         IrFactSourceKind.Expression => $"the expression at {from.Ref}",
         IrFactSourceKind.Declared => $"the declaration of {from.Ref}",
         IrFactSourceKind.XmlSchema => $"the XML schema collection {from.Ref}",
+        IrFactSourceKind.Filter => $"the filter at {from.Ref}",
     };
 
     /// <summary>Items as an English list: <c>a</c>, <c>a and b</c>, <c>a, b and c</c>.</summary>

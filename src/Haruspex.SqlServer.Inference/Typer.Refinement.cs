@@ -9,7 +9,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <summary>
 /// Refinement: what a query's filters prove about the rows they keep. WHERE, an inner join's ON and HAVING keep
 /// only rows for which their condition is TRUE, so a condition that cannot be TRUE when a column is NULL proves the column
-/// non-null in every row kept. Which conditions those are is decided by three-valued logic (<see cref="Possible"/>), and
+/// non-null in every row kept. Which conditions those are is decided by three-valued logic (<see cref="Possible(BooleanExpression, Assumption)"/>), and
 /// each engine rule it uses is observed in <c>RefinementObservationTests</c>. The README beside this file says why each
 /// step is sound.
 /// </summary>
@@ -162,19 +162,22 @@ internal sealed partial class Typer
     /// Records every column that <paramref name="condition"/> proves non-null in the rows it keeps: those for which it is
     /// never TRUE when the column is NULL. With <paramref name="rows"/>, the column's source's row is proved there too: an
     /// outer join's null-extended row has every column NULL, so it is never kept. With <paramref name="only"/>, only
-    /// columns of those sources are recorded.
+    /// columns of those sources are recorded. Each such column's value set, where the condition compares it with literals
+    /// (<see cref="FilterSet"/>), is recorded too. A variable or parameter it proves non-null is recorded where the row the
+    /// condition kept is the row read: with <paramref name="rows"/>, and with no <paramref name="only"/>, which an aggregate
+    /// without GROUP BY sets, since its one row is returned whatever was kept.
     /// </summary>
     private void Refine(BooleanExpression condition, ReadScope scope, Facts.Found found, bool rows, HashSet<BoundSource>? only)
     {
-        var bindings = new Dictionary<ColumnReferenceExpression, (BoundSource Source, ColumnKey Key)?>(ReferenceEqualityComparer.Instance);
-        (BoundSource Source, ColumnKey Key)? Bind(ColumnReferenceExpression column)
+        var bindings = new Dictionary<ColumnReferenceExpression, (BoundSource Source, ColumnKey Key, Resolution Column)?>(ReferenceEqualityComparer.Instance);
+        (BoundSource Source, ColumnKey Key, Resolution Column)? Bind(ColumnReferenceExpression column)
         {
             if (!bindings.TryGetValue(column, out var bound))
             {
                 bound = binder.Resolve(column, scope.Bound) switch
                 {
-                    TableColumn c => (c.Source, ColumnKey.Of(c)),
-                    RelationColumn { Ordinal: >= 0 } l => (l.Source, ColumnKey.Of(l)),
+                    TableColumn c => (c.Source, ColumnKey.Of(c), c),
+                    RelationColumn { Ordinal: >= 0 } l => (l.Source, ColumnKey.Of(l), l),
                     _ => null,
                 };
                 bindings[column] = bound;
@@ -183,19 +186,99 @@ internal sealed partial class Typer
             return bound;
         }
 
-        var candidates = Operands(condition).OfType<ColumnReferenceExpression>().Select(Bind).OfType<(BoundSource Source, ColumnKey Key)>()
-            .Distinct().ToList();
-        foreach (var (source, key) in candidates)
+        var candidates = Operands(condition).OfType<ColumnReferenceExpression>().Select(Bind).OfType<(BoundSource Source, ColumnKey Key, Resolution Column)>()
+            .DistinctBy(c => (c.Source, c.Key), new SourceAndKey()).ToList();
+        foreach (var (source, key, resolved) in candidates)
         {
             if (only is not null && !only.Contains(source))
                 continue;
-            var possible = Possible(condition, e => e is ColumnReferenceExpression column && Bind(column) is { } b && ReferenceEquals(b.Source, source) && b.Key == key);
+            bool Is(ColumnReferenceExpression column) => Bind(column) is { } b && ReferenceEquals(b.Source, source) && b.Key == key;
+            var possible = Possible(condition, e => e is ColumnReferenceExpression column && Is(column));
             if (possible.HasFlag(Truth.True))
                 continue;
             found.Value(source, key);
             if (rows)
                 found.Row(source);
+            if (FilterSet(condition, Is, resolved, scope, new FilterSource(At(condition).ToString())) is { } set)
+                found.Set(source, key, set);
         }
+
+        if (!rows || only is not null)
+            return;
+        foreach (var variable in Operands(condition).OfType<VariableReference>().Select(v => Binder.Resolve(v, scope.Names)).Distinct())
+        {
+            if (!Possible(condition, e => e is VariableReference v && Binder.Resolve(v, scope.Names) == variable).HasFlag(Truth.True))
+                found.Variable(variable.Name);
+        }
+    }
+
+    /// <summary>
+    /// The values <paramref name="condition"/> proves a column holds in the rows it keeps, read as a CHECK is
+    /// (<see cref="CheckReader.ReadFilter"/>, which says why that is sound). A table's column compares under its collation
+    /// (<see cref="SchemaRules.EffectiveCollation"/>), and a computed one is not read, having no declared type. A CTE's, derived
+    /// table's or temporary table's column is read for numbers only: its strings' collation is the query's that made it, which
+    /// isn't tracked. The server may compute a column again after the filter (decision 0150), which the value read says, so
+    /// whether a set holds is decided where it is read (<see cref="Filtered"/>).
+    /// </summary>
+    private FilterValues? FilterSet(BooleanExpression condition, Func<ColumnReferenceExpression, bool> isColumn, Resolution column, ReadScope scope, FactSource from) =>
+        column switch
+        {
+            TableColumn { Column: { IsComputed: false } declared, Table: var table } => SchemaRules.ResolveType(model, declared.Type)?.Scalar is { } declaredType
+                ? CheckReader.ReadFilter(condition, isColumn, declaredType, SchemaRules.EffectiveCollation(model, table, declared), from)
+                : null,
+            RelationColumn { Ordinal: >= 0 } local when scope.Of(local.Source).Values is { } values && TypeOf(values[local.Ordinal]) is { IsString: false } localType =>
+                CheckReader.ReadFilter(condition, isColumn, localType, null, from),
+            _ => null,
+        };
+
+    /// <summary>
+    /// A value read from a column with the value sets the filters in force prove of it (<see cref="Facts.Sets"/>) met with its
+    /// own: none where the server may compute it again after the filter (decision 0150), or where it is not a scalar.
+    /// </summary>
+    private static Value Filtered(Value value, BoundSource source, ColumnKey key, ReadScope scope)
+    {
+        if (value.ComputedAgain is not null || value.Shape is not ScalarShape scalar)
+            return value;
+        var facets = scalar.Type.Facets;
+        var met = facets?.Values;
+        foreach (var set in scope.Facts.Sets(source, key))
+            met = Met(met, SqlTypes.ValueSet(set.Values));
+        return ReferenceEquals(met, facets?.Values)
+            ? value
+            : value with { Shape = scalar with { Type = scalar.Type with { Facets = (facets ?? new IrFacets()) with { Values = met } } } };
+    }
+
+    /// <summary>
+    /// Two sets a value is in, met: their items in common where both compare alike, exactly or but for trailing spaces, and
+    /// otherwise the stronger, which alone is still true (an exact or padded set says more than a canonical one, which says more
+    /// than one under the collation). A meet with no item in common keeps the first, which is true, rather than claim no value.
+    /// </summary>
+    private static IrValueSet Met(IrValueSet? a, IrValueSet b)
+    {
+        if (a is null)
+            return b;
+        if (a.Match == b.Match && a.Match is IrValueMatch.Exact or IrValueMatch.Padded && a.Items.All(i => i.IsString) == b.Items.All(i => i.IsString))
+        {
+            static bool Same(IrValue x, IrValue y) => x.IsString ? string.Equals(x.Text, y.Text, StringComparison.Ordinal) : ExactDecimal.TryParse(x.Text, out var p) && ExactDecimal.TryParse(y.Text, out var q) && p.CompareTo(q) == 0;
+            var common = a.Items.Where(i => b.Items.Any(j => Same(i, j))).ToList();
+            return common.Count == 0 ? a : a with { Items = [.. common], From = [.. a.From.Concat(b.From).Distinct()] };
+        }
+
+        static int Rank(IrValueMatch match) => match switch
+        {
+            IrValueMatch.Exact or IrValueMatch.Padded => 2,
+            IrValueMatch.Canonical => 1,
+            _ => 0,
+        };
+        return Rank(b.Match) > Rank(a.Match) ? b : a;
+    }
+
+    /// <summary>Two bound columns compared by their source, by reference, and their key.</summary>
+    private sealed class SourceAndKey : IEqualityComparer<(BoundSource Source, ColumnKey Key)>
+    {
+        public bool Equals((BoundSource Source, ColumnKey Key) x, (BoundSource Source, ColumnKey Key) y) => ReferenceEquals(x.Source, y.Source) && x.Key == y.Key;
+
+        public int GetHashCode((BoundSource Source, ColumnKey Key) obj) => HashCode.Combine(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj.Source), obj.Key);
     }
 
     // ---- three-valued logic ---------------------------------------------------------------------------------------
@@ -212,8 +295,18 @@ internal sealed partial class Typer
     }
 
     /// <summary>
-    /// What <paramref name="condition"/> can be when the value <paramref name="target"/> recognises is NULL, whatever every
-    /// other value is. Only a comparison, LIKE, BETWEEN or IN with the value itself as an operand is UNKNOWN for it (observed:
+    /// What a condition is read assuming of one value, the one <paramref name="Target"/> recognises: that it is NULL, or, with
+    /// <paramref name="Equal"/>, that it is not, and what it can be compared equal with a given operand (TRUE, FALSE, or both where
+    /// that isn't known). A CASE's tests are read so, for each value a filter proves a column holds (Typer.Case.cs).
+    /// </summary>
+    private sealed record Assumption(Func<ScalarExpression, bool> Target, Func<ScalarExpression, Truth>? Equal = null);
+
+    /// <summary>What <paramref name="condition"/> can be when the value <paramref name="target"/> recognises is NULL.</summary>
+    private Truth Possible(BooleanExpression condition, Func<ScalarExpression, bool> target) => Possible(condition, new Assumption(target));
+
+    /// <summary>
+    /// What <paramref name="condition"/> can be when the value <paramref name="assumed"/> recognises is NULL, whatever every
+    /// other value is; or, where it says the value is not NULL, what it can be given what the value compares equal with. Only a comparison, LIKE, BETWEEN or IN with the value itself as an operand is UNKNOWN for it (observed:
     /// A_comparison_with_a_null_column_is_unknown_and_keeps_no_row, Like_is_unknown_when_the_value_or_the_pattern_is_null);
     /// <c>IS NULL</c> is TRUE and <c>IS NOT NULL</c> FALSE; anything else, the value inside ISNULL, COALESCE, CASE, an
     /// expression or a subquery included, can be anything (observed:
@@ -221,31 +314,45 @@ internal sealed partial class Typer
     /// three-valued logic (observed: Not_of_an_unknown_comparison_is_unknown_and_keeps_no_null,
     /// Or_keeps_a_null_when_any_disjunct_can_be_true); treating their operands as independent can only add values.
     /// </summary>
-    private Truth Possible(BooleanExpression condition, Func<ScalarExpression, bool> target)
+    private Truth Possible(BooleanExpression condition, Assumption assumed)
     {
-        bool Is(ScalarExpression? e) => e is not null && target(Strip(e));
+        bool Is(ScalarExpression? e) => e is not null && assumed.Target(Strip(e));
 
+        // Where the value is assumed not NULL, a test of it is what its comparison can be, and nothing it is never.
+        var valued = assumed.Equal;
+        var unknown = valued is null ? Truth.Unknown : Truth.Any;
         switch (condition)
         {
             case BooleanParenthesisExpression parenthesis:
-                return Possible(parenthesis.Expression, target);
+                return Possible(parenthesis.Expression, assumed);
             case BooleanNotExpression not:
-                return Not(Possible(not.Expression, target));
+                return Not(Possible(not.Expression, assumed));
             case BooleanBinaryExpression { BinaryExpressionType: BooleanBinaryExpressionType.And } and:
-                return Combine(Possible(and.FirstExpression, target), Possible(and.SecondExpression, target), And);
+                return Combine(Possible(and.FirstExpression, assumed), Possible(and.SecondExpression, assumed), And);
             case BooleanBinaryExpression { BinaryExpressionType: BooleanBinaryExpressionType.Or } or:
-                return Combine(Possible(or.FirstExpression, target), Possible(or.SecondExpression, target), Or);
+                return Combine(Possible(or.FirstExpression, assumed), Possible(or.SecondExpression, assumed), Or);
             case BooleanIsNullExpression isNull when Is(isNull.Expression):
-                return isNull.IsNot ? Truth.False : Truth.True;
+                return isNull.IsNot == (valued is null) ? Truth.False : Truth.True;
             case BooleanComparisonExpression comparison when Is(comparison.FirstExpression) || Is(comparison.SecondExpression):
-                return Comparison(comparison.ComparisonType, Is(comparison.FirstExpression) ? comparison.SecondExpression : comparison.FirstExpression);
+            {
+                var other = Is(comparison.FirstExpression) ? comparison.SecondExpression : comparison.FirstExpression;
+                if (valued is null)
+                    return Comparison(comparison.ComparisonType, other);
+                return comparison.ComparisonType switch
+                {
+                    BooleanComparisonType.Equals => valued(other),
+                    BooleanComparisonType.NotEqualToBrackets or BooleanComparisonType.NotEqualToExclamation => Not(valued(other)),
+                    _ => Truth.Any,
+                };
+            }
+
             case LikePredicate like when Is(like.FirstExpression) || Is(like.SecondExpression):
-                return like.NotDefined ? Not(Truth.Unknown) : Truth.Unknown;
+                return valued is not null ? Truth.Any : like.NotDefined ? Not(Truth.Unknown) : Truth.Unknown;
             case BooleanTernaryExpression between:
             {
                 // x BETWEEN a AND b is x >= a AND x <= b; NOT BETWEEN is its negation.
-                var low = Is(between.FirstExpression) || Is(between.SecondExpression) ? Truth.Unknown : Truth.Any;
-                var high = Is(between.FirstExpression) || Is(between.ThirdExpression) ? Truth.Unknown : Truth.Any;
+                var low = Is(between.FirstExpression) || Is(between.SecondExpression) ? unknown : Truth.Any;
+                var high = Is(between.FirstExpression) || Is(between.ThirdExpression) ? unknown : Truth.Any;
                 var result = Combine(low, high, And);
                 return between.TernaryExpressionType == BooleanTernaryExpressionType.NotBetween ? Not(result) : result;
             }
@@ -256,11 +363,11 @@ internal sealed partial class Typer
                 // null x, and UNKNOWN otherwise (observed: In_a_subquery_with_no_rows_is_false_and_not_in_it_is_true_even_for_a_null).
                 Truth result;
                 if (@in.Subquery is not null)
-                    result = Is(@in.Expression) ? Truth.False | Truth.Unknown : Truth.Any;
+                    result = Is(@in.Expression) && valued is null ? Truth.False | Truth.Unknown : Truth.Any;
                 else if (Is(@in.Expression))
-                    result = @in.Values.Select(v => Comparison(BooleanComparisonType.Equals, v)).Aggregate((a, b) => Combine(a, b, Or));
+                    result = @in.Values.Select(v => valued is null ? Comparison(BooleanComparisonType.Equals, v) : valued(v)).Aggregate((a, b) => Combine(a, b, Or));
                 else
-                    result = @in.Values.Select(v => Is(v) ? Truth.Unknown : Truth.Any).Aggregate((a, b) => Combine(a, b, Or));
+                    result = @in.Values.Select(v => Is(v) ? unknown : Truth.Any).Aggregate((a, b) => Combine(a, b, Or));
                 return @in.NotDefined ? Not(result) : result;
             }
 
@@ -321,7 +428,7 @@ internal sealed partial class Typer
 
     /// <summary>
     /// The direct operands of a condition's comparisons, LIKE, BETWEEN, IN and IS NULL, through AND, OR, NOT and
-    /// parentheses, without parentheses: the only values <see cref="Possible"/> can find UNKNOWN or FALSE for.
+    /// parentheses, without parentheses: the only values <see cref="Possible(BooleanExpression, Assumption)"/> can find UNKNOWN or FALSE for.
     /// </summary>
     private static IEnumerable<ScalarExpression> Operands(BooleanExpression condition)
     {

@@ -1,0 +1,295 @@
+{
+  "irVersion": "0.41",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-preview-f10df573",
+      "commit": "f10df57385751ea299757e3c9c1b6b0b8dae5b23"
+    },
+    "path": "database",
+    "files": {
+      "procedures/overlaps.sql": "425be5bc4979e8ca8066d9929f1fd89217d12572fbbcd4c2cb66f2482b924ef9",
+      "tables/member.sql": "123c1ac65b175a883526e1b077f66a3888f149b3aff36d963735b7aaea3a91fa",
+      "tables/session.sql": "2e673b75743badf5d4ac0edbae6200fd834a4775d3f53b65b6c60720fc92d102"
+    }
+  },
+  "objects": [
+    {
+      "id": "rink.overlaps",
+      "name": "Overlaps",
+      "kind": "procedure",
+      "at": "procedures/overlaps.sql:5:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@min",
+          "type": {
+            "kind": "number",
+            "format": "int64",
+            "sql": "bigint",
+            "min": {
+              "value": -9223372036854775808,
+              "inclusive": true,
+              "from": {
+                "type": "bigint"
+              }
+            },
+            "max": {
+              "value": 9223372036854775807,
+              "inclusive": true,
+              "from": {
+                "type": "bigint"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "OverlapsResult1Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        },
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "OverlapsResult2Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        },
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "OverlapsResult3Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        },
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "OverlapsResult4Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "atMostOne"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "OverlapsResult1Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "rink.overlaps",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "email",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(80)",
+            "maxLength": {
+              "value": 80,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(80)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "rink.member.email"
+            }
+          ],
+          "from": [
+            {
+              "column": "rink.member.email",
+              "sql": "varchar(80)",
+              "at": "tables/member.sql:4:5"
+            }
+          ]
+        }
+      ]
+    },
+    "OverlapsResult2Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "rink.overlaps",
+        "path": "results[1][]"
+      },
+      "fields": [
+        {
+          "name": "kind",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(8)",
+            "maxLength": {
+              "value": 8,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(8)"
+              }
+            },
+            "values": {
+              "match": "collation",
+              "items": [
+                "hockey",
+                "lesson",
+                "public"
+              ],
+              "from": [
+                {
+                  "check": "rink.ck_session_kind"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "rink.session.kind",
+              "sql": "varchar(8)",
+              "at": "tables/session.sql:4:5"
+            }
+          ]
+        }
+      ]
+    },
+    "OverlapsResult3Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "rink.overlaps",
+        "path": "results[2][]"
+      },
+      "fields": [
+        {
+          "name": "member_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "values": {
+              "match": "exact",
+              "items": [1,2
+              ],
+              "from": [
+                {
+                  "filter": "procedures/overlaps.sql:26:7"
+                },
+                {
+                  "filter": "procedures/overlaps.sql:30:7"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "rink.member.member_id",
+              "sql": "int",
+              "at": "tables/member.sql:2:5"
+            }
+          ]
+        }
+      ]
+    },
+    "OverlapsResult4Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "rink.overlaps",
+        "path": "results[3][]"
+      },
+      "fields": [
+        {
+          "name": "members",
+          "type": {
+            "kind": "number",
+            "format": "int64",
+            "sql": "bigint",
+            "min": {
+              "value": -9223372036854775808,
+              "inclusive": true,
+              "from": {
+                "type": "bigint"
+              }
+            },
+            "max": {
+              "value": 9223372036854775807,
+              "inclusive": true,
+              "from": {
+                "type": "bigint"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "guests",
+          "type": {
+            "kind": "number",
+            "format": "int64",
+            "sql": "bigint",
+            "min": {
+              "value": -9223372036854775808,
+              "inclusive": true,
+              "from": {
+                "type": "bigint"
+              }
+            },
+            "max": {
+              "value": 9223372036854775807,
+              "inclusive": true,
+              "from": {
+                "type": "bigint"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

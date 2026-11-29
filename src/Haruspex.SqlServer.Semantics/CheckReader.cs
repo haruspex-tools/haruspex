@@ -96,10 +96,10 @@ public static class CheckReader
         if (references.Names.Count == 0 || references.Names.Any(n => n is null || !Same(n, column.Name)))
             return null;
 
-        if (FamilyOf(type) is not { } family)
+        if (FamilyOf(type.Scalar) is not { } family)
             return null;
 
-        var reader = new Reader(column.Name, family, new CheckSource(table, check));
+        var reader = new Reader(c => c.MultiPartIdentifier?.Identifiers is [var name] && Same(name.Value, column.Name), family, new CheckSource(table, check), filter: false);
         // A condition no non-null value passes would make the column always null, which is not claimed: it proves nothing here.
         var proved = reader.Condition(check.Expression) is { PassesNoValue: false } read ? read : null;
         // A COLLATE on the column or a literal it is compared with decides the comparison, by SQL Server's precedence, so the
@@ -107,8 +107,44 @@ public static class CheckReader
         return proved?.ToFacts(
             type,
             reader.Source,
-            reader.Collated ? (ValueComparison.Collation, null) : StringComparisonOf(type, collation, proved.Strings, reader.National, reader.Converted),
+            reader.Collated ? (ValueComparison.Collation, null) : StringComparisonOf(type.Scalar, collation, proved.Strings, reader.National, reader.Converted),
             !reader.Collated && CountsCodePoints(type, collation));
+    }
+
+    /// <summary>
+    /// The values a filter (<c>WHERE</c>, <c>HAVING</c>, a join's <c>ON</c>) proves a column holds in the rows it keeps, by the forms
+    /// and the comparison a CHECK is read with: <c>col = literal</c> and <c>col IN (literal, …)</c>, AND and OR as for a CHECK. A
+    /// filter keeps a row only when its condition is TRUE, and a CHECK refuses one only when it is FALSE, but for a non-null value
+    /// each form read is TRUE or FALSE, never UNKNOWN, so the two keep the same non-null values, compared the same way (decision
+    /// 0153). One difference: a NULL among a filter's <c>IN</c> list is UNKNOWN, never TRUE, so it is left out of the set, where a
+    /// CHECK's would pass every value. Only the value set is returned; a filter's bounds and lengths are not read yet.
+    /// </summary>
+    /// <param name="condition">The filter's condition.</param>
+    /// <param name="isColumn">Whether a column reference is the column, as the caller binds it.</param>
+    /// <param name="type">The column's type.</param>
+    /// <param name="collation">The collation its strings compare under; null when unknown.</param>
+    /// <param name="from">The filter, as the set's source.</param>
+    /// <returns>The set and how it was compared, or null when the filter proves no set this reads.</returns>
+    public static FilterValues? ReadFilter(BooleanExpression condition, Func<ColumnReferenceExpression, bool> isColumn, ScalarType type, string? collation, FactSource from)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        ArgumentNullException.ThrowIfNull(isColumn);
+        ArgumentNullException.ThrowIfNull(type);
+        if (FamilyOf(type) is not { } family)
+            return null;
+        var reader = new Reader(isColumn, family, from, filter: true);
+        if (reader.Condition(condition) is not { PassesNoValue: false } proved || (proved.Numbers is null && proved.Strings is null))
+            return null;
+        if (proved.Numbers is { Count: 0 } || proved.Strings is { Count: 0 })
+            return null;
+        var (comparison, fold) = reader.Collated ? (ValueComparison.Collation, null) : StringComparisonOf(type, collation, proved.Strings, reader.National, reader.Converted);
+        var set = new ValueSetFact(
+            proved.Numbers is { } numbers ? [.. numbers.Order()] : null,
+            fold is not null && proved.Strings is { } ordered ? [.. ordered.Order(StringComparer.Ordinal)] : proved.Strings,
+            proved.Strings is not null ? comparison : ValueComparison.Exact,
+            [from],
+            proved.Strings is not null ? fold : null);
+        return new FilterValues(set, reader.National, reader.Collated);
     }
 
     /// <summary>
@@ -155,12 +191,12 @@ public static class CheckReader
     /// collation, code points are compared, and printable ASCII is the same code point in either, so it stays exact.
     /// </para>
     /// </remarks>
-    private static (ValueComparison Comparison, CollationFold? Fold) StringComparisonOf(ResolvedType type, string? collation, IReadOnlyList<string>? strings, bool national, bool converted)
+    private static (ValueComparison Comparison, CollationFold? Fold) StringComparisonOf(ScalarType? type, string? collation, IReadOnlyList<string>? strings, bool national, bool converted)
     {
         // A name no collation has says nothing of how it compares, not even whether it is binary.
         if (collation is null || converted || !CollationCatalogue.IsKnown(collation))
             return (ValueComparison.Collation, null);
-        var codePage = type.Scalar is { IsString: true, IsNational: false } && SchemaRules.EncodingOf(collation) != TextEncoding.Utf8;
+        var codePage = type is { IsString: true, IsNational: false } && SchemaRules.EncodingOf(collation) != TextEncoding.Utf8;
         if (!collation.Split('_').Any(t => t.Equals("BIN", StringComparison.OrdinalIgnoreCase) || t.Equals("BIN2", StringComparison.OrdinalIgnoreCase)))
             return codePage && !national && strings is not null && CanonicalBy(collation, strings) is { } fold ? (ValueComparison.Canonical, fold) : (ValueComparison.Collation, null);
         return codePage && strings is not null && !strings.All(IsPrintableAscii)
@@ -188,7 +224,7 @@ public static class CheckReader
     private static bool Same(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>How the column's values compare: as exact numbers of a precision and scale, or as strings. Null for any other type.</summary>
-    private static Family? FamilyOf(ResolvedType type) => type.Scalar switch
+    private static Family? FamilyOf(ScalarType? type) => type switch
     {
         { IsInteger: true, Type.Digits: var (precision, scale) } => new Family(false, precision, scale),
         { IsDecimal: true } exact => new Family(false, exact.Precision, exact.Scale),
@@ -236,7 +272,11 @@ public static class CheckReader
                 : null);
     }
 
-    private sealed class Reader(string column, Family family, FactSource source)
+    /// <param name="isColumn">Whether a column reference is the column read.</param>
+    /// <param name="family">How its values compare.</param>
+    /// <param name="source">Where the facts come from.</param>
+    /// <param name="filter">Whether the condition is a filter's, which leaves a NULL in an IN list out (see <see cref="ReadFilter"/>).</param>
+    private sealed class Reader(Func<ColumnReferenceExpression, bool> isColumn, Family family, FactSource source, bool filter)
     {
         public FactSource Source { get; } = source;
 
@@ -291,6 +331,10 @@ public static class CheckReader
 
         private Proved? ValueSet(IList<ScalarExpression> values)
         {
+            // In a filter, x IN (a, NULL) is TRUE only where x = a: the NULL is UNKNOWN, and keeps no row.
+            if (filter)
+                values = [.. values.Where(v => Literal(v) is not NullLiteral)];
+
             if (family.IsString)
             {
                 // SQL Server pads the shorter string with spaces before comparing, so a literal's own trailing spaces
@@ -400,10 +444,9 @@ public static class CheckReader
 
         private bool IsColumn(ScalarExpression expression)
         {
-            var isColumn = Unwrap(expression) is ColumnReferenceExpression { ColumnType: ColumnType.Regular, MultiPartIdentifier.Identifiers: [var name] }
-                && Same(name.Value, column);
-            Collated |= isColumn && HasCollation(expression);
-            return isColumn;
+            var found = Unwrap(expression) is ColumnReferenceExpression { ColumnType: ColumnType.Regular } reference && isColumn(reference);
+            Collated |= found && HasCollation(expression);
+            return found;
         }
 
         /// <summary>Whether the expression, or any parenthesis around it, has a <c>COLLATE</c>.</summary>

@@ -594,7 +594,9 @@ internal sealed partial class Typer(
                 IsLiveJson: true);
         }
 
-        return Value.Computed(computed?.Shape ?? ColumnShape(table, table.Name.ToString(), column), [.. because]) with { MaskedBy = computed?.MaskedBy, ComputedAgain = again, Digits = IntDigits.OfType };
+        // What the filters prove of its values (Typer.Refinement.cs), unless the server may compute it again after them.
+        var value = Value.Computed(computed?.Shape ?? ColumnShape(table, table.Name.ToString(), column), [.. because]) with { MaskedBy = computed?.MaskedBy, ComputedAgain = again, Digits = IntDigits.OfType };
+        return Filtered(value, source, ColumnKey.Of(bound), scope);
     }
 
     /// <summary>

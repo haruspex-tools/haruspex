@@ -22,7 +22,7 @@ public class IrJsonNodeTests
     }
 
     [Fact]
-    public void The_newest_version_is_0_40() => Assert.Equal("0.40", IrDocument.CurrentVersion);
+    public void The_newest_version_is_0_41() => Assert.Equal("0.41", IrDocument.CurrentVersion);
 
     [Fact]
     public void A_plain_array_is_written_as_before()

@@ -36,4 +36,11 @@ public enum IrFactSourceKind
     /// (<c>shop.order_schema {urn:shop}order/@id</c>). Why: docs/decisions/0139-xml-is-typed-from-its-schema-collection-where-the-schema-proves-it.md.
     /// </summary>
     XmlSchema,
+
+    /// <summary>
+    /// A filter of the query that reads the value (0.41): a <c>WHERE</c>, <c>HAVING</c> or join's <c>ON</c> that keeps only rows whose
+    /// value equals one of a list of literals, so every value read is one of them, by the comparison the filter made. The ref is the
+    /// condition's location. Why: docs/decisions/0153-a-filter-proves-the-values-it-compares-a-column-with.md.
+    /// </summary>
+    Filter,
 }

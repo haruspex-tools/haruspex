@@ -203,6 +203,7 @@ public static class IrJsonReader
         if (version == IrDocument.SourcesVersion && !document.SaysSources)
             throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that says where a field's value came from or where its source was read, and this one says neither. One that says neither is labelled {IrDocument.CombinedVersion} or {IrDocument.OneDatabaseVersion}, by whether it combines two databases.");
         // The newest first, so that a document labelled before what it holds is told of the newest thing it holds.
+        HoldsFilterFactsAsLabelled(document, version);
         DeclaresFunctionsAsLabelled(document, version);
         HoldsBytesAsLabelled(document, version);
         DeclaresAsLabelled(document, version);
@@ -410,10 +411,23 @@ public static class IrJsonReader
                 throw new IrFormatException($"$.overrides[{i}].via", $"is {(claim.Via is null ? "missing" : $"\"{claim.Via}\"")}, but a \"function-json\" claim names a function or a function's column the document declares in $.functions.");
         }
 
-        if (version == IrDocument.CurrentVersion && !document.DeclaresFunctions)
+        if (version == IrDocument.FunctionsVersion && !document.DeclaresFunctions)
             throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that declares the JSON a CLR function returns, and this one declares none. One that declares none is labelled {IrDocument.ComputedAgainVersion} or earlier, by what else it says.");
-        if (version != IrDocument.CurrentVersion && document.DeclaresFunctions)
-            throw new IrFormatException("$.functions", $"is given in a document of IR {version}: a document that declares the JSON a CLR function returns is IR {IrDocument.CurrentVersion}.");
+        if (!IrDocument.IsSince(version, IrDocument.FunctionsVersion) && document.DeclaresFunctions)
+            throw new IrFormatException("$.functions", $"is given in a document of IR {version}: a document that declares the JSON a CLR function returns is IR {IrDocument.FunctionsVersion} or later.");
+    }
+
+    /// <summary>
+    /// Refuses a fact a filter proves (0.41) in a document labelled earlier, by its path, and a document labelled 0.41 that holds
+    /// none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
+    /// </summary>
+    private static void HoldsFilterFactsAsLabelled(IrDocument document, string version)
+    {
+        var first = IrDocumentFactSource.First(document, IrFactSourceKind.Filter);
+        if (version == IrDocument.CurrentVersion && first is null)
+            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a fact a filter proves, and this one holds none. One that holds none is labelled {IrDocument.FunctionsVersion} or earlier, by what else it says.");
+        if (!IrDocument.IsSince(version, IrDocument.CurrentVersion) && first is { } path)
+            throw new IrFormatException(path, $"is given in a document of IR {version}: a fact a filter proves (from \"filter\") is IR {IrDocument.CurrentVersion} or later.");
     }
 
     /// <summary>
@@ -654,7 +668,7 @@ public static class IrJsonReader
     /// </summary>
     private static void HoldsSchemaFactsAsLabelled(IrDocument document, string version)
     {
-        var first = IrDocumentXmlSchema.First(document);
+        var first = IrDocumentFactSource.First(document, IrFactSourceKind.XmlSchema);
         if (version == IrDocument.SchemaFactsVersion && first is null)
             throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a fact an XML schema collection proves, and this one holds none. One that holds none is labelled {IrDocument.XmlVersion} or earlier, by what else it says.");
         if (!IrDocument.IsSince(version, IrDocument.SchemaFactsVersion) && first is { } path)

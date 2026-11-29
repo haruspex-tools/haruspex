@@ -24,7 +24,7 @@ public class IrReaderSchemaAgreementTests
     /// <summary>A key no object of the format has.</summary>
     private const string Stranger = "notInTheFormat";
 
-    private static readonly string File = IrJsonWriter.Write(IrSamples.Functions);
+    private static readonly string File = IrJsonWriter.Write(IrSamples.Filtered);
 
     /// <summary>Every property of every object in the sample's file, as the JSON Pointer of the object and the key.</summary>
     public static TheoryData<string, string> Properties { get; } = [.. PropertyLocations()];
@@ -87,11 +87,11 @@ public class IrReaderSchemaAgreementTests
 
         // What ties a claim to the declared column, endpoint, parameter or function it rests on, and a declaration to the hash of its
         // own file (0.28, 0.36, 0.37, 0.40), which the schema can't follow from one place to another: the claim's column, endpoint,
-        // parameter or function, and a function's column, which the claim names with it; the columns, endpoints and parameters as a
-        // whole (a 0.40 document always lists its functions, which its label requires, but may list the others or not); and the
-        // file's own hash.
+        // parameter or function, and a function's column, which the claim names with it; the columns, endpoints, parameters and
+        // functions as a whole (a 0.41 document may list each or not, being labelled by a fact a filter proves); and the file's own
+        // hash.
         if ((key == "via" && target["setting"]?.GetValue<string>() is "column-json" or "endpoint-json" or "parameter-json" or "function-json")
-            || (location.Length == 0 && key is "columns" or "endpoints" or "parameters")
+            || (location.Length == 0 && key is "columns" or "endpoints" or "parameters" or "functions")
             || (location.StartsWith("/functions/", StringComparison.Ordinal) && key == "column")
             || ((location.StartsWith("/columns/", StringComparison.Ordinal) || location.StartsWith("/endpoints/", StringComparison.Ordinal) || location.StartsWith("/parameters/", StringComparison.Ordinal) || location.StartsWith("/functions/", StringComparison.Ordinal))
                 && location.EndsWith("/files", StringComparison.Ordinal) && At(JsonNode.Parse(File)!, location[..^"/files".Length])["schema"]?.GetValue<string>() == key))

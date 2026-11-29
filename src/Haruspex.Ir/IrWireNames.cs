@@ -170,6 +170,7 @@ public static class IrWireNames
         IrFactSourceKind.Expression => "expression",
         IrFactSourceKind.Declared => "declared",
         IrFactSourceKind.XmlSchema => "xml-schema",
+        IrFactSourceKind.Filter => "filter",
     };
 
     /// <summary>What a length counts (<c>unit</c>).</summary>

@@ -1,7 +1,11 @@
 {
-  "irVersion": "0.25",
+  "irVersion": "0.41",
   "source": {
     "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-test",
+      "commit": "0000000000000000000000000000000000000000"
+    },
     "files": {
       "procedures/overlaps.sql": "425be5bc4979e8ca8066d9929f1fd89217d12572fbbcd4c2cb66f2482b924ef9",
       "tables/member.sql": "123c1ac65b175a883526e1b077f66a3888f149b3aff36d963735b7aaea3a91fa",
@@ -199,6 +203,19 @@
               "from": {
                 "type": "int"
               }
+            },
+            "values": {
+              "match": "exact",
+              "items": [1,2
+              ],
+              "from": [
+                {
+                  "filter": "procedures/overlaps.sql:26:7"
+                },
+                {
+                  "filter": "procedures/overlaps.sql:30:7"
+                }
+              ]
             }
           },
           "presence": "always",

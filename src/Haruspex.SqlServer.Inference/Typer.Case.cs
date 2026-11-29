@@ -22,7 +22,7 @@ internal sealed partial class Typer
     /// <summary>
     /// What a branch knows: <paramref name="held"/> was TRUE (none for an ELSE) and each of <paramref name="failed"/> was FALSE
     /// or UNKNOWN. A value is proved non-null when, were it NULL, no condition could take the truth value it took
-    /// (<see cref="Possible"/>, the three-valued logic of refinement). Only columns, variables and the query's aggregates are
+    /// (<see cref="Possible(BooleanExpression, Assumption)"/>, the three-valued logic of refinement). Only columns, variables and the query's aggregates are
     /// proved: each is the same value wherever it is read in the row. A subquery or a call may give another value when read
     /// again (Coalesce_reads_a_subquery_twice…), so testing one proves nothing about it.
     /// </summary>
@@ -100,7 +100,7 @@ internal sealed partial class Typer
 
     /// <summary>
     /// The branches of a CASE: each read knowing what held (<see cref="Branch"/>). Its type is the precedence over its results
-    /// (<see cref="Results(TSqlFragment, List{ValueTuple{ScalarExpression, Value}}, EquatableArray{IrNullReason}, ReadScope)"/>); without ELSE it is NULL when no WHEN holds (<c>no-branch-matched</c>).
+    /// (<see cref="Results(TSqlFragment, List{ValueTuple{ScalarExpression, Value}}, EquatableArray{IrNullReason}, ReadScope, bool[])"/>); without ELSE it is NULL when no WHEN holds (<c>no-branch-matched</c>).
     /// </summary>
     private Value Branches(TSqlFragment at, IReadOnlyList<(BooleanExpression When, ScalarExpression Then)> whens, ScalarExpression? otherwise, ReadScope scope)
     {
@@ -114,7 +114,67 @@ internal sealed partial class Typer
 
         if (otherwise is not null)
             results.Add((otherwise, Strip(otherwise) is NullLiteral ? null : Expression(otherwise, scope.Branching(Branch(failed, null, scope)))));
-        return Results(at, results, otherwise is null ? [new IrNullReason(IrNullRule.NoBranchMatched, At(at).ToString())] : [], scope);
+
+        // What the filters prove may leave some branches, or no branch at all, never taken (Reached); the type is still the
+        // CASE's, over every result (observed: A_case_decided_by_a_filter_keeps_the_type_of_every_result).
+        var reached = Reached([.. whens.Select(w => w.When)], scope);
+        var unmatched = otherwise is null && reached[^1] ? (EquatableArray<IrNullReason>)[new IrNullReason(IrNullRule.NoBranchMatched, At(at).ToString())] : [];
+        return Results(at, results, unmatched, scope, otherwise is null ? reached[..^1] : reached);
+    }
+
+    /// <summary>
+    /// Which results of a CASE a row the filters keep can take: one for each WHEN, and last the ELSE, or no WHEN holding where
+    /// there is none. A filter that proves a column one of a set of values (<see cref="Facts.Sets"/>) decides each test of it the
+    /// set fixes, by the same three-valued logic as refinement (<see cref="Possible(BooleanExpression, Assumption)"/>): for each
+    /// value of the set in turn, and for NULL where the column may still be NULL as read, each WHEN is TRUE, FALSE or either, a
+    /// comparison with a literal decided only where it compares as the filter did (<see cref="FilterValues.Decides"/>). A result
+    /// is taken for a value when its WHEN can be TRUE and no earlier one must be; the ELSE when none must be. Only one column is
+    /// read so, the first a WHEN tests that a filter proves a set of; every other test can be anything. A column the server may
+    /// compute again after the filter (decision 0150) decides nothing.
+    /// </summary>
+    private bool[] Reached(IReadOnlyList<BooleanExpression> whens, ReadScope scope)
+    {
+        var reached = new bool[whens.Count + 1];
+        var decided = whens.SelectMany(Operands).OfType<ColumnReferenceExpression>()
+            .Where(c => c.ColumnType == ColumnType.Regular)
+            .SelectMany(c => Bound(c, scope) is var (source, key)
+                ? [(Column: c, Source: source, Key: key, Resolved: binder.Resolve(c, scope.Bound), Set: scope.Facts.Sets(source, key).FirstOrDefault())]
+                : Array.Empty<(ColumnReferenceExpression Column, BoundSource Source, ColumnKey Key, Resolution Resolved, FilterValues? Set)>())
+            .FirstOrDefault(c => c.Set is not null);
+        var value = decided.Set is null ? null : Expression(decided.Column, scope);
+        if (decided.Set is not { } set || value is null || value.ComputedAgain is not null || value.Shape is UnknownShape)
+        {
+            Array.Fill(reached, true);
+            return reached;
+        }
+
+        bool IsColumn(ColumnReferenceExpression c) => Bound(c, scope) is var (s, k) && ReferenceEquals(s, decided.Source) && k == decided.Key;
+        bool Target(ScalarExpression e) => e is ColumnReferenceExpression c && IsColumn(c);
+        Truth Equal(int item, ScalarExpression other)
+        {
+            var test = new BooleanComparisonExpression { ComparisonType = BooleanComparisonType.Equals, FirstExpression = decided.Column, SecondExpression = other };
+            return FilterSet(test, IsColumn, decided.Resolved, scope, set.Values.From[0]) is { } compared && set.Decides(item, compared) is { } equal
+                ? (equal ? Truth.True : Truth.False)
+                : Truth.True | Truth.False;
+        }
+
+        var assumptions = Enumerable.Range(0, set.Count).Select(i => new Assumption(Target, other => Equal(i, other))).ToList();
+        if (value.NullableBecause.Count > 0)
+            assumptions.Add(new Assumption(Target));
+        foreach (var assumed in assumptions)
+        {
+            var held = false;
+            for (var i = 0; i < whens.Count && !held; i++)
+            {
+                var truth = Possible(whens[i], assumed);
+                reached[i] |= truth.HasFlag(Truth.True);
+                held = truth == Truth.True;
+            }
+
+            reached[^1] |= !held;
+        }
+
+        return reached;
     }
 
     /// <summary>
@@ -130,13 +190,27 @@ internal sealed partial class Typer
     /// so it is typed only where it is text in every context (<see cref="NestsAsText"/>). Results that are all JSON text are JSON
     /// text of their join, and where folding does not matter (under json_query, or assigned), so are any.
     /// </summary>
-    private Value Results(TSqlFragment at, List<(ScalarExpression Expression, Value? Value)> results, EquatableArray<IrNullReason> also, ReadScope scope)
+    /// <param name="at">The CASE, IIF or CHOOSE.</param>
+    /// <param name="results">Each result's expression, and its value; null for the NULL literal.</param>
+    /// <param name="also">Other reasons it may be NULL.</param>
+    /// <param name="scope">The scope it is read in.</param>
+    /// <param name="reached">
+    /// Which results a row can take (<see cref="Reached"/>); all when null. Every result counts for the type, as the server
+    /// types the expression, but only those reached for what makes it NULL and for its set of literals.
+    /// </param>
+    private Value Results(TSqlFragment at, List<(ScalarExpression Expression, Value? Value)> results, EquatableArray<IrNullReason> also, ReadScope scope, bool[]? reached = null)
     {
+        bool Reached(int i) => reached is null || reached[i];
         var given = new List<(ScalarExpression Expression, Value Value)>();
-        foreach (var (expression, result) in results)
+        var taken = new HashSet<(ScalarExpression Expression, Value Value)>(new ByExpression());
+        foreach (var ((expression, result), i) in results.Select((r, i) => (r, i)))
         {
             if (result is not null)
+            {
                 given.Add((expression, result));
+                if (Reached(i))
+                    taken.Add((expression, result));
+            }
         }
 
         if (given.Count == 0)
@@ -172,9 +246,10 @@ internal sealed partial class Typer
         if (combined.Type is not { } type)
             return NotModelled(at, combined.Why!); // Never null: a chain without a type says why (Chained).
 
-        var because = given.Select(r => r.Value.NullableBecause)
-            .Concat(combined.Converted)
-            .Concat(results.Where(r => r.Value is null).Select(r => (EquatableArray<IrNullReason>)[new IrNullReason(IrNullRule.NullLiteral, At(r.Expression).ToString())]))
+        // A result no row takes adds nothing it may be NULL for, its conversion included.
+        var because = taken.Select(r => r.Value.NullableBecause)
+            .Concat(combined.Converted.Count == given.Count ? combined.Converted.Where((_, i) => taken.Contains(given[i])) : combined.Converted)
+            .Concat(results.Where((r, i) => r.Value is null && Reached(i)).Select(r => (EquatableArray<IrNullReason>)[new IrNullReason(IrNullRule.NullLiteral, At(r.Expression).ToString())]))
             .Append(also)
             .Aggregate((EquatableArray<IrNullReason>)[], NullReasons.Join);
         // A CASE whose condition is constant is folded to one result, an int literal then counting its own digits (observed:
@@ -184,7 +259,7 @@ internal sealed partial class Typer
             Digits = type.Type == BuiltInType.Int && !NeverFoldsToOneResult(at) ? IntDigits.Foldable(given.Select(r => r.Value.Digits)) : IntDigits.OfType,
             Pieces = EitherPieces([.. given.Select(r => r.Expression)], [.. given.Select(r => r.Value)], type, first: false),
         };
-        return LiteralSet(given.Select(r => r.Expression), type, at) is { } set && value.Shape is ScalarShape scalar
+        return LiteralSet(taken.Select(r => r.Expression), type, at) is { } set && value.Shape is ScalarShape scalar
             ? value with { Shape = scalar with { Type = scalar.Type with { Facets = (scalar.Type.Facets ?? new IrFacets()) with { Values = set } } }, Digits = value.Digits, Pieces = value.Pieces }
             : value;
     }
@@ -235,10 +310,18 @@ internal sealed partial class Typer
         return new IrValueSet([.. items], IrValueMatch.Exact, [new IrFactSource(IrFactSourceKind.Expression, At(at).ToString())]);
     }
 
+    /// <summary>A result by its expression, which is one node of the syntax: two results may hold equal values.</summary>
+    private sealed class ByExpression : IEqualityComparer<(ScalarExpression Expression, Value Value)>
+    {
+        public bool Equals((ScalarExpression Expression, Value Value) x, (ScalarExpression Expression, Value Value) y) => ReferenceEquals(x.Expression, y.Expression);
+
+        public int GetHashCode((ScalarExpression Expression, Value Value) obj) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj.Expression);
+    }
+
     // ---- CHOOSE ---------------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// <c>CHOOSE(i, a, b, …)</c>: the precedence over its values, as CASE (<see cref="Results(TSqlFragment, List{ValueTuple{ScalarExpression, Value}}, EquatableArray{IrNullReason}, ReadScope)"/>). NULL when i is, or is below 1
+    /// <c>CHOOSE(i, a, b, …)</c>: the precedence over its values, as CASE (<see cref="Results(TSqlFragment, List{ValueTuple{ScalarExpression, Value}}, EquatableArray{IrNullReason}, ReadScope, bool[])"/>). NULL when i is, or is below 1
     /// or above the count (<c>out-of-range</c>; observed: Case_without_else_choose_out_of_range_and_nullif_of_equal_values_are_null),
     /// unless i is an integer literal in range or an integer whose bounds (a CHECK's) keep it in range. Its values are not read
     /// as branches: which one is taken is a number, not a condition.
