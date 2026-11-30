@@ -126,10 +126,6 @@
           "nullable": true,
           "nullableBecause": [
             {
-              "rule": "nullable-column",
-              "at": "#totals.total"
-            },
-            {
               "rule": "unmatched-row",
               "at": "procedures/region_card.sql:30:11"
             }

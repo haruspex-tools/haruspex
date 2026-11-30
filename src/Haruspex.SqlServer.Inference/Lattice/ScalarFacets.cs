@@ -55,6 +55,61 @@ internal static class ScalarFacets
     }
 
     /// <summary>
+    /// The facets true of a value both describe, when both hold of it: each fact either has, and of two the tighter (the shorter
+    /// maximum length, a fixed length within the other's maximum, the longer minimum, the higher minimum and the lower maximum,
+    /// the sets met by <see cref="Met"/>). What a declared column reads as, from its declaration and what was stored in it. Two
+    /// facts that can't be ordered (lengths in different units, a bound that isn't a plain decimal) keep the left one, which
+    /// alone still holds.
+    /// </summary>
+    public static IrFacets? Meet(IrFacets? a, IrFacets? b)
+    {
+        if (a is null || b is null)
+            return a ?? b;
+
+        var length = a.Length is { } la && b.Length is { } lb && la.Unit == lb.Unit && la.Encoding == lb.Encoding
+            ? (la.IsFixed, lb.IsFixed) switch
+            {
+                (false, false) => la.Value <= lb.Value ? la : lb,
+                (false, true) when lb.Value <= la.Value => lb,
+                _ => la,
+            }
+            : a.Length ?? b.Length;
+        var minLength = a.MinLength is { } ma && b.MinLength is { } mb ? (mb.Implies(ma) ? mb : ma) : a.MinLength ?? b.MinLength;
+        var met = new IrFacets(length, minLength, a.Digits ?? b.Digits, Tighter(a.Min, b.Min, BoundSide.Lower), Tighter(a.Max, b.Max, BoundSide.Upper), Met(a.Values, b.Values));
+        return met.IsEmpty ? null : met;
+
+        static IrBound? Tighter(IrBound? x, IrBound? y, BoundSide side) =>
+            x is null || y is null ? x ?? y
+            : BoundOf(x) is { } p && BoundOf(y) is { } q ? (Bounds.Compare(q, p, side) < 0 ? y : x)
+            : x;
+    }
+
+    /// <summary>
+    /// Two sets a value is in, met: their items in common where both compare alike, exactly or but for trailing spaces, and
+    /// otherwise the stronger, which alone is still true (an exact or padded set says more than a canonical one, which says more
+    /// than one under the collation). A meet with no item in common keeps the first, which is true, rather than claim no value.
+    /// </summary>
+    public static IrValueSet? Met(IrValueSet? a, IrValueSet? b)
+    {
+        if (a is null || b is null)
+            return a ?? b;
+        if (a.Match == b.Match && a.Match is IrValueMatch.Exact or IrValueMatch.Padded && a.Items.All(i => i.IsString) == b.Items.All(i => i.IsString))
+        {
+            static bool Same(IrValue x, IrValue y) => x.IsString ? string.Equals(x.Text, y.Text, StringComparison.Ordinal) : ExactDecimal.TryParse(x.Text, out var p) && ExactDecimal.TryParse(y.Text, out var q) && p.CompareTo(q) == 0;
+            var common = a.Items.Where(i => b.Items.Any(j => Same(i, j))).ToList();
+            return common.Count == 0 ? a : a with { Items = [.. common], From = [.. a.From.Concat(b.From).Distinct()] };
+        }
+
+        static int Rank(IrValueMatch match) => match switch
+        {
+            IrValueMatch.Exact or IrValueMatch.Padded => 2,
+            IrValueMatch.Canonical => 1,
+            _ => 0,
+        };
+        return Rank(b.Match) > Rank(a.Match) ? b : a;
+    }
+
+    /// <summary>
     /// Whether <paramref name="a"/> proves at least what <paramref name="b"/> does, facet by facet, so that every value it
     /// allows <paramref name="b"/> allows: each facet <paramref name="b"/> has, <paramref name="a"/> has too, as tight or
     /// tighter. A length no longer (a fixed length is below a maximum as long), a minimum length no shorter, digits the

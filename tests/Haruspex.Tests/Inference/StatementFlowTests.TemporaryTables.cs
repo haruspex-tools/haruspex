@@ -100,16 +100,18 @@ public partial class StatementFlowTests
     }
 
     [Fact]
-    public void An_insert_never_makes_a_declared_column_non_null_nor_a_not_null_one_nullable()
+    public void A_declared_column_is_null_only_where_its_declaration_and_what_was_stored_both_allow_it()
     {
+        // Decision 0155: b holds only u.name, which is never null; a refuses a null whatever is written (515).
         var doc = Procedure("""
-            CREATE TABLE #t (a int NOT NULL, b nvarchar(10) NULL);
+            CREATE TABLE #t (a int NOT NULL, b nvarchar(10) NULL, c nvarchar(10) NULL);
             INSERT INTO #t (a, b) SELECT t.id, u.name FROM dbo.t AS t JOIN dbo.u AS u ON u.t_id = t.id;
-            SELECT t.a, t.b FROM #t AS t;
+            SELECT t.a, t.b, t.c FROM #t AS t;
             """);
 
         Assert.False(Field(doc, "a").Nullable);
-        Assert.True(Field(doc, "b").Nullable);
+        Assert.False(Field(doc, "b").Nullable);
+        Assert.Equal([new IrNullReason(IrNullRule.NullableColumn, "#t.c")], Field(doc, "c").NullableBecause);
     }
 
     [Fact]

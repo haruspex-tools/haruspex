@@ -309,7 +309,10 @@ public static class SyntaxReader
     {
         ArgumentNullException.ThrowIfNull(name);
         var table = Table(new ObjectName("", name), definition, span, moduleSchema: moduleSchema);
-        return new DeclaredTable(name, table.Span, table.Columns, table.PrimaryKey, table.Checks, table.UniqueKeys);
+
+        // A body's own table keeps each column's DEFAULT, which an insert that leaves the column out stores.
+        var columns = table.Columns.Select((c, i) => c with { Default = definition.ColumnDefinitions[i].DefaultConstraint?.Expression });
+        return new DeclaredTable(name, table.Span, [.. columns], table.PrimaryKey, table.Checks, table.UniqueKeys);
     }
 
     private static CheckConstraint Check(CheckConstraintDefinition check, string? column, SourceSpan span) =>

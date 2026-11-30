@@ -83,6 +83,21 @@
               "from": {
                 "type": "varchar(6)"
               }
+            },
+            "values": {
+              "match": "padded",
+              "items": [
+                "guest",
+                "member"
+              ],
+              "from": [
+                {
+                  "expression": "procedures/busy_people.sql:9:21"
+                },
+                {
+                  "expression": "procedures/busy_people.sql:11:20"
+                }
+              ]
             }
           },
           "presence": "always",

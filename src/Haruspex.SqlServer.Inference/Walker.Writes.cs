@@ -151,7 +151,7 @@ internal sealed partial class Walker
             : Binder.Written(into.IntoTableColumns, [.. known.Columns.Select(c => c.Name)]).ToList();
         if (targets.Any(i => i < 0) || targets.Count != row.Columns.Count)
             return state.WithTemp(table, Unknown(table, Unsupported(IrUnknownReason.UnresolvedColumn, $"The OUTPUT at {at} does not match the columns of {table} one to one.", at)));
-        return state.WithTemp(table, Written(known, targets, [[.. row.Columns.Select(c => c.Value)]], at, [[.. row.Columns.Select(c => c.Expression)]]));
+        return state.WithTemp(table, Written(known, targets, [[.. row.Columns.Select(c => c.Value)]], at, state, [[.. row.Columns.Select(c => c.Expression)]]));
     }
 
     // ---- cursors --------------------------------------------------------------------------------------------------

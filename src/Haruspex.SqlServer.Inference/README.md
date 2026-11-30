@@ -254,21 +254,23 @@ the differential tests hold every fixture's IR to the masks (`tests/fixtures/fit
 | Part | What it is | Starts as |
 |---|---|---|
 | Temporary tables, by name | `KnownTable` (columns, what each may hold, and its keys), `AbsentTable` (dropped here), `UnknownTable` (with a reason); a name not there is the caller's | empty: every `#t` is the caller's |
+| What table variables' columns store, by column | a `Value`, the join of what the body's writes stored (`FlowState.Stored`); a column not there holds no row | empty: a table variable starts with no rows |
 | Variables and parameters, by name | a `Value`: the declared type (with the type's facets, since every assignment converts to it), and why it may be null | a parameter may be null (`parameter`); a variable is NULL (`variable`) |
 | Result sets | `ResultTrack`: for each position, what each path returned there; and how many results the paths have returned | none, one path at 0 |
 
 Declarations are compiled, not run (`A_variable_or_table_variable_declared_in_a_branch_not_taken_still_exists`), so
-variables' types and table variables are collected from the whole body before the walk, and a table variable is
-always its declaration: nothing a statement does changes what its columns may hold, or its keys. One declared with a table type,
+variables' types and table variables are collected from the whole body before the walk. A table variable's columns hold what
+the body stores in them, met with their declaration ("What a declared column stores", below), and its keys are its
+declaration's: nothing a statement does changes them. One declared with a table type,
 a table-valued parameter among them, has the type's keys ("Table-valued parameters"); one declared with its own columns has the
 primary key, unique constraints and unfiltered unique indexes it declares (`A_table_variable_enforces_the_keys_it_declares`).
 
 ### A temporary table's columns
 
-- **Declared** (`CREATE TABLE #t`, `ALTER TABLE #t ADD`): the declaration is the guarantee. `NOT NULL`, the primary
-  key and `IDENTITY` make a column never null; its `CHECK` constraints give facets, until `NOCHECK` or a dropped
-  constraint withdraws them. A write never changes a declared column: the engine refuses a null where `NOT NULL` is
-  declared, and converts every value to the declared type. A column of an alias type is unknown, because tempdb does
+- **Declared** (`CREATE TABLE #t`, `ALTER TABLE #t ADD`): the declaration bounds it. `NOT NULL`, the primary key and
+  `IDENTITY` make a column never null; its `CHECK` constraints give facets, until `NOCHECK` or a dropped constraint withdraws
+  them. Within that, it holds what the body's writes stored in it, each value converted to the declared type (`TempColumn.Stored`,
+  "What a declared column stores", below). A column of an alias type is unknown, because tempdb does
   not have the database's alias types (`A_temporary_table_cannot_use_the_databases_alias_types_but_a_table_variable_can`).
 - **Made by `SELECT … INTO`**, or by `CREATE TABLE #t WITH (DISTRIBUTION = …) AS SELECT`, which SQL Server 2025 takes with a
   `WITH` naming a distribution (`ROUND_ROBIN` or `HASH`; without one it is a syntax error) and which makes the same columns from
@@ -302,6 +304,46 @@ primary key, unique constraints and unfiltered unique indexes it declares (`A_ta
 - Writes to permanent tables, `OUTPUT`, `WITH` before a write, and cursors are read too (below, "DML", "Triggers" and
   "Cursors"). `EXEC` and `INSERT … EXEC` are followed (below, "Calls"). Any other statement makes the results unknown
   (`unsupported-statement`).
+
+### What a declared column stores
+
+A temporary table the body creates and a table variable both start with no rows, and every row in them was put there by a
+write the walk reads, so a declared column holds exactly what those writes stored: the join of every value they wrote, each
+converted to the column's type, from every write reached on any path, a loop's every pass included (the walker's fixed point).
+A read gives that met with the declaration (`Value.Held`): null only where both allow it, since a `NOT NULL` column refuses a
+null (515), and the facets of both. Before any write the column holds no row and reads as its declaration
+([decision 0155](../../docs/decisions/0155-a-declared-table-holds-what-its-writes-stored.md); observed in
+`StoredFactsObservationTests`, on SQL Server 2025 RTM-CU10).
+
+- **The value converted** (`Typer.AsStored`), as the server converts it on the way in, never the value written: `'G'` into
+  `char(4)` is `'G   '`; a string too long for the column fails (2628) or, under the callers' `ANSI_WARNINGS` off, is cut short,
+  so the cut string is what is stored either way; a decimal stored in fewer places is rounded half away from zero (`4.565` as
+  `4.57`) and one stored in an integer truncated toward zero (`-4.7` as `-4`); a number outside the type fails (8115) or is
+  NULL when the callers' `ANSI_WARNINGS` and `ARITHABORT` are both off, so it is left out of the set and adds
+  `arithmetic-overflow` as a conversion does. `INSERT … EXEC` differs only there: its overflow fails (8114) whatever the options,
+  so it adds no reason. A value set survives the conversion for strings and exact numbers only, each item converted; a
+  number's facets survive into a type that keeps every value (`Conversions.Preserves`); anything else has its type's facets. A
+  literal written is its own value, a one-item set.
+- **Code pages.** A character a `varchar` column's code page lacks is stored as another (`N'é'` as `e` under a Greek collation,
+  `N'Ω'` as `O` under Latin1), and a temporary table's code page is tempdb's, which the project doesn't give, so a string set
+  holds into `char` or `varchar` only when every item is printable ASCII, which every code page has. A canonical set, or one
+  under a collation, holds only into an `nvarchar` as long, which changes no value.
+- **Padding.** A table variable pads `char(n)` whatever the session; a temporary table created under the caller's
+  `ANSI_PADDING` off cuts trailing spaces from its `varchar` and its nullable `char`, which haruspex can't see, so there the
+  set's items lose their trailing spaces and the set is padded (`IrValueMatch.Padded`).
+- **A column an insert leaves out** (`Walker.Omitted`) stores its `DEFAULT`, converted as a value written is (`Column.Default`),
+  its next identity value, never null, or NULL. A NULL says nothing of a non-null value, so it adds only its reasons
+  (`Value.JoinStored`): a column that holds `'G   '` or NULL is `'G   '` when it is not null. A computed column is computed
+  when it is read, from its declaration.
+- **Later writes.** `UPDATE`, `MERGE`'s actions, `OUTPUT … INTO`, `INSERT … EXEC` and a callee writing the caller's table
+  (walked from the caller's tables) join what they store in; an `UPDATE` of a column that holds no row changes nothing. `DELETE`
+  and `TRUNCATE` remove rows, which leaves every fact true. A write whose values or columns aren't read (through a CTE, a call
+  whose results are not known) and `ALTER TABLE … ADD` or `ALTER COLUMN`, whose rows already there hold a NULL, a default or a
+  converted value it doesn't read, store the declaration, which every later join keeps. A trigger can't be created on a
+  temporary table (167) and a table variable can't be truncated or altered.
+- **What isn't followed.** A temporary table the caller created holds rows haruspex can't see, and is the caller's
+  (`caller-temp-table`), unless the walk followed the caller, which created it. A `ROLLBACK` undoes a temporary table's rows and
+  makes it unknown (above), but leaves a table variable's, so what it holds still holds.
 
 ### A temporary table's keys
 
@@ -629,9 +671,9 @@ lacks some of its characters are not reported: each value still arrives, close t
 ### `INSERT … EXEC`
 
 The rows of every result set the callee returns go into the table, and none reaches the client
-(`Insert_exec_inserts_the_rows_of_every_result_set_and_returns_none_to_the_client`). A declared column is unchanged: each
-value is converted to its type, a null fails a `NOT NULL` column and a longer string fails
-(`Insert_exec_converts_each_value_to_the_columns_type_or_fails`). A column `SELECT … INTO` made joins with each value written
+(`Insert_exec_inserts_the_rows_of_every_result_set_and_returns_none_to_the_client`). A declared column stores each
+value converted to its type, a null fails a `NOT NULL` column and a longer string fails
+(`Insert_exec_converts_each_value_to_the_columns_type_or_fails`), or is cut short under the callers' `ANSI_WARNINGS` off. A column `SELECT … INTO` made joins with each value written
 to it, as with `INSERT`. What a successful one never received is left out:
 
 - a result set of another width than the insert's columns fails it, even with no rows (213,
@@ -664,9 +706,9 @@ shared with `AUTO`'s tests). A declared column knows from its declaration. A `SE
 
 When a column may be one, which columns an insert without a column list fills is not known, and the table becomes unknown.
 
-`INSERT … EXEC` into a table variable works (`Insert_exec_into_a_table_variable_works`). Its columns are their declarations,
-as for any write, and what its traced columns hold as JSON (below, "JSON built here, traced") is what the callee's columns
-hold, joined over every rowset it may return:
+`INSERT … EXEC` into a table variable works (`Insert_exec_into_a_table_variable_works`). Its columns store the callee's values
+converted, as for any write ("What a declared column stores", above), and what its traced columns hold as JSON (below, "JSON
+built here, traced") is what the callee's columns hold, joined over every rowset it may return:
 
 - **By position.** The callee's columns go into the target's in order, or into the column list's, never by name; columns the
   list leaves out take their default, and without a list an identity or computed column is skipped, in a temporary table too
@@ -686,7 +728,9 @@ hold, joined over every rowset it may return:
   no successful call, and the callee's `CATCH` adds its rows to the results it was entered with.
 - **What isn't followed.** A call whose results are not known (dynamic SQL, another database, no such procedure, an
   unknown result) makes every traced column's JSON unknown, naming the call; a callee column that is not JSON text names
-  its column and result set.
+  its column and result set. So does such a call inside the callee, at any depth (`Walked.Unread`): its result sets go into
+  the table too, so the table stores its declaration, or, when the callee's results are declared, the declaration, which the
+  caller's results then rest on (`via`).
 
 Into a permanent table the callee is followed the same way, and the insert is a write like any other (below, "DML").
 
@@ -771,8 +815,8 @@ it on the stack of calls.
   unknown.
 - **`SET c.WRITE(…)`** changes part of a value in place (`Write_changes_part_of_a_value_in_place_keeping_its_type_and_fails_on_null`):
   the column keeps its type, which must be a max type (258), and is null exactly where it was, since a NULL is an error
-  (5302). So of the body's own tables (`Walker.Rewritten`), a declared column is unchanged, a column `SELECT … INTO` made keeps
-  its type and nulls but only its type's facets (text that held JSON built here becomes `nvarchar(max)`), and JSON a column
+  (5302). So of the body's own tables (`Walker.Rewritten`), a declared column and a column `SELECT … INTO` made keep
+  their type and nulls but only their type's facets (text that held JSON built here becomes `nvarchar(max)`), and JSON a column
   held is no longer known. On any table, every other `SET` clause of the statement is read, so a variable set beside it may be set.
 - **`MERGE`** writes as the statements its actions hold do: a `WHEN … THEN INSERT` its row, a `THEN UPDATE` its `SET`
   clauses, a `THEN DELETE` nothing a column may hold. Each action writes rows of its own and every write only joins into what
@@ -829,8 +873,7 @@ it on the stack of calls.
   is the row before or after the write is not observed, and a filter about it may not hold after it. `inserted` and
   `deleted` say which.
 - **`OUTPUT … INTO`** returns nothing and writes its rows into the table (`Output_into_returns_nothing_and_writes_its_rows`):
-  a temporary table takes them as an `INSERT` would, a table variable is its declaration, and a permanent table is not
-  tracked. The `INTO` table's triggers are not consulted: `OUTPUT … INTO` a table with an enabled trigger fails, 331
+  a temporary table or a table variable takes them as an `INSERT` would, and a permanent table is not tracked. The `INTO` table's triggers are not consulted: `OUTPUT … INTO` a table with an enabled trigger fails, 331
   (`Output_into_a_table_with_an_enabled_trigger_fails`).
 - `OUTPUT` without `INTO` on a table with an enabled trigger fails, 334, and works when the trigger is disabled
   (`Output_without_into_fails_on_a_table_with_an_enabled_trigger_and_works_when_it_is_disabled`), which a folder of scripts
@@ -1709,6 +1752,76 @@ rule for combining types ("Combining types" below), column by column: `(NULL), (
 `null-literal`, and a pair SQL Server refuses is unknown naming both types. `SetTypeGridTests` checks this form too, over every
 pair and triple of its grid. JSON passes through it as JSON (`Json_passes_through_a_values_list_as_json`); live JSON beside a
 value of another kind is `unsupported-expression`.
+
+## PIVOT and UNPIVOT
+
+Each is a relation over its input, the table source or join written before it (`Binder.Pivot.cs` binds it, `Typer.Pivot.cs`
+types it). Every rule is observed on SQL Server 2025 RTM-CU10 and kept as a test in
+`tests/Haruspex.DifferentialTests/PivotObservationTests.cs`; the `pivots` fixture runs each form against the server and checks
+every value it returns. The input is seen by the operator alone: after it, only its alias names a column
+(`The_input_of_pivot_and_unpivot_is_seen_by_the_operator_alone`, 4104), and after a join it reads the whole join, so two
+columns of one name are refused (`A_pivot_or_unpivot_after_a_join_reads_the_whole_join`, 8156). Each reads its input's columns
+as a star over the input would, so each keeps its type, its facts and where it came from.
+
+**`PIVOT`.** `input PIVOT (agg(value) FOR column IN ([a], [b])) AS p`:
+
+- **Its columns** are the input's, less the aggregated and the `FOR` column, in order, then one for each `IN` name, named as
+  written between its brackets: `[02025]`, `[ 2025]` and `[+2025]` are three names, each the value 2025, so three columns
+  over the same rows (`A_pivot_gives_its_grouping_columns_then_one_for_each_in_name`,
+  `A_pivot_column_is_named_as_its_in_item_is_written`). A string `FOR` column is matched under its collation, so under a
+  case-insensitive one `[a]` collects `'A'` rows too (`A_pivot_matches_its_for_column_under_the_columns_collation`): which rows a
+  cell reads changes, never its type.
+- **Its rows.** It groups by every column it does not name, as `GROUP BY` does: one row for each distinct set of their values
+  over every input row, a NULL its own group, and a row whose `FOR` value matches no `IN` name, or is NULL, still making its
+  group. Over no rows it returns none, even with nothing left to group by, unlike an aggregate without `GROUP BY`
+  (`A_pivot_groups_by_every_column_it_does_not_name_and_returns_no_row_over_no_rows`). So it is many rows, or at most one with
+  nothing to group by. No key is kept: the grouping columns are one in every row, but no relation's keys are recorded from its
+  grouping, which claims less.
+- **Its `IN` columns** are the aggregate over the group's rows whose `FOR` column holds that value, typed as the aggregate is in
+  a grouped query ("Aggregates and scalar subqueries", "`SUM`, `AVG` and the statistical aggregates"): `SUM` of a
+  `decimal(9,2)` is `decimal(38,2)`, `AVG` of an `int` an `int`, `MIN` and `MAX` keep their argument's type and facets. Where a
+  group has no matching row, `SUM`, `AVG`, `MIN`, `MAX` and the statistics are NULL (`empty-aggregate`), and `COUNT` and
+  `COUNT_BIG` are 0 (`A_pivot_column_with_no_matching_row_is_null_but_a_count_is_zero`); `COUNT` keeps `count-overflow`, and
+  `STDEV` and `VAR` keep `too-few-values`. The enclosing query's `GROUP BY`, `HAVING` and windows never reach the operator's
+  aggregate (`ReadScope.Operating`). `APPROX_COUNT_DISTINCT`, and an aggregate named with its schema (a CLR one), leave the
+  `IN` columns unknown.
+- **Refused** (each unknown, `unsupported-source`, its detail giving the server's error): two input columns of one name or two
+  `IN` names SQL Server compares as one (8156: `[a]` and `[A]` under a case-insensitive catalogue, `[a]` and `[a ]` under any),
+  an `IN` name equal to any input column's in any case, the aggregated and the `FOR` column's included, which is refused
+  before its conversion (265; `Pivot_refuses_a_name_given_twice`); `CHECKSUM_AGG`, which is
+  not invariant to NULLs (406; `Pivot_refuses_an_aggregate_that_is_not_invariant_to_nulls`); an `IN` name that is no integer
+  against an integer `FOR` column (8114 and 473: `[x]`, `[2025.0]`, `[0x10]`, `[null]`;
+  `Pivot_refuses_an_in_name_that_does_not_convert_to_the_for_columns_type`). `COUNT(*)`, `DISTINCT` and an expression in the
+  aggregate or in `FOR` are not in the grammar (102, 156). Names are compared ignoring case, which under a case-sensitive
+  catalogue refuses more than the server does. Only an integer's conversion is checked: a query refused for another returns
+  no row, so nothing typed of its rows is false. Against a string `FOR` column, `[NULL]` is the string `'NULL'`.
+
+**`UNPIVOT`.** `input UNPIVOT (value FOR name IN (a, b)) AS u`:
+
+- **Its columns** are the input's, less those in its `IN` list, in order, then the value column and the name column
+  (`Unpivot_gives_the_other_columns_then_the_value_then_the_name`).
+- **Its rows.** For each input row, one for each `IN` column whose value is not NULL, so none for a row whose every one is
+  (`Unpivot_drops_a_null_and_gives_a_row_for_each_other_value`): many rows, and no key kept.
+- **The value column** is never null, and holds only what every `IN` column's value holds (their join, as where paths meet:
+  a bound one column's `CHECK` gives is lost beside a column without it). SQL Server requires the `IN` columns all of one type,
+  its length, precision, scale and collation included: `int` beside `bigint`, `varchar(10)` beside `varchar(20)`, `decimal`
+  beside `numeric` of the same digits, `char` beside `varchar` and two collations are refused
+  (`Unpivot_refuses_columns_of_different_types_even_of_one_family`, 8167), and so unknown. Collations are compared where the
+  project gives them (a table's column); one it doesn't give, through a derived table, isn't, and a query the server refuses
+  for it returns no row. JSON through it is not modelled.
+- **The name column** is `nvarchar(128)` and never null (the server describes it nullable, but each row names the column its
+  value came from), and its value is one of the `IN` columns' names as the input declares them, whatever their case in the
+  `IN` list: a table's column as created, a derived table's as its select list writes it, a CTE's as its column list does
+  (`Unpivot_names_each_value_by_its_column_as_the_input_declares_it`). So it carries them as a value set, from the engine.
+- **An input it can't list** (a caller's temporary table, a source binding can't resolve) makes the whole operator unknown,
+  by that source's reason: no name column is given a value set it can't see.
+- **Refused**: two input columns of one name (8156), an `IN` column that is not the input's (207, or 107 for a qualifier it
+  lacks), one listed twice (277), a value or name column named as a kept column (265) or as each other (8156)
+  (`Unpivot_refuses_a_column_it_cannot_find_or_a_name_given_twice`).
+
+**Through the rest.** A `WHERE` over either refines its columns as over any relation (a filter on a pivoted column proves it
+non-null), and `FOR JSON PATH` over either is a `FOR JSON` of a derived table's columns. `FOR JSON AUTO` over either is not
+observed, so it is unknown. A `PIVOT` after an `UNPIVOT`, and an `UNPIVOT` after either, read the first as their input.
 
 ## Views
 
@@ -3140,7 +3253,7 @@ constructs this front end gives each reason for:
 | `unmatched-lateral-row` | the right side of an `OUTER APPLY` whose query may return no row |
 | `empty-subquery` | a scalar subquery, NULL when it returns no rows; a `FOR JSON` subquery over no rows |
 | `all-fields-null` | a nested object `FOR JSON PATH` builds from dotted aliases, left out when every value in it is null |
-| `empty-aggregate` | an aggregate without `GROUP BY`, NULL over no rows: `MIN`, `MAX`, `SUM`, `AVG`, the statistical aggregates, `STRING_AGG`, `json_arrayagg` and `json_objectagg` |
+| `empty-aggregate` | an aggregate without `GROUP BY`, NULL over no rows: `MIN`, `MAX`, `SUM`, `AVG`, the statistical aggregates, `STRING_AGG`, `json_arrayagg` and `json_objectagg`; a `PIVOT`'s column but `COUNT`'s, NULL where its group has no matching row |
 | `function-result` | a scalar user function typed from its declared return type |
 | `parameter` | a function's or procedure's parameter, which a caller may pass as NULL, until a guard proves it ("Guards") |
 | `null-input` | a call of a function declared `WITH RETURNS NULL ON NULL INPUT` with an argument that may be null |
@@ -3409,11 +3522,15 @@ the IR:
   `trigger-results`, its detail naming the trigger and the statement in it.
 - `FETCH` without `INTO` makes the results unknown, `hidden-column`: its row carries `ROWSTAT`, a column the server marks
   hidden, which some drivers list and others leave out, so the row's keys depend on the client.
+- A declared column of a temporary table or table variable the body writes is read with what was stored ("What a declared
+  column stores"): its null reasons are those of the values written (`null-literal` for a NULL written, `nullable-column` at
+  the column for one an insert leaves out), and a value set's source is that of the value written, `expression` at a literal.
+  No new rule or source: the facts are those of the values, carried through the table.
 
 ### APPLY and views
 
-`CROSS APPLY`, `OUTER APPLY`, `VALUES` lists and views of the project are read; the engine rules, each observed,
-are above ("APPLY", "Views"). For the IR:
+`CROSS APPLY`, `OUTER APPLY`, `VALUES` lists, `PIVOT`, `UNPIVOT` and views of the project are read; the engine rules, each observed,
+are above ("APPLY", "PIVOT and UNPIVOT", "Views"). For the IR:
 
 - A column from the right side of an `OUTER APPLY` has the null rule `unmatched-lateral-row`, at the right side, unless the
   applied query always returns a row (an aggregate without `GROUP BY`, a query without `FROM`, a `VALUES` list) or a filter
@@ -3421,6 +3538,9 @@ are above ("APPLY", "Views"). For the IR:
   query that always returns a row removes it.
 - A view's columns carry their reasons from its definition: a `nullable-column` names the base table's column, an
   `unmatched-row` or `unmatched-lateral-row` inside the view points into the view's file.
+- A `PIVOT`'s `IN` column has `empty-aggregate` at its aggregate, but for `COUNT` and `COUNT_BIG`, which are 0 where no row
+  matches. An `UNPIVOT`'s value column has no null rule, and its name column carries its `IN` columns' names as a value set
+  from the engine.
 
 ### Expressions, table-valued functions and read-uncommitted
 

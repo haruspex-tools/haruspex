@@ -49,7 +49,7 @@
           "maxLength": 30
         },
         "grams": {
-          "description": "SQL type int. Left out when null: nullable-column (#stage.grams).",
+          "description": "SQL type int. Left out when null: nullable-column (calls.batch.weight_g), nullable-column (calls.oven.rack_count).",
           "type": "integer",
           "minimum": -2147483648,
           "maximum": 2147483647

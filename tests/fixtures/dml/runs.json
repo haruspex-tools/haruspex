@@ -7,7 +7,8 @@
     "depot.place_order results[0][].status": "The INSERT writes 'open', so that is all status can be; the IR claims the column's whole CHECK set, which is only wider.",
     "depot.claim_order results[0][].state": "The UPDATE sets state to 'picked', so that is all it can be; the IR claims the column's whole CHECK set, which is only wider.",
     "depot.claim_order results[0][].was": "The CTE claims only open orders, so that is all was can be; the IR claims the column's whole CHECK set, which is only wider.",
-    "depot.reopen_order results[0][].status": "The UPDATE sets status to 'open', so that is all it can be; the IR claims the column's whole CHECK set, which is only wider."
+    "depot.reopen_order results[0][].status": "The UPDATE sets status to 'open', so that is all it can be; the IR claims the column's whole CHECK set, which is only wider.",
+    "depot.place_order results[1][].was": "A stock of 0 can only be ordered from with a quantity of 0, which pick_line's CHECK (qty > 0) refuses, so a run that returns rows never moves stock from 0."
   },
 
   "setups": {
@@ -35,6 +36,8 @@
     { "name": "pick_order_lines, cancelled", "procedure": "depot.pick_order_lines", "parameters": { "@order_id": 1 }, "setup": "an order cancelled" },
     { "name": "log_error", "procedure": "depot.log_error", "parameters": { "@procedure": "depot.test", "@message": null }, "setup": "writes" },
     { "name": "place_order", "procedure": "depot.place_order", "parameters": { "@part_id": 2, "@qty": 5 }, "setup": "writes" },
+    // The whole stock ordered, so what is left is 0, the CHECK's least.
+    { "name": "place_order, the whole stock", "procedure": "depot.place_order", "parameters": { "@part_id": 1, "@qty": 3 }, "setup": "writes" },
     { "name": "place_order, a part with no stock, a note", "procedure": "depot.place_order", "parameters": { "@part_id": 3, "@qty": 1, "@note": "call first" }, "setup": "writes" },
     { "name": "cancel_order, no note", "procedure": "depot.cancel_order", "parameters": { "@order_id": 1 }, "setup": "writes" },
     { "name": "cancel_order, a note", "procedure": "depot.cancel_order", "parameters": { "@order_id": 2 }, "setup": "writes" },

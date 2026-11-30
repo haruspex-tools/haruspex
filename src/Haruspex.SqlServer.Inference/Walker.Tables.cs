@@ -1,6 +1,7 @@
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference.Lattice;
+using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 using static Haruspex.SqlServer.Inference.Typer;
@@ -219,7 +220,7 @@ internal sealed partial class Walker
         if (rows is null)
             return state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnsupportedStatement, "The insert's values do not match its columns one to one.", at)));
 
-        return state.WithTemp(name, Written(table, targets, rows, at, InsertedExpressions(spec.InsertSource, rows.Count)));
+        return state.WithTemp(name, Written(table, targets, rows, at, state, InsertedExpressions(spec.InsertSource, rows.Count)));
     }
 
     /// <summary>
@@ -240,13 +241,15 @@ internal sealed partial class Walker
         $"{table.Columns.First(c => c.Identity is null).Name} may be an identity column SELECT … INTO copied, which the insert at {at} skips without a column list, so which columns its rows go into is not known.", at));
 
     /// <summary>
-    /// The table after rows are inserted into it: a declared column is unchanged (the engine converts each value to its type
-    /// and refuses a null where it is NOT NULL); a column SELECT … INTO made joins with each value, and with null when the
-    /// insert leaves it out, unless it is an identity column, which takes its next value.
+    /// The table after rows are inserted into it. A declared column stores each value converted to its type (<see cref="Typer.AsStored"/>),
+    /// and what one the insert leaves out takes (<see cref="Omitted"/>); a column SELECT … INTO made joins with each value, and with
+    /// null when the insert leaves it out, unless it is an identity column, which takes its next value.
     /// </summary>
     /// <param name="targets">The table's column each value of a row goes to, by position.</param>
+    /// <param name="state">The state the insert reads in, for a default's value.</param>
     /// <param name="expressions">Each row's expressions, by the same positions, when the rows are written from the source.</param>
-    private KnownTable Written(KnownTable table, List<int> targets, IEnumerable<IReadOnlyList<Value>> rows, SourceLocation at, IReadOnlyList<IReadOnlyList<ScalarExpression?>>? expressions = null)
+    /// <param name="received">Whether the rows are <c>INSERT … EXEC</c>'s, which converts as an insert does but never makes NULL of an overflow.</param>
+    private KnownTable Written(KnownTable table, List<int> targets, IEnumerable<IReadOnlyList<Value>> rows, SourceLocation at, FlowState state, IReadOnlyList<IReadOnlyList<ScalarExpression?>>? expressions = null, bool received = false)
     {
         var all = rows.ToList();
         var columns = table.Columns.ToList();
@@ -257,10 +260,20 @@ internal sealed partial class Walker
             var position = targets.IndexOf(i);
             if (column.Declaration is not null)
             {
-                // A declared column's value is its declaration's, but what it holds as JSON is what is written. One the
-                // insert leaves out takes its default, which is not read.
+                // What it holds as JSON is what is written. One the insert leaves out takes its default, which is not read as JSON.
                 if (column.Json is { } slot)
-                    columns[i] = column with { Json = JsonSlot.Join(slot, JsonRows(all, expressions, position, at, where)) };
+                    column = column with { Json = JsonSlot.Join(slot, JsonRows(all, expressions, position, at, where)) };
+                if (!column.IsComputed)
+                {
+                    var declared = column.Declaration.Column(column.Name);
+                    var cuts = CutsPadding(column.Value, temporary: true);
+                    var stored = position < 0
+                        ? [Omitted(column.Value, declared, column.Identity == true, cuts, state, at, where)]
+                        : all.Select((r, n) => typer.AsStored(r[position], expressions?[n][position], column.Value, cuts, received, at));
+                    column = column with { Stored = stored.Aggregate(column.Stored, (held, value) => Value.JoinStored(held, value, at, where)) };
+                }
+
+                columns[i] = column;
                 continue;
             }
 
@@ -275,6 +288,36 @@ internal sealed partial class Walker
 
         return table with { Columns = [.. columns] };
     }
+
+    /// <summary>
+    /// What an insert stores in a declared column it leaves out (observed: An_omitted_column_stores_its_default_or_null): an
+    /// identity column its next value, never null, of its type; a column with a <c>DEFAULT</c> the default, converted as a value
+    /// written is (a literal its own value, an expression what it computes); a column of a table type that declares a default not
+    /// read here, its declaration; any other NULL.
+    /// </summary>
+    /// <param name="declared">The column's declared value.</param>
+    /// <param name="column">The column as declared, for its default; null when it is not found.</param>
+    private Value Omitted(Value declared, Column? column, bool identity, bool cutsPadding, FlowState state, SourceLocation at, string where)
+    {
+        var typeOnly = declared.Shape is ScalarShape scalar ? scalar.WithFacets(ScalarFacets.TypeOnly(scalar.Type.Facets)) : null;
+        if (identity && typeOnly is not null)
+            return Value.Computed(typeOnly, []);
+        if (column?.Default is { } expression)
+            return typer.AsStored(typer.Expression(expression, Reading(state)), expression, declared, cutsPadding, received: false, at);
+        if (column is null || column.HasDefault || typeOnly is null)
+            return declared;
+        return Value.StoredNull([new IrNullReason(IrNullRule.NullableColumn, where)], at);
+    }
+
+    /// <summary>
+    /// Whether a declared column may lose a value's trailing spaces: a temporary table's <c>char</c> or <c>varchar</c> (not a
+    /// national one), its <c>char</c> only when nullable, under the caller's <c>ANSI_PADDING</c> off when the body created it,
+    /// which haruspex doesn't see (observed:
+    /// A_temporary_tables_varchar_and_nullable_char_lose_trailing_spaces_under_the_callers_ansi_padding_off). A table variable pads
+    /// whatever the setting.
+    /// </summary>
+    private static bool CutsPadding(Value declared, bool temporary) =>
+        temporary && declared.Shape is ScalarShape { BuiltIn: { IsString: true, IsNational: false } type } && (type.IsVarying || declared.NullableBecause.Count > 0);
 
     /// <summary>
     /// What rows written put in a traced column as JSON (<see cref="JsonSlot"/>): the join of each row's value at
@@ -358,8 +401,14 @@ internal sealed partial class Walker
         {
             if (clause is FunctionCallSetClause mutation && Binder.MutatedColumn(mutation) is { } mutated)
             {
-                if (target is { IsVariable: true } changed && new ColumnSlot(changed, mutated) is var slotKey && state.Json.TryGetValue(slotKey, out var held))
-                    state = state.WithJson(slotKey, JsonSlot.Join(held, Rewritten(mutation, slotKey.ToString())));
+                if (target is { IsVariable: true } changed && new ColumnSlot(changed, mutated) is var slotKey)
+                {
+                    if (state.Json.TryGetValue(slotKey, out var held))
+                        state = state.WithJson(slotKey, JsonSlot.Join(held, Rewritten(mutation, slotKey.ToString())));
+                    if (state.Stored.TryGetValue(slotKey, out var stored))
+                        state = state.WithStored(slotKey, Rewritten(stored, slotKey.ToString(), At(mutation)));
+                }
+
                 if (table is null || columns is null)
                     continue;
                 var m = table.IndexOf(mutated);
@@ -368,7 +417,11 @@ internal sealed partial class Walker
                 var where = $"{table.Name}.{columns[m].Name}";
                 columns[m] = columns[m].Declaration is null
                     ? columns[m] with { Value = Rewritten(columns[m].Value, where, At(mutation)) }
-                    : columns[m].Json is { } slot ? columns[m] with { Json = JsonSlot.Join(slot, Rewritten(mutation, where)) } : columns[m];
+                    : columns[m] with
+                    {
+                        Json = columns[m].Json is { } slot ? JsonSlot.Join(slot, Rewritten(mutation, where)) : null,
+                        Stored = columns[m].Stored is { } rows ? Rewritten(rows, where, At(mutation)) : null,
+                    };
                 continue;
             }
 
@@ -378,10 +431,14 @@ internal sealed partial class Walker
             var value = typer.AssignedValue(set.AssignmentKind, set.NewValue, scope, set);
             if (set.Variable is { } variable)
                 state = Assign(state, Resolved(variable).Name, value, definitely: false, At(set), set.NewValue);
-            if (set.Column is not null && target is { IsVariable: true } tableVariable && new ColumnSlot(tableVariable, Binder.WrittenColumn(set.Column)) is var key
-                && state.Json.TryGetValue(key, out var traced))
+            if (set.Column is not null && target is { IsVariable: true } tableVariable && new ColumnSlot(tableVariable, Binder.WrittenColumn(set.Column)) is var key)
             {
-                state = state.WithJson(key, JsonSlot.Join(traced, JsonWritten(value, set.NewValue, At(set), key.ToString())));
+                if (state.Json.TryGetValue(key, out var traced))
+                    state = state.WithJson(key, JsonSlot.Join(traced, JsonWritten(value, set.NewValue, At(set), key.ToString())));
+
+                // A column that holds a row joins what the update stores in it; one of a table variable with no row changes none.
+                if (state.Stored.TryGetValue(key, out var stored) && TableVariableColumn(tableVariable, key.Column) is { } declared)
+                    state = state.WithStored(key, Value.JoinStored(stored, typer.AsStored(value, set.NewValue, declared, cutsPadding: false, received: false, at), at, key.ToString()));
             }
 
             if (set.Column is null || table is null || columns is null)
@@ -390,15 +447,19 @@ internal sealed partial class Walker
             var i = Binder.Written([set.Column], [.. table.Columns.Select(c => c.Name)])[0];
             if (i < 0)
                 return state.WithTemp(table.Name, Unknown(table.Name, Unsupported(IrUnknownReason.UnresolvedColumn, $"The update sets {Text(set.Column)}, which {table.Name} does not have.", At(set))));
+            var named = $"{table.Name}.{columns[i].Name}";
             if (columns[i].Declaration is null)
             {
-                var where = $"{table.Name}.{columns[i].Name}";
-                columns[i] = columns[i] with { Value = Value.JoinConverted(columns[i].Value, Stored(value, where, at), at, where) };
+                columns[i] = columns[i] with { Value = Value.JoinConverted(columns[i].Value, Stored(value, named, at), at, named) };
+                continue;
             }
-            else if (columns[i].Json is { } slot)
-            {
-                columns[i] = columns[i] with { Json = JsonSlot.Join(slot, JsonWritten(value, set.NewValue, At(set), $"{table.Name}.{columns[i].Name}")) };
-            }
+
+            // A declared column joins what the update stores in each row it changes, if it holds any: in a table with no row it
+            // changes none.
+            if (columns[i].Json is { } json)
+                columns[i] = columns[i] with { Json = JsonSlot.Join(json, JsonWritten(value, set.NewValue, At(set), named)) };
+            if (columns[i] is { Stored: { } before, IsComputed: false } column)
+                columns[i] = column with { Stored = Value.JoinStored(before, typer.AsStored(value, set.NewValue, column.Value, CutsPadding(column.Value, temporary: true), received: false, at), at, named) };
         }
 
         return table is null || columns is null ? state : state.WithTemp(table.Name, table with { Columns = [.. columns] });
@@ -460,8 +521,6 @@ internal sealed partial class Walker
     {
         if (written.Direct is { IsVariable: true } variable)
         {
-            if (names.TableVariable(variable)?.Columns is not { } declared || !TracedColumns(state, variable, declared).Any())
-                return state;
             var into = insert.Source is { IsDefaultValues: true } ? [] : TableVariableTargets(variable, insert.Columns);
             var values = into is null ? null : InsertedRows(insert.Source, into.Count, at, scope);
             return TableVariableWritten(state, variable, into, values, values is null ? null : InsertedExpressions(insert.Source, values.Count), at);
@@ -476,7 +535,7 @@ internal sealed partial class Walker
         var rows = InsertedRows(insert.Source, targets.Count, at, scope);
         return rows is null
             ? state.WithTemp(name, Unknown(name, Unsupported(IrUnknownReason.UnsupportedStatement, "The merge's insert values do not match its columns one to one.", at)))
-            : state.WithTemp(name, Written(table, targets, rows, at, InsertedExpressions(insert.Source, rows.Count)));
+            : state.WithTemp(name, Written(table, targets, rows, at, state, InsertedExpressions(insert.Source, rows.Count)));
     }
 
     /// <summary>

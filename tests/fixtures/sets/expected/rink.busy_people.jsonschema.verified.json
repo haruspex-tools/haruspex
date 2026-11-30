@@ -34,8 +34,9 @@
           "maximum": 2147483647
         },
         "kind": {
-          "description": "SQL type varchar(6). varchar(6) counts bytes and its collation isn't declared, so the length is at most 6 code points.",
+          "description": "SQL type varchar(6). Facts: values from the expression at procedures/busy_people.sql:9:21; values from the expression at procedures/busy_people.sql:11:20. varchar(6) counts bytes and its collation isn't declared, so the length is at most 6 code points.",
           "type": "string",
+          "pattern": "^(?:guest|member) *$",
           "maxLength": 6
         }
       },

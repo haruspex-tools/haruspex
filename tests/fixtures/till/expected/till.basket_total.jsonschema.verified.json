@@ -28,7 +28,7 @@
           "maximum": 32767
         },
         "note": {
-          "description": "SQL type nvarchar(200). May be null: nullable-column (till.line_list.note).",
+          "description": "SQL type nvarchar(200). May be null: parameter (@note).",
           "type": [
             "string",
             "null"

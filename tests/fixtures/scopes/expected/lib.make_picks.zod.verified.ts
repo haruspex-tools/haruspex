@@ -4,6 +4,10 @@ import { z } from 'zod'
 
 export const MakePicksRowSchema = z.object({
   book_id: z.int32(),
+  /**
+   * May be null: it is, or may be, the NULL literal (null-literal).
+   * Why: haruspex explain lib.make_picks title
+   */
   title: z.string().max(80).nullable(),
 })
 export type MakePicksRow = z.infer<typeof MakePicksRowSchema>

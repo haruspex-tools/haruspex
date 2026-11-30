@@ -177,6 +177,34 @@ public class LatticeLawTests
         }
     }
 
+    // ---- the facets' meet ---------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// <see cref="ScalarFacets.Meet"/>, what a declared column reads as from its declaration and what was stored (decision 0155):
+    /// idempotent; no facets, the top, is its identity; of two facets one below the other, it says what the lower says; and it
+    /// is below the side it keeps a fact of where the sides can't be ordered, so it never claims what neither side does. Compared
+    /// by the order both ways, which leaves witnesses aside.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Seeds))]
+    public void The_facets_meet_is_idempotent_has_top_as_identity_and_says_what_the_lower_side_says(int seed)
+    {
+        var draw = new LatticeSample(seed);
+        var all = Enumerable.Range(0, PerSeed).Select(_ => draw.NumberFacets()).Concat(Enumerable.Range(0, PerSeed).Select(_ => draw.StringFacets())).ToList();
+        static bool Says(IrFacets? x, IrFacets? y) => ScalarFacets.Below(x, y) && ScalarFacets.Below(y, x);
+
+        foreach (var a in all)
+        {
+            Assert.True(Says(ScalarFacets.Meet(a, a), a), $"seed {seed}: the meet of {a} with itself is not itself");
+            Assert.True(Says(ScalarFacets.Meet(a, null), a) && Says(ScalarFacets.Meet(null, a), a), $"seed {seed}: the meet of {a} with no facets is not {a}");
+            foreach (var b in all.Where(b => ScalarFacets.Below(a, b)))
+            {
+                Assert.True(Says(ScalarFacets.Meet(a, b), a), $"seed {seed}: {a} is below {b}, but their meet is not {a}");
+                Assert.True(Says(ScalarFacets.Meet(b, a), a), $"seed {seed}: {a} is below {b}, but their meet the other way is not {a}");
+            }
+        }
+    }
+
     // ---- facts dropped by default ------------------------------------------------------------------------------------
 
     [Theory]

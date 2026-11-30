@@ -305,7 +305,7 @@
           "nullableBecause": [
             {
               "rule": "nullable-column",
-              "at": "#sheets.parts"
+              "at": "@sheets.parts"
             }
           ]
         }
@@ -458,7 +458,7 @@
           "nullableBecause": [
             {
               "rule": "nullable-column",
-              "at": "#sheets.parts"
+              "at": "@sheets.parts"
             }
           ]
         }

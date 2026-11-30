@@ -11,6 +11,13 @@ namespace Haruspex.SqlServer.Inference;
 internal sealed record Walked(FlowState? End, EquatableArray<FlowState> Escapes, UnknownShape? Blocker, EquatableArray<ObjectName> Declared)
 {
     /// <summary>
+    /// Under <c>INSERT … EXEC</c> (<see cref="CallContext.Inserting"/>), why some rows the body sends into the table are not known:
+    /// a call in it, at any depth, that is not followed, whose result sets go into the table too. Null when every row it may send is
+    /// in <see cref="End"/>'s results.
+    /// </summary>
+    public UnknownShape? Unread { get; init; }
+
+    /// <summary>
     /// The procedures of <paramref name="declared"/> and <paramref name="more"/>, each once, in the order of their names as
     /// written (ordinal), so that a document lists the claims they rest on in a stable order.
     /// </summary>

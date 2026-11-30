@@ -64,15 +64,15 @@
           "maximum": 2147483647
         },
         "was": {
-          "description": "SQL type int.",
+          "description": "SQL type int. Facts: min from the check tables/stock.sql:5:22.",
           "type": "integer",
-          "minimum": -2147483648,
+          "minimum": 0,
           "maximum": 2147483647
         },
         "now": {
-          "description": "SQL type int.",
+          "description": "SQL type int. Facts: min from the check tables/stock.sql:5:22.",
           "type": "integer",
-          "minimum": -2147483648,
+          "minimum": 0,
           "maximum": 2147483647
         }
       },

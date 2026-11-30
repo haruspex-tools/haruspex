@@ -142,14 +142,14 @@ export const OrderSummaryRowSchema = z.strictObject({
    * The driver may round decimal(38,2) past its bounds in a row, so they are not checked.
    * Its type is decimal(38,2), where shop.order_line.price is decimal(9,2): what it is computed with makes it another type.
    * May be null: it comes from the optional side of an outer join, which has no row when nothing matches (unmatched-row).
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain shop.order_summary total
    */
   total: z.number().multipleOf(1e-2).nullable(),
   /**
    * May be null: it comes from the optional side of an outer join, which has no row when nothing matches (unmatched-row).
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain shop.order_summary last_shipped
    */

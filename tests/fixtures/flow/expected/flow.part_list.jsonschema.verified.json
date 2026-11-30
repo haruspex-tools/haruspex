@@ -26,7 +26,7 @@
           "maxLength": 30
         },
         "unit": {
-          "description": "SQL type varchar(4). Facts: values from the check procedures/part_list.sql:11:26. One of \"each\", \"kg\", \"m\", as the database compares strings. varchar(4) counts bytes and its collation isn't declared, so the length is at most 4 code points. May be null: nullable-column (#p.unit).",
+          "description": "SQL type varchar(4). Facts: values from the check procedures/part_list.sql:11:26. One of \"each\", \"kg\", \"m\", as the database compares strings. varchar(4) counts bytes and its collation isn't declared, so the length is at most 4 code points. May be null: nullable-column (flow.part.unit), null-literal (procedures/part_list.sql:24:26). May be null: it is, or may be, the NULL literal (null-literal). Why: haruspex explain flow.part_list unit",
           "type": [
             "string",
             "null"

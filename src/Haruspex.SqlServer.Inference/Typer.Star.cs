@@ -32,23 +32,31 @@ internal sealed partial class Typer
 
         UnknownShape? Add(IEnumerable<StarColumn> expanded)
         {
-            columns.AddRange(expanded.Select(c => Read(c) with { Bare = c.Column }));
+            columns.AddRange(expanded.Select(c => Read(c, scope, at) with { Bare = c.Column }));
             return null;
         }
-
-        RowColumn Read(StarColumn c) => c.Column switch
-        {
-            TableColumn table => new RowColumn(c.Name, FromColumn(table, scope), at, table) { From = [SourceColumn(table)], Description = Described(table) },
-            RelationColumn { Relation: XmlNodesCall } => new RowColumn(c.Name, NodeColumn(c.Name, at), at),
-            RelationColumn relation => new RowColumn(c.Name, FromLocal(relation.Source, relation.Ordinal, scope, at), at)
-            {
-                From = scope.Of(relation.Source).From is { } traced && relation.Ordinal < traced.Count ? traced[relation.Ordinal] : [],
-                Description = Described(relation, scope),
-            },
-            UnlistedColumn unlisted => new RowColumn(c.Name, FromLocal(unlisted.Source, -1, scope, at), at),
-            Unresolved unresolved => new RowColumn(c.Name, Value.Unknown(Unknown(unresolved.Problem)), at),
-        };
     }
+
+    /// <summary>
+    /// A column a star stands for, read as a column reference to it would be: its type, its facts, its origin, what the query
+    /// proves of it, and the table columns and description it carries. A <c>PIVOT</c> and an <c>UNPIVOT</c> read their input's
+    /// columns so too.
+    /// </summary>
+    /// <param name="c">The column.</param>
+    /// <param name="scope">The scope it is read in.</param>
+    /// <param name="at">Where it is read.</param>
+    private RowColumn Read(StarColumn c, ReadScope scope, SourceLocation at) => c.Column switch
+    {
+        TableColumn table => new RowColumn(c.Name, FromColumn(table, scope), at, table) { From = [SourceColumn(table)], Description = Described(table) },
+        RelationColumn { Relation: XmlNodesCall } => new RowColumn(c.Name, NodeColumn(c.Name, at), at),
+        RelationColumn relation => new RowColumn(c.Name, FromLocal(relation.Source, relation.Ordinal, scope, at), at)
+        {
+            From = scope.Of(relation.Source).From is { } traced && relation.Ordinal < traced.Count ? traced[relation.Ordinal] : [],
+            Description = Described(relation, scope),
+        },
+        UnlistedColumn unlisted => new RowColumn(c.Name, FromLocal(unlisted.Source, -1, scope, at), at),
+        Unresolved unresolved => new RowColumn(c.Name, Value.Unknown(Unknown(unresolved.Problem)), at),
+    };
 
     /// <summary>
     /// Why a relation over a query (a CTE, a derived table, a view, an inline function) has no columns binding could list: its

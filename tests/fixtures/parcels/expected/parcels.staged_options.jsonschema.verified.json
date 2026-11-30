@@ -81,7 +81,7 @@
         },
         "options": {
           "$ref": "#/$defs/StagedOptionsOptions",
-          "description": "Left out when null: nullable-column (#staged.options)."
+          "description": "Left out when null: nullable-column (parcels.parcel.options)."
         }
       },
       "required": [

@@ -81,7 +81,7 @@
         },
         "options": {
           "$ref": "#/$defs/ClaimedOptionsOptions",
-          "description": "Left out when null: nullable-column (@claimed.options)."
+          "description": "Left out when null: nullable-column (parcels.parcel.options)."
         }
       },
       "required": [

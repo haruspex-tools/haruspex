@@ -158,8 +158,8 @@
           "nullable": true,
           "nullableBecause": [
             {
-              "rule": "nullable-column",
-              "at": "till.line_list.note"
+              "rule": "parameter",
+              "at": "@note"
             }
           ],
           "from": [

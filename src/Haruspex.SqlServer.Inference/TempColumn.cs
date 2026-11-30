@@ -37,13 +37,25 @@ internal sealed record TempColumn(string Name, Value Value, DeclaredTable? Decla
     /// </summary>
     public bool RefusesNull { get; init; }
 
+    /// <summary>
+    /// For a declared column, what its writes stored in it: the join of every value each wrote, converted to its type
+    /// (<see cref="Typer.AsStored"/>), the default or NULL of each that left it out among them; null while no write has stored a
+    /// row. A table the body creates starts empty, so this is everything it holds (decision 0155). A write that isn't read
+    /// stores its declaration, which every later join keeps. Unused for a column <c>SELECT … INTO</c> made, whose
+    /// <see cref="Value"/> is what it holds, and for a computed column, which is computed when it is read.
+    /// </summary>
+    public Value? Stored { get; init; }
+
+    /// <summary>What the column holds, its JSON aside: a declared column its declaration met with what was stored (<see cref="Value.Held"/>).</summary>
+    public Value Holds => Declaration is null || IsComputed ? Value : Value.Held(Value, Stored);
+
     /// <summary>What a read of the column gives: its value, holding the JSON its writes put in it, and never null when it refuses NULL.</summary>
     public Value Read
     {
         get
         {
             // A value stored is read as it was stored, so nothing computes it again (Value.ComputedAgain).
-            var value = Json is { } slot ? slot.Read(Value) : Value;
+            var value = Json is { } slot ? slot.Read(Holds) : Holds;
             value = value.ComputedAgain is null ? value : value with { ComputedAgain = null, Digits = value.Digits, Pieces = value.Pieces };
             return RefusesNull && value.Shape is not UnknownShape ? value.WithNullableBecause([]) : value;
         }
@@ -51,19 +63,28 @@ internal sealed record TempColumn(string Name, Value Value, DeclaredTable? Decla
 
     /// <summary>
     /// The same column on either of two paths, each fact joined in its own lattice: its value (<see cref="Value.Join"/>), its
-    /// JSON (<see cref="JsonSlot.Join"/>, untraced when either path doesn't trace it), and its declaration and identity, each
-    /// kept when both paths agree and otherwise not known. A column declared on some paths only, or differently, is not
-    /// guaranteed by either declaration, so it joins later writes like a column <c>SELECT … INTO</c> made, and is never read
-    /// again from one path's declaration.
+    /// JSON (<see cref="JsonSlot.Join"/>, untraced when either path doesn't trace it), what was stored (a path that stored no row
+    /// adds none), and its declaration and identity, each kept when both paths agree and otherwise not known. A column declared on
+    /// some paths only, or differently, is not guaranteed by either declaration, so it holds what either path's reads give, joins
+    /// later writes like a column <c>SELECT … INTO</c> made, and is never read again from one path's declaration.
     /// </summary>
     /// <param name="at">Where the paths meet.</param>
     /// <param name="what">The column's name with its table's, for an unknown.</param>
-    public static TempColumn Join(TempColumn c, TempColumn d, SourceLocation at, string what) => c with
+    public static TempColumn Join(TempColumn c, TempColumn d, SourceLocation at, string what) => ReferenceEquals(c.Declaration, d.Declaration) ? c with
     {
         Value = Value.Join(c.Value, d.Value, at, what),
-        Declaration = ReferenceEquals(c.Declaration, d.Declaration) ? c.Declaration : null,
+        Stored = d.Stored is null ? c.Stored : Value.JoinStored(c.Stored, d.Stored, at, what),
         Identity = c.Identity == d.Identity ? c.Identity : null,
         Json = c.Json is { } x && d.Json is { } y ? JsonSlot.Join(x, y) : null,
+        RefusesNull = c.RefusesNull && d.RefusesNull,
+    }
+    : c with
+    {
+        Value = Value.Join(c.Holds, d.Holds, at, what),
+        Stored = null,
+        Declaration = null,
+        Identity = c.Identity == d.Identity ? c.Identity : null,
+        Json = c.Json is { } j && d.Json is { } k ? JsonSlot.Join(j, k) : null,
         RefusesNull = c.RefusesNull && d.RefusesNull,
     };
 }

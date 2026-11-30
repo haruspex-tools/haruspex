@@ -27,7 +27,7 @@
           "maxLength": 30
         },
         "total": {
-          "description": "SQL type decimal(38,2). At most 2 decimal places, which multipleOf would check inexactly. decimal(38,2) has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: nullable-column (#totals.total), unmatched-row (procedures/region_card.sql:30:11). May be null: it comes from the optional side of an outer join, which has no row when nothing matches (unmatched-row). To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. Why: haruspex explain flow.region_card total",
+          "description": "SQL type decimal(38,2). At most 2 decimal places, which multipleOf would check inexactly. decimal(38,2) has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: unmatched-row (procedures/region_card.sql:30:11). May be null: it comes from the optional side of an outer join, which has no row when nothing matches (unmatched-row). To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. Why: haruspex explain flow.region_card total",
           "type": [
             "number",
             "null"

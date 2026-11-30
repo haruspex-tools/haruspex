@@ -285,6 +285,17 @@ public sealed partial class Binder
             sources = named;
         }
 
+        return Columns(sources, star);
+    }
+
+    /// <summary>
+    /// Every column of <paramref name="sources"/>, in order, as <c>*</c> over them gives them (<see cref="Star"/>): what a
+    /// star stands for, and what a <c>PIVOT</c> or <c>UNPIVOT</c> reads from its input.
+    /// </summary>
+    /// <param name="sources">The sources.</param>
+    /// <param name="star">Where the columns are read: the star, or the operator.</param>
+    private StarExpansion Columns(IEnumerable<BoundSource> sources, TSqlFragment star)
+    {
         var columns = new List<StarColumn>();
         foreach (var source in sources)
         {
@@ -330,7 +341,7 @@ public sealed partial class Binder
         return table.Columns.Select((c, i) => (c, i)).Where(c => !c.c.IsHidden && !(columnSet && c.c.IsSparse));
     }
 
-    private UnexpandedStar Unexpanded(BindingProblemKind kind, string detail, SelectStarExpression star) => new(Problem(kind, detail, At(star)));
+    private UnexpandedStar Unexpanded(BindingProblemKind kind, string detail, TSqlFragment star) => new(Problem(kind, detail, At(star)));
 
     private static BindingProblem Problem(BindingProblemKind kind, string detail, SourceLocation at) => new(kind, detail, at);
 

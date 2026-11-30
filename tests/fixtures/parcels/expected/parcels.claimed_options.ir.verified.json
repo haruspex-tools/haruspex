@@ -184,7 +184,7 @@
           "nullableBecause": [
             {
               "rule": "nullable-column",
-              "at": "@claimed.options"
+              "at": "parcels.parcel.options"
             }
           ]
         }

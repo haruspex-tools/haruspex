@@ -316,7 +316,7 @@
           "nullableBecause": [
             {
               "rule": "nullable-column",
-              "at": "@short.qty"
+              "at": "shop.order_line.qty"
             }
           ]
         }

@@ -33,7 +33,7 @@ public static class IrReasons
         IrNullRule.UnmatchedLateralRow => "it comes from an OUTER APPLY whose query may return no row",
         IrNullRule.EmptySubquery => "it is a subquery, which is null when it returns no rows",
         IrNullRule.AllFieldsNull => "it is a nested object left out when every one of its values is null",
-        IrNullRule.EmptyAggregate => "it is an aggregate without GROUP BY, which is null over no rows",
+        IrNullRule.EmptyAggregate => "it is an aggregate over rows that may be none, and null over none",
         IrNullRule.FunctionResult => "it is a function's result, typed from its declared return type, which may be null",
         IrNullRule.Parameter => "it is a parameter, which a caller may pass as null",
         IrNullRule.NullInput => "it calls a function that returns null on null input with an argument that may be null",

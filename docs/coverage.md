@@ -19,9 +19,9 @@ type something, it claims nothing about it, and the unknown's reason links to wh
 | Not in it, and unknown where they are called | 190 |
 | Not in it, and read without an unknown, as a condition that proves nothing | 2 |
 | Constructs ScriptDom parses | 567 |
-| Modelled, wholly or in part | 179 |
+| Modelled, wholly or in part | 181 |
 | Read, changing no result | 30 |
-| Unknown | 296 |
+| Unknown | 294 |
 | Not in a procedure's body, or never parsed from one | 40 |
 | Parts of another construct | 22 |
 
@@ -810,8 +810,8 @@ These 248 statements aren't modelled: each ends what haruspex can list, so the p
 | `GENERATE_SERIES, STRING_SPLIT, REGEXP_SPLIT_TO_TABLE` | `GlobalFunctionTableReference` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#generate_series) in part; otherwise unknown, [`unsupported-source`](diagnostics/HAR2006.md) | GENERATE_SERIES gives value, of its arguments' type; STRING_SPLIT value, of its string's type, and ordinal with 1; REGEXP_MATCHES and REGEXP_SPLIT_TO_TABLE aren't modelled. |
 | `OPENJSON` | `OpenJsonTableReference` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#openjson) | Its WITH columns as declared, or key, value and type. |
 | `( DELETE … OUTPUT ) AS t` | `DataModificationTableReference` | unknown, [`unsupported-statement`](diagnostics/HAR2001.md) | The nested write fires its own table's triggers, which aren't followed, so the INSERT it stands in ends what haruspex can list. |
-| `PIVOT` | `PivotedTableReference` | unknown, [`unsupported-source`](diagnostics/HAR2006.md) | Not modelled. |
-| `UNPIVOT` | `UnpivotedTableReference` | unknown, [`unsupported-source`](diagnostics/HAR2006.md) | Not modelled. |
+| `PIVOT` | `PivotedTableReference` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#pivot-and-unpivot) in part; otherwise unknown, [`unsupported-source`](diagnostics/HAR2006.md) | Its input grouped by every column it doesn't name, then a column for each IN name holding the aggregate over its group's matching rows: NULL where none match, but 0 for COUNT; a form SQL Server refuses, such as CHECKSUM_AGG, is unknown. |
+| `UNPIVOT` | `UnpivotedTableReference` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#pivot-and-unpivot) in part; otherwise unknown, [`unsupported-source`](diagnostics/HAR2006.md) | Its input's other columns, then a value never NULL and the name of the column it came from; columns of different types, which SQL Server refuses, are unknown. |
 | `OPENROWSET` | `OpenRowsetTableReference` | unknown, [`unsupported-source`](diagnostics/HAR2006.md) | Not modelled. |
 | `OPENROWSET (BULK …)` | `BulkOpenRowset` | unknown, [`unsupported-source`](diagnostics/HAR2006.md) | Not modelled. |
 | `OPENROWSET over Cosmos DB` | `OpenRowsetCosmos` | never parsed from a body | Azure Synapse's form, which SQL Server's parser doesn't make. |

@@ -16,7 +16,7 @@ export type OtherSourcesCItemDItemVItem = z.infer<typeof OtherSourcesCItemDItemV
 export const OtherSourcesCItemDItemSchema = z.object({
   /**
    * varchar(8) counts bytes and its collation isn't declared, so the length is at most 8.
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain nest.other_sources 'c[].d[].first_sku'

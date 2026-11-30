@@ -26,7 +26,7 @@ public partial class ExecTests
     }
 
     [Fact]
-    public void Insert_exec_leaves_declared_columns_as_declared()
+    public void Insert_exec_converts_into_a_declared_columns_type()
     {
         // Observed: Insert_exec_converts_each_value_to_the_columns_type_or_fails.
         var doc = Infer(

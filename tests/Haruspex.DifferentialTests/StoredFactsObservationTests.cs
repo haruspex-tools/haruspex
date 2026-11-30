@@ -1,0 +1,285 @@
+using Haruspex.DifferentialTests.Server;
+using Haruspex.DifferentialTests.Validation;
+using Haruspex.Ir;
+
+namespace Haruspex.DifferentialTests;
+
+/// <summary>
+/// What a write stores in a declared column of a temporary table or a table variable, observed and kept as tests: what haruspex's
+/// stored facts rest on (Haruspex.SqlServer.Inference's README.md, "What a declared column stores"; decision 0155). Each runs in a
+/// write session, alone in the test database and rolled back. Observed on SQL Server 2025 RTM-CU10.
+/// </summary>
+public class StoredFactsObservationTests(SqlServerFixture server)
+{
+    private async Task<string> Run(string call, params string[] setup) => (await ObservedCall.Run(server, setup, call)).ToString();
+
+    [Fact]
+    public async Task Each_insert_stores_the_value_converted_to_the_declared_type()
+    {
+        // A string is padded to a fixed length, an int stored in a decimal takes its places, a datetime2 stored in a date keeps the
+        // date; a string too long fails (2628) and a number outside the type fails (8115).
+        // (The errors are caught, which leaves the test's own transaction open: neither dooms it.)
+        const string Call = """
+            SET NOCOUNT ON;
+            DECLARE @t TABLE (c char(4) NULL, n nchar(3) NULL, d decimal(5,2) NULL, dt date NULL);
+            INSERT @t (c, n, d, dt) VALUES ('G', N'G', 7, CAST('2026-11-29T23:59:59.9999999' AS datetime2));
+            SELECT '[' + t.c + ']' AS c, N'[' + t.n + N']' AS n, t.d, CONVERT(varchar(10), t.dt, 23) AS dt FROM @t AS t;
+            DECLARE @v TABLE (v varchar(3) NULL);
+            BEGIN TRY INSERT @v (v) VALUES ('abcdef'); END TRY BEGIN CATCH SELECT ERROR_NUMBER() AS long; END CATCH;
+            BEGIN TRY INSERT @t (d) VALUES (12345); END TRY BEGIN CATCH SELECT ERROR_NUMBER() AS overflow; END CATCH;
+            """;
+
+        Assert.Equal("c,n,d,dt: [G   ],[G  ],7.00,2026-11-29 | long: 2628 | overflow: 8115", await Run(Call));
+    }
+
+    [Fact]
+    public async Task A_number_stored_in_fewer_places_is_rounded_and_in_an_integer_truncated()
+    {
+        // Half away from zero into a decimal, and a carry that still fits is kept; toward zero into an integer.
+        const string Call = """
+            SET NOCOUNT ON;
+            DECLARE @t TABLE (k int NOT NULL, i int NULL, d decimal(5,2) NULL);
+            INSERT @t (k, i, d) VALUES (1, 4.7, 4.565), (2, -4.7, -4.565), (3, 4.5, 99.995);
+            SELECT t.i, t.d FROM @t AS t ORDER BY t.k;
+            """;
+
+        Assert.Equal("i,d: 4,4.57;-4,-4.57;4,100.00", await Run(Call));
+    }
+
+    [Fact]
+    public async Task A_string_too_long_is_cut_short_under_ansi_warnings_off_and_a_number_outside_the_type_is_null_only_with_arithabort_off_too()
+    {
+        // ANSI_WARNINGS off cuts the string whatever ARITHABORT is; an overflow is NULL only with both off. A default too long is
+        // cut the same.
+        const string Call = """
+            SET NOCOUNT ON;
+            DECLARE @t TABLE (k int NOT NULL, v varchar(3) NULL, d decimal(5,2) NULL, w varchar(2) NULL DEFAULT 'abcdef');
+            SET ANSI_WARNINGS OFF; SET ARITHABORT ON;
+            INSERT @t (k, v) VALUES (1, 'abcdef');
+            SET ARITHABORT OFF;
+            INSERT @t (k, d) VALUES (3, 12345);
+            SET ANSI_WARNINGS ON; SET ARITHABORT ON;
+            SELECT t.k, t.v, t.d, t.w FROM @t AS t ORDER BY t.k;
+            """;
+
+        Assert.Equal("k,v,d,w: 1,abc,null,ab;3,null,null,ab", await Run(Call));
+        Assert.Equal(" ! 8115", await Run("SET ANSI_WARNINGS OFF; SET ARITHABORT ON; DECLARE @t TABLE (d decimal(5,2) NULL); INSERT @t (d) VALUES (12345);"));
+    }
+
+    [Fact]
+    public async Task Insert_exec_fails_on_an_overflow_whatever_the_callers_options()
+    {
+        // Where INSERT … SELECT stores NULL under both options off, INSERT … EXEC fails (8114); a string is still cut short.
+        const string Call = """
+            SET NOCOUNT ON;
+            DECLARE @t TABLE (k char(4) NULL, n decimal(5,2) NULL);
+            SET ANSI_WARNINGS OFF; SET ARITHABORT OFF;
+            INSERT @t (k, n) EXEC dbo.obs_rows;
+            INSERT @t (n) SELECT 12345;
+            SET ANSI_WARNINGS ON; SET ARITHABORT ON;
+            SELECT '[' + t.k + ']' AS k, t.n FROM @t AS t ORDER BY t.k DESC;
+            """;
+
+        string[] setup = ["CREATE PROCEDURE dbo.obs_rows AS SELECT 'G' AS k, 7 AS n UNION ALL SELECT 'carriage', 123;", "CREATE PROCEDURE dbo.obs_big AS SELECT 12345 AS n;"];
+        Assert.Equal("k,n: [G   ],7.00;[carr],123.00;null,null", await Run(Call, setup));
+        Assert.Equal(" ! 8114", await Run("SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; DECLARE @t TABLE (n decimal(5,2) NULL); INSERT @t (n) EXEC dbo.obs_big;", setup));
+    }
+
+    [Fact]
+    public async Task A_character_its_code_page_lacks_is_stored_as_another()
+    {
+        // Into varchar the character is converted to the column's code page; ASCII is the same in each, and nvarchar keeps all.
+        const string Call = """
+            SET NOCOUNT ON;
+            DECLARE @t TABLE (k int NOT NULL, g varchar(5) COLLATE Greek_CI_AS NULL, l varchar(5) COLLATE Latin1_General_CI_AS NULL, j varchar(5) COLLATE Japanese_CI_AS NULL, n nvarchar(5) NULL);
+            INSERT @t VALUES (1, N'é', N'é', N'é', N'é'), (2, N'Ω', N'Ω', N'Ω', N'Ω'), (3, 'goods', 'goods', 'goods', 'goods');
+            SELECT CONVERT(varchar(12), CAST(t.g AS varbinary(5)), 1) AS g, CONVERT(varchar(12), CAST(t.l AS varbinary(5)), 1) AS l, CONVERT(varchar(12), CAST(t.j AS varbinary(5)), 1) AS j, t.n FROM @t AS t ORDER BY t.k;
+            """;
+
+        Assert.Equal("g,l,j,n: 0x65,0xE9,0x65,é;0xD9,0x4F,0x83B6,Ω;0x676F6F6473,0x676F6F6473,0x676F6F6473,goods", await Run(Call));
+    }
+
+    [Fact]
+    public async Task A_temporary_tables_varchar_and_nullable_char_lose_trailing_spaces_under_the_callers_ansi_padding_off()
+    {
+        // ANSI_PADDING is the caller's, not saved with the procedure; a table variable pads whatever it is, and so do NOT NULL char
+        // and nchar.
+        string[] setup = ["""
+            CREATE PROCEDURE dbo.obs_pad AS
+            SET NOCOUNT ON;
+            DECLARE @v TABLE (c char(4) NULL, w varchar(5) NOT NULL);
+            CREATE TABLE #t (c char(4) NULL, cn char(4) NOT NULL, w varchar(5) NOT NULL, n nchar(3) NULL);
+            INSERT @v VALUES ('G', 'ab  ');
+            INSERT #t VALUES ('G', 'G', 'ab  ', N'a');
+            SELECT '[' + v.c + ']' AS c, '[' + v.w + ']' AS w FROM @v AS v;
+            SELECT '[' + t.c + ']' AS c, '[' + t.cn + ']' AS cn, '[' + t.w + ']' AS w, N'[' + t.n + N']' AS n FROM #t AS t;
+            """];
+
+        Assert.Equal("c,w: [G   ],[ab  ] | c,cn,w,n: [G],[G   ],[ab],[a  ]", await Run("SET ANSI_PADDING OFF; EXEC dbo.obs_pad; SET ANSI_PADDING ON;", setup));
+        Assert.Equal("c,w: [G   ],[ab  ] | c,cn,w,n: [G   ],[G   ],[ab  ],[a  ]", await Run("EXEC dbo.obs_pad;", setup));
+    }
+
+    [Fact]
+    public async Task An_omitted_column_stores_its_default_or_null()
+    {
+        // A literal default, an expression default, NULL without one, the next identity value; a computed column is computed.
+        const string Call = """
+            SET NOCOUNT ON;
+            CREATE TABLE #o (id int IDENTITY(5, 1), a varchar(10) NULL DEFAULT 'dflt', b varchar(10) NULL, c datetime2 NOT NULL DEFAULT SYSDATETIME(), e AS (id * 2));
+            INSERT #o (b) VALUES ('bb');
+            INSERT #o DEFAULT VALUES;
+            SELECT o.id, o.a, o.b, IIF(o.c IS NULL, 'null', 'set') AS c, o.e FROM #o AS o ORDER BY o.id;
+            """;
+
+        Assert.Equal("id,a,b,c,e: 5,dflt,bb,set,10;6,dflt,null,set,12", await Run(Call));
+    }
+
+    [Fact]
+    public async Task A_rollback_keeps_a_table_variables_rows_and_undoes_a_temporary_tables()
+    {
+        // Rolled back to a SAVE TRANSACTION, as the test's own transaction must stay open: a table variable takes no part in it.
+        const string Call = """
+            SET NOCOUNT ON;
+            DECLARE @v TABLE (a int); CREATE TABLE #r (a int);
+            SAVE TRANSACTION obs; INSERT @v VALUES (1); INSERT #r VALUES (1); ROLLBACK TRANSACTION obs;
+            SELECT (SELECT COUNT(*) FROM @v) AS v, (SELECT COUNT(*) FROM #r) AS r;
+            """;
+
+        Assert.Equal("v,r: 1,0", await Run(Call));
+    }
+
+    [Fact]
+    public async Task A_temporary_table_has_no_trigger_and_a_table_variable_is_neither_truncated_nor_altered()
+    {
+        // So no write to either changes what a column holds behind the walk's back.
+        const string Call = """
+            SET NOCOUNT ON;
+            CREATE TABLE #x (a int);
+            BEGIN TRY EXEC ('CREATE TRIGGER obs_tr ON #x AFTER INSERT AS SELECT 1;'); END TRY BEGIN CATCH SELECT ERROR_NUMBER() AS trigger_on_temp; END CATCH;
+            BEGIN TRY EXEC ('DECLARE @w TABLE (a int); TRUNCATE TABLE @w;'); END TRY BEGIN CATCH SELECT ERROR_NUMBER() AS truncate_variable; END CATCH;
+            BEGIN TRY EXEC ('DECLARE @w TABLE (a int); ALTER TABLE @w ADD b int;'); END TRY BEGIN CATCH SELECT ERROR_NUMBER() AS alter_variable; END CATCH;
+            """;
+
+        Assert.Equal("trigger_on_temp: 167 | truncate_variable: 102 | alter_variable: 102", await Run(Call));
+    }
+
+    // ---- what haruspex infers, checked against what the procedures return ----------------------------------------------------
+
+    private const string Orders = """
+        CREATE TABLE dbo.obs_order (id int NOT NULL PRIMARY KEY, status varchar(10) COLLATE Latin1_General_BIN2 NOT NULL, total decimal(9,2) NOT NULL, note nvarchar(20) NULL);
+        INSERT INTO dbo.obs_order (id, status, total, note) VALUES (1, 'open', 12.50, NULL), (2, 'shut', 3.00, N'n'), (3, 'held', 7.25, N'x');
+        """;
+
+    /// <summary>The procedures whose claims are checked against what they return: each path a declared table's facts take.</summary>
+    private static readonly string[] Procedures =
+    [
+        // Converted on the way in: padded, rounded, truncated; a column left out takes its default or NULL; an identity its next value.
+        """
+        CREATE PROCEDURE dbo.obs_stored AS
+        DECLARE @t TABLE (id int IDENTITY(1, 1) NOT NULL, kind varchar(20) NULL, code char(4) NULL, d decimal(5,2) NULL, i int NULL, dflt varchar(8) NULL DEFAULT 'dflt', b nvarchar(5) NULL);
+        INSERT @t (kind, code, d, i) SELECT 'goods', 'G', 4.565, 4.7 FROM dbo.obs_order AS o;
+        INSERT @t (kind, d, i, b) VALUES ('carriage', 7, -4.7, N'é');
+        SELECT t.id, t.kind, t.code, t.d, t.i, t.dflt, t.b FROM @t AS t;
+        """,
+        // A temporary table: its varchar and nullable char may lose trailing spaces under the caller's ANSI_PADDING off.
+        """
+        CREATE PROCEDURE dbo.obs_temp AS
+        CREATE TABLE #t (kind varchar(20) NOT NULL, code char(4) NULL, fixed char(4) NOT NULL);
+        INSERT #t (kind, code, fixed) VALUES ('goods ', 'G', 'F');
+        INSERT #t (kind, fixed) SELECT o.status, 'F' FROM dbo.obs_order AS o WHERE o.status IN ('open', 'shut');
+        SELECT t.kind, t.code, t.fixed FROM #t AS t;
+        """,
+        // Two paths, a loop, an update after.
+        """
+        CREATE PROCEDURE dbo.obs_paths AS
+        DECLARE @a TABLE (k varchar(5) NULL); DECLARE @b TABLE (k varchar(5) NULL); DECLARE @i int = 0;
+        IF EXISTS (SELECT 1 FROM dbo.obs_order AS o WHERE o.id = 1) INSERT @a (k) VALUES ('a'); ELSE INSERT @a (k) VALUES ('z');
+        WHILE @i < 3 BEGIN INSERT @b (k) SELECT x.k FROM @a AS x; INSERT @a (k) VALUES ('b'); SET @i += 1; END;
+        UPDATE @b SET k = 'c' WHERE k = 'b';
+        UPDATE @b SET k = NULL WHERE k = 'a';
+        SELECT b.k FROM @b AS b;
+        """,
+        // A callee writes the caller's temporary table; INSERT … EXEC stores a callee's columns converted.
+        "CREATE PROCEDURE dbo.obs_callee AS INSERT #c (k) VALUES ('callee');",
+        "CREATE PROCEDURE dbo.obs_rowset AS SELECT IIF(o.id = 1, 'G', 'carriage') AS k, IIF(o.id = 1, 7, 123) AS n FROM dbo.obs_order AS o;",
+        """
+        CREATE PROCEDURE dbo.obs_calls AS
+        CREATE TABLE #c (k varchar(8) NULL);
+        INSERT #c (k) VALUES ('caller');
+        EXEC dbo.obs_callee;
+        DECLARE @x TABLE (k char(10) NOT NULL, n decimal(5,2) NULL);
+        INSERT @x (k, n) EXEC dbo.obs_rowset;
+        SELECT c.k, x.k AS xk, x.n FROM #c AS c CROSS JOIN @x AS x;
+        """,
+        // A table variable keeps its rows through a rollback.
+        """
+        CREATE PROCEDURE dbo.obs_rollback AS
+        DECLARE @t TABLE (k varchar(5) NULL);
+        SAVE TRANSACTION obs_s; INSERT @t (k) VALUES ('a'); ROLLBACK TRANSACTION obs_s;
+        SELECT t.k FROM @t AS t;
+        """,
+    ];
+
+    private static string Name(string procedure) => procedure.Split([' ', '\n'], StringSplitOptions.RemoveEmptyEntries)[2];
+
+    private static IrDocument Infer(string name) =>
+        InferProcedure.Infer(name, [("o.sql", Orders.Split("INSERT", 2)[0]), .. Procedures.Select((p, i) => ($"p{i}.sql", p))]);
+
+    [Fact]
+    public async Task What_haruspex_infers_a_declared_table_holds_holds_for_what_it_returns()
+    {
+        await server.RequireAsync();
+        await using var session = await server.WriteAsync(TestContext.Current.CancellationToken);
+        foreach (var batch in (string[])[Orders, .. Procedures])
+        {
+            await using var command = session.Command(batch);
+            await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        foreach (var name in Procedures.Select(Name).Where(n => n is not ("dbo.obs_callee" or "dbo.obs_rowset")))
+        {
+            var observed = await ProcedureRunner.RunAsync(session, new ProcedureRun(name, "none", name, new Dictionary<string, RunArgument>()));
+            var ir = Infer(name);
+
+            Assert.Empty(ir.Unknowns);
+            Assert.True(observed.Sum(r => r.Rows.Count) > 0, $"{name} returned no row, so checks nothing.");
+            Assert.Empty(IrValidator.Validate(ir, name, observed).Violations);
+        }
+    }
+
+    [Fact]
+    public void What_is_checked_against_the_server_claims_what_was_stored()
+    {
+        // The claims the run above checks, so that one quietly dropped would be seen.
+        static IrField Field(IrDocument doc, string field) => Assert.Single(Assert.Single(doc.Types.Values).Fields, f => f.Name == field);
+        static string[] Items(IrDocument doc, string field) =>
+            [.. (Assert.IsType<IrScalar>(Field(doc, field).Type).Facets?.Values?.Items ?? []).Select(i => i.Text).Order(StringComparer.Ordinal)];
+
+        var stored = Infer("dbo.obs_stored");
+        Assert.Equal(["carriage", "goods"], Items(stored, "kind"));
+        Assert.False(Field(stored, "kind").Nullable);
+        Assert.Equal(["G   "], Items(stored, "code"));
+        Assert.Equal(["4.57", "7"], Items(stored, "d"));
+        Assert.Equal(["-4", "4"], Items(stored, "i"));
+        Assert.Equal(["dflt"], Items(stored, "dflt"));
+        Assert.False(Field(stored, "dflt").Nullable);
+        Assert.Equal(["é"], Items(stored, "b"));
+        Assert.False(Field(stored, "id").Nullable);
+
+        var temp = Infer("dbo.obs_temp");
+        Assert.Equal(["goods", "open", "shut"], Items(temp, "kind"));
+        Assert.Equal(["G"], Items(temp, "code"));
+        Assert.Equal(["F   "], Items(temp, "fixed"));
+
+        var paths = Infer("dbo.obs_paths");
+        Assert.Equal(["a", "b", "c", "z"], Items(paths, "k"));
+        Assert.True(Field(paths, "k").Nullable);
+
+        var calls = Infer("dbo.obs_calls");
+        Assert.Equal(["callee", "caller"], Items(calls, "k"));
+        Assert.Equal(["G         ", "carriage  "], Items(calls, "xk"));
+        Assert.Equal(["123", "7"], Items(calls, "n"));
+
+        Assert.Equal(["a"], Items(Infer("dbo.obs_rollback"), "k"));
+    }
+}

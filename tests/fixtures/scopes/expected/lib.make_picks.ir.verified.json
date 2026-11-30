@@ -78,8 +78,8 @@
           "nullable": true,
           "nullableBecause": [
             {
-              "rule": "nullable-column",
-              "at": "#picks.title"
+              "rule": "null-literal",
+              "at": "procedures/make_picks.sql:9:48"
             }
           ]
         }
