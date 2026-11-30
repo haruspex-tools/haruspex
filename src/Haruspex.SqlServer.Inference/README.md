@@ -2916,7 +2916,7 @@ unit tests are `XmlTests`, `XmlExpressionTests` and `XmlSchemaTests`, and the fi
 
 Each is a row of the function table, `Typer.FunctionTable.cs`, the one path a call is typed by, keyed by the
 catalogue of functions in Semantics (`BuiltInFunctions`); [the guide](../../docs/internals/08-the-sql-server-type-system-as-data.md#functions)
-says how. `Typer.Functions.cs`, `Typer.DateFunctions.cs`, `Typer.StringFunctions.cs`, `Typer.Names.cs`, `Typer.Session.cs`, `Typer.RegularExpressions.cs`, `Typer.Formatting.cs` and `Typer.Extremes.cs` hold their typing
+says how. `Typer.Functions.cs`, `Typer.DateFunctions.cs`, `Typer.StringFunctions.cs`, `Typer.Names.cs`, `Typer.Session.cs`, `Typer.RegularExpressions.cs`, `Typer.Formatting.cs`, `Typer.JsonPaths.cs` and `Typer.Extremes.cs` hold their typing
 methods, with the numeric ones in `Typer.Numeric.cs`. Every rule is observed in `FunctionObservationTests`, and the `funcs` fixture's
 runs and `DescribedTypeTests` check them on data. Each is null when an argument it reads is (its reasons), unless said
 otherwise; a value it computes has its type's facets only (`LOWER` of a `CHECK`ed column has no set). An argument of a type
@@ -3165,6 +3165,36 @@ says why each claims what it does.
 - **`ISNUMERIC(x)`** of a string, a number, a `bit`, binary, a `uniqueidentifier`, a `datetime` or a `smalldatetime`, or the NULL
   literal: `int`, 0 or 1 (`min` 0 and `max` 1 `from` `{ "engine": "ISNUMERIC" }`), never null, since NULL gives 0. The other date
   and time types, `xml`, `json` and `sql_variant` it refuses (8116) (`Isnumeric_is_an_int_of_0_or_1_never_null_even_for_null`).
+
+### JSON paths and UNISTR
+
+`JSON_PATH_EXISTS` and `JSON_MODIFY` (`Typer.JsonPaths.cs`) read a document of any string type or JSON and a path of any string
+type, and `UNISTR` (`Typer.StringFunctions.cs`) a string; each is there at every compatibility level from 100
+(`Json_path_exists_json_modify_and_unistr_are_there_at_every_compatibility_level`). Observed in
+`FunctionObservationTests.JsonPathsAndUnistr.cs`. A document or path that isn't a string or JSON, and the NULL literal as a path,
+the server refuses (8116), and those are not modelled; so is a literal path it can't read, which it refuses too (13607), read as
+`JSON_VALUE`'s is, after `JSON_MODIFY`'s `append`.
+
+- **`JSON_PATH_EXISTS(document, path)`**: `int`, 0 or 1 (`min` 0 and `max` 1 `from` `{ "engine": "JSON_PATH_EXISTS" }`), NULL only
+  when the document is (its reasons): text that isn't JSON gives 0, and a NULL path is an error (8116) when it runs
+  (`Json_path_exists_is_an_int_of_0_or_1_and_null_only_for_a_null_document`).
+- **`JSON_MODIFY(document, path, value)`**: the document with the value written at the path, as live JSON, which `FOR JSON` and
+  the constructors nest as JSON, alone, under `JSON_QUERY`, through a subquery or a derived table, and which a variable holds as
+  text, escaped as a string (`Json_modify_nests_as_json_in_for_json_and_the_constructors_but_not_through_a_variable`). Its text
+  is `nvarchar(max)`, `json` of a `json` document. NULL only when the document is: a NULL value removes the key under a lax path
+  and writes `null` under a strict one, and a NULL path, a document that isn't a JSON object or array, a path it can't use and a
+  strict path that finds nothing are errors
+  (`Json_modify_is_nvarchar_max_or_json_of_a_json_document_and_null_only_for_a_null_document`). What the modified document holds
+  is not modelled: in a row it is text holding JSON, claiming nothing of its content, as a `json` column is, and nested it is
+  unknown (`json-shape-unknown`). A value of a date, `money`, binary, `uniqueidentifier` or `xml` type the server refuses, and
+  that is not modelled; live JSON is read as a value, though a `json` one is refused, since then no value comes back.
+- **`UNISTR(s [, escape])`** of strings: `s`'s type made varying, of its length (`nchar(4)` gives `nvarchar(4)`), max staying
+  max, whatever the escape character; an escape writes one character, or two for one past U+FFFF, so the text is never longer.
+  NULL when an argument is; an escape it can't read is an error (9841)
+  (`Unistr_keeps_its_strings_type_and_length_varying_and_is_null_only_for_a_null_argument`). A literal escape character that
+  isn't one character from U+0020 to U+007E is refused (9843) and not modelled. A `varchar` needs a UTF-8 collation (9844
+  otherwise), which inference doesn't track: it is typed as where the collation is one, since anywhere else the procedure gives
+  no value ([decision 0157](../../docs/decisions/0157-a-function-claims-what-holds-wherever-its-value-is-read.md)).
 
 ### Regular expressions
 

@@ -122,6 +122,7 @@ internal static class AutoPlacement
         "A.x.exist('/a')", "A.dto AT TIME ZONE IIF(B.n > 0, 'UTC', 'UTC')", "CAST(A.x.query('.') AS xml)",
         "IIF(1=1, A.x.query('.'), NULL)", "IDENT_CURRENT(A.s)", "A.n << 0", "A.n >> 0",
         "FORMAT(A.n, N'0')", "RAND()", "RAND(A.n)", "CHECKSUM(A.n, B.n)", "BINARY_CHECKSUM(A.n, B.n)", "ISNUMERIC(A.s)",
+        "JSON_PATH_EXISTS(A.mx, N'$[0]')", "JSON_MODIFY(A.mx, N'$[0]', B.n)", "UNISTR(A.s)",
     ];
 
     /// <summary>

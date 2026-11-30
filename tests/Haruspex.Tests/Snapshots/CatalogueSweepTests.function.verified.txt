@@ -4861,6 +4861,206 @@ ISNUMERIC('ab') -> int number/int32 {[0 1]}
 ISNUMERIC(N'ab') -> int number/int32 {[0 1]}
 ISNUMERIC(1e0) -> int number/int32 {[0 1]}
 ISNUMERIC($1) -> int number/int32 {[0 1]}
+JSON_PATH_EXISTS(bt, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(bt, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(ti, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(ti, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(si, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(si, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(i, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(i, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(bi, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(bi, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(d52, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(d52, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(d380, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(d380, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(d3838, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(d3838, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(n102, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(n102, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(m, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(m, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(sm, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(sm, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(f, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(f, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(r, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(r, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(f24, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(f24, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(f25, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(f25, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(c3, '$.a') -> int number/int32 {[0 1]}
+JSON_PATH_EXISTS(v10, '$.a') -> int number/int32 {[0 1]}
+JSON_PATH_EXISTS(vx, '$.a') -> int number/int32 {[0 1]}
+JSON_PATH_EXISTS(nc3, '$.a') -> int number/int32 {[0 1]}
+JSON_PATH_EXISTS(nv10, '$.a') -> int number/int32 {[0 1]}
+JSON_PATH_EXISTS(nvx, '$.a') -> int number/int32 {[0 1]}
+JSON_PATH_EXISTS(dt, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(dt, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(tm3, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(tm3, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(dtm, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(dtm, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(dt23, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(dt23, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(sdt, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(sdt, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(dto3, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(dto3, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(u, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(u, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(bin4, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(bin4, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(vb10, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(vb10, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(x, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(x, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(sv, '$.a') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+JSON_PATH_EXISTS(j, '$.a') -> int number/int32 {[0 1]}
+JSON_PATH_EXISTS(1, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(1, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(12345, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(12345, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(2.50, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(2.50, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS('ab', '$.a') -> int number/int32 {[0 1]}
+JSON_PATH_EXISTS(N'ab', '$.a') -> int number/int32 {[0 1]}
+JSON_PATH_EXISTS(1e0, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS(1e0, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS($1, '$.a') -> unknown unsupported-expression: JSON_PATH_EXISTS($1, '$.a'): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_PATH_EXISTS(v10, bt) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, bt): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, ti) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, ti): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, si) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, si): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, i) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, i): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, bi) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, bi): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, d52) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, d52): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, d380) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, d380): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, d3838) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, d3838): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, n102) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, n102): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, m) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, m): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, sm) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, sm): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, f) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, f): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, r) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, r): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, f24) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, f24): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, f25) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, f25): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, c3) -> int number/int32 {[0 1]}
+JSON_PATH_EXISTS(v10, v10) -> int number/int32 {[0 1]}
+JSON_PATH_EXISTS(v10, vx) -> int number/int32 {[0 1]}
+JSON_PATH_EXISTS(v10, nc3) -> int number/int32 {[0 1]}
+JSON_PATH_EXISTS(v10, nv10) -> int number/int32 {[0 1]}
+JSON_PATH_EXISTS(v10, nvx) -> int number/int32 {[0 1]}
+JSON_PATH_EXISTS(v10, dt) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, dt): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, tm3) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, tm3): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, dtm) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, dtm): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, dt23) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, dt23): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, sdt) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, sdt): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, dto3) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, dto3): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, u) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, u): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, bin4) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, bin4): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, vb10) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, vb10): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, x) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, x): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+JSON_PATH_EXISTS(v10, j) -> unknown (no unknown recorded)
+JSON_PATH_EXISTS(v10, 1) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, 1): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, 12345) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, 12345): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, 2.50) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, 2.50): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, 'ab') -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, 'ab'): a literal path that is not read is not modelled: SQL Server refuses it (13607), or it is a form not read.
+JSON_PATH_EXISTS(v10, N'ab') -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, N'ab'): a literal path that is not read is not modelled: SQL Server refuses it (13607), or it is a form not read.
+JSON_PATH_EXISTS(v10, 1e0) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, 1e0): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_PATH_EXISTS(v10, $1) -> unknown unsupported-expression: JSON_PATH_EXISTS(v10, $1): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_MODIFY(bt, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(bt, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(ti, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(ti, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(si, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(si, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(i, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(i, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(bi, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(bi, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(d52, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(d52, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(d380, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(d380, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(d3838, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(d3838, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(n102, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(n102, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(m, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(m, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(sm, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(sm, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(f, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(f, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(r, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(r, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(f24, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(f24, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(f25, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(f25, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(c3, '$.a', 1) -> unknown (no unknown recorded)
+JSON_MODIFY(v10, '$.a', 1) -> unknown (no unknown recorded)
+JSON_MODIFY(vx, '$.a', 1) -> unknown (no unknown recorded)
+JSON_MODIFY(nc3, '$.a', 1) -> unknown (no unknown recorded)
+JSON_MODIFY(nv10, '$.a', 1) -> unknown (no unknown recorded)
+JSON_MODIFY(nvx, '$.a', 1) -> unknown (no unknown recorded)
+JSON_MODIFY(dt, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(dt, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(tm3, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(tm3, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(dtm, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(dtm, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(dt23, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(dt23, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(sdt, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(sdt, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(dto3, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(dto3, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(u, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(u, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(bin4, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(bin4, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(vb10, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(vb10, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(x, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(x, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(sv, '$.a', 1) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+JSON_MODIFY(j, '$.a', 1) -> unknown (no unknown recorded)
+JSON_MODIFY(1, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(1, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(12345, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(12345, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(2.50, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(2.50, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY('ab', '$.a', 1) -> unknown (no unknown recorded)
+JSON_MODIFY(N'ab', '$.a', 1) -> unknown (no unknown recorded)
+JSON_MODIFY(1e0, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY(1e0, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY($1, '$.a', 1) -> unknown unsupported-expression: JSON_MODIFY($1, '$.a', 1): a document that is not a string or JSON is not modelled, and SQL Server refuses one.
+JSON_MODIFY(N'{}', '$.a', bt) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', ti) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', si) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', i) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', bi) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', d52) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', d380) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', d3838) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', n102) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', m) -> unknown unsupported-expression: JSON_MODIFY(N'{}', '$.a', m): a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.
+JSON_MODIFY(N'{}', '$.a', sm) -> unknown unsupported-expression: JSON_MODIFY(N'{}', '$.a', sm): a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.
+JSON_MODIFY(N'{}', '$.a', f) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', r) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', f24) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', f25) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', c3) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', v10) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', vx) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', nc3) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', nv10) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', nvx) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', dt) -> unknown unsupported-expression: JSON_MODIFY(N'{}', '$.a', dt): a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.
+JSON_MODIFY(N'{}', '$.a', tm3) -> unknown unsupported-expression: JSON_MODIFY(N'{}', '$.a', tm3): a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.
+JSON_MODIFY(N'{}', '$.a', dtm) -> unknown unsupported-expression: JSON_MODIFY(N'{}', '$.a', dtm): a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.
+JSON_MODIFY(N'{}', '$.a', dt23) -> unknown unsupported-expression: JSON_MODIFY(N'{}', '$.a', dt23): a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.
+JSON_MODIFY(N'{}', '$.a', sdt) -> unknown unsupported-expression: JSON_MODIFY(N'{}', '$.a', sdt): a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.
+JSON_MODIFY(N'{}', '$.a', dto3) -> unknown unsupported-expression: JSON_MODIFY(N'{}', '$.a', dto3): a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.
+JSON_MODIFY(N'{}', '$.a', u) -> unknown unsupported-expression: JSON_MODIFY(N'{}', '$.a', u): a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.
+JSON_MODIFY(N'{}', '$.a', bin4) -> unknown unsupported-expression: JSON_MODIFY(N'{}', '$.a', bin4): a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.
+JSON_MODIFY(N'{}', '$.a', vb10) -> unknown unsupported-expression: JSON_MODIFY(N'{}', '$.a', vb10): a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.
+JSON_MODIFY(N'{}', '$.a', x) -> unknown unsupported-expression: JSON_MODIFY(N'{}', '$.a', x): a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.
+JSON_MODIFY(N'{}', '$.a', sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+JSON_MODIFY(N'{}', '$.a', j) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', 1) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', 12345) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', 2.50) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', 'ab') -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', N'ab') -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', 1e0) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', $1) -> unknown unsupported-expression: JSON_MODIFY(N'{}', '$.a', $1): a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.
+UNISTR(bt COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: bt COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(ti COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: ti COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(si COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: si COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(i COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: i COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(bi COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: bi COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(d52 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: d52 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(d380 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: d380 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(d3838 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: d3838 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(n102 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: n102 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(m COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: m COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(sm COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: sm COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(f COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: f COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(r COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: r COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(f24 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: f24 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(f25 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: f25 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(c3 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> varchar(3) string {length<=3}
+UNISTR(v10 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> varchar(10) string {length<=10}
+UNISTR(vx COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> varchar(max) string
+UNISTR(nc3 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> nvarchar(3) string {length<=3}
+UNISTR(nv10 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> nvarchar(10) string {length<=10}
+UNISTR(nvx COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> nvarchar(max) string
+UNISTR(dt COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: dt COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(tm3 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: tm3 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(dtm COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: dtm COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(dt23 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: dt23 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(sdt COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: sdt COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(dto3 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: dto3 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(u COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: u COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(bin4 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: bin4 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(vb10 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: vb10 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(x COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: x COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(sv COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+UNISTR(j COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown (no unknown recorded)
+UNISTR(1 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: 1 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(12345 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: 12345 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR(2.50 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: 2.50 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR('ab' COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: The literal 'ab' COLLATE Latin1_General_100_CI_AS_SC_UTF8 is not ASCII, so its length in bytes depends on the code page.
+UNISTR(N'ab' COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: The literal N'ab' COLLATE Latin1_General_100_CI_AS_SC_UTF8 is not ASCII, so its length in bytes depends on the code page.
+UNISTR(1e0 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: 1e0 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
+UNISTR($1 COLLATE Latin1_General_100_CI_AS_SC_UTF8) -> unknown unsupported-expression: $1 COLLATE Latin1_General_100_CI_AS_SC_UTF8: COLLATE of a value that is not a string is not modelled.
 CONCAT(bt, 'x') -> varchar(2) string {length<=2}
 CONCAT(ti, 'x') -> unknown unsupported-expression: CONCAT(ti, 'x'): an argument whose length as a string is not modelled yet.
 CONCAT(si, 'x') -> unknown unsupported-expression: CONCAT(si, 'x'): an argument whose length as a string is not modelled yet.

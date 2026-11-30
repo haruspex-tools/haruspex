@@ -15,8 +15,8 @@ type something, it claims nothing about it, and the unknown's reason links to wh
 | What | Count |
 |---|---:|
 | Built-in functions the reference documents | 340 |
-| In the catalogue | 153 |
-| Not in it, and unknown where they are called | 185 |
+| In the catalogue | 156 |
+| Not in it, and unknown where they are called | 182 |
 | Not in it, and read without an unknown, as a condition that proves nothing | 2 |
 | Constructs ScriptDom parses | 567 |
 | Modelled, wholly or in part | 181 |
@@ -270,17 +270,17 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### JSON functions
 
-8 of 11 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/json-functions-transact-sql?view=sql-server-ver17).
+10 of 11 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/json-functions-transact-sql?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
 | `ISJSON` | `scalar.isjson` | int, 0 or 1 |  | [Isjson_is_an_int_null_for_null_and_newid_a_uniqueidentifier_never_null](../tests/Haruspex.DifferentialTests/FunctionObservationTests.MathsAndLogic.cs), [Isdate_and_isjson_give_0_or_1_and_isjson_null_for_null](../tests/Haruspex.DifferentialTests/FunctionObservationTests.MathsAndLogic.cs) |
 | `JSON_ARRAY` | `scalar.json_array` | an array or tuple of its values, never null |  | [An_aggregate_over_no_rows_is_null_not_empty](../tests/Haruspex.DifferentialTests/JsonConstructorObservationTests.cs), [A_json_constructor_returning_json_is_the_constructor](../tests/Haruspex.DifferentialTests/ClauseObservationTests.cs), [A_constructor_keeps_or_drops_nulls_by_its_option](../tests/Haruspex.DifferentialTests/JsonConstructorObservationTests.cs) |
 | `JSON_ARRAYAGG` | `aggregate.json_arrayagg` | an array of its values, null over no rows | `empty-aggregate` | [Json_arrayagg_follows_its_order_by](../tests/Haruspex.DifferentialTests/JsonConstructorObservationTests.cs), [A_json_constructor_returning_json_is_the_constructor](../tests/Haruspex.DifferentialTests/ClauseObservationTests.cs), [An_aggregate_keeps_or_drops_nulls_by_its_option](../tests/Haruspex.DifferentialTests/JsonConstructorObservationTests.cs) |
-| `JSON_MODIFY` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `JSON_MODIFY` | `scalar.json_modify` | nvarchar(max) holding JSON, json of a json document, nested as JSON; its content unknown |  | [Json_modify_is_nvarchar_max_or_json_of_a_json_document_and_null_only_for_a_null_document](../tests/Haruspex.DifferentialTests/FunctionObservationTests.JsonPathsAndUnistr.cs), [Json_modify_nests_as_json_in_for_json_and_the_constructors_but_not_through_a_variable](../tests/Haruspex.DifferentialTests/FunctionObservationTests.JsonPathsAndUnistr.cs), [Json_path_exists_json_modify_and_unistr_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.JsonPathsAndUnistr.cs) |
 | `JSON_OBJECT` | `scalar.json_object` | an object of its keys, never null |  | [Json_object_writes_a_repeated_literal_key_twice](../tests/Haruspex.DifferentialTests/JsonConstructorObservationTests.cs), [A_json_constructor_returning_json_is_the_constructor](../tests/Haruspex.DifferentialTests/ClauseObservationTests.cs), [A_constructor_keeps_or_drops_nulls_by_its_option](../tests/Haruspex.DifferentialTests/JsonConstructorObservationTests.cs) |
 | `JSON_OBJECTAGG` | `aggregate.json_objectagg` | an object of its keys, null over no rows | `empty-aggregate` | [Json_objectagg_keeps_every_duplicate_key](../tests/Haruspex.DifferentialTests/JsonConstructorObservationTests.cs), [A_json_constructor_returning_json_is_the_constructor](../tests/Haruspex.DifferentialTests/ClauseObservationTests.cs), [An_aggregate_keeps_or_drops_nulls_by_its_option](../tests/Haruspex.DifferentialTests/JsonConstructorObservationTests.cs) |
-| `JSON_PATH_EXISTS` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `JSON_PATH_EXISTS` | `scalar.json_path_exists` | int, 0 or 1 |  | [Json_path_exists_is_an_int_of_0_or_1_and_null_only_for_a_null_document](../tests/Haruspex.DifferentialTests/FunctionObservationTests.JsonPathsAndUnistr.cs), [Json_path_exists_json_modify_and_unistr_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.JsonPathsAndUnistr.cs) |
 | `JSON_QUERY` | `scalar.json_query` | the JSON it is given, or the object or array at its path, as JSON; unknown WITH ARRAY WRAPPER | `json-null-or-absent` | [Under_json_query_coalesce_case_and_isnull_with_a_json_literal_give_the_json_of_the_branch_taken](../tests/Haruspex.DifferentialTests/JsonTracingObservationTests.cs), [Json_query_with_a_path_gives_the_object_or_array_there_and_null_under_lax_for_anything_else](../tests/Haruspex.DifferentialTests/DeclaredColumnObservationTests.Paths.cs), [Json_query_with_array_wrapper_wraps_what_it_finds_in_an_array_a_scalar_at_a_path_too](../tests/Haruspex.DifferentialTests/JsonTracingObservationTests.cs) |
 | `JSON_VALUE` | `scalar.json_value` | nvarchar(4000), or the text of what JSON of known shape holds at its path | `json-null-or-absent` | [Json_value_is_nvarchar_4000_and_null_for_a_json_null_a_missing_path_an_object_or_a_long_string](../tests/Haruspex.DifferentialTests/FunctionObservationTests.cs), [Json_value_over_json_built_here_gives_its_scalars_as_text](../tests/Haruspex.DifferentialTests/JsonTracingObservationTests.cs), [Json_value_gives_null_for_what_it_cannot_return_under_lax_and_errs_under_strict](../tests/Haruspex.DifferentialTests/DeclaredColumnObservationTests.Paths.cs), [Json_value_eomonth_string_agg_and_percentiles_refuse_arguments_they_cannot_read](../tests/Haruspex.DifferentialTests/FunctionObservationTests.cs) |
 | `OPENJSON` | `rowset.openjson` | its WITH columns as declared, or key, value and type |  | [Openjson_with_over_json_built_here_converts_its_own_types_exactly_and_cuts_strings_short](../tests/Haruspex.DifferentialTests/JsonTracingObservationTests.cs), [Openjson_without_with_over_json_built_here_gives_its_keys_and_their_types](../tests/Haruspex.DifferentialTests/JsonTracingObservationTests.cs) |
@@ -461,7 +461,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### String functions
 
-29 of 33 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/toc.json?view=sql-server-ver17).
+30 of 33 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/toc.json?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
@@ -496,7 +496,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 | `TRANSLATE` | `scalar.translate` | varchar(8000) or nvarchar(4000), max when the string is |  | [Translate_is_8000_bytes_unless_its_string_is_max_and_soundex_and_difference_are_fixed](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Strings.cs) |
 | `TRIM` | `scalar.trim` | the string's length, varying |  | [Trimming_and_case_keep_the_strings_length_and_make_a_fixed_length_string_varying](../tests/Haruspex.DifferentialTests/FunctionObservationTests.cs), [Trim_from_one_side_keeps_the_strings_type_and_when_it_is_null](../tests/Haruspex.DifferentialTests/ClauseObservationTests.cs) |
 | `UNICODE` | `scalar.unicode` | int | `out-of-range` | [Ascii_and_unicode_are_int_and_null_for_an_empty_string](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Strings.cs) |
-| `UNISTR` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `UNISTR` | `scalar.unistr` | the string's length, varying |  | [Unistr_keeps_its_strings_type_and_length_varying_and_is_null_only_for_a_null_argument](../tests/Haruspex.DifferentialTests/FunctionObservationTests.JsonPathsAndUnistr.cs), [Json_path_exists_json_modify_and_unistr_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.JsonPathsAndUnistr.cs) |
 | `UPPER` | `scalar.upper` | the string's length, varying |  | [Trimming_and_case_keep_the_strings_length_and_make_a_fixed_length_string_varying](../tests/Haruspex.DifferentialTests/FunctionObservationTests.cs) |
 
 ### System functions

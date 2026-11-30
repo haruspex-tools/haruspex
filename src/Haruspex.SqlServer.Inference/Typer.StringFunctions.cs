@@ -257,4 +257,25 @@ internal sealed partial class Typer
             return NotModelled(call, "ISJSON of a value that is not a string is not modelled.");
         return Typed(ScalarType.Of(BuiltInType.Int), value.NullableBecause, call);
     }
+
+    /// <summary>
+    /// <c>UNISTR(s [, escape])</c> of strings: s's type made varying, of its length, max staying max, whatever the escape
+    /// character; an escape writes one character, or two for one past U+FFFF, so the text is never longer. NULL when an argument
+    /// is; an escape it can't read is an error (observed:
+    /// Unistr_keeps_its_strings_type_and_length_varying_and_is_null_only_for_a_null_argument). A literal escape character that is
+    /// not one character from U+0020 to U+007E the server refuses when the procedure is created. A varchar needs a UTF-8
+    /// collation, which is not checked: the server refuses any other when the procedure is created
+    /// (docs/decisions/0157-a-function-claims-what-holds-wherever-its-value-is-read.md).
+    /// </summary>
+    private Value Unistr(FunctionCall call, ReadScope scope)
+    {
+        var (values, unknown) = Arguments(call.Parameters, scope);
+        if (unknown is not null)
+            return unknown;
+        if (StringOf(values[0]) is not { } text || (values.Count == 2 && StringOf(values[1]) is null))
+            return NotModelled(call, "UNISTR of a value that is not a string is not modelled, and SQL Server refuses one.");
+        if (values.Count == 2 && LiteralOf(call.Parameters[1]) is ({ } escape and StringLiteral, _) && escape.Value is not [>= ' ' and <= '~'])
+            return NotModelled(call, "SQL Server refuses an escape character that is not one character from U+0020 to U+007E.");
+        return Typed(ScalarType.CharacterString(text.IsNational, varying: true, text.IsMax ? -1 : text.Length), Reasons(values), call);
+    }
 }

@@ -123,6 +123,9 @@ scalar.rand
 scalar.checksum
 scalar.binary_checksum
 scalar.isnumeric
+scalar.json_path_exists
+scalar.json_modify
+scalar.unistr
 aggregate.count
 aggregate.count_big
 aggregate.sum

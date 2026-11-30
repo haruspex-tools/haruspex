@@ -82,6 +82,8 @@ internal sealed partial class Typer
 
     private const string Levels = "Format_rand_checksum_binary_checksum_and_isnumeric_are_there_at_every_compatibility_level";
 
+    private const string PathLevels = "Json_path_exists_json_modify_and_unistr_are_there_at_every_compatibility_level";
+
     private const string Choices = "Case_iif_and_choose_take_the_type_of_highest_precedence_over_their_results";
 
     private const string Coalescing = "Coalesce_takes_the_type_of_highest_precedence_and_isnull_the_first_arguments";
@@ -259,6 +261,11 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.BinaryChecksum, (1, null), "int, never null", [], [Checksums, Levels], (a, e, s) => a.Checksum(Call(e), s, binary: true)),
         Typing(ScalarFunctions.IsNumeric, (1, 1), "int, 0 or 1, never null", [], ["Isnumeric_is_an_int_of_0_or_1_never_null_even_for_null", Levels], (a, e, s) => Within(a.IsNumeric(Call(e), s), 0, 1, "ISNUMERIC")),
 
+        // ---- JSON paths and UNISTR (Typer.JsonPaths.cs, Typer.StringFunctions.cs) ----
+        Typing(ScalarFunctions.JsonPathExists, (2, 2), "int, 0 or 1", [], ["Json_path_exists_is_an_int_of_0_or_1_and_null_only_for_a_null_document", PathLevels], (a, e, s) => Within(a.JsonPathExists(Call(e), s), 0, 1, "JSON_PATH_EXISTS")),
+        Typing(ScalarFunctions.JsonModify, (3, 3), "nvarchar(max) holding JSON, json of a json document, nested as JSON; its content unknown", [], ["Json_modify_is_nvarchar_max_or_json_of_a_json_document_and_null_only_for_a_null_document", "Json_modify_nests_as_json_in_for_json_and_the_constructors_but_not_through_a_variable", PathLevels], (a, e, s) => a.JsonModify(Call(e), s)),
+        Typing(ScalarFunctions.Unistr, (1, 2), "the string's length, varying", [], ["Unistr_keeps_its_strings_type_and_length_varying_and_is_null_only_for_a_null_argument", PathLevels], (a, e, s) => a.Unistr(Call(e), s)),
+
         // ---- aggregates ----
         AggregateRow(AggregateFunctions.Count, (1, 1), "int", [CountOverflow], ["Count_over_more_rows_than_int_holds_is_null_under_the_callers_ansi_warnings_and_arithabort_off", OneRow, "Distinct_and_all_in_an_aggregate_keep_its_type_and_when_it_is_null"], (a, e, s) => a.Count(Call(e), s, big: false), reads: Clause.Distinct),
         AggregateRow(AggregateFunctions.CountBig, (1, 1), "bigint, never null", [], ["Count_over_more_rows_than_int_holds_is_null_under_the_callers_ansi_warnings_and_arithabort_off", "Distinct_and_all_in_an_aggregate_keep_its_type_and_when_it_is_null"], (a, e, s) => a.Count(Call(e), s, big: true), reads: Clause.Distinct),
@@ -400,7 +407,7 @@ internal sealed partial class Typer
     /// type's own, from the engine (<see cref="IrFactSourceKind.Engine"/>, named by the function). The function table applies it,
     /// beside the rule it states: ASCII's byte, 0 to 255, whatever the character or collation, since it reads the string as
     /// varchar (observed: Ascii_is_a_byte_from_0_to_255_whatever_the_character_or_collation); ISDATE's and ISJSON's 0 or 1
-    /// (Isdate_and_isjson_give_0_or_1_and_isjson_null_for_null), and ISNUMERIC's (Isnumeric_is_an_int_of_0_or_1_never_null_even_for_null); XACT_STATE's -1 to 1
+    /// (Isdate_and_isjson_give_0_or_1_and_isjson_null_for_null), ISNUMERIC's (Isnumeric_is_an_int_of_0_or_1_never_null_even_for_null) and JSON_PATH_EXISTS's (Json_path_exists_is_an_int_of_0_or_1_and_null_only_for_a_null_document); XACT_STATE's -1 to 1
     /// (Xact_state_is_a_smallint_of_minus_1_0_or_1_and_never_null_in_any_state); REGEXP_INSTR's and REGEXP_COUNT's from 0; and STRING_SPLIT's
     /// ordinal, a bigint from 1.
     /// </summary>
