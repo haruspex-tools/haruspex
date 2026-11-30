@@ -76,6 +76,12 @@ internal sealed partial class Typer
 
     private const string Matches = "Regexp_instr_and_regexp_count_are_int_from_0_and_null_only_for_a_null_argument";
 
+    private const string Formatted = "Format_is_nvarchar_4000_of_a_number_or_a_date_and_null_for_a_null_value_or_a_format_it_cannot_apply";
+
+    private const string Checksums = "Checksum_and_binary_checksum_are_int_never_null_even_over_only_nulls";
+
+    private const string Levels = "Format_rand_checksum_binary_checksum_and_isnumeric_are_there_at_every_compatibility_level";
+
     private const string Choices = "Case_iif_and_choose_take_the_type_of_highest_precedence_over_their_results";
 
     private const string Coalescing = "Coalesce_takes_the_type_of_highest_precedence_and_isnull_the_first_arguments";
@@ -246,6 +252,13 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.RegexpInstr, (2, 7), "int, from 0", [ArithmeticOverflow], [Expressions, Matches], (a, e, s) => Within(a.RegexpPosition(Call(e), s, ScalarFunctions.RegexpInstr), 0, int.MaxValue, "REGEXP_INSTR")),
         Typing(ScalarFunctions.RegexpCount, (2, 4), "int, from 0", [ArithmeticOverflow], [Expressions, Matches], (a, e, s) => Within(a.RegexpPosition(Call(e), s, ScalarFunctions.RegexpCount), 0, int.MaxValue, "REGEXP_COUNT")),
 
+        // ---- formatting, checksums and tests (Typer.Formatting.cs) ----
+        Typing(ScalarFunctions.Format, (2, 3), "nvarchar(4000)", [OutOfRange], [Formatted, "Format_refuses_a_value_that_is_not_a_number_or_a_date_and_a_format_or_culture_that_is_not_a_string", Levels], (a, e, s) => a.Format(Call(e), s)),
+        Typing(ScalarFunctions.Rand, (0, 1), "float", [ArithmeticOverflow], ["Rand_is_a_float_null_only_for_a_null_seed_or_one_that_overflows_int", "Rand_is_computed_once_for_each_call_in_a_query_not_for_each_row", Levels], (a, e, s) => a.Rand(Call(e), s), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.Checksum, (1, null), "int, never null", [], [Checksums, Levels], (a, e, s) => a.Checksum(Call(e), s, binary: false)),
+        Typing(ScalarFunctions.BinaryChecksum, (1, null), "int, never null", [], [Checksums, Levels], (a, e, s) => a.Checksum(Call(e), s, binary: true)),
+        Typing(ScalarFunctions.IsNumeric, (1, 1), "int, 0 or 1, never null", [], ["Isnumeric_is_an_int_of_0_or_1_never_null_even_for_null", Levels], (a, e, s) => Within(a.IsNumeric(Call(e), s), 0, 1, "ISNUMERIC")),
+
         // ---- aggregates ----
         AggregateRow(AggregateFunctions.Count, (1, 1), "int", [CountOverflow], ["Count_over_more_rows_than_int_holds_is_null_under_the_callers_ansi_warnings_and_arithabort_off", OneRow, "Distinct_and_all_in_an_aggregate_keep_its_type_and_when_it_is_null"], (a, e, s) => a.Count(Call(e), s, big: false), reads: Clause.Distinct),
         AggregateRow(AggregateFunctions.CountBig, (1, 1), "bigint, never null", [], ["Count_over_more_rows_than_int_holds_is_null_under_the_callers_ansi_warnings_and_arithabort_off", "Distinct_and_all_in_an_aggregate_keep_its_type_and_when_it_is_null"], (a, e, s) => a.Count(Call(e), s, big: true), reads: Clause.Distinct),
@@ -387,7 +400,7 @@ internal sealed partial class Typer
     /// type's own, from the engine (<see cref="IrFactSourceKind.Engine"/>, named by the function). The function table applies it,
     /// beside the rule it states: ASCII's byte, 0 to 255, whatever the character or collation, since it reads the string as
     /// varchar (observed: Ascii_is_a_byte_from_0_to_255_whatever_the_character_or_collation); ISDATE's and ISJSON's 0 or 1
-    /// (Isdate_and_isjson_give_0_or_1_and_isjson_null_for_null); XACT_STATE's -1 to 1
+    /// (Isdate_and_isjson_give_0_or_1_and_isjson_null_for_null), and ISNUMERIC's (Isnumeric_is_an_int_of_0_or_1_never_null_even_for_null); XACT_STATE's -1 to 1
     /// (Xact_state_is_a_smallint_of_minus_1_0_or_1_and_never_null_in_any_state); REGEXP_INSTR's and REGEXP_COUNT's from 0; and STRING_SPLIT's
     /// ordinal, a bigint from 1.
     /// </summary>

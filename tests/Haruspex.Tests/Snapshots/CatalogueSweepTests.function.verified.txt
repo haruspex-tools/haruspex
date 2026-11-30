@@ -4580,6 +4580,287 @@ REGEXP_COUNT('abc', 'b', 'ab') -> unknown unsupported-expression: REGEXP_COUNT('
 REGEXP_COUNT('abc', 'b', N'ab') -> unknown unsupported-expression: REGEXP_COUNT('abc', 'b', N'ab'): a start, occurrence, return option or group that is not a smallint, an int or a bigint is not modelled, and SQL Server refuses a tinyint, a bit or a decimal.
 REGEXP_COUNT('abc', 'b', 1e0) -> unknown unsupported-expression: REGEXP_COUNT('abc', 'b', 1e0): a start, occurrence, return option or group that is not a smallint, an int or a bigint is not modelled, and SQL Server refuses a tinyint, a bit or a decimal.
 REGEXP_COUNT('abc', 'b', $1) -> unknown unsupported-expression: REGEXP_COUNT('abc', 'b', $1): a start, occurrence, return option or group that is not a smallint, an int or a bigint is not modelled, and SQL Server refuses a tinyint, a bit or a decimal.
+FORMAT(bt, 'N') -> unknown unsupported-expression: FORMAT(bt, 'N'): SQL Server refuses FORMAT of a value that is not a number or a date or time, the NULL literal included.
+FORMAT(ti, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(si, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(i, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(bi, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(d52, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(d380, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(d3838, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(n102, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(m, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(sm, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(f, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(r, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(f24, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(f25, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(c3, 'N') -> unknown unsupported-expression: FORMAT(c3, 'N'): SQL Server refuses FORMAT of a value that is not a number or a date or time, the NULL literal included.
+FORMAT(v10, 'N') -> unknown unsupported-expression: FORMAT(v10, 'N'): SQL Server refuses FORMAT of a value that is not a number or a date or time, the NULL literal included.
+FORMAT(vx, 'N') -> unknown unsupported-expression: FORMAT(vx, 'N'): SQL Server refuses FORMAT of a value that is not a number or a date or time, the NULL literal included.
+FORMAT(nc3, 'N') -> unknown unsupported-expression: FORMAT(nc3, 'N'): SQL Server refuses FORMAT of a value that is not a number or a date or time, the NULL literal included.
+FORMAT(nv10, 'N') -> unknown unsupported-expression: FORMAT(nv10, 'N'): SQL Server refuses FORMAT of a value that is not a number or a date or time, the NULL literal included.
+FORMAT(nvx, 'N') -> unknown unsupported-expression: FORMAT(nvx, 'N'): SQL Server refuses FORMAT of a value that is not a number or a date or time, the NULL literal included.
+FORMAT(dt, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(tm3, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(dtm, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(dt23, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(sdt, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(dto3, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(u, 'N') -> unknown unsupported-expression: FORMAT(u, 'N'): SQL Server refuses FORMAT of a value that is not a number or a date or time, the NULL literal included.
+FORMAT(bin4, 'N') -> unknown unsupported-expression: FORMAT(bin4, 'N'): SQL Server refuses FORMAT of a value that is not a number or a date or time, the NULL literal included.
+FORMAT(vb10, 'N') -> unknown unsupported-expression: FORMAT(vb10, 'N'): SQL Server refuses FORMAT of a value that is not a number or a date or time, the NULL literal included.
+FORMAT(x, 'N') -> unknown unsupported-expression: FORMAT(x, 'N'): SQL Server refuses FORMAT of a value that is not a number or a date or time, the NULL literal included.
+FORMAT(sv, 'N') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+FORMAT(j, 'N') -> unknown (no unknown recorded)
+FORMAT(1, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(12345, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(2.50, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT('ab', 'N') -> unknown unsupported-expression: FORMAT('ab', 'N'): SQL Server refuses FORMAT of a value that is not a number or a date or time, the NULL literal included.
+FORMAT(N'ab', 'N') -> unknown unsupported-expression: FORMAT(N'ab', 'N'): SQL Server refuses FORMAT of a value that is not a number or a date or time, the NULL literal included.
+FORMAT(1e0, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT($1, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(dt, bt) -> unknown unsupported-expression: FORMAT(dt, bt): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, ti) -> unknown unsupported-expression: FORMAT(dt, ti): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, si) -> unknown unsupported-expression: FORMAT(dt, si): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, i) -> unknown unsupported-expression: FORMAT(dt, i): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, bi) -> unknown unsupported-expression: FORMAT(dt, bi): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, d52) -> unknown unsupported-expression: FORMAT(dt, d52): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, d380) -> unknown unsupported-expression: FORMAT(dt, d380): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, d3838) -> unknown unsupported-expression: FORMAT(dt, d3838): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, n102) -> unknown unsupported-expression: FORMAT(dt, n102): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, m) -> unknown unsupported-expression: FORMAT(dt, m): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, sm) -> unknown unsupported-expression: FORMAT(dt, sm): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, f) -> unknown unsupported-expression: FORMAT(dt, f): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, r) -> unknown unsupported-expression: FORMAT(dt, r): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, f24) -> unknown unsupported-expression: FORMAT(dt, f24): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, f25) -> unknown unsupported-expression: FORMAT(dt, f25): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, c3) -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(dt, v10) -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(dt, vx) -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(dt, nc3) -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(dt, nv10) -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(dt, nvx) -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(dt, dt) -> unknown unsupported-expression: FORMAT(dt, dt): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, tm3) -> unknown unsupported-expression: FORMAT(dt, tm3): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, dtm) -> unknown unsupported-expression: FORMAT(dt, dtm): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, dt23) -> unknown unsupported-expression: FORMAT(dt, dt23): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, sdt) -> unknown unsupported-expression: FORMAT(dt, sdt): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, dto3) -> unknown unsupported-expression: FORMAT(dt, dto3): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, u) -> unknown unsupported-expression: FORMAT(dt, u): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, bin4) -> unknown unsupported-expression: FORMAT(dt, bin4): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, vb10) -> unknown unsupported-expression: FORMAT(dt, vb10): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, x) -> unknown unsupported-expression: FORMAT(dt, x): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+FORMAT(dt, j) -> unknown (no unknown recorded)
+FORMAT(dt, 1) -> unknown unsupported-expression: FORMAT(dt, 1): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, 12345) -> unknown unsupported-expression: FORMAT(dt, 12345): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, 2.50) -> unknown unsupported-expression: FORMAT(dt, 2.50): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, 'ab') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(dt, N'ab') -> nvarchar(4000) string null:out-of-range {length<=4000}
+FORMAT(dt, 1e0) -> unknown unsupported-expression: FORMAT(dt, 1e0): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+FORMAT(dt, $1) -> unknown unsupported-expression: FORMAT(dt, $1): SQL Server refuses a format or culture that is not a string, the NULL literal included.
+RAND() -> float number/float
+RAND(bt) -> float number/float
+RAND(ti) -> float number/float
+RAND(si) -> float number/float
+RAND(i) -> float number/float
+RAND(bi) -> float number/float null:arithmetic-overflow
+RAND(d52) -> float number/float null:arithmetic-overflow
+RAND(d380) -> float number/float null:arithmetic-overflow
+RAND(d3838) -> float number/float null:arithmetic-overflow
+RAND(n102) -> float number/float null:arithmetic-overflow
+RAND(m) -> float number/float null:arithmetic-overflow
+RAND(sm) -> float number/float null:arithmetic-overflow
+RAND(f) -> float number/float null:arithmetic-overflow
+RAND(r) -> float number/float null:arithmetic-overflow
+RAND(f24) -> float number/float null:arithmetic-overflow
+RAND(f25) -> float number/float null:arithmetic-overflow
+RAND(c3) -> float number/float null:arithmetic-overflow
+RAND(v10) -> float number/float null:arithmetic-overflow
+RAND(vx) -> float number/float null:arithmetic-overflow
+RAND(nc3) -> float number/float null:arithmetic-overflow
+RAND(nv10) -> float number/float null:arithmetic-overflow
+RAND(nvx) -> float number/float null:arithmetic-overflow
+RAND(dt) -> unknown unsupported-expression: RAND(dt): a seed that does not convert to int implicitly is not modelled, and SQL Server refuses a date.
+RAND(tm3) -> unknown unsupported-expression: RAND(tm3): a seed that does not convert to int implicitly is not modelled, and SQL Server refuses a date.
+RAND(dtm) -> unknown unsupported-expression: RAND(dtm): a seed that does not convert to int implicitly is not modelled, and SQL Server refuses a date.
+RAND(dt23) -> unknown unsupported-expression: RAND(dt23): a seed that does not convert to int implicitly is not modelled, and SQL Server refuses a date.
+RAND(sdt) -> unknown unsupported-expression: RAND(sdt): a seed that does not convert to int implicitly is not modelled, and SQL Server refuses a date.
+RAND(dto3) -> unknown unsupported-expression: RAND(dto3): a seed that does not convert to int implicitly is not modelled, and SQL Server refuses a date.
+RAND(u) -> unknown unsupported-expression: RAND(u): a seed that does not convert to int implicitly is not modelled, and SQL Server refuses a date.
+RAND(bin4) -> float number/float null:arithmetic-overflow
+RAND(vb10) -> float number/float null:arithmetic-overflow
+RAND(x) -> unknown unsupported-expression: RAND(x): a seed that does not convert to int implicitly is not modelled, and SQL Server refuses a date.
+RAND(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+RAND(j) -> unknown (no unknown recorded)
+RAND(1) -> float number/float
+RAND(12345) -> float number/float
+RAND(2.50) -> float number/float null:arithmetic-overflow
+RAND('ab') -> float number/float null:arithmetic-overflow
+RAND(N'ab') -> float number/float null:arithmetic-overflow
+RAND(1e0) -> float number/float null:arithmetic-overflow
+RAND($1) -> float number/float null:arithmetic-overflow
+CHECKSUM(bt) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(ti) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(si) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(i) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(bi) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(d52) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(d380) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(d3838) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(n102) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(m) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(sm) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(f) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(r) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(f24) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(f25) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(c3) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(v10) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(vx) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(nc3) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(nv10) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(nvx) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(dt) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(tm3) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(dtm) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(dt23) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(sdt) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(dto3) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(u) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(bin4) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(vb10) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(x) -> unknown unsupported-expression: CHECKSUM(x): SQL Server refuses CHECKSUM of xml, image or the NULL literal.
+CHECKSUM(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+CHECKSUM(j) -> unknown (no unknown recorded)
+CHECKSUM(1) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(12345) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(2.50) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM('ab') -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(N'ab') -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(1e0) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM($1) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(bt, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(ti, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(si, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(i, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(bi, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(d52, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(d380, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(d3838, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(n102, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(m, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(sm, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(f, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(r, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(f24, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(f25, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(c3, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(v10, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(vx, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(nc3, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(nv10, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(nvx, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(dt, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(tm3, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(dtm, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(dt23, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(sdt, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(dto3, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(u, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(bin4, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(vb10, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(x, id) -> unknown unsupported-expression: CHECKSUM(x, id): SQL Server refuses CHECKSUM of xml, image or the NULL literal.
+CHECKSUM(sv, id) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+CHECKSUM(j, id) -> unknown (no unknown recorded)
+CHECKSUM(1, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(12345, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(2.50, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM('ab', id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(N'ab', id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM(1e0, id) -> int number/int32 {[-2147483648 2147483647]}
+CHECKSUM($1, id) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(bt) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(ti) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(si) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(i) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(bi) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(d52) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(d380) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(d3838) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(n102) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(m) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(sm) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(f) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(r) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(f24) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(f25) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(c3) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(v10) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(vx) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(nc3) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(nv10) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(nvx) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(dt) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(tm3) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(dtm) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(dt23) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(sdt) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(dto3) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(u) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(bin4) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(vb10) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(x) -> unknown unsupported-expression: BINARY_CHECKSUM(x): SQL Server refuses BINARY_CHECKSUM of nothing but xml, image and the NULL literal.
+BINARY_CHECKSUM(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+BINARY_CHECKSUM(j) -> unknown (no unknown recorded)
+BINARY_CHECKSUM(1) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(12345) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(2.50) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM('ab') -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(N'ab') -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM(1e0) -> int number/int32 {[-2147483648 2147483647]}
+BINARY_CHECKSUM($1) -> int number/int32 {[-2147483648 2147483647]}
+ISNUMERIC(bt) -> int number/int32 {[0 1]}
+ISNUMERIC(ti) -> int number/int32 {[0 1]}
+ISNUMERIC(si) -> int number/int32 {[0 1]}
+ISNUMERIC(i) -> int number/int32 {[0 1]}
+ISNUMERIC(bi) -> int number/int32 {[0 1]}
+ISNUMERIC(d52) -> int number/int32 {[0 1]}
+ISNUMERIC(d380) -> int number/int32 {[0 1]}
+ISNUMERIC(d3838) -> int number/int32 {[0 1]}
+ISNUMERIC(n102) -> int number/int32 {[0 1]}
+ISNUMERIC(m) -> int number/int32 {[0 1]}
+ISNUMERIC(sm) -> int number/int32 {[0 1]}
+ISNUMERIC(f) -> int number/int32 {[0 1]}
+ISNUMERIC(r) -> int number/int32 {[0 1]}
+ISNUMERIC(f24) -> int number/int32 {[0 1]}
+ISNUMERIC(f25) -> int number/int32 {[0 1]}
+ISNUMERIC(c3) -> int number/int32 {[0 1]}
+ISNUMERIC(v10) -> int number/int32 {[0 1]}
+ISNUMERIC(vx) -> int number/int32 {[0 1]}
+ISNUMERIC(nc3) -> int number/int32 {[0 1]}
+ISNUMERIC(nv10) -> int number/int32 {[0 1]}
+ISNUMERIC(nvx) -> int number/int32 {[0 1]}
+ISNUMERIC(dt) -> unknown unsupported-expression: ISNUMERIC(dt): ISNUMERIC of a value of this type is not modelled, and SQL Server refuses the date and time types but datetime and smalldatetime.
+ISNUMERIC(tm3) -> unknown unsupported-expression: ISNUMERIC(tm3): ISNUMERIC of a value of this type is not modelled, and SQL Server refuses the date and time types but datetime and smalldatetime.
+ISNUMERIC(dtm) -> int number/int32 {[0 1]}
+ISNUMERIC(dt23) -> unknown unsupported-expression: ISNUMERIC(dt23): ISNUMERIC of a value of this type is not modelled, and SQL Server refuses the date and time types but datetime and smalldatetime.
+ISNUMERIC(sdt) -> int number/int32 {[0 1]}
+ISNUMERIC(dto3) -> unknown unsupported-expression: ISNUMERIC(dto3): ISNUMERIC of a value of this type is not modelled, and SQL Server refuses the date and time types but datetime and smalldatetime.
+ISNUMERIC(u) -> int number/int32 {[0 1]}
+ISNUMERIC(bin4) -> int number/int32 {[0 1]}
+ISNUMERIC(vb10) -> int number/int32 {[0 1]}
+ISNUMERIC(x) -> unknown unsupported-expression: ISNUMERIC(x): ISNUMERIC of a value of this type is not modelled, and SQL Server refuses the date and time types but datetime and smalldatetime.
+ISNUMERIC(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+ISNUMERIC(j) -> unknown (no unknown recorded)
+ISNUMERIC(1) -> int number/int32 {[0 1]}
+ISNUMERIC(12345) -> int number/int32 {[0 1]}
+ISNUMERIC(2.50) -> int number/int32 {[0 1]}
+ISNUMERIC('ab') -> int number/int32 {[0 1]}
+ISNUMERIC(N'ab') -> int number/int32 {[0 1]}
+ISNUMERIC(1e0) -> int number/int32 {[0 1]}
+ISNUMERIC($1) -> int number/int32 {[0 1]}
 CONCAT(bt, 'x') -> varchar(2) string {length<=2}
 CONCAT(ti, 'x') -> unknown unsupported-expression: CONCAT(ti, 'x'): an argument whose length as a string is not modelled yet.
 CONCAT(si, 'x') -> unknown unsupported-expression: CONCAT(si, 'x'): an argument whose length as a string is not modelled yet.

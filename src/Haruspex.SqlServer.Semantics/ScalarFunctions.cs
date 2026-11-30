@@ -366,6 +366,21 @@ public static class ScalarFunctions
     /// <summary><c>REGEXP_COUNT</c>.</summary>
     public static readonly BuiltInFunction RegexpCount = new("regexp_count", FunctionForm.Scalar);
 
+    /// <summary><c>FORMAT</c>.</summary>
+    public static readonly BuiltInFunction Format = new("format", FunctionForm.Scalar);
+
+    /// <summary><c>RAND</c>.</summary>
+    public static readonly BuiltInFunction Rand = new("rand", FunctionForm.Scalar);
+
+    /// <summary><c>CHECKSUM</c>.</summary>
+    public static readonly BuiltInFunction Checksum = new("checksum", FunctionForm.Scalar);
+
+    /// <summary><c>BINARY_CHECKSUM</c>.</summary>
+    public static readonly BuiltInFunction BinaryChecksum = new("binary_checksum", FunctionForm.Scalar);
+
+    /// <summary><c>ISNUMERIC</c>.</summary>
+    public static readonly BuiltInFunction IsNumeric = new("isnumeric", FunctionForm.Scalar);
+
     /// <summary>Every one, in the order above.</summary>
-    public static IReadOnlyList<BuiltInFunction> All { get; } = [DateDiff, DateDiffBig, DateAdd, DatePart, Year, Month, Day, DateName, EndOfMonth, DateFromParts, DateTimeFromParts, SmallDateTimeFromParts, DateTime2FromParts, TimeFromParts, DateTimeOffsetFromParts, DateTruncate, DateBucket, SwitchOffset, ToDateTimeOffset, AtTimeZone, IsDate, GetDate, GetUtcDate, SysDateTime, SysUtcDateTime, SysDateTimeOffset, CurrentTimestamp, LTrim, RTrim, Trim, Upper, Lower, Substring, Left, Right, Len, DataLength, Replace, StringEscape, FormatMessage, Concat, ConcatWithSeparator, Ascii, Unicode, CharOf, CharIndex, PatIndex, Replicate, Space, Reverse, Stuff, QuoteName, Str, Translate, Soundex, Difference, Round, Floor, Ceiling, Abs, Sign, Power, Square, Sqrt, Exp, Log, Log10, Sin, Cos, Tan, Cot, Asin, Acos, Atan, Atn2, Degrees, Radians, Pi, Cast, Convert, TryCast, TryConvert, IsNull, Coalesce, NullIf, Iif, Choose, Greatest, Least, JsonValue, JsonQuery, JsonObject, JsonArray, IsJson, NewId, HashBytes, Compress, Decompress, ParseName, DbName, RowCount, RowCountBig, TranCount, TransactionState, Error, ScopeIdentity, Identity, ErrorMessage, ErrorNumber, ErrorSeverity, ErrorState, ErrorLine, ErrorProcedure, IdentCurrent, UserName, NextValueFor, RegexpReplace, RegexpSubstr, RegexpInstr, RegexpCount];
+    public static IReadOnlyList<BuiltInFunction> All { get; } = [DateDiff, DateDiffBig, DateAdd, DatePart, Year, Month, Day, DateName, EndOfMonth, DateFromParts, DateTimeFromParts, SmallDateTimeFromParts, DateTime2FromParts, TimeFromParts, DateTimeOffsetFromParts, DateTruncate, DateBucket, SwitchOffset, ToDateTimeOffset, AtTimeZone, IsDate, GetDate, GetUtcDate, SysDateTime, SysUtcDateTime, SysDateTimeOffset, CurrentTimestamp, LTrim, RTrim, Trim, Upper, Lower, Substring, Left, Right, Len, DataLength, Replace, StringEscape, FormatMessage, Concat, ConcatWithSeparator, Ascii, Unicode, CharOf, CharIndex, PatIndex, Replicate, Space, Reverse, Stuff, QuoteName, Str, Translate, Soundex, Difference, Round, Floor, Ceiling, Abs, Sign, Power, Square, Sqrt, Exp, Log, Log10, Sin, Cos, Tan, Cot, Asin, Acos, Atan, Atn2, Degrees, Radians, Pi, Cast, Convert, TryCast, TryConvert, IsNull, Coalesce, NullIf, Iif, Choose, Greatest, Least, JsonValue, JsonQuery, JsonObject, JsonArray, IsJson, NewId, HashBytes, Compress, Decompress, ParseName, DbName, RowCount, RowCountBig, TranCount, TransactionState, Error, ScopeIdentity, Identity, ErrorMessage, ErrorNumber, ErrorSeverity, ErrorState, ErrorLine, ErrorProcedure, IdentCurrent, UserName, NextValueFor, RegexpReplace, RegexpSubstr, RegexpInstr, RegexpCount, Format, Rand, Checksum, BinaryChecksum, IsNumeric];
 }

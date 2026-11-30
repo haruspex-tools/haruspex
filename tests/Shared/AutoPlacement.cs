@@ -121,6 +121,7 @@ internal static class AutoPlacement
         "TRY_CAST(UPPER(A.s) AS nvarchar(20))", "A.x.value('(/a)[1]', 'int')", "A.x.query('/a')", "A.x.query('.')",
         "A.x.exist('/a')", "A.dto AT TIME ZONE IIF(B.n > 0, 'UTC', 'UTC')", "CAST(A.x.query('.') AS xml)",
         "IIF(1=1, A.x.query('.'), NULL)", "IDENT_CURRENT(A.s)", "A.n << 0", "A.n >> 0",
+        "FORMAT(A.n, N'0')", "RAND()", "RAND(A.n)", "CHECKSUM(A.n, B.n)", "BINARY_CHECKSUM(A.n, B.n)", "ISNUMERIC(A.s)",
     ];
 
     /// <summary>
@@ -157,7 +158,7 @@ internal static class AutoPlacement
     [
         "A.s COLLATE Latin1_General_BIN", "CAST(A.n AS bigint)", "CAST(A.s AS nvarchar(30))", "IIF(@p=1, A.n, 0)", "IIF(@p=1, A.n, B.n)",
         "CASE WHEN A.n > 0 THEN A.n END", "COALESCE(@p, A.n)", "COALESCE(1, A.n)", "COALESCE(CAST(A.n AS int), B.n)", "NULLIF(A.n, B.n)", "NULLIF(A.n, @p)", "CASE WHEN 1=1 THEN NULL ELSE A.n END",
-        "NCHAR(A.n)", "FORMAT(A.n, N'0')", "CHECKSUM(A.n, B.n)",
+        "NCHAR(A.n)",
     ];
 
     // ---- SELECT … INTO and IDENTITY ---------------------------------------------------------------------------------

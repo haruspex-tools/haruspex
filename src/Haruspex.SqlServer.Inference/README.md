@@ -2916,7 +2916,7 @@ unit tests are `XmlTests`, `XmlExpressionTests` and `XmlSchemaTests`, and the fi
 
 Each is a row of the function table, `Typer.FunctionTable.cs`, the one path a call is typed by, keyed by the
 catalogue of functions in Semantics (`BuiltInFunctions`); [the guide](../../docs/internals/08-the-sql-server-type-system-as-data.md#functions)
-says how. `Typer.Functions.cs`, `Typer.DateFunctions.cs`, `Typer.StringFunctions.cs`, `Typer.Names.cs`, `Typer.Session.cs`, `Typer.RegularExpressions.cs` and `Typer.Extremes.cs` hold their typing
+says how. `Typer.Functions.cs`, `Typer.DateFunctions.cs`, `Typer.StringFunctions.cs`, `Typer.Names.cs`, `Typer.Session.cs`, `Typer.RegularExpressions.cs`, `Typer.Formatting.cs` and `Typer.Extremes.cs` hold their typing
 methods, with the numeric ones in `Typer.Numeric.cs`. Every rule is observed in `FunctionObservationTests`, and the `funcs` fixture's
 runs and `DescribedTypeTests` check them on data. Each is null when an argument it reads is (its reasons), unless said
 otherwise; a value it computes has its type's facets only (`LOWER` of a `CHECK`ed column has no set). An argument of a type
@@ -3132,6 +3132,39 @@ Observed in `FunctionObservationTests.Session.cs`.
   (`An_unqualified_sequence_in_a_procedure_is_looked_for_in_the_procedures_schema_then_dbo`); in a query file the caller's
   default schema decides, so it is the one sequence of that name if only one schema has it. A sequence the project doesn't
   define, one in another database, and `NEXT VALUE FOR … OVER` are not modelled.
+
+### Formatting, checksums and tests
+
+`FORMAT`, `RAND`, `CHECKSUM`, `BINARY_CHECKSUM` and `ISNUMERIC` (`Typer.Formatting.cs`) have a type the server fixes whatever
+they are given, and each is there at every compatibility level from 100
+(`Format_rand_checksum_binary_checksum_and_isnumeric_are_there_at_every_compatibility_level`). Observed in
+`FunctionObservationTests.Formatting.cs`; [decision 0157](../../docs/decisions/0157-a-function-claims-what-holds-wherever-its-value-is-read.md)
+says why each claims what it does.
+
+- **`FORMAT(value, format [, culture])`** of a number (not a `bit`) or a date or time, with a format and a culture of any
+  string type: `nvarchar(4000)`, always `out-of-range`, since a format it can't apply gives NULL; NULL when the value is. A NULL
+  format is the default one, and a NULL, empty or unknown culture is an error (9818), so neither adds its reasons. Past 4000
+  characters it is an error (8152) under any options, never cut short or NULL
+  (`Format_is_nvarchar_4000_of_a_number_or_a_date_and_null_for_a_null_value_or_a_format_it_cannot_apply`). Without a culture its
+  text is the session language's, so no value is claimed. Any other value, the NULL literal among them, and a format or culture
+  that isn't a string, it refuses when the procedure is created (8116), and those are not modelled
+  (`Format_refuses_a_value_that_is_not_a_number_or_a_date_and_a_format_or_culture_that_is_not_a_string`).
+- **`RAND([seed])`**: `float`, NULL only when the seed is (the seed's reasons). The seed is converted to
+  `int`, so one that may be past `int`'s range (a `bigint`, a decimal, a `float`, a string, a literal past it) may overflow:
+  an error by default, `arithmetic-overflow` under the caller's options. A seed that doesn't convert to `int` implicitly, a date
+  among them, is refused (206)
+  (`Rand_is_a_float_null_only_for_a_null_seed_or_one_that_overflows_int`). Its values are from 0 and below
+  1, which is not claimed: `FOR JSON` writes a `float` with 16 significant digits, which may round a value below 1 up to it.
+  The server computes it once for each call in a query, so a filter on it proves what it says
+  (`Rand_is_computed_once_for_each_call_in_a_query_not_for_each_row`).
+- **`CHECKSUM(…)`** and **`BINARY_CHECKSUM(…)`**, of arguments or of every column (`*`): `int`, never null, over NULL arguments
+  too. `CHECKSUM` refuses `xml`, `json`, `text`, `ntext`, `image`, a spatial or vector value and the NULL literal (8116);
+  `BINARY_CHECKSUM` skips them, and is refused only when given nothing else (8184). A call it refuses is not modelled; the `*`
+  form is typed without checking the columns, since a table holding one it refuses gives no value at all
+  (`Checksum_and_binary_checksum_are_int_never_null_even_over_only_nulls`).
+- **`ISNUMERIC(x)`** of a string, a number, a `bit`, binary, a `uniqueidentifier`, a `datetime` or a `smalldatetime`, or the NULL
+  literal: `int`, 0 or 1 (`min` 0 and `max` 1 `from` `{ "engine": "ISNUMERIC" }`), never null, since NULL gives 0. The other date
+  and time types, `xml`, `json` and `sql_variant` it refuses (8116) (`Isnumeric_is_an_int_of_0_or_1_never_null_even_for_null`).
 
 ### Regular expressions
 

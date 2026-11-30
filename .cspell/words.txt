@@ -54,6 +54,7 @@ isabout
 isdate
 isjson
 isnull
+isnumeric
 keyset
 listextendedproperty
 localname

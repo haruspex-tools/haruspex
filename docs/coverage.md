@@ -15,8 +15,8 @@ type something, it claims nothing about it, and the unknown's reason links to wh
 | What | Count |
 |---|---:|
 | Built-in functions the reference documents | 340 |
-| In the catalogue | 148 |
-| Not in it, and unknown where they are called | 190 |
+| In the catalogue | 153 |
+| Not in it, and unknown where they are called | 185 |
 | Not in it, and read without an unknown, as a condition that proves nothing | 2 |
 | Constructs ScriptDom parses | 567 |
 | Modelled, wholly or in part | 181 |
@@ -299,7 +299,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### Mathematical functions
 
-22 of 23 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/mathematical-functions-transact-sql?view=sql-server-ver17).
+23 of 23 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/mathematical-functions-transact-sql?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
@@ -325,7 +325,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 | `SQRT` | `scalar.sqrt` | float | `domain-error` | [Power_is_typed_by_its_first_argument_and_the_others_are_float](../tests/Haruspex.DifferentialTests/NumericObservationTests.cs), [A_math_function_outside_its_domain_is_an_error_by_default_and_null_under_the_callers_options](../tests/Haruspex.DifferentialTests/NumericObservationTests.cs) |
 | `SQUARE` | `scalar.square` | float | `arithmetic-overflow` | [Power_is_typed_by_its_first_argument_and_the_others_are_float](../tests/Haruspex.DifferentialTests/NumericObservationTests.cs), [A_math_function_outside_its_domain_is_an_error_by_default_and_null_under_the_callers_options](../tests/Haruspex.DifferentialTests/NumericObservationTests.cs) |
 | `PI` | `scalar.pi` | float, never null |  | [The_trigonometric_functions_and_pi_are_float_and_null_only_outside_their_domain_under_the_callers_options](../tests/Haruspex.DifferentialTests/FunctionObservationTests.MathsAndLogic.cs) |
-| `RAND` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `RAND` | `scalar.rand` | float | `arithmetic-overflow` | [Rand_is_a_float_null_only_for_a_null_seed_or_one_that_overflows_int](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs), [Rand_is_computed_once_for_each_call_in_a_query_not_for_each_row](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs), [Format_rand_checksum_binary_checksum_and_isnumeric_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs) |
 
 ### Metadata functions
 
@@ -461,7 +461,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### String functions
 
-28 of 33 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/toc.json?view=sql-server-ver17).
+29 of 33 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/toc.json?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
@@ -473,7 +473,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 | `CONCAT` | `scalar.concat` | as long as its arguments together, never null |  | [Concat_is_as_long_as_its_arguments_together_up_to_8000_bytes_and_never_null](../tests/Haruspex.DifferentialTests/ExpressionObservationTests.cs) |
 | `CONCAT_WS` | `scalar.concat_ws` | as long as its arguments and separators together, never null |  | [Concat_is_as_long_as_its_arguments_together_up_to_8000_bytes_and_never_null](../tests/Haruspex.DifferentialTests/ExpressionObservationTests.cs) |
 | `DIFFERENCE` | `scalar.difference` | int |  | [Translate_is_8000_bytes_unless_its_string_is_max_and_soundex_and_difference_are_fixed](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Strings.cs) |
-| `FORMAT` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `FORMAT` | `scalar.format` | nvarchar(4000) | `out-of-range` | [Format_is_nvarchar_4000_of_a_number_or_a_date_and_null_for_a_null_value_or_a_format_it_cannot_apply](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs), [Format_refuses_a_value_that_is_not_a_number_or_a_date_and_a_format_or_culture_that_is_not_a_string](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs), [Format_rand_checksum_binary_checksum_and_isnumeric_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs) |
 | `LEFT` | `scalar.left` | the string varying, as long as a literal length allows | `arithmetic-overflow` | [Left_right_and_substring_are_as_long_as_a_literal_length_allows](../tests/Haruspex.DifferentialTests/FunctionObservationTests.cs), [A_start_or_length_past_int_overflows_in_charindex_substring_left_and_right_and_one_not_a_number_is_refused](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Strings.cs) |
 | `LEN` | `scalar.len` | int, bigint over max |  | [Len_and_datalength_are_int_or_bigint_over_max_and_len_ignores_trailing_spaces](../tests/Haruspex.DifferentialTests/FunctionObservationTests.cs) |
 | `LOWER` | `scalar.lower` | the string's length, varying |  | [Trimming_and_case_keep_the_strings_length_and_make_a_fixed_length_string_varying](../tests/Haruspex.DifferentialTests/FunctionObservationTests.cs) |
@@ -501,7 +501,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### System functions
 
-17 of 33 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/system-functions-transact-sql?view=sql-server-ver17).
+20 of 33 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/system-functions-transact-sql?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
@@ -517,14 +517,14 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 | `GET_FILESTREAM_TRANSACTION_CONTEXT` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
 | `@@TRANCOUNT` | `scalar.@@trancount` | int, never null |  | [Rowcount_trancount_and_error_are_int_rowcount_big_a_bigint_and_none_is_ever_null](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Session.cs) |
 | `GETANSINULL` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `BINARY_CHECKSUM` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `BINARY_CHECKSUM` | `scalar.binary_checksum` | int, never null |  | [Checksum_and_binary_checksum_are_int_never_null_even_over_only_nulls](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs), [Format_rand_checksum_binary_checksum_and_isnumeric_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs) |
 | `HOST_ID` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `CHECKSUM` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `CHECKSUM` | `scalar.checksum` | int, never null |  | [Checksum_and_binary_checksum_are_int_never_null_even_over_only_nulls](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs), [Format_rand_checksum_binary_checksum_and_isnumeric_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs) |
 | `HOST_NAME` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
 | `COMPRESS` | `scalar.compress` | varbinary(max) |  | [Compress_and_decompress_are_varbinary_max_null_only_for_null_and_decompress_of_other_bytes_is_an_error](../tests/Haruspex.DifferentialTests/BinaryObservationTests.cs) |
 | `ISNULL` | `scalar.isnull` | the first argument's type | `arithmetic-overflow`, `precision-loss` | [Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short](../tests/Haruspex.DifferentialTests/ExpressionObservationTests.cs), [Coalesce_takes_the_type_of_highest_precedence_and_isnull_the_first_arguments](../tests/Haruspex.DifferentialTests/ExpressionObservationTests.cs), [Each_function_that_converts_a_decimal_or_averages_one_is_null_when_it_rounds_under_both_others_off](../tests/Haruspex.DifferentialTests/PrecisionLossObservationTests.cs) |
 | `CONNECTIONPROPERTY` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `ISNUMERIC` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `ISNUMERIC` | `scalar.isnumeric` | int, 0 or 1, never null |  | [Isnumeric_is_an_int_of_0_or_1_never_null_even_for_null](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs), [Format_rand_checksum_binary_checksum_and_isnumeric_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs) |
 | `CONTEXT_INFO` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
 | `MIN_ACTIVE_ROWVERSION` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
 | `CURRENT_REQUEST_ID` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |

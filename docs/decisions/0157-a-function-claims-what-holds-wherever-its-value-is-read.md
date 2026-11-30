@@ -1,0 +1,34 @@
+# A function claims what holds wherever its value is read
+
+**Date:** 30 Nov 2026
+
+**Decision.** Each built-in function added in this batch is typed from what SQL Server 2025 was observed to give, and claims a
+fact only where the fact holds at every place its value can be read: in a row, through a driver, and written into JSON by
+`FOR JSON`. So `FORMAT` is `nvarchar(4000)` with no set of values, `RAND` is `float` with no range, `CHECKSUM` and
+`BINARY_CHECKSUM` are `int` never null, and `ISNUMERIC` is `int` from 0 to 1, never null. A call the server refuses when the
+procedure is created is not modelled where inference can see the refusal (an argument's type, the NULL literal); where the
+refusal rests on what inference doesn't read (the columns `CHECKSUM(*)` covers), the call is typed as where it is accepted.
+
+**Context.** Observed on SQL Server 2025 RTM-CU10 (`FunctionObservationTests.Formatting.cs`):
+
+- `FORMAT` is `nvarchar(4000)` whatever it formats, NULL for a NULL value and for a format it can't apply; a NULL format is the
+  default one, and a NULL or unknown culture an error. Without a culture its text follows the session's language.
+- `RAND` is `float`, NULL only for a NULL seed; a seed past `int` overflows, NULL under the caller's options. Over two
+  hundred thousand seeds its values were from 0 and below 1. The server computes it once for each call in a query.
+- `CHECKSUM` and `BINARY_CHECKSUM` are `int`, never NULL, of NULL arguments too; `ISNUMERIC` is 0 or 1, and 0 for NULL.
+
+**Alternatives.**
+- *Give `RAND` its range, from 0 inclusive to 1 exclusive.* The IR can state it (an exclusive bound), and it is what the engine
+  gives. But a `float` read through `FOR JSON` is written with 16 significant digits, so a value below 1 may be read back
+  as 1, outside the bound; a range from 0 to 1 inclusive would survive that rounding, but is not what the engine states.
+- *Give `FORMAT` the values a literal format allows.* Its text depends on the session's language and the culture's data, which
+  the project doesn't fix.
+- *Check the columns `CHECKSUM(*)` reads.* Possible, but a table holding a column it refuses makes a procedure the server
+  doesn't create, or one that fails when it runs, so the check would only turn a claim about nothing into an unknown.
+
+**Reason.** A fact in the IR is read wherever the value goes: a schema checks it in a row and in JSON alike. A bound that one
+of those readings can cross is a claim the server can break, so it is left out, and the type and nullability, which every
+reading keeps, are claimed in full. Where a call can't run, nothing typed of it is ever compared with a value, so typing it as
+where it runs claims nothing false and keeps the common case working.
+
+**See also:** the Inference README, "Formatting, checksums and tests"; [decision 0067](0067-a-function-a-compatibility-level-lacks-is-unknown-only-at-a-level-known-to-lack-it.md).
