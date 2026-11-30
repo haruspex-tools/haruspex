@@ -390,6 +390,18 @@ public static class ScalarFunctions
     /// <summary><c>UNISTR</c>.</summary>
     public static readonly BuiltInFunction Unistr = new("unistr", FunctionForm.Scalar);
 
+    /// <summary><c>EDIT_DISTANCE</c>.</summary>
+    public static readonly BuiltInFunction EditDistance = new("edit_distance", FunctionForm.Scalar);
+
+    /// <summary><c>EDIT_DISTANCE_SIMILARITY</c>.</summary>
+    public static readonly BuiltInFunction EditDistanceSimilarity = new("edit_distance_similarity", FunctionForm.Scalar);
+
+    /// <summary><c>JARO_WINKLER_DISTANCE</c>.</summary>
+    public static readonly BuiltInFunction JaroWinklerDistance = new("jaro_winkler_distance", FunctionForm.Scalar);
+
+    /// <summary><c>JARO_WINKLER_SIMILARITY</c>.</summary>
+    public static readonly BuiltInFunction JaroWinklerSimilarity = new("jaro_winkler_similarity", FunctionForm.Scalar);
+
     /// <summary>Every one, in the order above.</summary>
-    public static IReadOnlyList<BuiltInFunction> All { get; } = [DateDiff, DateDiffBig, DateAdd, DatePart, Year, Month, Day, DateName, EndOfMonth, DateFromParts, DateTimeFromParts, SmallDateTimeFromParts, DateTime2FromParts, TimeFromParts, DateTimeOffsetFromParts, DateTruncate, DateBucket, SwitchOffset, ToDateTimeOffset, AtTimeZone, IsDate, GetDate, GetUtcDate, SysDateTime, SysUtcDateTime, SysDateTimeOffset, CurrentTimestamp, LTrim, RTrim, Trim, Upper, Lower, Substring, Left, Right, Len, DataLength, Replace, StringEscape, FormatMessage, Concat, ConcatWithSeparator, Ascii, Unicode, CharOf, CharIndex, PatIndex, Replicate, Space, Reverse, Stuff, QuoteName, Str, Translate, Soundex, Difference, Round, Floor, Ceiling, Abs, Sign, Power, Square, Sqrt, Exp, Log, Log10, Sin, Cos, Tan, Cot, Asin, Acos, Atan, Atn2, Degrees, Radians, Pi, Cast, Convert, TryCast, TryConvert, IsNull, Coalesce, NullIf, Iif, Choose, Greatest, Least, JsonValue, JsonQuery, JsonObject, JsonArray, IsJson, NewId, HashBytes, Compress, Decompress, ParseName, DbName, RowCount, RowCountBig, TranCount, TransactionState, Error, ScopeIdentity, Identity, ErrorMessage, ErrorNumber, ErrorSeverity, ErrorState, ErrorLine, ErrorProcedure, IdentCurrent, UserName, NextValueFor, RegexpReplace, RegexpSubstr, RegexpInstr, RegexpCount, Format, Rand, Checksum, BinaryChecksum, IsNumeric, JsonPathExists, JsonModify, Unistr];
+    public static IReadOnlyList<BuiltInFunction> All { get; } = [DateDiff, DateDiffBig, DateAdd, DatePart, Year, Month, Day, DateName, EndOfMonth, DateFromParts, DateTimeFromParts, SmallDateTimeFromParts, DateTime2FromParts, TimeFromParts, DateTimeOffsetFromParts, DateTruncate, DateBucket, SwitchOffset, ToDateTimeOffset, AtTimeZone, IsDate, GetDate, GetUtcDate, SysDateTime, SysUtcDateTime, SysDateTimeOffset, CurrentTimestamp, LTrim, RTrim, Trim, Upper, Lower, Substring, Left, Right, Len, DataLength, Replace, StringEscape, FormatMessage, Concat, ConcatWithSeparator, Ascii, Unicode, CharOf, CharIndex, PatIndex, Replicate, Space, Reverse, Stuff, QuoteName, Str, Translate, Soundex, Difference, Round, Floor, Ceiling, Abs, Sign, Power, Square, Sqrt, Exp, Log, Log10, Sin, Cos, Tan, Cot, Asin, Acos, Atan, Atn2, Degrees, Radians, Pi, Cast, Convert, TryCast, TryConvert, IsNull, Coalesce, NullIf, Iif, Choose, Greatest, Least, JsonValue, JsonQuery, JsonObject, JsonArray, IsJson, NewId, HashBytes, Compress, Decompress, ParseName, DbName, RowCount, RowCountBig, TranCount, TransactionState, Error, ScopeIdentity, Identity, ErrorMessage, ErrorNumber, ErrorSeverity, ErrorState, ErrorLine, ErrorProcedure, IdentCurrent, UserName, NextValueFor, RegexpReplace, RegexpSubstr, RegexpInstr, RegexpCount, Format, Rand, Checksum, BinaryChecksum, IsNumeric, JsonPathExists, JsonModify, Unistr, EditDistance, EditDistanceSimilarity, JaroWinklerDistance, JaroWinklerSimilarity];
 }

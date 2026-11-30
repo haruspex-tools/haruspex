@@ -2916,7 +2916,7 @@ unit tests are `XmlTests`, `XmlExpressionTests` and `XmlSchemaTests`, and the fi
 
 Each is a row of the function table, `Typer.FunctionTable.cs`, the one path a call is typed by, keyed by the
 catalogue of functions in Semantics (`BuiltInFunctions`); [the guide](../../docs/internals/08-the-sql-server-type-system-as-data.md#functions)
-says how. `Typer.Functions.cs`, `Typer.DateFunctions.cs`, `Typer.StringFunctions.cs`, `Typer.Names.cs`, `Typer.Session.cs`, `Typer.RegularExpressions.cs`, `Typer.Formatting.cs`, `Typer.JsonPaths.cs` and `Typer.Extremes.cs` hold their typing
+says how. `Typer.Functions.cs`, `Typer.DateFunctions.cs`, `Typer.StringFunctions.cs`, `Typer.Names.cs`, `Typer.Session.cs`, `Typer.RegularExpressions.cs`, `Typer.Formatting.cs`, `Typer.JsonPaths.cs`, `Typer.FuzzyMatching.cs` and `Typer.Extremes.cs` hold their typing
 methods, with the numeric ones in `Typer.Numeric.cs`. Every rule is observed in `FunctionObservationTests`, and the `funcs` fixture's
 runs and `DescribedTypeTests` check them on data. Each is null when an argument it reads is (its reasons), unless said
 otherwise; a value it computes has its type's facets only (`LOWER` of a `CHECK`ed column has no set). An argument of a type
@@ -3195,6 +3195,30 @@ the server refuses (8116), and those are not modelled; so is a literal path it c
   isn't one character from U+0020 to U+007E is refused (9843) and not modelled. A `varchar` needs a UTF-8 collation (9844
   otherwise), which inference doesn't track: it is typed as where the collation is one, since anywhere else the procedure gives
   no value ([decision 0157](../../docs/decisions/0157-a-function-claims-what-holds-wherever-its-value-is-read.md)).
+
+### Fuzzy matching
+
+SQL Server 2025's fuzzy-matching functions (`Typer.FuzzyMatching.cs`), observed in `FunctionObservationTests.FuzzyMatching.cs`.
+They need no `PREVIEW_FEATURES` and are there at every compatibility level from 100
+(`The_fuzzy_matching_functions_need_no_preview_features_and_are_there_at_every_compatibility_level`). Each reads two strings of
+one kind, fixed or varying, not max, or the NULL literal, and is NULL only when an argument is
+(`The_fuzzy_matching_functions_are_int_but_jaro_winkler_distance_a_float_and_null_only_for_a_null_argument`). The ranges hold
+over pairs of strings at their edges, empty, as long as a string may be, and with surrogate pairs, and are the ones Microsoft's
+reference gives (`The_fuzzy_matching_functions_stay_within_their_ranges_over_strings_at_their_edges`).
+
+- **`EDIT_DISTANCE(a, b [, maximum])`**: `int`, from 0 (`min` 0 `from` `{ "engine": "EDIT_DISTANCE" }`). The maximum distance is
+  an integer, converted to `int`, so a `bigint` may overflow (`arithmetic-overflow`); it bounds nothing, since past it the result
+  is more than it, and a negative one is ignored.
+- **`EDIT_DISTANCE_SIMILARITY(a, b)`** and **`JARO_WINKLER_SIMILARITY(a, b)`**: `int`, 0 to 100.
+- **`JARO_WINKLER_DISTANCE(a, b)`**: `float`, 0 to 1. A `float` is written into JSON with 16 significant digits, which can't
+  carry a value past an inclusive bound of 0 or 1, so the range holds wherever it is read.
+
+A max string, a `varchar` beside an `nvarchar`, a value that isn't a string and a maximum distance that isn't an integer the
+server refuses (8116), and those are not modelled. A SQL collation it refuses too (9847), the default of many databases among
+them: a procedure that makes such a call is created, and fails when it runs. Inference doesn't track an expression's
+collation, so a call is typed as where its collation is a Windows one, since anywhere else no value comes back
+([decision 0157](../../docs/decisions/0157-a-function-claims-what-holds-wherever-its-value-is-read.md);
+`The_fuzzy_matching_functions_refuse_max_strings_of_two_kinds_other_types_and_a_sql_collation`).
 
 ### Regular expressions
 

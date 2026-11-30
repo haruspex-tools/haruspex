@@ -15,8 +15,8 @@ type something, it claims nothing about it, and the unknown's reason links to wh
 | What | Count |
 |---|---:|
 | Built-in functions the reference documents | 340 |
-| In the catalogue | 156 |
-| Not in it, and unknown where they are called | 182 |
+| In the catalogue | 160 |
+| Not in it, and unknown where they are called | 178 |
 | Not in it, and read without an unknown, as a condition that proves nothing | 2 |
 | Constructs ScriptDom parses | 567 |
 | Modelled, wholly or in part | 181 |
@@ -246,14 +246,14 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### Fuzzy string match
 
-0 of 4 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/toc.json?view=sql-server-ver17).
+4 of 4 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/toc.json?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
-| `EDIT_DISTANCE` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `EDIT_DISTANCE_SIMILARITY` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `JARO_WINKLER_DISTANCE` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `JARO_WINKLER_SIMILARITY` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `EDIT_DISTANCE` | `scalar.edit_distance` | int, from 0 | `arithmetic-overflow` | [The_fuzzy_matching_functions_are_int_but_jaro_winkler_distance_a_float_and_null_only_for_a_null_argument](../tests/Haruspex.DifferentialTests/FunctionObservationTests.FuzzyMatching.cs), [The_fuzzy_matching_functions_stay_within_their_ranges_over_strings_at_their_edges](../tests/Haruspex.DifferentialTests/FunctionObservationTests.FuzzyMatching.cs), [The_fuzzy_matching_functions_refuse_max_strings_of_two_kinds_other_types_and_a_sql_collation](../tests/Haruspex.DifferentialTests/FunctionObservationTests.FuzzyMatching.cs), [The_fuzzy_matching_functions_need_no_preview_features_and_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.FuzzyMatching.cs) |
+| `EDIT_DISTANCE_SIMILARITY` | `scalar.edit_distance_similarity` | int, 0 to 100 |  | [The_fuzzy_matching_functions_are_int_but_jaro_winkler_distance_a_float_and_null_only_for_a_null_argument](../tests/Haruspex.DifferentialTests/FunctionObservationTests.FuzzyMatching.cs), [The_fuzzy_matching_functions_stay_within_their_ranges_over_strings_at_their_edges](../tests/Haruspex.DifferentialTests/FunctionObservationTests.FuzzyMatching.cs), [The_fuzzy_matching_functions_refuse_max_strings_of_two_kinds_other_types_and_a_sql_collation](../tests/Haruspex.DifferentialTests/FunctionObservationTests.FuzzyMatching.cs), [The_fuzzy_matching_functions_need_no_preview_features_and_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.FuzzyMatching.cs) |
+| `JARO_WINKLER_DISTANCE` | `scalar.jaro_winkler_distance` | float, 0 to 1 |  | [The_fuzzy_matching_functions_are_int_but_jaro_winkler_distance_a_float_and_null_only_for_a_null_argument](../tests/Haruspex.DifferentialTests/FunctionObservationTests.FuzzyMatching.cs), [The_fuzzy_matching_functions_stay_within_their_ranges_over_strings_at_their_edges](../tests/Haruspex.DifferentialTests/FunctionObservationTests.FuzzyMatching.cs), [The_fuzzy_matching_functions_refuse_max_strings_of_two_kinds_other_types_and_a_sql_collation](../tests/Haruspex.DifferentialTests/FunctionObservationTests.FuzzyMatching.cs), [The_fuzzy_matching_functions_need_no_preview_features_and_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.FuzzyMatching.cs) |
+| `JARO_WINKLER_SIMILARITY` | `scalar.jaro_winkler_similarity` | int, 0 to 100 |  | [The_fuzzy_matching_functions_are_int_but_jaro_winkler_distance_a_float_and_null_only_for_a_null_argument](../tests/Haruspex.DifferentialTests/FunctionObservationTests.FuzzyMatching.cs), [The_fuzzy_matching_functions_stay_within_their_ranges_over_strings_at_their_edges](../tests/Haruspex.DifferentialTests/FunctionObservationTests.FuzzyMatching.cs), [The_fuzzy_matching_functions_refuse_max_strings_of_two_kinds_other_types_and_a_sql_collation](../tests/Haruspex.DifferentialTests/FunctionObservationTests.FuzzyMatching.cs), [The_fuzzy_matching_functions_need_no_preview_features_and_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.FuzzyMatching.cs) |
 
 ### Graph functions
 

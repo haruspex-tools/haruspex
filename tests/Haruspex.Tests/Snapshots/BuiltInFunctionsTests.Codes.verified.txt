@@ -126,6 +126,10 @@ scalar.isnumeric
 scalar.json_path_exists
 scalar.json_modify
 scalar.unistr
+scalar.edit_distance
+scalar.edit_distance_similarity
+scalar.jaro_winkler_distance
+scalar.jaro_winkler_similarity
 aggregate.count
 aggregate.count_big
 aggregate.sum

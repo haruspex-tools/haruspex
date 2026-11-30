@@ -6,10 +6,11 @@
 fact only where the fact holds at every place its value can be read: in a row, through a driver, and written into JSON by
 `FOR JSON`. So `FORMAT` is `nvarchar(4000)` with no set of values, `RAND` is `float` with no range, `CHECKSUM` and
 `BINARY_CHECKSUM` are `int` never null, `ISNUMERIC` and `JSON_PATH_EXISTS` are `int` from 0 to 1, `JSON_MODIFY` is JSON whose
-content is unknown, and `UNISTR` keeps its string's length. A call the server refuses when the procedure is created is not
+content is unknown, `UNISTR` keeps its string's length, and the fuzzy-matching functions have the ranges observed and documented,
+`JARO_WINKLER_DISTANCE`'s a `float`'s from 0 to 1. A call the server refuses, when the procedure is created or when it runs, is not
 modelled where inference can see the refusal (an argument's type, the NULL literal); where the refusal rests on what inference
-doesn't read (the columns `CHECKSUM(*)` covers, the collation `UNISTR` needs of a `varchar`), the call is typed as where it is
-accepted.
+doesn't read (the columns `CHECKSUM(*)` covers, the collation `UNISTR` needs of a `varchar`, the Windows collation the
+fuzzy-matching functions need), the call is typed as where it is accepted.
 
 **Context.** Observed on SQL Server 2025 RTM-CU10 (`FunctionObservationTests.Formatting.cs`):
 
@@ -26,6 +27,11 @@ And in `FunctionObservationTests.JsonPathsAndUnistr.cs`:
 - `UNISTR` is its string's type made varying, of its length; of a `varchar` it needs a UTF-8 collation, refused when the procedure
   is created otherwise (9844).
 
+And in `FunctionObservationTests.FuzzyMatching.cs`: `EDIT_DISTANCE` is `int` from 0, the similarities `int` from 0 to 100, and
+`JARO_WINKLER_DISTANCE` `float` from 0 to 1, each NULL only for a NULL argument, at every compatibility level and with
+`PREVIEW_FEATURES` off. They refuse a SQL collation (9847), the shared test database's among them: a procedure that makes such a
+call is created, and fails when it runs.
+
 **Alternatives.**
 - *Give `RAND` its range, from 0 inclusive to 1 exclusive.* The IR can state it (an exclusive bound), and it is what the engine
   gives. But a `float` read through `FOR JSON` is written with 16 significant digits, so a value below 1 may be read back
@@ -34,8 +40,11 @@ And in `FunctionObservationTests.JsonPathsAndUnistr.cs`:
   the project doesn't fix.
 - *Type the content `JSON_MODIFY` gives, from the document's shape and the value written.* A later step: the content is
   unknown, with the reason, as a `json` column's is, which claims nothing false meanwhile.
-- *Leave `UNISTR` of a `varchar` unknown unless its collation is known to be UTF-8.* Inference doesn't track an expression's
-  collation, so this would give up every such call to guard against one the server never creates.
+- *Leave `UNISTR` of a `varchar`, and the fuzzy-matching functions, unknown unless the collation is known to be one they take.*
+  Inference doesn't track an expression's collation, and a folder of scripts doesn't say the database's, so this would give up
+  nearly every such call to guard against one the server never creates.
+- *Give `JARO_WINKLER_DISTANCE` no range, as `RAND` has none.* Its bounds are inclusive, 0 and 1, which rounding to 16 significant
+  digits can reach but never cross, so they hold wherever the value is read, unlike `RAND`'s exclusive 1.
 - *Check the columns `CHECKSUM(*)` reads.* Possible, but a table holding a column it refuses makes a procedure the server
   doesn't create, or one that fails when it runs, so the check would only turn a claim about nothing into an unknown.
 

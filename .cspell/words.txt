@@ -55,6 +55,7 @@ isdate
 isjson
 isnull
 isnumeric
+jaro
 keyset
 listextendedproperty
 localname
