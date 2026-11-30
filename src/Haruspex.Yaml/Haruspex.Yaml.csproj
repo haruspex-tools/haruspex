@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Reads a YAML document into JSON text, by YAML 1.2's core schema: the one place haruspex reads YAML, for a service's OpenAPI document.</Description>
+  </PropertyGroup>
+  <!-- The only project that refers to YamlDotNet (ArchitectureTests), and only to its parser's events: never its object mapping,
+       which reflects, so the Native AOT build stays free of warnings (docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md). -->
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Haruspex.Tests" />
+  </ItemGroup>
+</Project>

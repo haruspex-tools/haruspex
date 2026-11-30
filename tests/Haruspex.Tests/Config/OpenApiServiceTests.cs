@@ -345,7 +345,7 @@ public class OpenApiServiceTests
     [Theory]
     [InlineData("""{ "swagger": "2.0", "info": { "title": "t", "version": "1" }, "paths": {} }""", "HAR3116", "Swagger 2.0")]
     [InlineData("""{ "openapi": "4.0.0", "paths": {} }""", "HAR3116", "3.0.x or 3.1.x")]
-    [InlineData("openapi: 3.1.0\npaths: {}\n", "HAR3002", "YAML")]
+    [InlineData("openapi: 3.1.0\npaths: {}\n", "HAR3002", "read as YAML when its name ends in .yaml or .yml")]
     public void A_document_that_isn_t_openapi_3_in_json_is_refused(string document, string code, string why)
     {
         using var dir = new TempDirectory();
@@ -353,6 +353,110 @@ public class OpenApiServiceTests
         var problem = Assert.Single(Service(dir, document).Diagnostics, d => d.IsError);
 
         Assert.Equal(code, problem.Code.ToString());
+        Assert.Contains(why, problem.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary><see cref="Billing"/> as YAML: the same content, so the same operation, response and types.</summary>
+    private const string BillingYaml = """
+        openapi: 3.0.3
+        info: { title: Billing, version: "1" }
+        servers:
+          - url: https://elsewhere.example/v9
+        paths:
+          /plans/{id}:
+            get:
+              responses:
+                200:
+                  description: A plan
+                  content:
+                    application/json:
+                      schema: { $ref: "#/components/schemas/Plan" }
+                default:
+                  description: An error
+                  content:
+                    application/problem+json:
+                      schema: { $ref: "#/components/schemas/Error" }
+        components:
+          schemas:
+            Plan:
+              type: object
+              required: [id, name]
+              properties:
+                id: { type: integer, format: int32 }
+                name: { type: string, nullable: true }
+            Error:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string }
+        """;
+
+    [Theory]
+    [InlineData("openapi/billing.yaml")]
+    [InlineData("openapi/billing.YML")]
+    public void An_openapi_document_named_yaml_is_read_as_yaml_and_hashed_as_written(string name)
+    {
+        using var dir = new TempDirectory();
+        dir.File(name, BillingYaml);
+        dir.File("openapi/billing.json", Billing);
+
+        var yaml = Assert.Single(Read(dir, $$"""{ "services": [{ "url": "https://billing.example/api", "openapi": "{{name}}" }] }""").Expected().Endpoints);
+        using var other = new TempDirectory();
+        var json = Operation(other, Billing);
+
+        Assert.Null(yaml.Unknown);
+        Assert.Equal(json.Content, yaml.Content);
+        Assert.Equal(json.Types, yaml.Types);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(BillingYaml))), yaml.Record.Files[name]);
+    }
+
+    [Fact]
+    public void A_document_served_as_yaml_is_read_as_yaml()
+    {
+        using var dir = new TempDirectory();
+        using var server = new LocalServer(_ => (200, BillingYaml), "application/yaml");
+
+        var read = Read(dir, $$"""{ "services": [{ "url": "https://billing.example/api", "openapi": "{{server.Url}}openapi" }] }""");
+
+        Assert.Null(Assert.Single(read.Expected().Endpoints).Unknown);
+    }
+
+    [Fact]
+    public void A_document_an_openapi_document_in_yaml_refers_to_may_be_yaml_too()
+    {
+        using var dir = new TempDirectory();
+        dir.File("openapi/shared.yaml", "Plan:\n  type: object\n  required: [name]\n  properties:\n    name: { type: string, nullable: true }\n");
+
+        var declared = Operation(dir, Answering("""{ "$ref": "shared.yaml#/Plan" }"""));
+
+        Assert.True(Key(declared, "name").Nullable);
+    }
+
+    [Fact]
+    public void Unlisted_is_json_only()
+    {
+        // YAML is accepted for an OpenAPI document and nothing else: every other input stays JSON.
+        using var dir = new TempDirectory();
+        dir.File("schemas/gateway.yaml", "type: object\n");
+        dir.File("openapi/billing.json", Billing.Replace("\"default\"", "\"404\"", StringComparison.Ordinal));
+
+        var read = Read(dir, """{ "services": [{ "url": "https://billing.example/api", "openapi": "openapi/billing.json", "unlisted": "schemas/gateway.yaml" }] }""");
+
+        Assert.Contains(read.Diagnostics, d => d.Code.ToString() == "HAR3002" && d.Message.Contains("the schema schemas/gateway.yaml is not JSON", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("a: 1\na: 2\n", "the key \"a\" is given twice")]
+    [InlineData("openapi: 3.0.3\n---\nopenapi: 3.1.0\n", "more than one document")]
+    public void Yaml_that_can_t_be_read_is_refused_naming_the_document(string yaml, string why)
+    {
+        using var dir = new TempDirectory();
+        dir.File("openapi/billing.yaml", yaml);
+
+        var problem = Assert.Single(Read(dir, """{ "services": [{ "url": "https://billing.example/api", "openapi": "openapi/billing.yaml" }] }""").Diagnostics);
+
+        Assert.Equal("HAR3117", problem.Code.ToString());
+        Assert.Contains("the OpenAPI document openapi/billing.yaml is YAML haruspex can't read", problem.Message, StringComparison.Ordinal);
         Assert.Contains(why, problem.Message, StringComparison.Ordinal);
     }
 
@@ -470,9 +574,12 @@ public class OpenApiServiceTests
         private readonly Func<string, (int Status, string Body)> answer;
         private readonly Thread thread;
 
-        public LocalServer(Func<string, (int Status, string Body)> answer)
+        private readonly string contentType;
+
+        public LocalServer(Func<string, (int Status, string Body)> answer, string contentType = "application/json")
         {
             this.answer = answer;
+            this.contentType = contentType;
             var port = FreePort();
             Url = $"http://127.0.0.1:{port}/";
             listener.Prefixes.Add(Url);
@@ -515,7 +622,7 @@ public class OpenApiServiceTests
                 context.Response.StatusCode = status;
                 if (status is >= 300 and < 400)
                     context.Response.RedirectLocation = body;
-                context.Response.ContentType = "application/json";
+                context.Response.ContentType = contentType;
                 context.Response.OutputStream.Write(bytes);
                 context.Response.Close();
             }

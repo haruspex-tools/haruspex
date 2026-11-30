@@ -1,0 +1,137 @@
+using System.Text;
+using System.Text.Json;
+using Haruspex.Yaml;
+
+namespace Haruspex.Tests.Yaml;
+
+/// <summary>
+/// A YAML document read into JSON text (<see cref="YamlDocumentReader"/>): plain scalars typed by YAML 1.2's core schema, and
+/// everything JSON can't say, or that would be read two ways, refused, saying what and where. Why:
+/// docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md.
+/// </summary>
+public class YamlDocumentReaderTests
+{
+    private static string Json(string yaml)
+    {
+        var reading = YamlDocumentReader.Read(Encoding.UTF8.GetBytes(yaml));
+        Assert.Null(reading.Problem);
+        return reading.Json!;
+    }
+
+    private static string Problem(string yaml)
+    {
+        var reading = YamlDocumentReader.Read(Encoding.UTF8.GetBytes(yaml));
+        Assert.Null(reading.Json);
+        return reading.Problem!;
+    }
+
+    [Theory]
+    [InlineData("null", "null")]
+    [InlineData("Null", "null")]
+    [InlineData("NULL", "null")]
+    [InlineData("~", "null")]
+    [InlineData("", "null")]
+    [InlineData("true", "true")]
+    [InlineData("True", "true")]
+    [InlineData("FALSE", "false")]
+    [InlineData("42", "42")]
+    [InlineData("-7", "-7")]
+    [InlineData("+7", "7")]
+    [InlineData("0", "0")]
+    [InlineData("0o17", "15")]
+    [InlineData("0x1F", "31")]
+    [InlineData("1.5", "1.5")]
+    [InlineData(".5", "0.5")]
+    [InlineData("1.", "1.0")]
+    [InlineData("-1e3", "-1e3")]
+    [InlineData("2.5E-2", "2.5E-2")]
+    public void A_plain_scalar_is_typed_by_the_core_schema(string scalar, string json) => Assert.Equal($$"""{"v":{{json}}}""", Json($"v: {scalar}\n"));
+
+    [Theory]
+    [InlineData("yes")]
+    [InlineData("no")]
+    [InlineData("on")]
+    [InlineData("off")]
+    [InlineData("Yes")]
+    [InlineData("y")]
+    [InlineData("0123")]
+    [InlineData("01.5")]
+    [InlineData("1_000")]
+    [InlineData("0b101")]
+    [InlineData("2026-11-29")]
+    [InlineData("12:30")]
+    [InlineData("application/json")]
+    public void A_plain_scalar_YAML_1_1_read_otherwise_is_a_string(string scalar) =>
+        // yes, on and no were booleans in YAML 1.1; 0123 was octal there, and is written with a leading zero JSON never writes.
+        Assert.Equal($$"""{"v":"{{scalar}}"}""", Json($"v: {scalar}\n"));
+
+    [Theory]
+    [InlineData("'true'", "true")]
+    [InlineData("\"42\"", "42")]
+    [InlineData("!!str 42", "42")]
+    [InlineData("! 42", "42")]
+    public void A_quoted_or_tagged_string_is_a_string(string scalar, string text) => Assert.Equal($$"""{"v":"{{text}}"}""", Json($"v: {scalar}\n"));
+
+    [Fact]
+    public void A_block_scalar_is_a_string() => Assert.Equal("""{"v":"a\nb\n"}""", Json("v: |\n  a\n  b\n"));
+
+    [Fact]
+    public void A_key_is_its_text_whatever_it_would_be_as_a_value() =>
+        // An OpenAPI document's statuses are plain keys: 200, not the number 200.
+        Assert.Equal("""{"200":{"description":"ok"},"default":null,"true":1}""", Json("200:\n  description: ok\ndefault:\ntrue: 1\n"));
+
+    [Fact]
+    public void Sequences_mappings_anchors_and_aliases_are_read()
+    {
+        var json = Json("""
+            components:
+              schemas:
+                Plan: &plan
+                  type: object
+                  required: [id]
+                Also: *plan
+            """);
+
+        Assert.Equal("""{"components":{"schemas":{"Plan":{"type":"object","required":["id"]},"Also":{"type":"object","required":["id"]}}}}""", json);
+    }
+
+    [Theory]
+    [InlineData("a: 1\na: 2\n", "the key \"a\" is given twice")]
+    [InlineData("a: !custom 1\n", "the tag !custom is not one of YAML's core schema")]
+    [InlineData("a: !!binary aGk=\n", "the tag tag:yaml.org,2002:binary is not one of")]
+    [InlineData("a: !!int 1.5\n", "is not a value of its tag !!int")]
+    [InlineData("a: !!map [1]\n", "the tag tag:yaml.org,2002:map is not one")]
+    [InlineData("a: 1\n---\nb: 2\n", "more than one document")]
+    [InlineData("", "no document")]
+    [InlineData("a: &x\n  b: *x\n", "inside the node its anchor names")]
+    [InlineData("a: *nowhere\n", "names no anchor")]
+    [InlineData("a: .inf\n", ".inf is a number JSON can't write")]
+    [InlineData("a: .NaN\n", "JSON can't write")]
+    [InlineData("? [a, b]\n: 1\n", "a key is a mapping or a sequence")]
+    [InlineData("a: [1, 2\n", "line")]
+    public void What_json_can_t_say_or_would_read_two_ways_is_refused(string yaml, string why) => Assert.Contains(why, Problem(yaml), StringComparison.Ordinal);
+
+    [Fact]
+    public void A_problem_names_the_line_and_column() => Assert.StartsWith("line 2, column ", Problem("a: 1\na: 2\n"), StringComparison.Ordinal);
+
+    [Fact]
+    public void Aliases_that_write_out_too_far_are_refused()
+    {
+        // Each level names the one before ten times, so seven levels write out ten million nodes.
+        var yaml = new StringBuilder("a0: &a0 [x, x, x, x, x, x, x, x, x, x]\n");
+        for (var i = 1; i <= 7; i++)
+            yaml.Append(System.Globalization.CultureInfo.InvariantCulture, $"a{i}: &a{i} [{string.Join(", ", Enumerable.Repeat($"*a{i - 1}", 10))}]\n");
+
+        Assert.Contains("write out to more than", Problem(yaml.ToString()), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Its_json_parses_as_json()
+    {
+        var reading = YamlDocumentReader.Read(Encoding.UTF8.GetBytes("﻿openapi: 3.1.0\npaths: {}\nname: \"é\\u0041\"\n"));
+
+        using var parsed = JsonDocument.Parse(reading.Json!);
+        Assert.Equal("3.1.0", parsed.RootElement.GetProperty("openapi").GetString());
+        Assert.Equal("éA", parsed.RootElement.GetProperty("name").GetString());
+    }
+}

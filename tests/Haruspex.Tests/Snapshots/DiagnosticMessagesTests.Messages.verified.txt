@@ -253,6 +253,9 @@ schemas/extra.schema.json:1:1: error HAR3115: allows the JSON null at its top, w
 HAR3116
 haruspex.json:1:139: error HAR3116: services[0].openapi: openapi/loans.json is Swagger 2.0, which haruspex doesn't read: convert it to OpenAPI 3.0 or 3.1, which the tools that write Swagger also write.
 
+HAR3117
+haruspex.json:1:139: error HAR3117: services[0].openapi: the OpenAPI document openapi/loans.yaml is YAML haruspex can't read: line 2, column 1: the key "openapi" is given twice in one mapping.
+
 HAR3150
 haruspex.json:1:155: warning HAR3150: procedures["lib.p"].results.json.format: "ipv4" is not a format haruspex checks, so the generated schema does not check it.
 

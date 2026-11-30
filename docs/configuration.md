@@ -956,12 +956,17 @@ With a document whose `GET /plans/{id}` answers `200` with a `Plan` and `default
   document's paths follows it. It holds no `{name}`, query or fragment, and a `/` at its end is dropped. The document's
   `servers` are never read, so a service called through a gateway, such as Azure API Management, is matched at the gateway's
   URL, which is what the SQL sends. An operation or path that names `servers` of its own may be elsewhere, and is unknown.
-- **`openapi`** is the document: OpenAPI 3.0 or 3.1, in JSON. A file relative to this file is the reproducible form: the same
+- **`openapi`** is the document: OpenAPI 3.0 or 3.1, in JSON, which is preferred, or in YAML. A file relative to this file is the reproducible form: the same
   file gives the same output on every machine. A URL (`https`) is fetched on every run, sending no credentials; a run that
   can't fetch it, or gets a status other than 2xx, or a document that isn't JSON, stops with an error naming the URL, and never
   falls back to an earlier copy. A redirect is not followed: the error names where it points, and you name that URL instead. To
-  work without the network, keep a copy beside this file and name that. A document in YAML
-  is refused: convert it to JSON, whose content is the same. Swagger 2.0 is refused too: convert it to OpenAPI 3.
+  work without the network, keep a copy beside this file and name that. Swagger 2.0 is refused: convert it to OpenAPI 3.
+- **YAML** is read for an OpenAPI document, and the documents its `$ref`s reach, only: one whose name ends in `.yaml` or `.yml`,
+  or served as YAML (`application/yaml`, for one). The config file, schema files and `unlisted` are JSON only. A plain value is
+  typed by YAML 1.2's core schema, so `yes`, `on` and `no` are strings, as is `0123`; a key is its text, so `200:` is the
+  status `"200"`. A key given twice, a tag other than the core schema's, more than one document in the file, an alias inside
+  the node it names, and `.inf` or `.nan` are each an error naming where ([HAR3117](diagnostics/HAR3117.md)). Its hash is of the
+  YAML as read.
 - **`unlisted`**, if given, is the JSON Schema file of the body of a reply whose status the document lists no response for,
   relative to this file, with a JSON Pointer after `#` when it isn't the whole file. Most documents give no `default`, so this
   is the usual way to say what a gateway's errors (a 401, a 429) and the platform's (a 500) hold.

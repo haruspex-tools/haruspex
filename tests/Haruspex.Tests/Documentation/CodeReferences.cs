@@ -75,6 +75,9 @@ internal sealed partial class CodeReferences
         // Products named in the layers' diagrams.
         "ScriptDom", "TypeScript",
 
+        // The YAML library, named where its layer and its one use are listed.
+        "YamlDotNet",
+
         // A layer planned but not yet built, in the layer table.
         "Haruspex.Emit.JsonSchema",
 
@@ -101,6 +104,7 @@ internal sealed partial class CodeReferences
         typeof(IrInference).Assembly,
         typeof(IrDocument).Assembly,
         typeof(HaruspexConfig).Assembly,
+        typeof(Haruspex.Yaml.YamlDocumentReader).Assembly,
         typeof(ZodEmitter).Assembly,
         typeof(JsonSchemaEmitter).Assembly,
         typeof(Haruspex.Emit.Mssql.MssqlEmitter).Assembly,

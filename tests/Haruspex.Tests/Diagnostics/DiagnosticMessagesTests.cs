@@ -322,6 +322,7 @@ public class DiagnosticMessagesTests
         (3114, () => Declares("{ \"json\": { \"$ref\": \"#/$defs/node\", \"$defs\": { \"node\": { \"type\": \"object\", \"properties\": { \"next\": { \"$ref\": \"#/$defs/node\" } } } } } }")),
         (3115, () => DeclaresColumn("{ \"type\": [\"object\", \"null\"], \"properties\": {} }")),
         (3116, () => Cli([GetBook], $"{{ {Plain}, \"services\": [{{ \"url\": \"https://loans.example/api\", \"openapi\": \"openapi/loans.json\" }}] }}", arrange: f => f.File("openapi/loans.json", "{ \"swagger\": \"2.0\", \"paths\": {} }"))),
+        (3117, () => Cli([GetBook], $"{{ {Plain}, \"services\": [{{ \"url\": \"https://loans.example/api\", \"openapi\": \"openapi/loans.yaml\" }}] }}", arrange: f => f.File("openapi/loans.yaml", "openapi: 3.1.0\nopenapi: 3.0.3\n"))),
         (4113, () => Cli([GetBook], $"{{ {Plain}, \"columns\": {{ \"lib.book.copies\": {{ \"json\": \"schemas/copies.schema.json\" }} }} }}", arrange: f => f.File("schemas/copies.schema.json", "{}"))),
         (4114, () => Cli(
             [GetBook, Annotated("schemas/extra-v2.schema.json")],

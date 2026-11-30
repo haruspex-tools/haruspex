@@ -120,6 +120,7 @@ reason.
 | [HAR3114](HAR3114.md) | error | A recursive schema |
 | [HAR3115](HAR3115.md) | error | A column's JSON declared null at its top |
 | [HAR3116](HAR3116.md) | error | A document that isn't OpenAPI 3.0 or 3.1 |
+| [HAR3117](HAR3117.md) | error | An OpenAPI document in YAML that can't be read |
 | [HAR3150](HAR3150.md) | warning | A format haruspex doesn't check |
 | [HAR3151](HAR3151.md) | warning | A keyword haruspex doesn't check |
 | [HAR3152](HAR3152.md) | warning | A keyword ignored beside a reference |

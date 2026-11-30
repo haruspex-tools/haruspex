@@ -144,6 +144,9 @@ public static class ConfigCodes
     /// <summary>A service's document that isn't OpenAPI 3.0 or 3.1 (Swagger 2.0, or no <c>openapi</c> version).</summary>
     public static DiagnosticCode NotOpenApi { get; } = new(3116, Error, "A document that isn't OpenAPI 3.0 or 3.1");
 
+    /// <summary>A service's OpenAPI document in YAML that can't be read: not YAML, or YAML that JSON can't say.</summary>
+    public static DiagnosticCode NotYaml { get; } = new(3117, Error, "An OpenAPI document in YAML that can't be read");
+
     /// <summary>A <c>format</c> haruspex doesn't check, so the generated schema doesn't either.</summary>
     public static DiagnosticCode UncheckedFormat { get; } = new(3150, Warning, "A format haruspex doesn't check");
 

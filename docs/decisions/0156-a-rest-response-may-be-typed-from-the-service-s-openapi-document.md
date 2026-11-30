@@ -65,9 +65,27 @@ the document doesn't give for every status, or gives in a form haruspex can't re
   fetch that can't connect, a status other than 2xx and a document that isn't JSON are errors naming the URL, which stop the
   run: never an unknown, and never an earlier copy. No redirect is followed: the IR names a document by the URL the config file
   writes, so a redirect is an error naming where it points, and the person names that URL instead. A redirect followed could
-  leave `https` or reach another host while the IR named the first URL. A local file is the reproducible form, and the documentation says so. A
-  document written in YAML is not read (it is an error saying to convert it), and Swagger 2.0 is not read (an error saying so):
-  each needs a reader of its own, and the first a new dependency.
+    leave `https` or reach another host while the IR named the first URL. A local file is the reproducible form, and the
+  documentation says so. Swagger 2.0 is not read (an error saying so): its schemas, media types and bodies are written in other
+  places, and reading it as OpenAPI 3 would claim what it doesn't say.
+- **YAML, for an OpenAPI document only** (the maintainer, 29 Nov 2026: "Yes, add YAML", kept "as contained as possible"). JSON is
+  preferred. A document whose name, or URL's path, ends in `.yaml` or `.yml`, or that is served as YAML, is read as YAML, and so
+  is a document its `$ref`s reach, which is part of it; the config file, schema files and `unlisted` stay JSON only. One type
+  reads it, `YamlDocumentReader` in a project of its own, the only one that refers to YamlDotNet, which uses that library's
+  parser alone, never its object mapping, which reflects, so the Native AOT build has no warning. It turns the YAML into the JSON a
+  JSON document of the same content would be, which the rest reads as it reads JSON:
+  - A plain value is typed by YAML 1.2's core schema: `null`, `Null`, `NULL`, `~` and nothing are null; `true` and `false` in
+    their three cases are booleans; integers (decimal, `0o` octal, `0x` hexadecimal) and floats are numbers; anything else is a
+    string. So `yes`, `on` and `no`, YAML 1.1's booleans, are strings. A decimal integer is read as JSON writes one, without a
+    leading zero, so `0123` is a string; the core schema's own pattern would read it as 123, and a value that two readers would
+    read two ways is better a string. A quoted or block value, or one tagged `!!str` or `!`, is a string.
+  - A key is its text, as JSON's keys are, so `200:` is the status `"200"`.
+  - Anchors and aliases are read, an alias written out where it stands.
+  - Refused, each an error naming where (HAR3117): a key twice in one mapping, which YAML forbids and a reader might take either
+    way; a tag other than the core schema's; a key that is a mapping or a sequence; more than one document in the file, or none;
+    an alias inside the node its anchor names, which would write out for ever; an alias to no anchor; `.inf` and `.nan`, which
+    JSON can't write; and aliases that write out to more than a million nodes.
+  - The hash is of the YAML as read, as a JSON document's is of its own text.
 - **The IR (0.42).** Each operation a call reads is recorded as an endpoint declaration with its `document`: the service's
   `url` and `openapi` as the config file names them. Its `schema` is the document (a URL as it is), its `pointer` the
   operation's responses (`/paths/~1plans~1{id}/get/responses`), and `files` the SHA-256 of every document and schema file it
@@ -101,4 +119,4 @@ never haruspex's guess, and the statuses it doesn't speak for stay unknown until
 **In the code:** `OpenApiService`, `OpenApiSchemas`, `OpenApiDocuments` and `ConfigReader` in the config layer;
 `DeclaredEndpoint.Unknown` and `DeclaredEndpoint.Operation`, `UrlTemplate`'s query after an operation's path, and
 `IrInference`, which records the operations read, in Inference; `IrServiceDocument` and `IrEndpointDeclaration.Document` in the
-IR; `docs/configuration.md`, "Calls to REST services: `services`".
+IR; `YamlDocumentReader` in `Haruspex.Yaml`; `docs/configuration.md`, "Calls to REST services: `services`".

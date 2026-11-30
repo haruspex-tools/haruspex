@@ -6,6 +6,9 @@
     <!-- The only SQL dependency (MIT). Never DacFx: see CONTRIBUTING.md. -->
     <PackageVersion Include="Microsoft.SqlServer.TransactSql.ScriptDom" Version="180.140.0" />
     <PackageVersion Include="System.CommandLine" Version="2.0.14" />
+    <!-- YAML (MIT), for a service's OpenAPI document written in YAML, and only there: Haruspex.Yaml alone refers to it, and only to
+         its parser's events, never its object mapping, which reflects (decision 0156). -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>
   <ItemGroup Label="Build">
     <!-- The compiler's API (MIT), for the analyser in analysers/ that checks switches over closed hierarchies; build time

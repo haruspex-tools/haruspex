@@ -71,6 +71,25 @@ public class ArchitectureTests
         Assert.Empty(names.Where(n => targets.Any(target => n.Contains(target, StringComparison.OrdinalIgnoreCase))).Order(StringComparer.Ordinal));
     }
 
+    /// <summary>
+    /// YAML is read in one place: only Haruspex.Yaml refers to YamlDotNet, by its project file or its compiled assembly, so nothing
+    /// else in haruspex reads YAML (docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md).
+    /// </summary>
+    [Fact]
+    public void Only_haruspex_yaml_refers_to_the_yaml_library()
+    {
+        var others = Projects()
+            .Where(p => p.Key != "Haruspex.Yaml")
+            .Where(p => p.Value.PackageReferences.Contains("YamlDotNet")
+                || (File.Exists(Path.Combine(AppContext.BaseDirectory, p.Value.AssemblyName + ".dll"))
+                    && AssemblyReferences(Path.Combine(AppContext.BaseDirectory, p.Value.AssemblyName + ".dll")).Contains("YamlDotNet")))
+            .Select(p => p.Key)
+            .ToList();
+
+        Assert.Empty(others);
+        Assert.Contains("YamlDotNet", Projects()["Haruspex.Yaml"].PackageReferences);
+    }
+
     [Fact]
     public void Each_assembly_refers_only_to_what_its_layer_may_know()
     {

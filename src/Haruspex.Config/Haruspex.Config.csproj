@@ -5,6 +5,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Haruspex.Ir\Haruspex.Ir.csproj" />
     <ProjectReference Include="..\Haruspex.SqlServer.Model\Haruspex.SqlServer.Model.csproj" />
+    <ProjectReference Include="..\Haruspex.Yaml\Haruspex.Yaml.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Haruspex.Tests" />

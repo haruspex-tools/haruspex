@@ -196,7 +196,7 @@ internal sealed class OpenApiService(OpenApiDocuments documents, SchemaFiles fil
         if (opened.TryGetValue(cacheKey, out var known))
             return known;
         OpenApiDocument? document = null;
-        if (documents.Load(key, at) is { } root)
+        if (documents.Load(key, at, mayBeYaml: !schemaFile) is { } root)
         {
             var version = root is JsonObjectValue obj ? Member(obj, "openapi")?.Value as JsonStringValue : null;
             var swagger = root is JsonObjectValue o2 && Member(o2, "swagger") is not null;

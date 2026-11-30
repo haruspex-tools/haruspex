@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using Haruspex.Diagnostics;
+using Haruspex.Yaml;
 
 namespace Haruspex.Config;
 
@@ -36,27 +37,58 @@ internal sealed class OpenApiDocuments(string directory, List<Diagnostic> proble
 
     /// <summary>
     /// The document <paramref name="key"/> names (a full path, or an absolute URL), parsed; null when it can't be read (reported at
-    /// <paramref name="at"/> the first time).
+    /// <paramref name="at"/> the first time). With <paramref name="mayBeYaml"/>, as for an OpenAPI document and the documents it
+    /// refers to, one named <c>.yaml</c> or <c>.yml</c>, or fetched with a YAML content type, is read as YAML
+    /// (<see cref="YamlDocumentReader"/>); every other document is JSON. The hash is of the bytes as read, whichever they are.
     /// </summary>
-    public JsonValue? Load(string key, DiagnosticLocation at)
+    public JsonValue? Load(string key, DiagnosticLocation at, bool mayBeYaml)
     {
         if (read.TryGetValue(key, out var known))
             return known.Root;
-        var bytes = IsUrl(key) ? Fetch(new Uri(key), at) : ReadFile(key, at);
+        var (bytes, mediaType) = IsUrl(key) ? Fetch(new Uri(key), at) : (ReadFile(key, at), null);
         if (bytes is null)
         {
             read[key] = (null, null);
             return null;
         }
 
-        var parsed = ConfigJson.Parse(bytes, key);
         JsonValue? root = null;
-        if (parsed is Succeeded<JsonValue> { Value: var value })
-            root = value;
-        else
-            problems.Add(ConfigCodes.NotJson.At(at, $"the OpenAPI document {Shown(key)} is not JSON ({string.Join("; ", parsed.Diagnostics.Select(d => d.Message))}). A document written in YAML is not read: convert it to JSON, whose content is the same, and name that."));
+        var text = bytes;
+        if (mayBeYaml && IsYaml(key, mediaType))
+        {
+            var reading = YamlDocumentReader.Read(bytes);
+            text = reading.Json is { } json ? System.Text.Encoding.UTF8.GetBytes(json) : null;
+            if (text is null)
+                problems.Add(ConfigCodes.NotYaml.At(at, $"the OpenAPI document {Shown(key)} is YAML haruspex can't read: {reading.Problem}."));
+        }
+
+        if (text is not null)
+        {
+            var parsed = ConfigJson.Parse(text, key);
+            if (parsed is Succeeded<JsonValue> { Value: var value })
+                root = value;
+            else if (mayBeYaml)
+                problems.Add(ConfigCodes.NotJson.At(at, $"the OpenAPI document {Shown(key)} is not JSON ({string.Join("; ", parsed.Diagnostics.Select(d => d.Message))}). A document written in YAML is read as YAML when its name ends in .yaml or .yml, or it is served as YAML."));
+            else
+                problems.Add(ConfigCodes.NotJson.At(at, $"the schema {Shown(key)} is not JSON ({string.Join("; ", parsed.Diagnostics.Select(d => d.Message))})."));
+        }
+
         read[key] = (root, root is null ? null : Convert.ToHexStringLower(SHA256.HashData(SchemaFiles.Text(bytes))));
         return root;
+    }
+
+    /// <summary>
+    /// Whether a document is YAML: its name, or its URL's path, ends in <c>.yaml</c> or <c>.yml</c>, or it was fetched as
+    /// <c>application/yaml</c>, <c>text/yaml</c> or a type of either (<c>application/vnd.oai.openapi</c>, OpenAPI's own, is YAML too).
+    /// </summary>
+    private static bool IsYaml(string key, string? mediaType)
+    {
+        var path = IsUrl(key) ? new Uri(key).AbsolutePath : key;
+        if (path.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".yml", StringComparison.OrdinalIgnoreCase))
+            return true;
+        var type = mediaType?.Split(';')[0].Trim().ToUpperInvariant();
+        return type is "APPLICATION/YAML" or "APPLICATION/X-YAML" or "TEXT/YAML" or "TEXT/X-YAML" or "APPLICATION/VND.OAI.OPENAPI"
+            || (type is not null && type.EndsWith("+YAML", StringComparison.Ordinal));
     }
 
     /// <summary>The SHA-256 of a document read, as <see cref="SchemaFiles.Sha256"/> gives a file's.</summary>
@@ -78,12 +110,13 @@ internal sealed class OpenApiDocuments(string directory, List<Diagnostic> proble
         }
     }
 
-    private byte[]? Fetch(Uri uri, DiagnosticLocation at)
+    /// <summary>The document's bytes, and the media type it was served as; null bytes when it can't be fetched (reported).</summary>
+    private (byte[]? Bytes, string? MediaType) Fetch(Uri uri, DiagnosticLocation at)
     {
         if (Refused(uri) is { } why)
         {
             problems.Add(ConfigCodes.Unreadable.At(at, why));
-            return null;
+            return (null, null);
         }
 
         try
@@ -100,25 +133,25 @@ internal sealed class OpenApiDocuments(string directory, List<Diagnostic> proble
             {
                 var location = response.Headers.Location is { } to ? new Uri(uri, to).AbsoluteUri : "nowhere it says";
                 problems.Add(ConfigCodes.Unreadable.At(at, $"cannot fetch the OpenAPI document {uri}: it answered {(int)response.StatusCode} {response.ReasonPhrase}, pointing to {location}. A redirect is not followed, since the IR names a document by the URL written: name the URL it points to instead."));
-                return null;
+                return (null, null);
             }
 
             if (response.StatusCode is < HttpStatusCode.OK or >= HttpStatusCode.MultipleChoices)
             {
                 problems.Add(ConfigCodes.Unreadable.At(at, $"cannot fetch the OpenAPI document {uri}: it answered {(int)response.StatusCode} {response.ReasonPhrase}. A run never falls back to an earlier copy: keep a copy beside the config file and name that to work without it."));
-                return null;
+                return (null, null);
             }
 
             using var body = response.Content.ReadAsStream();
             using var copy = new MemoryStream();
             body.CopyTo(copy);
-            return copy.ToArray();
+            return (copy.ToArray(), response.Content.Headers.ContentType?.MediaType);
         }
         // A fetch that takes too long ends with an exception whose inner one is a TimeoutException.
         catch (Exception e) when (e is HttpRequestException or IOException or InvalidOperationException || e.InnerException is TimeoutException)
         {
             problems.Add(ConfigCodes.Unreadable.At(at, $"cannot fetch the OpenAPI document {uri}: {e.Message} A run never falls back to an earlier copy: keep a copy beside the config file and name that to work without the network."));
-            return null;
+            return (null, null);
         }
     }
 }
