@@ -7,11 +7,11 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
 
-// The scalar regular-expression functions of SQL Server 2025: REGEXP_REPLACE, REGEXP_SUBSTR, REGEXP_INSTR and REGEXP_COUNT. They
-// are there at every compatibility level from 100, so no level is checked; REGEXP_LIKE, a predicate, needs 170 and types
-// nothing. What each argument may be is checked when the procedure is created, and a call the server refuses is not modelled
+// The regular-expression functions of SQL Server 2025: the scalar REGEXP_REPLACE, REGEXP_SUBSTR, REGEXP_INSTR and REGEXP_COUNT,
+// there at every compatibility level from 100, so no level is checked; REGEXP_LIKE, a predicate, which needs 170 and types
+// nothing; and the table-valued REGEXP_MATCHES and REGEXP_SPLIT_TO_TABLE, which need 170. What each argument may be is checked when the procedure is created, and a call the server refuses is not modelled
 // (RegexpArgument). README.md in this folder ("Regular expressions") gives the rules, observed in
-// FunctionObservationTests.RegularExpressions.cs.
+// FunctionObservationTests.RegularExpressions.cs and FunctionObservationTests.RegularExpressionTables.cs.
 internal sealed partial class Typer
 {
     /// <summary>What an argument of a regular-expression function is, by position, which decides what the server accepts.</summary>
@@ -51,6 +51,7 @@ internal sealed partial class Typer
         _ when function == ScalarFunctions.RegexpReplace => [RegexpArgument.Text, RegexpArgument.Pattern, RegexpArgument.Replacement, RegexpArgument.Start, RegexpArgument.EveryOccurrence, RegexpArgument.Flags],
         _ when function == ScalarFunctions.RegexpSubstr => [RegexpArgument.Text, RegexpArgument.Pattern, RegexpArgument.Start, RegexpArgument.Occurrence, RegexpArgument.Flags, RegexpArgument.Group],
         _ when function == ScalarFunctions.RegexpInstr => [RegexpArgument.Text, RegexpArgument.Pattern, RegexpArgument.Start, RegexpArgument.Occurrence, RegexpArgument.ReturnOption, RegexpArgument.Flags, RegexpArgument.Group],
+        _ when function == RowsetFunctions.RegexpMatches || function == RowsetFunctions.RegexpSplitToTable => [RegexpArgument.Text, RegexpArgument.Pattern, RegexpArgument.Flags],
         _ => [RegexpArgument.Text, RegexpArgument.Pattern, RegexpArgument.Start, RegexpArgument.Flags],
     };
 
@@ -158,5 +159,57 @@ internal sealed partial class Typer
             RegexpArgument.ReturnOption when literal is not (null or 0 or 1) => "SQL Server refuses a return option other than 0 or 1.",
             _ => null,
         };
+    }
+
+    /// <summary>The least compatibility level that has <c>REGEXP_MATCHES</c> and <c>REGEXP_SPLIT_TO_TABLE</c>.</summary>
+    private const int RegexpTableLevel = 170;
+
+    /// <summary>
+    /// <c>REGEXP_MATCHES(s, pattern [, flags])</c> and <c>REGEXP_SPLIT_TO_TABLE(s, pattern [, flags])</c> in FROM, a join or
+    /// APPLY: their fixed columns, each never null, since a NULL argument or no match gives no rows (observed:
+    /// Regexp_matches_and_regexp_split_to_table_have_fixed_columns_never_null_and_no_rows_for_a_null_argument).
+    /// <c>match_value</c> and <c>value</c> are s's type and length; over a fixed-length string the server describes that type, a
+    /// length its values don't have, so those columns are not modelled. <c>match_id</c> and <c>ordinal</c> are each a bigint from 1,
+    /// unique within one call but not across an APPLY's rows, so no key is claimed; <c>start_position</c> and <c>end_position</c> are each an int;
+    /// <c>substring_matches</c> is json, an array of the groups each match captured, whose content is not modelled. The arguments
+    /// are checked as the scalar functions' are (<see cref="Refused(FunctionCall, List{Value}, BuiltInFunction)"/>). Below
+    /// compatibility level 170 SQL Server doesn't find either (208), so either is unknown in a project known to be below it
+    /// (docs/decisions/0067-a-function-a-compatibility-level-lacks-is-unknown-only-at-a-level-known-to-lack-it.md).
+    /// </summary>
+    /// <param name="symbol">The call, bound.</param>
+    /// <param name="scope">The scope its arguments are read in.</param>
+    private LocalRelationValues RegexpTable(RegexpTableCall symbol, ReadScope scope)
+    {
+        var reference = symbol.Syntax;
+        var at = At(reference);
+        var name = symbol.Function.Name.ToUpperInvariant();
+        LocalRelationValues Fails(string detail) => LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: {detail}", at));
+        if (model.Settings?.CompatibilityLevel is < RegexpTableLevel and var level)
+            return Fails($"{name} needs compatibility level {RegexpTableLevel}; at the project's, {level}, SQL Server doesn't find it (208).");
+        if (reference.Parameters.Count is not (2 or 3))
+            return Fails($"{name} takes two or three arguments.");
+
+        var (values, unknown) = Arguments(reference.Parameters, scope);
+        if (unknown is not null)
+            return LocalRelationValues.Unknown((UnknownShape)unknown.Shape);
+        if (StringOf(values[0]) is not { } text)
+            return Fails($"{name} of a value that is not a string is not modelled, and SQL Server refuses one.");
+        var layout = Layout(symbol.Function);
+        for (var i = 0; i < values.Count; i++)
+        {
+            if (Refused(layout[i], values[i], reference.Parameters[i]) is { } why)
+                return Fails(why);
+        }
+
+        var matched = text.IsVarying || text.IsMax
+            ? Typed(text, [], reference)
+            : Value.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: over a fixed-length string the server describes it as {text.Text}, a length its values don't have.", at));
+        var counted = Within(Typed(ScalarType.Of(BuiltInType.BigInt), [], reference), 1, long.MaxValue, name);
+        if (symbol.Function == RowsetFunctions.RegexpSplitToTable)
+            return new LocalRelationValues(symbol.Columns, [matched, counted], null);
+
+        var position = Typed(ScalarType.Of(BuiltInType.Int), [], reference);
+        var groups = new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{Text(reference)}: substring_matches is a JSON array of what each group captured, which is not modelled.", at), [], IsLiveJson: true);
+        return new LocalRelationValues(symbol.Columns, [counted, position, position, matched, groups], null);
     }
 }

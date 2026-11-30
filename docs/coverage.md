@@ -15,8 +15,8 @@ type something, it claims nothing about it, and the unknown's reason links to wh
 | What | Count |
 |---|---:|
 | Built-in functions the reference documents | 340 |
-| In the catalogue | 160 |
-| Not in it, and unknown where they are called | 178 |
+| In the catalogue | 162 |
+| Not in it, and unknown where they are called | 176 |
 | Not in it, and read without an unknown, as a condition that proves nothing | 2 |
 | Constructs ScriptDom parses | 567 |
 | Modelled, wholly or in part | 181 |
@@ -388,7 +388,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### Regular expressions
 
-4 of 7 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/relational-databases/regular-expressions/overview?view=sql-server-ver17).
+6 of 7 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/relational-databases/regular-expressions/overview?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
@@ -397,8 +397,8 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 | `REGEXP_SUBSTR` | `scalar.regexp_substr` | the string's length, varying | `out-of-range`, `arithmetic-overflow` | [The_regular_expression_functions_but_regexp_like_are_there_at_every_compatibility_level_and_refuse_what_they_cannot_read](../tests/Haruspex.DifferentialTests/FunctionObservationTests.RegularExpressions.cs), [Regexp_substr_is_its_strings_length_varying_and_null_when_nothing_matches](../tests/Haruspex.DifferentialTests/FunctionObservationTests.RegularExpressions.cs) |
 | `REGEXP_INSTR` | `scalar.regexp_instr` | int, from 0 | `arithmetic-overflow` | [The_regular_expression_functions_but_regexp_like_are_there_at_every_compatibility_level_and_refuse_what_they_cannot_read](../tests/Haruspex.DifferentialTests/FunctionObservationTests.RegularExpressions.cs), [Regexp_instr_and_regexp_count_are_int_from_0_and_null_only_for_a_null_argument](../tests/Haruspex.DifferentialTests/FunctionObservationTests.RegularExpressions.cs) |
 | `REGEXP_COUNT` | `scalar.regexp_count` | int, from 0 | `arithmetic-overflow` | [The_regular_expression_functions_but_regexp_like_are_there_at_every_compatibility_level_and_refuse_what_they_cannot_read](../tests/Haruspex.DifferentialTests/FunctionObservationTests.RegularExpressions.cs), [Regexp_instr_and_regexp_count_are_int_from_0_and_null_only_for_a_null_argument](../tests/Haruspex.DifferentialTests/FunctionObservationTests.RegularExpressions.cs) |
-| `REGEXP_MATCHES` | | not modelled: unknown, [`unsupported-source`](diagnostics/HAR2006.md) | | |
-| `REGEXP_SPLIT_TO_TABLE` | | not modelled: unknown, [`unsupported-source`](diagnostics/HAR2006.md) | | |
+| `REGEXP_MATCHES` | `rowset.regexp_matches` | match_id, a bigint from 1; start_position and end_position, each an int; match_value, of the string's type; substring_matches, json; each never null |  | [Regexp_matches_and_regexp_split_to_table_have_fixed_columns_never_null_and_no_rows_for_a_null_argument](../tests/Haruspex.DifferentialTests/FunctionObservationTests.RegularExpressionTables.cs), [Regexp_matches_and_regexp_split_to_table_number_their_rows_from_1_within_each_call](../tests/Haruspex.DifferentialTests/FunctionObservationTests.RegularExpressionTables.cs), [Regexp_matches_and_regexp_split_to_table_refuse_what_the_scalar_functions_refuse](../tests/Haruspex.DifferentialTests/FunctionObservationTests.RegularExpressionTables.cs), [Regexp_matches_and_regexp_split_to_table_need_compatibility_level_170](../tests/Haruspex.DifferentialTests/FunctionObservationTests.RegularExpressionTables.cs) |
+| `REGEXP_SPLIT_TO_TABLE` | `rowset.regexp_split_to_table` | value, of the string's type; ordinal, a bigint from 1; each never null |  | [Regexp_matches_and_regexp_split_to_table_have_fixed_columns_never_null_and_no_rows_for_a_null_argument](../tests/Haruspex.DifferentialTests/FunctionObservationTests.RegularExpressionTables.cs), [Regexp_matches_and_regexp_split_to_table_number_their_rows_from_1_within_each_call](../tests/Haruspex.DifferentialTests/FunctionObservationTests.RegularExpressionTables.cs), [Regexp_matches_and_regexp_split_to_table_refuse_what_the_scalar_functions_refuse](../tests/Haruspex.DifferentialTests/FunctionObservationTests.RegularExpressionTables.cs), [Regexp_matches_and_regexp_split_to_table_need_compatibility_level_170](../tests/Haruspex.DifferentialTests/FunctionObservationTests.RegularExpressionTables.cs) |
 
 ### Relational operators
 
@@ -807,7 +807,7 @@ These 248 statements aren't modelled: each ends what haruspex can list, so the p
 | `CROSS APPLY` | `UnqualifiedJoinType.CrossApply` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#apply) | Both sides' columns as they are. |
 | `OUTER APPLY` | `UnqualifiedJoinType.OuterApply` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#apply) | The right side's columns may be NULL. |
 | `table-valued function` | `SchemaObjectFunctionTableReference` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#table-valued-functions) | A function of the project's returns its declared or inferred columns; t.c.nodes( … ) AS n (c) is XML's nodes(), read as XML values says. |
-| `GENERATE_SERIES, STRING_SPLIT, REGEXP_SPLIT_TO_TABLE` | `GlobalFunctionTableReference` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#generate_series) in part; otherwise unknown, [`unsupported-source`](diagnostics/HAR2006.md) | GENERATE_SERIES gives value, of its arguments' type; STRING_SPLIT value, of its string's type, and ordinal with 1; REGEXP_MATCHES and REGEXP_SPLIT_TO_TABLE aren't modelled. |
+| `GENERATE_SERIES, STRING_SPLIT, REGEXP_MATCHES, REGEXP_SPLIT_TO_TABLE` | `GlobalFunctionTableReference` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#generate_series) in part; otherwise unknown, [`unsupported-source`](diagnostics/HAR2006.md) | GENERATE_SERIES gives value, of its arguments' type; STRING_SPLIT value, of its string's type, and ordinal with 1; REGEXP_MATCHES its match_id, positions, match_value and substring_matches, and REGEXP_SPLIT_TO_TABLE value and ordinal, each never null; a form they refuse, such as STRING_SPLIT with an ordinal flag other than 0 or 1, isn't modelled. |
 | `OPENJSON` | `OpenJsonTableReference` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#openjson) | Its WITH columns as declared, or key, value and type. |
 | `( DELETE … OUTPUT ) AS t` | `DataModificationTableReference` | unknown, [`unsupported-statement`](diagnostics/HAR2001.md) | The nested write fires its own table's triggers, which aren't followed, so the INSERT it stands in ends what haruspex can list. |
 | `PIVOT` | `PivotedTableReference` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#pivot-and-unpivot) in part; otherwise unknown, [`unsupported-source`](diagnostics/HAR2006.md) | Its input grouped by every column it doesn't name, then a column for each IN name holding the aggregate over its group's matching rows: NULL where none match, but 0 for COUNT; a form SQL Server refuses, such as CHECKSUM_AGG, is unknown. |

@@ -234,6 +234,10 @@ public sealed partial class Binder
                 when BuiltInFunctions.Named(function, FunctionForm.Rowset) == RowsetFunctions.StringSplit:
                 return (split.Alias?.Value, new SplitCall(split, QueryScope.Empty(adding.Outer, adding.Names), SplitCall.ColumnsOf(split)));
 
+            case GlobalFunctionTableReference { Name.Value: var function } regexp
+                when BuiltInFunctions.Named(function, FunctionForm.Rowset) is { } rowset && (rowset == RowsetFunctions.RegexpMatches || rowset == RowsetFunctions.RegexpSplitToTable):
+                return (regexp.Alias?.Value, new RegexpTableCall(regexp, QueryScope.Empty(adding.Outer, adding.Names), rowset));
+
             case FullTextTableReference fullText:
             {
                 // Without an alias it is known by its table's name, not the function's (observed:

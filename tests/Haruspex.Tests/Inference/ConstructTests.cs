@@ -184,7 +184,7 @@ public partial class ConstructTests
     // ---- sources and joins --------------------------------------------------------------------------
 
     [Theory]
-    [InlineData("REGEXP_SPLIT_TO_TABLE(N'a,b', N',') AS s")]
+    [InlineData("OPENQUERY(other, N'SELECT 1 AS id') AS s")]
     [InlineData("otherdb.dbo.t AS s")]
     [InlineData("otherdb.dbo.f(1) AS s")]
     public void A_source_not_modelled_makes_its_columns_unknown(string from) =>

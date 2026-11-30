@@ -171,3 +171,5 @@ rowset.generate_series
 rowset.openjson
 rowset.openxml
 rowset.string_split
+rowset.regexp_matches
+rowset.regexp_split_to_table

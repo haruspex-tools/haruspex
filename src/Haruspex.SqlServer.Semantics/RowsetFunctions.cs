@@ -15,6 +15,12 @@ public static class RowsetFunctions
     /// <summary><c>STRING_SPLIT</c>.</summary>
     public static readonly BuiltInFunction StringSplit = new("string_split", FunctionForm.Rowset);
 
+    /// <summary><c>REGEXP_MATCHES</c>.</summary>
+    public static readonly BuiltInFunction RegexpMatches = new("regexp_matches", FunctionForm.Rowset);
+
+    /// <summary><c>REGEXP_SPLIT_TO_TABLE</c>.</summary>
+    public static readonly BuiltInFunction RegexpSplitToTable = new("regexp_split_to_table", FunctionForm.Rowset);
+
     /// <summary>Every one, in the order above.</summary>
-    public static IReadOnlyList<BuiltInFunction> All { get; } = [GenerateSeries, OpenJson, OpenXml, StringSplit];
+    public static IReadOnlyList<BuiltInFunction> All { get; } = [GenerateSeries, OpenJson, OpenXml, StringSplit, RegexpMatches, RegexpSplitToTable];
 }

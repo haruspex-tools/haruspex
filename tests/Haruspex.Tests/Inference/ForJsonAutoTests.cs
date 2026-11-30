@@ -162,6 +162,8 @@ public partial class ForJsonAutoTests
     [InlineData("CROSS APPLY OPENJSON(N'[{\"v\":1}]') WITH (v int) AS x", "x.v", "[{id, v}]")]
     [InlineData("CROSS APPLY STRING_SPLIT(N'a', N',') AS x", "x.value", "[{id, value}]")]
     [InlineData("CROSS APPLY GENERATE_SERIES(7, 7) AS x", "x.value", "[{id, value}]")]
+    [InlineData("CROSS APPLY REGEXP_SPLIT_TO_TABLE(N'a', N',') AS x", "x.value", "[{id, value}]")]
+    [InlineData("CROSS APPLY REGEXP_MATCHES(N'a', N'a') AS x", "x.match_value", "[{id, match_value}]")]
     public void Derived_tables_values_views_and_functions_are_tables_and_built_in_rowset_functions_are_not(string source, string column, string expected) =>
         Assert.Equal(expected, Shape($"SELECT o.id, {column} FROM dbo.orders AS o {source} FOR JSON AUTO;"));
 

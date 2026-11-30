@@ -3248,6 +3248,29 @@ A pattern it can't read at run time, or a start or occurrence out of range, is a
   NULL when an argument is. A NULL return option is taken as the default, which is not modelled: its reasons are kept
   (`Regexp_instr_and_regexp_count_are_int_from_0_and_null_only_for_a_null_argument`).
 
+**`REGEXP_MATCHES(s, pattern [, flags])`** and **`REGEXP_SPLIT_TO_TABLE(s, pattern [, flags])`** are table sources, in `FROM`, a
+join or `APPLY` (`Typer.RegexpTable`, bound as `STRING_SPLIT` is), observed in `FunctionObservationTests.RegularExpressionTables.cs`.
+Their columns are fixed, and each is never null, since a NULL string, pattern or flags gives no rows, and so does no match for
+`REGEXP_MATCHES`; `REGEXP_SPLIT_TO_TABLE` gives a row for each piece, an empty one `''` too, and one for a string with no
+separator (`Regexp_matches_and_regexp_split_to_table_have_fixed_columns_never_null_and_no_rows_for_a_null_argument`):
+
+- `REGEXP_MATCHES`: **`match_id`**, a `bigint` from 1 (`min` 1 `from` `{ "engine": "REGEXP_MATCHES" }`); **`start_position`**
+  and **`end_position`**, `int`, with no range claimed; **`match_value`**, of the string's own type and length; and
+  **`substring_matches`**, `json`, an array of what each group captured, which `FOR JSON` nests as JSON and whose content is not
+  modelled: text holding JSON in a row, unknown (`json-shape-unknown`) nested.
+- `REGEXP_SPLIT_TO_TABLE`: **`value`**, of the string's own type and length, and **`ordinal`**, a `bigint` from 1.
+
+Of a fixed-length string the server describes `match_value` and `value` as that type (`char(5)`), a length their values don't
+have, so those two are not modelled there. Each call numbers its rows from 1, so under `APPLY` a number repeats across the outer
+rows, and no key is claimed; under `OUTER APPLY` every column may be NULL, as any outer side's is
+(`Regexp_matches_and_regexp_split_to_table_number_their_rows_from_1_within_each_call`). The arguments are checked as the scalar
+functions' are, the string, the pattern and the flags (`Regexp_matches_and_regexp_split_to_table_refuse_what_the_scalar_functions_refuse`).
+Both need compatibility level 170 (208 below it), so in a project whose level is known to be below it they are unknown
+(`unsupported-source`), and at a level not known they are typed
+(`Regexp_matches_and_regexp_split_to_table_need_compatibility_level_170`;
+[decision 0067](../../docs/decisions/0067-a-function-a-compatibility-level-lacks-is-unknown-only-at-a-level-known-to-lack-it.md)).
+Many rows.
+
 ### `STRING_AGG`
 
 `varchar(8000)` for a `varchar` or `char`, `nvarchar(4000)` for an `nvarchar` or anything that is not a string, max over max.
@@ -3731,6 +3754,9 @@ and `SUM`"). For the IR:
 - `GENERATE_SERIES` is a table source of one column, `value`, never null, of its arguments' type.
 - `STRING_SPLIT` is a table source of `value`, never null, of its string's type, and `ordinal`, a `bigint` from 1, when asked
   for; unknown in a project whose compatibility level is known to be below 130.
+- `REGEXP_MATCHES` and `REGEXP_SPLIT_TO_TABLE` are table sources of fixed columns, never null, with `match_id` and `ordinal`
+  `bigint`s from 1 and `substring_matches` JSON of content not modelled; unknown in a project whose compatibility level is
+  known to be below 170.
 
 ### Decimal arithmetic, `AVG` and the numeric functions
 

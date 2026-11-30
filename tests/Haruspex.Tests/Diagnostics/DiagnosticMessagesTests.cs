@@ -261,7 +261,7 @@ public class DiagnosticMessagesTests
         (2003, () => Cli(["CREATE PROCEDURE lib.p AS SELECT b.id FROM lib.book AS b;", "ALTER PROCEDURE lib.p AS SELECT b.title AS id FROM lib.book AS b;"])),
         (2004, () => Cli(["CREATE PROCEDURE lib.p AS SELECT b.id FROM lib.book AS b FOR BROWSE;"])),
         (2005, () => Cli(["CREATE PROCEDURE lib.p AS SELECT here.lib.book.id AS c FROM lib.book;"])),
-        (2006, () => Cli(["CREATE PROCEDURE lib.p AS SELECT s.value FROM REGEXP_SPLIT_TO_TABLE(N'a,b', N',') AS s;"])),
+        (2006, () => Cli(["CREATE PROCEDURE lib.p AS SELECT s.value FROM OPENQUERY(other, N'SELECT 1 AS value') AS s;"])),
         (2007, () => Cli(["CREATE PROCEDURE lib.p AS SELECT b.cover FROM lib.book AS b;"])),
         (2008, () => Cli(["CREATE PROCEDURE lib.p AS SELECT x.a FROM lib.missing AS x;"])),
         (2009, () => Cli(["CREATE PROCEDURE lib.p AS SELECT b.nope AS gone FROM lib.book AS b;"])),
