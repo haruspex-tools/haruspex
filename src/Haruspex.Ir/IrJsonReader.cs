@@ -57,6 +57,7 @@ public static class IrJsonReader
             var document = Document(IrJsonObject.At(parsed.RootElement, "$"));
             RequireNamedOnce(document);
             RequireReferencesResolve(document);
+            RequireUnnamedInRows(document);
             RequireFoldsResolve(document);
             RequireTableTypesResolve(document);
             return document;
@@ -69,6 +70,28 @@ public static class IrJsonReader
     /// that gave two would be read as whichever it found, and haruspex's own would stop with an error of its own rather than the
     /// file's. JSON Schema can't say this: it can't compare one item's property with another's.
     /// </summary>
+    /// <summary>
+    /// A column without a name (0.43) is a column of a rowset's row and of nothing else: the row type a rowset result's array, or
+    /// each array of its union, holds. SQL Server refuses one wherever a name is needed (a JSON key, a derived table's column), so
+    /// it is never anywhere else. Why: docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md.
+    /// </summary>
+    private static void RequireUnnamedInRows(IrDocument document)
+    {
+        var rows = document.Objects
+            .SelectMany(o => o.Results ?? [])
+            .Where(r => r.Encoding == IrEncoding.Rowset)
+            .SelectMany(r => r.Type is IrUnion union ? union.Variants : [r.Type])
+            .Select(t => t is IrArray { Items: IrRef row } ? row.Name : null)
+            .OfType<string>()
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var (name, type) in IrDocumentOrder.Types(document))
+        {
+            var unnamed = type.Fields.Select((f, i) => (f, i)).FirstOrDefault(p => p.f.Unnamed);
+            if (unnamed.f is not null && !rows.Contains(name))
+                throw new IrFormatException($"$.types{IrPath.Key(name)}.fields[{unnamed.i}].unnamed", "is given in a type that is no rowset's row: only a result column may have no name.");
+        }
+    }
+
     private static void RequireNamedOnce(IrDocument document)
     {
         if (Twice(document.Objects, o => o.Id) is { } obj)
@@ -86,12 +109,13 @@ public static class IrJsonReader
         }
 
         // The position of the first item whose key an earlier item has, or null.
-        static int? Twice<T>(IReadOnlyList<T> items, Func<T, string> key)
+        // A column without a name has no key, and is found by its place (IrPathColumn).
+        static int? Twice<T>(IReadOnlyList<T> items, Func<T, string?> key)
         {
             var seen = new HashSet<string>(StringComparer.Ordinal);
             for (var i = 0; i < items.Count; i++)
             {
-                if (!seen.Add(key(items[i])))
+                if (key(items[i]) is { } named && !seen.Add(named))
                     return i;
             }
 
@@ -203,6 +227,7 @@ public static class IrJsonReader
         if (version == IrDocument.SourcesVersion && !document.SaysSources)
             throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that says where a field's value came from or where its source was read, and this one says neither. One that says neither is labelled {IrDocument.CombinedVersion} or {IrDocument.OneDatabaseVersion}, by whether it combines two databases.");
         // The newest first, so that a document labelled before what it holds is told of the newest thing it holds.
+        HoldsUnnamedAsLabelled(document, version);
         DocumentsServicesAsLabelled(document, version);
         HoldsFilterFactsAsLabelled(document, version);
         DeclaresFunctionsAsLabelled(document, version);
@@ -445,13 +470,28 @@ public static class IrJsonReader
     /// Refuses an operation of a service's document (0.42, an endpoint's <c>document</c>) in a document labelled earlier, by its path,
     /// and a document labelled 0.42 that records none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
     /// </summary>
+    /// <summary>
+    /// Refuses a column without a name (0.43) in a document labelled earlier, by its path, and a document labelled 0.43 that holds
+    /// none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
+    /// </summary>
+    private static void HoldsUnnamedAsLabelled(IrDocument document, string version)
+    {
+        var first = IrDocumentOrder.Types(document)
+            .SelectMany(t => t.Value.Fields.Select((f, i) => (Type: t.Key, Field: f, Index: i)))
+            .FirstOrDefault(p => p.Field.Unnamed);
+        if (version == IrDocument.CurrentVersion && first.Field is null)
+            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a result column without a name, and this one holds none. One that holds none is labelled {IrDocument.ServicesVersion} or earlier, by what else it says.");
+        if (!IrDocument.IsSince(version, IrDocument.CurrentVersion) && first.Field is not null)
+            throw new IrFormatException($"$.types{IrPath.Key(first.Type)}.fields[{first.Index}].unnamed", $"is given in a document of IR {version}: a result column without a name is IR {IrDocument.CurrentVersion} or later.");
+    }
+
     private static void DocumentsServicesAsLabelled(IrDocument document, string version)
     {
         var first = IrDocumentOrder.Endpoints(document).Select((e, i) => (e, i)).FirstOrDefault(p => p.e.Document is not null);
-        if (version == IrDocument.CurrentVersion && first.e is null)
+        if (version == IrDocument.ServicesVersion && first.e is null)
             throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that records an operation of a service's OpenAPI document, and this one records none. One that records none is labelled {IrDocument.FilterVersion} or earlier, by what else it says.");
-        if (!IrDocument.IsSince(version, IrDocument.CurrentVersion) && first.e is not null)
-            throw new IrFormatException($"$.endpoints[{first.i}].document", $"is given in a document of IR {version}: an operation of a service's OpenAPI document is IR {IrDocument.CurrentVersion} or later.");
+        if (!IrDocument.IsSince(version, IrDocument.ServicesVersion) && first.e is not null)
+            throw new IrFormatException($"$.endpoints[{first.i}].document", $"is given in a document of IR {version}: an operation of a service's OpenAPI document is IR {IrDocument.ServicesVersion} or later.");
     }
 
     /// <summary>
@@ -956,8 +996,16 @@ public static class IrJsonReader
 
     private static IrField Field(IrJsonObject json)
     {
+        // A column without a name (0.43) says so, and has no name, not an empty one: SQL Server refuses an empty column name
+        // (1038), so a column's name is never "", which a reader by name keys the unnamed ones by (IrKeyedRow).
+        var unnamed = json.OptionalBoolean("unnamed");
+        if (unnamed == false)
+            throw new IrFormatException(json.PathOf("unnamed"), "is false: a field with a name leaves \"unnamed\" out.");
+        if (unnamed == true && json.Has("name"))
+            throw new IrFormatException(json.PathOf("name"), "is given beside \"unnamed\": a column without a name has none.");
+        var name = unnamed == true ? null : json.String("name");
         var field = new IrField(
-            json.String("name"),
+            name,
             Type(json.Object("type")),
             json.Name<IrPresence>("presence", IrWireNames.TryParse, "a presence"),
             Reasons(json, "nullable", "nullableBecause"))

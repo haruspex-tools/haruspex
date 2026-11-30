@@ -109,7 +109,8 @@ internal static class CodePageText
     /// </summary>
     private static IrObjectType Keys(IrObjectType type, string? collation)
     {
-        var lost = type.Fields.Where(f => !Holds(collation, f.Name)).ToList();
+        // JSON's keys all have names: only a rowset's row has a column without one.
+        var lost = type.Fields.Where(f => f.Name is { } key && !Holds(collation, key)).ToList();
         if (lost.Count == 0)
             return type;
         return type with
@@ -119,7 +120,7 @@ internal static class CodePageText
             {
                 if (lost.Contains(field))
                     return field with { Presence = IrPresence.Optional };
-                var twins = lost.Where(l => l.Name.Length == field.Name.Length).ToList();
+                var twins = lost.Where(l => l.Name?.Length == field.Name?.Length).ToList();
                 return twins.Count == 0
                     ? field
                     : field with

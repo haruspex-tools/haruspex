@@ -57,6 +57,22 @@ public class ExplainTests
     }
 
     [Fact]
+    public void A_column_without_a_name_is_explained_by_its_place_and_the_key_empty_as_each_column_under_it()
+    {
+        using var folder = Generated("CREATE PROCEDURE shop.order_counts AS SELECT o.order_id, count(*), max(o.placed_at) FROM shop.customer_order AS o GROUP BY o.order_id;");
+
+        var (oneCode, one, _) = Run(folder, "explain", "shop.order_counts", "[#2]");
+        var (keyCode, key, _) = Run(folder, "explain", "shop.order_counts", "[\"\"]");
+
+        Assert.Equal(0, oneCode);
+        Assert.StartsWith("shop.order_counts [#2]: number (int32), int, nullable\n  no name: Columns 2 and 3 have no name", one, StringComparison.Ordinal);
+        Assert.Equal(0, keyCode);
+        Assert.StartsWith("shop.order_counts [\"\"]: unknown (unnamed-column)\n  Columns 2 and 3 have no name", key, StringComparison.Ordinal);
+        Assert.Contains("shop.order_counts [#2]: ", key, StringComparison.Ordinal);
+        Assert.Contains("shop.order_counts [#3]: ", key, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_field_s_derivation_is_its_column_and_each_rule_with_the_line_of_sql_it_applied_at()
     {
         using var folder = Generated();

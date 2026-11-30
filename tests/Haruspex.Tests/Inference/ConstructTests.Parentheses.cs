@@ -50,7 +50,9 @@ public partial class ConstructTests
     [InlineData("SELECT (+t.name) COLLATE DATABASE_DEFAULT FROM dbo.t AS t")]
     public void An_expression_in_parentheses_or_a_column_with_collate_has_no_name(string query)
     {
-        foreach (var clause in new[] { "", " FOR JSON PATH", " FOR JSON AUTO" })
+        // A rowset's column without a name is typed in its place, unnamed (decision 0159); FOR JSON refuses one (13605).
+        Assert.Null(Assert.Single(RowFields(Procedure(query + ";"))).Name);
+        foreach (var clause in new[] { " FOR JSON PATH", " FOR JSON AUTO" })
             AssertUnknown(Procedure(query + clause + ";"), "results[0]", IrUnknownReason.UnnamedColumn);
     }
 

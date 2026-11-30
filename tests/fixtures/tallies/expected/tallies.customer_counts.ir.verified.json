@@ -1,0 +1,148 @@
+{
+  "irVersion": "0.25",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/customer_counts.sql": "bd7888963534445ecbaaef16746bfd8d76d37039957a565a814a7ae87b1b710c",
+      "procedures/customer_totals.sql": "5b35b3fb837f7c5264bfc85133ae97c9833f57954072b2a2c8e0dd25bb75da0e"
+    }
+  },
+  "objects": [
+    {
+      "id": "tallies.customer_counts",
+      "name": "CustomerCounts",
+      "kind": "procedure",
+      "at": "procedures/customer_counts.sql:2:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "CustomerCountsRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "CustomerCountsRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "tallies.customer_counts",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "customer_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "code",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(20)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "sales",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "count-overflow",
+              "at": "procedures/customer_totals.sql:7:52"
+            }
+          ]
+        },
+        {
+          "name": "amount",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(38,2)",
+            "digits": {
+              "precision": 38,
+              "scale": 2,
+              "from": {
+                "type": "decimal(38,2)"
+              }
+            },
+            "min": {
+              "value": -999999999999999999999999999999999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(38,2)"
+              }
+            },
+            "max": {
+              "value": 999999999999999999999999999999999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(38,2)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

@@ -118,7 +118,7 @@ public partial class StatementFlowTests
     }
 
     private static string[] VariantFields(IrDocument doc, IrResult result) =>
-        [.. Assert.IsType<IrUnion>(result.Type).Variants.SelectMany(v => Fields(doc, v)).Select(f => f.Name).Order(StringComparer.Ordinal)];
+        [.. Assert.IsType<IrUnion>(result.Type).Variants.SelectMany(v => Fields(doc, v)).Select(f => f.Name!).Order(StringComparer.Ordinal)];
 
     [Fact]
     public void An_error_in_a_nested_try_reaches_its_own_catch_and_one_there_the_outer_catch()

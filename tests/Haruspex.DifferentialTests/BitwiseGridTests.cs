@@ -96,7 +96,7 @@ public class BitwiseGridTests(SqlServerFixture server)
             var row = Assert.IsType<IrRef>(Assert.IsType<IrArray>(Assert.Single(Assert.Single(document.Objects).Results!).Type).Items);
             return document.Types[row.Name].Fields
                 .Where(f => f.Type is IrScalar { Sql: not null })
-                .ToDictionary(f => f.Name, f => ((IrScalar)f.Type).Sql!, StringComparer.Ordinal);
+                .ToDictionary(f => f.Name!, f => ((IrScalar)f.Type).Sql!, StringComparer.Ordinal);
         }
         finally
         {

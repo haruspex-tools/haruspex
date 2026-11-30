@@ -5,7 +5,7 @@ namespace Haruspex.DifferentialTests;
 // What the mssql driver makes of result columns without a name, through request.execute as a generated function calls it. The
 // driver keys a row by column name, and SQL Server sends an unnamed column with the name "" (UnnamedColumnObservationTests), so
 // every unnamed column lands on the key "". Its rule is in lib/tedious/request.js, the row handler of execute (and of query, and
-// lib/msnodesqlv8/request.js, alike): a column whose key already holds a value that is not null nor undefined joins it in an
+// of its other back end, alike): a column whose key already holds a value that is not null nor undefined joins it in an
 // array; otherwise it takes the key, overwriting a null. So a NULL before the first value is lost. IrKeyedRow follows this rule
 // (decision 0159).
 public partial class MssqlDriverObservationTests

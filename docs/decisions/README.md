@@ -131,6 +131,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0155](0155-a-declared-table-holds-what-its-writes-stored.md) | 29 Nov 2026 | A declared table holds what its writes stored |
 | [0156](0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md) | 29 Nov 2026 | A REST response may be typed from the service's OpenAPI document |
 | [0157](0157-a-function-claims-what-holds-wherever-its-value-is-read.md) | 30 Nov 2026 | A function claims what holds wherever its value is read |
+| [0159](0159-an-unnamed-column-is-typed-in-its-place.md) | 30 Nov 2026 | An unnamed column is typed in its place |
 
 ## Writing a record
 

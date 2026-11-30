@@ -210,6 +210,10 @@ Every value is described as JSON, as SQL Server's `FOR JSON` writes it, a rowset
 included, the string it holds)
 ([decision 0051](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0051-one-json-schema-document-per-module-every-value-as-json.md)).
 So a `bigint` is a JSON integer in a rowset as in a JSON result, and a date a string, whatever a driver makes of them.
+A rowset's columns without a name are the one exception: `FOR JSON` refuses them (13605), so there is no form of SQL Server's
+to follow, and the row has the key `""` the Zod module has, by the IR's reader convention for a reader by name (`IrKeyedRow`):
+one column's value, a tuple (`prefixItems`) of several whose first is never null, or `{}` when the first may be null
+([decision 0159](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md)).
 
 **For rowsets, the two emitters describe different things, on purpose.** The Zod module describes what the mssql driver hands a
 TypeScript application: a `Date` for a date, a string for a `bigint`. The JSON Schema describes JSON. A rowset isn't JSON until

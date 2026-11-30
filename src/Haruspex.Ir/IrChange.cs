@@ -37,6 +37,7 @@ public readonly record struct IrChange(IrChangeKind Kind, string Object, string 
         IrChangeKind.TextChanged => "the text it runs changed",
         IrChangeKind.ReturnsCodeChanged => After == "true" ? "may now end with a return code other than 0" : "now always ends with the return code 0",
         IrChangeKind.ParametersReordered or IrChangeKind.FieldsReordered => $"{(Kind == IrChangeKind.FieldsReordered ? "fields" : "parameters")} reordered from {Before} to {After}",
+        IrChangeKind.ColumnNamed => Before is null ? $"now named {After}, where it had no name" : $"no longer named {Before}: it has no name",
         IrChangeKind.ParameterDefaultChanged => After == "true" ? "now has a default" : "no longer has a default",
         IrChangeKind.ParameterDirectionChanged => After == "true" ? "is now an output parameter" : "is no longer an output parameter",
         IrChangeKind.ResultsBecameUnknown => "became unknown: the result sets can't be listed",

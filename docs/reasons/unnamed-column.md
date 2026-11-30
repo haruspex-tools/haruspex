@@ -4,7 +4,19 @@ An unknown reason, `IrUnknownReason.UnnamedColumn` in the IR's model. A value or
 
 ## What it means
 
-A result column without a name.
+A column without a name, where haruspex can't type what it gives:
+
+- **in a `FOR JSON` query**, which SQL Server refuses (13605), or in a temporary table `SELECT … INTO` makes (1038), so the
+  result or the table is unknown;
+- **named after a column the project's model doesn't record**: `$ROWGUID`, and `$IDENTITY` of anything but a table, have a
+  name, but not one haruspex knows;
+- **under the key `""`, when several columns without a name may begin with a NULL.** A rowset's column without a name is
+  typed in its place in the IR. The mssql driver hands every one over under the key `""`, and drops a NULL before the first
+  value, so what arrives there changes from row to row. The generated schema says so with `z.unknown()`.
+
+A rowset's column without a name is otherwise typed, with the warning [HAR2106](../diagnostics/HAR2106.md): one is the value
+of `""`, and several whose first is never NULL are an array of them in order
+([decision 0159](../decisions/0159-an-unnamed-column-is-typed-in-its-place.md)).
 
 ## What to do
 
@@ -12,6 +24,9 @@ To change it, give the column a name.
 
 ## What it rests on
 
-There is no engine rule to observe here: it says what haruspex does. `An_unnamed_column_makes_the_result_unknown` (`ConstructTests`) shows haruspex giving it.
+SQL Server's refusals and the driver's rule are observed in `UnnamedColumnObservationTests` and
+`MssqlDriverObservationTests.UnnamedColumns.cs`. `An_unnamed_column_makes_a_for_json_result_unknown` (`ConstructTests`) and
+`Several_whose_first_may_be_null_are_unknown_since_the_driver_drops_a_leading_null` (`IrUnnamedColumnTests`) show haruspex
+giving it.
 
 See [why a type is what it is](README.md) for how `haruspex explain` and the generated comments use this code.

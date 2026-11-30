@@ -170,7 +170,7 @@ public class PrecisionLossGridTests(SqlServerFixture server)
             if (document.Objects is [{ Results: [{ Type: IrArray { Items: IrRef row } }] }])
             {
                 foreach (var field in document.Types[row.Name].Fields.Where(f => f.Type is IrScalar))
-                    claims[field.Name] = field.NullableBecause.Any(r => r.Rule == IrNullRule.PrecisionLoss);
+                    claims[field.Name!] = field.NullableBecause.Any(r => r.Rule == IrNullRule.PrecisionLoss);
             }
 
             return claims;

@@ -45,11 +45,10 @@ public partial class ConstructTests
     public void A_query_form_not_modelled_makes_the_result_unknown(string body) =>
         AssertUnknown(Procedure(body), "results[0]", IrUnknownReason.UnsupportedQuery);
 
-    [Theory]
-    [InlineData("SELECT t.id + 0 FROM dbo.t AS t;")]
-    [InlineData("SELECT t.id + 0 FROM dbo.t AS t FOR JSON PATH;")]
-    public void An_unnamed_column_makes_the_result_unknown(string body) =>
-        AssertUnknown(Procedure(body), "results[0]", IrUnknownReason.UnnamedColumn);
+    // A rowset's unnamed column is typed in its place (UnnamedColumnTests, decision 0159); FOR JSON refuses one (13605).
+    [Fact]
+    public void An_unnamed_column_makes_a_for_json_result_unknown() =>
+        AssertUnknown(Procedure("SELECT t.id + 0 FROM dbo.t AS t FOR JSON PATH;"), "results[0]", IrUnknownReason.UnnamedColumn);
 
     [Fact]
     public void A_repeated_rowset_column_name_makes_the_result_unknown() =>

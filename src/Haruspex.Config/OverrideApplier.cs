@@ -160,6 +160,10 @@ internal sealed class OverrideApplier(
         var here = Here(whole, path, i);
         switch (segment, slot.Type)
         {
+            // A column without a name is not overridden: the fix is an alias in the SQL, which names it for every reader, where an
+            // override would type a column the config file can address only by its place (decision 0159).
+            case (IrPathColumn or IrPathKey { Key: IrKeyedRow.Key }, IrRef unnamed) when types[unnamed.Name].Fields.Any(f => f.Unnamed):
+                return Refused<Slot>(ConfigCodes.NoSuchPath, entry, $"the path {whole} names a result column without a name at {here}, which can't be overridden: give the column an alias in the SQL, and override it by that name.");
             case (IrPathKey key, IrRef reference):
                 var obj = types[reference.Name];
                 if (obj.Identity is { Owner: IrTypeOwner.Function } shared)
@@ -168,7 +172,7 @@ internal sealed class OverrideApplier(
                 if (position < 0)
                 {
                     return Refused<Slot>(ConfigCodes.NoSuchPath, entry, $"the path {whole} does not exist: the object at {here} has no key \"{key.Key}\". Its keys are "
-                        + string.Join(", ", obj.Fields.Select(f => $"\"{f.Name}\"")) + ".");
+                        + string.Join(", ", obj.Fields.Select(f => f.Name).OfType<string>().Select(n => $"\"{n}\"")) + ".");
                 }
 
                 var field = obj.Fields[position];
@@ -223,6 +227,7 @@ internal sealed class OverrideApplier(
         IrPathKey key => $"key \"{key.Key}\"",
         IrPathItems => "items ([])",
         IrPathIndex index => $"position [{index.Index}]",
+        IrPathColumn column => $"column [#{column.Position}]",
         IrPathValues => "record values ({})",
         IrPathJson => "JSON content (<json>)",
         IrPathShared shared => $"<{shared.Owner}>",

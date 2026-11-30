@@ -1,0 +1,125 @@
+{
+  "irVersion": "0.43",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-test",
+      "commit": "0000000000000000000000000000000000000000"
+    },
+    "files": {
+      "procedures/sale_codes.sql": "3d169b4c4c6a7577f629980426be4760640788048ac84fb1758a0b3a8b7feb53",
+      "tables/sale.sql": "ee3e7851e094b00f2c2cf0d0e1b4b818aa2917e72236592831e8ba17f8c4702d"
+    }
+  },
+  "objects": [
+    {
+      "id": "tallies.sale_codes",
+      "name": "SaleCodes",
+      "kind": "procedure",
+      "at": "procedures/sale_codes.sql:2:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "SaleCodesRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "SaleCodesRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "tallies.sale_codes",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "unnamed": true,
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_codes.sql:6:8"
+            }
+          ],
+          "from": [
+            {
+              "column": "tallies.sale.sale_id",
+              "sql": "int",
+              "at": "tables/sale.sql:3:5"
+            }
+          ]
+        },
+        {
+          "name": "customer_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/sale_codes.sql:9:27"
+            }
+          ],
+          "from": [
+            {
+              "column": "tallies.sale.customer_id",
+              "sql": "int",
+              "at": "tables/sale.sql:4:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

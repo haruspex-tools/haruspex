@@ -605,7 +605,18 @@ internal sealed partial class Walker
         if (state.RowLimit == 1 && result.Cardinality == IrCardinality.Many)
             result = result with { Cardinality = IrCardinality.AtMostOne };
         appended++;
+        WarnUnnamed(result);
         return state.WithResults(state.Results.Append(result, At(select)));
+    }
+
+    /// <summary>
+    /// Warns of a result's columns without a name (<see cref="ResultShape.Unnamed"/>) where its rows reach a client: under
+    /// <c>INSERT … EXEC</c>, here or in a caller, they go into a table by position, and no name is needed.
+    /// </summary>
+    private void WarnUnnamed(ResultShape result)
+    {
+        if (result.Unnamed is { } warning && !context.Inserting)
+            summaries.Warn(warning);
     }
 
     /// <summary>

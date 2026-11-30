@@ -100,6 +100,30 @@ public static class IrFieldText
     }
 
     /// <summary>
+    /// The lines that explain a field of a row as a reader by name receives it (<see cref="IrKeyedRow.Fields"/>): a field with a name as
+    /// <see cref="Of(IrDocument, string, IrField, IrComments)"/> explains it, and the key <c>""</c> at every level but
+    /// <see cref="IrComments.None"/>, since it is always a surprise: which columns it holds and what to do to name them, then, for one
+    /// column, why that column is what it is. Why: docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="typeName">The row's type.</param>
+    /// <param name="keyed">A field <see cref="IrKeyedRow.Fields"/> gave of that type.</param>
+    /// <param name="comments">The level of comments asked for.</param>
+    public static IReadOnlyList<string> Keyed(IrDocument document, string typeName, IrField keyed, IrComments comments)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(keyed);
+        if (keyed.Name is not { Length: 0 } || IrKeyedRow.Unnamed(document.Types[typeName]) is not { } columns)
+            return Of(document, typeName, keyed, comments);
+        if (comments == IrComments.None)
+            return [];
+        var column = columns.Fold == IrKeyedFold.One ? Of(document, typeName, columns.Fields[0], comments) : [];
+        return column.Count > 0
+            ? [IrKeyedRow.Explanation(columns), .. column]
+            : [IrKeyedRow.Explanation(columns), "Why: " + IrFieldPlaces.Command(document, typeName, keyed)];
+    }
+
+    /// <summary>
     /// The lines that explain an object's results, for the comment on its function: why a result set may be missing, or why they
     /// can't be listed, and under <see cref="IrComments.All"/> how many rows each returns. None when there is nothing to say.
     /// </summary>

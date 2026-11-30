@@ -161,16 +161,22 @@ internal static class JsonSchemaLowering
         var row = type.Identity is { Owner: IrTypeOwner.TableType };
 
         // A table type's row is sent, not read, so its values take the forms a client sends (SentScalars); its fields are scalars.
+        // A rowset's row as the mssql driver keys it: its columns without a name under one key, "" (IrKeyedRow, decision 0159).
+        var fields = IrKeyedRow.Fields(type);
         var schema = Schema.OfType("object")
             .With(Keyword.Properties, new SchemaValue.Properties(
             [
-                .. type.Fields.Select(f => new SchemaProperty(
-                    f.Name,
-                    (row && f.Type is IrScalar scalar ? TypeLowering.Nullable(SentScalars.Of(scalar), f.NullableBecause) : types.Field(f, place))
-                        .Noted(IrFieldText.Of(plan.Document, name, f, options.Comments).Select(line => new SchemaNote(line)))
+                .. fields.Select(f => new SchemaProperty(
+                    f.Name ?? IrKeyedRow.Key,
+                    // The key of unnamed columns the driver hands over row by row otherwise is unknown with no IR unknown of its
+                    // own: its notes say why (IrFieldText.Keyed), so the note every unknown has, pointing at the IR's, is left out.
+                    (row && f.Type is IrScalar scalar ? TypeLowering.Nullable(SentScalars.Of(scalar), f.NullableBecause)
+                        : f is { Name: IrKeyedRow.Key, Type: IrUnknownType } ? Schema.Any
+                        : types.Field(f, place))
+                        .Noted(IrFieldText.Keyed(plan.Document, name, f, options.Comments).Select(line => new SchemaNote(line)))
                         .DescribedAs(f.Description))),
             ]));
-        var required = type.Fields.Where(TypeLowering.IsRequired).Select(f => (SchemaValue)new SchemaValue.Text(f.Name)).ToList();
+        var required = fields.Where(TypeLowering.IsRequired).Select(f => (SchemaValue)new SchemaValue.Text(f.Name ?? IrKeyedRow.Key)).ToList();
         if (required.Count > 0)
             schema = schema.With(Keyword.Required, new SchemaValue.List([.. required]));
 

@@ -89,7 +89,7 @@ HAR2009
 db/p1.sql:1:34: note HAR2009: lib.p results[0][].gone: The table lib.book has no column nope.
 
 HAR2010
-db/p1.sql:1:34: note HAR2010: lib.p results[0]: The column at p1.sql:1:34 has no name.
+db/p1.sql:1:34: note HAR2010: lib.p results[0]: The column at p1.sql:1:34 has no name, which FOR JSON rejects.
 
 HAR2011
 db/p1.sql:1:45: note HAR2011: lib.p results[0]: The alias 'a' clashes with another key in the same JSON object.
@@ -138,6 +138,9 @@ db/p2.sql:1:27: warning HAR2104: EXEC lib.q WITH RESULT SETS declares id varchar
 
 HAR2105
 db/p2.sql:1:27: warning HAR2105: EXEC lib.q WITH RESULT SETS declares 2 result sets, but lib.q returns 1, so every call fails (11536). Declare the sets it returns.
+
+HAR2106
+db/p1.sql:1:40: warning HAR2106: The result's column 2, (b.id + 1), has no name, so the mssql driver hands it over under the key "": give it an alias to name it.
 
 HAR3001
 haruspex.json:1:134: error HAR3001: procedures["lib.get_book"].results.rowset: cannot read the schema schemas: …
@@ -509,7 +512,7 @@ HAR6029
 haruspex: error HAR6029: the baseline release/Library.dacpac isn't there. haruspex never fetches it: put it there first (in CI, a step before this one), or correct --baseline or "baseline".
 
 HAR6030
-haruspex: error HAR6030: the baseline release.ir.json is IR 0.9, and this haruspex reads IR 0.42, 0.41, 0.40, 0.39, 0.38, 0.37, 0.36, 0.35, 0.34, 0.33, 0.32, 0.31, 0.30, 0.29, 0.28, 0.27, 0.26, 0.25, 0.24 and 0.23, so the two can't be compared claim by claim. Give the baseline as the source it was inferred from (a .dacpac, a .sqlproj or a folder), which this version reads.
+haruspex: error HAR6030: the baseline release.ir.json is IR 0.9, and this haruspex reads IR 0.43, 0.42, 0.41, 0.40, 0.39, 0.38, 0.37, 0.36, 0.35, 0.34, 0.33, 0.32, 0.31, 0.30, 0.29, 0.28, 0.27, 0.26, 0.25, 0.24 and 0.23, so the two can't be compared claim by claim. Give the baseline as the source it was inferred from (a .dacpac, a .sqlproj or a folder), which this version reads.
 
 HAR6031
 sql/titles.sql:1:1: warning HAR6031: sql/titles.sql: the baseline is a source, so this query file is checked with its text as it is now; the application already running sends the text it was built with, which may differ. Give the baseline as the IR file it was built with to check that text.

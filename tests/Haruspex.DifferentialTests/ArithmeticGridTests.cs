@@ -159,7 +159,7 @@ public class ArithmeticGridTests(SqlServerFixture server)
                 foreach (var field in document.Types[row.Name].Fields)
                 {
                     if (field.Type is IrScalar { Sql: { } sql })
-                        types[field.Name] = sql;
+                        types[field.Name!] = sql;
                 }
             }
 

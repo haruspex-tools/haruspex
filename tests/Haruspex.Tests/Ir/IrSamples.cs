@@ -561,6 +561,18 @@ internal static class IrSamples
         Overrides = [.. Filtered.Overrides, new IrOverride("sales.get_order", "results", IrOverrideSetting.EndpointJson, null) { Via = "GET https://gateway.example/billing/plans/{id}" }],
     };
 
+    /// <summary>
+    /// <see cref="Documented"/> with what 0.43 added: a result column without a name, in the place of a query's row, so that it holds
+    /// every property the format has.
+    /// </summary>
+    public static IrDocument Unnamed { get; } = Documented with
+    {
+        Types = Documented.Types.ToDictionary(
+            t => t.Key,
+            t => t.Key == "FindOrdersRow" ? t.Value with { Fields = [.. t.Value.Fields, new IrField(null, Int, IrPresence.Always, [])] } : t.Value,
+            StringComparer.Ordinal),
+    };
+
     /// <summary>A SHA-256 as the IR writes one, made of one digit: a sample needs its form, not a real file's.</summary>
     private static string Hash(char digit) => new(digit, 64);
 }

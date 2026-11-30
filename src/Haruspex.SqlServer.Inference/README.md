@@ -1874,8 +1874,19 @@ the column of a view, a derived table, a CTE, `SELECT … INTO` and `OUTPUT`. Ea
   one rule, `Binder.Reference`, also says which columns `FOR JSON AUTO` nests by.
 - **Any other expression** has no name, in parentheses or not: `(t.id) + 0`, `-t.id`, `~t.id`, `CAST(t.id AS int)`, `(SELECT t.id)`
   (`An_expression_in_parentheses_has_no_name`). A column with `COLLATE` is one, even with the collation it has already
-  (`A_column_with_collate_has_no_name_in_parentheses_or_not`). A rowset with such a column is `unnamed-column`, and so is
-  `FOR JSON`, which refuses it (13605, `For_json_refuses_an_expression_in_parentheses_without_an_alias`).
+  (`A_column_with_collate_has_no_name_in_parentheses_or_not`). `FOR JSON` refuses such a column (13605,
+  `For_json_refuses_an_expression_in_parentheses_without_an_alias`), so its result is `unnamed-column`, and so is a table
+  `SELECT … INTO` would make of it (1038).
+
+**A rowset's column without a name** is typed in its place, as any column is: the IR's field is `unnamed`, with no name, and a
+path finds it by its place, `[#2]` ([decision 0159](../../docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md);
+`UnnamedColumnTests`). SQL Server sends it with an empty name, describes it with none, and takes it by position under
+`INSERT … EXEC`, which so types the table's columns from it as from any column; a `UNION` takes its first query's names, so a
+later query's alias names nothing (`UnnamedColumnObservationTests`). Each is warned of (HAR2106), by its place and expression,
+where its rows reach a client: under `INSERT … EXEC` no name is needed, and nothing is said. A column SQL Server names after one
+the model doesn't record (`$ROWGUID`, and `$IDENTITY` of anything but a table) has a name, but not one haruspex knows, so its result
+stays `unnamed-column`. What the mssql driver makes of a row's columns without a name, all under the key `""`, is the IR's reader
+convention (`IrKeyedRow`), not inference's.
 
 ## `SELECT *`
 
@@ -1897,8 +1908,8 @@ star) and everything the query proves of it: a `WHERE`, an outer join's optional
   new column too (`A_temporary_tables_star_is_its_columns_when_the_statement_runs`). `SELECT * INTO` from one table copies an
   identity (`Select_star_into_copies_an_identity_from_one_table`).
 - **Two columns of one name.** A rowset returns both (`A_rowset_returns_both_columns_of_one_name`), and the mssql driver puts
-  them under one key whose value is an array of both (observed with mssql 11.0.2, outside the repository, which doesn't
-  depend on it); names that differ in case stay two keys. So a rowset with a repeated name is `duplicate-column`, naming it.
+  them under one key by the rule it keys columns without a name by (`MssqlDriverObservationTests.UnnamedColumns.cs`): an array of
+  both, unless the first is NULL, which the second then overwrites; names that differ in case stay two keys. So a rowset with a repeated name is `duplicate-column`, naming it.
   `FOR JSON` refuses them when the procedure runs (13601, `For_json_refuses_two_columns_of_one_name`), and a derived table, a
   CTE (8156) and `SELECT … INTO` (2705) refuse them too, so each of those is unknown.
 - **When a star is bound.** A procedure, a scalar function and a multi-statement function bind it when they run

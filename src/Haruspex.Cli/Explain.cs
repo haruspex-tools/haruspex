@@ -60,7 +60,7 @@ internal static class Explain
             var type = document.Types[target];
             var own = field is null ? null : type.Fields.FirstOrDefault(f => f.Name == field);
             if (field is not null && own is null)
-                return Refused(error, CliCodes.ExplainNotFound.At(null, $"{target} has no field {field}; its fields are {EnglishList.Of([.. type.Fields.Select(f => f.Name)])}."), HaruspexCli.ExitCodes.Usage);
+                return Refused(error, CliCodes.ExplainNotFound.At(null, $"{target} has no field {field}; its fields are {EnglishList.Of([.. type.Fields.Select((f, i) => IrPath.Render([IrPath.Field(f, i)]))])}."), HaruspexCli.ExitCodes.Usage);
             writer.Type(target, own, output);
             return HaruspexCli.ExitCodes.Success;
         }
@@ -77,6 +77,13 @@ internal static class Explain
             if (parameter is null)
                 return Refused(error, CliCodes.ExplainNotFound.At(null, $"{obj.Id} has no parameter {field}{(obj.Parameters.Count > 0 ? $"; its parameters are {EnglishList.Of([.. obj.Parameters.Select(p => p.Name)])}" : "")}."), HaruspexCli.ExitCodes.Usage);
             writer.Parameter(obj, parameter, output);
+            return HaruspexCli.ExitCodes.Success;
+        }
+
+        // The key a reader by name finds a row's columns without a name under, [""], is each of them (IrKeyedRow).
+        if (IrFieldPlaces.Find(document, obj, field) is null && IrFieldPlaces.Unnamed(document, obj, field) is { Count: > 0 } columns)
+        {
+            writer.Keyed(obj.Id, field, columns, output);
             return HaruspexCli.ExitCodes.Success;
         }
 

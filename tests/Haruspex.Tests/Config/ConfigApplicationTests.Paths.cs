@@ -12,6 +12,17 @@ public partial class ConfigApplicationTests
             run.Error);
     }
 
+    // A column without a name is named by an alias in the SQL, for every reader, not overridden by its place (decision 0159).
+    [Theory]
+    [InlineData("[][#2]")]
+    [InlineData("[][\\\"\\\"]")]
+    public void A_path_to_a_column_without_a_name_is_refused_saying_to_alias_it(string path)
+    {
+        var run = Apply("CREATE PROCEDURE sales.p AS SELECT c.customer_id, c.level + 1 FROM sales.customer AS c;\nGO\n", $$"""{ "procedures": { "sales.p": { "paths": { "{{path}}": { "nullable": false, "why": "x" } } } } }""");
+
+        Assert.Contains("names a result column without a name at results[0][], which can't be overridden: give the column an alias in the SQL", run.Error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_path_through_the_wrong_kind_of_value_is_an_error()
     {

@@ -161,8 +161,31 @@ public class ZodAcceptanceTests(SqlServerFixture server)
             json.WriteStartObject();
             for (var c = 0; c < set.Columns.Count; c++)
             {
+                if (set.Columns[c].Length == 0)
+                    continue;
                 json.WritePropertyName(set.Columns[c]);
                 WriteDriverValue(json, row[c]);
+            }
+
+            // The driver keys every column without a name "", by its rule for a key already set
+            // (MssqlDriverObservationTests.UnnamedColumns.cs): a NULL before the first value is dropped, one value is itself, and
+            // several are an array in order.
+            var unnamed = Enumerable.Range(0, set.Columns.Count).Where(c => set.Columns[c].Length == 0).Select(c => row[c]).ToList();
+            if (unnamed.Count > 0)
+            {
+                var kept = unnamed.SkipWhile(v => v is null).ToList();
+                json.WritePropertyName(IrKeyedRow.Key);
+                if (kept.Count <= 1)
+                {
+                    WriteDriverValue(json, kept.Count == 0 ? null : kept[0]);
+                }
+                else
+                {
+                    json.WriteStartArray();
+                    foreach (var value in kept)
+                        WriteDriverValue(json, value);
+                    json.WriteEndArray();
+                }
             }
 
             json.WriteEndObject();

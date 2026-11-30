@@ -500,7 +500,12 @@ public static class IrJsonWriter
         foreach (var field in type.Fields)
         {
             json.WriteStartObject();
-            json.WriteString("name", field.Name);
+
+            // A column without a name says so in the name's place (0.43), and has none.
+            if (field.Name is { } name)
+                json.WriteString("name", name);
+            else
+                json.WriteBoolean("unnamed", true);
             WriteDescription(json, field.Description);
             json.WritePropertyName("type");
             WriteType(json, field.Type);

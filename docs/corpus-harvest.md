@@ -19,7 +19,6 @@ the rows at the top are where work types the most. **Places** adds the four colu
 | Reason | Fields | Results of unknown shape | Procedures whose result sets can't be listed | Parameters | Places | Corpora |
 |---|---:|---:|---:|---:|---:|---:|
 | `dynamic-sql` | 5 | 0 | 96 | 0 | 101 | 6 |
-| `unnamed-column` | 0 | 65 | 0 | 0 | 65 | 5 |
 | `unsupported-statement` | 4 | 0 | 22 | 0 | 26 | 4 |
 | `external-code` | 0 | 0 | 19 | 0 | 19 | 1 |
 | `procedure-variable` | 0 | 0 | 12 | 0 | 12 | 3 |
@@ -133,7 +132,7 @@ Nothing is unknown.
 
 ### JSON demos
 
-**Typed 2 of 2 fields in JSON demos; the results of 1 of its 7 procedures can't be described, so they have no fields to count.** 2 of the 2 procedures that return fields are fully typed.
+**Typed 3 of 3 fields in JSON demos.** 3 of the 3 procedures that return fields are fully typed.
 
 From [its repository](https://github.com/microsoft/sql-server-samples) at commit `8fe3fd0c9a825fef3ae6d601e97537b612d7b214`, under `MIT` (`license.txt`, fetched with it). The setup scripts of seven of Microsoft's JSON demonstration apps, each a small database of its own, read on its own and summed: procedures that build `FOR JSON` and read `OPENJSON`. Where an app comes in several copies, one for each web framework, one copy is taken.
 
@@ -144,27 +143,25 @@ From [its repository](https://github.com/microsoft/sql-server-samples) at commit
 | Errors reading them | 0 |
 | Warnings reading them | 0 |
 | Procedures | 7 |
-| Procedures that return fields | 2 |
-| Procedures whose results have no fields, because a result's shape is unknown | 1 |
+| Procedures that return fields | 3 |
+| Procedures whose results have no fields, because a result's shape is unknown | 0 |
 | Procedures whose result sets can't be listed | 0 |
 | Procedures that return no result set | 4 |
 | Procedures whose known results have no fields | 0 |
-| Procedures that return fields, fully typed | 2 |
-| Fields | 2 |
-| Fields typed | 2 |
-| Fields typed as JSON text whose content isn't known | 0 |
+| Procedures that return fields, fully typed | 3 |
+| Fields | 3 |
+| Fields typed | 3 |
+| Fields typed as JSON text whose content isn't known | 1 |
 | Results | 3 |
-| Results of unknown shape | 1 |
+| Results of unknown shape | 0 |
 
 #### Unknowns by reason
 
-| Reason | Fields | Results of unknown shape | Procedures whose result sets can't be listed | Parameters |
-|---|---:|---:|---:|---:|
-| `unnamed-column` | 0 | 1 | 0 | 0 |
+Nothing is unknown.
 
 ### ProfilesRNS
 
-**Typed 1,496 of 1,507 fields in ProfilesRNS; the results of 46 of its 460 procedures can't be described, so they have no fields to count.** 164 of the 168 procedures that return fields are fully typed.
+**Typed 1,550 of 1,561 fields in ProfilesRNS; the results of 37 of its 460 procedures can't be described, so they have no fields to count.** 173 of the 177 procedures that return fields are fully typed.
 
 From [its repository](https://github.com/ProfilesRNS/ProfilesRNS) at commit `5f6a46e4af905ba2073d7e913ea38847a0b3ca12`, under `BSD-3-Clause` (`LICENSE.txt` and `Database/Schema/CopyrightNotice.txt`, fetched with it). ProfilesRNS, a research networking application for universities: one script per object, the largest corpus here, with `FOR JSON PATH`, XML methods, `OPENJSON`, dynamic SQL and schema names that contain dots. The upgrade scripts beside the schema are not taken.
 
@@ -175,17 +172,17 @@ From [its repository](https://github.com/ProfilesRNS/ProfilesRNS) at commit `5f6
 | Errors reading them | 0 |
 | Warnings reading them | 0 |
 | Procedures | 460 |
-| Procedures that return fields | 168 |
-| Procedures whose results have no fields, because a result's shape is unknown | 9 |
+| Procedures that return fields | 177 |
+| Procedures whose results have no fields, because a result's shape is unknown | 0 |
 | Procedures whose result sets can't be listed | 37 |
 | Procedures that return no result set | 246 |
 | Procedures whose known results have no fields | 0 |
-| Procedures that return fields, fully typed | 164 |
-| Fields | 1,507 |
-| Fields typed | 1,496 |
+| Procedures that return fields, fully typed | 173 |
+| Fields | 1,561 |
+| Fields typed | 1,550 |
 | Fields typed as JSON text whose content isn't known | 0 |
 | Results | 213 |
-| Results of unknown shape | 12 |
+| Results of unknown shape | 0 |
 
 #### Unknowns by reason
 
@@ -193,7 +190,6 @@ From [its repository](https://github.com/ProfilesRNS/ProfilesRNS) at commit `5f6
 |---|---:|---:|---:|---:|
 | `dynamic-sql` | 5 | 0 | 17 | 0 |
 | `procedure-variable` | 0 | 0 | 7 | 0 |
-| `unnamed-column` | 0 | 12 | 0 | 0 |
 | `unresolved-column` | 1 | 0 | 0 | 0 |
 | `unresolved-table` | 3 | 0 | 0 | 0 |
 | `unsupported-sql-type` | 2 | 0 | 0 | 2 |
@@ -208,7 +204,7 @@ The manifest names each.
 
 ### Chinook
 
-**Typed 37 of 37 fields in Chinook; the results of 10 of its 80 procedures can't be described, so they have no fields to count.** 37 of the 37 procedures that return fields are fully typed.
+**Typed 47 of 47 fields in Chinook.** 47 of the 47 procedures that return fields are fully typed.
 
 From [its repository](https://github.com/cwoodruff/ChinookDatabase) at commit `8065767da634391889b31be1593d2b814e92c371`, under `MIT` (`LICENSE`, fetched with it). The Chinook music store sample, as Chris Woodruff's SSDT project: small create, read, update and delete procedures, many returning `SELECT *` as JSON. Its schema derives from Luis Rocha's Chinook database, also under MIT.
 
@@ -219,23 +215,21 @@ From [its repository](https://github.com/cwoodruff/ChinookDatabase) at commit `8
 | Errors reading them | 0 |
 | Warnings reading them | 0 |
 | Procedures | 80 |
-| Procedures that return fields | 37 |
-| Procedures whose results have no fields, because a result's shape is unknown | 10 |
+| Procedures that return fields | 47 |
+| Procedures whose results have no fields, because a result's shape is unknown | 0 |
 | Procedures whose result sets can't be listed | 0 |
 | Procedures that return no result set | 33 |
 | Procedures whose known results have no fields | 0 |
-| Procedures that return fields, fully typed | 37 |
-| Fields | 37 |
-| Fields typed | 37 |
+| Procedures that return fields, fully typed | 47 |
+| Fields | 47 |
+| Fields typed | 47 |
 | Fields typed as JSON text whose content isn't known | 0 |
 | Results | 47 |
-| Results of unknown shape | 10 |
+| Results of unknown shape | 0 |
 
 #### Unknowns by reason
 
-| Reason | Fields | Results of unknown shape | Procedures whose result sets can't be listed | Parameters |
-|---|---:|---:|---:|---:|
-| `unnamed-column` | 0 | 10 | 0 | 0 |
+Nothing is unknown.
 
 ### Ed-Fi OneRoster
 
@@ -270,7 +264,7 @@ From [its repository](https://github.com/Ed-Fi-Alliance-OSS/edfi-oneroster) at c
 
 ### Bitwarden
 
-**Typed 5,159 of 5,163 fields in Bitwarden; the results of 38 of its 625 procedures can't be described, so they have no fields to count.** 321 of the 323 procedures that return fields are fully typed.
+**Typed 5,201 of 5,205 fields in Bitwarden; the results of 1 of its 625 procedures can't be described, so they have no fields to count.** 359 of the 360 procedures that return fields are fully typed.
 
 From [its repository](https://github.com/bitwarden/server) at commit `341acc9d3d8988cec8fe05debfa6d557cf5ab749`, under `AGPL-3.0-only` (`LICENSE_AGPL.txt` and `LICENSE.txt`, fetched with it). The database project of Bitwarden's server, a password manager: an SDK-style project and the largest real application here, with user-defined table types as parameters and JSON functions. Under the AGPL, so it is only ever fetched, never vendored.
 
@@ -281,23 +275,22 @@ From [its repository](https://github.com/bitwarden/server) at commit `341acc9d3d
 | Errors reading them | 0 |
 | Warnings reading them | 0 |
 | Procedures | 625 |
-| Procedures that return fields | 323 |
-| Procedures whose results have no fields, because a result's shape is unknown | 37 |
+| Procedures that return fields | 360 |
+| Procedures whose results have no fields, because a result's shape is unknown | 0 |
 | Procedures whose result sets can't be listed | 1 |
 | Procedures that return no result set | 264 |
 | Procedures whose known results have no fields | 0 |
-| Procedures that return fields, fully typed | 321 |
-| Fields | 5,163 |
-| Fields typed | 5,159 |
+| Procedures that return fields, fully typed | 359 |
+| Fields | 5,205 |
+| Fields typed | 5,201 |
 | Fields typed as JSON text whose content isn't known | 0 |
 | Results | 390 |
-| Results of unknown shape | 40 |
+| Results of unknown shape | 0 |
 
 #### Unknowns by reason
 
 | Reason | Fields | Results of unknown shape | Procedures whose result sets can't be listed | Parameters |
 |---|---:|---:|---:|---:|
-| `unnamed-column` | 0 | 40 | 0 | 0 |
 | `unsupported-statement` | 4 | 0 | 1 | 0 |
 
 ## Tools
@@ -329,7 +322,6 @@ From [its repository](https://github.com/tSQLt-org/tSQLt) at commit `4a921d0dacf
 | `external-code` | 0 | 0 | 19 | 0 |
 | `procedure-variable` | 0 | 0 | 4 | 0 |
 | `system-procedure` | 0 | 0 | 5 | 0 |
-| `unnamed-column` | 0 | 2 | 0 | 0 |
 | `unsupported-sql-type` | 0 | 0 | 0 | 5 |
 | `unsupported-statement` | 0 | 0 | 1 | 0 |
 

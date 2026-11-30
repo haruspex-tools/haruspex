@@ -223,14 +223,22 @@ public static partial class IrCombination
         private List<IrField> Fields(string name, string was, List<IrField> now)
         {
             var before = baseline.Types[was].Fields;
-            var had = before.ToDictionary(f => f.Name, StringComparer.Ordinal);
-            var has = now.Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
+            var had = IrKeyedRow.Named(before).ToDictionary(p => p.Name, p => p.Field, StringComparer.Ordinal);
+            var has = now.Select(f => f.Name).OfType<string>().ToHashSet(StringComparer.Ordinal);
             var (id, path) = met.TryGetValue((name, was), out var at) ? at : ("", []);
-            var fields = now.Select(field => had.TryGetValue(field.Name, out var old) ? Field(id, [.. path, new IrPathKey(field.Name)], old, field) : OneSided(field, baseline: false)).ToList();
-            fields.AddRange(before.Where(f => !has.Contains(f.Name)).Select(f => OneSided(f with { Type = Adopt(f.Type) }, baseline: true)));
 
-            var gone = before.Where(f => !has.Contains(f.Name)).Select(f => f.Name).ToList();
-            var appeared = candidate.Types.TryGetValue(name, out var own) ? own.Fields.Where(f => !had.ContainsKey(f.Name)).Select(f => f.Name).ToList() : [];
+            // Columns without a name are paired in order: the results' combination refused two counts of them (UnnamedCounts),
+            // so they pair up, or only one side has any, and those may be left out.
+            var oldUnnamed = new Queue<IrField>(before.Where(f => f.Unnamed));
+            var paired = now.Count(f => f.Unnamed) == oldUnnamed.Count;
+            var newUnnamed = now.Count(f => f.Unnamed);
+            var fields = now.Select((field, i) => field.Name is { } key
+                ? had.TryGetValue(key, out var old) ? Field(id, [.. path, new IrPathKey(key)], old, field) : OneSided(field, baseline: false)
+                : paired ? Field(id, [.. path, new IrPathColumn(i + 1)], oldUnnamed.Dequeue(), field) : OneSided(field, baseline: false)).ToList();
+            fields.AddRange(before.Where(f => f.Name is { } key ? !has.Contains(key) : newUnnamed == 0).Select(f => OneSided(f with { Type = Adopt(f.Type) }, baseline: true)));
+
+            var gone = before.Select(f => f.Name).OfType<string>().Where(n => !has.Contains(n)).ToList();
+            var appeared = candidate.Types.TryGetValue(name, out var own) ? own.Fields.Select(f => f.Name).OfType<string>().Where(n => !had.ContainsKey(n)).ToList() : [];
             if (gone.Count > 0 && appeared.Count > 0 && id.Length > 0)
             {
                 findings.Add(new IrCombinationFinding(IrCombinationKind.PossibleRename, id, IrPath.Render(path),

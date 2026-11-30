@@ -116,7 +116,8 @@ A **document** is a JSON text, UTF-8 without a byte order mark, whose root is an
 of program handle one.
 
 **A writer** (a front end, or a tool that transforms documents):
-- must write `irVersion` as the oldest version that says all the document says: `"0.42"` when it records an operation of a
+- must write `irVersion` as the oldest version that says all the document says: `"0.43"` when it holds a result column
+  without a name (a field that is `unnamed`, anywhere); else `"0.42"` when it records an operation of a
   service's OpenAPI document (an endpoint with a `document`); else `"0.41"` when it holds a fact a filter
   proves (a facet from `filter`, anywhere); else `"0.40"` when it declares the JSON a CLR function returns (it has `functions`, or a `function-json` claim); else `"0.39"` when it holds a value the server may
   compute again (a reason whose rule is `computed-again`, anywhere); else `"0.38"` when it holds a value of the session's
@@ -172,7 +173,10 @@ of program handle one.
   0.39, and a document labelled 0.39 that holds none; and must refuse `functions` or a `function-json` claim in a document labelled
   before 0.40, and a document labelled 0.40 that has neither; and must refuse a fact from `filter` in a document labelled before
   0.41, and a document labelled 0.41 that holds none; and must refuse an endpoint's `document` in a document labelled before
-  0.42, and a document labelled 0.42 that has none, and an endpoint whose `schema` isn't its document's `openapi`;
+  0.42, and a document labelled 0.42 that has none, and an endpoint whose `schema` isn't its document's `openapi`; and must
+  refuse a field that is `unnamed` in a document labelled before 0.43, and a document labelled 0.43 that holds none;
+- must refuse a field with both `name` and `unnamed`, with neither, or with `unnamed` false, and a field that is `unnamed` in a
+  type that is no rowset result's row;
 - must refuse an empty `description`;
 - must refuse a source's `paths` with fewer than two folders, a folder twice or an empty one, and `paths` beside `path`;
 - must refuse a binary value with a `format`, or with any facet but `length` or `maxLength`, and a binary value's length in
@@ -227,11 +231,14 @@ in it, so it can't state:
 - **what a label says of the whole document**: a document labelled 0.25 must say where something came from, one labelled 0.27
   hold a binary value, one labelled 0.28 declare something, one labelled 0.29 explain something, one labelled 0.33 record a
   description, one labelled 0.34 hold an XML value, one labelled 0.35 a fact from `xml-schema` and one labelled 0.41 a fact
-  from `filter`, each anywhere in it, and one labelled 0.42 an endpoint with a `document`; and a binary value before 0.27, any JSON or a fact from a declaration before 0.28, a
+  from `filter`, each anywhere in it, one labelled 0.42 an endpoint with a `document`, and one labelled 0.43 a column without a
+  name; and a binary value before 0.27, any JSON or a fact from a declaration before 0.28, a
   reason's `detail` or a minimum in code points before 0.29, an XML value before 0.34, a fact from `xml-schema` before 0.35,
   and a fact from `filter` before 0.41, are
   refused wherever they are. JSON Schema can require or refuse a property at a fixed place, which the schema does
-  for the rest of each label's rules, but not a kind of node at any depth.
+  for the rest of each label's rules, but not a kind of node at any depth;
+- **a column without a name outside a rowset's row**: a field that is `unnamed` (0.43) belongs only to a type that a rowset
+  result's array holds, which JSON Schema can't follow from the type to where it is used.
 
 `IrReaderSchemaAgreementTests` breaks files both ways and names, for each one the schema accepts, which of these it breaks.
 
@@ -240,7 +247,9 @@ in it, so it can't state:
 ```jsonc
 {
   "irVersion": "0.33",                // versioned separately from the tool; a reader checks it first; the oldest that says it all
-                                      // (0.42 when it records an operation of a service's document:
+                                      // (0.43 when it holds a result column without a name:
+                                      // "Columns without a name", below;
+                                      // 0.42 when it records an operation of a service's document:
                                       // "Endpoint declarations", below;
                                       // 0.41 when it holds a fact a filter proves: "Facets", below;
                                       // 0.40 when it declares the JSON a CLR function returns:
@@ -490,6 +499,14 @@ hold only its fields' keys, as every object the database builds does. An emitter
 it doesn't list: not under a strict objects setting, and not to tell a union's variants apart. `identity` is left
 out only in a document built by hand.
 
+**Columns without a name** (0.43). A rowset's column that SQL Server sends without a name (an expression with no alias,
+`count(*)`) is a field in its place, `{ "unnamed": true, "type", "presence", "nullable", … }`, with no `name`: never an empty
+one, which SQL Server refuses for a column (1038). It is a column of a rowset's row and of nothing else, since SQL Server
+refuses one wherever a name is needed (a JSON key, a derived table's column), and a path finds it by its place, `[#2]`
+(below). The document says only what SQL Server sends; what a reader that keys a row by name receives is that reader's
+convention, under "Results"
+([decision 0159](../../docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md)).
+
 **Descriptions** (0.33). An object, a parameter and a field may have a `description`: the database's own text for it, from an
 extended property the config file names (`MS_Description` by default), never empty. A field's is the description of the one
 table or view column it is, unchanged, or of a set operation's column whose every query's column has that same description; a
@@ -627,7 +644,9 @@ file gives, when it needs one. An emitter needs neither: the types already carry
 
 Unknowns, type identities and the config file's overrides write a place the same way (`IrPath.cs`): keys as `.key`, or
 `["a key"]` (its text a JSON string) when the key is not an identifier; a tuple's position as `[0]`, a record's values as
-`{}`, an array's items as `[]` and what JSON text parses to as `<json>`; a union's variants share their path. Inside a
+`{}`, an array's items as `[]` and what JSON text parses to as `<json>`; a union's variants share their path. A row's column
+without a name (0.43) is its place, counting every column from one as SQL Server's `column_ordinal` does: `results[0][][#2]`.
+The config file's overrides don't take one: the column is named by an alias in the SQL. Inside a
 recursive type the path starts at the type, named by its function, `<bom.components>.part.label`, because the type is
 shared: the unknown is listed under every object whose results reach it.
 
@@ -738,6 +757,15 @@ which constraints it trusts, is in [its README](../Haruspex.SqlServer.Inference/
 - **One object without a proof of one row.** A JSON result written as one object (SQL Server's `WITHOUT_ARRAY_WRAPPER`) is
   claimed as one object even where `cardinality` is `many`. The claim can't be silently wrong: several rows produce
   `{...},{...}`, which is not valid JSON, so parsing fails loudly before any schema is applied.
+- **A row as a reader by name receives it.** A rowset's row is its columns, in order, each with a name but those without one
+  (0.43). **Reader convention:** a reader that keys a row by column name, as the mssql driver does, finds every column without
+  a name under the key `""`, by the driver's rule: a column whose key already holds a value that is neither null nor undefined
+  joins it in an array, and otherwise takes the key, overwriting a null. So one such column is the value of `""`, null
+  included; several whose first is never null are an array of all of them, in order, each null kept; and several whose first
+  may be null are a value in one row and an array of fewer in another, since a null before the first value is dropped, which
+  no type states. `IrKeyedRow` states this once, as the fields such a reader receives, for every emitter that writes for one;
+  the document holds nothing of it, and a reader that takes a row by position (SqlClient by ordinal, `INSERT … EXEC`) reads
+  the columns as they are ([decision 0159](../../docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md)).
 - **A result in words.** `IrResultText.Describe` says what a result is and what it reads as when absent, and why (`no-rows`,
   `not-run`, `not-in-both`, or `declared`, the config file's declaration): "JSON, null when no rows match". `IrSourceText`
   says what a combined document means for the code written from it, for an emitter's header. Every emitter's summary of a
@@ -866,6 +894,11 @@ from each version is kept in [`tests/ir-versions`](../../tests/ir-versions/READM
 A version says which properties a document uses, not whose rules made its claims: a fix to a rule may change a claim without
 changing the format. From 0.30 a document names the build that wrote it (`source.writtenBy`), which says that; a document labelled
 before 0.30 names none, and its label says only which properties it uses.
+
+**0.43** (30 Nov 2026, result columns without a name). A field that is `unnamed`, with no `name` ("Columns without a name",
+above; [decision 0159](../../docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md)), and the path segment `[#2]` for
+it. Only a document that holds one is labelled 0.43: a document that holds none is written as before, labelled 0.42 or earlier
+by what else it says, and means what it meant: this reader reads it.
 
 **0.42** (29 Nov 2026, operations of services' OpenAPI documents; provisional until the maintainer settles it at the merge). An
 endpoint's `document` ("Endpoint declarations", above; [decision

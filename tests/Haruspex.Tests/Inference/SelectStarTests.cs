@@ -24,7 +24,7 @@ public partial class SelectStarTests
     private static IrDocument Procedure(string body, string parameters = "", string others = "") =>
         Infer(("others.sql", others.Length == 0 ? "SELECT 1;" : others), ("p.sql", $"CREATE PROCEDURE shop.p {parameters} AS\n{body}"));
 
-    private static string[] Names(IrDocument doc, int result = 0) => [.. Fields(doc, result).Select(f => f.Name)];
+    private static string[] Names(IrDocument doc, int result = 0) => [.. Fields(doc, result).Select((f, i) => f.Name ?? IrPath.Render([IrPath.Field(f, i)]))];
 
     // ---- a procedure's result ------------------------------------------------------------------------------------
 

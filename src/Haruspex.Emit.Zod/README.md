@@ -62,6 +62,11 @@ What a value looks like depends on how it arrives, and the module follows what a
   for it; it isn't parsed, since the server guarantees it is well formed and a parser would be a dependency. A parameter takes
   any string, which the server parses
   ([decision 0133](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0133-an-xml-value-is-a-kind-of-its-own-a-branded-string.md)).
+- **A rowset's columns without a name** arrive under the one key `""`, as the mssql driver keys them, by the IR's reader
+  convention (`IrKeyedRow`): one column as its own type, several whose first is never null as a `z.tuple` of each in order, and
+  several whose first may be null as `z.unknown()`, since the driver drops a NULL before the first value. The comment above the
+  key names the columns and says to alias them
+  ([decision 0159](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md)).
 - **In a rowset**, the types follow the default mapping of the [mssql](https://www.npmjs.com/package/mssql) (tedious)
   driver: dates and times as `Date`, `bigint` as a string, a binary value as a Node `Buffer` of its length
   (`z.instanceof(Buffer).check(z.maxLength(8000))` for `varbinary(8000)`), which is why a module that holds one in a rowset or a

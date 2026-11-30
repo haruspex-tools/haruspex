@@ -364,7 +364,7 @@ internal sealed partial class Typer
     {
         // An open object may hold keys it doesn't list, so its keys are not a set.
         ObjectShape { Open: true } => null,
-        ObjectShape obj => [.. obj.Fields.Select(f => f.Name).Order(StringComparer.Ordinal)],
+        ObjectShape obj => [.. obj.Fields.Select(f => f.Name).OfType<string>().Order(StringComparer.Ordinal)],
         TupleShape tuple => [.. Enumerable.Range(0, tuple.Items.Count).Select(i => i.ToString(CultureInfo.InvariantCulture))],
         ArrayShape { MaxItems: { } most } when most <= 100 => [.. Enumerable.Range(0, most).Select(i => i.ToString(CultureInfo.InvariantCulture))],
         UnionShape union when union.Variants.Select(Keys).ToList() is var all && all.All(k => k is not null) =>

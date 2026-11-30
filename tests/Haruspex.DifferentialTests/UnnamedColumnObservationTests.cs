@@ -30,7 +30,7 @@ public class UnnamedColumnObservationTests(SqlServerFixture server)
         Assert.Equal("a,,b,: 1,2,x,null", (await Run([Mixed], "EXEC dbo.obs_unnamed;")).ToString());
 
     [Fact]
-    public async Task Union_takes_its_first_querys_names_so_a_later_alias_names_nothing() =>
+    public async Task Union_takes_its_first_query_s_names_so_a_later_alias_names_nothing() =>
         Assert.Equal("name: (none);b", await Names("SELECT 1 + 0, 2 AS b UNION ALL SELECT 3 AS a, 4 + 0"));
 
     [Fact]

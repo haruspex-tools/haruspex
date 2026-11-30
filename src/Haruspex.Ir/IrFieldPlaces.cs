@@ -29,10 +29,10 @@ public static class IrFieldPlaces
             && document.Objects.FirstOrDefault(o => o.Id == identity.Object) is { } owner
             && Display(owner, identity.Path) is { } path)
         {
-            return (owner.Id, Join(path, IrPath.Key(field.Name)));
+            return (owner.Id, Join(path, IrPath.Key(field, PositionOf(type, field))));
         }
 
-        return (typeName, IrPath.Render([new IrPathKey(field.Name)]));
+        return (typeName, IrPath.Render([IrPath.Field(field, PositionOf(type, field))]));
     }
 
     /// <summary>The <c>haruspex explain</c> command that explains a field of <paramref name="typeName"/>.</summary>
@@ -79,7 +79,7 @@ public static class IrFieldPlaces
         {
             if (type.Identity is not { } identity || identity.Object != obj.Id || Display(obj, identity.Path) is not { } path)
                 continue;
-            places.AddRange(type.Fields.Select(f => new IrFieldPlace(name, f, Join(path, IrPath.Key(f.Name)))));
+            places.AddRange(type.Fields.Select((f, i) => new IrFieldPlace(name, f, Join(path, IrPath.Key(f, i)))));
         }
 
         return places;
@@ -94,6 +94,20 @@ public static class IrFieldPlaces
         ArgumentNullException.ThrowIfNull(path);
         var wanted = Loose(path);
         return Fields(document, obj).Where(p => Loose(p.Path) == wanted).Select(p => (IrFieldPlace?)p).FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The columns without a name of the row <paramref name="path"/> names by the key a reader by name finds them under, <c>[""]</c>
+    /// (<see cref="IrKeyedRow"/>): <c>[""]</c> for the one result's row, <c>#2[""]</c> for another's. Empty when it names no such key.
+    /// </summary>
+    public static IReadOnlyList<IrFieldPlace> Unnamed(IrDocument document, IrObject obj, string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var key = IrPath.Key(IrKeyedRow.Key);
+        if (!path.EndsWith(key, StringComparison.Ordinal))
+            return [];
+        var row = Loose(path[..^key.Length]);
+        return [.. Fields(document, obj).Where(p => p.Field.Unnamed && Loose(p.Path[..p.Path.LastIndexOf("[#", StringComparison.Ordinal)]) == row)];
     }
 
     /// <summary>
@@ -113,6 +127,21 @@ public static class IrFieldPlaces
         if (results[index].Type is IrArray && rest is [IrPathItems, ..])
             rest.RemoveAt(0);
         return Join(set, IrPath.Render(rest));
+    }
+
+    /// <summary>
+    /// Where <paramref name="field"/> is among its type's fields, from zero: that very field where it is one of them, since two
+    /// columns without a name may be equal, and else the first equal to it.
+    /// </summary>
+    private static int PositionOf(IrObjectType type, IrField field)
+    {
+        for (var i = 0; i < type.Fields.Count; i++)
+        {
+            if (ReferenceEquals(type.Fields[i], field))
+                return i;
+        }
+
+        return type.Fields.ToList().IndexOf(field);
     }
 
     /// <summary>Two parts of a path, with a dot between where the second starts with a bare key.</summary>

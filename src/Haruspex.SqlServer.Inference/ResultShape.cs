@@ -1,4 +1,5 @@
 using Haruspex.Collections;
+using Haruspex.Diagnostics;
 using Haruspex.Ir;
 
 namespace Haruspex.SqlServer.Inference;
@@ -12,4 +13,10 @@ internal sealed record ResultShape(IrEncoding Encoding, Shape Shape, EquatableAr
     /// for some callers, which no reader of the results could parse (<see cref="Typer.Result"/>). Null for every other result.
     /// </summary>
     public UnknownShape? ResultsUnknown { get; init; }
+
+    /// <summary>
+    /// The warning that its row has columns without a name (<see cref="Typer.UnnamedWarning"/>), which the walk gives where the rows
+    /// reach a client; null for a result without one.
+    /// </summary>
+    public Diagnostic? Unnamed { get; init; }
 }

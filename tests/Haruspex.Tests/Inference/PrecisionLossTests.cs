@@ -69,7 +69,7 @@ public class PrecisionLossTests
 
     /// <summary>The fields that give <c>precision-loss</c>, by name.</summary>
     private static IEnumerable<string> Losing(IrDocument doc) =>
-        Fields(doc).Where(f => f.NullableBecause.Any(r => r.Rule == IrNullRule.PrecisionLoss)).Select(f => f.Name);
+        Fields(doc).Where(f => f.NullableBecause.Any(r => r.Rule == IrNullRule.PrecisionLoss)).Select(f => f.Name!);
 
     /// <summary>The sessions the theories below are inferred under, by a name that says what each declares.</summary>
     private static readonly Dictionary<string, SessionOptions> Sessions = new(StringComparer.Ordinal)

@@ -26,7 +26,7 @@ namespace Haruspex.Ir;
 /// <c>enum</c>, and a flag and its reasons must agree. It uses a small part of JSON Schema 2020-12 (<c>type</c>, <c>enum</c>,
 /// <c>const</c>, <c>properties</c>, <c>required</c>, <c>dependentRequired</c>, <c>additionalProperties</c>, <c>items</c>,
 /// <c>minItems</c>, <c>minProperties</c>, <c>maxProperties</c>, <c>minimum</c>, <c>maximum</c>, <c>minLength</c>, <c>pattern</c>,
-/// <c>anyOf</c>, <c>not</c> and <c>$ref</c>), written so that Ajv's strict mode compiles it: every <c>properties</c>,
+/// <c>dependentSchemas</c>, <c>anyOf</c>, <c>not</c> and <c>$ref</c>), written so that Ajv's strict mode compiles it: every <c>properties</c>,
 /// <c>required</c> and <c>items</c> beside the <c>type</c> it applies to, and every property required named in
 /// <c>properties</c> too. <c>IrJsonSchemaTests</c> compiles it so, with the Ajv <c>tests/emit-check</c> pins.
 /// What JSON Schema can't say (a number's form, a key given
@@ -69,10 +69,10 @@ public static class IrJsonSchema
         ("$schema", "https://json-schema.org/draft/2020-12/schema"),
         ("$id", Id),
         ("title", "haruspex.ir.json"),
-        ("description", $"An IR file of version {IrDocument.CurrentVersion}, {IrDocument.FilterVersion}, {IrDocument.FunctionsVersion}, {IrDocument.ComputedAgainVersion}, {IrDocument.SessionStateVersion}, {IrDocument.ParametersVersion}, {IrDocument.EndpointsVersion}, {IrDocument.SchemaFactsVersion}, {IrDocument.XmlVersion}, {IrDocument.DescribedVersion}, {IrDocument.FoldersVersion}, {IrDocument.BuildsVersion}, {IrDocument.StampedVersion}, {IrDocument.ExplainedVersion}, {IrDocument.DeclaredVersion}, {IrDocument.BytesVersion}, {IrDocument.TableTypesVersion}, {IrDocument.SourcesVersion}, {IrDocument.CombinedVersion} or {IrDocument.OneDatabaseVersion}: the shapes haruspex inferred for a set of database objects, of one database or (0.24) combining two, (0.25) where each field's value came from, (0.26) the table types its parameters take, (0.27) binary values, (0.28) the columns the config file declares to hold JSON of a schema, (0.29) what makes a reason so, in words, and a minimum length in code points, (0.30) the build that wrote it, (0.31) the packages the config file declared builds, (0.32) the folders of a source read from several, (0.33) the database's descriptions of objects, parameters and fields, (0.34) XML values, (0.35) facts an XML schema collection proves, (0.36) the responses the config file declares external REST endpoints to send, (0.37) the parameters declared to hold JSON of a schema, (0.38) values of the session's state, (0.39) values the server may compute again after a filter, (0.40) the JSON CLR functions are declared to return, (0.41) facts a filter proves, and (0.42) the operations of services' OpenAPI documents. The format is described in src/Haruspex.Ir/README.md."),
+        ("description", $"An IR file of version {IrDocument.CurrentVersion}, {IrDocument.ServicesVersion}, {IrDocument.FilterVersion}, {IrDocument.FunctionsVersion}, {IrDocument.ComputedAgainVersion}, {IrDocument.SessionStateVersion}, {IrDocument.ParametersVersion}, {IrDocument.EndpointsVersion}, {IrDocument.SchemaFactsVersion}, {IrDocument.XmlVersion}, {IrDocument.DescribedVersion}, {IrDocument.FoldersVersion}, {IrDocument.BuildsVersion}, {IrDocument.StampedVersion}, {IrDocument.ExplainedVersion}, {IrDocument.DeclaredVersion}, {IrDocument.BytesVersion}, {IrDocument.TableTypesVersion}, {IrDocument.SourcesVersion}, {IrDocument.CombinedVersion} or {IrDocument.OneDatabaseVersion}: the shapes haruspex inferred for a set of database objects, of one database or (0.24) combining two, (0.25) where each field's value came from, (0.26) the table types its parameters take, (0.27) binary values, (0.28) the columns the config file declares to hold JSON of a schema, (0.29) what makes a reason so, in words, and a minimum length in code points, (0.30) the build that wrote it, (0.31) the packages the config file declared builds, (0.32) the folders of a source read from several, (0.33) the database's descriptions of objects, parameters and fields, (0.34) XML values, (0.35) facts an XML schema collection proves, (0.36) the responses the config file declares external REST endpoints to send, (0.37) the parameters declared to hold JSON of a schema, (0.38) values of the session's state, (0.39) values the server may compute again after a filter, (0.40) the JSON CLR functions are declared to return, (0.41) facts a filter proves, (0.42) the operations of services' OpenAPI documents, and (0.43) result columns without a name. The format is described in src/Haruspex.Ir/README.md."),
         ("type", "object"),
         ("properties", Node(
-            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document that records an operation of a service's OpenAPI document (an endpoint's document, which this schema can't require), else {IrDocument.FilterVersion} for one that holds a fact a filter proves (a fact from filter, which this schema can't require), else {IrDocument.FunctionsVersion} for one that declares the JSON a CLR function returns (functions), else {IrDocument.ComputedAgainVersion} for one that holds a value the server may compute again (a reason of the rule computed-again, which this schema can't require), else {IrDocument.SessionStateVersion} for one that holds a value of the session's state (a reason of the rule session-state, which this schema can't require), else {IrDocument.ParametersVersion} for one that declares a parameter's JSON (parameters), else {IrDocument.EndpointsVersion} for one that declares an endpoint's response (endpoints), else {IrDocument.SchemaFactsVersion} for one that holds a fact an XML schema collection proves (a fact from xml-schema, which this schema can't require), else {IrDocument.XmlVersion} for one that holds an XML value (a scalar of kind xml, or a reason of the rule xml-value, which this schema can't require), else {IrDocument.DescribedVersion} for one that records a description (of an object, a parameter or a field, which this schema can't require), else {IrDocument.FoldersVersion} for one whose source was read from several folders (source.paths, or its baseline's), else {IrDocument.BuildsVersion} for one that records packages declared builds (source.builds, or its baseline's), else {IrDocument.StampedVersion} for one that names the build that wrote it (source.writtenBy), else {IrDocument.ExplainedVersion} for one in which a reason says what makes it so or a minimum length is in code points (a detail or a minimum's unit, which this schema can't require), else {IrDocument.DeclaredVersion} for one that declares a column's JSON (columns, or what only a declaration gives: any JSON, a fact from a declaration or an open object, which this schema can't require), else {IrDocument.BytesVersion} for one that holds a binary value (a scalar of kind bytes, which this schema can't require), else {IrDocument.TableTypesVersion} for one that defines a table type, else {IrDocument.SourcesVersion} for one that says where a field's value came from, else {IrDocument.CombinedVersion} for one combining two databases, else {IrDocument.OneDatabaseVersion}."), ("enum", Names(IrDocument.CurrentVersion, IrDocument.FilterVersion, IrDocument.FunctionsVersion, IrDocument.ComputedAgainVersion, IrDocument.SessionStateVersion, IrDocument.ParametersVersion, IrDocument.EndpointsVersion, IrDocument.SchemaFactsVersion, IrDocument.XmlVersion, IrDocument.DescribedVersion, IrDocument.FoldersVersion, IrDocument.BuildsVersion, IrDocument.StampedVersion, IrDocument.ExplainedVersion, IrDocument.DeclaredVersion, IrDocument.BytesVersion, IrDocument.TableTypesVersion, IrDocument.SourcesVersion, IrDocument.CombinedVersion, IrDocument.OneDatabaseVersion)))),
+            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document that holds a result column without a name (a field that is unnamed, which this schema can't require), else {IrDocument.ServicesVersion} for one that records an operation of a service's OpenAPI document (an endpoint's document, which this schema can't require), else {IrDocument.FilterVersion} for one that holds a fact a filter proves (a fact from filter, which this schema can't require), else {IrDocument.FunctionsVersion} for one that declares the JSON a CLR function returns (functions), else {IrDocument.ComputedAgainVersion} for one that holds a value the server may compute again (a reason of the rule computed-again, which this schema can't require), else {IrDocument.SessionStateVersion} for one that holds a value of the session's state (a reason of the rule session-state, which this schema can't require), else {IrDocument.ParametersVersion} for one that declares a parameter's JSON (parameters), else {IrDocument.EndpointsVersion} for one that declares an endpoint's response (endpoints), else {IrDocument.SchemaFactsVersion} for one that holds a fact an XML schema collection proves (a fact from xml-schema, which this schema can't require), else {IrDocument.XmlVersion} for one that holds an XML value (a scalar of kind xml, or a reason of the rule xml-value, which this schema can't require), else {IrDocument.DescribedVersion} for one that records a description (of an object, a parameter or a field, which this schema can't require), else {IrDocument.FoldersVersion} for one whose source was read from several folders (source.paths, or its baseline's), else {IrDocument.BuildsVersion} for one that records packages declared builds (source.builds, or its baseline's), else {IrDocument.StampedVersion} for one that names the build that wrote it (source.writtenBy), else {IrDocument.ExplainedVersion} for one in which a reason says what makes it so or a minimum length is in code points (a detail or a minimum's unit, which this schema can't require), else {IrDocument.DeclaredVersion} for one that declares a column's JSON (columns, or what only a declaration gives: any JSON, a fact from a declaration or an open object, which this schema can't require), else {IrDocument.BytesVersion} for one that holds a binary value (a scalar of kind bytes, which this schema can't require), else {IrDocument.TableTypesVersion} for one that defines a table type, else {IrDocument.SourcesVersion} for one that says where a field's value came from, else {IrDocument.CombinedVersion} for one combining two databases, else {IrDocument.OneDatabaseVersion}."), ("enum", Names(IrDocument.CurrentVersion, IrDocument.ServicesVersion, IrDocument.FilterVersion, IrDocument.FunctionsVersion, IrDocument.ComputedAgainVersion, IrDocument.SessionStateVersion, IrDocument.ParametersVersion, IrDocument.EndpointsVersion, IrDocument.SchemaFactsVersion, IrDocument.XmlVersion, IrDocument.DescribedVersion, IrDocument.FoldersVersion, IrDocument.BuildsVersion, IrDocument.StampedVersion, IrDocument.ExplainedVersion, IrDocument.DeclaredVersion, IrDocument.BytesVersion, IrDocument.TableTypesVersion, IrDocument.SourcesVersion, IrDocument.CombinedVersion, IrDocument.OneDatabaseVersion)))),
             ("source", Source(
                 "Where the shapes were inferred from.",
                 ("baseline", Source("For a document combining two databases (0.24), where the other, the baseline, was read from. Always given when irVersion is 0.24, never when it is 0.23.")))),
@@ -130,7 +130,7 @@ public static class IrJsonSchema
     [
         Label(IrDocument.OneDatabaseVersion, combined: false),
         Label(IrDocument.CombinedVersion, combined: true),
-        .. ((string[])[IrDocument.SourcesVersion, IrDocument.TableTypesVersion, IrDocument.BytesVersion, IrDocument.DeclaredVersion, IrDocument.ExplainedVersion, IrDocument.StampedVersion, IrDocument.BuildsVersion, IrDocument.FoldersVersion, IrDocument.DescribedVersion, IrDocument.XmlVersion, IrDocument.SchemaFactsVersion, IrDocument.EndpointsVersion, IrDocument.ParametersVersion, IrDocument.SessionStateVersion, IrDocument.ComputedAgainVersion, IrDocument.FunctionsVersion, IrDocument.FilterVersion, IrDocument.CurrentVersion])
+        .. ((string[])[IrDocument.SourcesVersion, IrDocument.TableTypesVersion, IrDocument.BytesVersion, IrDocument.DeclaredVersion, IrDocument.ExplainedVersion, IrDocument.StampedVersion, IrDocument.BuildsVersion, IrDocument.FoldersVersion, IrDocument.DescribedVersion, IrDocument.XmlVersion, IrDocument.SchemaFactsVersion, IrDocument.EndpointsVersion, IrDocument.ParametersVersion, IrDocument.SessionStateVersion, IrDocument.ComputedAgainVersion, IrDocument.FunctionsVersion, IrDocument.FilterVersion, IrDocument.ServicesVersion, IrDocument.CurrentVersion])
             .SelectMany(version => (JsonNode[])[Label(version, combined: false), Label(version, combined: true)]),
     ];
 
@@ -209,7 +209,8 @@ public static class IrJsonSchema
             return source;
         }
 
-        string[] notInField = [.. combined ? [] : (string[])["sides"], .. sources ? [] : (string[])["from", "sides"], .. describes ? [] : (string[])["description"]];
+        // Before 0.43 every field has a name: none is unnamed. That a document of 0.43 holds one is the reader's to check.
+        string[] notInField = [.. combined ? [] : (string[])["sides"], .. sources ? [] : (string[])["from", "sides"], .. describes ? [] : (string[])["description"], .. IrDocument.IsSince(version, IrDocument.CurrentVersion) ? [] : (string[])["unnamed"]];
         var field = notInField.Length > 0 ? Lacking([.. notInField.Distinct()]) : Node(("type", "object"));
         if (!combined)
         {
@@ -295,7 +296,7 @@ public static class IrJsonSchema
 
         // An operation of a service's document is recorded with the document from 0.42 on. That a document of 0.42 records one is
         // the reader's to check, as the schema's subset has no "contains".
-        if (endpoints && version != IrDocument.CurrentVersion)
+        if (endpoints && !IrDocument.IsSince(version, IrDocument.ServicesVersion))
         {
             properties["endpoints"] = Node(("type", "array"), ("items", Lacking(["document"])));
         }
@@ -439,11 +440,12 @@ public static class IrJsonSchema
             ["columns"],
             ("columns", Node(("type", "array"), ("minItems", 1), ("items", Node(("type", "string"))))),
             ("ignoresDuplicates", Flag("Whether a row whose key another has is dropped without an error; left out when false.")))),
-        ("field", Agreeing(
+        ("field", Named(Agreeing(
             Closed(
                 "A field of an object type.",
-                ["name", "type", "presence", "nullable"],
-                ("name", Text("The key or column name.")),
+                ["type", "presence", "nullable"],
+                ("name", Text("The key or column name; left out for a result column without one, which says it is unnamed.")),
+                ("unnamed", Node(("description", "A result column without a name, which SQL Server sends with the empty name and describes with none (0.43): it is a column of a rowset's row, read by its place, and has no name. Left out for a field with a name."), ("const", true))),
                 ("description", Description("The database's description of the one column the field is, unchanged (0.33), from an extended property; left out when it has none, and for a field derived from several columns or an expression.")),
                 ("type", Ref("type")),
                 ("presence", Vocabulary<IrPresence>(IrWireNames.Of)),
@@ -452,7 +454,7 @@ public static class IrJsonSchema
                 ("from", Ref("from")),
                 ("sides", Sides())),
             "nullable",
-            "nullableBecause")),
+            "nullableBecause"))),
         ("from", Node(
             ("description", "The table columns a value is read from, in the order the SQL first reads them (0.25). Left out when it reads none directly."),
             ("type", "array"),
@@ -796,6 +798,17 @@ public static class IrJsonSchema
             ("not", Having("text")));
         schema.Add("anyOf", new JsonArray(query, other));
         return schema;
+    }
+
+    /// <summary>
+    /// A field with a name, or a result column without one (0.43), which says so: one of the two, never both. Said in the subset's
+    /// words, as a field that doesn't lack both and, when unnamed, lacks a name.
+    /// </summary>
+    private static JsonObject Named(JsonObject field)
+    {
+        field.Add("not", Lacking("name", "unnamed"));
+        field.Add("dependentSchemas", Node(("unnamed", Lacking("name"))));
+        return field;
     }
 
     /// <summary>

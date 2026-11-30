@@ -65,15 +65,17 @@ internal static class ResultsComparison
 
         private string? Object(IrObjectType a, IrObjectType b, string path)
         {
-            var keys = a.Fields.Select(f => f.Name).Order(StringComparer.Ordinal).ToList();
-            var declaredKeys = b.Fields.Select(f => f.Name).Order(StringComparer.Ordinal).ToList();
+            // A column without a name is its place (decision 0159), which no declared key matches.
+            var keys = a.Fields.Select(KeyOf).Order(StringComparer.Ordinal).ToList();
+            var declaredKeys = b.Fields.Select(KeyOf).Order(StringComparer.Ordinal).ToList();
             if (!keys.SequenceEqual(declaredKeys, StringComparer.Ordinal))
                 return $"{path}: the inference says the keys {Keys(keys)}, the declaration {Keys(declaredKeys)}.";
 
-            foreach (var x in a.Fields)
+            // The keys are the same, and a declaration names every key, so every field here has a name.
+            foreach (var (name, x) in IrKeyedRow.Named(a.Fields))
             {
-                var y = b.Fields.Single(f => f.Name == x.Name);
-                var at = path + IrPath.Key(x.Name);
+                var y = b.Fields.Single(f => f.Name == name);
+                var at = path + IrPath.Key(name);
 
                 // A key that is never null is always there, whatever its presence says.
                 var (left, kept) = (x.Nullable && x.Presence == IrPresence.OmittedWhenNull, y.Nullable && y.Presence == IrPresence.OmittedWhenNull);
@@ -95,6 +97,9 @@ internal static class ResultsComparison
         /// <summary>The same kind; a declared format, where there is one, the same as the inferred.</summary>
         private static bool Same(IrScalar a, IrScalar b) =>
             a.Kind == b.Kind && (b.Format is null ? a.Kind != IrScalarKind.Datetime : b.Format == a.Format);
+
+        /// <summary>A field's key, or its place for a column without a name (<c>[#2]</c>).</summary>
+        private static string KeyOf(IrField field, int position) => field.Name ?? IrPath.Render([new IrPathColumn(position + 1)]);
 
         private static string Keys(List<string> keys) => keys.Count == 0 ? "none" : string.Join(", ", keys.Select(k => $"\"{k}\""));
 

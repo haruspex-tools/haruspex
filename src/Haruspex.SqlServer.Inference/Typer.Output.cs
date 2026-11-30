@@ -106,7 +106,7 @@ internal sealed partial class Typer
             // Every source in the USING tree: a joined USING is null-extended as a whole.
             var reading = new OutputReading(mergeActions, output.Written, output.Unmatched, output.Unmatched.Count > 0 ? because : null);
             return Query(output.Query, scope.Outputting(reading));
-        }, why => new Row([new RowColumn(null, Value.Unknown(why), location)], null));
+        }, why => new Row([], why));
     }
 
     /// <summary>

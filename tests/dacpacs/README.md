@@ -61,7 +61,7 @@ comment lists the rest each group needs. Microsoft.Build.Sql's tasks target .NET
 `DOTNET_ROLL_FORWARD=Major`. Until it ran outside the maintainer's own container, some packages were built by hand the same
 way, from the project `build.sh` writes, with the .NET 10 SDK and that setting: `orchard/*.dacpac` and the fixtures `beads`,
 `folds`, `gallery` and `parcels` on macOS on 23 Nov 2026, `atelier/atelier.dacpac` and `fixtures/fittings.dacpac` on 24 Nov
-2026, and `fixtures/lectern.dacpac` in WSL on 26 Nov 2026; `versions/atelier-extract.dacpac` was extracted from atelier's the
+2026, `fixtures/lectern.dacpac` in WSL on 26 Nov 2026, and `fixtures/tallies.dacpac` in WSL on 30 Nov 2026; `versions/atelier-extract.dacpac` was extracted from atelier's the
 same day with SqlPackage 170.2.70 in the .NET SDK's container, as `build.sh extract` does.
 
 A package's `Origin.xml` records when it was built, so a rebuild changes every file even when nothing else has. Rebuild

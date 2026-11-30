@@ -128,10 +128,33 @@ public class JsonSchemaAcceptanceTests(SqlServerFixture server)
             // FOR JSON refuses; each value goes back under its column's name, as the server wrote it.
             using var written = JsonDocument.Parse(row);
             json.WriteStartObject();
+            var unnamed = new List<string>();
             for (var c = 0; c < set.Columns.Count; c++)
             {
+                var value = written.RootElement.GetProperty(Position(c)).GetRawText();
+                if (set.Columns[c].Length == 0)
+                {
+                    unnamed.Add(value);
+                    continue;
+                }
+
                 json.WritePropertyName(set.Columns[c]);
-                json.WriteRawValue(written.RootElement.GetProperty(Position(c)).GetRawText());
+                json.WriteRawValue(value);
+            }
+
+            // Columns without a name have no form of FOR JSON's (13605), so the document gives them the reader convention's, as the
+            // mssql driver keys them (IrKeyedRow, MssqlDriverObservationTests.UnnamedColumns.cs): under one key "", a NULL before the
+            // first value dropped, one value as itself and several as an array.
+            if (unnamed.Count > 0)
+            {
+                var kept = unnamed.SkipWhile(v => v == "null").ToList();
+                json.WritePropertyName(IrKeyedRow.Key);
+                json.WriteRawValue(kept.Count switch
+                {
+                    0 => "null",
+                    1 => kept[0],
+                    _ => "[" + string.Join(",", kept) + "]",
+                });
             }
 
             json.WriteEndObject();

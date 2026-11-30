@@ -1,0 +1,12 @@
+column tallies.sale.amount decimal(9,2) at tables/sale.sql:5:5
+column tallies.sale.customer_id int at tables/sale.sql:4:5
+column tallies.sale.note nvarchar(40) at tables/sale.sql:6:5
+column tallies.sale.sale_id int at tables/sale.sql:3:5
+key tallies.sale unnamed (sale_id) at tables/sale.sql:3:40
+procedure tallies.customer_counts at procedures/customer_counts.sql:2:1
+procedure tallies.customer_totals at procedures/customer_totals.sql:3:1
+procedure tallies.sale_codes at procedures/sale_codes.sql:2:1
+procedure tallies.sale_count at procedures/sale_count.sql:2:1
+procedure tallies.sale_marks at procedures/sale_marks.sql:3:1
+procedure tallies.sale_notes at procedures/sale_notes.sql:2:1
+table tallies.sale at tables/sale.sql:1:1

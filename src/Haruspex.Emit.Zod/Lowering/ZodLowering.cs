@@ -259,12 +259,15 @@ internal static class ZodLowering
         // A field that refers back into its own cycle (a tree's children) is a getter, Zod 4's form for recursive objects:
         // the schema it names may not be declared yet, and TypeScript infers the type through a getter without casts. Every
         // such reference is one, whichever type of the cycle is declared first.
-        var properties = named.Type.Fields.Select(field => new ZodProperty(
-            field.Name,
-            types.Field(field, named.Encoding).Described(field.Description),
+        // A rowset's row as the mssql driver keys it: its columns without a name under one key, "" (IrKeyedRow, decision 0159).
+        // The key of unnamed columns the driver hands over row by row otherwise is unknown with no IR unknown of its own: its
+        // comment says why (IrFieldText.Keyed), so the note every unknown has, pointing at the IR's unknowns, is left out.
+        var properties = IrKeyedRow.Fields(named.Type).Select(field => new ZodProperty(
+            field.Name ?? IrKeyedRow.Key,
+            (field is { Name: IrKeyedRow.Key, Type: IrUnknownType } ? Z("unknown") : types.Field(field, named.Encoding)).Described(field.Description),
             Getter: IrTypeTree.References(field.Type).Any(reference => plan.Graph.OnOneCycle(named.Name, reference)))
         {
-            Explanation = explained ? [.. IrFieldText.Of(plan.Document, named.Name, field, plan.Options.Comments)] : [],
+            Explanation = explained ? [.. IrFieldText.Keyed(plan.Document, named.Name, field, plan.Options.Comments)] : [],
             Description = field.Description,
         });
         return new ZodDeclaration(named.Name, null, new ObjectSchema([.. properties], plan.Options.Objects == ZodObjects.Strict && !named.Type.Open) { Loose = named.Type.Open });
@@ -276,7 +279,7 @@ internal static class ZodLowering
     /// </summary>
     private static EquatableArray<string> Explanation(IrObjectType type, string name, ZodPlan plan) =>
     [
-        .. type.Fields.SelectMany(field => IrFieldText.Of(plan.Document, name, field, plan.Options.Comments).Select(line => $"{field.Name}: {line}")),
+        .. IrKeyedRow.Fields(type).SelectMany(field => IrFieldText.Keyed(plan.Document, name, field, plan.Options.Comments).Select(line => $"{(field.Name is "" ? "\"\"" : field.Name)}: {line}")),
     ];
 
     /// <summary>

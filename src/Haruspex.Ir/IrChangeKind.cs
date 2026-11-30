@@ -76,6 +76,13 @@ public enum IrChangeKind
     /// <summary>The fields both types have are in another order.</summary>
     FieldsReordered,
 
+    /// <summary>
+    /// A result column was given a name where it had none, or lost the one it had: the key a reader by name finds it under changed
+    /// (<see cref="IrChange.Before"/> and <see cref="IrChange.After"/> are the names, null for none).
+    /// Why: docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md.
+    /// </summary>
+    ColumnNamed,
+
     /// <summary>A value proved never null may now be null: a field, an array's items, a record's values, a tuple's element.</summary>
     BecameNullable,
 

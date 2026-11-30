@@ -267,17 +267,24 @@ public static partial class IrFit
             /// list is set aside, or refused under <c>"objects": "strict"</c>; a key it lists must arrive whenever it requires it.
             /// A key's order is no matter: an object is read by its keys' names.
             /// </summary>
+            /// <summary>A keyed field's key (<see cref="IrKeyedRow.Fields"/> names every one).</summary>
+            private static string KeyOf(IrField field) => field.Name ?? IrKeyedRow.Key;
+
             private void Reference(IrPathSegment[] path, string accepting, string given)
             {
                 if (!followed.Add((accepting, given)))
                     return;
 
-                var fields = Given.Types[given].Fields.ToDictionary(f => f.Name, StringComparer.Ordinal);
-                var known = Accepting.Types[accepting].Fields.ToDictionary(f => f.Name, StringComparer.Ordinal);
-                foreach (var field in Accepting.Types[accepting].Fields)
+                // The application reads a row by its keys, so columns without a name are compared as the key "" it finds them
+                // under (IrKeyedRow): a column given a name is a key gone and a key added.
+                var accepted = IrKeyedRow.Fields(Accepting.Types[accepting]);
+                var sent = IrKeyedRow.Fields(Given.Types[given]);
+                var fields = sent.ToDictionary(KeyOf, StringComparer.Ordinal);
+                var known = accepted.ToDictionary(KeyOf, StringComparer.Ordinal);
+                foreach (var field in accepted)
                 {
-                    IrPathSegment[] at = [.. path, new IrPathKey(field.Name)];
-                    if (!fields.TryGetValue(field.Name, out var arrives))
+                    IrPathSegment[] at = [.. path, new IrPathKey(KeyOf(field))];
+                    if (!fields.TryGetValue(KeyOf(field), out var arrives))
                     {
                         // A key the schema already allows to be left out may go: it then never arrives, which it accepts.
                         if (field.Presence == IrPresence.Always)
@@ -295,12 +302,12 @@ public static partial class IrFit
                     Type(at, field.Type, arrives.Type);
                 }
 
-                foreach (var field in Given.Types[given].Fields.Where(f => !known.ContainsKey(f.Name)))
+                foreach (var field in sent.Where(f => !known.ContainsKey(KeyOf(f))))
                 {
                     var strict = walk.Options.StrictObjects;
                     Report(
                         IrChangeKind.FieldAdded,
-                        [.. path, new IrPathKey(field.Name)],
+                        [.. path, new IrPathKey(KeyOf(field))],
                         strict ? IrFitVerdict.Refused : IrFitVerdict.Ignored,
                         strict ? "the application's schema, with \"objects\": \"strict\", refuses a key it doesn't list" : "the application's schema strips a key it doesn't list",
                         null,

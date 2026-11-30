@@ -225,7 +225,7 @@ public class CodePageReadTests
         // Under 1252, {"Ω":"x","O":1} is stored as {"O":"x","O":1}: "Ω" is never found by a path, "O" may be read as "x", and a
         // plain read holds a key the schema doesn't list. A key of another length ("long") can't be one Ω becomes.
         var type = KeyedType(column, "SQL_Latin1_General_CP1_CI_AS");
-        var field = type.Fields.ToDictionary(f => f.Name);
+        var field = type.Fields.ToDictionary(f => f.Name!);
 
         Assert.True(type.Open);
         Assert.Equal(IrPresence.Optional, field["Ω"].Presence);

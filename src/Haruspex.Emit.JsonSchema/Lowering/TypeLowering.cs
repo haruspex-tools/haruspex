@@ -45,7 +45,8 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     /// </summary>
     public Schema Field(IrField field, Place? place)
     {
-        var at = place?.Then(new IrPathKey(field.Name));
+        // A field of a row as a reader by name receives it (IrKeyedRow.Fields), so every one has a key.
+        var at = place?.Then(new IrPathKey(field.Name ?? IrKeyedRow.Key));
         var value = Type(field.Type, at);
         var schema = field.Presence switch
         {
@@ -143,7 +144,7 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     /// <summary>The keys of a variant that is an object, or a plain array of one; null for any other.</summary>
     private List<string>? ObjectKeys(IrType type) => type switch
     {
-        IrRef reference when types.TryGetValue(reference.Name, out var target) => [.. target.Fields.Select(f => f.Name)],
+        IrRef reference when types.TryGetValue(reference.Name, out var target) => [.. IrKeyedRow.Fields(target).Select(f => f.Name ?? IrKeyedRow.Key)],
         IrArray { Items: IrRef reference, MinItems: null, MaxItems: null, ItemsNullable: false } => ObjectKeys(reference),
         _ => null,
     };

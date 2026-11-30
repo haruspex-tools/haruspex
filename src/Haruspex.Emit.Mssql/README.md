@@ -85,6 +85,10 @@ files of several config files are ([decision 0074](https://github.com/haruspex-t
   `output` for the `OUTPUT` parameters, and `returnValue` when the code may be other than 0; and nothing, when there is nothing
   to hand back. A `FOR JSON` result is read as
   decision 0048 fixes, whether the pool parses JSON or not.
+- **A row is what the driver builds**, checked as it arrives. Its columns without a name are under the one key `""`, as the
+  driver keys them, which the Zod module's schemas state by the IR's reader convention (`IrKeyedRow`): the function reads
+  nothing by position, and a test double that stands in for the driver gives `""` too
+  ([decision 0159](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md)).
 - **It reads the result sets its procedure lists, and ignores any after them**, so a database deployed ahead of the
   application with a trailing set more doesn't break it; `MssqlOptions.RefusesExtraResultSets`, which `"objects": "strict"`
   sets, refuses them. A set every call returns that doesn't arrive is a `ResultError` either way, since read as `[]` it would

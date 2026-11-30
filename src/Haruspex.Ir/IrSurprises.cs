@@ -23,7 +23,8 @@ public static class IrSurprises
         // A key left out when null is one only through its null reasons: when they are all declared, it is FOR JSON's rule for
         // every null, which the module says once, and when one isn't, that reason is the surprise. A key left out whatever its
         // value (a combined document's) always is.
-        return Reasons(field).Count > 0 || field.Presence == IrPresence.Optional || TypeDiffers(field) || field.Type is IrUnknownType;
+        // A column without a name is one: a reader by name finds it under "" (IrKeyedRow), which its SQL should name.
+        return Reasons(field).Count > 0 || field.Presence == IrPresence.Optional || TypeDiffers(field) || field.Type is IrUnknownType || field.Unnamed;
     }
 
     /// <summary>The reasons a field may be null that its declarations don't give, in the order the IR lists them.</summary>

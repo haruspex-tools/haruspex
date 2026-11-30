@@ -44,6 +44,8 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
 
         var field = place.Field;
         Say(output, $"{target} {place.Path}: {IrClaimText.Value(field.Type, field.Nullable)}{Presence(field)}");
+        if (field.Unnamed && IrKeyedRow.Unnamed(document.Types[place.TypeName]) is { } columns)
+            Say(output, "  no name: " + IrKeyedRow.Explanation(columns));
         Steps(output, field.From, field.NullableBecause, baseline: false, "  ");
         if (IrSurprises.TypeDiffers(field) && field.Type is IrScalar { Sql: { } own })
             Say(output, $"  type {own}: what it is computed with makes it another type than its column's");
@@ -164,14 +166,36 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
         var type = document.Types[place.TypeName];
         if (type.Identity is not { } identity)
             return [];
-        var path = identity.Path + IrPath.Key(place.Field.Name);
+        var path = identity.Path + KeyOf(type, place.Field);
         return document.Unknowns.Where(u => u.Object == identity.Object && u.Path == path);
+    }
+
+    /// <summary>A field's segment in its type's paths: its key, or its place for a column without a name (<c>[#2]</c>).</summary>
+    private static string KeyOf(IrObjectType type, IrField field) =>
+        IrPath.Key(field, type.Fields.Select((f, i) => (f, i)).FirstOrDefault(p => ReferenceEquals(p.f, field)).i);
+
+    /// <summary>
+    /// The key <c>""</c> of a row, as a reader by name receives it (<see cref="IrKeyedRow"/>): what it holds and why, then each column
+    /// without a name in full.
+    /// </summary>
+    public void Keyed(string target, string path, IReadOnlyList<IrFieldPlace> columns, TextWriter output)
+    {
+        var keyed = IrKeyedRow.Unnamed(document.Types[columns[0].TypeName]);
+        if (!json && keyed is { } columnsKeyed)
+        {
+            var key = IrKeyedRow.Field(columnsKeyed);
+            Say(output, $"{target} {path}: {IrClaimText.Value(key.Type, key.Nullable)}");
+            Say(output, "  " + IrKeyedRow.Explanation(columnsKeyed));
+        }
+
+        foreach (var column in columns)
+            Field(target, column, output);
     }
 
     /// <summary>A field of a type that belongs to no one object, named by the type; every field that is a surprise when none is named.</summary>
     public void Type(string name, IrField? field, TextWriter output)
     {
-        var places = document.Types[name].Fields.Select(f => new IrFieldPlace(name, f, IrPath.Render([new IrPathKey(f.Name)]))).ToList();
+        var places = document.Types[name].Fields.Select((f, i) => new IrFieldPlace(name, f, IrPath.Render([IrPath.Field(f, i)]))).ToList();
         if (field is not null)
             Field(name, places.First(p => p.Field == field), output);
         else
@@ -290,6 +314,8 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
         w.WriteStartObject();
         w.WriteString("path", place.Path);
         w.WriteString("type", place.TypeName);
+        if (field.Unnamed)
+            w.WriteBoolean("unnamed", true);
         w.WriteString("value", IrClaimText.Value(field.Type, field.Nullable));
         if (field.Type is IrScalar { Sql: { } sql })
             w.WriteString("sql", sql);
@@ -430,7 +456,7 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
         var type = document.Types[place.TypeName];
         if (type.Identity is not { } identity)
             return null;
-        var path = identity.Path + IrPath.Key(place.Field.Name);
+        var path = identity.Path + KeyOf(type, place.Field);
         return document.Overrides.FirstOrDefault(o => o.Object == identity.Object && o.Path == path);
     }
 

@@ -1,0 +1,15 @@
+// The runs of the tallies fixture against SQL Server, found by the differential tests. tests/fixtures/README.md says what each
+// key means.
+{
+  // The fixture is about columns without a name, not about scalar facts, so the seed is not held to every edge.
+  "seedReachesEveryEdge": false,
+
+  "runs": [
+    { "name": "customer_totals", "procedure": "tallies.customer_totals" },
+    { "name": "sale_count", "procedure": "tallies.sale_count" },
+    { "name": "sale_notes, a note and none", "procedure": "tallies.sale_notes" },
+    { "name": "sale_marks, a NULL first in one row", "procedure": "tallies.sale_marks" },
+    { "name": "sale_codes", "procedure": "tallies.sale_codes" },
+    { "name": "customer_counts", "procedure": "tallies.customer_counts" }
+  ]
+}

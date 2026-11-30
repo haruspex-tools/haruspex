@@ -24,7 +24,7 @@ public class IrReaderSchemaAgreementTests
     /// <summary>A key no object of the format has.</summary>
     private const string Stranger = "notInTheFormat";
 
-    private static readonly string File = IrJsonWriter.Write(IrSamples.Documented);
+    private static readonly string File = IrJsonWriter.Write(IrSamples.Unnamed);
 
     /// <summary>Every property of every object in the sample's file, as the JSON Pointer of the object and the key.</summary>
     public static TheoryData<string, string> Properties { get; } = [.. PropertyLocations()];
@@ -46,6 +46,15 @@ public class IrReaderSchemaAgreementTests
 
         var schemaErrors = SchemaErrors(text);
         var refusal = Refusal(text);
+
+        // The type that holds the sample's only column without a name (0.43), removed, leaves a document labelled 0.43 that holds
+        // none, which the reader refuses first, by its label: only the reader sees either.
+        if (location == "/types" && key == "FindOrdersRow")
+        {
+            Assert.Empty(schemaErrors);
+            Assert.Equal("$.irVersion", refusal?.Path);
+            return;
+        }
 
         // The things the reader refuses that the schema can't see: a type or a fold removed while something still names it.
         if (location == "/types" && File.Contains($"\"ref\": \"{key}\"", StringComparison.Ordinal))
@@ -101,12 +110,20 @@ public class IrReaderSchemaAgreementTests
             return;
         }
 
-        // An operation of a service's document (0.42), which a document labelled 0.42 must record somewhere: the schema's subset
-        // can't say "some endpoint has one".
+        // An operation of a service's document (0.42) is optional on an endpoint: the sample is 0.43 by its column without a name,
+        // so it stays that without one. That a document labelled 0.42 records one is "Breakages"'.
         if (location.StartsWith("/endpoints/", StringComparison.Ordinal) && key == "document")
         {
             Assert.Empty(schemaErrors);
-            Assert.Equal("$.irVersion", refusal?.Path);
+            Assert.Null(refusal);
+            return;
+        }
+
+        // A column without a name (0.43) says so in its name's place, so a field without it lacks a name, which the reader names.
+        if (key == "unnamed")
+        {
+            Assert.NotEmpty(schemaErrors);
+            Assert.Equal(ReaderPath(location) + ".name", refusal?.Path);
             return;
         }
 
@@ -168,6 +185,7 @@ public class IrReaderSchemaAgreementTests
     private const string NamesNothing = "a name that names nothing";
     private const string NamedTwice = "a name given twice";
     private const string Label = "what a label says of the whole document";
+    private const string RowsOnly = "a column without a name outside a rowset's row";
 
     /// <summary>
     /// Ways to break a file of a sample, by a value or a label rather than a property: each says which side refuses it. The reader
@@ -326,6 +344,14 @@ public class IrReaderSchemaAgreementTests
         ["a declared parameter's file hash in capitals"] = (Parameters, json => FirstFile(json["parameters"]![0]!["files"]!).ReplaceWith(new string('C', 64)), null),
         ["a parameter's content in 0.36"] = (Endpoints, json => json["objects"]![0]!["parameters"]![0]!["content"] = JsonNode.Parse("""{ "kind": "string" }"""), null),
 
+        // A column without a name (0.43) says so in its name's place, only in a rowset's row, and labels its document 0.43.
+        ["0.43: no column without a name"] = (Documented, json => json["irVersion"] = "0.43", Label),
+        ["0.42, said of a document that holds a column without a name"] = (Unnamed, json => json["irVersion"] = "0.42", null),
+        ["a field both named and unnamed"] = (Unnamed, json => UnnamedField(json)["name"] = "extra", null),
+        ["a field neither named nor unnamed"] = (Unnamed, json => UnnamedField(json).Remove("unnamed"), null),
+        ["a field unnamed false"] = (Unnamed, json => UnnamedField(json)["unnamed"] = false, null),
+        ["a column without a name in an object of JSON"] = (Unnamed, json => json["types"]!["OrderRow"]!["fields"]!.AsArray().Add(JsonNode.Parse("""{ "unnamed": true, "type": { "kind": "number", "format": "int32", "sql": "int" }, "presence": "always", "nullable": false }""")), RowsOnly),
+
         // A binary value says only its length, in bytes.
         ["a binary value's length in code units"] = (Binary, json => Signature(json)["length"]!["unit"] = "utf16", null),
         ["a binary value's length with an encoding"] = (Binary, json => Signature(json)["length"]!["encoding"] = "single-byte", null),
@@ -453,6 +479,13 @@ public class IrReaderSchemaAgreementTests
     private static string Endpoints() => IrJsonWriter.Write(IrSamples.Endpoints);
 
     private static string Parameters() => IrJsonWriter.Write(IrSamples.Parameters);
+
+    private static string Documented() => IrJsonWriter.Write(IrSamples.Documented);
+
+    private static string Unnamed() => IrJsonWriter.Write(IrSamples.Unnamed);
+
+    /// <summary>The sample's one column without a name, in the query's row.</summary>
+    private static JsonObject UnnamedField(JsonObject json) => json["types"]!["FindOrdersRow"]!["fields"]!.AsArray().Single(f => f!["unnamed"] is not null)!.AsObject();
 
     /// <summary>The type of the XML sample's field <c>spec</c>, an <c>xml(sales.spec_schema)</c>.</summary>
     private static JsonObject Spec(JsonObject json) => json["types"]!["FindOrdersRow"]!["fields"]!.AsArray().Single(f => (string?)f!["name"] == "spec")!["type"]!.AsObject();

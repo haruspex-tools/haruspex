@@ -74,6 +74,7 @@ reason.
 | [HAR2103](HAR2103.md) | warning | The callers' UNMASK isn't applied |
 | [HAR2104](HAR2104.md) | warning | A declared result column narrower than the callee's |
 | [HAR2105](HAR2105.md) | warning | Declared result sets the callee never returns |
+| [HAR2106](HAR2106.md) | warning | A result column without a name |
 
 ## Reading the config file
 

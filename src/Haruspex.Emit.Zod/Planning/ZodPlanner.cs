@@ -178,7 +178,7 @@ internal static class ZodPlanner
     /// </summary>
     private static void RequireUsableKeys(string name, IrObjectType type, string reachedBy, List<Diagnostic> refusals)
     {
-        if (type.Fields.FirstOrDefault(f => TypeScriptNames.IsUnusableKey(f.Name)) is { } field)
+        if (type.Fields.FirstOrDefault(f => f.Name is { } key && TypeScriptNames.IsUnusableKey(key)) is { } field)
             refusals.Add(ZodCodes.KeyUnusable.At(null, $"The type {name}, {reachedBy}, has a key named {field.Name}, which Zod never checks and an object literal can't hold; name it otherwise in the SQL."));
     }
 
@@ -191,7 +191,7 @@ internal static class ZodPlanner
     /// </summary>
     private static void RequireDriverColumns(string name, IrObjectType type, IrObject obj, List<Diagnostic> refusals)
     {
-        if (type.Fields.FirstOrDefault(f => TypeScriptNames.IsInheritedMember(f.Name) && !TypeScriptNames.IsUnusableKey(f.Name)) is { } field)
+        if (type.Fields.FirstOrDefault(f => f.Name is { } key && TypeScriptNames.IsInheritedMember(key) && !TypeScriptNames.IsUnusableKey(key)) is { } field)
             refusals.Add(ZodCodes.ColumnUnusable.At(null, $"The type {name}, which {obj.Id} returns as rows, has a column named {field.Name}, which the mssql driver hands over as an array of the member every object inherits and the value; name it otherwise in the SQL."));
     }
 

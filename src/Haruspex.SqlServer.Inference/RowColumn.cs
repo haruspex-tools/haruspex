@@ -44,4 +44,17 @@ internal sealed record RowColumn(string? Name, Value Value, SourceLocation At, T
     /// <c>FOR JSON AUTO</c> over more than one table places it where it stands (<c>Typer.NeverBecomesAColumn</c>).
     /// </summary>
     public bool StaysAnExpression { get; init; }
+
+    /// <summary>
+    /// For a column without a name, what makes it so, for messages: its expression's text (<c>count(*)</c>), or null when it has
+    /// a name or none was written. A set operation keeps its first query's, whose names it takes (decision 0159).
+    /// </summary>
+    public string? Unnamed { get; init; }
+
+    /// <summary>
+    /// Whether SQL Server names it after a column the model doesn't record, so that its name is not known though it has one:
+    /// <c>$ROWGUID</c>, and <c>$IDENTITY</c> of anything but a table (<see cref="Binder.ColumnName(SelectScalarExpression, QueryScope)"/>).
+    /// A set operation keeps its first query's.
+    /// </summary>
+    public bool NameNotKnown { get; init; }
 }

@@ -124,7 +124,8 @@ internal static class ParameterLowering
     /// </summary>
     public static ZodDeclaration TableRow(string name, IrObjectType row, TypeLowering types)
     {
-        var properties = row.Fields.Select(f => new ZodProperty(f.Name, f.Nullable ? Value(f.Type, types, inTable: true).Then("nullable") : Value(f.Type, types, inTable: true)));
+        // A table type's columns all have names: only a rowset's row has a column without one, which the IR's reader holds to.
+        var properties = row.Fields.Select(f => new ZodProperty(f.Name ?? throw new InvalidOperationException("A table type's column has a name."), f.Nullable ? Value(f.Type, types, inTable: true).Then("nullable") : Value(f.Type, types, inTable: true)));
         var summary = row.Identity is { Object: var tableType } ? $"A row of the table type {tableType}, as a table-valued parameter sends it." : null;
         return new ZodDeclaration(name, summary, new ObjectSchema([.. properties], Strict: true));
     }

@@ -1,4 +1,5 @@
 using Haruspex.DifferentialTests.Server;
+using Haruspex.DifferentialTests.Validation;
 using Haruspex.Ir;
 
 namespace Haruspex.DifferentialTests;
@@ -34,8 +35,10 @@ public class DescribedTypeTests(SqlServerFixture server)
             // An xml column typed by a schema collection is described as xml beside the collection it is bound to, which the IR
             // spells in the type, with DOCUMENT where it is one (decision 0133).
             await using (var command = session.Command(
-                "SELECT name, system_type_name + IIF(xml_collection_name IS NULL, '', '(' + IIF(is_xml_document = 1, 'DOCUMENT ', '') + xml_collection_schema + '.' + xml_collection_name + ')') " +
-                "FROM sys.dm_exec_describe_first_result_set_for_object(OBJECT_ID(@name), 0) WHERE name IS NOT NULL;"))
+                // A column without a name is found by its place, as the IR's path finds it (decision 0159).
+                "SELECT ISNULL(name, CONCAT('[#', column_ordinal, ']')), system_type_name + IIF(xml_collection_name IS NULL, '', '(' + IIF(is_xml_document = 1, 'DOCUMENT ', '') + xml_collection_schema + '.' + xml_collection_name + ')') " +
+                // A procedure the server can't describe gives one row of its error, with no type.
+                "FROM sys.dm_exec_describe_first_result_set_for_object(OBJECT_ID(@name), 0) WHERE system_type_name IS NOT NULL;"))
             {
                 command.Parameters.AddWithValue("@name", procedure.Id);
                 await using var reader = await command.ExecuteReaderAsync(cancel);
@@ -48,10 +51,11 @@ public class DescribedTypeTests(SqlServerFixture server)
             if (described.Count == 0)
                 continue;
 
-            foreach (var field in document.Types[row.Name].Fields)
+            foreach (var (field, i) in document.Types[row.Name].Fields.Select((f, i) => (f, i)))
             {
-                if (field.Type is IrScalar { Sql: { } sql } && described.TryGetValue(field.Name, out var type) && !string.Equals(sql, type, StringComparison.OrdinalIgnoreCase))
-                    differences.Add($"{procedure.Id}.{field.Name}: the IR says {sql}, SQL Server describes {type}");
+                var key = IrValidator.KeyOf(field, i);
+                if (field.Type is IrScalar { Sql: { } sql } && described.TryGetValue(key, out var type) && !string.Equals(sql, type, StringComparison.OrdinalIgnoreCase))
+                    differences.Add($"{procedure.Id}.{key}: the IR says {sql}, SQL Server describes {type}");
             }
         }
 

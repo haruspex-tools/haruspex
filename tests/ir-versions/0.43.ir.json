@@ -1,0 +1,150 @@
+{
+  "irVersion": "0.43",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-preview-54c71d22",
+      "commit": "54c71d22b0a5a4173d54f56462c6c8bb00750cc8"
+    },
+    "path": "database",
+    "files": {
+      "procedures/sale_notes.sql": "98ae10918d7651be2f5d1274e8bd656604fad134d0140519c22c9ad9a6bba6ab",
+      "tables/sale.sql": "ee3e7851e094b00f2c2cf0d0e1b4b818aa2917e72236592831e8ba17f8c4702d"
+    }
+  },
+  "objects": [
+    {
+      "id": "tallies.sale_notes",
+      "name": "SaleNotes",
+      "kind": "procedure",
+      "at": "procedures/sale_notes.sql:2:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "SaleNotesRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "SaleNotesRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "tallies.sale_notes",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "sale_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "tallies.sale.sale_id",
+              "sql": "int",
+              "at": "tables/sale.sql:3:5"
+            }
+          ]
+        },
+        {
+          "unnamed": true,
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(41)",
+            "maxLength": {
+              "value": 41,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(41)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "tallies.sale.note"
+            }
+          ],
+          "from": [
+            {
+              "column": "tallies.sale.note",
+              "sql": "nvarchar(40)",
+              "at": "tables/sale.sql:6:5"
+            }
+          ]
+        },
+        {
+          "name": "amount",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(9,2)",
+            "digits": {
+              "precision": 9,
+              "scale": 2,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            },
+            "min": {
+              "value": -9999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            },
+            "max": {
+              "value": 9999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "tallies.sale.amount",
+              "sql": "decimal(9,2)",
+              "at": "tables/sale.sql:5:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

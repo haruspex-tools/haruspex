@@ -126,24 +126,26 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
 
             case IrRef reference when types.TryGetValue(reference.Name, out var target):
             {
-                var objects = others.OfType<IrRef>().Where(r => r.Name != reference.Name && types.ContainsKey(r.Name)).Select(r => types[r.Name]).ToList();
+                // Rows as the mssql driver keys them: columns without a name under one key, "" (IrKeyedRow, decision 0159).
+                var objects = others.OfType<IrRef>().Where(r => r.Name != reference.Name && types.ContainsKey(r.Name)).Select(r => Keyed(types[r.Name])).ToList();
                 var pair = string.Join("|", [reference.Name, .. others.OfType<IrRef>().Select(r => r.Name).Order(StringComparer.Ordinal)]);
                 if (objects.Count == 0 || seen.Contains(pair))
                     return null;
                 var within = new HashSet<string>(seen, StringComparer.Ordinal) { pair };
 
                 var properties = new List<ZodProperty>();
-                foreach (var field in target.Fields)
+                var (keyedFields, _) = Keyed(target);
+                foreach (var (key, field) in keyedFields)
                 {
-                    var theirs = objects.Select(o => o.Fields.FirstOrDefault(f => f.Name == field.Name)?.Type).OfType<IrType>().ToList();
+                    var theirs = objects.Select(o => o.Fields.FirstOrDefault(f => f.Key == key).Field?.Type).OfType<IrType>().ToList();
                     if (theirs.Count > 0 && Apart(field.Type, theirs, encoding, within) is { } refused)
-                        properties.Add(new ZodProperty(field.Name, Field(field, refused)));
+                        properties.Add(new ZodProperty(key, Field(field, refused)));
                 }
 
                 if (!target.Open)
                 {
-                    properties.AddRange(objects.Where(o => !o.Open).SelectMany(o => o.Fields.Select(f => f.Name))
-                        .Where(k => !target.Fields.Any(f => f.Name == k)).Distinct(StringComparer.Ordinal)
+                    properties.AddRange(objects.Where(o => !o.Open).SelectMany(o => o.Fields.Select(f => f.Key))
+                        .Where(k => !keyedFields.Any(f => f.Key == k)).Distinct(StringComparer.Ordinal)
                         .Select(k => new ZodProperty(k, Z("never").Then("optional"))));
                 }
 
@@ -244,4 +246,8 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
 
     /// <summary>One of Zod's ISO 8601 string formats: <c>z.iso.date()</c>.</summary>
     private static Call Iso(string format, params ZodExpression[] arguments) => new(new Name(ZodModule.ZodName + ".iso"), format, [.. arguments]);
+
+    /// <summary>An object's fields by the key a reader by name finds each under (<see cref="IrKeyedRow.Fields"/>), and whether it is open.</summary>
+    private static (List<(string Key, IrField Field)> Fields, bool Open) Keyed(IrObjectType type) =>
+        ([.. IrKeyedRow.Fields(type).Select(f => (f.Name ?? IrKeyedRow.Key, f))], type.Open);
 }

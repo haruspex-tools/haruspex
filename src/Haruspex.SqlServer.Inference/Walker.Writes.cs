@@ -115,7 +115,9 @@ internal sealed partial class Walker
         {
             var row = typer.OutputRow(spec, output, output.SelectColumns, from, where, with, inserted, deleted, written, mergeActions, because, Reading(before));
             appended++;
-            after = after.WithResults(after.Results.Append(new ResultShape(IrEncoding.Rowset, Rowset(row), [], rows), at));
+            var result = new ResultShape(IrEncoding.Rowset, Rowset(row), [], rows) { Unnamed = UnnamedWarning(row) };
+            WarnUnnamed(result);
+            after = after.WithResults(after.Results.Append(result, at));
         }
 
         if (spec.OutputIntoClause is { } into)

@@ -34,7 +34,7 @@ internal static class IrNavigation
     public static IrField Field(IrDocument doc, string name, int result = 0) => Assert.Single(Fields(doc, result), f => f.Name == name);
 
     /// <summary>The names of a type's fields, in order.</summary>
-    public static string[] Names(IrDocument doc, IrType type) => [.. Fields(doc, type).Select(f => f.Name)];
+    public static string[] Names(IrDocument doc, IrType type) => [.. Fields(doc, type).Select((f, i) => f.Name ?? IrPath.Render([IrPath.Field(f, i)]))];
 
     /// <summary>The rules that make a field nullable, such as <c>nullable-column</c>.</summary>
     public static IrNullRule[] Rules(IrField field) => [.. field.NullableBecause.Select(r => r.Rule)];

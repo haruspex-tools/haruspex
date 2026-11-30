@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Haruspex.Collections;
 using Haruspex.Ir;
 
 namespace Haruspex.DifferentialTests.Validation;
@@ -57,6 +58,12 @@ public static partial class IrValidator
 
         return run.Report();
     }
+
+    /// <summary>
+    /// A field's key in the paths the validator and its coverage write: its name as it is, or its place (<c>[#2]</c>) for a column
+    /// without a name (decision 0159).
+    /// </summary>
+    internal static string KeyOf(IrField field, int position) => field.Name ?? IrPath.Render([new IrPathColumn(position + 1)]);
 
     private sealed class Run(IrDocument document, string procedure)
     {
@@ -335,17 +342,18 @@ public static partial class IrValidator
                 if (!present.TryAdd(property.Name, property.Value))
                     Violation($"{path}.{property.Name}", "each key at most once", Shorten(property.Value.GetRawText()));
                 // An open object (a column's declared JSON) may hold keys it doesn't list, of any value.
-                else if (!type.Open && !type.Fields.Any(f => f.Name.Equals(property.Name, StringComparison.Ordinal)))
+                else if (!type.Open && !type.Fields.Any(f => property.Name.Equals(f.Name, StringComparison.Ordinal)))
                     Violation($"{path}.{property.Name}", $"no key {property.Name}: the keys are {string.Join(", ", type.Fields.Select(f => f.Name))}", Shorten(property.Value.GetRawText()));
             }
 
-            foreach (var field in type.Fields)
+            // A JSON object's keys all have names: only a rowset's row has a column without one.
+            foreach (var (field, name) in type.Fields.Select(f => (f, f.Name ?? throw new InvalidOperationException("A JSON key has a name."))))
             {
-                var fieldPath = $"{path}.{field.Name}";
-                var fieldGeneral = $"{general}.{field.Name}";
+                var fieldPath = $"{path}.{name}";
+                var fieldGeneral = $"{general}.{name}";
                 var known = field.Type is not IrUnknownType;
 
-                if (!present.TryGetValue(field.Name, out var fieldValue))
+                if (!present.TryGetValue(name, out var fieldValue))
                 {
                     if (field.Presence == IrPresence.Always)
                         Violation(fieldPath, "a key that is always present", "(absent)");
@@ -389,10 +397,10 @@ public static partial class IrValidator
             if (!expanding.Add(reference.Name))
                 return;
             var inner = objectType.Recursive ? $"<{reference.Name}>" : general;
-            foreach (var field in objectType.Fields)
+            foreach (var (field, i) in objectType.Fields.Select((f, i) => (f, i)))
             {
                 if (field.Type is not IrUnknownType)
-                    SeenNull(field.Type, $"{inner}.{field.Name}", expanding);
+                    SeenNull(field.Type, $"{inner}.{KeyOf(field, i)}", expanding);
             }
         }
 
@@ -427,21 +435,24 @@ public static partial class IrValidator
             }
         }
 
-        private void Rows(IReadOnlyList<IrField> fields, ObservedResultSet set, string path)
+        private void Rows(EquatableArray<IrField> fields, ObservedResultSet set, string path)
         {
             for (var r = 0; r < set.Rows.Count; r++)
             {
                 var rowPath = $"{path}[{r}]";
+                // A column without a name arrives named "" (UnnamedColumnObservationTests) and is matched by its place.
                 for (var c = 0; c < set.Columns.Count; c++)
                 {
-                    if (!fields.Any(f => f.Name.Equals(set.Columns[c], StringComparison.Ordinal)))
-                        Violation($"{rowPath}.{set.Columns[c]}", $"no column {set.Columns[c]}: the columns are {string.Join(", ", fields.Select(f => f.Name))}", Describe(set.Rows[r][c]));
+                    var unnamed = set.Columns[c].Length == 0 && c < fields.Count && fields[c].Unnamed;
+                    if (!unnamed && !fields.Any(f => set.Columns[c].Equals(f.Name, StringComparison.Ordinal)))
+                        Violation($"{rowPath}.{set.Columns[c]}", $"no column {set.Columns[c]}: the columns are {string.Join(", ", fields.Select((f, i) => IrPath.Render([IrPath.Field(f, i)])))}", Describe(set.Rows[r][c]));
                 }
 
-                foreach (var field in fields)
+                foreach (var (field, i) in fields.Select((f, i) => (f, i)))
                 {
-                    var fieldPath = $"{rowPath}.{field.Name}";
-                    var c = IndexOf(set.Columns, field.Name);
+                    var name = KeyOf(field, i);
+                    var fieldPath = $"{rowPath}.{name}";
+                    var c = field.Name is { } named ? IndexOf(set.Columns, named) : i < set.Columns.Count && set.Columns[i].Length == 0 ? i : -1;
                     if (c < 0)
                     {
                         Violation(fieldPath, "a column that is always present", "(absent)");
@@ -457,17 +468,17 @@ public static partial class IrValidator
                         if (!field.Nullable)
                             Violation(fieldPath, "a non-null value", "null");
                         else
-                            seen.Add(($"{path}[].{field.Name}", Seen.Null));
+                            seen.Add(($"{path}[].{name}", Seen.Null));
                         continue;
                     }
 
-                    seen.Add(($"{path}[].{field.Name}", Seen.Value));
+                    seen.Add(($"{path}[].{name}", Seen.Value));
                     if (RowsetValueProblem(field.Type, value) is { } claim)
                         Violation(fieldPath, claim, Describe(value));
                     else if (field.Type is IrJsonText { Content: { } content })
-                        Content(content, (string)value, fieldPath, $"{path}[].{field.Name}");
+                        Content(content, (string)value, fieldPath, $"{path}[].{name}");
                     else if (field.Type is IrScalar scalar && ScalarValue.FromRowset(value) is { } facetValue)
-                        Facets(scalar, facetValue, fieldPath, $"{path}[].{field.Name}");
+                        Facets(scalar, facetValue, fieldPath, $"{path}[].{name}");
                 }
             }
         }

@@ -115,7 +115,8 @@ internal static class FunctionPlanner
                 return null;
             }
 
-            columns.Add((field.Name, type));
+            // A table type's columns all have names: only a rowset's row has a column without one, which the IR's reader holds to.
+            columns.Add((field.Name ?? throw new InvalidOperationException("A table type's column has a name."), type));
         }
 
         return new TableValue(definition.Schema, definition.Name, [.. columns]);

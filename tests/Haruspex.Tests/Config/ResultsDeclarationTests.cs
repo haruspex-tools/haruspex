@@ -154,7 +154,7 @@ public class ResultsDeclarationTests
         var json = declared.Results[0];
         Assert.Equal(IrEncoding.Json, json.Encoding);
         Assert.Equal([new IrNullReason(IrNullRule.Declared, "rpt.export")], json.AbsentBecause);
-        var fields = declared.Types[Assert.IsType<IrRef>(json.Type).Name].Fields.ToDictionary(f => f.Name);
+        var fields = declared.Types[Assert.IsType<IrRef>(json.Type).Name].Fields.ToDictionary(f => f.Name!);
         Assert.Equal(IrScalarKind.Date, ((IrScalar)fields["on"].Type).Kind);
         Assert.Equal((IrScalarKind.Datetime, IrFormat.Offset), (((IrScalar)fields["at"].Type).Kind, ((IrScalar)fields["at"].Type).Format));
         Assert.Equal((IrScalarKind.Datetime, IrFormat.Local), (((IrScalar)fields["local"].Type).Kind, ((IrScalar)fields["local"].Type).Format));

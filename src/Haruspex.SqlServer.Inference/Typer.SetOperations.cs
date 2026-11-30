@@ -132,6 +132,10 @@ internal sealed partial class Typer
 
                 // So it describes a value of the set only where every query's column gives the same description.
                 Description = rows.Select(r => r.Columns[c].Description).Aggregate(CommonDescriptions.Same),
+
+                // A set operation takes its first query's names, so whether it has one, and what makes it have none, too.
+                Unnamed = first.Unnamed,
+                NameNotKnown = first.NameNotKnown,
             });
         }
 

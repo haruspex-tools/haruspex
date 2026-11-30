@@ -1,0 +1,80 @@
+{
+  "irVersion": "0.43",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-test",
+      "commit": "0000000000000000000000000000000000000000"
+    },
+    "files": {
+      "procedures/sale_count.sql": "035506a393610c4b54213010f0ebce1c512a5b7effdb357b7afd0916a6db00e9"
+    }
+  },
+  "objects": [
+    {
+      "id": "tallies.sale_count",
+      "name": "SaleCount",
+      "kind": "procedure",
+      "at": "procedures/sale_count.sql:2:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "SaleCountRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "SaleCountRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "tallies.sale_count",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "unnamed": true,
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "count-overflow",
+              "at": "procedures/sale_count.sql:6:8"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

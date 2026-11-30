@@ -142,7 +142,7 @@ internal sealed partial class Typer(
                 return ForOf(query) switch
                 {
                     JsonForClause json => new ResultShape(IrEncoding.Json, ForJson(row, json, subquery: false), NoRows(row), row.Rows) { ResultsUnknown = MaskedJson(row, at) },
-                    null => new ResultShape(IrEncoding.Rowset, Rowset(row), [], row.Rows),
+                    null => new ResultShape(IrEncoding.Rowset, Rowset(row), [], row.Rows) { Unnamed = UnnamedWarning(row) },
                     var other => new ResultShape(IrEncoding.Rowset, Unsupported(IrUnknownReason.UnsupportedQuery, $"{Text(other)} is not modelled yet.", at), []),
                 };
             },
@@ -179,8 +179,12 @@ internal sealed partial class Typer(
             {
                 case SelectScalarExpression scalar:
                     var value = Projected(Expression(scalar.Expression, row), scalar.Expression, row);
-                    columns.Add(new RowColumn(Binder.ColumnName(scalar, row.Bound), value, At(scalar), Origin(scalar.Expression, scope), scalar.Expression)
+                    var name = Binder.ColumnName(scalar, row.Bound);
+                    var pseudo = Binder.Reference(scalar.Expression) is { ColumnType: ColumnType.PseudoColumnIdentity or ColumnType.PseudoColumnRowGuid };
+                    columns.Add(new RowColumn(name, value, At(scalar), Origin(scalar.Expression, scope), scalar.Expression)
                     {
+                        Unnamed = name is null && !pseudo ? Text(scalar.Expression) : null,
+                        NameNotKnown = name is null && pseudo,
                         From = Reads(scalar.Expression, row),
                         Description = Described(scalar.Expression, row),
                         JsonNeverFolded = value.IsLiveJson && NeverFoldedAsJson(scalar.Expression, row),
@@ -234,21 +238,43 @@ internal sealed partial class Typer(
     {
         { ColumnType: ColumnType.PseudoColumnRowGuid } => $"The column {Text(column.At)} is named after its table's ROWGUIDCOL column, which the model of the project doesn't record.",
         { ColumnType: ColumnType.PseudoColumnIdentity } => $"The column {Text(column.At)} is named after the identity column of what it reads, which is known only for a table it names for certain.",
+        _ when column.NameNotKnown => $"The column {Text(column.At)} is named after a column of what it reads that the model of the project doesn't record.",
         _ => $"The column {Text(column.At)} has no name.",
     };
+
+    /// <summary>
+    /// The warning that a result's row has columns without a name, each by its place and expression, or null when it has none: the
+    /// IR types each in its place, and the mssql driver puts them all under the key <c>""</c> (<see cref="IrKeyedRow"/>), which an
+    /// alias in the SQL avoids. Given only where the rows reach a client: not under <c>INSERT … EXEC</c>, which takes them by position.
+    /// Why: docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md.
+    /// </summary>
+    internal static Diagnostic? UnnamedWarning(Row row)
+    {
+        var unnamed = row.Columns.Select((c, i) => (Column: c, Position: i + 1)).Where(c => c.Column.Name is null).ToList();
+        if (row.Unlisted is not null || unnamed.Count == 0)
+            return null;
+        var columns = unnamed.Select(c => $"column {c.Position.ToString(System.Globalization.CultureInfo.InvariantCulture)}{(c.Column.Unnamed is { } expression ? ", " + expression + "," : "")}").ToList();
+        var listed = columns.Count == 1 ? columns[0] : string.Join(" ", columns.SkipLast(1)) + " and " + columns[^1];
+        var message = unnamed.Count == 1
+            ? $"The result's {listed} has no name, so the mssql driver hands it over under the key \"\": give it an alias to name it."
+            : $"The result's {listed} have no name, so the mssql driver hands them over under the one key \"\", as an array in order, or as nothing haruspex can type when the first may be NULL: give each an alias to name it.";
+        return InferenceCodes.UnnamedColumns.At(unnamed[0].Column.At, message);
+    }
 
     internal static Shape Rowset(Row row)
     {
         if (row.Unlisted is { } unlisted)
             return unlisted;
-        if (row.Columns.FirstOrDefault(c => string.IsNullOrEmpty(c.Name)) is { } unnamed)
-            return Unsupported(IrUnknownReason.UnnamedColumn, Unnamed(unnamed), unnamed.At);
+        // $IDENTITY of anything but a table, and $ROWGUID, are named after a column the model doesn't record: a name, not known.
+        if (row.Columns.FirstOrDefault(c => c.NameNotKnown) is { } pseudo)
+            return Unsupported(IrUnknownReason.UnnamedColumn, Unnamed(pseudo), pseudo.At);
         if (row.Columns.Select(ReplacedKey).FirstOrDefault(r => r is not null) is { } replaced)
             return replaced;
 
         // Drivers key a row by column name, and the mssql driver turns a repeated name into an array, so a
-        // repeated name changes the row's shape.
-        var duplicate = row.Columns.GroupBy(c => c.Name, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1);
+        // repeated name changes the row's shape. A column without a name is typed in its place (decision 0159): the IR holds it
+        // as SQL Server sends it, and how a reader by name receives the row's unnamed columns is IrKeyedRow's.
+        var duplicate = row.Columns.Where(c => c.Name is not null).GroupBy(c => c.Name, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1);
         if (duplicate is not null)
             return Unsupported(IrUnknownReason.DuplicateColumn, $"The column name '{duplicate.Key}' is used more than once.", duplicate.Skip(1).First().At);
 
@@ -264,8 +290,8 @@ internal sealed partial class Typer(
         }
 
         var fields = row.Columns.Select(c => new FieldShape(
-            // Never null: a column without a name was reported above.
-            c.Name!,
+            // Null for a column without a name (IrField.Unnamed).
+            c.Name,
             // A rowset column delivers JSON as text: the driver sees an nvarchar. Its content is what it parses to. JSON computed from
             // a masked column is its mask, which is no JSON (Value.Masked), so it is the unknown it is, and claims no text of JSON.
             c.Value is { IsLiveJson: true, IsMasked: true, Shape: UnknownShape masked } ? masked

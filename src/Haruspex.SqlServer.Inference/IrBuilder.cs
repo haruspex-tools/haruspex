@@ -237,8 +237,12 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
     {
         key ??= Key(owner, path);
         var fields = new List<IrField>();
-        foreach (var field in obj.Fields)
-            fields.Add(new IrField(field.Name, Convert(field.Type, owner, id, path + IrPath.Key(field.Name)), field.Presence, field.NullableBecause) { From = field.From, Description = field.Description });
+        foreach (var (field, i) in obj.Fields.Select((f, i) => (f, i)))
+        {
+            // A column without a name is found by its place ([#2]), which names the types nested in it.
+            var at = path + (field.Name is { } name ? IrPath.Key(name) : IrPath.Render([new IrPathColumn(i + 1)]));
+            fields.Add(new IrField(field.Name, Convert(field.Type, owner, id, at), field.Presence, field.NullableBecause) { From = field.From, Description = field.Description });
+        }
 
         types[key] = new IrObjectType([.. fields]) { Identity = new IrTypeIdentity(owner.Kind, owner.Object, path), Open = obj.Open };
         return new IrRef(key);

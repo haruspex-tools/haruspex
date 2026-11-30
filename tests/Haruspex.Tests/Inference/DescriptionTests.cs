@@ -32,7 +32,7 @@ public class DescriptionTests
 
     /// <summary>Each field of the first result's row, by name, with its description.</summary>
     private static Dictionary<string, string?> Described(IrDocument document) =>
-        document.Types.Values.Single(t => t.Identity?.Path == "results[0][]").Fields.ToDictionary(f => f.Name, f => f.Description);
+        document.Types.Values.Single(t => t.Identity?.Path == "results[0][]").Fields.ToDictionary(f => f.Name!, f => f.Description);
 
     [Fact]
     public void A_field_that_is_a_column_takes_its_description_under_any_alias()
@@ -155,7 +155,7 @@ public class DescriptionTests
         var document = Infer("SELECT UPPER(d.name) AS name FROM kennel.dog AS d;");
 
         Assert.Null(IrDocumentDescribed(document));
-        Assert.Equal(IrDocument.FoldersVersion, IrDocument.ReadableVersions[10]);
+        Assert.Equal(IrDocument.FoldersVersion, IrDocument.ReadableVersions[11]);
         Assert.NotEqual(IrDocument.DescribedVersion, document.Version);
     }
 

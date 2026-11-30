@@ -39,6 +39,12 @@ public static class InferenceCodes
     /// </summary>
     public static DiagnosticCode DeclaredSetsNeverMatch { get; } = new(2105, DiagnosticSeverity.Warning, "Declared result sets the callee never returns");
 
+    /// <summary>
+    /// A result column without a name: typed in its place, but the mssql driver hands every one over under the key <c>""</c>, and
+    /// several as an array, or as nothing haruspex can type when the first may be NULL (decision 0159). An alias names it.
+    /// </summary>
+    public static DiagnosticCode UnnamedColumns { get; } = new(2106, DiagnosticSeverity.Warning, "A result column without a name");
+
     /// <summary>An unknown for <see cref="IrUnknownReason.UnsupportedStatement"/>.</summary>
     public static DiagnosticCode UnsupportedStatement { get; } = Unknown(2001, "A statement that isn't modelled yet");
 

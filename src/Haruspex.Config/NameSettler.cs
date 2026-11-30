@@ -309,11 +309,12 @@ internal sealed class NameSettler(
 
     private void Fields(IrObjectType type, string stem, string path, string owner)
     {
-        foreach (var field in type.Fields)
+        foreach (var (field, i) in type.Fields.Select((f, i) => (f, i)))
         {
-            var part = NamingRules.Part(field.Name);
+            // A column without a name is named for its place, as a person names it on the command line ([#2]).
+            var part = NamingRules.Part(field.Name ?? ("column" + (i + 1).ToString(CultureInfo.InvariantCulture)));
             var child = stem + (field.Type is IrArray or IrRecord ? NamingRules.Singular(part) : part);
-            Walk(field.Type, child, path + IrPath.Key(field.Name), owner);
+            Walk(field.Type, child, path + IrPath.Key(field, i), owner);
         }
     }
 

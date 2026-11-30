@@ -81,11 +81,11 @@ public static class Coverage
                     path = $"<{reference.Name}>";
                 }
 
-                foreach (var field in objectType.Fields)
+                foreach (var (field, i) in objectType.Fields.Select((f, i) => (f, i)))
                 {
                     if (field.Type is IrUnknownType)
                         continue;
-                    var fieldPath = $"{path}.{field.Name}";
+                    var fieldPath = $"{path}.{IrValidator.KeyOf(field, i)}";
                     need(fieldPath, Seen.Value);
                     if (field.Nullable && !field.NullableBecause.All(r => Unseedable.Contains(r.Rule)))
                         need(fieldPath, Seen.Null);
@@ -224,8 +224,8 @@ public static class Coverage
                     path = $"<{reference.Name}>";
                 }
 
-                foreach (var field in objectType.Fields)
-                    WalkScalars(document, field.Type, $"{path}.{field.Name}", walked, visit, arrays);
+                foreach (var (field, i) in objectType.Fields.Select((f, i) => (f, i)))
+                    WalkScalars(document, field.Type, $"{path}.{IrValidator.KeyOf(field, i)}", walked, visit, arrays);
                 break;
             case IrScalar scalar:
                 visit(path, scalar);

@@ -9,8 +9,9 @@ namespace Haruspex.Ir;
 /// <summary>
 /// The path syntax of the IR, used by unknowns, by the identity of types and by the config file's overrides, so all
 /// three write and read a place the same way: <c>results[0][].lines[].name</c>, <c>results[0].tags{}</c>,
-/// <c>results[0].payload&lt;json&gt;.id</c>, <c>&lt;bom.part_tree&gt;.part</c>, and <c>["unit price"]</c> for a key that
-/// is not an identifier (<see cref="IrIdentifiers"/>), its text a JSON string.
+/// <c>results[0].payload&lt;json&gt;.id</c>, <c>&lt;bom.part_tree&gt;.part</c>, <c>["unit price"]</c> for a key that
+/// is not an identifier (<see cref="IrIdentifiers"/>), its text a JSON string, and <c>results[0][][#2]</c> for a row's column
+/// without a name, by its place (<see cref="IrPathColumn"/>, 0.43).
 /// </summary>
 public static class IrPath
 {
@@ -19,6 +20,30 @@ public static class IrPath
     {
         ArgumentNullException.ThrowIfNull(key);
         return IrIdentifiers.IsIdentifier(key) ? "." + key : "[" + Quote(key) + "]";
+    }
+
+    /// <summary>
+    /// A field as a segment: its key (<see cref="Key(string)"/>), or <c>[#2]</c>, its place in the row, for a column without a name
+    /// (<see cref="IrPathColumn"/>).
+    /// </summary>
+    /// <param name="field">The field.</param>
+    /// <param name="position">Its place among its type's fields, from zero.</param>
+    public static IrPathSegment Field(IrField field, int position)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        return field.Name is { } name ? new IrPathKey(name) : new IrPathColumn(position + 1);
+    }
+
+    /// <summary>
+    /// A field as the segment a path appends: <c>.key</c> or <c>["key"]</c> (<see cref="Key(string)"/>), or <c>[#2]</c> for a column
+    /// without a name.
+    /// </summary>
+    /// <param name="field">The field.</param>
+    /// <param name="position">Its place among its type's fields, from zero.</param>
+    public static string Key(IrField field, int position)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        return field.Name is { } name ? Key(name) : Render([new IrPathColumn(position + 1)]);
     }
 
     /// <summary>Writes a path; a first key that is an identifier is written without its dot.</summary>
@@ -35,6 +60,7 @@ public static class IrPath
                 IrPathItems => "[]",
                 IrPathValues => "{}",
                 IrPathIndex index => "[" + index.Index.ToString(CultureInfo.InvariantCulture) + "]",
+                IrPathColumn column => "[#" + column.Position.ToString(CultureInfo.InvariantCulture) + "]",
                 IrPathJson => "<json>",
                 IrPathShared shared => "<" + shared.Owner + ">",
             });
@@ -79,6 +105,14 @@ public static class IrPath
                 if (!TryReadString(text, i + 1, out var key, out var end) || end >= text.Length || text[end] != ']')
                     return Fail(text, i, "[\" must be followed by a JSON string and ]", out error);
                 result.Add(new IrPathKey(key));
+                i = end + 1;
+            }
+            else if (c == '[' && i + 1 < text.Length && text[i + 1] == '#')
+            {
+                var end = text.IndexOf(']', i);
+                if (end < 0 || !int.TryParse(text.AsSpan(i + 2, end - i - 2), NumberStyles.None, CultureInfo.InvariantCulture, out var position) || position < 1)
+                    return Fail(text, i, "[# must be followed by a column's place, from 1, and ]", out error);
+                result.Add(new IrPathColumn(position));
                 i = end + 1;
             }
             else if (c == '[')

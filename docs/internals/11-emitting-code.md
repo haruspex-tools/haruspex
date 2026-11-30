@@ -300,7 +300,11 @@ The second emitter, `JsonSchemaEmitter`, writes the same IR as a JSON Schema doc
 design set the IR: if the IR were shaped like Zod, a second target would need things only Zod's emitter computes. It needed
 none. Everything it reads is the IR's, and two rules the Zod emitter had kept to itself turned out to be the IR's and moved
 there, so both emitters ask one place: the bound one step inside an exclusive one (`IrBound.InsideAt`), and how many items an
-array result has as the reader conventions read it (`IrResult.FewestItems`, `IrResult.MostItems`).
+array result has as the reader conventions read it (`IrResult.FewestItems`, `IrResult.MostItems`). A third came with result
+columns without a name: the IR holds each in its place, as SQL Server sends it, and how a reader that keys a row by name
+receives them, all under the key `""`, is a reader convention too (`IrKeyedRow`), which both emitters and the mssql module's
+functions follow rather than each working out the driver's rule
+([decision 0159](../decisions/0159-an-unnamed-column-is-typed-in-its-place.md)).
 
 What the two share:
 

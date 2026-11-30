@@ -233,7 +233,7 @@ public static class IrComparison
         private void Parameters(EquatableArray<IrParameter> was, EquatableArray<IrParameter> now)
         {
             IrPathSegment[] parameters = [new IrPathKey("parameters")];
-            Named(parameters, was, now, p => p.Name, IrChangeKind.ParameterRemoved, IrChangeKind.ParameterAdded, IrChangeKind.ParametersReordered, p => IrClaimText.Value(p.Type, nullable: false), Parameter);
+            Named(parameters, was, now, (p, _) => new IrPathKey(p.Name), IrChangeKind.ParameterRemoved, IrChangeKind.ParameterAdded, IrChangeKind.ParametersReordered, p => IrClaimText.Value(p.Type, nullable: false), Parameter);
 
             void Parameter(IrPathSegment[] path, IrParameter before, IrParameter after)
             {
@@ -475,7 +475,8 @@ public static class IrComparison
             // Whether its values may hold keys it doesn't list decides what a strict schema of it refuses.
             if (before.Types[was].Open != after.Types[now].Open)
                 Add(IrChangeKind.TypeChanged, path, Openness(before.Types[was]), Openness(after.Types[now]));
-            Named(path, before.Types[was].Fields, after.Types[now].Fields, f => f.Name, IrChangeKind.FieldRemoved, IrChangeKind.FieldAdded, IrChangeKind.FieldsReordered, f => IrClaimText.Value(f.Type, f.Nullable), Field);
+            var fields = (Before: before.Types[was].Fields, After: after.Types[now].Fields);
+            Named(path, fields.Before, fields.After, IrPath.Field, IrChangeKind.FieldRemoved, IrChangeKind.FieldAdded, IrChangeKind.FieldsReordered, f => IrClaimText.Value(f.Type, f.Nullable), Field, Renamed(fields.Before, fields.After));
 
             void Field(IrPathSegment[] field, IrField before, IrField after)
             {
@@ -487,34 +488,78 @@ public static class IrComparison
         }
 
         /// <summary>
-        /// Members matched by name (fields, parameters): those only one side has, then those both have in another order, then
-        /// each both have, in the earlier order. Only the relative order of the members both have is an order change: a member
-        /// replaced by another in its place is a removal and an addition, not a reordering.
+        /// The columns given a name or left without one (<see cref="IrChangeKind.ColumnNamed"/>): at one place, a column without a
+        /// name on one side and, on the other, one with a name the first side's row doesn't have. Each pair by its places, earlier
+        /// and later. Why: docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md.
+        /// </summary>
+        private static List<(int Was, int Now)> Renamed(EquatableArray<IrField> was, EquatableArray<IrField> now)
+        {
+            var earlier = was.Select(f => f.Name).OfType<string>().ToHashSet(StringComparer.Ordinal);
+            var later = now.Select(f => f.Name).OfType<string>().ToHashSet(StringComparer.Ordinal);
+            return [.. Enumerable.Range(0, Math.Min(was.Count, now.Count)).Where(i => (was[i].Name, now[i].Name) switch
+            {
+                (null, { } named) => !earlier.Contains(named),
+                ({ } named, null) => !later.Contains(named),
+                _ => false,
+            }).Select(i => (i, i))];
+        }
+
+        /// <summary>
+        /// Members matched by their segment (fields by name, or by place when they have none; parameters by name): those only one
+        /// side has, then those both have in another order, then each both have, in the earlier order. Only the relative order of the
+        /// members both have is an order change: a member replaced by another in its place is a removal and an addition, not a
+        /// reordering. A pair in <paramref name="renamed"/> is a column given a name or left without one, said as such and then
+        /// compared at its later segment.
         /// </summary>
         private void Named<T>(
             IrPathSegment[] path,
             EquatableArray<T> was,
             EquatableArray<T> now,
-            Func<T, string> name,
+            Func<T, int, IrPathSegment> segment,
             IrChangeKind removed,
             IrChangeKind added,
             IrChangeKind reordered,
             Func<T, string> text,
-            Action<IrPathSegment[], T, T> compare)
+            Action<IrPathSegment[], T, T> compare,
+            List<(int Was, int Now)>? renamed = null)
         {
-            var later = now.ToDictionary(name, StringComparer.Ordinal);
-            var earlier = was.ToDictionary(name, StringComparer.Ordinal);
-            foreach (var member in was.Where(m => !later.ContainsKey(name(m))))
-                Add(removed, [.. path, new IrPathKey(name(member))], text(member));
-            foreach (var member in now.Where(m => !earlier.ContainsKey(name(m))))
-                Add(added, [.. path, new IrPathKey(name(member))], after: text(member));
+            renamed ??= [];
+            var earlier = was.Select((m, i) => segment(m, i)).ToList();
+            var later = now.Select((m, i) => segment(m, i)).ToList();
+            var inLater = later.Select((s, i) => (s, i)).ToDictionary(p => p.s, p => p.i);
+            var inEarlier = earlier.ToHashSet();
+            var renamedWas = renamed.Select(p => p.Was).ToHashSet();
+            var renamedNow = renamed.Select(p => p.Now).ToHashSet();
+            for (var i = 0; i < was.Count; i++)
+            {
+                if (!inLater.ContainsKey(earlier[i]) && !renamedWas.Contains(i))
+                    Add(removed, [.. path, earlier[i]], text(was[i]));
+            }
 
-            var kept = was.Select(name).Where(later.ContainsKey).ToList();
-            if (!kept.SequenceEqual(now.Select(name).Where(earlier.ContainsKey), StringComparer.Ordinal))
-                Add(reordered, path, string.Join(", ", was.Select(name)), string.Join(", ", now.Select(name)));
+            for (var i = 0; i < now.Count; i++)
+            {
+                if (!inEarlier.Contains(later[i]) && !renamedNow.Contains(i))
+                    Add(added, [.. path, later[i]], after: text(now[i]));
+            }
 
-            foreach (var member in was.Where(m => later.ContainsKey(name(m))))
-                compare([.. path, new IrPathKey(name(member))], member, later[name(member)]);
+            var kept = earlier.Where(inLater.ContainsKey).ToList();
+            if (!kept.SequenceEqual(later.Where(inEarlier.Contains)))
+                Add(reordered, path, string.Join(", ", earlier.Select(Text)), string.Join(", ", later.Select(Text)));
+
+            foreach (var (w, n) in renamed)
+            {
+                Add(IrChangeKind.ColumnNamed, [.. path, later[n]], (earlier[w] as IrPathKey)?.Key, (later[n] as IrPathKey)?.Key);
+                compare([.. path, later[n]], was[w], now[n]);
+            }
+
+            for (var i = 0; i < was.Count; i++)
+            {
+                if (inLater.TryGetValue(earlier[i], out var n))
+                    compare([.. path, earlier[i]], was[i], now[n]);
+            }
+
+            // A column without a name reads as its place, which is how a person names it on the command line.
+            static string Text(IrPathSegment member) => member is IrPathKey key ? key.Key : IrPath.Render([member]);
         }
 
         /// <summary>A value that became nullable, with the reasons it now may be; or one that became non-null.</summary>
