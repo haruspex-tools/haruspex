@@ -24,7 +24,7 @@ public class IrReaderSchemaAgreementTests
     /// <summary>A key no object of the format has.</summary>
     private const string Stranger = "notInTheFormat";
 
-    private static readonly string File = IrJsonWriter.Write(IrSamples.Documented);
+    private static readonly string File = IrJsonWriter.Write(IrSamples.Refusing);
 
     /// <summary>Every property of every object in the sample's file, as the JSON Pointer of the object and the key.</summary>
     public static TheoryData<string, string> Properties { get; } = [.. PropertyLocations()];
@@ -101,14 +101,8 @@ public class IrReaderSchemaAgreementTests
             return;
         }
 
-        // An operation of a service's document (0.42), which a document labelled 0.42 must record somewhere: the schema's subset
-        // can't say "some endpoint has one".
-        if (location.StartsWith("/endpoints/", StringComparison.Ordinal) && key == "document")
-        {
-            Assert.Empty(schemaErrors);
-            Assert.Equal("$.irVersion", refusal?.Path);
-            return;
-        }
+        // An operation of a service's document (0.42) needn't be recorded in the sample's document, which is labelled 0.43 by what a
+        // NULL argument does to a parameter; a document labelled 0.42 must record one, which IrVersionTests holds the reader to.
 
         // An object's sets are named all or none, so a name taken from one set is refused as its object's list of sets.
         if (key == "name" && location.Contains("/results/", StringComparison.Ordinal))

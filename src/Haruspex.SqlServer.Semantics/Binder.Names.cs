@@ -29,6 +29,15 @@ public sealed partial class Binder
     }
 
     /// <summary>
+    /// The local temporary table a write's target names (<see cref="Temporary(SchemaObjectName)"/>), when it is written as a
+    /// table's name rather than a table variable or a function; null otherwise. An alias a FROM clause gives may share the name, so
+    /// a caller asks this only of a write without one.
+    /// </summary>
+    /// <param name="target">An INSERT's, UPDATE's or DELETE's target.</param>
+    public static LocalName? TemporaryTarget(TableReference? target) =>
+        target is NamedTableReference { SchemaObject: { } name } ? Temporary(name) : null;
+
+    /// <summary>
     /// The object a name means when it is written with its schema, in this database: <c>dbo.box</c>. Null for a name without
     /// its schema, whose meaning depends on where it is written and who runs it, and for one in another database or on a linked
     /// server. For a reference whose resolution without a schema isn't modelled, such as <c>WITH RESULT SETS (AS OBJECT …)</c>.

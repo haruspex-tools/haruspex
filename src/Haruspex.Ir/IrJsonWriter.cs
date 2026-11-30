@@ -438,6 +438,28 @@ public static class IrJsonWriter
 
             json.WriteBoolean("hasDefault", parameter.HasDefault);
             json.WriteBoolean("output", parameter.IsOutput);
+
+            // Written only where the walk said something (0.43), so a document that says nothing of a NULL argument keeps its version.
+            if (!parameter.Nullable)
+            {
+                json.WriteBoolean("nullable", false);
+                json.WriteStartArray("refusedBy");
+                foreach (var refusal in parameter.RefusedBy)
+                {
+                    json.WriteStartObject();
+                    json.WriteString("at", refusal.At);
+                    json.WriteString("error", refusal.Error);
+                    json.WriteEndObject();
+                }
+
+                json.WriteEndArray();
+            }
+            else if (parameter.NullableBecause.Count > 0)
+            {
+                json.WriteBoolean("nullable", true);
+                WriteReasons(json, "nullableBecause", parameter.NullableBecause);
+            }
+
             json.WriteEndObject();
         }
 

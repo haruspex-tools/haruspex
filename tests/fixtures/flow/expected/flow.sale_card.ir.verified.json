@@ -1,7 +1,11 @@
 {
-  "irVersion": "0.25",
+  "irVersion": "0.43",
   "source": {
     "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-test",
+      "commit": "0000000000000000000000000000000000000000"
+    },
     "files": {
       "procedures/sale_card.sql": "2860810221bc72dd9875dfb316a76d85c174649f61ce6fcc91ecf584b665d3d4"
     }
@@ -36,7 +40,14 @@
             }
           },
           "hasDefault": false,
-          "output": false
+          "output": false,
+          "nullable": false,
+          "refusedBy": [
+            {
+              "at": "procedures/sale_card.sql:10:5",
+              "error": "THROW 50002"
+            }
+          ]
         }
       ],
       "results": [

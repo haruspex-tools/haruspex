@@ -18,6 +18,10 @@ public partial class StatementFlowTests
     [InlineData("IF @x IS NULL OR @x < 0 RETURN;")]
     [InlineData("IF NOT (@x IS NOT NULL) RETURN;")]
     [InlineData("IF @x IS NOT NULL PRINT N'go'; ELSE RETURN;")]
+    [InlineData("IF ISNULL(@x, 0) = 0 RETURN;")]
+    [InlineData("IF 0 = ISNULL(@x, 0) RETURN;")]
+    [InlineData("IF COALESCE(@x, 7) = 7 RETURN;")]
+    [InlineData("IF ISNULL(@x, 0) <> 0 PRINT N'go'; ELSE RETURN;")]
     public void A_variable_tested_null_before_a_path_that_ends_is_never_null_after_it(string guard)
     {
         // A_null_test_that_returns_or_throws_lets_only_a_value_past_it.
@@ -32,6 +36,10 @@ public partial class StatementFlowTests
     [InlineData("IF @x IS NULL AND @y = 1 RETURN;")]
     [InlineData("IF @x = 1 RETURN;")]
     [InlineData("IF @x IS NULL RAISERROR(N'no x', @y, 1);")]
+    [InlineData("IF ISNULL(@x, 0) = 1 RETURN;")]
+    [InlineData("IF COALESCE(@x, 7) = 8 RETURN;")]
+    [InlineData("IF COALESCE(@x, @y, 0) = 0 RETURN;")]
+    [InlineData("IF ISNULL(@x, 0) < 1 RETURN;")]
     public void A_guard_that_may_let_a_null_past_proves_nothing(string guard)
     {
         // Severity 10 is a message, a branch that does not end lets the NULL through, and a condition that may be not TRUE

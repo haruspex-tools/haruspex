@@ -1,0 +1,61 @@
+{
+  "irVersion": "0.43",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-test",
+      "commit": "0000000000000000000000000000000000000000"
+    },
+    "files": {
+      "procedures/warn_then_log.sql": "b2ca79292f367d98c4bbe1df7c36c70eeb2ef6ced682695cedb463c35c202006"
+    }
+  },
+  "objects": [
+    {
+      "id": "wicket.warn_then_log",
+      "name": "WarnThenLog",
+      "kind": "procedure",
+      "at": "procedures/warn_then_log.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@ticket_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false,
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "null-accepted",
+              "at": "procedures/warn_then_log.sql:6:1",
+              "detail": "the RAISERROR at procedures/warn_then_log.sql:5:23 lets the procedure go on to the INSERT at procedures/warn_then_log.sql:6:1, which may change something outside it"
+            }
+          ]
+        }
+      ],
+      "results": []
+    }
+  ],
+  "types": {},
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

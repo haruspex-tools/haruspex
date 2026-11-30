@@ -116,7 +116,8 @@ A **document** is a JSON text, UTF-8 without a byte order mark, whose root is an
 of program handle one.
 
 **A writer** (a front end, or a tool that transforms documents):
-- must write `irVersion` as the oldest version that says all the document says: `"0.42"` when it records an operation of a
+- must write `irVersion` as the oldest version that says all the document says: `"0.43"` when it says what a NULL argument
+  does to a parameter (a parameter with `nullable`); else `"0.42"` when it records an operation of a
   service's OpenAPI document (an endpoint with a `document`); else `"0.41"` when it holds a fact a filter
   proves (a facet from `filter`, anywhere); else `"0.40"` when it declares the JSON a CLR function returns (it has `functions`, or a `function-json` claim); else `"0.39"` when it holds a value the server may
   compute again (a reason whose rule is `computed-again`, anywhere); else `"0.38"` when it holds a value of the session's
@@ -172,7 +173,11 @@ of program handle one.
   0.39, and a document labelled 0.39 that holds none; and must refuse `functions` or a `function-json` claim in a document labelled
   before 0.40, and a document labelled 0.40 that has neither; and must refuse a fact from `filter` in a document labelled before
   0.41, and a document labelled 0.41 that holds none; and must refuse an endpoint's `document` in a document labelled before
-  0.42, and a document labelled 0.42 that has none, and an endpoint whose `schema` isn't its document's `openapi`;
+  0.42, and a document labelled 0.42 that has none, and an endpoint whose `schema` isn't its document's `openapi`; and must refuse
+  a parameter's `nullable` in a document labelled before 0.43, and a document labelled 0.43 that has none;
+- must refuse a parameter's `refusedBy` without `nullable` false, its `nullableBecause` without `nullable` true or with a rule other
+  than `null-accepted`, `nullable` false for an `OUTPUT` or table-valued parameter, and a reason of the rule `null-accepted`
+  anywhere but a parameter;
 - must refuse an empty `description`;
 - must refuse a source's `paths` with fewer than two folders, a folder twice or an empty one, and `paths` beside `path`;
 - must refuse a binary value with a `format`, or with any facet but `length` or `maxLength`, and a binary value's length in
@@ -227,7 +232,7 @@ in it, so it can't state:
 - **what a label says of the whole document**: a document labelled 0.25 must say where something came from, one labelled 0.27
   hold a binary value, one labelled 0.28 declare something, one labelled 0.29 explain something, one labelled 0.33 record a
   description, one labelled 0.34 hold an XML value, one labelled 0.35 a fact from `xml-schema` and one labelled 0.41 a fact
-  from `filter`, each anywhere in it, and one labelled 0.42 an endpoint with a `document`; and a binary value before 0.27, any JSON or a fact from a declaration before 0.28, a
+  from `filter`, each anywhere in it, one labelled 0.42 an endpoint with a `document`, and one labelled 0.43 a parameter with `nullable`; and a binary value before 0.27, any JSON or a fact from a declaration before 0.28, a
   reason's `detail` or a minimum in code points before 0.29, an XML value before 0.34, a fact from `xml-schema` before 0.35,
   and a fact from `filter` before 0.41, are
   refused wherever they are. JSON Schema can require or refuse a property at a fixed place, which the schema does
@@ -240,7 +245,9 @@ in it, so it can't state:
 ```jsonc
 {
   "irVersion": "0.33",                // versioned separately from the tool; a reader checks it first; the oldest that says it all
-                                      // (0.42 when it records an operation of a service's document:
+                                      // (0.43 when it says what a NULL argument does to a parameter:
+                                      // "A parameter a NULL argument fails", below;
+                                      // 0.42 when it records an operation of a service's document:
                                       // "Endpoint declarations", below;
                                       // 0.41 when it holds a fact a filter proves: "Facets", below;
                                       // 0.40 when it declares the JSON a CLR function returns:
@@ -573,6 +580,7 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 | `xml-value` | (0.34) it is read from XML by `.value()`, or as an `OPENXML` column, which is null where its path finds no node, or the XML is null; `at` is the `.value()` or `OPENXML` call |
 | `session-state` | (0.38) it reads the session's state, which holds no value in some states: SQL Server's `SCOPE_IDENTITY()` and `@@IDENTITY` before an insert gives an identity, the error functions outside a `CATCH`; where it is read never removes it; `detail` says which states; `at` is the call |
 | `computed-again` | (0.39) it is computed by a call the server may run again after a filter, a `CASE` branch or `COALESCE` tested it: SQL Server's CLR scalar function, or a T-SQL scalar function that reaches one, which the server copies into the filter and the select list; so the test proves nothing of what is read, and the value keeps its other reasons; `detail` names the call; `at` is the call |
+| `null-accepted` | (0.43) only on a parameter: the body tests it for NULL, as a guard would, but a NULL argument may still not fail the call; `at` is where the NULL's path is let through (a `RETURN` or the end, an assignment, a statement with an effect, or a construct not followed), and `detail` says which ("A parameter a NULL argument fails", below) |
 
 ## Unknowns and overrides
 
@@ -819,6 +827,34 @@ file relative to its folder or a URL. Its `schema` is that document, its `pointe
 on is recorded; each carries every document's hash, so a changed document is a change whichever operations are read
 ([decision 0156](../../docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md)).
 
+## A parameter a NULL argument fails
+
+A procedure's input parameter may say what a NULL argument does to a call (0.43,
+[decision 0158](../../docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md)):
+
+```jsonc
+"parameters": [
+  { "name": "@ticket_id", "type": { … }, "hasDefault": false, "output": false,
+    "nullable": false,                // a NULL argument fails every call
+    "refusedBy": [{ "at": "procedures/admit.sql:4:24", "error": "THROW 50001" }] },
+  { "name": "@holder", "type": { … }, "hasDefault": false, "output": false,
+    "nullable": true,                 // the body tests it for NULL, but a NULL may still not fail the call
+    "nullableBecause": [{ "rule": "null-accepted", "at": "procedures/scan.sql:6:1", "detail": "a NULL @holder reaches …" }] }
+]
+```
+
+`nullable` false claims that every path a NULL argument takes through the body ends in an error the caller is handed, before any
+statement that may change something outside the procedure: a client may refuse NULL itself, which changes nothing the procedure
+would have done. `refusedBy` lists, in the order of the body, each statement that ends such a path, where it is and its error in
+words from the SQL (`THROW 50001`, `THROW` for a number that isn't a literal, `RAISERROR severity 16`). Those words and locations
+are for people, as a reason's are: only `nullable` is a claim, and `check` reports only a change of it. A parameter refused with
+`hasDefault` true may still be left out: the server accepts that call, which then fails as one that sent NULL.
+
+`nullable` true, with one reason of the rule `null-accepted`, says that the body tests the parameter for NULL, as a guard would,
+but that a NULL may still not fail the call; its `at` is where the NULL's path is let through, and its `detail` says how. A
+parameter with neither says nothing: it may be NULL, as every parameter of a document labelled before 0.43 may. An `OUTPUT` or
+table-valued parameter is never refused.
+
 ## Parameter declarations
 
 `parameters` (0.37) lists the procedures' and functions' parameters declared to hold JSON of a schema that the document's objects
@@ -866,6 +902,12 @@ from each version is kept in [`tests/ir-versions`](../../tests/ir-versions/READM
 A version says which properties a document uses, not whose rules made its claims: a fix to a rule may change a claim without
 changing the format. From 0.30 a document names the build that wrote it (`source.writtenBy`), which says that; a document labelled
 before 0.30 names none, and its label says only which properties it uses.
+
+**0.43** (30 Nov 2026, what a NULL argument does to a parameter; provisional until the maintainer settles it at the merge). A
+parameter's `nullable`, with `refusedBy` or `nullableBecause`, and the null rule `null-accepted` ("A parameter a NULL argument
+fails", above; [decision 0158](../../docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md)). Only a document that
+says it of some parameter is labelled 0.43: a document that says it of none is written as before, labelled 0.42 or earlier by
+what else it says, and means what it meant: this reader reads it.
 
 **0.42** (29 Nov 2026, operations of services' OpenAPI documents; provisional until the maintainer settles it at the merge). An
 endpoint's `document` ("Endpoint declarations", above; [decision

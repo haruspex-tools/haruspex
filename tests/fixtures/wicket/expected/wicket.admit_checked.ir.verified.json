@@ -1,0 +1,106 @@
+{
+  "irVersion": "0.43",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-test",
+      "commit": "0000000000000000000000000000000000000000"
+    },
+    "files": {
+      "procedures/admit_checked.sql": "e6cb8f270e59f65d9c5117fe210b5689d2c6e35dbdc3125a2d61e4f0d980462a"
+    }
+  },
+  "objects": [
+    {
+      "id": "wicket.admit_checked",
+      "name": "AdmitChecked",
+      "kind": "procedure",
+      "at": "procedures/admit_checked.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@ticket_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false,
+          "nullable": false,
+          "refusedBy": [
+            {
+              "at": "procedures/admit_checked.sql:8:5",
+              "error": "THROW"
+            }
+          ]
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "AdmitCheckedRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "AdmitCheckedRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "wicket.admit_checked",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "ticket_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

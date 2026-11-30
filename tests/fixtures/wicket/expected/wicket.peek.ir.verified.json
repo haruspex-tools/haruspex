@@ -1,0 +1,121 @@
+{
+  "irVersion": "0.43",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-test",
+      "commit": "0000000000000000000000000000000000000000"
+    },
+    "files": {
+      "procedures/peek.sql": "cddadbe867270d0d827e2b9ef0bf180e1ad1d3d848935d91f73936b66f0511c6",
+      "tables/ticket.sql": "124fa8f1c857d794c214b104dbcba76cc45d0f26bb0276f3b70b09f3bb347291"
+    }
+  },
+  "objects": [
+    {
+      "id": "wicket.peek",
+      "name": "Peek",
+      "kind": "procedure",
+      "at": "procedures/peek.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@ticket_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false,
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "null-accepted",
+              "at": "procedures/peek.sql:4:23",
+              "detail": "a NULL @ticket_id reaches the RETURN at procedures/peek.sql:4:23 with no error"
+            }
+          ]
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "PeekRow"
+            }
+          },
+          "mayBeAbsent": true,
+          "absentBecause": [
+            {
+              "rule": "not-run",
+              "at": "procedures/peek.sql:5:1"
+            }
+          ],
+          "cardinality": "atMostOne"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "PeekRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "wicket.peek",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "zone",
+          "type": {
+            "kind": "number",
+            "format": "uint8",
+            "sql": "tinyint",
+            "min": {
+              "value": 0,
+              "inclusive": true,
+              "from": {
+                "type": "tinyint"
+              }
+            },
+            "max": {
+              "value": 255,
+              "inclusive": true,
+              "from": {
+                "type": "tinyint"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "wicket.ticket.zone",
+              "sql": "tinyint",
+              "at": "tables/ticket.sql:4:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

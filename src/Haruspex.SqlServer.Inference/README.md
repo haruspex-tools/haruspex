@@ -114,7 +114,9 @@ the conversion cuts a string short or rounds a decimal without an error, they ar
 before sending it ([decision 0054](../../docs/decisions/0054-a-parameter-is-checked-against-its-declared-type.md)). What the
 server and the mssql driver do with a value outside them is observed, type by type, in `ParameterObservationTests`; the
 fixture is `tests/fixtures/till`. A `json` parameter is JSON text whose shape isn't typed yet. Nothing a body proves narrows a
-parameter: a guard says what the procedure does with a value, not what a caller may send.
+parameter's type: a guard says what the procedure does with a value, not what a caller may send. The one thing a guard does say
+to the caller is that a NULL argument fails every call, and then the parameter is refused NULL ("Parameters a guard refuses
+NULL").
 
 ### Table-valued parameters
 
@@ -483,6 +485,48 @@ body's known to be open: whether every error that reaches one leaves the transac
 (a deadlock victim's was seen to), so it claims less (`A_catch_may_follow_an_error_that_rolled_the_transaction_back_so_its_reads_are_raced`). A write that may reach a permanent table, a call, a `TRUNCATE` or a
 `ROLLBACK` ends the fact altogether, since then the body itself may have removed the row, which is not a race; so does an
 assignment to a variable the guard compared with.
+
+### Parameters a guard refuses NULL
+
+A guard narrows the state after it; for a parameter it can say one thing more, to the caller. When every path a NULL argument
+takes through the body ends in an error the caller is handed, before any statement that may change something outside the
+procedure, a client that refuses the NULL itself changes nothing the procedure would have done. Then the IR says the parameter
+is not `nullable`, with `refusedBy`, each error that ends such a path, and the generated schema leaves out `.nullable()`
+([decision 0158](../../docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md)).
+
+`Walker.Refusals.cs` decides it, one input parameter at a time, as a walk of its own: the body walked under the assumption that
+the parameter was NULL at the call, following every path that assumption allows. It is apart from the result walk because the
+two follow different paths: the result walk drops a path at `RAISERROR` of severity 11 or more, since the call fails, where this
+one follows the path past it, since the procedure goes on and may write; and the result walk stops at the first statement it
+doesn't model, where this one only needs to know what each statement may do outside the procedure. What it shares is the proof:
+
+- **An `IF`** takes its first arm only when its condition can be TRUE with the parameter NULL, and its other arm only when the
+  condition can be FALSE or UNKNOWN, by the same three-valued proof the guards above use (`Typer.Proves`). So `IF @x IS NULL`,
+  `IF @x IS NULL OR @y IS NULL` (for each), `IF NOT (@x IS NOT NULL)`, `IF ISNULL(@x, '') = ''` and `IF COALESCE(@x, 0) = 0` take
+  their first arm (`A_test_refuses_a_null_only_when_it_is_true_for_null`); `IF @x = ''`, `IF @x < 0` and `IF @x IS NULL AND @y IS
+  NULL` may take either. ISNULL counts only with an empty string or 0, which every type converts back to itself or refuses:
+  ISNULL converts its replacement to the parameter's type, so `ISNULL(@bit, 5) = 5` is FALSE
+  (`A_null_replaced_by_isnull_or_coalesce_and_compared_with_the_same_literal_may_still_not_be_true`). The same proof narrows the
+  guards above, so `IF ISNULL(@x, 0) = 0 RETURN` proves `@x` not NULL after it too.
+- **An error ends a path**: `THROW`, at either `XACT_ABORT` setting
+  (`A_throw_on_a_null_argument_fails_the_call_at_either_xact_abort_setting`); and `RAISERROR` of a literal severity from 11 to 18,
+  which fails the call but lets the procedure go on (`Raiserror_on_a_null_argument_carries_on_into_the_statements_after_it`), so
+  it counts only when the path then reaches a `RETURN` or the end with nothing that has an effect between. Inside `TRY`, an error
+  goes to `CATCH`, from the state before any statement in it, and the `CATCH` must end in an error on every path: one that throws
+  again counts, and one that ends without an error lets the path go on after it
+  (`A_catch_that_rethrows_fails_the_call_and_one_that_writes_first_leaves_the_write`).
+- **An effect** is anything not on a short list: declarations, assignments to variables, `SELECT` and `PRINT` (a result set or a
+  message before the error reaches no client of a call that fails: `A_call_that_raises_an_error_is_rejected_whatever_it_sent_before_or_after_the_error`),
+  the `SET` options that last until the procedure returns, and writes to a table variable or to a temporary table the body created
+  on that path, with no `NEXT VALUE FOR` and no `OUTPUT … INTO` another table. A write before the error stays when `XACT_ABORT` is
+  off (`A_write_before_the_throw_stays_when_xact_abort_is_off`), so an `INSERT`, `EXEC`, transaction, `WAITFOR`, cursor or any
+  other statement before the error means the NULL is accepted.
+- **The NULL is accepted** at the first of: a `RETURN` or the end reached with no error; an assignment to the parameter; an
+  effect; a `RAISERROR` whose severity isn't a literal, or is 19 or more; a loop or a `GOTO`, which the walk doesn't follow. When
+  the body tests the parameter for NULL somewhere (a condition TRUE for NULL), the IR keeps that as the reason, `null-accepted`,
+  whose detail says which; otherwise it says nothing.
+
+`OUTPUT` and table-valued parameters are never refused, and a query file's parameters are not walked for it yet.
 
 ## Flow statements
 
@@ -3390,6 +3434,7 @@ constructs this front end gives each reason for:
 | `too-few-values` | `STDEV` and `VAR` over fewer than two values |
 | `unknown` | a value of unknown type |
 | `declared` | a value the config file declares may be null, in declared results |
+| `null-accepted` | a procedure's input parameter the body tests for NULL, where a NULL argument may still not fail the call ("Parameters a guard refuses NULL") |
 
 ### Facets from types and constraints
 

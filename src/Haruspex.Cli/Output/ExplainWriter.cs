@@ -192,22 +192,59 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
                 w.WriteString("object", obj.Id);
                 w.WriteStartObject("parameter");
                 w.WriteString("name", parameter.Name);
-                w.WriteString("value", IrClaimText.Value(parameter.Type, nullable: true));
+                w.WriteString("value", IrClaimText.Value(parameter.Type, nullable: parameter.Nullable));
                 if (parameter.Type is IrScalar { Sql: { } sql })
                     w.WriteString("sql", sql);
                 w.WriteBoolean("hasDefault", parameter.HasDefault);
                 w.WriteBoolean("output", parameter.IsOutput);
+
+                // What a NULL argument does (IR 0.43): each error that refuses it, or why it isn't refused where the body tests it.
+                w.WriteBoolean("nullable", parameter.Nullable);
+                if (!parameter.Nullable)
+                {
+                    w.WriteStartArray("refusedBy");
+                    foreach (var refusal in parameter.RefusedBy)
+                    {
+                        w.WriteStartObject();
+                        w.WriteString("at", refusal.At);
+                        w.WriteString("error", refusal.Error);
+                        Line(w, refusal.At, baseline: false);
+                        w.WriteEndObject();
+                    }
+
+                    w.WriteEndArray();
+                }
+
+                if (parameter.NullableBecause.Count > 0)
+                    Reasons(w, "nullableBecause", parameter.NullableBecause, [], baseline: false);
                 w.WriteEndObject();
             });
             return;
         }
 
-        Say(output, $"{obj.Id} {parameter.Name}: {IrClaimText.Value(parameter.Type, nullable: true)}");
-        Say(output, $"  a parameter of {obj.Id}, which is defined at {obj.At}; a caller may pass it as null{(parameter.HasDefault ? ", or leave it out for its default" : "")}");
+        Say(output, $"{obj.Id} {parameter.Name}: {IrClaimText.Value(parameter.Type, nullable: parameter.Nullable)}");
+        var leftOut = parameter.HasDefault ? ", or leave it out for its default" : "";
+        if (parameter.Nullable)
+        {
+            Say(output, $"  a parameter of {obj.Id}, which is defined at {obj.At}; a caller may pass it as null{leftOut}");
+        }
+        else
+        {
+            Say(output, $"  a parameter of {obj.Id}, which is defined at {obj.At}; a null argument fails every call, so a caller may not pass one{leftOut}");
+            foreach (var refusal in parameter.RefusedBy)
+            {
+                Say(output, $"  refused by {refusal.Error} at {refusal.At}");
+                Shown(output, refusal.At, baseline: false, "    ");
+            }
+        }
+
+        Steps(output, [], parameter.NullableBecause, baseline: false, "  ");
         if (parameter.IsOutput)
             Say(output, "  an OUTPUT parameter: the procedure may set it, and its function returns the value it ends with, which may be null");
         if (parameter.Type is IrUnknownType unknown)
             Say(output, $"  unknown {IrWireNames.Of(unknown.Reason)}: {IrReasons.Text(unknown.Reason)}");
+        foreach (var code in parameter.NullableBecause.Select(r => IrWireNames.Of(r.Rule)).Distinct())
+            Say(output, $"  page {code}: {IrReasons.Page(code)}");
     }
 
     private void Surprises(string target, IReadOnlyList<IrFieldPlace> places, IReadOnlyList<IrUnknown> unknowns, TextWriter output)

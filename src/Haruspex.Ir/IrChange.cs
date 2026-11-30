@@ -39,6 +39,7 @@ public readonly record struct IrChange(IrChangeKind Kind, string Object, string 
         IrChangeKind.ParametersReordered or IrChangeKind.FieldsReordered => $"{(Kind == IrChangeKind.FieldsReordered ? "fields" : "parameters")} reordered from {Before} to {After}",
         IrChangeKind.ParameterDefaultChanged => After == "true" ? "now has a default" : "no longer has a default",
         IrChangeKind.ParameterDirectionChanged => After == "true" ? "is now an output parameter" : "is no longer an output parameter",
+        IrChangeKind.ParameterNullabilityChanged => After == "true" ? "now accepts NULL" : "now refuses NULL: a NULL argument fails every call",
         IrChangeKind.ResultsBecameUnknown => "became unknown: the result sets can't be listed",
         IrChangeKind.ResultsBecameKnown => $"became known: {After}",
         IrChangeKind.ResultRenamed => $"name changed from {Before ?? "none"} to {After ?? "none"}",

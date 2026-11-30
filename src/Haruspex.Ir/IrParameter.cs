@@ -1,3 +1,5 @@
+using Haruspex.Collections;
+
 namespace Haruspex.Ir;
 
 /// <param name="Name">The parameter's name as declared, including any sigil such as <c>@</c>.</param>
@@ -27,4 +29,20 @@ public sealed record IrParameter(string Name, IrType Type, bool HasDefault, bool
     /// for every other parameter. Why: docs/decisions/0143-a-parameter-s-json-may-be-declared.md.
     /// </summary>
     public IrType? Content { get; init; }
+
+    /// <summary>
+    /// For an input parameter a NULL argument fails every call of (0.43), each statement that ends a path the NULL takes, in the
+    /// order of the body; empty for every other parameter. A client may then refuse NULL itself, which changes nothing the
+    /// procedure would have done. Why: docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md.
+    /// </summary>
+    public EquatableArray<IrRefusal> RefusedBy { get; init; } = [];
+
+    /// <summary>
+    /// For an input parameter the body tests for NULL that a NULL argument may still not fail a call of (0.43), why: one reason of
+    /// the rule <see cref="IrNullRule.NullAccepted"/>. Empty for a refused parameter, and for one the body never tests for NULL.
+    /// </summary>
+    public EquatableArray<IrNullReason> NullableBecause { get; init; } = [];
+
+    /// <summary>Whether a caller may send NULL: every parameter but one a NULL argument fails every call of (<see cref="RefusedBy"/>).</summary>
+    public bool Nullable => RefusedBy.Count == 0;
 }

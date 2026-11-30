@@ -1,7 +1,7 @@
 # IR files, one per version
 
 One IR file from each version of the format, kept so that the reader is tested against what each version really wrote. The
-current version's file must be read, and round trip to the same bytes; so must 0.41's, 0.40's, 0.39's, 0.38's, 0.37's, 0.36's, 0.35's, 0.34's, 0.33's, 0.32's, 0.31's, 0.30's, 0.29's, 0.28's, 0.27's, 0.26's, 0.25's, 0.24's and 0.23's, the
+current version's file must be read, and round trip to the same bytes; so must 0.42's, 0.41's, 0.40's, 0.39's, 0.38's, 0.37's, 0.36's, 0.35's, 0.34's, 0.33's, 0.32's, 0.31's, 0.30's, 0.29's, 0.28's, 0.27's, 0.26's, 0.25's, 0.24's and 0.23's, the
 older versions the reader still reads, since a document that says less is still labelled with the oldest version that says all it says
 ([decision 0072](../../docs/decisions/0072-a-document-written-with-a-baseline-is-the-combined-one-and-says-so.md),
 [decision 0078](../../docs/decisions/0078-the-ir-says-where-each-field-came-from.md)); every other must be refused, naming its version and the versions the reader
@@ -55,6 +55,7 @@ Each file is named for its version (`0.15.ir.json`) and holds the IR of the inve
 | 0.40 | the commit that set it; a document that declares no CLR function's JSON is still written as before, so this file is `shop.plans` from the `relays` fixture, whose `rest.get_plan` is declared under `functions`, written by `haruspex generate --include shop.plans` in a copy of the fixture with the build of that change before it was committed, so its `source.writtenBy` names `571accfe`, the commit it was made on |
 | 0.41 | the commit that set it; a document that holds no fact a filter proves is still written as before, so this file is `rink.overlaps` from the `sets` fixture, whose third result's `member_id` is filtered to 1 and to 2, written by `haruspex generate database --include rink.overlaps` in a copy of the fixture with the build of that change before it was committed, so its `source.writtenBy` names `f10df573`, the commit it was made on |
 | 0.42 | the commit that set it; a document that records no operation of a service's OpenAPI document is still written as before, so this file is `billing.get_plan_v2` from the `tariffs` fixture, an operation of its `openapi/billing.json`, written by `haruspex generate database --include billing.get_plan_v2` in a copy of the fixture with the build of that change before it was committed, so its `source.writtenBy` names `33995e35`, the commit it was made on |
+| 0.43 | the commit that set it; a document that says nothing of a NULL argument is still written as before, so this file is `wicket.scan` from the `wicket` fixture, whose `@code` a guard refuses NULL and whose `@holder` is tested for NULL by a message only, written by `haruspex generate database --include wicket.scan` in a copy of the fixture with the build of that change before it was committed, so its `source.writtenBy` names `b792617b`, the commit it was made on |
 
 **When the version changes**, add the new version's file here, written by the new version, and a row for it. The test fails
 until there is one, so that every version the format has ever had is kept. The previous current file then becomes one the

@@ -244,6 +244,10 @@ public static class IrComparison
                     Add(IrChangeKind.ParameterDefaultChanged, path, Flag(before.HasDefault), Flag(after.HasDefault));
                 if (before.IsOutput != after.IsOutput)
                     Add(IrChangeKind.ParameterDirectionChanged, path, Flag(before.IsOutput), Flag(after.IsOutput));
+
+                // Only whether it is refused is a claim: where the errors are, and the reason one isn't, are for people, as a field's reasons are.
+                if (before.Nullable != after.Nullable)
+                    Add(IrChangeKind.ParameterNullabilityChanged, path, Flag(before.Nullable), Flag(after.Nullable));
             }
         }
 
