@@ -267,6 +267,26 @@ public class IrUnnamedColumnTests
     }
 
     [Fact]
+    public void Branches_of_different_numbers_of_unnamed_columns_that_would_meet_one_row_without_any_cant_be_read_by_one_function()
+    {
+        // The candidate's one row, with no unnamed column, would take both of the baseline's branches, and so 1 and 2 of them.
+        var one = Totals(Named("customer_id"), Unnamed());
+        var two = Totals(Named("customer_id"), Unnamed(), Unnamed());
+        var baseline = one with
+        {
+            Objects = [one.Objects[0] with { Results = [new IrResult(IrEncoding.Rowset, new IrUnion([new IrArray(new IrRef("OneRow")), new IrArray(new IrRef("TwoRow"))]), [])] }],
+            Types = new Dictionary<string, IrObjectType>(StringComparer.Ordinal) { ["OneRow"] = Row(one), ["TwoRow"] = Row(two) with { Identity = Row(one).Identity } },
+        };
+        var candidate = Totals(Named("customer_id"));
+
+        var finding = Assert.Single(IrCombination.Of(baseline, candidate, new IrFitOptions()).Findings);
+
+        Assert.Equal(IrCombinationKind.Unbridgeable, finding.Kind);
+        Assert.Equal("results[0]", finding.Path);
+        Assert.Contains("columns without a name", finding.What, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void An_application_reads_unnamed_columns_by_the_key_empty_so_naming_one_takes_that_key_away()
     {
         var application = Totals(Named("customer_id"), Unnamed());

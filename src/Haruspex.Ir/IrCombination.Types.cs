@@ -126,9 +126,11 @@ public static partial class IrCombination
             array is IrArray { Items: IrRef row } && typeOf(row.Name) is { } type ? type.Fields.Count(f => f.Unnamed) : 0;
 
         /// <summary>
-        /// Where a rowset result's rows of the baseline would have to meet the candidate's of another number of columns without a
-        /// name, each some: a variant of the baseline's with some that no variant of the candidate's has as many of, or none of. The
-        /// result's position, or null when every variant meets one it may (<see cref="UnnamedApart"/>).
+        /// Where a rowset result's rows of the baseline would have to meet rows of another number of columns without a name, each
+        /// some: the result's position, or null when none would. It replays how <see cref="Union"/> joins each of the baseline's
+        /// variants to the first of the candidate's it is alike to (<see cref="UnnamedApart"/>), so a variant of the baseline's that
+        /// meets none is refused, and so is a variant of the candidate's that would meet two numbers of them, its own included: one
+        /// without any meets every baseline variant, and would take both 1 and 2.
         /// </summary>
         private string? UnnamedCounts(EquatableArray<IrResult> before, EquatableArray<IrResult> after)
         {
@@ -136,12 +138,25 @@ public static partial class IrCombination
             {
                 if (before[i].Encoding != IrEncoding.Rowset)
                     continue;
-                var now = Variants(after[i].Type).Select(t => Unnamed(t, candidate.Types)).ToHashSet();
-                if (Variants(before[i].Type).Select(t => Unnamed(t, baseline.Types)).Any(c => c > 0 && !now.Contains(c) && !now.Contains(0)))
-                    return IrPath.Render([new IrPathKey("results"), new IrPathIndex(i)]);
+
+                // Each of the candidate's variants: its own number, which decides what it is alike to, and every number it meets.
+                var variants = Variants(after[i].Type).Select(t => (Own: Unnamed(t, candidate.Types), Met: new HashSet<int>())).ToList();
+                foreach (var count in Variants(before[i].Type).Select(t => Unnamed(t, baseline.Types)))
+                {
+                    var joined = variants.FindIndex(v => v.Own == 0 || count == 0 || v.Own == count);
+                    if (joined < 0 && count > 0)
+                        return Position(i);
+                    if (joined >= 0 && count > 0)
+                        variants[joined].Met.Add(count);
+                }
+
+                if (variants.Any(v => v.Met.Append(v.Own).Where(c => c > 0).Distinct().Count() > 1))
+                    return Position(i);
             }
 
             return null;
+
+            static string Position(int i) => IrPath.Render([new IrPathKey("results"), new IrPathIndex(i)]);
 
             static IEnumerable<IrType> Variants(IrType type) => type is IrUnion union ? union.Variants : [type];
         }
