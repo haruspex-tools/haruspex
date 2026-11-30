@@ -27,10 +27,16 @@ the document doesn't give for every status, or gives in a form haruspex can't re
   operation's place: it is the person's word on what that operation sends, as for a gateway that changes the reply. Any other
   overlap is two matches for a call that may reach both, which is unknown.
 - **What every status holds.** `result` is the body of a reply of any status (decision 0140), so an operation's response is
-  the union of the schemas of every status it lists, each range (`4XX`) and `default` included. A media type is JSON when
-  it is `application/json`, a type of it (`application/problem+json`), or a range that holds it (`*/*`, `application/*`), its
-  parameters aside. A JSON media type without a schema holds any JSON. A response with no content has no body, which leaves
-  `result` out, and a body that isn't JSON fails a call that accepts JSON (11558), so neither adds to the union.
+  the union of the schemas of every status it lists, each range (`4XX`) and `default` included, under every media type. SQL
+  Server parses a body that is a JSON object or array whatever its `Content-Type` (observed in REST1's review, a reply with none
+  included), so a schema under `text/json`, `text/plain` or `application/xml` may be the body's as well as one under
+  `application/json`, and joins the union; the inference keeps only what may be an object or an array, since any other body
+  fails a call that accepts JSON (11558). A media type without a schema may hold any JSON.
+- **A response without content says nothing of the body.** OpenAPI lets a response give only its description, and a missing
+  `content` is not a promise that no body comes: "Unexpected error" as a `default` with no content is common. So a status
+  listed without content, a range or `default` included, is read as one the document doesn't list (below): `unlisted` speaks for
+  it where the service gives one, and the operation is unknown otherwise, naming the status. The exceptions are the statuses
+  HTTP itself gives no body: 1xx, 204, 205 and 304.
 - **A status the document doesn't list.** A reply may have a status the document doesn't list: a gateway's 401 or 429, a
   platform's 500, a proxy's 502. Without `default`, the document says nothing of such a body, so the operation's response is
   unknown, saying which statuses it lists. The service's `unlisted` declares such a body, once for every operation, and joins
@@ -43,7 +49,8 @@ the document doesn't give for every status, or gives in a form haruspex can't re
   - OpenAPI 3.0's `nullable: true` allows null, also beside `$ref` or `allOf`: 3.0 says the siblings of `$ref` don't apply, but a
     service whose document writes `nullable` there may send null, and allowing it is wider than the document, never narrower.
   - A 3.0 `type` is one name; anything else is unknown. 3.0 has no `const`.
-  - A key that is `writeOnly` is sent in a request, not a reply, so a reply may leave it out whatever `required` says.
+  - A key that is `writeOnly` is sent in a request, not a reply, so a reply may leave it out whatever `required` says, in an
+    `allOf` too, where one branch may say it is only written and another require it.
   - `readOnly`, `discriminator`, `example`, `xml`, `externalDocs`, `deprecated` and `x-` extensions are annotations: they change
     no value's validity.
   - `allOf` is one object of its branches' keys where each branch is an object schema of `properties` and `required` alone, and
@@ -52,7 +59,10 @@ the document doesn't give for every status, or gives in a form haruspex can't re
     `nullable` is no keyword of 3.1.
   - Every `$ref` is followed and written in place: within the document, to another file relative to it, or to a URL, fetched. A
     file that declares no OpenAPI version is read in the version of the document that refers to it. A schema that refers to
-    itself is unknown, since a recursive one isn't supported yet.
+    itself is unknown, since a recursive one isn't supported yet. A `$id` inside a document gives a schema an address of its
+    own, against which the references beneath it resolve, which haruspex doesn't follow, so it is unknown; a document's own
+    `$id`, at its root, changes nothing. A reference to `http` is followed only from a document fetched over `http` from this
+    machine: a document from elsewhere can't send haruspex to a port of this machine.
 - **A keyword not translated.** An assertion that only refuses values (`minimum`, `pattern`, `uniqueItems`, `not`, `if`, `then`,
   `else`, …) is not checked, and is warned of once for the document for each keyword (HAR3151), as in any declared JSON Schema.
   This is sound because a JSON Schema's keywords are conjoined: a value is valid only where every keyword accepts it, so leaving

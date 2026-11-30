@@ -77,6 +77,9 @@ internal sealed class OpenApiService(OpenApiDocuments documents, SchemaFiles fil
                 var unknown = pathUnknown
                     ?? (Member(operation, "servers") is not null ? $"the operation names servers of its own, so it may not be under {url}" : null);
                 var schemas = Schemas();
+
+                // The path item may be another document's, which this operation reads too.
+                schemas.Files.Add(itemDocument.Key);
                 IrType content = new IrAnyJson();
                 EquatableMap<string, IrObjectType> types = [];
                 if (unknown is null)
@@ -115,6 +118,7 @@ internal sealed class OpenApiService(OpenApiDocuments documents, SchemaFiles fil
             throw new UntranslatableSchemaException("the operation lists no responses");
         var bodies = new List<JsonValue>();
         var listed = new List<string>();
+        var unsaid = new List<string>();
         foreach (var status in responses.Members)
         {
             if (status.Name.StartsWith("x-", StringComparison.Ordinal))
@@ -129,10 +133,18 @@ internal sealed class OpenApiService(OpenApiDocuments documents, SchemaFiles fil
             if (response is not JsonObjectValue body)
                 throw new UntranslatableSchemaException($"the response for {status.Name} is not an object");
 
-            // No content is no body, which leaves result out; a body that isn't JSON fails a call that accepts JSON (11558).
-            if (Member(body, "content")?.Value is not JsonObjectValue content)
+            // A response without content says nothing of the body, unless HTTP says it has none: 1xx, 204, 205 and 304. Any other
+            // is a status whose body only unlisted speaks for, as one the document doesn't list.
+            if (Member(body, "content")?.Value is not JsonObjectValue { Members.Count: > 0 } content)
+            {
+                if (!HasNoBody(status.Name))
+                    unsaid.Add(status.Name);
                 continue;
-            foreach (var media in content.Members.Where(m => IsJson(m.Name)))
+            }
+
+            // The server parses a JSON object or array whatever the Content-Type, so every media type's schema joins the union, and
+            // the inference keeps only its objects and arrays; one without a schema may be any JSON.
+            foreach (var media in content.Members)
             {
                 var mediaAt = responsePointer + "/content/" + Escape(media.Name);
                 var schema = media.Value is JsonObjectValue mediaObject ? Member(mediaObject, "schema") : null;
@@ -144,12 +156,13 @@ internal sealed class OpenApiService(OpenApiDocuments documents, SchemaFiles fil
             }
         }
 
-        if (!listed.Contains("default"))
+        if (!listed.Contains("default") || unsaid.Count > 0)
         {
             if (unlisted is not var (file, filePointer, unlistedAt))
             {
-                throw new UntranslatableSchemaException(
-                    $"the document lists responses for {string.Join(", ", listed)} only and no default, so a reply of another status (a gateway's 401 or 429, a platform's 500) may hold any body: give the operation a default response, or the service \"unlisted\", the JSON Schema of such a body");
+                throw new UntranslatableSchemaException(unsaid.Count > 0
+                    ? $"the document gives no content for {string.Join(", ", unsaid)}, which says nothing of the body a reply of {(unsaid.Count == 1 ? "that status" : "those statuses")} holds: give {(unsaid.Count == 1 ? "it" : "each")} content, or the service \"unlisted\", the JSON Schema of such a body"
+                    : $"the document lists responses for {string.Join(", ", listed)} only and no default, so a reply of another status (a gateway's 401 or 429, a platform's 500) may hold any body: give the operation a default response, or the service \"unlisted\", the JSON Schema of such a body");
             }
 
             if (Open(file, unlistedAt, top: false, schemaFile: true) is not { } schemaDocument)
@@ -162,7 +175,7 @@ internal sealed class OpenApiService(OpenApiDocuments documents, SchemaFiles fil
         }
 
         if (bodies.Count == 0)
-            throw new UntranslatableSchemaException("the document gives no JSON body for any status the operation lists");
+            throw new UntranslatableSchemaException("the document gives no body for any status the operation lists");
         var union = bodies.Count == 1
             ? bodies[0]
             : new JsonObjectValue([new JsonMember("anyOf", new JsonArrayValue([.. bodies], operation.Line, operation.Column), operation.Line, operation.Column)], operation.Line, operation.Column);
@@ -240,15 +253,9 @@ internal sealed class OpenApiService(OpenApiDocuments documents, SchemaFiles fil
         || (key.Length == 3 && key[0] is >= '1' and <= '5'
             && ((char.IsAsciiDigit(key[1]) && char.IsAsciiDigit(key[2])) || (key[1] is 'X' or 'x' && key[2] is 'X' or 'x')));
 
-    /// <summary>
-    /// Whether a media type's body is JSON: <c>application/json</c>, a type of it (<c>application/problem+json</c>), or a range that
-    /// holds it (<c>*/*</c>, <c>application/*</c>), its parameters aside.
-    /// </summary>
-    private static bool IsJson(string media)
-    {
-        var type = media.Split(';')[0].Trim().ToUpperInvariant();
-        return type is "APPLICATION/JSON" or "*/*" or "APPLICATION/*" || (type.StartsWith("APPLICATION/", StringComparison.Ordinal) && type.EndsWith("+JSON", StringComparison.Ordinal));
-    }
+    /// <summary>Whether HTTP gives a reply of a status no body: 1xx, 204, 205 and 304.</summary>
+    private static bool HasNoBody(string status) =>
+        status is "204" or "205" or "304" || (status.Length == 3 && status[0] == '1');
 
     private static JsonMember? Member(JsonObjectValue value, string name) => value.Members.LastOrDefault(m => m.Name == name);
 

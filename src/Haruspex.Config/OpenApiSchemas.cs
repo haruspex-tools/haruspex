@@ -30,7 +30,7 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
     private static readonly HashSet<string> Annotations = new(StringComparer.Ordinal)
     {
         "title", "description", "example", "examples", "default", "deprecated", "readOnly", "writeOnly", "externalDocs", "xml",
-        "discriminator", "$comment", "$id", "$anchor", "$schema", "$defs", "definitions", "contentMediaType", "contentEncoding",
+        "discriminator", "$comment", "$anchor", "$schema", "$defs", "definitions", "contentMediaType", "contentEncoding",
         "contentSchema", "$vocabulary",
     };
 
@@ -56,6 +56,12 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
     private readonly Stack<string> refs = new();
 
     private int written;
+
+    /// <summary>
+    /// The keys each object schema rewritten holds that are only written (<c>writeOnly</c>), by the object itself: an <c>allOf</c>
+    /// that merges it leaves them out of the merged <c>required</c>, whichever branch requires them.
+    /// </summary>
+    private readonly Dictionary<JsonObjectValue, HashSet<string>> writeOnlyKeys = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The documents a rewritten schema read, by key, the one it starts in included.</summary>
     public SortedSet<string> Files { get; } = new(StringComparer.Ordinal);
@@ -130,6 +136,16 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
             var at = Child(pointer, member.Name);
             if (member.Name == "nullable" && document.Is30)
                 continue;
+
+            // A document's own $id is its address, which every reference in it is resolved against, as haruspex resolves them. One
+            // inside it would change how the references beneath it resolve, which haruspex doesn't follow.
+            if (member.Name == "$id")
+            {
+                if (pointer.Length > 0)
+                    throw new UntranslatableSchemaException($"\"$id\" at {Place(document, pointer)} gives the schema an address of its own, which changes how a reference inside it resolves, and haruspex doesn't follow that");
+                continue;
+            }
+
             if (Annotations.Contains(member.Name) || member.Name.StartsWith("x-", StringComparison.Ordinal))
                 continue;
             if (Narrowing.Contains(member.Name))
@@ -177,7 +193,10 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
         // required says: 3.0 applies required to it only in a request.
         if (writeOnly.Count > 0 && kept.FindIndex(m => m.Name == "required") is var index and >= 0 && kept[index].Value is JsonArrayValue required)
             kept[index] = kept[index] with { Value = required with { Items = [.. required.Items.Where(i => i is not JsonStringValue s || !writeOnly.Contains(s.Value))] } };
-        return schema with { Members = [.. kept] };
+        var plain = schema with { Members = [.. kept] };
+        if (writeOnly.Count > 0)
+            writeOnlyKeys[plain] = writeOnly;
+        return plain;
     }
 
     /// <summary>Whether a property's schema, or the one it refers to, says it is only written.</summary>
@@ -243,6 +262,7 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
         var properties = new List<JsonMember>();
         var required = new List<JsonValue>();
         var typed = false;
+        var writeOnly = objects.SelectMany(o => writeOnlyKeys.GetValueOrDefault(o) ?? []).ToHashSet(StringComparer.Ordinal);
         foreach (var branch in objects)
         {
             foreach (var member in branch.Members)
@@ -279,9 +299,13 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
         List<JsonMember> merged = [new("properties", new JsonObjectValue([.. properties], at.Line, at.Column), at.Line, at.Column)];
         if (typed)
             merged.Insert(0, new("type", new JsonStringValue("object", at.Line, at.Column), at.Line, at.Column));
+        // A key one branch says is only written may be left out of a reply, whichever branch requires it.
+        required.RemoveAll(r => r is JsonStringValue name && writeOnly.Contains(name.Value));
         if (required.Count > 0)
             merged.Add(new("required", new JsonArrayValue([.. required], at.Line, at.Column), at.Line, at.Column));
         var result = new JsonObjectValue([.. merged], at.Line, at.Column);
+        if (writeOnly.Count > 0)
+            writeOnlyKeys[result] = writeOnly;
         return nullable ? OrNull(result, at) : result;
 
         // A branch that allows null as OrNull writes it: the schema beside it, or null when it isn't one.
@@ -331,11 +355,17 @@ internal sealed class OpenApiSchemas(OpenApiDocuments documents, Func<string, Di
         {
             var key = Locate(location, document);
             var at = new JsonLocation(document.Key, pointer, reference.Line, reference.Column);
+
+            // http is fetched only from this machine, and only where the config file names it or a document already on this machine
+            // refers to it: a document from elsewhere can't send haruspex to a port of this machine.
+            if (OpenApiDocuments.IsUrl(key) && new Uri(key).Scheme == Uri.UriSchemeHttp && !(OpenApiDocuments.IsUrl(document.Key) && new Uri(document.Key) is { Scheme: "http", IsLoopback: true }))
+                throw new UntranslatableSchemaException($"the reference \"{reference.Value}\" at {Place(document, pointer)} names {key}, over http, which haruspex fetches only where the config file names it");
             target = open(key, at, document.Is30) ?? throw new UntranslatableSchemaException($"the reference \"{reference.Value}\" at {Place(document, pointer)} names a document that can't be read");
         }
 
         if (JsonPointer.Resolve(target.Root, "", fragment) is not var (value, _))
             throw new UntranslatableSchemaException($"the reference \"{reference.Value}\" at {Place(document, pointer)} names nothing");
+        Files.Add(target.Key);
         return (value, target, fragment);
     }
 

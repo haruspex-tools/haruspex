@@ -30,6 +30,12 @@ public class OpenApiServiceTests
             "Error": { "type": "object", "required": ["message"], "properties": { "message": { "type": "string" } } } } } }
         """;
 
+    /// <summary><see cref="Billing"/> with a default described in words only: no content, so nothing said of its body.</summary>
+    private static readonly string WordsOnlyDefault = Billing.Replace(
+        "\"default\": { \"description\": \"An error\", \"content\": { \"application/problem+json\": { \"schema\": { \"$ref\": \"#/components/schemas/Error\" } } } }",
+        "\"default\": { \"description\": \"Unexpected error\" }",
+        StringComparison.Ordinal);
+
     private static Outcome<HaruspexConfig> Read(TempDirectory dir, string config) =>
         ConfigReader.Read(Encoding.UTF8.GetBytes(config), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
 
@@ -51,7 +57,7 @@ public class OpenApiServiceTests
     private static string Answering(string schema, string version = "3.0.3", string components = "{}") => $$"""
         { "openapi": "{{version}}", "info": { "title": "t", "version": "1" }, "paths": { "/plans/{id}": { "get": { "responses": {
           "200": { "description": "", "content": { "application/json": { "schema": {{schema}} } } },
-          "default": { "description": "" } } } } }, "components": { "schemas": {{components}} } }
+          "default": { "description": "", "content": { "application/json": { "schema": {{schema}} } } } } } } }, "components": { "schemas": {{components}} } }
         """;
 
     private static IrObjectType Object(EndpointDeclaration declared) =>
@@ -125,30 +131,125 @@ public class OpenApiServiceTests
     }
 
     [Theory]
-    [InlineData("""{ "description": "" }""")]
-    [InlineData("""{ "description": "", "content": { "text/plain": { "schema": { "type": "string" } } } }""")]
-    [InlineData("""{ "description": "", "content": { "application/xml": { "schema": { "type": "object" } } } }""")]
-    public void A_response_with_no_json_body_adds_nothing(string response)
+    [InlineData("204")]
+    [InlineData("205")]
+    [InlineData("304")]
+    [InlineData("102")]
+    public void A_status_http_gives_no_body_needs_no_content(string status)
     {
-        // No body leaves result out; a body that isn't JSON fails a call that accepts JSON (11558).
         using var dir = new TempDirectory();
-        var document = Billing.Replace("\"default\": {", $"\"204\": {response}, \"default\": {{", StringComparison.Ordinal);
+        var document = Billing.Replace("\"default\": {", $"\"{status}\": {{ \"description\": \"\" }}, \"default\": {{", StringComparison.Ordinal);
 
         Assert.Equal(2, Assert.IsType<IrUnion>(Operation(dir, document).Content).Variants.Count);
     }
 
+    [Theory]
+    [InlineData("201")]
+    [InlineData("404")]
+    [InlineData("5XX")]
+    public void A_listed_status_without_content_says_nothing_of_its_body_and_is_unknown(string status)
+    {
+        // A missing content is not a promise of no body: only HTTP's 1xx, 204, 205 and 304 have none.
+        using var dir = new TempDirectory();
+        var document = Billing.Replace("\"default\": {", $"\"{status}\": {{ \"description\": \"\" }}, \"default\": {{", StringComparison.Ordinal);
+
+        Assert.Contains($"gives no content for {status}", Operation(dir, document).Unknown, StringComparison.Ordinal);
+    }
+
     [Fact]
-    public void An_operation_with_no_json_body_for_any_status_is_unknown()
+    public void A_default_without_content_says_nothing_of_any_other_status_s_body()
+    {
+        // "Unexpected error", described in words only: the body of a reply of any status not listed is not said.
+        using var dir = new TempDirectory();
+
+        Assert.Contains("gives no content for default", Operation(dir, WordsOnlyDefault).Unknown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Unlisted_speaks_for_a_status_listed_without_content()
+    {
+        using var dir = new TempDirectory();
+        dir.File("schemas/gateway.json", """{ "type": "object", "required": ["statusCode"], "properties": { "statusCode": { "type": "integer" } } }""");
+
+        var declared = Operation(dir, WordsOnlyDefault, ", \"unlisted\": \"schemas/gateway.json\"");
+
+        Assert.Null(declared.Unknown);
+        Assert.Equal(2, Assert.IsType<IrUnion>(declared.Content).Variants.Count);
+    }
+
+    [Theory]
+    [InlineData("text/json")]
+    [InlineData("application/xml")]
+    [InlineData("text/plain")]
+    public void Every_media_type_s_schema_joins_the_union(string media)
+    {
+        // The server parses a JSON object or array whatever the reply's Content-Type, so a schema under any media type may be the
+        // body's; the inference keeps only what may be an object or an array.
+        using var dir = new TempDirectory();
+        var document = Billing.Replace("\"default\": {", $$$"""
+            "404": { "description": "", "content": { "{{{media}}}": { "schema": { "type": "object", "required": ["gone"], "properties": { "gone": { "type": "boolean" } } } } } }, "default": {
+            """, StringComparison.Ordinal);
+
+        Assert.Equal(3, Assert.IsType<IrUnion>(Operation(dir, document).Content).Variants.Count);
+    }
+
+    [Fact]
+    public void A_media_type_without_a_schema_may_hold_any_json()
+    {
+        using var dir = new TempDirectory();
+        var document = Billing.Replace("\"default\": {", "\"404\": { \"description\": \"\", \"content\": { \"text/html\": {} } }, \"default\": {", StringComparison.Ordinal);
+
+        Assert.IsType<IrAnyJson>(Operation(dir, document).Content);
+    }
+
+    [Fact]
+    public void A_key_one_branch_of_all_of_says_is_only_written_may_be_left_out_whichever_requires_it()
     {
         using var dir = new TempDirectory();
 
-        var declared = Operation(dir, """
-            { "openapi": "3.0.3", "info": { "title": "t", "version": "1" }, "paths": { "/plans/{id}": { "delete": { "responses": {
-              "204": { "description": "" }, "default": { "description": "" } } } } } }
-            """);
+        var declared = Operation(dir, Answering("""{ "allOf": [{ "type": "object", "properties": { "secret": { "type": "string", "writeOnly": true }, "name": { "type": "string" } } }, { "required": ["secret", "name"] }] }"""));
 
-        Assert.Equal("DELETE", declared.Record.Method);
-        Assert.Contains("no JSON body", declared.Unknown, StringComparison.Ordinal);
+        Assert.Equal(IrPresence.Optional, Key(declared, "secret").Presence);
+        Assert.Equal(IrPresence.Always, Key(declared, "name").Presence);
+    }
+
+    [Fact]
+    public void An_id_inside_a_document_is_unknown_since_it_changes_how_references_resolve()
+    {
+        using var dir = new TempDirectory();
+
+        var declared = Operation(dir, Answering(
+            """{ "$ref": "#/components/schemas/Plan" }""",
+            version: "3.1.0",
+            components: """{ "Plan": { "$id": "https://billing.example/plan", "type": "object", "properties": { "name": { "$ref": "#/$defs/name" } }, "$defs": { "name": { "type": "string" } } } }"""));
+
+        Assert.Contains("\"$id\"", declared.Unknown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_path_item_or_response_in_another_file_is_recorded_with_its_hash()
+    {
+        using var dir = new TempDirectory();
+        dir.File("openapi/paths.json", """{ "plan": { "get": { "responses": { "200": { "$ref": "responses.json#/plan" }, "default": { "$ref": "responses.json#/plan" } } } } }""");
+        dir.File("openapi/responses.json", """{ "plan": { "description": "", "content": { "application/json": { "schema": { "type": "object" } } } } }""");
+
+        var declared = Operation(dir, """{ "openapi": "3.1.0", "info": { "title": "t", "version": "1" }, "paths": { "/plans/{id}": { "$ref": "paths.json#/plan" } } }""");
+
+        Assert.Null(declared.Unknown);
+        Assert.Equal(["openapi/billing.json", "openapi/paths.json", "openapi/responses.json"], declared.Record.Files.Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void A_reference_to_http_from_a_document_not_on_this_machine_is_unknown()
+    {
+        // http is fetched only where the config file names it: a document can't send haruspex to a port of this machine.
+        using var dir = new TempDirectory();
+        using var server = new LocalServer(_ => (200, """{ "Plan": { "type": "object" } }"""));
+
+        var declared = Operation(dir, Answering($$"""{ "$ref": "{{server.Url}}shared.json#/Plan" }"""));
+
+        Assert.Contains("over http, which haruspex fetches only where the config file names it", declared.Unknown, StringComparison.Ordinal);
+        Assert.Empty(server.Paths);
     }
 
     [Fact]

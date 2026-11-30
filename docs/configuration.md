@@ -975,10 +975,12 @@ With a document whose `GET /plans/{id}` answers `200` with a `Plan` and `default
   stands for one segment. Where every URL and method a call may send match one operation, `result` is its response. A call
   that may match no operation, or more than one, leaves `result` unknown, saying why: OpenAPI's rule that `/plans/current` is
   matched before `/plans/{id}` is the document's, not the service's, so both match.
-- **The response is what every status holds.** `result` is the union of the JSON schemas of every status the operation lists,
-  ranges such as `4XX` and `default` included, for `application/json`, a type of it such as `application/problem+json`, `*/*`
-  and `application/*`. A response with no content, or with content that isn't JSON, adds nothing: a reply with no body leaves
-  `result` out, and one that isn't JSON fails the call.
+- **The response is what every status holds.** `result` is the union of the schemas of every status the operation lists,
+  ranges such as `4XX` and `default` included, under every media type: SQL Server parses a JSON object or array whatever the
+  reply's `Content-Type`, so a schema under `text/json` or `text/plain` may be the body's too. Only what may be an object or an
+  array is kept, since any other body fails the call. A media type without a schema may hold any JSON.
+- **A response without content** says nothing of its body, so it is read as a status the document doesn't list (below), unless
+  HTTP gives it none: 1xx, 204, 205 and 304. A `default` described only in words ("Unexpected error") is one.
 - **A status the document doesn't list.** A gateway's 401 or 429, or a platform's 500, may reach the procedure with any body.
   Where an operation has no `default`, the document says nothing of such a body, so its response is unknown, saying which
   statuses it lists, until the service gives `unlisted`. The declared response is checked at runtime, as every declaration is:
@@ -988,12 +990,13 @@ With a document whose `GET /plans/{id}` answers `200` with a `Plan` and `default
   the gateway's own exported document, or declare the operation in `endpoints`: an endpoint whose method and URL are an
   operation's takes its place, whatever its `{name}`s are called.
 - **The schemas** are read as [any declared JSON Schema](#the-json-schemas-a-declaration-reads) is, after OpenAPI's own forms are
-  rewritten exactly: 3.0's `nullable` allows null (beside a `$ref` too), a `writeOnly` key may be left out of a reply,
+  rewritten exactly: 3.0's `nullable` allows null (beside a `$ref` too), a `writeOnly` key may be left out of a reply (in an
+  `allOf` too),
   `discriminator`, `example`, `readOnly` and `x-` extensions change nothing, and `allOf` of objects is one object of their
   keys. 3.1's schemas are JSON Schema 2020-12 as they are. Every `$ref` is followed, to another file or a URL too, which is
   fetched. What can't be rewritten exactly makes the operation's response unknown, saying why: an `allOf` that isn't of
-  objects, a recursive schema, or a keyword neither JSON Schema nor OpenAPI has, which may allow values the type would refuse
-  (`nullable` in 3.1 is one). An assertion that only refuses values, such as `minimum` or `pattern`, isn't checked, and is warned
+  objects, a recursive schema, a `$id` inside the document, a reference to `http` from a document that isn't on this machine, or
+  a keyword neither JSON Schema nor OpenAPI has, which may allow values the type would refuse (`nullable` in 3.1 is one). An assertion that only refuses values, such as `minimum` or `pattern`, isn't checked, and is warned
   of once (HAR3151): the type is wider than the document's, never narrower.
 - **The IR records each operation a call reads** (IR 0.42), with the service's URL and document, the operation's responses as a pointer
   (`/paths/~1plans~1{id}/get/responses`) and the SHA-256 of every document and file it read, so a changed document is a change
