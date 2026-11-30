@@ -3,30 +3,78 @@
   "source": {
     "dialect": "tsql",
     "writtenBy": {
-      "version": "0.0.0-preview-54c71d22",
-      "commit": "54c71d22b0a5a4173d54f56462c6c8bb00750cc8"
+      "version": "0.0.0-preview-b792617b",
+      "commit": "b792617bc416f2162eaf43c216ae0ed937a0a9e8"
     },
     "path": "database",
     "files": {
-      "procedures/sale_notes.sql": "98ae10918d7651be2f5d1274e8bd656604fad134d0140519c22c9ad9a6bba6ab",
-      "tables/sale.sql": "ee3e7851e094b00f2c2cf0d0e1b4b818aa2917e72236592831e8ba17f8c4702d"
+      "procedures/scan.sql": "2738fbe28a09578c085a9041d4cb6ef516cd084c9a6631c23101cfc9f89900a5",
+      "tables/ticket.sql": "124fa8f1c857d794c214b104dbcba76cc45d0f26bb0276f3b70b09f3bb347291"
     }
   },
   "objects": [
     {
-      "id": "tallies.sale_notes",
-      "name": "SaleNotes",
+      "id": "wicket.scan",
+      "name": "Scan",
       "kind": "procedure",
-      "at": "procedures/sale_notes.sql:2:1",
+      "at": "procedures/scan.sql:2:1",
       "returnsCode": false,
-      "parameters": [],
+      "parameters": [
+        {
+          "name": "@code",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(20)"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false,
+          "nullable": false,
+          "refusedBy": [
+            {
+              "at": "procedures/scan.sql:4:29",
+              "error": "THROW 50003"
+            }
+          ]
+        },
+        {
+          "name": "@holder",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(40)",
+            "maxLength": {
+              "value": 40,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(40)"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false,
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "null-accepted",
+              "at": "procedures/scan.sql:6:75",
+              "detail": "a NULL @holder reaches the end of the procedure with no error"
+            }
+          ]
+        }
+      ],
       "results": [
         {
           "encoding": "rowset",
           "type": {
             "kind": "array",
             "items": {
-              "ref": "SaleNotesRow"
+              "ref": "ScanRow"
             }
           },
           "mayBeAbsent": false,
@@ -36,15 +84,15 @@
     }
   ],
   "types": {
-    "SaleNotesRow": {
+    "ScanRow": {
       "kind": "object",
       "identity": {
-        "procedure": "tallies.sale_notes",
+        "procedure": "wicket.scan",
         "path": "results[0][]"
       },
       "fields": [
         {
-          "name": "sale_id",
+          "name": "ticket_id",
           "type": {
             "kind": "number",
             "format": "int32",
@@ -68,22 +116,22 @@
           "nullable": false,
           "from": [
             {
-              "column": "tallies.sale.sale_id",
+              "column": "wicket.ticket.ticket_id",
               "sql": "int",
-              "at": "tables/sale.sql:3:5"
+              "at": "tables/ticket.sql:2:5"
             }
           ]
         },
         {
-          "unnamed": true,
+          "name": "holder",
           "type": {
             "kind": "string",
-            "sql": "nvarchar(41)",
+            "sql": "nvarchar(40)",
             "maxLength": {
-              "value": 41,
+              "value": 40,
               "unit": "utf16",
               "from": {
-                "type": "nvarchar(41)"
+                "type": "nvarchar(40)"
               }
             }
           },
@@ -92,52 +140,14 @@
           "nullableBecause": [
             {
               "rule": "nullable-column",
-              "at": "tallies.sale.note"
+              "at": "wicket.ticket.holder"
             }
           ],
           "from": [
             {
-              "column": "tallies.sale.note",
+              "column": "wicket.ticket.holder",
               "sql": "nvarchar(40)",
-              "at": "tables/sale.sql:6:5"
-            }
-          ]
-        },
-        {
-          "name": "amount",
-          "type": {
-            "kind": "number",
-            "format": "decimal",
-            "sql": "decimal(9,2)",
-            "digits": {
-              "precision": 9,
-              "scale": 2,
-              "from": {
-                "type": "decimal(9,2)"
-              }
-            },
-            "min": {
-              "value": -9999999.99,
-              "inclusive": true,
-              "from": {
-                "type": "decimal(9,2)"
-              }
-            },
-            "max": {
-              "value": 9999999.99,
-              "inclusive": true,
-              "from": {
-                "type": "decimal(9,2)"
-              }
-            }
-          },
-          "presence": "always",
-          "nullable": false,
-          "from": [
-            {
-              "column": "tallies.sale.amount",
-              "sql": "decimal(9,2)",
-              "at": "tables/sale.sql:5:5"
+              "at": "tables/ticket.sql:5:5"
             }
           ]
         }

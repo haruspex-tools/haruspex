@@ -1,10 +1,10 @@
 # An unnamed column is typed in its place
 
-**Date:** 30 Nov 2026. The maintainer chose this (option (d) of four) on 30 Nov 2026; IR 0.43 agreed with the coordinator the
+**Date:** 30 Nov 2026. The maintainer chose this (option (d) of four) on 30 Nov 2026; IR 0.44 agreed with the coordinator the
 same day.
 
 **Decision.** A result column without a name is typed in its place, as any column is. The IR holds it as SQL Server sends it: a
-field marked `"unnamed": true`, with no name, in its position in the row (IR 0.43). How a reader that keys a row by column name
+field marked `"unnamed": true`, with no name, in its position in the row (IR 0.44). How a reader that keys a row by column name
 receives it is that reader's convention, which the IR's library states once (`IrKeyedRow`) and the Zod, JSON Schema and mssql
 emitters follow. A warning (HAR2106) names each such column by its place and expression, so that the SQL can name it.
 

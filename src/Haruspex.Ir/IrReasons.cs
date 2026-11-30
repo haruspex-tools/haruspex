@@ -62,6 +62,7 @@ public static class IrReasons
         IrNullRule.XmlValue => "XML's value(), or an OPENXML column, is null where its path finds no node, or the XML is null",
         IrNullRule.SessionState => "it reads the session's state, which holds no value in some states",
         IrNullRule.ComputedAgain => "the server may compute it again after a filter tested it",
+        IrNullRule.NullAccepted => "the body tests it for null, but a null argument may still not fail the call",
         _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, null),
     };
 

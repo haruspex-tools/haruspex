@@ -78,6 +78,7 @@ Why a value may be null, or a result missing: the IR's `nullableBecause` and `ab
 | [`xml-value`](xml-value.md) | XML's value(), or an OPENXML column, is null where its path finds no node, or the XML is null |
 | [`session-state`](session-state.md) | it reads the session's state, which holds no value in some states |
 | [`computed-again`](computed-again.md) | the server may compute it again after a filter tested it |
+| [`null-accepted`](null-accepted.md) | the body tests it for null, but a null argument may still not fail the call |
 
 ## Unknown reasons
 

@@ -1,0 +1,38 @@
+column wicket.passage.gate_id int at tables/passage.sql:4:5
+column wicket.passage.passage_id int at tables/passage.sql:2:5
+column wicket.passage.ticket_id int at tables/passage.sql:3:5
+column wicket.ticket.code nvarchar(20) at tables/ticket.sql:3:5
+column wicket.ticket.holder nvarchar(40) at tables/ticket.sql:5:5
+column wicket.ticket.ticket_id int at tables/ticket.sql:2:5
+column wicket.ticket.zone tinyint at tables/ticket.sql:4:5
+key wicket.passage unnamed (passage_id) at tables/passage.sql:2:43
+key wicket.ticket unnamed (ticket_id) at tables/ticket.sql:2:28
+parameter wicket.admit @ticket_id at procedures/admit.sql:2:31
+parameter wicket.admit_at @gate_id at procedures/admit_at.sql:2:50
+parameter wicket.admit_at @ticket_id at procedures/admit_at.sql:2:34
+parameter wicket.admit_checked @ticket_id at procedures/admit_checked.sql:2:39
+parameter wicket.admit_default @gate_id at procedures/admit_default.sql:3:55
+parameter wicket.admit_default @ticket_id at procedures/admit_default.sql:3:39
+parameter wicket.admit_quietly @ticket_id at procedures/admit_quietly.sql:2:39
+parameter wicket.check_zone @strict at procedures/check_zone.sql:3:47
+parameter wicket.check_zone @zone at procedures/check_zone.sql:3:36
+parameter wicket.count_passages @passages at procedures/count_passages.sql:2:56
+parameter wicket.count_passages @ticket_id at procedures/count_passages.sql:2:40
+parameter wicket.log_then_admit @ticket_id at procedures/log_then_admit.sql:2:40
+parameter wicket.peek @ticket_id at procedures/peek.sql:2:30
+parameter wicket.scan @code at procedures/scan.sql:2:30
+parameter wicket.scan @holder at procedures/scan.sql:2:50
+parameter wicket.warn_then_log @ticket_id at procedures/warn_then_log.sql:2:39
+procedure wicket.admit at procedures/admit.sql:2:1
+procedure wicket.admit_at at procedures/admit_at.sql:2:1
+procedure wicket.admit_checked at procedures/admit_checked.sql:2:1
+procedure wicket.admit_default at procedures/admit_default.sql:3:1
+procedure wicket.admit_quietly at procedures/admit_quietly.sql:2:1
+procedure wicket.check_zone at procedures/check_zone.sql:3:1
+procedure wicket.count_passages at procedures/count_passages.sql:2:1
+procedure wicket.log_then_admit at procedures/log_then_admit.sql:2:1
+procedure wicket.peek at procedures/peek.sql:2:1
+procedure wicket.scan at procedures/scan.sql:2:1
+procedure wicket.warn_then_log at procedures/warn_then_log.sql:2:1
+table wicket.passage at tables/passage.sql:1:1
+table wicket.ticket at tables/ticket.sql:1:1

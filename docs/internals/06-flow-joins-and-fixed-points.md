@@ -160,7 +160,7 @@ export type ProductLabelRow = z.infer<typeof ProductLabelRowSchema>
 
 /** shop.product_label: its parameters, checked before anything is sent. */
 export const ProductLabelParamsSchema = z.strictObject({
-  product_id: z.int32().nullable(),
+  product_id: z.int32(),
 })
 export type ProductLabelParams = z.infer<typeof ProductLabelParamsSchema>
 
@@ -168,6 +168,12 @@ export type ProductLabelParams = z.infer<typeof ProductLabelParamsSchema>
 export const ProductLabelSchema = z.array(ProductLabelRowSchema).max(1, { error: "Expected at most one row" })
 export type ProductLabel = z.infer<typeof ProductLabelSchema>
 ```
+
+The guard proves something to the caller as well. Every path a NULL `@product_id` takes ends in the `THROW` before the procedure
+does anything, so a client that refuses NULL itself changes nothing the procedure would have done, and the parameter's schema
+leaves out `.nullable()`. That is a walk of its own (`Walker.NullArguments`), the body followed once for each parameter under the
+assumption that it was NULL at the call, with the same proof deciding which arm of each `IF` such a path can take
+([decision 0158](../decisions/0158-a-parameter-a-guard-refuses-null-is-required.md)).
 
 The fact is kept in the value itself, not beside it, so nothing has to remember to undo it. It holds exactly as long as the
 value: an assignment replaces the value, and a join with a path that didn't pass the guard (a loop's head after another pass,

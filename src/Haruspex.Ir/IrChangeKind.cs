@@ -40,6 +40,12 @@ public enum IrChangeKind
     /// <summary>Whether the parameter is an output parameter changed.</summary>
     ParameterDirectionChanged,
 
+    /// <summary>
+    /// Whether a caller may send the parameter NULL changed (0.43): a NULL argument now fails every call, or no longer does.
+    /// Why: docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md.
+    /// </summary>
+    ParameterNullabilityChanged,
+
     /// <summary>The result sets could be listed and now can't.</summary>
     ResultsBecameUnknown,
 

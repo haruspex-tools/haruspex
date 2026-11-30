@@ -562,12 +562,38 @@ internal static class IrSamples
     };
 
     /// <summary>
-    /// <see cref="Documented"/> with what 0.43 added: a result column without a name, in the place of a query's row, so that it holds
+    /// <see cref="Documented"/> with what 0.43 added: <c>sales.get_order</c>'s first parameter refused NULL by the errors that end a
+    /// NULL's paths, and the first input parameter of another object accepted NULL with a reason, so that it holds every property the
+    /// format has.
+    /// </summary>
+    public static IrDocument Refusing { get; } = Documented with
+    {
+        Objects = [.. Documented.Objects.Select((o, i) => o.Id == "sales.get_order"
+            ? o with
+            {
+                Parameters =
+                [
+                    o.Parameters[0] with { RefusedBy = [new IrRefusal("procedures/get_order.sql:4:24", "THROW 50001"), new IrRefusal("procedures/get_order.sql:6:5", "RAISERROR severity 16")] },
+                    .. o.Parameters.Skip(1),
+                ],
+            }
+            : i == Documented.Objects.Select((x, j) => (x, j)).First(p => p.x.Id != "sales.get_order" && p.x.Parameters.Any(q => !q.IsOutput && q.TableType is null)).j
+            ? o with
+            {
+                Parameters = [.. o.Parameters.Select((q, k) => k == o.Parameters.Select((r, n) => (r, n)).First(p => !p.r.IsOutput && p.r.TableType is null).n
+                    ? q with { NullableBecause = [new IrNullReason(IrNullRule.NullAccepted, "procedures/list_orders.sql:5:1") { Detail = "a NULL reaches the RETURN at procedures/list_orders.sql:5:1 with no error" }] }
+                    : q)],
+            }
+            : o)],
+    };
+
+    /// <summary>
+    /// <see cref="Refusing"/> with what 0.44 added: a result column without a name, in the place of a query's row, so that it holds
     /// every property the format has.
     /// </summary>
-    public static IrDocument Unnamed { get; } = Documented with
+    public static IrDocument Unnamed { get; } = Refusing with
     {
-        Types = Documented.Types.ToDictionary(
+        Types = Refusing.Types.ToDictionary(
             t => t.Key,
             t => t.Key == "FindOrdersRow" ? t.Value with { Fields = [.. t.Value.Fields, new IrField(null, Int, IrPresence.Always, [])] } : t.Value,
             StringComparer.Ordinal),

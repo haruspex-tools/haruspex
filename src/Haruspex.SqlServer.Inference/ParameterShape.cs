@@ -17,4 +17,10 @@ internal sealed record ParameterShape(string Name, Shape Type, bool HasDefault, 
     /// otherwise (docs/decisions/0143-a-parameter-s-json-may-be-declared.md).
     /// </summary>
     public Shape? Content { get; init; }
+
+    /// <summary>
+    /// For an input parameter of a procedure whose body was read, what a NULL argument does to the call
+    /// (<see cref="Walker.NullArguments"/>); null otherwise, when nothing is known of it.
+    /// </summary>
+    public NullArgument? Null { get; init; }
 }

@@ -1,0 +1,137 @@
+{
+  "irVersion": "0.43",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-test",
+      "commit": "0000000000000000000000000000000000000000"
+    },
+    "files": {
+      "procedures/check_zone.sql": "8cd7844ebc3161763e0088e4128ec2c4e8b0c8ea7e0d93ef09f9cc1f57817758",
+      "tables/ticket.sql": "124fa8f1c857d794c214b104dbcba76cc45d0f26bb0276f3b70b09f3bb347291"
+    }
+  },
+  "objects": [
+    {
+      "id": "wicket.check_zone",
+      "name": "CheckZone",
+      "kind": "procedure",
+      "at": "procedures/check_zone.sql:3:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@zone",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false,
+          "nullable": false,
+          "refusedBy": [
+            {
+              "at": "procedures/check_zone.sql:7:5",
+              "error": "an error the IF's condition may raise"
+            },
+            {
+              "at": "procedures/check_zone.sql:7:20",
+              "error": "THROW 50004"
+            },
+            {
+              "at": "procedures/check_zone.sql:10:9",
+              "error": "RAISERROR severity 16"
+            }
+          ]
+        },
+        {
+          "name": "@strict",
+          "type": {
+            "kind": "boolean",
+            "sql": "bit"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "CheckZoneRow"
+            }
+          },
+          "mayBeAbsent": true,
+          "absentBecause": [
+            {
+              "rule": "not-run",
+              "at": "procedures/check_zone.sql:15:1"
+            }
+          ],
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "CheckZoneRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "wicket.check_zone",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "ticket_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "wicket.ticket.ticket_id",
+              "sql": "int",
+              "at": "tables/ticket.sql:2:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

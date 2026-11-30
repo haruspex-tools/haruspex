@@ -120,6 +120,10 @@ public static partial class IrFit
                 if (parameter.IsOutput && !now.IsOutput)
                     Add(findings, IrChangeKind.ParameterDirectionChanged, path, IrFitVerdict.Refused, "the application sends it as an output parameter", "true", "false");
 
+                // A NULL the application may send now fails every call (0.43); one it may no longer send is still accepted.
+                if (parameter.Nullable && !now.Nullable)
+                    Add(findings, IrChangeKind.ParameterNullabilityChanged, path, IrFitVerdict.Refused, "the application may send it NULL, which now fails the call", "true", "false");
+
                 if (parameter.TableType is not null || now.TableType is not null)
                 {
                     TableValued(path, parameter, now);

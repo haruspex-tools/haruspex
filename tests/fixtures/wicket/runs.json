@@ -1,0 +1,32 @@
+// The runs of the wicket fixture against SQL Server, found by the differential tests. tests/fixtures/README.md says what
+// each key means.
+{
+  // Not held to every edge: its point is what a NULL argument does to a call, which StatementFlowObservationTests.Refusals.cs
+  // observes form by form.
+  "seedReachesEveryEdge": false,
+
+  // A run of a procedure that writes asks for a session of its own, rolled back.
+  "setups": {
+    "writes": "SET NOCOUNT ON;"
+  },
+
+  // A NULL is sent only where the procedure accepts it: a call a NULL fails returns nothing to check.
+  "runs": [
+    { "name": "admit, a ticket", "procedure": "wicket.admit", "parameters": { "@ticket_id": 1 } },
+    { "name": "admit_at, a ticket at a gate", "procedure": "wicket.admit_at", "setup": "writes", "parameters": { "@ticket_id": 1, "@gate_id": 3 } },
+    { "name": "scan, a code", "procedure": "wicket.scan", "parameters": { "@code": "T-0002", "@holder": "Ada" } },
+    { "name": "scan, no holder", "procedure": "wicket.scan", "parameters": { "@code": "T-0001", "@holder": null } },
+    { "name": "check_zone, a zone", "procedure": "wicket.check_zone", "parameters": { "@zone": 1, "@strict": true } },
+    { "name": "check_zone, a negative zone", "procedure": "wicket.check_zone", "parameters": { "@zone": -1, "@strict": null } },
+    { "name": "admit_checked, a ticket", "procedure": "wicket.admit_checked", "parameters": { "@ticket_id": 2 } },
+    { "name": "peek, a ticket", "procedure": "wicket.peek", "parameters": { "@ticket_id": 2 } },
+    { "name": "peek, no ticket", "procedure": "wicket.peek", "parameters": { "@ticket_id": null } },
+    { "name": "log_then_admit, a ticket", "procedure": "wicket.log_then_admit", "setup": "writes", "parameters": { "@ticket_id": 1 } },
+    { "name": "admit_quietly, no ticket", "procedure": "wicket.admit_quietly", "parameters": { "@ticket_id": null } },
+    { "name": "admit_quietly, a ticket", "procedure": "wicket.admit_quietly", "parameters": { "@ticket_id": 1 } },
+    { "name": "warn_then_log, a ticket", "procedure": "wicket.warn_then_log", "setup": "writes", "parameters": { "@ticket_id": 1 } },
+    { "name": "admit_default, no ticket", "procedure": "wicket.admit_default", "parameters": { "@ticket_id": null, "@gate_id": null } },
+    { "name": "admit_default, a gate", "procedure": "wicket.admit_default", "parameters": { "@ticket_id": 2, "@gate_id": 4 } },
+    { "name": "count_passages, a ticket", "procedure": "wicket.count_passages", "parameters": { "@ticket_id": 1 } }
+  ]
+}

@@ -3,7 +3,7 @@ using Haruspex.Ir;
 namespace Haruspex.Tests.Ir;
 
 /// <summary>
-/// A result column without a name (IR 0.43, decision 0159): the document holds it in its place, marked unnamed and without a name;
+/// A result column without a name (IR 0.44, decision 0159): the document holds it in its place, marked unnamed and without a name;
 /// a reader by name, as the mssql driver is, finds it under the key "" (<see cref="IrKeyedRow"/>); and comparing, combining and
 /// fitting documents follow it by its place.
 /// </summary>
@@ -53,15 +53,15 @@ public class IrUnnamedColumnTests
         var unnamed = IrJsonWriter.Write(Totals(Named("customer_id"), Unnamed()));
         var named = IrJsonWriter.Write(Totals(Named("customer_id"), Named("orders")));
 
-        Assert.Contains("\"irVersion\": \"0.43\"", unnamed, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"irVersion\": \"0.43\"", named, StringComparison.Ordinal);
+        Assert.Contains("\"irVersion\": \"0.44\"", unnamed, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"irVersion\": \"0.44\"", named, StringComparison.Ordinal);
 
-        var early = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(unnamed.Replace("\"irVersion\": \"0.43\"", "\"irVersion\": \"0.42\"", StringComparison.Ordinal)));
+        var early = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(unnamed.Replace("\"irVersion\": \"0.44\"", "\"irVersion\": \"0.42\"", StringComparison.Ordinal)));
         Assert.Equal("$.types.OrderTotalsRow.fields[1].unnamed", early.Path);
-        Assert.Contains("a result column without a name is IR 0.43", early.Problem, StringComparison.Ordinal);
+        Assert.Contains("a result column without a name is IR 0.44", early.Problem, StringComparison.Ordinal);
 
         var version = IrJsonReader.Read(named).Version;
-        var late = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(named.Replace($"\"irVersion\": \"{version}\"", "\"irVersion\": \"0.43\"", StringComparison.Ordinal)));
+        var late = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(named.Replace($"\"irVersion\": \"{version}\"", "\"irVersion\": \"0.44\"", StringComparison.Ordinal)));
         Assert.Equal("$.irVersion", late.Path);
         Assert.Contains("holds a result column without a name, and this one holds none", late.Problem, StringComparison.Ordinal);
     }

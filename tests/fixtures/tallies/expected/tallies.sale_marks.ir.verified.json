@@ -1,5 +1,5 @@
 {
-  "irVersion": "0.43",
+  "irVersion": "0.44",
   "source": {
     "dialect": "tsql",
     "writtenBy": {

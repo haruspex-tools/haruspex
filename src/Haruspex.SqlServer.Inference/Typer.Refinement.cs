@@ -322,6 +322,8 @@ internal sealed partial class Typer
                 };
             }
 
+            case BooleanComparisonExpression comparison when valued is null && ComparedReplacement(comparison, Is) is { } replaced:
+                return replaced;
             case LikePredicate like when Is(like.FirstExpression) || Is(like.SecondExpression):
                 return valued is not null ? Truth.Any : like.NotDefined ? Not(Truth.Unknown) : Truth.Unknown;
             case BooleanTernaryExpression between:
@@ -350,6 +352,53 @@ internal sealed partial class Typer
             default:
                 return Truth.Any;
         }
+    }
+
+    /// <summary>
+    /// What <c>ISNULL(x, L) = L</c> or <c>COALESCE(x, L) = L</c> is when x is the NULL value: TRUE, the same literal compared with
+    /// itself, or an error when the literal doesn't convert; <c>&lt;&gt;</c> is FALSE. The error is no truth value: it fails the call,
+    /// and the procedure goes on after the statement, which the refusal walk follows (Walker.Refusals.cs) and the result walk, which
+    /// describes calls that succeed, needn't. Null for any
+    /// other comparison. COALESCE's type is the precedence of its arguments', so the literal comes back as itself. ISNULL's is
+    /// its first argument's, so the literal is converted to it first: <c>ISNULL(@bit, 5)</c> is 1 and <c>ISNULL(@x, 'abc')</c> of
+    /// a <c>varchar(1)</c> is <c>'a'</c>, and the comparison is FALSE. So for ISNULL only an empty string or 0 counts, which
+    /// every type converts back to itself or refuses (observed:
+    /// A_null_replaced_by_isnull_or_coalesce_and_compared_with_the_same_literal_may_still_not_be_true).
+    /// </summary>
+    private static Truth? ComparedReplacement(BooleanComparisonExpression comparison, Func<ScalarExpression?, bool> isNull)
+    {
+        var truth = comparison.ComparisonType switch
+        {
+            BooleanComparisonType.Equals => Truth.True,
+            BooleanComparisonType.NotEqualToBrackets or BooleanComparisonType.NotEqualToExclamation => Truth.False,
+            _ => (Truth?)null,
+        };
+        if (truth is null)
+            return null;
+        foreach (var (replacing, other) in new[] { (comparison.FirstExpression, comparison.SecondExpression), (comparison.SecondExpression, comparison.FirstExpression) })
+        {
+            if (Strip(other) is not Literal compared)
+                continue;
+            var replacement = Strip(replacing) switch
+            {
+                CoalesceExpression { Expressions: [var first, var second] } when isNull(first) => Strip(second) as Literal,
+                FunctionCall { Parameters: [var first, var second], CallTarget: null } call when BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) == ScalarFunctions.IsNull && isNull(first)
+                    => Strip(second) is Literal { Value: "" or "0" } kept and (StringLiteral or IntegerLiteral) ? kept : null,
+                _ => null,
+            };
+            if (replacement is not null && Same(replacement, compared))
+                return truth;
+        }
+
+        return null;
+
+        // The same literal as written: a string of the same kind (national or not) and characters, or an integer of the same digits.
+        static bool Same(Literal a, Literal b) => (a, b) switch
+        {
+            (StringLiteral x, StringLiteral y) => x.IsNational == y.IsNational && string.Equals(x.Value, y.Value, StringComparison.Ordinal),
+            (IntegerLiteral x, IntegerLiteral y) => string.Equals(x.Value, y.Value, StringComparison.Ordinal),
+            _ => false,
+        };
     }
 
     /// <summary>
@@ -414,13 +463,21 @@ internal sealed partial class Typer
             BooleanNotExpression n => Operands(n.Expression),
             BooleanBinaryExpression b => Operands(b.FirstExpression).Concat(Operands(b.SecondExpression)),
             BooleanIsNullExpression n => [n.Expression],
-            BooleanComparisonExpression c => [c.FirstExpression, c.SecondExpression],
+            BooleanComparisonExpression c => [c.FirstExpression, c.SecondExpression, .. Replacing(c.FirstExpression), .. Replacing(c.SecondExpression)],
             LikePredicate l => [l.FirstExpression, l.SecondExpression],
             BooleanTernaryExpression t => [t.FirstExpression, t.SecondExpression, t.ThirdExpression],
             InPredicate i => [i.Expression, .. i.Values],
             _ => [],
         };
         return found.OfType<ScalarExpression>().Select(Strip);
+
+        // What ISNULL or COALESCE replaces when it is NULL, which a comparison of the call may prove (ComparedReplacement).
+        static IEnumerable<ScalarExpression> Replacing(ScalarExpression side) => Strip(side) switch
+        {
+            CoalesceExpression { Expressions: [var first, _] } => [first],
+            FunctionCall { Parameters: [var first, _], CallTarget: null } call when BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) == ScalarFunctions.IsNull => [first],
+            _ => [],
+        };
     }
 
     // ---- built-in aggregates ----------------------------------------------------------------------------------------

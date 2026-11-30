@@ -4,7 +4,7 @@ namespace Haruspex.Ir;
 
 /// <summary>A field of an object type.</summary>
 /// <param name="Name">
-/// The key or column name; null for a result column SQL Server sends without one (0.43), which only a rowset's row has
+/// The key or column name; null for a result column SQL Server sends without one (0.44), which only a rowset's row has
 /// (<see cref="Unnamed"/>). A column's name is never empty, since SQL Server refuses one (1038). Why:
 /// docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md.
 /// </param>
@@ -20,7 +20,7 @@ public sealed record IrField(string? Name, IrType Type, IrPresence Presence, Equ
     public bool Nullable => NullableBecause.Count > 0;
 
     /// <summary>
-    /// Whether it is a column without a name (0.43): the column SQL Server sends with an empty name and describes with none, which
+    /// Whether it is a column without a name (0.44): the column SQL Server sends with an empty name and describes with none, which
     /// a reader takes by its place in the row. How a reader that keys a row by name receives it is that reader's convention, not
     /// the document's (<see cref="IrKeyedRow"/>).
     /// </summary>

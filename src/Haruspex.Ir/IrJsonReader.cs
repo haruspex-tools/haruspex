@@ -71,7 +71,7 @@ public static class IrJsonReader
     /// file's. JSON Schema can't say this: it can't compare one item's property with another's.
     /// </summary>
     /// <summary>
-    /// A column without a name (0.43) is a column of a rowset's row and of nothing else: the row type a rowset result's array, or
+    /// A column without a name (0.44) is a column of a rowset's row and of nothing else: the row type a rowset result's array, or
     /// each array of its union, holds. SQL Server refuses one wherever a name is needed (a JSON key, a derived table's column), so
     /// it is never anywhere else. Why: docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md.
     /// </summary>
@@ -228,6 +228,7 @@ public static class IrJsonReader
             throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that says where a field's value came from or where its source was read, and this one says neither. One that says neither is labelled {IrDocument.CombinedVersion} or {IrDocument.OneDatabaseVersion}, by whether it combines two databases.");
         // The newest first, so that a document labelled before what it holds is told of the newest thing it holds.
         HoldsUnnamedAsLabelled(document, version);
+        SaysNullArgumentsAsLabelled(document, version);
         DocumentsServicesAsLabelled(document, version);
         HoldsFilterFactsAsLabelled(document, version);
         DeclaresFunctionsAsLabelled(document, version);
@@ -471,7 +472,7 @@ public static class IrJsonReader
     /// and a document labelled 0.42 that records none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
     /// </summary>
     /// <summary>
-    /// Refuses a column without a name (0.43) in a document labelled earlier, by its path, and a document labelled 0.43 that holds
+    /// Refuses a column without a name (0.44) in a document labelled earlier, by its path, and a document labelled 0.44 that holds
     /// none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
     /// </summary>
     private static void HoldsUnnamedAsLabelled(IrDocument document, string version)
@@ -480,7 +481,7 @@ public static class IrJsonReader
             .SelectMany(t => t.Value.Fields.Select((f, i) => (Type: t.Key, Field: f, Index: i)))
             .FirstOrDefault(p => p.Field.Unnamed);
         if (version == IrDocument.CurrentVersion && first.Field is null)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a result column without a name, and this one holds none. One that holds none is labelled {IrDocument.ServicesVersion} or earlier, by what else it says.");
+            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a result column without a name, and this one holds none. One that holds none is labelled {IrDocument.NullArgumentsVersion} or earlier, by what else it says.");
         if (!IrDocument.IsSince(version, IrDocument.CurrentVersion) && first.Field is not null)
             throw new IrFormatException($"$.types{IrPath.Key(first.Type)}.fields[{first.Index}].unnamed", $"is given in a document of IR {version}: a result column without a name is IR {IrDocument.CurrentVersion} or later.");
     }
@@ -492,6 +493,24 @@ public static class IrJsonReader
             throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that records an operation of a service's OpenAPI document, and this one records none. One that records none is labelled {IrDocument.FilterVersion} or earlier, by what else it says.");
         if (!IrDocument.IsSince(version, IrDocument.ServicesVersion) && first.e is not null)
             throw new IrFormatException($"$.endpoints[{first.i}].document", $"is given in a document of IR {version}: an operation of a service's OpenAPI document is IR {IrDocument.ServicesVersion} or later.");
+    }
+
+    /// <summary>
+    /// Refuses what a NULL argument does to a parameter (0.43, a parameter's <c>nullable</c>) in a document labelled earlier, by its
+    /// path, and a document labelled 0.43 that says it of none, which is labelled by the rest of what it says
+    /// (<see cref="IrDocument.Version"/>). A reason of the rule <c>null-accepted</c> anywhere but a parameter is refused too.
+    /// </summary>
+    private static void SaysNullArgumentsAsLabelled(IrDocument document, string version)
+    {
+        var first = document.Objects
+            .SelectMany((o, i) => o.Parameters.Select((p, j) => (p, At: $"$.objects[{i}].parameters[{j}].nullable")))
+            .FirstOrDefault(x => !x.p.Nullable || x.p.NullableBecause.Count > 0);
+        if (version == IrDocument.NullArgumentsVersion && first.p is null)
+            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that says what a NULL argument does to a parameter, and this one says it of none. One that says it of none is labelled {IrDocument.ServicesVersion} or earlier, by what else it says.");
+        if (!IrDocument.IsSince(version, IrDocument.NullArgumentsVersion) && first.p is not null)
+            throw new IrFormatException(first.At, $"is given in a document of IR {version}: what a NULL argument does to a parameter is IR {IrDocument.NullArgumentsVersion} or later.");
+        if (IrDocumentSessionState.FirstOf(document, IrNullRule.NullAccepted) is { } elsewhere)
+            throw new IrFormatException(elsewhere, $"is \"{IrWireNames.Of(IrNullRule.NullAccepted)}\", a reason only a parameter is given.");
     }
 
     /// <summary>
@@ -884,8 +903,50 @@ public static class IrJsonReader
             Description = Description(json),
             Content = json.Optional("content") is null ? null : Type(json.Object("content")),
         };
+        parameter = NullArgument(json, parameter);
         json.End();
         return parameter;
+    }
+
+    /// <summary>
+    /// What a NULL argument does to a parameter (0.43): <c>nullable</c> false with <c>refusedBy</c>, each error that ends a path the
+    /// NULL takes; or <c>nullable</c> true with <c>nullableBecause</c>, reasons of the rule <c>null-accepted</c>; or neither, a
+    /// parameter that may be NULL with nothing said. An <c>OUTPUT</c> or table-valued parameter is never refused.
+    /// </summary>
+    private static IrParameter NullArgument(IrJsonObject json, IrParameter parameter)
+    {
+        if (json.OptionalBoolean("nullable") is not { } nullable)
+        {
+            if (json.Has("refusedBy") || json.Has("nullableBecause"))
+                throw new IrFormatException(json.PathOf("nullable"), $"is missing, but {(json.Has("refusedBy") ? "refusedBy" : "nullableBecause")} is given: a parameter that says what a NULL argument does says whether it may be NULL.");
+            return parameter;
+        }
+
+        if (nullable)
+        {
+            if (json.Has("refusedBy"))
+                throw new IrFormatException(json.PathOf("refusedBy"), "is given, but nullable is true: a parameter a NULL argument may be sent for is refused by nothing.");
+            var reasons = Reasons(json, "nullable", "nullableBecause");
+            if (reasons.Select((r, k) => (r, k)).FirstOrDefault(p => p.r.Rule != IrNullRule.NullAccepted) is ({ } other, var k))
+                throw new IrFormatException($"{json.PathOf("nullableBecause")}[{k}].rule", $"is \"{IrWireNames.Of(other.Rule)}\": a parameter's reason is {IrWireNames.Of(IrNullRule.NullAccepted)}.");
+            return parameter with { NullableBecause = reasons };
+        }
+
+        if (parameter.IsOutput || parameter.TableType is not null)
+            throw new IrFormatException(json.PathOf("nullable"), $"is false for {(parameter.IsOutput ? "an OUTPUT" : "a table-valued")} parameter, which is never refused NULL.");
+        if (json.Has("nullableBecause"))
+            throw new IrFormatException(json.PathOf("nullableBecause"), "is given, but nullable is false: a value that is never null has no reasons.");
+        EquatableArray<IrRefusal> refusals = [.. json.Array("refusedBy").Select(r => Refusal(IrJsonObject.At(r.Item, r.Path)))];
+        return refusals.Count > 0
+            ? parameter with { RefusedBy = refusals }
+            : throw new IrFormatException(json.PathOf("refusedBy"), "is empty, but nullable is false: a refused parameter names what refuses it.");
+    }
+
+    private static IrRefusal Refusal(IrJsonObject json)
+    {
+        var refusal = new IrRefusal(json.String("at"), json.String("error"));
+        json.End();
+        return refusal;
     }
 
     private static IrResult Result(IrJsonObject json)
@@ -996,7 +1057,7 @@ public static class IrJsonReader
 
     private static IrField Field(IrJsonObject json)
     {
-        // A column without a name (0.43) says so, and has no name, not an empty one: SQL Server refuses an empty column name
+        // A column without a name (0.44) says so, and has no name, not an empty one: SQL Server refuses an empty column name
         // (1038), so a column's name is never "", which a reader by name keys the unnamed ones by (IrKeyedRow).
         var unnamed = json.OptionalBoolean("unnamed");
         if (unnamed == false)

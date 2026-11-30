@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Haruspex.Collections;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 
@@ -47,6 +48,27 @@ public class ZodParametersTests
     [Fact]
     public void A_procedure_without_parameters_has_no_parameters_schema() =>
         Assert.DoesNotContain("Params", Emitted(), StringComparison.Ordinal);
+
+    [Fact]
+    public void A_parameter_the_ir_says_is_refused_null_drops_nullable_and_keeps_optional_for_its_default()
+    {
+        // Decision 0158: every path a NULL takes ends in an error, so refusing it at the client changes nothing the procedure does.
+        // The server still accepts a call that leaves it out, which then fails, so a default keeps .optional().
+        EquatableArray<IrRefusal> refused = [new("p.sql:2:24", "THROW 50001")];
+        var ts = Emitted(
+            Parameter(new IrScalar(IrScalarKind.Boolean, null, "bit")) with { RefusedBy = refused },
+            Parameter(new IrScalar(IrScalarKind.Boolean, null, "bit"), hasDefault: true, name: "@w") with { RefusedBy = refused });
+
+        Assert.Contains("\n  v: z.boolean(),\n  w: z.boolean().optional(),\n", ts, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_parameter_accepted_null_with_a_reason_still_accepts_null()
+    {
+        var ts = Emitted(Parameter(new IrScalar(IrScalarKind.Boolean, null, "bit")) with { NullableBecause = [new IrNullReason(IrNullRule.NullAccepted, "p.sql:2:1")] });
+
+        Assert.Contains("\n  v: z.boolean().nullable(),\n", ts, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void Every_parameter_accepts_null_and_one_with_a_default_may_be_left_out()

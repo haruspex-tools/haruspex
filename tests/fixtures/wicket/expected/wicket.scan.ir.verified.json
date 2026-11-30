@@ -1,0 +1,163 @@
+{
+  "irVersion": "0.43",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-test",
+      "commit": "0000000000000000000000000000000000000000"
+    },
+    "files": {
+      "procedures/scan.sql": "2738fbe28a09578c085a9041d4cb6ef516cd084c9a6631c23101cfc9f89900a5",
+      "tables/ticket.sql": "124fa8f1c857d794c214b104dbcba76cc45d0f26bb0276f3b70b09f3bb347291"
+    }
+  },
+  "objects": [
+    {
+      "id": "wicket.scan",
+      "name": "Scan",
+      "kind": "procedure",
+      "at": "procedures/scan.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@code",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(20)"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false,
+          "nullable": false,
+          "refusedBy": [
+            {
+              "at": "procedures/scan.sql:4:1",
+              "error": "an error the IF's condition may raise"
+            },
+            {
+              "at": "procedures/scan.sql:4:29",
+              "error": "THROW 50003"
+            }
+          ]
+        },
+        {
+          "name": "@holder",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(40)",
+            "maxLength": {
+              "value": 40,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(40)"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false,
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "null-accepted",
+              "at": "procedures/scan.sql:6:75",
+              "detail": "a NULL @holder reaches the end of the procedure with no error"
+            }
+          ]
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "ScanRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "ScanRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "wicket.scan",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "ticket_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "wicket.ticket.ticket_id",
+              "sql": "int",
+              "at": "tables/ticket.sql:2:5"
+            }
+          ]
+        },
+        {
+          "name": "holder",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(40)",
+            "maxLength": {
+              "value": 40,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(40)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "wicket.ticket.holder"
+            }
+          ],
+          "from": [
+            {
+              "column": "wicket.ticket.holder",
+              "sql": "nvarchar(40)",
+              "at": "tables/ticket.sql:5:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

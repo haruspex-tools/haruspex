@@ -110,6 +110,11 @@ public class IrJsonSchemaTests
         (typeof(IrParameter), nameof(IrParameter.IsOutput), "parameter", "output"),
         (typeof(IrParameter), nameof(IrParameter.TableType), "parameter", "tableType"),
         (typeof(IrParameter), nameof(IrParameter.Description), "parameter", "description"),
+        (typeof(IrParameter), nameof(IrParameter.Nullable), "parameter", "nullable"),
+        (typeof(IrParameter), nameof(IrParameter.RefusedBy), "parameter", "refusedBy"),
+        (typeof(IrParameter), nameof(IrParameter.NullableBecause), "parameter", "nullableBecause"),
+        (typeof(IrRefusal), nameof(IrRefusal.At), "refusal", "at"),
+        (typeof(IrRefusal), nameof(IrRefusal.Error), "refusal", "error"),
         (typeof(IrParameter), nameof(IrParameter.Content), "parameter", "content"),
         (typeof(IrResult), nameof(IrResult.Encoding), "result", "encoding"),
         (typeof(IrResult), nameof(IrResult.Type), "result", "type"),
@@ -327,7 +332,7 @@ public class IrJsonSchemaTests
 
     [Fact]
     public void The_samples_of_each_version_the_reader_reads_pass_the_schema() =>
-        Assert.All([IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.Built, IrSamples.Folders, IrSamples.Described, IrSamples.Xml, IrSamples.SchemaFacts, IrSamples.Endpoints, IrSamples.Parameters, IrSamples.Functions, IrSamples.Filtered, IrSamples.Documented, IrSamples.Unnamed], d => AssertValid(IrJsonWriter.Write(d)));
+        Assert.All([IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.Built, IrSamples.Folders, IrSamples.Described, IrSamples.Xml, IrSamples.SchemaFacts, IrSamples.Endpoints, IrSamples.Parameters, IrSamples.Functions, IrSamples.Filtered, IrSamples.Documented, IrSamples.Refusing, IrSamples.Unnamed], d => AssertValid(IrJsonWriter.Write(d)));
 
     /// <summary>
     /// Every file haruspex writes passes the schema in Ajv too, a validator a consumer would use, compiled strictly: what the tests
@@ -344,7 +349,7 @@ public class IrJsonSchemaTests
             documents[$"{fixture.Name}, inferred"] = IrJsonWriter.Write(fixture.Ir);
         foreach (var run in Corpus.Corpus.Runs)
             documents[$"{run.Corpus.Name}, inferred"] = IrJsonWriter.Write(run.Document);
-        foreach (var (sample, i) in ((IrDocument[])[IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.Built, IrSamples.Folders, IrSamples.Described, IrSamples.Xml, IrSamples.SchemaFacts, IrSamples.Endpoints, IrSamples.Parameters, IrSamples.Functions, IrSamples.Filtered, IrSamples.Documented, IrSamples.Unnamed]).Select((d, i) => (d, i)))
+        foreach (var (sample, i) in ((IrDocument[])[IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.Built, IrSamples.Folders, IrSamples.Described, IrSamples.Xml, IrSamples.SchemaFacts, IrSamples.Endpoints, IrSamples.Parameters, IrSamples.Functions, IrSamples.Filtered, IrSamples.Documented, IrSamples.Refusing, IrSamples.Unnamed]).Select((d, i) => (d, i)))
             documents[$"sample {i}"] = IrJsonWriter.Write(sample);
 
         var verdicts = AjvVerdicts.Of(SchemaPath, documents);

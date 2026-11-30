@@ -47,7 +47,7 @@ public class IrReaderSchemaAgreementTests
         var schemaErrors = SchemaErrors(text);
         var refusal = Refusal(text);
 
-        // The type that holds the sample's only column without a name (0.43), removed, leaves a document labelled 0.43 that holds
+        // The type that holds the sample's only column without a name (0.44), removed, leaves a document labelled 0.44 that holds
         // none, which the reader refuses first, by its label: only the reader sees either.
         if (location == "/types" && key == "FindOrdersRow")
         {
@@ -110,16 +110,10 @@ public class IrReaderSchemaAgreementTests
             return;
         }
 
-        // An operation of a service's document (0.42) is optional on an endpoint: the sample is 0.43 by its column without a name,
-        // so it stays that without one. That a document labelled 0.42 records one is "Breakages"'.
-        if (location.StartsWith("/endpoints/", StringComparison.Ordinal) && key == "document")
-        {
-            Assert.Empty(schemaErrors);
-            Assert.Null(refusal);
-            return;
-        }
+        // An operation of a service's document (0.42) needn't be recorded in the sample's document, which is labelled 0.44 by its
+        // column without a name; a document labelled 0.42 must record one, which IrVersionTests holds the reader to.
 
-        // A column without a name (0.43) says so in its name's place, so a field without it lacks a name, which the reader names.
+        // A column without a name (0.44) says so in its name's place, so a field without it lacks a name, which the reader names.
         if (key == "unnamed")
         {
             Assert.NotEmpty(schemaErrors);
@@ -344,8 +338,8 @@ public class IrReaderSchemaAgreementTests
         ["a declared parameter's file hash in capitals"] = (Parameters, json => FirstFile(json["parameters"]![0]!["files"]!).ReplaceWith(new string('C', 64)), null),
         ["a parameter's content in 0.36"] = (Endpoints, json => json["objects"]![0]!["parameters"]![0]!["content"] = JsonNode.Parse("""{ "kind": "string" }"""), null),
 
-        // A column without a name (0.43) says so in its name's place, only in a rowset's row, and labels its document 0.43.
-        ["0.43: no column without a name"] = (Documented, json => json["irVersion"] = "0.43", Label),
+        // A column without a name (0.44) says so in its name's place, only in a rowset's row, and labels its document 0.44.
+        ["0.44: no column without a name"] = (Documented, json => json["irVersion"] = "0.44", Label),
         ["0.42, said of a document that holds a column without a name"] = (Unnamed, json => json["irVersion"] = "0.42", null),
         ["a field both named and unnamed"] = (Unnamed, json => UnnamedField(json)["name"] = "extra", null),
         ["a field neither named nor unnamed"] = (Unnamed, json => UnnamedField(json).Remove("unnamed"), null),

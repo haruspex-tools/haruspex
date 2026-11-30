@@ -1,0 +1,113 @@
+{
+  "irVersion": "0.43",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-test",
+      "commit": "0000000000000000000000000000000000000000"
+    },
+    "files": {
+      "procedures/admit_quietly.sql": "51e1b739149293a29da4077f8260443a0f9c61066a0fd0dbd5c3660309960ccc"
+    }
+  },
+  "objects": [
+    {
+      "id": "wicket.admit_quietly",
+      "name": "AdmitQuietly",
+      "kind": "procedure",
+      "at": "procedures/admit_quietly.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@ticket_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false,
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "null-accepted",
+              "at": "procedures/admit_quietly.sql:9:32",
+              "detail": "a NULL @ticket_id reaches the end of the procedure with no error, the CATCH of the TRY at procedures/admit_quietly.sql:4:1 having ended without one"
+            }
+          ]
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "AdmitQuietlyRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "AdmitQuietlyRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "wicket.admit_quietly",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "ticket_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "@ticket_id"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

@@ -95,6 +95,12 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         if (Unwalkable(procedure) is { } why)
             return new ProcedureAnalysis([.. parameters], null, why, []);
 
+        // Whether a NULL argument fails every call, for each input parameter: a walk of its own (Walker.Refusals.cs), of the
+        // procedure as the outermost call, which needs nothing of the result walk below.
+        var nulls = new Walker(model, procedure.Span, SchemaSearch.Within(procedure), summaries, ansiNullsOff: procedure.AnsiNullsOff)
+            .NullArguments(procedure.Parameters, ((SqlBody)procedure.Body).Statements);
+        parameters = [.. parameters.Select(p => nulls.TryGetValue(new LocalName(p.Name), out var found) ? p with { Null = found } : p)];
+
         var walked = Run(procedure, CallContext.Top, summaries);
         if (walked.Blocker is { } blocker)
             return new ProcedureAnalysis([.. parameters], null, blocker, walked.Declared);

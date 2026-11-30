@@ -15,8 +15,8 @@ namespace Haruspex.Ir;
 /// nullable if either's is, a length, a range and a value set are the larger, a trailing result set only one returns may be
 /// missing (<see cref="IrNullRule.NotInBoth"/>), and a value of another kind is a union of both. <b>Parameters</b> flow to the
 /// database, so they <b>narrow</b>: the combined function sends only what both procedures take. A parameter only one has is
-/// left out while it has a default there; a type is the narrower of the two; an <c>OUTPUT</c> parameter's value comes back too,
-/// so one in both is bridged only when its type is the same in both.
+/// left out while it has a default there; a type is the narrower of the two; one either database refuses NULL is refused
+/// (0.43); an <c>OUTPUT</c> parameter's value comes back too, so one in both is bridged only when its type is the same in both.
 /// </para>
 /// <para>
 /// What no one function bridges is reported (<see cref="IrCombinationKind.Unbridgeable"/>) and its object left out, so that
@@ -234,8 +234,18 @@ public static partial class IrCombination
                     continue;
                 }
 
-                // Sent as OUTPUT, a parameter not declared so fails the call (error 8162); sent plain, an OUTPUT one takes the value.
-                combined.Add(parameter with { Type = type, HasDefault = old.HasDefault && parameter.HasDefault, IsOutput = old.IsOutput && parameter.IsOutput, Description = Same(old.Description, parameter.Description) });
+                // Sent as OUTPUT, a parameter not declared so fails the call (error 8162); sent plain, an OUTPUT one takes the value. A
+                // NULL either database refuses (0.43) fails the call there, so it is refused, with the errors of the database that refuses
+                // it, the candidate's where both do; a reason for accepting it is kept only where both accept it.
+                combined.Add(parameter with
+                {
+                    Type = type,
+                    HasDefault = old.HasDefault && parameter.HasDefault,
+                    IsOutput = old.IsOutput && parameter.IsOutput,
+                    Description = Same(old.Description, parameter.Description),
+                    RefusedBy = parameter.Nullable ? old.RefusedBy : parameter.RefusedBy,
+                    NullableBecause = parameter.Nullable && old.Nullable ? parameter.NullableBecause : [],
+                });
             }
 
             foreach (var gone in was.Where(p => !after.Contains(p.Name) && !p.HasDefault))

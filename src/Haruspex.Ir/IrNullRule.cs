@@ -207,4 +207,13 @@ public enum IrNullRule
     /// <see cref="IrNullReason.Detail"/> names the call. Why: docs/decisions/0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md.
     /// </summary>
     ComputedAgain,
+
+    /// <summary>
+    /// It is a parameter whose body tests it for NULL, but a NULL argument may still not fail the call (0.43): a path the NULL
+    /// takes reaches a return or the end with no error, or first meets a statement that may change something outside the
+    /// procedure, an assignment to the parameter, or a construct the walk doesn't follow. Where <see cref="IrNullReason.At"/> points
+    /// is that statement, and <see cref="IrNullReason.Detail"/> says which. Only on an <see cref="IrParameter"/>. Why:
+    /// docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md.
+    /// </summary>
+    NullAccepted,
 }

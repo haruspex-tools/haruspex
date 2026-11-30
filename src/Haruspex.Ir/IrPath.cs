@@ -11,7 +11,7 @@ namespace Haruspex.Ir;
 /// three write and read a place the same way: <c>results[0][].lines[].name</c>, <c>results[0].tags{}</c>,
 /// <c>results[0].payload&lt;json&gt;.id</c>, <c>&lt;bom.part_tree&gt;.part</c>, <c>["unit price"]</c> for a key that
 /// is not an identifier (<see cref="IrIdentifiers"/>), its text a JSON string, and <c>results[0][][#2]</c> for a row's column
-/// without a name, by its place (<see cref="IrPathColumn"/>, 0.43).
+/// without a name, by its place (<see cref="IrPathColumn"/>, 0.44).
 /// </summary>
 public static class IrPath
 {

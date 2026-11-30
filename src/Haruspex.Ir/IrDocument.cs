@@ -19,15 +19,22 @@ public sealed record IrDocument(
     EquatableArray<IrUnknown> Unknowns)
 {
     /// <summary>
-    /// The newest IR format version, the one a document that holds a result column without a name is written in (0.43, a field
+    /// The newest IR format version, the one a document that holds a result column without a name is written in (0.44, a field
     /// that is <see cref="IrField.Unnamed"/>). The IR is versioned separately from the tool, because it is a file that other
     /// programs read: a change that would break a reader changes this.
     /// Why: docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md.
     /// </summary>
-    public const string CurrentVersion = "0.43";
+    public const string CurrentVersion = "0.44";
 
     /// <summary>
-    /// The version a document that holds no column without a name but records an operation of a service's OpenAPI document is
+    /// The version a document that holds no column without a name but says what a NULL argument does to a parameter is written in
+    /// (0.43, a parameter's <see cref="IrParameter.RefusedBy"/> or <see cref="IrParameter.NullableBecause"/>).
+    /// Why: docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md.
+    /// </summary>
+    public const string NullArgumentsVersion = "0.43";
+
+    /// <summary>
+    /// The version a document that says nothing of a NULL argument but records an operation of a service's OpenAPI document is
     /// written in (0.42, an endpoint with its <see cref="IrEndpointDeclaration.Document"/>).
     /// Why: docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md.
     /// </summary>
@@ -170,7 +177,7 @@ public sealed record IrDocument(
     /// that means the same (0.30 back to 0.23, each a document that says nothing a later version added). Any other is refused.
     /// Why: docs/decisions/0024-an-ir-reader-reads-only-versions-whose-documents-mean-what-its-own-do.md, which says why 0.22 is not one.
     /// </summary>
-    public static IReadOnlyList<string> ReadableVersions { get; } = [CurrentVersion, ServicesVersion, FilterVersion, FunctionsVersion, ComputedAgainVersion, SessionStateVersion, ParametersVersion, EndpointsVersion, SchemaFactsVersion, XmlVersion, DescribedVersion, FoldersVersion, BuildsVersion, StampedVersion, ExplainedVersion, DeclaredVersion, BytesVersion, TableTypesVersion, SourcesVersion, CombinedVersion, OneDatabaseVersion];
+    public static IReadOnlyList<string> ReadableVersions { get; } = [CurrentVersion, NullArgumentsVersion, ServicesVersion, FilterVersion, FunctionsVersion, ComputedAgainVersion, SessionStateVersion, ParametersVersion, EndpointsVersion, SchemaFactsVersion, XmlVersion, DescribedVersion, FoldersVersion, BuildsVersion, StampedVersion, ExplainedVersion, DeclaredVersion, BytesVersion, TableTypesVersion, SourcesVersion, CombinedVersion, OneDatabaseVersion];
 
     /// <summary>
     /// Whether <paramref name="version"/> is <paramref name="since"/> or later, both of <see cref="ReadableVersions"/>: by their order
@@ -184,6 +191,7 @@ public sealed record IrDocument(
     /// <summary>
     /// The version this document is written in, the oldest whose reader reads all it says (decision 0072's labelling by content):
     /// <see cref="CurrentVersion"/> when it holds a column without a name (<see cref="HoldsUnnamed"/>); else
+    /// <see cref="NullArgumentsVersion"/> when it says what a NULL argument does to a parameter (<see cref="SaysNullArguments"/>); else
     /// <see cref="ServicesVersion"/> when it records an operation of a service's document (<see cref="DocumentsServices"/>); else
     /// <see cref="FilterVersion"/> when it holds a fact a filter proves (<see cref="HoldsFilterFacts"/>); else
     /// <see cref="FunctionsVersion"/> when it declares the JSON a CLR function returns (<see cref="DeclaresFunctions"/>); else
@@ -208,6 +216,7 @@ public sealed record IrDocument(
     /// </summary>
     public string Version =>
         HoldsUnnamed ? CurrentVersion
+        : SaysNullArguments ? NullArgumentsVersion
         : DocumentsServices ? ServicesVersion
         : HoldsFilterFacts ? FilterVersion
         : DeclaresFunctions ? FunctionsVersion
@@ -277,8 +286,13 @@ public sealed record IrDocument(
     /// </summary>
     internal bool DeclaresEndpoints => Endpoints.Count > 0 || Overrides.Any(o => o.Setting == IrOverrideSetting.EndpointJson);
 
-    /// <summary>Whether it holds a result column without a name (0.43): a field that is <see cref="IrField.Unnamed"/>, in any type.</summary>
+    /// <summary>Whether it holds a result column without a name (0.44): a field that is <see cref="IrField.Unnamed"/>, in any type.</summary>
     internal bool HoldsUnnamed => Types.Values.Any(t => t.Fields.Any(f => f.Unnamed));
+
+    /// <summary>
+    /// Whether it says what a NULL argument does to a parameter (0.43): a parameter refused NULL, or one with a reason it is accepted.
+    /// </summary>
+    internal bool SaysNullArguments => Objects.Any(o => o.Parameters.Any(p => !p.Nullable || p.NullableBecause.Count > 0));
 
     /// <summary>Whether it records an operation of a service's OpenAPI document (0.42): an endpoint with its document.</summary>
     internal bool DocumentsServices => Endpoints.Any(e => e.Document is not null);

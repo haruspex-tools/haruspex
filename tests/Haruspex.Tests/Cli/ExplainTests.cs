@@ -181,6 +181,38 @@ public class ExplainTests
         Assert.Equal("shop.order_summary @order_id: number (int32), int, nullable\n  a parameter of shop.order_summary, which is defined at procedures.sql:1:1; a caller may pass it as null\n", output);
     }
 
+    private const string OrderCard = """
+        CREATE PROCEDURE shop.order_card @order_id int, @note nvarchar(10) AS
+        IF @order_id IS NULL THROW 50001, N'order_id is required', 1;
+        IF @note IS NULL RETURN;
+        SELECT o.placed_at FROM shop.customer_order AS o WHERE o.order_id = @order_id;
+        """;
+
+    [Fact]
+    public void A_parameter_a_guard_refuses_null_names_each_error_that_refuses_it_with_its_line()
+    {
+        using var folder = Generated(OrderCard);
+
+        var (exitCode, output, _) = Run(folder, "explain", "shop.order_card", "@order_id");
+
+        Assert.Equal(0, exitCode);
+        Assert.Contains("a null argument fails every call, so a caller may not pass one\n", output, StringComparison.Ordinal);
+        Assert.Contains("\n  refused by THROW 50001 at procedures.sql:2:22\n    | IF @order_id IS NULL THROW 50001, N'order_id is required', 1;\n", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("nullable", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_parameter_tested_for_null_that_a_null_still_gets_past_says_why()
+    {
+        using var folder = Generated(OrderCard);
+
+        var output = Run(folder, "explain", "shop.order_card", "@note").Output;
+
+        Assert.Contains("a caller may pass it as null\n", output, StringComparison.Ordinal);
+        Assert.Contains("\n  null null-accepted at procedures.sql:3:18: the body tests it for null, but a null argument may still not fail the call: a NULL @note reaches the RETURN at procedures.sql:3:18 with no error\n    | IF @note IS NULL RETURN;\n", output, StringComparison.Ordinal);
+        Assert.EndsWith("  page null-accepted: https://haruspex.tools/reasons/null-accepted\n", output, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("shop.nothing", null, "error HAR6038: shop.nothing is neither an object nor a type in generated/haruspex.ir.json.")]
     [InlineData("shop.order_summary", "last_shipping", "error HAR6038: shop.order_summary has no field last_shipping; its fields are line_count, total, last_shipped and placed_at.")]

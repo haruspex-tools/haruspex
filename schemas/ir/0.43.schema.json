@@ -2,11 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://haruspex.tools/schemas/ir/0.43.schema.json",
   "title": "haruspex.ir.json",
-  "description": "An IR file of version 0.43, 0.42, 0.41, 0.40, 0.39, 0.38, 0.37, 0.36, 0.35, 0.34, 0.33, 0.32, 0.31, 0.30, 0.29, 0.28, 0.27, 0.26, 0.25, 0.24 or 0.23: the shapes haruspex inferred for a set of database objects, of one database or (0.24) combining two, (0.25) where each field's value came from, (0.26) the table types its parameters take, (0.27) binary values, (0.28) the columns the config file declares to hold JSON of a schema, (0.29) what makes a reason so, in words, and a minimum length in code points, (0.30) the build that wrote it, (0.31) the packages the config file declared builds, (0.32) the folders of a source read from several, (0.33) the database's descriptions of objects, parameters and fields, (0.34) XML values, (0.35) facts an XML schema collection proves, (0.36) the responses the config file declares external REST endpoints to send, (0.37) the parameters declared to hold JSON of a schema, (0.38) values of the session's state, (0.39) values the server may compute again after a filter, (0.40) the JSON CLR functions are declared to return, (0.41) facts a filter proves, (0.42) the operations of services' OpenAPI documents, and (0.43) result columns without a name. The format is described in src/Haruspex.Ir/README.md.",
+  "description": "An IR file of version 0.43, 0.42, 0.41, 0.40, 0.39, 0.38, 0.37, 0.36, 0.35, 0.34, 0.33, 0.32, 0.31, 0.30, 0.29, 0.28, 0.27, 0.26, 0.25, 0.24 or 0.23: the shapes haruspex inferred for a set of database objects, of one database or (0.24) combining two, (0.25) where each field's value came from, (0.26) the table types its parameters take, (0.27) binary values, (0.28) the columns the config file declares to hold JSON of a schema, (0.29) what makes a reason so, in words, and a minimum length in code points, (0.30) the build that wrote it, (0.31) the packages the config file declared builds, (0.32) the folders of a source read from several, (0.33) the database's descriptions of objects, parameters and fields, (0.34) XML values, (0.35) facts an XML schema collection proves, (0.36) the responses the config file declares external REST endpoints to send, (0.37) the parameters declared to hold JSON of a schema, (0.38) values of the session's state, (0.39) values the server may compute again after a filter, (0.40) the JSON CLR functions are declared to return, (0.41) facts a filter proves, (0.42) the operations of services' OpenAPI documents, and (0.43) what a NULL argument does to a parameter. The format is described in src/Haruspex.Ir/README.md.",
   "type": "object",
   "properties": {
     "irVersion": {
-      "description": "The IR's version, which a reader checks before anything else, the oldest that says all the document says: 0.43 for a document that holds a result column without a name (a field that is unnamed, which this schema can't require), else 0.42 for one that records an operation of a service's OpenAPI document (an endpoint's document, which this schema can't require), else 0.41 for one that holds a fact a filter proves (a fact from filter, which this schema can't require), else 0.40 for one that declares the JSON a CLR function returns (functions), else 0.39 for one that holds a value the server may compute again (a reason of the rule computed-again, which this schema can't require), else 0.38 for one that holds a value of the session's state (a reason of the rule session-state, which this schema can't require), else 0.37 for one that declares a parameter's JSON (parameters), else 0.36 for one that declares an endpoint's response (endpoints), else 0.35 for one that holds a fact an XML schema collection proves (a fact from xml-schema, which this schema can't require), else 0.34 for one that holds an XML value (a scalar of kind xml, or a reason of the rule xml-value, which this schema can't require), else 0.33 for one that records a description (of an object, a parameter or a field, which this schema can't require), else 0.32 for one whose source was read from several folders (source.paths, or its baseline's), else 0.31 for one that records packages declared builds (source.builds, or its baseline's), else 0.30 for one that names the build that wrote it (source.writtenBy), else 0.29 for one in which a reason says what makes it so or a minimum length is in code points (a detail or a minimum's unit, which this schema can't require), else 0.28 for one that declares a column's JSON (columns, or what only a declaration gives: any JSON, a fact from a declaration or an open object, which this schema can't require), else 0.27 for one that holds a binary value (a scalar of kind bytes, which this schema can't require), else 0.26 for one that defines a table type, else 0.25 for one that says where a field's value came from, else 0.24 for one combining two databases, else 0.23.",
+      "description": "The IR's version, which a reader checks before anything else, the oldest that says all the document says: 0.43 for a document that says what a NULL argument does to a parameter (a parameter's nullable, which this schema can't require), else 0.42 for one that records an operation of a service's OpenAPI document (an endpoint's document, which this schema can't require), else 0.41 for one that holds a fact a filter proves (a fact from filter, which this schema can't require), else 0.40 for one that declares the JSON a CLR function returns (functions), else 0.39 for one that holds a value the server may compute again (a reason of the rule computed-again, which this schema can't require), else 0.38 for one that holds a value of the session's state (a reason of the rule session-state, which this schema can't require), else 0.37 for one that declares a parameter's JSON (parameters), else 0.36 for one that declares an endpoint's response (endpoints), else 0.35 for one that holds a fact an XML schema collection proves (a fact from xml-schema, which this schema can't require), else 0.34 for one that holds an XML value (a scalar of kind xml, or a reason of the rule xml-value, which this schema can't require), else 0.33 for one that records a description (of an object, a parameter or a field, which this schema can't require), else 0.32 for one whose source was read from several folders (source.paths, or its baseline's), else 0.31 for one that records packages declared builds (source.builds, or its baseline's), else 0.30 for one that names the build that wrote it (source.writtenBy), else 0.29 for one in which a reason says what makes it so or a minimum length is in code points (a detail or a minimum's unit, which this schema can't require), else 0.28 for one that declares a column's JSON (columns, or what only a declaration gives: any JSON, a fact from a declaration or an open object, which this schema can't require), else 0.27 for one that holds a binary value (a scalar of kind bytes, which this schema can't require), else 0.26 for one that defines a table type, else 0.25 for one that says where a field's value came from, else 0.24 for one combining two databases, else 0.23.",
       "enum": [
         "0.43",
         "0.42",
@@ -420,15 +420,6 @@
                         "required": [
                           "description"
                         ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
                       }
                     ]
                   },
@@ -494,6 +485,33 @@
                         },
                         "required": [
                           "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
                         ]
                       }
                     ]
@@ -765,15 +783,6 @@
                         "required": [
                           "description"
                         ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
                       }
                     ]
                   }
@@ -819,6 +828,33 @@
                         },
                         "required": [
                           "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
                         ]
                       }
                     ]
@@ -986,15 +1022,6 @@
                         "required": [
                           "description"
                         ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
                       }
                     ]
                   },
@@ -1060,6 +1087,33 @@
                         },
                         "required": [
                           "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
                         ]
                       }
                     ]
@@ -1268,25 +1322,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "description": true
-                        },
-                        "required": [
-                          "description"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "description": true
+                    },
+                    "required": [
+                      "description"
                     ]
                   }
                 }
@@ -1331,6 +1371,33 @@
                         },
                         "required": [
                           "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
                         ]
                       }
                     ]
@@ -1498,15 +1565,6 @@
                         "required": [
                           "description"
                         ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
                       }
                     ]
                   },
@@ -1572,6 +1630,33 @@
                         },
                         "required": [
                           "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
                         ]
                       }
                     ]
@@ -1775,25 +1860,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "description": true
-                        },
-                        "required": [
-                          "description"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "description": true
+                    },
+                    "required": [
+                      "description"
                     ]
                   }
                 }
@@ -1838,6 +1909,33 @@
                         },
                         "required": [
                           "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
                         ]
                       }
                     ]
@@ -2000,15 +2098,6 @@
                         "required": [
                           "description"
                         ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
                       }
                     ]
                   },
@@ -2074,6 +2163,33 @@
                         },
                         "required": [
                           "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
                         ]
                       }
                     ]
@@ -2273,25 +2389,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "description": true
-                        },
-                        "required": [
-                          "description"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "description": true
+                    },
+                    "required": [
+                      "description"
                     ]
                   }
                 }
@@ -2336,6 +2438,33 @@
                         },
                         "required": [
                           "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
                         ]
                       }
                     ]
@@ -2485,15 +2614,6 @@
                         "required": [
                           "description"
                         ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
                       }
                     ]
                   },
@@ -2554,6 +2674,33 @@
                         },
                         "required": [
                           "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
                         ]
                       }
                     ]
@@ -2734,25 +2881,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "description": true
-                        },
-                        "required": [
-                          "description"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "description": true
+                    },
+                    "required": [
+                      "description"
                     ]
                   }
                 }
@@ -2797,6 +2930,33 @@
                         },
                         "required": [
                           "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
                         ]
                       }
                     ]
@@ -2936,15 +3096,6 @@
                         "required": [
                           "description"
                         ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
                       }
                     ]
                   },
@@ -3005,6 +3156,33 @@
                         },
                         "required": [
                           "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
                         ]
                       }
                     ]
@@ -3185,25 +3363,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "description": true
-                        },
-                        "required": [
-                          "description"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "description": true
+                    },
+                    "required": [
+                      "description"
                     ]
                   }
                 }
@@ -3248,6 +3412,33 @@
                         },
                         "required": [
                           "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
                         ]
                       }
                     ]
@@ -3384,15 +3575,6 @@
                         "required": [
                           "description"
                         ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
                       }
                     ]
                   },
@@ -3453,6 +3635,33 @@
                         },
                         "required": [
                           "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
                         ]
                       }
                     ]
@@ -3617,25 +3826,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "description": true
-                        },
-                        "required": [
-                          "description"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "description": true
+                    },
+                    "required": [
+                      "description"
                     ]
                   }
                 }
@@ -3680,6 +3875,33 @@
                         },
                         "required": [
                           "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
                         ]
                       }
                     ]
@@ -3809,15 +4031,6 @@
                         "required": [
                           "description"
                         ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
                       }
                     ]
                   },
@@ -3878,6 +4091,33 @@
                         },
                         "required": [
                           "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
                         ]
                       }
                     ]
@@ -4039,25 +4279,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "description": true
-                        },
-                        "required": [
-                          "description"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "description": true
+                    },
+                    "required": [
+                      "description"
                     ]
                   }
                 }
@@ -4102,6 +4328,33 @@
                         },
                         "required": [
                           "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
                         ]
                       }
                     ]
@@ -4217,15 +4470,6 @@
                         "required": [
                           "description"
                         ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
                       }
                     ]
                   },
@@ -4286,6 +4530,33 @@
                         },
                         "required": [
                           "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
                         ]
                       }
                     ]
@@ -4427,25 +4698,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "description": true
-                        },
-                        "required": [
-                          "description"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "description": true
+                    },
+                    "required": [
+                      "description"
                     ]
                   }
                 }
@@ -4491,6 +4748,33 @@
                         "required": [
                           "content"
                         ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
                       }
                     ]
                   }
@@ -4585,25 +4869,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "sides": true
-                        },
-                        "required": [
-                          "sides"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "sides": true
+                    },
+                    "required": [
+                      "sides"
                     ]
                   },
                   "properties": {
@@ -4637,11 +4907,43 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "properties": {
-                      "content": true
-                    },
-                    "required": [
-                      "content"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "content": true
+                        },
+                        "required": [
+                          "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
                     ]
                   }
                 }
@@ -4753,16 +5055,7 @@
               "fields": {
                 "type": "array",
                 "items": {
-                  "type": "object",
-                  "not": {
-                    "type": "object",
-                    "properties": {
-                      "unnamed": true
-                    },
-                    "required": [
-                      "unnamed"
-                    ]
-                  }
+                  "type": "object"
                 }
               }
             }
@@ -4779,11 +5072,43 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "properties": {
-                      "content": true
-                    },
-                    "required": [
-                      "content"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "content": true
+                        },
+                        "required": [
+                          "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
                     ]
                   }
                 }
@@ -4877,25 +5202,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "sides": true
-                        },
-                        "required": [
-                          "sides"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "sides": true
+                    },
+                    "required": [
+                      "sides"
                     ]
                   },
                   "properties": {
@@ -4929,11 +5240,43 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "properties": {
-                      "content": true
-                    },
-                    "required": [
-                      "content"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "content": true
+                        },
+                        "required": [
+                          "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
                     ]
                   }
                 }
@@ -5045,16 +5388,7 @@
               "fields": {
                 "type": "array",
                 "items": {
-                  "type": "object",
-                  "not": {
-                    "type": "object",
-                    "properties": {
-                      "unnamed": true
-                    },
-                    "required": [
-                      "unnamed"
-                    ]
-                  }
+                  "type": "object"
                 }
               }
             }
@@ -5071,11 +5405,43 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "properties": {
-                      "content": true
-                    },
-                    "required": [
-                      "content"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "content": true
+                        },
+                        "required": [
+                          "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
                     ]
                   }
                 }
@@ -5169,25 +5535,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "sides": true
-                        },
-                        "required": [
-                          "sides"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "sides": true
+                    },
+                    "required": [
+                      "sides"
                     ]
                   },
                   "properties": {
@@ -5221,11 +5573,43 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "properties": {
-                      "content": true
-                    },
-                    "required": [
-                      "content"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "content": true
+                        },
+                        "required": [
+                          "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
                     ]
                   }
                 }
@@ -5337,16 +5721,7 @@
               "fields": {
                 "type": "array",
                 "items": {
-                  "type": "object",
-                  "not": {
-                    "type": "object",
-                    "properties": {
-                      "unnamed": true
-                    },
-                    "required": [
-                      "unnamed"
-                    ]
-                  }
+                  "type": "object"
                 }
               }
             }
@@ -5363,11 +5738,43 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "properties": {
-                      "content": true
-                    },
-                    "required": [
-                      "content"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "content": true
+                        },
+                        "required": [
+                          "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
                     ]
                   }
                 }
@@ -5461,25 +5868,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "sides": true
-                        },
-                        "required": [
-                          "sides"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "sides": true
+                    },
+                    "required": [
+                      "sides"
                     ]
                   },
                   "properties": {
@@ -5513,11 +5906,43 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "properties": {
-                      "content": true
-                    },
-                    "required": [
-                      "content"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "content": true
+                        },
+                        "required": [
+                          "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
                     ]
                   }
                 }
@@ -5637,16 +6062,7 @@
               "fields": {
                 "type": "array",
                 "items": {
-                  "type": "object",
-                  "not": {
-                    "type": "object",
-                    "properties": {
-                      "unnamed": true
-                    },
-                    "required": [
-                      "unnamed"
-                    ]
-                  }
+                  "type": "object"
                 }
               }
             }
@@ -5663,11 +6079,43 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "properties": {
-                      "content": true
-                    },
-                    "required": [
-                      "content"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "content": true
+                        },
+                        "required": [
+                          "content"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
                     ]
                   }
                 }
@@ -5769,25 +6217,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "sides": true
-                        },
-                        "required": [
-                          "sides"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "sides": true
+                    },
+                    "required": [
+                      "sides"
                     ]
                   },
                   "properties": {
@@ -5815,6 +6249,44 @@
           "items": {
             "type": "object",
             "properties": {
+              "parameters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "not": {
+                    "type": "object",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              },
               "results": {
                 "anyOf": [
                   {
@@ -5916,14 +6388,51 @@
               "fields": {
                 "type": "array",
                 "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "parameters": {
+                "type": "array",
+                "items": {
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "properties": {
-                      "unnamed": true
-                    },
-                    "required": [
-                      "unnamed"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
                     ]
                   }
                 }
@@ -6011,25 +6520,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "sides": true
-                        },
-                        "required": [
-                          "sides"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "sides": true
+                    },
+                    "required": [
+                      "sides"
                     ]
                   },
                   "properties": {
@@ -6057,6 +6552,44 @@
           "items": {
             "type": "object",
             "properties": {
+              "parameters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "not": {
+                    "type": "object",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              },
               "results": {
                 "anyOf": [
                   {
@@ -6154,14 +6687,51 @@
               "fields": {
                 "type": "array",
                 "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "parameters": {
+                "type": "array",
+                "items": {
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "properties": {
-                      "unnamed": true
-                    },
-                    "required": [
-                      "unnamed"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
                     ]
                   }
                 }
@@ -6245,25 +6815,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "sides": true
-                        },
-                        "required": [
-                          "sides"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "sides": true
+                    },
+                    "required": [
+                      "sides"
                     ]
                   },
                   "properties": {
@@ -6291,6 +6847,44 @@
           "items": {
             "type": "object",
             "properties": {
+              "parameters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "not": {
+                    "type": "object",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              },
               "results": {
                 "anyOf": [
                   {
@@ -6388,14 +6982,51 @@
               "fields": {
                 "type": "array",
                 "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "parameters": {
+                "type": "array",
+                "items": {
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "properties": {
-                      "unnamed": true
-                    },
-                    "required": [
-                      "unnamed"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
                     ]
                   }
                 }
@@ -6479,25 +7110,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "sides": true
-                        },
-                        "required": [
-                          "sides"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "sides": true
+                    },
+                    "required": [
+                      "sides"
                     ]
                   },
                   "properties": {
@@ -6525,6 +7142,44 @@
           "items": {
             "type": "object",
             "properties": {
+              "parameters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "not": {
+                    "type": "object",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              },
               "results": {
                 "anyOf": [
                   {
@@ -6602,14 +7257,51 @@
               "fields": {
                 "type": "array",
                 "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "parameters": {
+                "type": "array",
+                "items": {
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "properties": {
-                      "unnamed": true
-                    },
-                    "required": [
-                      "unnamed"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
                     ]
                   }
                 }
@@ -6673,25 +7365,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "sides": true
-                        },
-                        "required": [
-                          "sides"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "sides": true
+                    },
+                    "required": [
+                      "sides"
                     ]
                   },
                   "properties": {
@@ -6719,6 +7397,44 @@
           "items": {
             "type": "object",
             "properties": {
+              "parameters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "not": {
+                    "type": "object",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              },
               "results": {
                 "anyOf": [
                   {
@@ -6792,14 +7508,51 @@
               "fields": {
                 "type": "array",
                 "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "parameters": {
+                "type": "array",
+                "items": {
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "properties": {
-                      "unnamed": true
-                    },
-                    "required": [
-                      "unnamed"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
                     ]
                   }
                 }
@@ -6859,25 +7612,11 @@
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "anyOf": [
-                      {
-                        "type": "object",
-                        "properties": {
-                          "sides": true
-                        },
-                        "required": [
-                          "sides"
-                        ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "unnamed": true
-                        },
-                        "required": [
-                          "unnamed"
-                        ]
-                      }
+                    "properties": {
+                      "sides": true
+                    },
+                    "required": [
+                      "sides"
                     ]
                   },
                   "properties": {
@@ -6905,6 +7644,44 @@
           "items": {
             "type": "object",
             "properties": {
+              "parameters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "not": {
+                    "type": "object",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              },
               "results": {
                 "anyOf": [
                   {
@@ -6963,14 +7740,51 @@
               "fields": {
                 "type": "array",
                 "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "parameters": {
+                "type": "array",
+                "items": {
                   "type": "object",
                   "not": {
                     "type": "object",
-                    "properties": {
-                      "unnamed": true
-                    },
-                    "required": [
-                      "unnamed"
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullable": true
+                        },
+                        "required": [
+                          "nullable"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "refusedBy": true
+                        },
+                        "required": [
+                          "refusedBy"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "nullableBecause": true
+                        },
+                        "required": [
+                          "nullableBecause"
+                        ]
+                      }
                     ]
                   }
                 }
@@ -7315,6 +8129,26 @@
         "output": {
           "description": "Whether it is an output parameter.",
           "type": "boolean"
+        },
+        "nullable": {
+          "description": "What a NULL argument does to it (0.43): false when a NULL argument fails every call, given with refusedBy; true when the body tests it for NULL but a NULL may still not fail the call, given with nullableBecause. Left out when nothing is said, and the parameter may be NULL.",
+          "type": "boolean"
+        },
+        "refusedBy": {
+          "description": "When nullable is false (0.43), each statement that ends a path a NULL argument takes with an error, in the order of the body: at least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/refusal"
+          },
+          "minItems": 1
+        },
+        "nullableBecause": {
+          "description": "When nullable is true (0.43), why a NULL argument may not fail the call: reasons of the rule null-accepted.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/acceptedNull"
+          },
+          "minItems": 1
         }
       },
       "required": [
@@ -7322,6 +8156,128 @@
         "type",
         "hasDefault",
         "output"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "type": "object",
+          "not": {
+            "type": "object",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "nullable": true
+                },
+                "required": [
+                  "nullable"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "refusedBy": true
+                },
+                "required": [
+                  "refusedBy"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "nullableBecause": true
+                },
+                "required": [
+                  "nullableBecause"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "nullable": {
+              "const": false
+            },
+            "refusedBy": true
+          },
+          "required": [
+            "nullable",
+            "refusedBy"
+          ],
+          "not": {
+            "type": "object",
+            "properties": {
+              "nullableBecause": true
+            },
+            "required": [
+              "nullableBecause"
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "nullable": {
+              "const": true
+            },
+            "nullableBecause": true
+          },
+          "required": [
+            "nullable",
+            "nullableBecause"
+          ],
+          "not": {
+            "type": "object",
+            "properties": {
+              "refusedBy": true
+            },
+            "required": [
+              "refusedBy"
+            ]
+          }
+        }
+      ]
+    },
+    "refusal": {
+      "description": "A statement that ends a path a NULL argument takes with an error the caller is handed (0.43). For people: only nullable is compared.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "Where the statement is, as path:line:column.",
+          "type": "string"
+        },
+        "error": {
+          "description": "The statement and its error in words from the SQL: THROW 50001, THROW, or RAISERROR severity 16.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    "acceptedNull": {
+      "description": "Why a NULL argument for a parameter the body tests for NULL may not fail the call (0.43).",
+      "type": "object",
+      "properties": {
+        "rule": {
+          "const": "null-accepted"
+        },
+        "at": {
+          "description": "The statement a NULL's path reaches that lets it through, as path:line:column.",
+          "type": "string"
+        },
+        "detail": {
+          "description": "What happens there, in words.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "at"
       ],
       "additionalProperties": false
     },
@@ -7742,12 +8698,8 @@
       "type": "object",
       "properties": {
         "name": {
-          "description": "The key or column name; left out for a result column without one, which says it is unnamed.",
+          "description": "The key or column name.",
           "type": "string"
-        },
-        "unnamed": {
-          "description": "A result column without a name, which SQL Server sends with the empty name and describes with none (0.43): it is a column of a rowset's row, read by its place, and has no name. Left out for a field with a name.",
-          "const": true
         },
         "description": {
           "description": "The database's description of the one column the field is, unchanged (0.33), from an extended property; left out when it has none, and for a field derived from several columns or an expression.",
@@ -7790,6 +8742,7 @@
         }
       },
       "required": [
+        "name",
         "type",
         "presence",
         "nullable"
@@ -7829,47 +8782,7 @@
             ]
           }
         }
-      ],
-      "not": {
-        "type": "object",
-        "not": {
-          "type": "object",
-          "anyOf": [
-            {
-              "type": "object",
-              "properties": {
-                "name": true
-              },
-              "required": [
-                "name"
-              ]
-            },
-            {
-              "type": "object",
-              "properties": {
-                "unnamed": true
-              },
-              "required": [
-                "unnamed"
-              ]
-            }
-          ]
-        }
-      },
-      "dependentSchemas": {
-        "unnamed": {
-          "type": "object",
-          "not": {
-            "type": "object",
-            "properties": {
-              "name": true
-            },
-            "required": [
-              "name"
-            ]
-          }
-        }
-      }
+      ]
     },
     "from": {
       "description": "The table columns a value is read from, in the order the SQL first reads them (0.25). Left out when it reads none directly.",
@@ -8015,7 +8928,8 @@
             "not-in-both",
             "xml-value",
             "session-state",
-            "computed-again"
+            "computed-again",
+            "null-accepted"
           ]
         },
         "at": {

@@ -1,0 +1,84 @@
+{
+  "irVersion": "0.43",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-test",
+      "commit": "0000000000000000000000000000000000000000"
+    },
+    "files": {
+      "procedures/count_passages.sql": "40d9ee5ab13067ca487fe564a0928b1a14f51ef543a786dedac294d16f58a84e"
+    }
+  },
+  "objects": [
+    {
+      "id": "wicket.count_passages",
+      "name": "CountPassages",
+      "kind": "procedure",
+      "at": "procedures/count_passages.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@ticket_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false,
+          "nullable": false,
+          "refusedBy": [
+            {
+              "at": "procedures/count_passages.sql:4:23",
+              "error": "THROW 50010"
+            }
+          ]
+        },
+        {
+          "name": "@passages",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": true,
+          "output": true
+        }
+      ],
+      "results": []
+    }
+  ],
+  "types": {},
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}
