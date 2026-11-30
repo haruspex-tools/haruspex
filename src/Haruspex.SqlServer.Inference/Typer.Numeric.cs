@@ -7,7 +7,7 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
 
-// AVG, the statistical aggregates and the numeric functions. Decimal arithmetic itself is in ScalarType.cs. README.md
+// AVG, the statistical aggregates and the numeric functions, RAND among them. Decimal arithmetic itself is in ScalarType.cs. README.md
 // in this folder ("Decimal arithmetic", "Numeric functions") gives the rules and the observations they rest on
 // (NumericObservationTests in the differential tests).
 internal sealed partial class Typer
@@ -261,5 +261,28 @@ internal sealed partial class Typer
             _ => false,
         };
         return Typed(typed, fits ? because : NullReasons.Join(because, Overflow(call)), call);
+    }
+
+    /// <summary>
+    /// <c>RAND([seed])</c>: float, NULL only when the seed is. The seed is converted to int, so one that may be past int's range
+    /// overflows: an error by default, NULL under the caller's options (observed:
+    /// Rand_is_a_float_null_only_for_a_null_seed_or_one_that_overflows_int). A seed that doesn't convert to
+    /// int implicitly the server refuses. Its values are from 0 and below 1, which is not claimed: an IR bound below 1 is exact,
+    /// but FOR JSON writes a float with 16 significant digits, which may round a value below 1 up to it, and an inclusive 1 is
+    /// not what the engine states. It reads more than its arguments (<see cref="FunctionTyping.ReadsOnlyItsArguments"/>), and the
+    /// server computes it once for each call in a query (Rand_is_computed_once_for_each_call_in_a_query_not_for_each_row), so it
+    /// is never a value computed again after a filter (<see cref="Evaluations"/>).
+    /// </summary>
+    private Value Rand(FunctionCall call, ReadScope scope)
+    {
+        var floating = ScalarType.Of(BuiltInType.Float);
+        if (call.Parameters.Count == 0)
+            return Typed(floating, [], call);
+        var seed = Expression(call.Parameters[0], scope);
+        if (seed.Shape is UnknownShape)
+            return seed;
+        if (TypeOf(seed) is not { } type || ConversionChart.Of(type.Type, BuiltInType.Int) != ConversionKind.Implicit)
+            return NotModelled(call, "a seed that does not convert to int implicitly is not modelled, and SQL Server refuses a date.");
+        return Typed(floating, type.IsBit || FitsInt(seed, call.Parameters[0]) ? seed.NullableBecause : NullReasons.Join(seed.NullableBecause, Overflow(call)), call);
     }
 }

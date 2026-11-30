@@ -1,8 +1,8 @@
 namespace Haruspex.DifferentialTests;
 
 // FORMAT, RAND, CHECKSUM, BINARY_CHECKSUM and ISNUMERIC: their types, when each is NULL, the values each gives and the arguments
-// each refuses when the procedure is created. Inference's README.md, "Formatting, checksums and tests", gives the rules these
-// rest on.
+// each refuses when the procedure is created. Inference's README.md, "Formatting, checksums and tests", and for RAND "Numeric
+// functions", gives the rules these rest on.
 public partial class FunctionObservationTests
 {
     [Fact]

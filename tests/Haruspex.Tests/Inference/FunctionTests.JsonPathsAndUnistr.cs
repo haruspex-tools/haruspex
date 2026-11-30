@@ -40,10 +40,12 @@ public partial class FunctionTests
     }
 
     [Fact]
-    public void Json_modify_nests_as_json_in_for_json_and_through_json_query()
+    public void Json_modify_in_for_json_and_under_json_query_is_unknown_for_its_content()
     {
-        // Json_modify_nests_as_json_in_for_json_and_the_constructors_but_not_through_a_variable: nested, its content unknown, so the
-        // key's type is unknown rather than a string.
+        // Json_modify_nests_as_json_in_for_json_and_the_constructors_but_not_through_a_variable. Under FOR JSON and JSON_QUERY the
+        // key is unknown, json-shape-unknown, rather than a string. That it nests rather than being escaped changes nothing seen
+        // here while its content is unknown: a string escaped from unknown text is unknown too. The row test above shows it is
+        // live JSON (text holding JSON); typing its content is what will make nesting observable, and test it.
         var doc = Procedure("SELECT t.id, JSON_MODIFY(t.s, '$.a', 1) AS m, JSON_QUERY(JSON_MODIFY(t.s, '$.a', 1)) AS q FROM dbo.t AS t FOR JSON PATH;");
         Assert.Contains(doc.Unknowns, u => u.Path.EndsWith(".m", StringComparison.Ordinal) && u.Reason == IrUnknownReason.JsonShapeUnknown);
         Assert.Contains(doc.Unknowns, u => u.Path.EndsWith(".q", StringComparison.Ordinal) && u.Reason == IrUnknownReason.JsonShapeUnknown);

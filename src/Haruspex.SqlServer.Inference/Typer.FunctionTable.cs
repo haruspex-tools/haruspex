@@ -234,6 +234,7 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.Degrees, (1, 1), "int, bigint or float, as the argument; decimal(38, s or 18) of a decimal; money of money", [ArithmeticOverflow], [Angles, DecimalAngles], (a, e, s) => a.Numeric(Call(e), s, n => a.Angle(n, degrees: true))),
         Typing(ScalarFunctions.Radians, (1, 1), "int, bigint or float, as the argument; decimal(38, s or 18) of a decimal; money of money", [ArithmeticOverflow], [Angles, DecimalAngles], (a, e, s) => a.Numeric(Call(e), s, n => a.Angle(n, degrees: false))),
         Typing(ScalarFunctions.Pi, (0, 0), "float, never null", [], [Trigonometry], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Float), [], e)),
+        Typing(ScalarFunctions.Rand, (0, 1), "float", [ArithmeticOverflow], ["Rand_is_a_float_null_only_for_a_null_seed_or_one_that_overflows_int", "Rand_is_computed_once_for_each_call_in_a_query_not_for_each_row", Levels], (a, e, s) => a.Rand(Call(e), s), readsOnlyItsArguments: false),
 
         // ---- conversions and choices ----
         Typing(ScalarFunctions.Cast, null, "the target type", [ArithmeticOverflow, IrNullRule.PrecisionLoss, IrNullRule.NullLiteral], ["Cast_and_convert_are_of_the_target_type_whatever_the_style", "The_conversion_chart_is_what_the_server_allows_implicitly_explicitly_or_not_at_all", LostPrecision], (a, e, s) => a.Cast(((CastCall)e).DataType, ((CastCall)e).Parameter, e, s)),
@@ -272,7 +273,6 @@ internal sealed partial class Typer
 
         // ---- formatting, checksums and tests (Typer.Formatting.cs) ----
         Typing(ScalarFunctions.Format, (2, 3), "nvarchar(4000)", [OutOfRange], [Formatted, "Format_refuses_a_value_that_is_not_a_number_or_a_date_and_a_format_or_culture_that_is_not_a_string", Levels], (a, e, s) => a.Format(Call(e), s)),
-        Typing(ScalarFunctions.Rand, (0, 1), "float", [ArithmeticOverflow], ["Rand_is_a_float_null_only_for_a_null_seed_or_one_that_overflows_int", "Rand_is_computed_once_for_each_call_in_a_query_not_for_each_row", Levels], (a, e, s) => a.Rand(Call(e), s), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.Checksum, (1, null), "int, never null", [], [Checksums, Levels], (a, e, s) => a.Checksum(Call(e), s, binary: false)),
         Typing(ScalarFunctions.BinaryChecksum, (1, null), "int, never null", [], [Checksums, Levels], (a, e, s) => a.Checksum(Call(e), s, binary: true)),
         Typing(ScalarFunctions.IsNumeric, (1, 1), "int, 0 or 1, never null", [], ["Isnumeric_is_an_int_of_0_or_1_never_null_even_for_null", Levels], (a, e, s) => Within(a.IsNumeric(Call(e), s), 0, 1, "ISNUMERIC")),
