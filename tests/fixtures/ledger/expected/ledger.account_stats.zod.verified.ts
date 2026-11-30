@@ -111,7 +111,7 @@ export const AccountStatsResult2RowSchema = z.object({
   /**
    * The driver may round decimal(38,6) past its bounds in a row, so they are not checked.
    * Its type is decimal(38,6), where ledger.line.unit_price is decimal(19,2): what it is computed with makes it another type.
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * May be null: a decimal rounded to fewer places is null under a caller's NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off (precision-loss).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
@@ -120,7 +120,7 @@ export const AccountStatsResult2RowSchema = z.object({
   avg_price: z.number().multipleOf(1e-6).nullable(),
   /**
    * Its type is float, where ledger.line.unit_price is decimal(19,2): what it is computed with makes it another type.
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * May be null: STDEV and VAR are null over fewer than two values (too-few-values).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain ledger.account_stats '#2.sd_price'
@@ -128,7 +128,7 @@ export const AccountStatsResult2RowSchema = z.object({
   sd_price: z.number().nullable(),
   /**
    * Its type is float, where ledger.line.units is tinyint: what it is computed with makes it another type.
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain ledger.account_stats '#2.varp_units'
    */

@@ -296,7 +296,7 @@ shop.order_summary last_shipped: datetime (local), datetime2(0), nullable
     | shipped_at  datetime2(0)  NULL,
   null unmatched-row at procedures/order_summary.sql:13:11: it comes from the optional side of an outer join, which has no row when nothing matches
     | LEFT JOIN shop.order_line AS l ON l.order_id = o.order_id
-  null empty-aggregate at procedures/order_summary.sql:11:8: it is an aggregate without GROUP BY, which is null over no rows
+  null empty-aggregate at procedures/order_summary.sql:11:8: it is an aggregate over rows that may be none, and null over none
     | max(l.shipped_at) AS last_shipped
   to change it: if the data rules it out, declare it in the config file with "nullable": false and why
   page nullable-column: https://haruspex.tools/reasons/nullable-column

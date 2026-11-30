@@ -31,7 +31,10 @@ public enum IrNullRule
     /// <summary>It is a nested object that is left out when every one of its fields is null.</summary>
     AllFieldsNull,
 
-    /// <summary>It is an aggregate (<c>MIN</c>, <c>MAX</c>, <c>json_arrayagg</c>, <c>json_objectagg</c>) without GROUP BY, which is null over no rows.</summary>
+    /// <summary>
+    /// It is an aggregate over rows that may be none, and null over none: <c>MIN</c>, <c>MAX</c>, <c>json_arrayagg</c> or
+    /// <c>json_objectagg</c> without GROUP BY, or a PIVOT's column where its group has no matching row.
+    /// </summary>
     EmptyAggregate,
 
     /// <summary>It is a scalar function's result, typed from the declared return type only, so it may be NULL.</summary>

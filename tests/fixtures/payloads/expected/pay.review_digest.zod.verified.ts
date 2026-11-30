@@ -19,14 +19,14 @@ const jsonText = (content: () => z.ZodType): z.ZodString => {
 export const ReviewDigestRowSchema = z.object({
   /**
    * A string holding JSON, checked against the schema inside.
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain pay.review_digest ids
    */
   ids: jsonText(() => z.array(z.int32()).min(1)).nullable(),
   /**
    * A string holding JSON, checked against the schema inside.
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain pay.review_digest stars
    */

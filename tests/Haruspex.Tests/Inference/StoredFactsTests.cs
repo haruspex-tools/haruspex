@@ -379,6 +379,37 @@ public class StoredFactsTests
         Assert.False(Field(doc, "s").Nullable);
     }
 
+    // ---- PIVOT and UNPIVOT over what was stored ---------------------------------------------------------------------
+
+    [Fact]
+    public void A_pivot_over_a_filled_table_variable_groups_by_what_was_stored()
+    {
+        // The grouping column is read as the input holds it (decision 0154), so its stored set holds there too.
+        var doc = Procedure("""
+            DECLARE @t TABLE (region varchar(10) NULL, kind varchar(10) NULL, amount int NULL);
+            INSERT @t (region, kind, amount) VALUES ('north', 'goods', 1), ('south', 'carriage', 2);
+            SELECT p.region, p.goods FROM @t AS t PIVOT (SUM(amount) FOR kind IN (goods, carriage)) AS p;
+            """);
+
+        Holds(doc, "region", IrValueMatch.Exact, "north", "south");
+        Assert.False(Field(doc, "region").Nullable);
+        Assert.True(Field(doc, "goods").Nullable);
+    }
+
+    [Fact]
+    public void An_unpivot_over_a_filled_table_variable_holds_what_its_columns_stored()
+    {
+        // UNPIVOT leaves out a NULL cell, and its value column is any of the unpivoted columns' values.
+        var doc = Procedure("""
+            DECLARE @t TABLE (id int NOT NULL, a varchar(5) NULL, b varchar(5) NULL);
+            INSERT @t (id, a, b) VALUES (1, 'x', NULL), (2, NULL, 'y');
+            SELECT u.id, u.val FROM @t AS t UNPIVOT (val FOR attr IN (a, b)) AS u;
+            """);
+
+        Holds(doc, "id", IrValueMatch.Exact, "1", "2");
+        Assert.False(Field(doc, "val").Nullable);
+    }
+
     // ---- calls --------------------------------------------------------------------------------------------------------
 
     [Fact]

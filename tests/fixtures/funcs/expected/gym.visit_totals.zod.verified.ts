@@ -37,13 +37,13 @@ export const VisitTotalsResult2RowSchema = z.object({
   /**
    * varchar(8000) counts bytes and its collation isn't declared, so the length is at most 8000.
    * Its type is varchar(8000), where gym.visit.minutes is int: what it is computed with makes it another type.
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain gym.visit_totals '#2.minutes_list'
    */
   minutes_list: z.string().max(8000).nullable(),
   /**
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain gym.visit_totals '#2.all_prefs'
    */
@@ -51,7 +51,7 @@ export const VisitTotalsResult2RowSchema = z.object({
   /**
    * varchar(8000) counts bytes and its collation isn't declared, so the length is at most 8000.
    * Its type is varchar(8000), where gym.member.name is varchar(40): what it is computed with makes it another type.
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain gym.visit_totals '#2.visitor_names'
    */

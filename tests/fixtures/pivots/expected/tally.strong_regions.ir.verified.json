@@ -1,0 +1,114 @@
+{
+  "irVersion": "0.25",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/strong_regions.sql": "f3a0e69d44f52c3d2e4586f72fb098b291f2a77681c8c4b575f2d84086ed569e",
+      "tables/sale.sql": "b2bb2e17dff97d165db46715503e8b36715e237cf7b2f1f7b04af7dcb9120a70"
+    }
+  },
+  "objects": [
+    {
+      "id": "tally.strong_regions",
+      "name": "StrongRegions",
+      "kind": "procedure",
+      "at": "procedures/strong_regions.sql:2:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "StrongRegionsRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "StrongRegionsRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "tally.strong_regions",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "region",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(10)",
+            "maxLength": {
+              "value": 10,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(10)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "tally.sale.region"
+            }
+          ],
+          "from": [
+            {
+              "column": "tally.sale.region",
+              "sql": "varchar(10)",
+              "at": "tables/sale.sql:5:5"
+            }
+          ]
+        },
+        {
+          "name": "2025",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(38,2)",
+            "digits": {
+              "precision": 38,
+              "scale": 2,
+              "from": {
+                "type": "decimal(38,2)"
+              }
+            },
+            "min": {
+              "value": -999999999999999999999999999999999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(38,2)"
+              }
+            },
+            "max": {
+              "value": 999999999999999999999999999999999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(38,2)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "tally.sale.amount",
+              "sql": "decimal(9,2)",
+              "at": "tables/sale.sql:7:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

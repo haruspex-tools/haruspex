@@ -1753,6 +1753,76 @@ rule for combining types ("Combining types" below), column by column: `(NULL), (
 pair and triple of its grid. JSON passes through it as JSON (`Json_passes_through_a_values_list_as_json`); live JSON beside a
 value of another kind is `unsupported-expression`.
 
+## PIVOT and UNPIVOT
+
+Each is a relation over its input, the table source or join written before it (`Binder.Pivot.cs` binds it, `Typer.Pivot.cs`
+types it). Every rule is observed on SQL Server 2025 RTM-CU10 and kept as a test in
+`tests/Haruspex.DifferentialTests/PivotObservationTests.cs`; the `pivots` fixture runs each form against the server and checks
+every value it returns. The input is seen by the operator alone: after it, only its alias names a column
+(`The_input_of_pivot_and_unpivot_is_seen_by_the_operator_alone`, 4104), and after a join it reads the whole join, so two
+columns of one name are refused (`A_pivot_or_unpivot_after_a_join_reads_the_whole_join`, 8156). Each reads its input's columns
+as a star over the input would, so each keeps its type, its facts and where it came from.
+
+**`PIVOT`.** `input PIVOT (agg(value) FOR column IN ([a], [b])) AS p`:
+
+- **Its columns** are the input's, less the aggregated and the `FOR` column, in order, then one for each `IN` name, named as
+  written between its brackets: `[02025]`, `[ 2025]` and `[+2025]` are three names, each the value 2025, so three columns
+  over the same rows (`A_pivot_gives_its_grouping_columns_then_one_for_each_in_name`,
+  `A_pivot_column_is_named_as_its_in_item_is_written`). A string `FOR` column is matched under its collation, so under a
+  case-insensitive one `[a]` collects `'A'` rows too (`A_pivot_matches_its_for_column_under_the_columns_collation`): which rows a
+  cell reads changes, never its type.
+- **Its rows.** It groups by every column it does not name, as `GROUP BY` does: one row for each distinct set of their values
+  over every input row, a NULL its own group, and a row whose `FOR` value matches no `IN` name, or is NULL, still making its
+  group. Over no rows it returns none, even with nothing left to group by, unlike an aggregate without `GROUP BY`
+  (`A_pivot_groups_by_every_column_it_does_not_name_and_returns_no_row_over_no_rows`). So it is many rows, or at most one with
+  nothing to group by. No key is kept: the grouping columns are one in every row, but no relation's keys are recorded from its
+  grouping, which claims less.
+- **Its `IN` columns** are the aggregate over the group's rows whose `FOR` column holds that value, typed as the aggregate is in
+  a grouped query ("Aggregates and scalar subqueries", "`SUM`, `AVG` and the statistical aggregates"): `SUM` of a
+  `decimal(9,2)` is `decimal(38,2)`, `AVG` of an `int` an `int`, `MIN` and `MAX` keep their argument's type and facets. Where a
+  group has no matching row, `SUM`, `AVG`, `MIN`, `MAX` and the statistics are NULL (`empty-aggregate`), and `COUNT` and
+  `COUNT_BIG` are 0 (`A_pivot_column_with_no_matching_row_is_null_but_a_count_is_zero`); `COUNT` keeps `count-overflow`, and
+  `STDEV` and `VAR` keep `too-few-values`. The enclosing query's `GROUP BY`, `HAVING` and windows never reach the operator's
+  aggregate (`ReadScope.Operating`). `APPROX_COUNT_DISTINCT`, and an aggregate named with its schema (a CLR one), leave the
+  `IN` columns unknown.
+- **Refused** (each unknown, `unsupported-source`, its detail giving the server's error): two input columns of one name or two
+  `IN` names SQL Server compares as one (8156: `[a]` and `[A]` under a case-insensitive catalogue, `[a]` and `[a ]` under any),
+  an `IN` name equal to any input column's in any case, the aggregated and the `FOR` column's included, which is refused
+  before its conversion (265; `Pivot_refuses_a_name_given_twice`); `CHECKSUM_AGG`, which is
+  not invariant to NULLs (406; `Pivot_refuses_an_aggregate_that_is_not_invariant_to_nulls`); an `IN` name that is no integer
+  against an integer `FOR` column (8114 and 473: `[x]`, `[2025.0]`, `[0x10]`, `[null]`;
+  `Pivot_refuses_an_in_name_that_does_not_convert_to_the_for_columns_type`). `COUNT(*)`, `DISTINCT` and an expression in the
+  aggregate or in `FOR` are not in the grammar (102, 156). Names are compared ignoring case, which under a case-sensitive
+  catalogue refuses more than the server does. Only an integer's conversion is checked: a query refused for another returns
+  no row, so nothing typed of its rows is false. Against a string `FOR` column, `[NULL]` is the string `'NULL'`.
+
+**`UNPIVOT`.** `input UNPIVOT (value FOR name IN (a, b)) AS u`:
+
+- **Its columns** are the input's, less those in its `IN` list, in order, then the value column and the name column
+  (`Unpivot_gives_the_other_columns_then_the_value_then_the_name`).
+- **Its rows.** For each input row, one for each `IN` column whose value is not NULL, so none for a row whose every one is
+  (`Unpivot_drops_a_null_and_gives_a_row_for_each_other_value`): many rows, and no key kept.
+- **The value column** is never null, and holds only what every `IN` column's value holds (their join, as where paths meet:
+  a bound one column's `CHECK` gives is lost beside a column without it). SQL Server requires the `IN` columns all of one type,
+  its length, precision, scale and collation included: `int` beside `bigint`, `varchar(10)` beside `varchar(20)`, `decimal`
+  beside `numeric` of the same digits, `char` beside `varchar` and two collations are refused
+  (`Unpivot_refuses_columns_of_different_types_even_of_one_family`, 8167), and so unknown. Collations are compared where the
+  project gives them (a table's column); one it doesn't give, through a derived table, isn't, and a query the server refuses
+  for it returns no row. JSON through it is not modelled.
+- **The name column** is `nvarchar(128)` and never null (the server describes it nullable, but each row names the column its
+  value came from), and its value is one of the `IN` columns' names as the input declares them, whatever their case in the
+  `IN` list: a table's column as created, a derived table's as its select list writes it, a CTE's as its column list does
+  (`Unpivot_names_each_value_by_its_column_as_the_input_declares_it`). So it carries them as a value set, from the engine.
+- **An input it can't list** (a caller's temporary table, a source binding can't resolve) makes the whole operator unknown,
+  by that source's reason: no name column is given a value set it can't see.
+- **Refused**: two input columns of one name (8156), an `IN` column that is not the input's (207, or 107 for a qualifier it
+  lacks), one listed twice (277), a value or name column named as a kept column (265) or as each other (8156)
+  (`Unpivot_refuses_a_column_it_cannot_find_or_a_name_given_twice`).
+
+**Through the rest.** A `WHERE` over either refines its columns as over any relation (a filter on a pivoted column proves it
+non-null), and `FOR JSON PATH` over either is a `FOR JSON` of a derived table's columns. `FOR JSON AUTO` over either is not
+observed, so it is unknown. A `PIVOT` after an `UNPIVOT`, and an `UNPIVOT` after either, read the first as their input.
+
 ## Views
 
 A view of the project (`ViewSummaries`, `Typer.ReadView`) is read from its definition once per document, as a
@@ -3174,7 +3244,7 @@ constructs this front end gives each reason for:
 | `unmatched-lateral-row` | the right side of an `OUTER APPLY` whose query may return no row |
 | `empty-subquery` | a scalar subquery, NULL when it returns no rows; a `FOR JSON` subquery over no rows |
 | `all-fields-null` | a nested object `FOR JSON PATH` builds from dotted aliases, left out when every value in it is null |
-| `empty-aggregate` | an aggregate without `GROUP BY`, NULL over no rows: `MIN`, `MAX`, `SUM`, `AVG`, the statistical aggregates, `STRING_AGG`, `json_arrayagg` and `json_objectagg` |
+| `empty-aggregate` | an aggregate without `GROUP BY`, NULL over no rows: `MIN`, `MAX`, `SUM`, `AVG`, the statistical aggregates, `STRING_AGG`, `json_arrayagg` and `json_objectagg`; a `PIVOT`'s column but `COUNT`'s, NULL where its group has no matching row |
 | `function-result` | a scalar user function typed from its declared return type |
 | `parameter` | a function's or procedure's parameter, which a caller may pass as NULL, until a guard proves it ("Guards") |
 | `null-input` | a call of a function declared `WITH RETURNS NULL ON NULL INPUT` with an argument that may be null |
@@ -3450,8 +3520,8 @@ the IR:
 
 ### APPLY and views
 
-`CROSS APPLY`, `OUTER APPLY`, `VALUES` lists and views of the project are read; the engine rules, each observed,
-are above ("APPLY", "Views"). For the IR:
+`CROSS APPLY`, `OUTER APPLY`, `VALUES` lists, `PIVOT`, `UNPIVOT` and views of the project are read; the engine rules, each observed,
+are above ("APPLY", "PIVOT and UNPIVOT", "Views"). For the IR:
 
 - A column from the right side of an `OUTER APPLY` has the null rule `unmatched-lateral-row`, at the right side, unless the
   applied query always returns a row (an aggregate without `GROUP BY`, a query without `FROM`, a `VALUES` list) or a filter
@@ -3459,6 +3529,9 @@ are above ("APPLY", "Views"). For the IR:
   query that always returns a row removes it.
 - A view's columns carry their reasons from its definition: a `nullable-column` names the base table's column, an
   `unmatched-row` or `unmatched-lateral-row` inside the view points into the view's file.
+- A `PIVOT`'s `IN` column has `empty-aggregate` at its aggregate, but for `COUNT` and `COUNT_BIG`, which are 0 where no row
+  matches. An `UNPIVOT`'s value column has no null rule, and its name column carries its `IN` columns' names as a value set
+  from the engine.
 
 ### Expressions, table-valued functions and read-uncommitted
 

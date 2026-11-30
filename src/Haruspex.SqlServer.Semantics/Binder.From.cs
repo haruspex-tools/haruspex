@@ -173,8 +173,8 @@ public sealed partial class Binder
 
     /// <summary>
     /// The relation a derived table or a rowset in FROM is, with the alias its columns are qualified by: a derived table, a
-    /// table-valued function's call, XML's nodes(), a VALUES list, OPENJSON, OPENXML, GENERATE_SERIES, STRING_SPLIT, CONTAINSTABLE
-    /// or FREETEXTTABLE. Each reads the enclosing query's scope, or an APPLY's left input's, never the sources beside it. Null for
+    /// table-valued function's call, XML's nodes(), a VALUES list, OPENJSON, OPENXML, GENERATE_SERIES, STRING_SPLIT,
+    /// CONTAINSTABLE, FREETEXTTABLE, PIVOT or UNPIVOT. Each reads the enclosing query's scope, or an APPLY's left input's, never the sources beside it. Null for
     /// any other reference.
     /// </summary>
     private (string? Alias, RelationSymbol Relation)? Relation(Adding adding, TableReference reference)
@@ -241,6 +241,12 @@ public sealed partial class Binder
                 var call = new FullTextCall(fullText, Searched(fullText));
                 return (call.Name, call);
             }
+
+            // Its alias is required (102), and names it in this scope; its input's sources are its own (Binder.Pivot.cs).
+            case PivotedTableReference pivot:
+                return (pivot.Alias?.Value, Pivot(adding, pivot));
+            case UnpivotedTableReference unpivot:
+                return (unpivot.Alias?.Value, Unpivot(adding, unpivot));
             default:
                 return null;
         }

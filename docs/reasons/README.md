@@ -30,7 +30,7 @@ shop.order_summary last_shipped: datetime (local), datetime2(0), nullable
     | shipped_at  datetime2(0)  NULL,
   null unmatched-row at procedures/order_summary.sql:13:11: it comes from the optional side of an outer join, which has no row when nothing matches
     | LEFT JOIN shop.order_line AS l ON l.order_id = o.order_id
-  null empty-aggregate at procedures/order_summary.sql:11:8: it is an aggregate without GROUP BY, which is null over no rows
+  null empty-aggregate at procedures/order_summary.sql:11:8: it is an aggregate over rows that may be none, and null over none
     | max(l.shipped_at) AS last_shipped
   to change it: if the data rules it out, declare it in the config file with "nullable": false and why
   page nullable-column: https://haruspex.tools/reasons/nullable-column
@@ -49,7 +49,7 @@ Why a value may be null, or a result missing: the IR's `nullableBecause` and `ab
 | [`unmatched-lateral-row`](unmatched-lateral-row.md) | it comes from an `OUTER APPLY` whose query may return no row |
 | [`empty-subquery`](empty-subquery.md) | it is a subquery, which is null when it returns no rows |
 | [`all-fields-null`](all-fields-null.md) | it is a nested object left out when every one of its values is null |
-| [`empty-aggregate`](empty-aggregate.md) | it is an aggregate without `GROUP BY`, which is null over no rows |
+| [`empty-aggregate`](empty-aggregate.md) | it is an aggregate over rows that may be none, and null over none |
 | [`function-result`](function-result.md) | it is a function's result, typed from its declared return type, which may be null |
 | [`parameter`](parameter.md) | it is a parameter, which a caller may pass as null |
 | [`null-input`](null-input.md) | it calls a function that returns null on null input with an argument that may be null |

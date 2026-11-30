@@ -26,51 +26,51 @@ export type SwapTallyTypesResult1Row = z.infer<typeof SwapTallyTypesResult1RowSc
 export const SwapTallyTypesResult2RowSchema = z.object({
   /**
    * The driver may round decimal(18,0) past its bounds in a row, so they are not checked.
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain bazaar.swap_tally_types '#2.worth'
    */
   worth: z.number().multipleOf(1).nullable(),
   /**
    * The driver may round numeric(18,0) past its bounds in a row, so they are not checked.
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain bazaar.swap_tally_types '#2.share'
    */
   share: z.number().multipleOf(1).nullable(),
   /**
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain bazaar.swap_tally_types '#2.grade'
    */
   grade: z.string().length(1).nullable(),
   /**
    * varchar(1) counts bytes and its collation isn't declared, so the length is at most 1.
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain bazaar.swap_tally_types '#2.mark'
    */
   mark: z.string().max(1).nullable(),
   /**
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain bazaar.swap_tally_types '#2.opened'
    */
   opened: z.date().nullable(),
   /**
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain bazaar.swap_tally_types '#2.logged'
    */
   logged: z.date().nullable(),
   /**
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain bazaar.swap_tally_types '#2.counted'
    */
   counted: z.date().nullable(),
   /**
-   * May be null: it is an aggregate without GROUP BY, which is null over no rows (empty-aggregate).
+   * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain bazaar.swap_tally_types '#2.weight'
    */

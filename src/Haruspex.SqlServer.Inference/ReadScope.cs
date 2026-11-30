@@ -125,6 +125,13 @@ internal sealed class ReadScope
     public ReadScope InAggregate() =>
         new(Bound, State, Sources, Named, Facts, Query, Aggregating.Add(Query), FoldingMoot, Output, Fetched);
 
+    /// <summary>
+    /// This scope reading what a <c>PIVOT</c> or <c>UNPIVOT</c> computes over its input: inside no query's select list, so no
+    /// enclosing query's <c>GROUP BY</c>, <c>HAVING</c> or window reaches its aggregate, which groups as the operator does.
+    /// </summary>
+    public ReadScope Operating() =>
+        new(Bound, State, Sources, Named, Facts, query: null, aggregating: [], foldingMoot: null, Output, Fetched);
+
     /// <summary>This scope reading a value of another row than the current one, as <c>LAG</c> does (<see cref="Facts.InAnotherRow"/>).</summary>
     public ReadScope InAnotherRow() =>
         new(Bound, State, Sources, Named, Facts.InAnotherRow(), Query, Aggregating, FoldingMoot, Output, Fetched);
