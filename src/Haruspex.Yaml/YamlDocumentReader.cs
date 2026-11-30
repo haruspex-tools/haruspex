@@ -17,8 +17,9 @@ namespace Haruspex.Yaml;
 /// <para>A plain scalar is typed by YAML 1.2's core schema: <c>null</c>, <c>Null</c>, <c>NULL</c>, <c>~</c> and nothing are null;
 /// <c>true</c> and <c>false</c> (or <c>True</c>, <c>TRUE</c>…) a boolean; a decimal, <c>0o</c> octal or <c>0x</c> hexadecimal integer
 /// a number; a decimal with a fraction or an exponent a number; anything else a string. So <c>yes</c>, <c>on</c> and <c>no</c>,
-/// which YAML 1.1 read as booleans, are strings. A decimal integer is written without leading zeros, as JSON writes one, so
-/// <c>0123</c> is a string, not 123 (the core schema's own pattern would read it as 123). A quoted or block scalar is a string.</para>
+/// which YAML 1.1 read as booleans, are strings, and <c>0123</c>, which YAML 1.1 read as octal, is 123. The core schema is the
+/// rule because it is YAML 1.2's default: what any YAML 1.2 reader of the same document gives. A number is written as JSON writes
+/// one, without a leading zero or a <c>+</c>. A quoted or block scalar is a string.</para>
 /// <para>Refused, each naming what and where: a key twice in one mapping; a key that isn't a scalar; a tag other than the core
 /// schema's (<c>!!str</c>, <c>!!int</c>, <c>!!float</c>, <c>!!bool</c>, <c>!!null</c>, <c>!!map</c>, <c>!!seq</c>); a stream of more
 /// than one document, or of none; an alias to a node it is inside (a recursive one), or to no anchor; <c>.inf</c> and <c>.nan</c>,
@@ -126,7 +127,7 @@ public static partial class YamlDocumentReader
         if (value is "false" or "False" or "FALSE")
             return (ScalarKind.Boolean, "false");
         if (Decimal().IsMatch(value))
-            return (ScalarKind.Number, value.TrimStart('+'));
+            return (ScalarKind.Number, Integer(value));
         if (Octal().IsMatch(value))
             return (ScalarKind.Number, Whole(value[2..], 8));
         if (Hexadecimal().IsMatch(value))
@@ -136,6 +137,15 @@ public static partial class YamlDocumentReader
         if (Infinite().IsMatch(value) || value is ".nan" or ".NaN" or ".NAN")
             throw new YamlException(at, at, $"{value} is a number JSON can't write");
         return (ScalarKind.String, value);
+    }
+
+    /// <summary>A core schema decimal integer as JSON writes it: no <c>+</c> and no leading zero (<c>0123</c> is 123).</summary>
+    private static string Integer(string value)
+    {
+        var text = value.TrimStart('+');
+        var negative = text.StartsWith('-');
+        var digits = (negative ? text[1..] : text).TrimStart('0');
+        return (negative ? "-" : "") + (digits.Length == 0 ? "0" : digits);
     }
 
     private static string Whole(string digits, int radix)
@@ -165,7 +175,7 @@ public static partial class YamlDocumentReader
         return (negative ? "-" : "") + mantissa + rest;
     }
 
-    [GeneratedRegex("^[-+]?(0|[1-9][0-9]*)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^[-+]?[0-9]+$", RegexOptions.CultureInvariant)]
     private static partial Regex Decimal();
 
     [GeneratedRegex("^0o[0-7]+$", RegexOptions.CultureInvariant)]
@@ -174,8 +184,7 @@ public static partial class YamlDocumentReader
     [GeneratedRegex("^0x[0-9a-fA-F]+$", RegexOptions.CultureInvariant)]
     private static partial Regex Hexadecimal();
 
-    // The core schema's float, but that its whole part has no leading zero, as a decimal integer has none (01.5 is a string).
-    [GeneratedRegex(@"^[-+]?(\.[0-9]+|(0|[1-9][0-9]*)(\.[0-9]*)?)([eE][-+]?[0-9]+)?$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?$", RegexOptions.CultureInvariant)]
     private static partial Regex Float();
 
     [GeneratedRegex(@"^[-+]?\.(inf|Inf|INF)$", RegexOptions.CultureInvariant)]

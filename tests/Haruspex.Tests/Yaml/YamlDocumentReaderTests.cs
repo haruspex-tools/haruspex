@@ -38,6 +38,9 @@ public class YamlDocumentReaderTests
     [InlineData("-7", "-7")]
     [InlineData("+7", "7")]
     [InlineData("0", "0")]
+    [InlineData("0123", "123")]
+    [InlineData("-007", "-7")]
+    [InlineData("01.5", "1.5")]
     [InlineData("0o17", "15")]
     [InlineData("0x1F", "31")]
     [InlineData("1.5", "1.5")]
@@ -54,15 +57,13 @@ public class YamlDocumentReaderTests
     [InlineData("off")]
     [InlineData("Yes")]
     [InlineData("y")]
-    [InlineData("0123")]
-    [InlineData("01.5")]
     [InlineData("1_000")]
     [InlineData("0b101")]
     [InlineData("2026-11-29")]
     [InlineData("12:30")]
     [InlineData("application/json")]
     public void A_plain_scalar_YAML_1_1_read_otherwise_is_a_string(string scalar) =>
-        // yes, on and no were booleans in YAML 1.1; 0123 was octal there, and is written with a leading zero JSON never writes.
+        // yes, on and no were booleans in YAML 1.1; the core schema reads them as strings.
         Assert.Equal($$"""{"v":"{{scalar}}"}""", Json($"v: {scalar}\n"));
 
     [Theory]

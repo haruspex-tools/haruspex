@@ -30,8 +30,8 @@ Console.WriteLine(reading.Json);   // {"openapi":"3.1.0","version":1,"flag":"yes
 
 - **One document's JSON, or a problem**, never both, the problem naming the line and column where it has one.
 - **A plain scalar typed by YAML 1.2's core schema**: null, a boolean, an integer (decimal, `0o`, `0x`) or a float is a number,
-  anything else a string, so `yes` and `on` are strings. A decimal is read as JSON writes one, without a leading zero, so
-  `0123` is a string. A quoted or block scalar is a string, and a key is its text.
+  anything else a string, so `yes` and `on` are strings and `0123` is 123, as any YAML 1.2 reader gives them. A number is
+  written as JSON writes one, without a leading zero. A quoted or block scalar is a string, and a key is its text.
 - **Refused, never guessed**: a key twice in a mapping, a tag other than the core schema's, a key that isn't a scalar, more than
   one document or none, an alias inside the node its anchor names or to no anchor, `.inf` and `.nan`, and aliases that write
   out to more than `YamlDocumentReader.MostNodes` nodes.

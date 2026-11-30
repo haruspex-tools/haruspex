@@ -86,9 +86,10 @@ the document doesn't give for every status, or gives in a form haruspex can't re
   JSON document of the same content would be, which the rest reads as it reads JSON:
   - A plain value is typed by YAML 1.2's core schema: `null`, `Null`, `NULL`, `~` and nothing are null; `true` and `false` in
     their three cases are booleans; integers (decimal, `0o` octal, `0x` hexadecimal) and floats are numbers; anything else is a
-    string. So `yes`, `on` and `no`, YAML 1.1's booleans, are strings. A decimal integer is read as JSON writes one, without a
-    leading zero, so `0123` is a string; the core schema's own pattern would read it as 123, and a value that two readers would
-    read two ways is better a string. A quoted or block value, or one tagged `!!str` or `!`, is a string.
+    string. So `yes`, `on` and `no`, YAML 1.1's booleans, are strings, and `0123`, YAML 1.1's octal, is the integer 123. The
+    core schema is the rule, exactly, because it is YAML 1.2's default: what a YAML 1.2 reader of the same document gives, so the
+    service's own tools read the document as haruspex does. A number is written as JSON writes one, without a leading zero or a
+    `+`; `.inf` and `.nan`, which the core schema reads as floats, are refused, since JSON can't write them. A quoted or block value, or one tagged `!!str` or `!`, is a string.
   - A key is its text, as JSON's keys are, so `200:` is the status `"200"`.
   - Anchors and aliases are read, an alias written out where it stands.
   - Refused, each an error naming where (HAR3117): a key twice in one mapping, which YAML forbids and a reader might take either

@@ -963,7 +963,7 @@ With a document whose `GET /plans/{id}` answers `200` with a `Plan` and `default
   work without the network, keep a copy beside this file and name that. Swagger 2.0 is refused: convert it to OpenAPI 3.
 - **YAML** is read for an OpenAPI document, and the documents its `$ref`s reach, only: one whose name ends in `.yaml` or `.yml`,
   or served as YAML (`application/yaml`, for one). The config file, schema files and `unlisted` are JSON only. A plain value is
-  typed by YAML 1.2's core schema, so `yes`, `on` and `no` are strings, as is `0123`; a key is its text, so `200:` is the
+  typed by YAML 1.2's core schema, as any YAML 1.2 reader types it, so `yes`, `on` and `no` are strings and `0123` is 123; a key is its text, so `200:` is the
   status `"200"`. A key given twice, a tag other than the core schema's, more than one document in the file, an alias inside
   the node it names, and `.inf` or `.nan` are each an error naming where ([HAR3117](diagnostics/HAR3117.md)). Its hash is of the
   YAML as read.
