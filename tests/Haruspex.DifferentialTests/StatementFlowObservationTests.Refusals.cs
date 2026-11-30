@@ -1,3 +1,5 @@
+using Haruspex.DifferentialTests.Server;
+
 namespace Haruspex.DifferentialTests;
 
 public partial class StatementFlowObservationTests
@@ -17,20 +19,68 @@ public partial class StatementFlowObservationTests
         Assert.Equal("x: 1", (await Run(setup, $"SET XACT_ABORT {abort}; EXEC dbo.obs_refuse 1;")).ToString());
     }
 
-    [Fact]
-    public async Task A_write_before_the_throw_stays_when_xact_abort_is_off()
+    [Theory]
+    [InlineData("OFF")]
+    [InlineData("ON")]
+    public async Task A_write_before_the_throw_stays_at_either_xact_abort_setting_unless_a_callers_transaction_is_rolled_back(string abort)
     {
-        // The call fails, but the row the procedure wrote before it is still there: a client that refused the NULL itself would
-        // not have written it. So a guard counts only with no such statement before it.
+        // The call fails, but the row the procedure wrote before it is still there, whether the body or the caller sets XACT_ABORT:
+        // a client that refused the NULL itself would not have written it. So a guard counts only with no such statement before
+        // it. Only a transaction the caller began, which XACT_ABORT ON dooms, takes the row with it. In a database of its own,
+        // outside the rolled-back session the other observations share, since that is a caller's transaction.
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("CREATE TABLE dbo.obs_refuse_log (n int NOT NULL);", token);
+        await scratch.ExecuteAsync($"CREATE PROCEDURE dbo.obs_refuse_write @x int AS SET XACT_ABORT {abort}; INSERT INTO dbo.obs_refuse_log VALUES (1); IF @x IS NULL THROW 50001, N'x is required', 1; SELECT @x AS x;", token);
+        await using var session = await scratch.SessionAsync(token);
+
+        async Task<string> Call(string batch)
+        {
+            await using var command = session.Command(batch);
+            return (await ObservedCall.Read(command, errorsAsMessages: false, token)).ToString();
+        }
+
+        const string Caught = "BEGIN TRY EXEC dbo.obs_refuse_write NULL; END TRY BEGIN CATCH SELECT ERROR_NUMBER() AS caught; END CATCH";
+        Assert.Equal("caught: 50001 | written: 1", await Call($"SET XACT_ABORT {abort}; {Caught} SELECT COUNT(*) AS written FROM dbo.obs_refuse_log;"));
+        Assert.Equal(
+            abort == "ON" ? "caught: 50001 | written: 0" : "caught: 50001 | written: 1",
+            await Call($"DELETE FROM dbo.obs_refuse_log; SET XACT_ABORT {abort}; BEGIN TRAN; BEGIN TRY EXEC dbo.obs_refuse_write NULL; END TRY BEGIN CATCH SELECT ERROR_NUMBER() AS caught; IF XACT_STATE() = -1 ROLLBACK; END CATCH SELECT COUNT(*) AS written FROM dbo.obs_refuse_log; IF @@TRANCOUNT > 0 ROLLBACK;"));
+    }
+
+    [Theory]
+    [InlineData("tinyint", "COALESCE(@x, '300') = '300'", 244)]
+    [InlineData("int", "COALESCE(@x, '99999999999') = '99999999999'", 248)]
+    [InlineData("int", "ISNULL(@x, 1) / @zero = 0", 8134)]
+    public async Task A_condition_that_raises_an_error_takes_neither_arm_and_the_procedure_goes_on(string type, string test, int error)
+    {
+        // A conversion that overflows, or a division by zero, in an IF's condition hands the caller the error and skips the IF: the
+        // THROW in its arm never runs, and the write after it is made. So an IF whose condition may raise is a path that goes on,
+        // the call failed, as RAISERROR's is.
         string[] setup = [
             "CREATE TABLE dbo.obs_refuse_log (n int NOT NULL);",
-            "CREATE PROCEDURE dbo.obs_refuse_write @x int AS INSERT INTO dbo.obs_refuse_log VALUES (1); IF @x IS NULL THROW 50001, N'x is required', 1; SELECT @x AS x;",
+            $"CREATE PROCEDURE dbo.obs_refuse_raises @x {type} AS DECLARE @zero int = 0; IF {test} THROW 50001, N'x is required', 1; INSERT INTO dbo.obs_refuse_log VALUES (4);",
         ];
 
-        // THROW ends the caller's batch too, so the caller catches it to count the rows after it.
         Assert.Equal(
-            "caught: 50001 | written: 1",
-            (await Run(setup, "SET XACT_ABORT OFF; BEGIN TRY EXEC dbo.obs_refuse_write NULL; END TRY BEGIN CATCH SELECT ERROR_NUMBER() AS caught; END CATCH SELECT COUNT(*) AS written FROM dbo.obs_refuse_log;")).ToString());
+            $"written: 1 ~ {error}",
+            (await Run(setup, "SET XACT_ABORT OFF; EXEC dbo.obs_refuse_raises NULL; SELECT COUNT(*) AS written FROM dbo.obs_refuse_log;", errorsAsMessages: true)).ToString());
+    }
+
+    [Theory]
+    [InlineData("@number, N'x is required', 1", "1", "NULL", 35100)]
+    [InlineData("50001, @message, 1", "50001", "NULL", 50001)]
+    public async Task A_throw_whose_arguments_are_wrong_still_ends_the_procedure(string arguments, string number, string message, int error)
+    {
+        // A number outside 50000 and up fails the THROW itself (35100), and a NULL message is thrown as empty; either way nothing
+        // after it runs, so any THROW ends the path.
+        string[] setup = [
+            "CREATE TABLE dbo.obs_refuse_log (n int NOT NULL);",
+            $"CREATE PROCEDURE dbo.obs_refuse_bad_throw @x int, @number int, @message nvarchar(10) AS IF @x IS NULL THROW {arguments}; INSERT INTO dbo.obs_refuse_log VALUES (5);",
+        ];
+
+        Assert.Equal(
+            $"caught: {error} | written: 0",
+            (await Run(setup, $"BEGIN TRY EXEC dbo.obs_refuse_bad_throw NULL, {number}, {message}; END TRY BEGIN CATCH SELECT ERROR_NUMBER() AS caught; END CATCH SELECT COUNT(*) AS written FROM dbo.obs_refuse_log;")).ToString());
     }
 
     [Fact]

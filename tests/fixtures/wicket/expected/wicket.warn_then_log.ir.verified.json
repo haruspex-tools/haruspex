@@ -46,7 +46,7 @@
             {
               "rule": "null-accepted",
               "at": "procedures/warn_then_log.sql:6:1",
-              "detail": "the RAISERROR at procedures/warn_then_log.sql:5:23 lets the procedure go on to the INSERT at procedures/warn_then_log.sql:6:1, which may change something outside it"
+              "detail": "RAISERROR severity 16 at procedures/warn_then_log.sql:5:23 lets the procedure go on to the INSERT at procedures/warn_then_log.sql:6:1, which may change something outside it"
             }
           ]
         }

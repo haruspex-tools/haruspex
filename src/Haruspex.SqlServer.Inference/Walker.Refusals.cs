@@ -113,7 +113,13 @@ internal sealed partial class Walker
                     var elseTaken = !walker.typer.Proves(branch.Predicate, held: false, scope).Proved(parameter);
                     var then = thenTaken ? Walk([branch.ThenStatement], path) : null;
                     var otherwise = !elseTaken ? null : branch.ElseStatement is null ? path : Walk([branch.ElseStatement], path);
-                    return NullPath.Join(then, otherwise);
+
+                    // A condition that may raise an error (a conversion, arithmetic, a subquery of several rows) takes neither arm:
+                    // the caller is handed the error and the procedure goes on after the IF, as after RAISERROR (observed:
+                    // A_condition_that_raises_an_error_takes_neither_arm_and_the_procedure_goes_on). Only IS NULL tests of
+                    // variables can't raise.
+                    var raised = NeverRaises(branch.Predicate) ? null : Raised(path, new NullError(at, "an error the IF's condition may raise"), ends: false);
+                    return NullPath.Join(NullPath.Join(then, otherwise), raised);
                 }
 
                 case BeginEndBlockStatement block:
@@ -233,11 +239,11 @@ internal sealed partial class Walker
         /// <summary>
         /// A statement that may change something outside the procedure's own variables and temporary objects: a client that
         /// refused the NULL would not have done it, so the NULL is accepted (observed: a write before the error stays,
-        /// A_write_before_the_throw_stays_when_xact_abort_is_off).
+        /// A_write_before_the_throw_stays_at_either_xact_abort_setting_unless_a_callers_transaction_is_rolled_back).
         /// </summary>
         private NullPath? Effect(TSqlStatement statement, SourceLocation at, NullPath path) =>
             Accept(at, path.Failed.Count > 0
-                ? $"the RAISERROR at {path.Failed[0].At} lets the procedure go on to the {Keyword(statement)} at {at}, which may change something outside it"
+                ? $"{path.Failed[0].Error} at {path.Failed[0].At} lets the procedure go on to the {Keyword(statement)} at {at}, which may change something outside it"
                 : $"the {Keyword(statement)} at {at} may change something outside the procedure before any error");
 
         private NullPath? Accept(SourceLocation at, string detail)
@@ -274,6 +280,19 @@ internal sealed partial class Walker
             statement.Accept(finder);
             return finder.Found;
         }
+
+        /// <summary>
+        /// Whether a condition can't raise an error: NOT, AND and OR over <c>IS NULL</c> and <c>IS NOT NULL</c> tests of variables and
+        /// parameters. Anything else may convert, divide or read a subquery, and so fail.
+        /// </summary>
+        private static bool NeverRaises(BooleanExpression condition) => condition switch
+        {
+            BooleanParenthesisExpression parenthesis => NeverRaises(parenthesis.Expression),
+            BooleanNotExpression not => NeverRaises(not.Expression),
+            BooleanBinaryExpression binary => NeverRaises(binary.FirstExpression) && NeverRaises(binary.SecondExpression),
+            BooleanIsNullExpression isNull => Typer.Strip(isNull.Expression) is VariableReference,
+            _ => false,
+        };
 
         private static int? Severity(RaiseErrorStatement raise) =>
             raise.SecondParameter is IntegerLiteral literal && int.TryParse(literal.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var severity) ? severity : null;

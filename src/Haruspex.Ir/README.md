@@ -846,7 +846,8 @@ A procedure's input parameter may say what a NULL argument does to a call (0.43,
 `nullable` false claims that every path a NULL argument takes through the body ends in an error the caller is handed, before any
 statement that may change something outside the procedure: a client may refuse NULL itself, which changes nothing the procedure
 would have done. `refusedBy` lists, in the order of the body, each statement that ends such a path, where it is and its error in
-words from the SQL (`THROW 50001`, `THROW` for a number that isn't a literal, `RAISERROR severity 16`). Those words and locations
+words from the SQL (`THROW 50001`, `THROW` for a number that isn't a literal, `RAISERROR severity 16`, or `an error the IF's
+condition may raise` where a condition that may fail lets the procedure go on past the `IF`). Those words and locations
 are for people, as a reason's are: only `nullable` is a claim, and `check` reports only a change of it. A parameter refused with
 `hasDefault` true may still be left out: the server accepts that call, which then fails as one that sent NULL.
 

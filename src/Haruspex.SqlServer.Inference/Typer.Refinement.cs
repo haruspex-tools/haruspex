@@ -356,7 +356,9 @@ internal sealed partial class Typer
 
     /// <summary>
     /// What <c>ISNULL(x, L) = L</c> or <c>COALESCE(x, L) = L</c> is when x is the NULL value: TRUE, the same literal compared with
-    /// itself, or an error when the literal doesn't convert, which takes neither arm; <c>&lt;&gt;</c> is FALSE. Null for any
+    /// itself, or an error when the literal doesn't convert; <c>&lt;&gt;</c> is FALSE. The error is no truth value: it fails the call,
+    /// and the procedure goes on after the statement, which the refusal walk follows (Walker.Refusals.cs) and the result walk, which
+    /// describes calls that succeed, needn't. Null for any
     /// other comparison. COALESCE's type is the precedence of its arguments', so the literal comes back as itself. ISNULL's is
     /// its first argument's, so the literal is converted to it first: <c>ISNULL(@bit, 5)</c> is 1 and <c>ISNULL(@x, 'abc')</c> of
     /// a <c>varchar(1)</c> is <c>'a'</c>, and the comparison is FALSE. So for ISNULL only an empty string or 0 counts, which

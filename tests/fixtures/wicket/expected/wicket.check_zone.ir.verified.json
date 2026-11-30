@@ -45,6 +45,10 @@
           "nullable": false,
           "refusedBy": [
             {
+              "at": "procedures/check_zone.sql:7:5",
+              "error": "an error the IF's condition may raise"
+            },
+            {
               "at": "procedures/check_zone.sql:7:20",
               "error": "THROW 50004"
             },

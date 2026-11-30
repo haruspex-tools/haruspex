@@ -21,7 +21,12 @@ The walk (`Walker.Refusals.cs`) follows one parameter at a time, assumed NULL at
   condition can be FALSE or UNKNOWN: the proof the guards already use (`Typer.Proves`). So `@x IS NULL`, `@x IS NULL OR @y IS
   NULL` (each parameter), `NOT (@x IS NOT NULL)` and `ISNULL(@x, '') = ''` or `COALESCE(@x, 0) = 0` take the first arm; `@x = ''`,
   `@x < 0` and `@x IS NULL AND @y IS NULL` may not.
-- A path ends in an error at `THROW`, and at `RAISERROR` of a literal severity from 11 to 18 when nothing with an effect follows it
+- A condition that may raise an error takes neither arm: the caller is handed the error and the procedure goes on after the `IF`,
+  so that path is one that failed and goes on, as after `RAISERROR`. Only a condition built from `IS NULL` and `IS NOT NULL` tests
+  of variables, with `NOT`, `AND` and `OR`, can't raise; any other may convert, divide or read a subquery. So `IF ISNULL(@x, '') = ''
+  THROW …` refuses NULL only when nothing with an effect follows the `IF`, and its `refusedBy` names the condition's error beside the
+  `THROW`.
+- A path ends in an error at `THROW`, whatever its arguments, and at `RAISERROR` of a literal severity from 11 to 18 when nothing with an effect follows it
   before a `RETURN` or the end. Inside `TRY`, an error goes to `CATCH`, which must end in an error on every path.
 - The parameter is accepted at the first of: a `RETURN` or the end reached with no error; an assignment to it before a test; a
   statement with an effect; `RAISERROR` whose severity is not a literal, or is 19 or more; a loop or a `GOTO`, which the walk
@@ -42,7 +47,12 @@ claim (`parameter-nullability-changed`).
 
 - `THROW` fails the call at either `XACT_ABORT` setting, and nothing after it runs. A caller's own `TRY` catches the error, but
   the procedure's call failed all the same.
-- A write before the `THROW` stays when `XACT_ABORT` is off; a `CATCH` that writes before it throws again leaves its write.
+- A write before the `THROW` stays at either `XACT_ABORT` setting, whether the body or the caller sets it; only a transaction the
+  caller began, which `XACT_ABORT ON` dooms, takes it back. A `CATCH` that writes before it throws again leaves its write.
+- A condition that raises an error takes neither arm, and the procedure goes on: `COALESCE(@x, '300') = '300'` of a `tinyint`
+  (244), `COALESCE(@x, '99999999999') = '99999999999'` of an `int` (248) and a division by zero (8134) each skip the `THROW` in the
+  arm, and the `INSERT` after the `IF` is made. A `THROW` whose number is below 50000 fails itself (35100) and one with a NULL
+  message throws it empty; neither lets anything after it run.
 - `RAISERROR` of severity 16 hands the caller the error, but the procedure goes on: a write after it is made and a result after it
   is sent.
 - A guard inside `TRY` whose `CATCH` throws again fails the call; one whose `CATCH` ends without an error lets the NULL past.
@@ -59,8 +69,8 @@ came after a `RAISERROR`, or rows came before a `RAISERROR` followed by `RETURN`
 - *Count `IF @x IS NULL RETURN` too.* The NULL call then succeeds, with no result after the guard; refusing it at the client turns
   a call that succeeds into an error.
 - *Count a guard after a write, as the call fails anyway.* With `XACT_ABORT` off the write stays, so a client that refuses the NULL
-  changes what the database holds afterwards. Under `XACT_ABORT ON` it is rolled back, but the setting is the caller's unless the
-  body sets it, and a write that fires a trigger or calls out does more than a rollback undoes.
+  changes what the database holds afterwards, at either `XACT_ABORT` setting. Only a transaction the caller began is rolled back, and
+  the body can't know there is one.
 - *Count `RAISERROR` of severity 11 or more wherever it is, as the result walk does.* The result walk describes calls that
   succeed, and a call that raised an error doesn't, so dropping the path there claims less. Here the path's later statements
   matter: the procedure goes on past it and may write.

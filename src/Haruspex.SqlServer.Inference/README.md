@@ -518,9 +518,13 @@ doesn't model, where this one only needs to know what each statement may do outs
 - **An effect** is anything not on a short list: declarations, assignments to variables, `SELECT` and `PRINT` (a result set or a
   message before the error reaches no client of a call that fails: `A_call_that_raises_an_error_is_rejected_whatever_it_sent_before_or_after_the_error`),
   the `SET` options that last until the procedure returns, and writes to a table variable or to a temporary table the body created
-  on that path, with no `NEXT VALUE FOR` and no `OUTPUT … INTO` another table. A write before the error stays when `XACT_ABORT` is
-  off (`A_write_before_the_throw_stays_when_xact_abort_is_off`), so an `INSERT`, `EXEC`, transaction, `WAITFOR`, cursor or any
+  on that path, with no `NEXT VALUE FOR` and no `OUTPUT … INTO` another table. A write before the error stays at either
+  `XACT_ABORT` setting (`A_write_before_the_throw_stays_at_either_xact_abort_setting_unless_a_callers_transaction_is_rolled_back`), so an `INSERT`, `EXEC`, transaction, `WAITFOR`, cursor or any
   other statement before the error means the NULL is accepted.
+- **A condition that may raise** takes neither arm: a conversion that overflows, a division by zero or a subquery of several rows
+  hands the caller the error and skips the `IF`, and the procedure goes on (`A_condition_that_raises_an_error_takes_neither_arm_and_the_procedure_goes_on`).
+  So unless the condition is only `IS NULL` and `IS NOT NULL` tests of variables, the walk also follows a path past the `IF` that
+  has failed, as after `RAISERROR`, and `refusedBy` names the condition's error.
 - **The NULL is accepted** at the first of: a `RETURN` or the end reached with no error; an assignment to the parameter; an
   effect; a `RAISERROR` whose severity isn't a literal, or is 19 or more; a loop or a `GOTO`, which the walk doesn't follow. When
   the body tests the parameter for NULL somewhere (a condition TRUE for NULL), the IR keeps that as the reason, `null-accepted`,

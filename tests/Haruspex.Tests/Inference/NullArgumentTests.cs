@@ -57,6 +57,15 @@ public class NullArgumentTests
     }
 
     [Fact]
+    public void A_condition_that_may_raise_names_its_error_beside_the_throw()
+    {
+        // A_condition_that_raises_an_error_takes_neither_arm_and_the_procedure_goes_on: the call fails either way, and nothing follows.
+        var parameter = Parameter("IF ISNULL(@x, 0) = 0 THROW 50001, N'x', 1;\nSELECT @x AS x;");
+
+        Assert.Equal(["p.sql:2:1 an error the IF's condition may raise", "p.sql:2:22 THROW 50001"], parameter.RefusedBy.Select(r => $"{r.At} {r.Error}"));
+    }
+
+    [Fact]
     public void A_test_of_two_parameters_joined_by_or_refuses_each_and_one_joined_by_and_neither()
     {
         // A_test_of_two_parameters_joined_by_or_refuses_either_null_and_one_joined_by_and_only_both.
@@ -81,11 +90,13 @@ public class NullArgumentTests
     [InlineData("WAITFOR DELAY '00:00:01';\nIF @x IS NULL THROW 50001, N'x', 1;", "the WAITFOR at p.sql:2:1 may change something outside the procedure")]
     [InlineData("DECLARE c CURSOR FOR SELECT t.id FROM dbo.t AS t;\nOPEN c;\nFETCH NEXT FROM c;\nIF @x IS NULL THROW 50001, N'x', 1;", "the DECLARE at p.sql:2:1 may change something outside the procedure")]
     [InlineData("SELECT NEXT VALUE FOR dbo.ticket_numbers AS n;\nIF @x IS NULL THROW 50001, N'x', 1;", "the SELECT at p.sql:2:1 may change something outside the procedure")]
+    [InlineData("IF COALESCE(@x, 7) = 7 THROW 50001, N'x', 1;\nINSERT INTO dbo.t (id) VALUES (1);", "an error the IF's condition may raise at p.sql:2:1 lets the procedure go on to the INSERT at p.sql:3:1")]
+    [InlineData("IF @x IS NULL OR @y / 0 = 1 THROW 50001, N'x', 1;\nINSERT INTO dbo.t (id) VALUES (1);", "an error the IF's condition may raise at p.sql:2:1 lets the procedure go on to the INSERT at p.sql:3:1")]
     [InlineData("WHILE @y > 0 SET @y -= 1;\nIF @x IS NULL THROW 50001, N'x', 1;", "the WHILE at p.sql:2:1 changes where the body goes next")]
     [InlineData("BEGIN TRY\n  IF @x IS NULL THROW 50001, N'x', 1;\nEND TRY\nBEGIN CATCH\n  INSERT INTO dbo.t (id) VALUES (1);\n  THROW;\nEND CATCH", "the INSERT at p.sql:6:3")]
     public void A_null_test_that_lets_a_null_path_succeed_or_act_first_is_accepted_with_why(string body, string why)
     {
-        // A_write_before_the_throw_stays_when_xact_abort_is_off, Raiserror_on_a_null_argument_carries_on_into_the_statements_after_it,
+        // A_write_before_the_throw_stays_at_either_xact_abort_setting_unless_a_callers_transaction_is_rolled_back, Raiserror_on_a_null_argument_carries_on_into_the_statements_after_it,
         // A_catch_that_rethrows_fails_the_call_and_one_that_writes_first_leaves_the_write, A_throw_caught_in_the_same_procedure_lets_the_null_past.
         var parameter = Parameter(body);
 
