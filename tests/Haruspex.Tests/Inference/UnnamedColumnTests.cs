@@ -63,6 +63,47 @@ public class UnnamedColumnTests
         Assert.Equal(DiagnosticSeverity.Warning, warning.Code.Severity);
         Assert.Contains("column 2, COUNT(*), and column 3, SUM(o.total), have no name", warning.Message, StringComparison.Ordinal);
         Assert.Contains("give each an alias", warning.Message, StringComparison.Ordinal);
+
+        // COUNT(*) may be NULL where the callers' session isn't declared (count-overflow), so these arrive row by row as the
+        // driver drops a NULL before the first value, which the warning says, since the IR holds no unknown for it.
+        Assert.Contains("the first may be NULL", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("changes from row to row and the generated schemas leave it untyped", warning.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_warning_of_several_whose_first_is_never_null_says_they_arrive_as_an_array_in_order()
+    {
+        var run = Run("CREATE PROCEDURE shop.order_totals AS SELECT o.customer_id, CONCAT(N'C', o.customer_id), SUM(o.total) FROM shop.orders AS o GROUP BY o.customer_id;");
+
+        var warning = Assert.Single(Warnings(run));
+        Assert.Contains("as an array of them in order", warning.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("NULL", warning.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_row_unknown_for_a_repeated_name_is_not_warned_of_for_its_unnamed_column_too()
+    {
+        var run = Run("CREATE PROCEDURE shop.order_totals AS SELECT o.id, o.id, 1 + 1 FROM shop.orders AS o;");
+
+        Assert.Empty(Warnings(run));
+        Assert.Contains(run.Expected().Unknowns, u => u.Reason == IrUnknownReason.DuplicateColumn);
+    }
+
+    [Fact]
+    public void Insert_exec_names_an_unnamed_column_it_receives_by_its_place()
+    {
+        var document = Infer(
+            "CREATE PROCEDURE shop.notes AS SELECT o.id, o.note + N'' FROM shop.orders AS o;",
+            """
+            CREATE PROCEDURE shop.order_totals AS
+            DECLARE @r TABLE (id int NOT NULL, j nvarchar(max) NULL);
+            INSERT INTO @r EXEC shop.notes;
+            SELECT JSON_QUERY(r.j, '$.b') AS b FROM @r AS r;
+            """);
+
+        var unknown = Assert.Single(document.Unknowns, u => u.Object == "shop.order_totals");
+        Assert.Contains("@r receives column 2 of the result set at", unknown.Detail, StringComparison.Ordinal);
+        Assert.Contains(", which has no name, by INSERT … EXEC", unknown.Detail, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -240,7 +240,30 @@ public class IrUnnamedColumnTests
 
         Assert.Equal(IrCombinationKind.Unbridgeable, finding.Kind);
         Assert.Equal("results[0]", finding.Path);
-        Assert.Contains("has 1 or 2 columns without a name", finding.What, StringComparison.Ordinal);
+        Assert.Contains("columns without a name that the other database's rows don't have", finding.What, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_procedure_whose_branches_have_different_numbers_of_unnamed_columns_combines_with_itself()
+    {
+        // IF … SELECT a, 1 + 0 ELSE SELECT a, 1 + 0, 2 + 0: each branch's rows are a variant, and each pairs with its own.
+        var one = Totals(Named("customer_id"), Unnamed());
+        var two = Totals(Named("customer_id"), Unnamed(), Unnamed(nullable: true));
+        var document = one with
+        {
+            Objects = [one.Objects[0] with { Results = [new IrResult(IrEncoding.Rowset, new IrUnion([new IrArray(new IrRef("OneRow")), new IrArray(new IrRef("TwoRow"))]), [])] }],
+            Types = new Dictionary<string, IrObjectType>(StringComparer.Ordinal)
+            {
+                ["OneRow"] = Row(one),
+                ["TwoRow"] = Row(two) with { Identity = Row(one).Identity },
+            },
+        };
+
+        var combined = IrCombination.Of(document, document, new IrFitOptions());
+
+        Assert.Empty(combined.Findings);
+        Assert.Equal(Row(one).Fields, combined.Document.Types["OneRow"].Fields);
+        Assert.Equal(Row(two).Fields, combined.Document.Types["TwoRow"].Fields);
     }
 
     [Fact]

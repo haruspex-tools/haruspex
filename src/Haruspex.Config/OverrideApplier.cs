@@ -162,8 +162,13 @@ internal sealed class OverrideApplier(
         {
             // A column without a name is not overridden: the fix is an alias in the SQL, which names it for every reader, where an
             // override would type a column the config file can address only by its place (decision 0159).
-            case (IrPathColumn or IrPathKey { Key: IrKeyedRow.Key }, IrRef unnamed) when types[unnamed.Name].Fields.Any(f => f.Unnamed):
+            case (IrPathColumn { Position: var place }, IrRef row) when place <= types[row.Name].Fields.Count && types[row.Name].Fields[place - 1].Unnamed:
+            case (IrPathKey { Key: IrKeyedRow.Key }, IrRef keyed) when types[keyed.Name].Fields.Any(f => f.Unnamed):
                 return Refused<Slot>(ConfigCodes.NoSuchPath, entry, $"the path {whole} names a result column without a name at {here}, which can't be overridden: give the column an alias in the SQL, and override it by that name.");
+            case (IrPathColumn { Position: var place }, IrRef placed):
+                return Refused<Slot>(ConfigCodes.NoSuchPath, entry, types[placed.Name].Fields.ElementAtOrDefault(place - 1)?.Name is { } named
+                    ? $"the path {whole} names a column by its place, which an override doesn't take: name it by its key, \"{named}\"."
+                    : $"the path {whole} does not exist: the object at {here} has {types[placed.Name].Fields.Count} columns.");
             case (IrPathKey key, IrRef reference):
                 var obj = types[reference.Name];
                 if (obj.Identity is { Owner: IrTypeOwner.Function } shared)

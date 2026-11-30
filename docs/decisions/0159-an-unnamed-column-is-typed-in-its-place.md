@@ -36,8 +36,9 @@ column a value came from, so it isn't claimed. Every named column is typed as ev
 **Elsewhere.** `INSERT … EXEC` of such a procedure types the table's columns by position, which it couldn't while the result was
 unknown. `IrComparison` matches an unnamed column by its place (`[#2]`, counting every column from one, as `column_ordinal`
 does), and reports an alias given or taken away as `IrChangeKind.ColumnNamed`. Combining two databases pairs their unnamed columns in order;
-those only one has may be left out; and two numbers of them are unbridgeable, since the driver's `""` is a value for one and an
-array for two. Fitting an application to a database compares rows as the application reads them, by `""`. `haruspex explain`
+those only one has may be left out. A union's rows meet the other database's rows of as many unnamed columns, or of none, so a
+procedure whose branches return different numbers of them meets its own branches; rows that could meet only rows with another
+number of them are unbridgeable, since the driver's `""` is a value for one and an array for two. Fitting an application to a database compares rows as the application reads them, by `""`. `haruspex explain`
 takes `[#2]` for one column and `[""]` for the key.
 
 **A config file can't override an unnamed column.** An override that addresses one, by `[#2]` or `[""]`, is refused, saying to

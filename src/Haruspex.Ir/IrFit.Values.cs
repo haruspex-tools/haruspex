@@ -262,14 +262,14 @@ public static partial class IrFit
                     Refuse(IrChangeKind.TypeChanged, path, Refusal, IrClaimText.Type(accepting), IrClaimText.Type(given));
             }
 
+            /// <summary>A keyed field's key (<see cref="IrKeyedRow.Fields"/> names every one).</summary>
+            private static string KeyOf(IrField field) => field.Name ?? IrKeyedRow.Key;
+
             /// <summary>
             /// An object type on each side, compared field by field, once for each pair of names. A key the accepting type doesn't
             /// list is set aside, or refused under <c>"objects": "strict"</c>; a key it lists must arrive whenever it requires it.
             /// A key's order is no matter: an object is read by its keys' names.
             /// </summary>
-            /// <summary>A keyed field's key (<see cref="IrKeyedRow.Fields"/> names every one).</summary>
-            private static string KeyOf(IrField field) => field.Name ?? IrKeyedRow.Key;
-
             private void Reference(IrPathSegment[] path, string accepting, string given)
             {
                 if (!followed.Add((accepting, given)))

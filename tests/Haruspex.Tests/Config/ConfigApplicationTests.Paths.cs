@@ -24,6 +24,14 @@ public partial class ConfigApplicationTests
     }
 
     [Fact]
+    public void A_path_to_a_named_column_by_its_place_is_refused_saying_its_name()
+    {
+        var run = Apply("CREATE PROCEDURE sales.p AS SELECT c.customer_id, c.level + 1 FROM sales.customer AS c;\nGO\n", """{ "procedures": { "sales.p": { "paths": { "[][#1]": { "nullable": false, "why": "x" } } } } }""");
+
+        Assert.Contains("names a column by its place, which an override doesn't take: name it by its key, \"customer_id\".", run.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_path_through_the_wrong_kind_of_value_is_an_error()
     {
         var run = Apply(GetCustomer, """{ "procedures": { "sales.get_customer": { "paths": { "[].name[]": { "nullable": false, "why": "x" } } } } }""");

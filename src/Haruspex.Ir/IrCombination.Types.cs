@@ -94,11 +94,57 @@ public static partial class IrCombination
         /// <summary>Whether two variants join into one rather than standing side by side in a union.</summary>
         private bool Alike(IrType was, IrType now) => (was, now) switch
         {
-            (IrRef, IrRef) or (IrArray, IrArray) or (IrRecord, IrRecord) or (IrJsonText, IrJsonText) or (IrAnyJson, IrAnyJson) => true,
+            (IrArray, IrArray) => !UnnamedApart(was, now),
+            (IrRef, IrRef) or (IrRecord, IrRecord) or (IrJsonText, IrJsonText) or (IrAnyJson, IrAnyJson) => true,
             (IrScalar before, IrScalar after) => Widest(before, after) is not null,
             (IrTuple before, IrTuple after) => before.Items.Count == after.Items.Count,
             _ => was == now,
         };
+
+        /// <summary>
+        /// Whether two arrays are rows with different numbers of columns without a name, each some: a reader by name finds them
+        /// under one key, a value for one and an array for several (<see cref="IrKeyedRow"/>), so no one row type is both. A union's
+        /// variant joins one of the same number, or of none, so a procedure whose branches differ so meets its own branches; rows
+        /// that could meet only one of another number are refused before this (<see cref="UnnamedCounts"/>).
+        /// Why: docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md.
+        /// </summary>
+        /// <param name="was">The baseline's array, whose references name the baseline's types.</param>
+        /// <param name="now">The other, whose references name the combined document's: the candidate's, or one the baseline's adopted.</param>
+        private bool UnnamedApart(IrType was, IrType now) =>
+            Unnamed(was, baseline.Types) is var before and > 0 && Unnamed(now, Combined) is var after and > 0 && before != after;
+
+        /// <summary>The type a name in the combined document names: the candidate's, or else the baseline's it adopted.</summary>
+        private IrObjectType? Combined(string name) =>
+            candidate.Types.TryGetValue(name, out var own) ? own : baseline.Types.GetValueOrDefault(name);
+
+        /// <summary>How many columns without a name the rows of <paramref name="array"/> have; 0 for any other type.</summary>
+        private static int Unnamed(IrType array, IReadOnlyDictionary<string, IrObjectType> types) =>
+            Unnamed(array, name => types.GetValueOrDefault(name));
+
+        /// <summary>How many columns without a name the rows of <paramref name="array"/> have, its types found by <paramref name="typeOf"/>.</summary>
+        private static int Unnamed(IrType array, Func<string, IrObjectType?> typeOf) =>
+            array is IrArray { Items: IrRef row } && typeOf(row.Name) is { } type ? type.Fields.Count(f => f.Unnamed) : 0;
+
+        /// <summary>
+        /// Where a rowset result's rows of the baseline would have to meet the candidate's of another number of columns without a
+        /// name, each some: a variant of the baseline's with some that no variant of the candidate's has as many of, or none of. The
+        /// result's position, or null when every variant meets one it may (<see cref="UnnamedApart"/>).
+        /// </summary>
+        private string? UnnamedCounts(EquatableArray<IrResult> before, EquatableArray<IrResult> after)
+        {
+            for (var i = 0; i < Math.Min(before.Count, after.Count); i++)
+            {
+                if (before[i].Encoding != IrEncoding.Rowset)
+                    continue;
+                var now = Variants(after[i].Type).Select(t => Unnamed(t, candidate.Types)).ToHashSet();
+                if (Variants(before[i].Type).Select(t => Unnamed(t, baseline.Types)).Any(c => c > 0 && !now.Contains(c) && !now.Contains(0)))
+                    return IrPath.Render([new IrPathKey("results"), new IrPathIndex(i)]);
+            }
+
+            return null;
+
+            static IEnumerable<IrType> Variants(IrType type) => type is IrUnion union ? union.Variants : [type];
+        }
 
         /// <summary>Records that the combined type <paramref name="combined"/> must also accept the baseline's <paramref name="was"/>.</summary>
         private void Pair(string combined, string was, string id, IrPathSegment[] path)
@@ -227,15 +273,14 @@ public static partial class IrCombination
             var has = now.Select(f => f.Name).OfType<string>().ToHashSet(StringComparer.Ordinal);
             var (id, path) = met.TryGetValue((name, was), out var at) ? at : ("", []);
 
-            // Columns without a name are paired in order: the results' combination refused two counts of them (UnnamedCounts),
-            // so they pair up, or only one side has any, and those may be left out.
+            // Columns without a name are paired in order. Rows with different numbers of them, each some, are never paired
+            // (UnnamedApart), so they pair up, or only one side has any, and those may be left out.
             var oldUnnamed = new Queue<IrField>(before.Where(f => f.Unnamed));
             var paired = now.Count(f => f.Unnamed) == oldUnnamed.Count;
-            var newUnnamed = now.Count(f => f.Unnamed);
             var fields = now.Select((field, i) => field.Name is { } key
                 ? had.TryGetValue(key, out var old) ? Field(id, [.. path, new IrPathKey(key)], old, field) : OneSided(field, baseline: false)
                 : paired ? Field(id, [.. path, new IrPathColumn(i + 1)], oldUnnamed.Dequeue(), field) : OneSided(field, baseline: false)).ToList();
-            fields.AddRange(before.Where(f => f.Name is { } key ? !has.Contains(key) : newUnnamed == 0).Select(f => OneSided(f with { Type = Adopt(f.Type) }, baseline: true)));
+            fields.AddRange(before.Where(f => f.Name is { } key ? !has.Contains(key) : !paired).Select(f => OneSided(f with { Type = Adopt(f.Type) }, baseline: true)));
 
             var gone = before.Select(f => f.Name).OfType<string>().Where(n => !has.Contains(n)).ToList();
             var appeared = candidate.Types.TryGetValue(name, out var own) ? own.Fields.Select(f => f.Name).OfType<string>().Where(n => !had.ContainsKey(n)).ToList() : [];

@@ -195,7 +195,10 @@ internal sealed partial class Walker
         var value = Value.Computed(field.Type, field.NullableBecause);
         if (field.Type is JsonTextShape or UnknownShape)
             return value;
-        var why = $"{target} receives {field.Name}, column {position + 1} of the result set at {at}, by INSERT … EXEC, and it is not JSON built there.";
+        var column = field.Name is { } name
+            ? $"{name}, column {position + 1} of the result set at {at},"
+            : $"column {position + 1} of the result set at {at}, which has no name,";
+        var why = $"{target} receives {column} by INSERT … EXEC, and it is not JSON built there.";
         // A witness only: with keeps every other fact but the digits, which are set again.
         return value with { JsonWhy = Unsupported(IrUnknownReason.JsonShapeUnknown, why, at), Digits = value.Digits };
     }

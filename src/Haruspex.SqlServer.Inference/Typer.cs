@@ -251,13 +251,19 @@ internal sealed partial class Typer(
     internal static Diagnostic? UnnamedWarning(Row row)
     {
         var unnamed = row.Columns.Select((c, i) => (Column: c, Position: i + 1)).Where(c => c.Column.Name is null).ToList();
-        if (row.Unlisted is not null || unnamed.Count == 0)
+
+        // A row unknown for another reason (a repeated name, a column named after one the model doesn't record) types none of
+        // them, so there is nothing to warn of beside its unknown.
+        if (unnamed.Count == 0 || Rowset(row) is UnknownShape)
             return null;
         var columns = unnamed.Select(c => $"column {c.Position.ToString(System.Globalization.CultureInfo.InvariantCulture)}{(c.Column.Unnamed is { } expression ? ", " + expression + "," : "")}").ToList();
         var listed = columns.Count == 1 ? columns[0] : string.Join(" ", columns.SkipLast(1)) + " and " + columns[^1];
+        // Which of IrKeyedRow's folds the row is, said here, since the IR holds no unknown for the one that is untyped.
         var message = unnamed.Count == 1
             ? $"The result's {listed} has no name, so the mssql driver hands it over under the key \"\": give it an alias to name it."
-            : $"The result's {listed} have no name, so the mssql driver hands them over under the one key \"\", as an array in order, or as nothing haruspex can type when the first may be NULL: give each an alias to name it.";
+            : unnamed[0].Column.Value.NullableBecause.Count == 0
+            ? $"The result's {listed} have no name, so the mssql driver hands them over under the one key \"\", as an array of them in order: give each an alias to name it."
+            : $"The result's {listed} have no name, and the first may be NULL, which the mssql driver drops before the first value it puts under the one key \"\", so what arrives there changes from row to row and the generated schemas leave it untyped: give each an alias to name it.";
         return InferenceCodes.UnnamedColumns.At(unnamed[0].Column.At, message);
     }
 

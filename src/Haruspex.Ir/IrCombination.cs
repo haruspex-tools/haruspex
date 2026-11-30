@@ -181,12 +181,6 @@ public static partial class IrCombination
         private static string Spelt(IrType type) => type is IrScalar { Sql: { } sql } ? sql : IrClaimText.Type(type);
 
         /// <summary>A change that can't be bridged, reported; null, for the object it leaves out.</summary>
-        /// <summary>How many columns without a name each row a rowset result may have holds; none for any other result.</summary>
-        private static IEnumerable<int> UnnamedCounts(IrDocument document, IrResult result) =>
-            result.Encoding != IrEncoding.Rowset ? []
-            : (result.Type is IrUnion union ? union.Variants : [result.Type])
-                .Select(t => t is IrArray { Items: IrRef row } && document.Types.TryGetValue(row.Name, out var type) ? type.Fields.Count(f => f.Unnamed) : 0);
-
         private IrObject? Unbridgeable(string id, string path, string what)
         {
             findings.Add(new IrCombinationFinding(IrCombinationKind.Unbridgeable, id, path, what));
@@ -274,18 +268,12 @@ public static partial class IrCombination
                 }
             }
 
-            // A reader by name finds a row's columns without a name under one key (IrKeyedRow): a value, or an array of as many as
-            // there are. Paired in order, a count both have holds; one database without any makes the key optional; but two counts
-            // can't be read as one key.
-            for (var i = 0; i < Math.Min(before.Count, after.Count); i++)
+            // A reader by name finds a row's columns without a name under one key, a value for one and an array for several
+            // (IrKeyedRow), so rows of one database can't meet rows of the other with another number of them.
+            if (UnnamedCounts(before, after) is { } apart)
             {
-                var counts = UnnamedCounts(baseline, before[i]).Concat(UnnamedCounts(candidate, after[i])).Where(c => c > 0).Distinct().Order().ToList();
-                if (counts.Count > 1)
-                {
-                    Unbridgeable(id, IrPath.Render([new IrPathKey("results"), new IrPathIndex(i)]),
-                        $"has {string.Join(" or ", counts)} columns without a name, which a reader by name finds under one key, as a value or an array of as many, so one function can't read both: give the columns names, or ship the change in two releases");
-                    return (false, null);
-                }
+                Unbridgeable(id, apart, "returns rows with a number of columns without a name that the other database's rows don't have, which a reader by name finds under one key, as a value or an array of as many, so one function can't read both: give the columns names, or ship the change in two releases");
+                return (false, null);
             }
 
             // Sets are named all or none (decision 0070), by the config file, so a set only the baseline returns needs a name of
