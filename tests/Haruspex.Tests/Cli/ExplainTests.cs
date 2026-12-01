@@ -202,6 +202,19 @@ public class ExplainTests
     }
 
     [Fact]
+    public void A_refused_parameter_whose_default_is_null_says_it_may_not_be_left_out()
+    {
+        // Decision 0161: left out, it is sent its default, a NULL that fails the call.
+        using var folder = Generated(OrderCard.Replace("@order_id int,", "@order_id int = NULL,", StringComparison.Ordinal));
+
+        var output = Run(folder, "explain", "shop.order_card", "@order_id").Output;
+        var json = Run(folder, "explain", "shop.order_card", "@order_id", "--json").Output;
+
+        Assert.Contains("a null argument fails every call, so a caller may not pass one, nor leave it out: its default is NULL, which fails the call as a NULL sent does\n", output, StringComparison.Ordinal);
+        Assert.Contains("\"defaultNull\": true", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_parameter_tested_for_null_that_a_null_still_gets_past_says_why()
     {
         using var folder = Generated(OrderCard);

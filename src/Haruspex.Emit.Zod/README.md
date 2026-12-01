@@ -116,7 +116,10 @@ itself, so refusing it at the client changes nothing the procedure would have do
 ([decision 0158](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md)).
 `ParameterLowering.Property` is the one place that reads it, and the generated function's argument, inferred from the schema,
 follows. One with a default, or an `OUTPUT` one, may be left out, a refused one with a default too, since the server accepts that
-call. A `json` one is a string.
+call, unless the IR says that default is NULL (`defaultNull`, IR 0.45): the call then sends a NULL the procedure refuses, so the
+schema leaves out `.optional()` as well, and the generated function binds it as one without a default
+([decision 0161](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)).
+The IR says it only of a refused parameter, so its absence says nothing of what a default is. A `json` one is a string.
 
 **A table-valued parameter** is an optional array of its table type's rows, never `null`, which the server refuses. A row's schema
 is named after the type (`LineListRowSchema`) and declared once for every procedure that takes it, before the first: a strict

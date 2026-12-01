@@ -599,6 +599,17 @@ internal static class IrSamples
             StringComparer.Ordinal),
     };
 
+    /// <summary>
+    /// <see cref="Unnamed"/> with what 0.45 added: the refused parameter of <c>sales.get_order</c> given a NULL default, so that it
+    /// holds every property the format has.
+    /// </summary>
+    public static IrDocument NullDefault { get; } = Unnamed with
+    {
+        Objects = [.. Unnamed.Objects.Select(o => o.Id == "sales.get_order"
+            ? o with { Parameters = [o.Parameters[0] with { HasDefault = true, DefaultNull = true }, .. o.Parameters.Skip(1)] }
+            : o)],
+    };
+
     /// <summary>A SHA-256 as the IR writes one, made of one digit: a sample needs its form, not a real file's.</summary>
     private static string Hash(char digit) => new(digit, 64);
 }

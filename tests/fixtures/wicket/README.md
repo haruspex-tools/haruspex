@@ -8,7 +8,7 @@ parameter is required, and one for each that looks like a guard but lets the NUL
 | Procedure | Covers |
 |---|---|
 | `wicket.admit` | `IF @x IS NULL THROW`: refused |
-| `wicket.admit_at` | `@x IS NULL OR @y IS NULL` in `BEGIN … END`: each refused, one with a default |
+| `wicket.admit_at` | `@x IS NULL OR @y IS NULL` in `BEGIN … END`: each refused, one with a NULL default, which makes it required too |
 | `wicket.scan` | `ISNULL(@x, N'') = N''`: refused; `RAISERROR` of severity 10, a message: accepted |
 | `wicket.check_zone` | nested tests whose every NULL path ends in `THROW`, or in `RAISERROR` of severity 16 and `RETURN`: refused |
 | `wicket.admit_checked` | a guard inside `TRY` whose `CATCH` throws again: refused |

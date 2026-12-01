@@ -453,6 +453,10 @@ public static class IrJsonWriter
                 }
 
                 json.WriteEndArray();
+
+                // Only a refused parameter's NULL default is said (0.45), so a document without one keeps its version.
+                if (parameter.DefaultNull)
+                    json.WriteBoolean("defaultNull", true);
             }
             else if (parameter.NullableBecause.Count > 0)
             {

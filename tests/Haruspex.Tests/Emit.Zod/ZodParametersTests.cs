@@ -63,6 +63,16 @@ public class ZodParametersTests
     }
 
     [Fact]
+    public void A_refused_parameter_whose_default_is_null_is_required()
+    {
+        // Decision 0161: left out, it is sent its default, a NULL that fails the call, so neither null nor leaving it out is allowed.
+        EquatableArray<IrRefusal> refused = [new("p.sql:2:24", "THROW 50001")];
+        var ts = Emitted(Parameter(new IrScalar(IrScalarKind.Boolean, null, "bit"), hasDefault: true) with { RefusedBy = refused, DefaultNull = true });
+
+        Assert.Contains("\n  v: z.boolean(),\n", ts, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_parameter_accepted_null_with_a_reason_still_accepts_null()
     {
         var ts = Emitted(Parameter(new IrScalar(IrScalarKind.Boolean, null, "bit")) with { NullableBecause = [new IrNullReason(IrNullRule.NullAccepted, "p.sql:2:1")] });

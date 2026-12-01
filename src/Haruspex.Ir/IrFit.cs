@@ -100,12 +100,15 @@ public static partial class IrFit
                     "the application may send it, and the procedure no longer takes it", before: IrClaimText.Value(parameter.Type, nullable: false));
             }
 
-            // SQL Server refuses a call that leaves out a parameter without a default (error 201), and fills in one with.
+            // SQL Server refuses a call that leaves out a parameter without a default (error 201), and fills in one with, which fails
+            // the call when it is a NULL the procedure refuses (0.45).
             foreach (var parameter in met.Where(p => !sent.ContainsKey(p.Name)))
             {
                 Add(findings, IrChangeKind.ParameterAdded, [.. parameters, new IrPathKey(parameter.Name)],
-                    parameter.HasDefault ? IrFitVerdict.Ignored : IrFitVerdict.Refused,
-                    parameter.HasDefault ? "the application doesn't send it, and it has a default" : "the application doesn't send it, and it has no default",
+                    parameter.MayBeLeftOut ? IrFitVerdict.Ignored : IrFitVerdict.Refused,
+                    parameter.MayBeLeftOut ? "the application doesn't send it, and it has a default"
+                    : parameter.HasDefault ? "the application doesn't send it, and its default is a NULL that fails the call"
+                    : "the application doesn't send it, and it has no default",
                     after: IrClaimText.Value(parameter.Type, nullable: false));
             }
 
@@ -123,6 +126,10 @@ public static partial class IrFit
                 // A NULL the application may send now fails every call (0.43); one it may no longer send is still accepted.
                 if (parameter.Nullable && !now.Nullable)
                     Add(findings, IrChangeKind.ParameterNullabilityChanged, path, IrFitVerdict.Refused, "the application may send it NULL, which now fails the call", "true", "false");
+
+                // Left out, a parameter whose default is now a NULL it refuses fails the call (0.45).
+                if (parameter.MayBeLeftOut && now.HasDefault && !now.MayBeLeftOut)
+                    Add(findings, IrChangeKind.ParameterLeftOutChanged, path, IrFitVerdict.Refused, "the application may leave it out, which now sends a NULL that fails the call", "true", "false");
 
                 if (parameter.TableType is not null || now.TableType is not null)
                 {

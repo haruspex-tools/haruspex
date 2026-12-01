@@ -45,4 +45,14 @@ public sealed record IrParameter(string Name, IrType Type, bool HasDefault, bool
 
     /// <summary>Whether a caller may send NULL: every parameter but one a NULL argument fails every call of (<see cref="RefusedBy"/>).</summary>
     public bool Nullable => RefusedBy.Count == 0;
+
+    /// <summary>
+    /// For a refused parameter (<see cref="RefusedBy"/>) whose declared default is the literal NULL (0.45), true: a call that leaves it
+    /// out sends NULL and fails as one that sends it. False for every other parameter, so false says nothing of what the default is:
+    /// the fact is written only where it decides a claim. Why: docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md.
+    /// </summary>
+    public bool DefaultNull { get; init; }
+
+    /// <summary>Whether a caller may leave it out: it has a default, and that default is not a NULL the procedure refuses.</summary>
+    public bool MayBeLeftOut => HasDefault && !DefaultNull;
 }

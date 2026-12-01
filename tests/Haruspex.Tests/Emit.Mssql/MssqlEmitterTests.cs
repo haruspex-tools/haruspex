@@ -89,6 +89,18 @@ public partial class MssqlEmitterTests
     }
 
     [Fact]
+    public void A_parameter_whose_default_is_a_null_it_refuses_is_bound_always_and_must_be_given()
+    {
+        // Decision 0161: left out, it would be sent a NULL that fails the call, so it is bound as one without a default is.
+        var required = Parameter("@note", Int, hasDefault: true) with { RefusedBy = [new("p.sql:2:1", "THROW 50001")], DefaultNull = true };
+        var ts = Emitted(Procedure("P", [required], Rows));
+
+        Assert.Contains("  request.input('note', sql.Int, p.note)\n", ts, StringComparison.Ordinal);
+        Assert.DoesNotContain("p.note !== undefined", ts, StringComparison.Ordinal);
+        Assert.Contains("export async function p(db: Queryable, params: types.PParams): ", ts, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void An_output_parameter_is_bound_as_output_always_without_a_default_and_when_given_with_one()
     {
         var ts = Emitted(Procedure("P", [Parameter("@total", Int, output: true), Parameter("@count", Int, hasDefault: true, output: true)], Rows));

@@ -24,7 +24,7 @@ public class IrReaderSchemaAgreementTests
     /// <summary>A key no object of the format has.</summary>
     private const string Stranger = "notInTheFormat";
 
-    private static readonly string File = IrJsonWriter.Write(IrSamples.Unnamed);
+    private static readonly string File = IrJsonWriter.Write(IrSamples.NullDefault);
 
     /// <summary>Every property of every object in the sample's file, as the JSON Pointer of the object and the key.</summary>
     public static TheoryData<string, string> Properties { get; } = [.. PropertyLocations()];
@@ -47,9 +47,9 @@ public class IrReaderSchemaAgreementTests
         var schemaErrors = SchemaErrors(text);
         var refusal = Refusal(text);
 
-        // The type that holds the sample's only column without a name (0.44), removed, leaves a document labelled 0.44 that holds
-        // none, which the reader refuses first, by its label: only the reader sees either.
-        if (location == "/types" && key == "FindOrdersRow")
+        // The sample's only NULL default (0.45), removed, leaves a document labelled 0.45 that holds none, which the reader refuses
+        // by its label: only the reader sees it.
+        if (key == "defaultNull")
         {
             Assert.Empty(schemaErrors);
             Assert.Equal("$.irVersion", refusal?.Path);
@@ -343,6 +343,13 @@ public class IrReaderSchemaAgreementTests
         ["0.42, said of a document that holds a column without a name"] = (Unnamed, json => json["irVersion"] = "0.42", null),
         ["a field both named and unnamed"] = (Unnamed, json => UnnamedField(json)["name"] = "extra", null),
         ["a field neither named nor unnamed"] = (Unnamed, json => UnnamedField(json).Remove("unnamed"), null),
+        // A refused parameter's NULL default (0.45): only true, only beside nullable false and a default, and it labels its document 0.45.
+        ["0.45: no NULL default"] = (Unnamed, json => json["irVersion"] = "0.45", Label),
+        ["0.44, said of a document that holds a NULL default"] = (NullDefault, json => json["irVersion"] = "0.44", null),
+        ["a NULL default false"] = (NullDefault, json => DefaultNullParameter(json)["defaultNull"] = false, null),
+        ["a NULL default without a default"] = (NullDefault, json => DefaultNullParameter(json)["hasDefault"] = false, null),
+        ["a NULL default of a parameter that accepts NULL"] = (NullDefault, json => AcceptingParameter(json)["defaultNull"] = true, null),
+
         ["a field unnamed false"] = (Unnamed, json => UnnamedField(json)["unnamed"] = false, null),
         ["a column without a name in an object of JSON"] = (Unnamed, json => json["types"]!["OrderRow"]!["fields"]!.AsArray().Add(JsonNode.Parse("""{ "unnamed": true, "type": { "kind": "number", "format": "int32", "sql": "int" }, "presence": "always", "nullable": false }""")), RowsOnly),
 
@@ -477,6 +484,20 @@ public class IrReaderSchemaAgreementTests
     private static string Documented() => IrJsonWriter.Write(IrSamples.Documented);
 
     private static string Unnamed() => IrJsonWriter.Write(IrSamples.Unnamed);
+
+    private static string NullDefault() => IrJsonWriter.Write(IrSamples.NullDefault);
+
+    /// <summary>The sample's one parameter whose default is a NULL it refuses.</summary>
+    private static JsonObject DefaultNullParameter(JsonObject json) =>
+        json["objects"]!.AsArray().SelectMany(o => o!["parameters"]!.AsArray()).Single(p => p!["defaultNull"] is not null)!.AsObject();
+
+    /// <summary>The sample's first parameter that accepts NULL with a reason, which has a default given for the case.</summary>
+    private static JsonObject AcceptingParameter(JsonObject json)
+    {
+        var parameter = json["objects"]!.AsArray().SelectMany(o => o!["parameters"]!.AsArray()).First(p => p!["nullableBecause"] is not null)!.AsObject();
+        parameter["hasDefault"] = true;
+        return parameter;
+    }
 
     /// <summary>The sample's one column without a name, in the query's row.</summary>
     private static JsonObject UnnamedField(JsonObject json) => json["types"]!["FindOrdersRow"]!["fields"]!.AsArray().Single(f => f!["unnamed"] is not null)!.AsObject();

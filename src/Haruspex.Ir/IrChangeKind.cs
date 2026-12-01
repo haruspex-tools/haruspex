@@ -46,6 +46,12 @@ public enum IrChangeKind
     /// </summary>
     ParameterNullabilityChanged,
 
+    /// <summary>
+    /// Whether a caller may leave out a parameter that keeps its default changed (0.45): its default is now a NULL it refuses, or no
+    /// longer is. Why: docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md.
+    /// </summary>
+    ParameterLeftOutChanged,
+
     /// <summary>The result sets could be listed and now can't.</summary>
     ResultsBecameUnknown,
 

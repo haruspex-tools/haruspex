@@ -227,6 +227,7 @@ public static class IrJsonReader
         if (version == IrDocument.SourcesVersion && !document.SaysSources)
             throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that says where a field's value came from or where its source was read, and this one says neither. One that says neither is labelled {IrDocument.CombinedVersion} or {IrDocument.OneDatabaseVersion}, by whether it combines two databases.");
         // The newest first, so that a document labelled before what it holds is told of the newest thing it holds.
+        SaysNullDefaultsAsLabelled(document, version);
         HoldsUnnamedAsLabelled(document, version);
         SaysNullArgumentsAsLabelled(document, version);
         DocumentsServicesAsLabelled(document, version);
@@ -468,9 +469,20 @@ public static class IrJsonReader
     }
 
     /// <summary>
-    /// Refuses an operation of a service's document (0.42, an endpoint's <c>document</c>) in a document labelled earlier, by its path,
-    /// and a document labelled 0.42 that records none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
+    /// Refuses a refused parameter's NULL default (0.45) in a document labelled earlier, by its path, and a document labelled 0.45
+    /// that holds none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
     /// </summary>
+    private static void SaysNullDefaultsAsLabelled(IrDocument document, string version)
+    {
+        var first = document.Objects
+            .SelectMany((o, i) => o.Parameters.Select((p, j) => (p, At: $"$.objects[{i}].parameters[{j}].defaultNull")))
+            .FirstOrDefault(x => x.p.DefaultNull);
+        if (version == IrDocument.CurrentVersion && first.p is null)
+            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a refused parameter whose default is NULL, and this one holds none. One that holds none is labelled {IrDocument.UnnamedVersion} or earlier, by what else it says.");
+        if (!IrDocument.IsSince(version, IrDocument.CurrentVersion) && first.p is not null)
+            throw new IrFormatException(first.At, $"is given in a document of IR {version}: a refused parameter's NULL default is IR {IrDocument.CurrentVersion} or later.");
+    }
+
     /// <summary>
     /// Refuses a column without a name (0.44) in a document labelled earlier, by its path, and a document labelled 0.44 that holds
     /// none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
@@ -480,12 +492,16 @@ public static class IrJsonReader
         var first = IrDocumentOrder.Types(document)
             .SelectMany(t => t.Value.Fields.Select((f, i) => (Type: t.Key, Field: f, Index: i)))
             .FirstOrDefault(p => p.Field.Unnamed);
-        if (version == IrDocument.CurrentVersion && first.Field is null)
+        if (version == IrDocument.UnnamedVersion && first.Field is null)
             throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a result column without a name, and this one holds none. One that holds none is labelled {IrDocument.NullArgumentsVersion} or earlier, by what else it says.");
-        if (!IrDocument.IsSince(version, IrDocument.CurrentVersion) && first.Field is not null)
-            throw new IrFormatException($"$.types{IrPath.Key(first.Type)}.fields[{first.Index}].unnamed", $"is given in a document of IR {version}: a result column without a name is IR {IrDocument.CurrentVersion} or later.");
+        if (!IrDocument.IsSince(version, IrDocument.UnnamedVersion) && first.Field is not null)
+            throw new IrFormatException($"$.types{IrPath.Key(first.Type)}.fields[{first.Index}].unnamed", $"is given in a document of IR {version}: a result column without a name is IR {IrDocument.UnnamedVersion} or later.");
     }
 
+    /// <summary>
+    /// Refuses an operation of a service's document (0.42, an endpoint's <c>document</c>) in a document labelled earlier, by its path,
+    /// and a document labelled 0.42 that records none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
+    /// </summary>
     private static void DocumentsServicesAsLabelled(IrDocument document, string version)
     {
         var first = IrDocumentOrder.Endpoints(document).Select((e, i) => (e, i)).FirstOrDefault(p => p.e.Document is not null);
@@ -911,19 +927,27 @@ public static class IrJsonReader
     /// <summary>
     /// What a NULL argument does to a parameter (0.43): <c>nullable</c> false with <c>refusedBy</c>, each error that ends a path the
     /// NULL takes; or <c>nullable</c> true with <c>nullableBecause</c>, reasons of the rule <c>null-accepted</c>; or neither, a
-    /// parameter that may be NULL with nothing said. An <c>OUTPUT</c> or table-valued parameter is never refused.
+    /// parameter that may be NULL with nothing said. An <c>OUTPUT</c> or table-valued parameter is never refused. A refused one
+    /// with a default may say it is NULL (0.45, <c>defaultNull</c>), and no other.
     /// </summary>
     private static IrParameter NullArgument(IrJsonObject json, IrParameter parameter)
     {
+        var defaultNull = json.OptionalBoolean("defaultNull");
+        if (defaultNull is false)
+            throw new IrFormatException(json.PathOf("defaultNull"), "is false, which is never written: a parameter whose default isn't a NULL it refuses leaves it out.");
+        if (defaultNull is true && !parameter.HasDefault)
+            throw new IrFormatException(json.PathOf("defaultNull"), "is true, but hasDefault is false: only a parameter with a default has a NULL one.");
         if (json.OptionalBoolean("nullable") is not { } nullable)
         {
             if (json.Has("refusedBy") || json.Has("nullableBecause"))
                 throw new IrFormatException(json.PathOf("nullable"), $"is missing, but {(json.Has("refusedBy") ? "refusedBy" : "nullableBecause")} is given: a parameter that says what a NULL argument does says whether it may be NULL.");
-            return parameter;
+            return defaultNull is true ? throw NotRefused(json) : parameter;
         }
 
         if (nullable)
         {
+            if (defaultNull is true)
+                throw NotRefused(json);
             if (json.Has("refusedBy"))
                 throw new IrFormatException(json.PathOf("refusedBy"), "is given, but nullable is true: a parameter a NULL argument may be sent for is refused by nothing.");
             var reasons = Reasons(json, "nullable", "nullableBecause");
@@ -938,9 +962,12 @@ public static class IrJsonReader
             throw new IrFormatException(json.PathOf("nullableBecause"), "is given, but nullable is false: a value that is never null has no reasons.");
         EquatableArray<IrRefusal> refusals = [.. json.Array("refusedBy").Select(r => Refusal(IrJsonObject.At(r.Item, r.Path)))];
         return refusals.Count > 0
-            ? parameter with { RefusedBy = refusals }
+            ? parameter with { RefusedBy = refusals, DefaultNull = defaultNull is true }
             : throw new IrFormatException(json.PathOf("refusedBy"), "is empty, but nullable is false: a refused parameter names what refuses it.");
     }
+
+    private static IrFormatException NotRefused(IrJsonObject json) =>
+        new(json.PathOf("defaultNull"), "is true, but nullable is not false: a NULL default is said only of a refused parameter, where it decides whether the parameter may be left out.");
 
     private static IrRefusal Refusal(IrJsonObject json)
     {

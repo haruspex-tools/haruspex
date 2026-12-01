@@ -116,7 +116,8 @@ A **document** is a JSON text, UTF-8 without a byte order mark, whose root is an
 of program handle one.
 
 **A writer** (a front end, or a tool that transforms documents):
-- must write `irVersion` as the oldest version that says all the document says: `"0.44"` when it holds a result column
+- must write `irVersion` as the oldest version that says all the document says: `"0.45"` when it holds a refused parameter
+  whose default is NULL (a parameter with `defaultNull`); else `"0.44"` when it holds a result column
   without a name (a field that is `unnamed`, anywhere); else `"0.43"` when it says what a NULL argument
   does to a parameter (a parameter with `nullable`); else `"0.42"` when it records an operation of a
   service's OpenAPI document (an endpoint with a `document`); else `"0.41"` when it holds a fact a filter
@@ -176,10 +177,12 @@ of program handle one.
   0.41, and a document labelled 0.41 that holds none; and must refuse an endpoint's `document` in a document labelled before
   0.42, and a document labelled 0.42 that has none, and an endpoint whose `schema` isn't its document's `openapi`; and must refuse
   a parameter's `nullable` in a document labelled before 0.43, and a document labelled 0.43 that has none; and must refuse a field
-  that is `unnamed` in a document labelled before 0.44, and a document labelled 0.44 that holds none;
+  that is `unnamed` in a document labelled before 0.44, and a document labelled 0.44 that holds none; and must refuse a
+  parameter's `defaultNull` in a document labelled before 0.45, and a document labelled 0.45 that has none;
 - must refuse a parameter's `refusedBy` without `nullable` false, its `nullableBecause` without `nullable` true or with a rule other
-  than `null-accepted`, `nullable` false for an `OUTPUT` or table-valued parameter, and a reason of the rule `null-accepted`
-  anywhere but a parameter;
+  than `null-accepted`, `nullable` false for an `OUTPUT` or table-valued parameter, a reason of the rule `null-accepted`
+  anywhere but a parameter, and a parameter's `defaultNull` other than `true`, without `nullable` false or without `hasDefault`
+  true;
 - must refuse a field with both `name` and `unnamed`, with neither, or with `unnamed` false, and a field that is `unnamed` in a
   type that is no rowset result's row;
 - must refuse an empty `description`;
@@ -237,7 +240,7 @@ in it, so it can't state:
   hold a binary value, one labelled 0.28 declare something, one labelled 0.29 explain something, one labelled 0.33 record a
   description, one labelled 0.34 hold an XML value, one labelled 0.35 a fact from `xml-schema` and one labelled 0.41 a fact
   from `filter`, each anywhere in it, one labelled 0.42 an endpoint with a `document`, one labelled 0.43 a parameter with
-  `nullable`, and one labelled 0.44 a column without a name; and a binary value before 0.27, any JSON or a fact from a declaration before 0.28, a
+  `nullable`, one labelled 0.44 a column without a name, and one labelled 0.45 a parameter with `defaultNull`; and a binary value before 0.27, any JSON or a fact from a declaration before 0.28, a
   reason's `detail` or a minimum in code points before 0.29, an XML value before 0.34, a fact from `xml-schema` before 0.35,
   and a fact from `filter` before 0.41, are
   refused wherever they are. JSON Schema can require or refuse a property at a fixed place, which the schema does
@@ -252,7 +255,9 @@ in it, so it can't state:
 ```jsonc
 {
   "irVersion": "0.33",                // versioned separately from the tool; a reader checks it first; the oldest that says it all
-                                      // (0.44 when it holds a result column without a name:
+                                      // (0.45 when it holds a refused parameter whose default is NULL:
+                                      // "A parameter a NULL argument fails", below;
+                                      // 0.44 when it holds a result column without a name:
                                       // "Columns without a name", below;
                                       // 0.43 when it says what a NULL argument does to a parameter:
                                       // "A parameter a NULL argument fails", below;
@@ -876,8 +881,16 @@ statement that may change something outside the procedure: a client may refuse N
 would have done. `refusedBy` lists, in the order of the body, each statement that ends such a path, where it is and its error in
 words from the SQL (`THROW 50001`, `THROW` for a number that isn't a literal, `RAISERROR severity 16`, or `an error the IF's
 condition may raise` where a condition that may fail lets the procedure go on past the `IF`). Those words and locations
-are for people, as a reason's are: only `nullable` is a claim, and `check` reports only a change of it. A parameter refused with
-`hasDefault` true may still be left out: the server accepts that call, which then fails as one that sent NULL.
+are for people, as a reason's are: only `nullable` is a claim, and `check` reports only a change of it. `an error the IF's
+condition may raise` goes on through the `IF`'s `ELSE` arm, if it has one, which the server takes when the condition raises.
+
+A parameter refused with `hasDefault` true may be left out: the server accepts that call, which takes the default. When that
+default is the literal NULL, the call then fails as one that sent NULL, and the parameter says so with `defaultNull` true (0.45,
+[decision 0161](../../docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)): it may not be left out.
+`defaultNull` is written only there, on a parameter with `nullable` false and `hasDefault` true, where it decides a claim, and is
+never written false: **its absence says nothing of what a default is**, only that leaving the parameter out isn't known to fail.
+`check` reports a parameter that keeps its default but may no longer be left out, or may be again
+(`parameter-left-out-changed`); a default that becomes or stops being NULL on a parameter that isn't refused is no change.
 
 `nullable` true, with one reason of the rule `null-accepted`, says that the body tests the parameter for NULL, as a guard would,
 but that a NULL may still not fail the call; its `at` is where the NULL's path is let through, and its `detail` says how. A
@@ -931,6 +944,11 @@ from each version is kept in [`tests/ir-versions`](../../tests/ir-versions/READM
 A version says which properties a document uses, not whose rules made its claims: a fix to a rule may change a claim without
 changing the format. From 0.30 a document names the build that wrote it (`source.writtenBy`), which says that; a document labelled
 before 0.30 names none, and its label says only which properties it uses.
+
+**0.45** (1 Dec 2026, a refused parameter whose default is NULL). A parameter's `defaultNull` ("A parameter a NULL argument fails",
+above; [decision 0161](../../docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)). Only a document
+that holds one is labelled 0.45: a document that holds none is written as before, labelled 0.44 or earlier by what else it says,
+and means what it meant: this reader reads it.
 
 **0.44** (30 Nov 2026, result columns without a name). A field that is `unnamed`, with no `name` ("Columns without a name",
 above; [decision 0159](../../docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md)), and the path segment `[#2]` for

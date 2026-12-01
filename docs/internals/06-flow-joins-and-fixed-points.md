@@ -173,7 +173,10 @@ The guard proves something to the caller as well. Every path a NULL `@product_id
 does anything, so a client that refuses NULL itself changes nothing the procedure would have done, and the parameter's schema
 leaves out `.nullable()`. That is a walk of its own (`Walker.NullArguments`), the body followed once for each parameter under the
 assumption that it was NULL at the call, with the same proof deciding which arm of each `IF` such a path can take
-([decision 0158](../decisions/0158-a-parameter-a-guard-refuses-null-is-required.md)).
+([decision 0158](../decisions/0158-a-parameter-a-guard-refuses-null-is-required.md)). A condition that may raise an error at run
+time adds one more path, through the `ELSE` arm, since the server takes it when the condition fails; one place,
+`Typer.NeverRaises`, says which conditions can't, from what the server was observed to do
+([decision 0161](../decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)).
 
 The fact is kept in the value itself, not beside it, so nothing has to remember to undo it. It holds exactly as long as the
 value: an assignment replaces the value, and a join with a path that didn't pass the guard (a loop's head after another pass,

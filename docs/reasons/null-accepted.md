@@ -14,7 +14,8 @@ through, and its detail says which of these it is:
   `RAISERROR` of severity 10 or less, or a `CATCH` that ends without an error;
 - a statement that may change something outside the procedure runs before the error: a write to a permanent table, `EXEC`, a
   transaction, or a statement after a `RAISERROR` of severity 16, or after an `IF` whose condition may raise an error (a
-  conversion, a division), either of which fails the call but lets the procedure go on;
+  conversion, a division), either of which fails the call but lets the procedure go on. A condition that can't raise, such as a
+  comparison of two strings or two integers, lets nothing past;
 - the parameter is assigned before it is tested, so the test reads another value than the caller's;
 - a `RAISERROR` whose severity is not a literal, or is 19 or more, or a loop or `GOTO`, which the walk doesn't follow.
 

@@ -245,6 +245,10 @@ public static partial class IrCombination
                     Description = Same(old.Description, parameter.Description),
                     RefusedBy = parameter.Nullable ? old.RefusedBy : parameter.RefusedBy,
                     NullableBecause = parameter.Nullable && old.Nullable ? parameter.NullableBecause : [],
+
+                    // Left out only where both may be (0.45): an application that leaves it out fails against a database whose default
+                    // is a NULL it refuses, so either such database makes it required, as either refusing NULL makes it refused.
+                    DefaultNull = old.HasDefault && parameter.HasDefault && (old.DefaultNull || parameter.DefaultNull),
                 });
             }
 

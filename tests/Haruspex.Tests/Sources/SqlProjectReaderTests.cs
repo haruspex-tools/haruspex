@@ -278,6 +278,20 @@ public partial class SqlProjectReaderTests
     }
 
     [Fact]
+    public void A_parameters_default_is_read_from_the_projects_script_as_written()
+    {
+        // A project's script is parsed as a folder's: the literal NULL is a NullLiteral, and the string 'NULL' and a bare word are not.
+        using var folder = new TempDirectory();
+        var read = Read(folder, Sdk(), ("p/one.sql", "CREATE PROCEDURE dbo.one @a int = NULL, @b nvarchar(10) = N'NULL', @c nvarchar(10) = none, @d int AS SELECT @a AS a;"));
+
+        var parameters = read.Model.Procedures.Single().Parameters;
+        Assert.IsType<NullLiteral>(parameters[0].Default);
+        Assert.IsType<StringLiteral>(parameters[1].Default);
+        Assert.IsNotType<NullLiteral>(parameters[2].Default);
+        Assert.Null(parameters[3].Default);
+    }
+
+    [Fact]
     public void Default_items_can_be_turned_off_and_their_excludes_added_to()
     {
         using var folder = new TempDirectory();

@@ -51,18 +51,19 @@ public partial class StatementFlowObservationTests
     [InlineData("tinyint", "COALESCE(@x, '300') = '300'", 244)]
     [InlineData("int", "COALESCE(@x, '99999999999') = '99999999999'", 248)]
     [InlineData("int", "ISNULL(@x, 1) / @zero = 0", 8134)]
-    public async Task A_condition_that_raises_an_error_takes_neither_arm_and_the_procedure_goes_on(string type, string test, int error)
+    public async Task A_condition_that_raises_an_error_takes_the_else_arm_and_the_procedure_goes_on(string type, string test, int error)
     {
-        // A conversion that overflows, or a division by zero, in an IF's condition hands the caller the error and skips the IF: the
-        // THROW in its arm never runs, and the write after it is made. So an IF whose condition may raise is a path that goes on,
-        // the call failed, as RAISERROR's is.
+        // A conversion that overflows, or a division by zero, in an IF's condition hands the caller the error and takes the ELSE arm,
+        // whatever the condition's truth would have been: the THROW in the first arm never runs, the write in the ELSE arm is made,
+        // and so is the one after the IF. So an IF whose condition may raise is a path through its ELSE arm that goes on, the call
+        // failed, as RAISERROR's is.
         string[] setup = [
             "CREATE TABLE dbo.obs_refuse_log (n int NOT NULL);",
-            $"CREATE PROCEDURE dbo.obs_refuse_raises @x {type} AS DECLARE @zero int = 0; IF {test} THROW 50001, N'x is required', 1; INSERT INTO dbo.obs_refuse_log VALUES (4);",
+            $"CREATE PROCEDURE dbo.obs_refuse_raises @x {type} AS DECLARE @zero int = 0; IF {test} THROW 50001, N'x is required', 1; ELSE INSERT INTO dbo.obs_refuse_log VALUES (3); INSERT INTO dbo.obs_refuse_log VALUES (4);",
         ];
 
         Assert.Equal(
-            $"written: 1 ~ {error}",
+            $"written: 2 ~ {error}",
             (await Run(setup, "SET XACT_ABORT OFF; EXEC dbo.obs_refuse_raises NULL; SELECT COUNT(*) AS written FROM dbo.obs_refuse_log;", errorsAsMessages: true)).ToString());
     }
 
@@ -126,14 +127,35 @@ public partial class StatementFlowObservationTests
             (await Run(setup, "BEGIN TRY EXEC dbo.obs_refuse_catch NULL, 1; END TRY BEGIN CATCH SELECT ERROR_NUMBER() AS caught; END CATCH SELECT COUNT(*) AS written FROM dbo.obs_refuse_log;")).ToString());
     }
 
-    [Fact]
-    public async Task A_parameter_left_out_takes_its_null_default_and_the_guard_fails_the_call()
+    [Theory]
+    [InlineData("int = NULL", "EXEC dbo.obs_refuse_default;", " ! 50001")]
+    [InlineData("int = null", "EXEC dbo.obs_refuse_default @x = DEFAULT;", " ! 50001")]
+    [InlineData("int = NULL", "EXEC dbo.obs_refuse_default DEFAULT;", " ! 50001")]
+    [InlineData("int = NULL", "EXEC dbo.obs_refuse_default @x = 4;", "x: 4")]
+    [InlineData("int = 5", "EXEC dbo.obs_refuse_default;", "x: 5")]
+    [InlineData("int = -1", "EXEC dbo.obs_refuse_default @x = DEFAULT;", "x: -1")]
+    [InlineData("nvarchar(10) = N'NULL'", "EXEC dbo.obs_refuse_default;", "x: NULL")]
+    [InlineData("nvarchar(10) = none", "EXEC dbo.obs_refuse_default;", "x: none")]
+    public async Task A_parameter_left_out_or_sent_default_takes_its_default_and_only_a_null_one_meets_the_guard(string declared, string call, string outcome)
     {
-        // The server accepts a call that leaves it out, so it keeps its default; the call then fails as one that sent NULL.
-        string[] setup = ["CREATE PROCEDURE dbo.obs_refuse_default @x int = NULL AS IF @x IS NULL THROW 50001, N'x is required', 1; SELECT @x AS x;"];
+        // The server accepts a call that leaves the parameter out, or sends DEFAULT for it, and the parameter then holds its
+        // default: the literal NULL fails at the guard as a NULL sent would, and any other default, the string 'NULL' and a bare
+        // word read as a string among them, passes it. So only a default written as NULL makes leaving the parameter out fail.
+        string[] setup = [$"CREATE PROCEDURE dbo.obs_refuse_default @x {declared} AS IF @x IS NULL THROW 50001, N'x is required', 1; SELECT @x AS x;"];
 
-        Assert.Equal(" ! 50001", (await Run(setup, "EXEC dbo.obs_refuse_default;")).ToString());
-        Assert.Equal("x: 4", (await Run(setup, "EXEC dbo.obs_refuse_default @x = 4;")).ToString());
+        Assert.Equal(outcome, (await Run(setup, call)).ToString());
+    }
+
+    [Fact]
+    public async Task A_procedures_defaults_are_in_its_definition_and_not_in_sys_parameters()
+    {
+        // sys.parameters records no default of a T-SQL procedure's parameter, not even that it has one; its definition holds the
+        // header as written. So a package extracted from a database keeps the default as text, which is parsed as a script's is.
+        string[] setup = ["CREATE PROCEDURE dbo.obs_refuse_default @x int = NULL, @y int = 5 AS SELECT @x AS x;"];
+
+        Assert.Equal(
+            "recorded: 0 | written: 1",
+            (await Run(setup, "SELECT COUNT(*) AS recorded FROM sys.parameters WHERE object_id = OBJECT_ID(N'dbo.obs_refuse_default') AND (has_default_value = 1 OR default_value IS NOT NULL); SELECT CASE WHEN OBJECT_DEFINITION(OBJECT_ID(N'dbo.obs_refuse_default')) LIKE N'%@x int = NULL, @y int = 5 AS%' THEN 1 ELSE 0 END AS written;")).ToString());
     }
 
     [Theory]

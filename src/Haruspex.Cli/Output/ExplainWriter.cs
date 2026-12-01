@@ -222,6 +222,10 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
                 w.WriteBoolean("hasDefault", parameter.HasDefault);
                 w.WriteBoolean("output", parameter.IsOutput);
 
+                // A default that is a NULL it refuses (IR 0.45), so a caller may not leave it out.
+                if (parameter.DefaultNull)
+                    w.WriteBoolean("defaultNull", true);
+
                 // What a NULL argument does (IR 0.43): each error that refuses it, or why it isn't refused where the body tests it.
                 w.WriteBoolean("nullable", parameter.Nullable);
                 if (!parameter.Nullable)
@@ -247,7 +251,9 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
         }
 
         Say(output, $"{obj.Id} {parameter.Name}: {IrClaimText.Value(parameter.Type, nullable: parameter.Nullable)}");
-        var leftOut = parameter.HasDefault ? ", or leave it out for its default" : "";
+        var leftOut = parameter.MayBeLeftOut ? ", or leave it out for its default"
+            : parameter.HasDefault ? ", nor leave it out: its default is NULL, which fails the call as a NULL sent does"
+            : "";
         if (parameter.Nullable)
         {
             Say(output, $"  a parameter of {obj.Id}, which is defined at {obj.At}; a caller may pass it as null{leftOut}");

@@ -1,3 +1,5 @@
+using Haruspex.Ir;
+
 namespace Haruspex.Tests.Ir;
 
 /// <summary>
@@ -23,5 +25,24 @@ public partial class IrCombinationTests
         var parameter = Assert.Single(Assert.Single(combined.Document.Objects).Parameters);
         Assert.False(parameter.Nullable);
         Assert.Equal("THROW 50001", Assert.Single(parameter.RefusedBy).Error);
+    }
+
+    [Theory]
+    [InlineData("NULL", "NULL", false)]
+    [InlineData("NULL", "0", false)]
+    [InlineData("0", "NULL", false)]
+    [InlineData("0", "1", true)]
+    public void A_refused_parameter_may_be_left_out_of_the_combined_document_only_where_neither_default_is_null(string baseline, string candidate, bool mayBeLeftOut)
+    {
+        // Decision 0161: an application that leaves it out fails against a database whose default is a NULL it refuses, so either
+        // makes it required, as either refusing NULL makes it refused; and the combined document still fits both.
+        static IrDocument Guarded(string value) => Infer($"CREATE PROCEDURE shop.get_order @order_id int = {value} AS\n{Guard}SELECT o.order_id, o.status FROM shop.orders AS o WHERE o.order_id = @order_id;");
+
+        var combined = Combine(Guarded(baseline), Guarded(candidate));
+
+        Assert.Empty(combined.Findings);
+        var parameter = Assert.Single(Assert.Single(combined.Document.Objects).Parameters);
+        Assert.Equal(mayBeLeftOut, parameter.MayBeLeftOut);
+        Assert.True(parameter.HasDefault);
     }
 }

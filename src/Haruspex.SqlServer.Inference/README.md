@@ -521,16 +521,42 @@ doesn't model, where this one only needs to know what each statement may do outs
   on that path, with no `NEXT VALUE FOR` and no `OUTPUT … INTO` another table. A write before the error stays at either
   `XACT_ABORT` setting (`A_write_before_the_throw_stays_at_either_xact_abort_setting_unless_a_callers_transaction_is_rolled_back`), so an `INSERT`, `EXEC`, transaction, `WAITFOR`, cursor or any
   other statement before the error means the NULL is accepted.
-- **A condition that may raise** takes neither arm: a conversion that overflows, a division by zero or a subquery of several rows
-  hands the caller the error and skips the `IF`, and the procedure goes on (`A_condition_that_raises_an_error_takes_neither_arm_and_the_procedure_goes_on`).
-  So unless the condition is only `IS NULL` and `IS NOT NULL` tests of variables, the walk also follows a path past the `IF` that
-  has failed, as after `RAISERROR`, and `refusedBy` names the condition's error.
+- **A condition that may raise** takes the `ELSE` arm: a conversion that overflows, a division by zero or a subquery of several
+  rows hands the caller the error and runs the `ELSE` arm, if there is one, whatever the condition's truth would have been, and the
+  procedure goes on (`A_condition_that_raises_an_error_takes_the_else_arm_and_the_procedure_goes_on`). So unless the condition can't
+  raise ("Conditions that can't raise", below), the walk also follows a path through the `ELSE` arm and past the `IF` that has
+  failed, as after `RAISERROR`, and `refusedBy` names the condition's error. One that can't raise adds no such path: it names no
+  error, and no write after the `IF` lets the NULL through.
 - **The NULL is accepted** at the first of: a `RETURN` or the end reached with no error; an assignment to the parameter; an
   effect; a `RAISERROR` whose severity isn't a literal, or is 19 or more; a loop or a `GOTO`, which the walk doesn't follow. When
   the body tests the parameter for NULL somewhere (a condition TRUE for NULL), the IR keeps that as the reason, `null-accepted`,
   whose detail says which; otherwise it says nothing.
 
 `OUTPUT` and table-valued parameters are never refused, and a query file's parameters are not walked for it yet.
+
+### Conditions that can't raise
+
+An `IF`'s condition raises an error at run time when a value in it can't be converted to the type it is compared as, when
+arithmetic overflows or divides by zero, when a function fails, or when a subquery gives several rows or fails itself. Most
+conditions in a procedure do none of these: `@kind = N'gift'` compares two strings, and `@count < 10` two integers. `Typer.NeverRaises`
+(`Typer.Raises.cs`) is the one place that decides it, from what is observed, and says a condition can't raise only where that holds
+under every setting of `ARITHABORT` and `ANSI_WARNINGS` ([decision 0161](../../docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)):
+
+- **Its operands** read a variable or a parameter, as declared, or a literal: an integer, a string or NULL. `ISNULL` and `COALESCE` of
+  such operands count too, where their conversions can't fail: `COALESCE` of integers or of strings, whose type is the widest of its
+  arguments'; `ISNULL` of strings, which cuts the second short to the first's type without an error, and of integers when the first
+  is a `bit`, the second's type is no wider, or the second is a literal in the first's range. `ISNULL(@tiny, 300)` overflows (220).
+  Anything else may raise: arithmetic, `CAST`, any other function, a subquery, `COLLATE`.
+- **Its comparisons**, with `BETWEEN` and `IN` of a list, compare two integers or bits (the narrower widens), two strings (a
+  `varchar` converts to `nvarchar`, which can't fail), or two values of one type of a family that converts to nothing else; NULL
+  compares with anything. A string compared with a number, a date or a GUID is converted to it and may not be one (245, 241,
+  8169), so it may raise. `LIKE` counts for two strings and no `ESCAPE`, since an `ESCAPE` of two characters fails (506).
+- **`NOT`, `AND`, `OR` and `IS [NOT] NULL`** of what can't raise can't raise either.
+
+`Comparisons_that_convert_nothing_or_only_widen_never_raise` observes each form at the ends of each type's range under both
+settings, and `Conditions_that_convert_by_precedence_overflow_or_read_a_subquery_raise` each that raises. A form not listed, such as
+a `decimal` compared with an `int`, which the server does without an error in every case tried, still may raise until it is
+observed: that claims less, never more.
 
 ## Flow statements
 

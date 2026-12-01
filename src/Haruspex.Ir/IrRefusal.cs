@@ -9,6 +9,6 @@ namespace Haruspex.Ir;
 /// <param name="Error">
 /// The statement and its error in words taken from the SQL, never a value of a run: <c>THROW 50001</c> for a literal number,
 /// <c>THROW</c> for any other, <c>RAISERROR severity 16</c>, or <c>an error the IF's condition may raise</c> for an <c>IF</c> whose
-/// condition may fail, which takes neither arm.
+/// condition may fail, which takes the ELSE arm and goes on.
 /// </param>
 public sealed record IrRefusal(string At, string Error);

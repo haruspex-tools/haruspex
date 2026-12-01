@@ -24,4 +24,29 @@ public partial class IrFitTests
         Assert.Equal(IrFitVerdict.Refused, finding.Verdict);
         Assert.Empty(IrFit.Of(refusing, accepting, new IrFitOptions()));
     }
+
+    [Fact]
+    public void A_parameter_the_application_may_leave_out_whose_default_is_now_a_null_refused_is_refused()
+    {
+        // Decision 0161: the application that leaves it out now sends a NULL that fails the call.
+        const string Guarded = "IF @order_id IS NULL THROW 50001, N'order_id is required', 1;\n" + ReadOrder;
+        var zero = Infer("CREATE PROCEDURE shop.order_card @order_id int = 0 AS\n" + Guarded);
+        var none = Infer("CREATE PROCEDURE shop.order_card @order_id int = NULL AS\n" + Guarded);
+
+        var finding = Assert.Single(IrFit.Of(zero, none, new IrFitOptions()));
+        Assert.Equal(IrChangeKind.ParameterLeftOutChanged, finding.Change.Kind);
+        Assert.Equal(IrFitVerdict.Refused, finding.Verdict);
+        Assert.Empty(IrFit.Of(none, zero, new IrFitOptions()));
+    }
+
+    [Fact]
+    public void A_parameter_added_whose_default_is_a_null_refused_is_refused_and_one_of_another_default_is_ignored()
+    {
+        var before = Infer("CREATE PROCEDURE shop.order_card AS SELECT 1 AS one;");
+        var none = Infer("CREATE PROCEDURE shop.order_card @order_id int = NULL AS\nIF @order_id IS NULL THROW 50001, N'order_id is required', 1;\n" + ReadOrder);
+        var zero = Infer("CREATE PROCEDURE shop.order_card @order_id int = 0 AS\nIF @order_id IS NULL THROW 50001, N'order_id is required', 1;\n" + ReadOrder);
+
+        Assert.Equal(IrFitVerdict.Refused, Assert.Single(IrFit.Of(before, none, new IrFitOptions()), f => f.Change.Kind == IrChangeKind.ParameterAdded).Verdict);
+        Assert.Equal(IrFitVerdict.Ignored, Assert.Single(IrFit.Of(before, zero, new IrFitOptions()), f => f.Change.Kind == IrChangeKind.ParameterAdded).Verdict);
+    }
 }

@@ -1,0 +1,163 @@
+{
+  "irVersion": "0.45",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-preview-b7af1d78",
+      "commit": "b7af1d78ffaf7ae0ea16df7c8ba3bcec625b8371"
+    },
+    "path": "database",
+    "files": {
+      "procedures/admit_at.sql": "e6bde3ceb1b7d5fd16c918661ceed360f866f27a1ef5d19904c5395d05efb3a6"
+    }
+  },
+  "objects": [
+    {
+      "id": "wicket.admit_at",
+      "name": "AdmitAt",
+      "kind": "procedure",
+      "at": "procedures/admit_at.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@ticket_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false,
+          "nullable": false,
+          "refusedBy": [
+            {
+              "at": "procedures/admit_at.sql:7:5",
+              "error": "THROW 50002"
+            }
+          ]
+        },
+        {
+          "name": "@gate_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": true,
+          "output": false,
+          "nullable": false,
+          "refusedBy": [
+            {
+              "at": "procedures/admit_at.sql:7:5",
+              "error": "THROW 50002"
+            }
+          ],
+          "defaultNull": true
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "AdmitAtRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "cardinality": "one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "AdmitAtRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "wicket.admit_at",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "ticket_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "gate_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

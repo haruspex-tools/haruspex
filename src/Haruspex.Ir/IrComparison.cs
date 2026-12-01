@@ -248,6 +248,10 @@ public static class IrComparison
                 // Only whether it is refused is a claim: where the errors are, and the reason one isn't, are for people, as a field's reasons are.
                 if (before.Nullable != after.Nullable)
                     Add(IrChangeKind.ParameterNullabilityChanged, path, Flag(before.Nullable), Flag(after.Nullable));
+
+                // A default that is now a NULL the parameter refuses, or no longer is (0.45); a default gained or lost is said above.
+                if (before.HasDefault == after.HasDefault && before.MayBeLeftOut != after.MayBeLeftOut)
+                    Add(IrChangeKind.ParameterLeftOutChanged, path, Flag(before.MayBeLeftOut), Flag(after.MayBeLeftOut));
             }
         }
 

@@ -107,7 +107,12 @@ internal sealed partial class Typer(
             SqlTypes.ToParameterShape(model, p.Type, p.At),
             // A table-valued parameter left out is an empty table (ParameterObservationTests), so READONLY is a default.
             HasDefault: p.Default is not null || p.IsReadOnly,
-            IsOutput: p.IsOutput)),
+            IsOutput: p.IsOutput)
+        {
+            // Every source reads a procedure's parameters from its text, so the default is as written: only NULL itself counts, not
+            // the string 'NULL' or a bare word, which the server reads as a string.
+            DefaultIsNull = p.Default is NullLiteral,
+        }),
     ];
 
     /// <summary>The result set a SELECT returns, or null if it returns none.</summary>

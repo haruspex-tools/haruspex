@@ -114,11 +114,13 @@ internal sealed partial class Walker
                     var then = thenTaken ? Walk([branch.ThenStatement], path) : null;
                     var otherwise = !elseTaken ? null : branch.ElseStatement is null ? path : Walk([branch.ElseStatement], path);
 
-                    // A condition that may raise an error (a conversion, arithmetic, a subquery of several rows) takes neither arm:
-                    // the caller is handed the error and the procedure goes on after the IF, as after RAISERROR (observed:
-                    // A_condition_that_raises_an_error_takes_neither_arm_and_the_procedure_goes_on). Only IS NULL tests of
-                    // variables can't raise.
-                    var raised = NeverRaises(branch.Predicate) ? null : Raised(path, new NullError(at, "an error the IF's condition may raise"), ends: false);
+                    // A condition that raises an error (a conversion, arithmetic, a subquery of several rows) hands the caller the
+                    // error and takes the ELSE arm, whatever the proof says of its truth, and the procedure goes on, as after
+                    // RAISERROR (observed: A_condition_that_raises_an_error_takes_the_else_arm_and_the_procedure_goes_on). One that
+                    // can't raise (Typer.NeverRaises) adds no such path, so it neither names an error nor lets a later write count.
+                    var raised = walker.typer.NeverRaises(branch.Predicate, scope) ? null : Raised(path, new NullError(at, "an error the IF's condition may raise"), ends: false);
+                    if (raised is not null && branch.ElseStatement is not null)
+                        raised = Walk([branch.ElseStatement], raised);
                     return NullPath.Join(NullPath.Join(then, otherwise), raised);
                 }
 
@@ -280,19 +282,6 @@ internal sealed partial class Walker
             statement.Accept(finder);
             return finder.Found;
         }
-
-        /// <summary>
-        /// Whether a condition can't raise an error: NOT, AND and OR over <c>IS NULL</c> and <c>IS NOT NULL</c> tests of variables and
-        /// parameters. Anything else may convert, divide or read a subquery, and so fail.
-        /// </summary>
-        private static bool NeverRaises(BooleanExpression condition) => condition switch
-        {
-            BooleanParenthesisExpression parenthesis => NeverRaises(parenthesis.Expression),
-            BooleanNotExpression not => NeverRaises(not.Expression),
-            BooleanBinaryExpression binary => NeverRaises(binary.FirstExpression) && NeverRaises(binary.SecondExpression),
-            BooleanIsNullExpression isNull => Typer.Strip(isNull.Expression) is VariableReference,
-            _ => false,
-        };
 
         private static int? Severity(RaiseErrorStatement raise) =>
             raise.SecondParameter is IntegerLiteral literal && int.TryParse(literal.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var severity) ? severity : null;

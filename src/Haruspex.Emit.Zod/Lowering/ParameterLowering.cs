@@ -63,7 +63,8 @@ internal static class ParameterLowering
     public static string Key(IrParameter parameter) => parameter.Name.StartsWith('@') ? parameter.Name[1..] : parameter.Name;
 
     /// <summary>
-    /// A parameter's property: its value, which may be null, and may be left out when the parameter has a default or is an
+    /// A parameter's property: its value, which may be null, and may be left out when the parameter has a default it may be left
+    /// out for or is an
     /// <c>OUTPUT</c> one (the procedure is then sent NULL for it, as <c>EXEC</c> with an unset variable would send).
     /// </summary>
     /// <remarks>
@@ -71,8 +72,10 @@ internal static class ParameterLowering
     /// interpreted procedure can't declare one <c>NOT NULL</c>, so NULL is a value it may be sent, and only a guard that ends every
     /// path a NULL takes in an error proves sending one never succeeds. This is the one place the schema follows it, and the
     /// generated function binds what the schema accepts, so its argument's type follows too
-    /// (<c>docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md</c>). One refused that has a default stays optional:
-    /// the server accepts a call that leaves it out. <c>z.unknown()</c> accepts NULL already.
+    /// (<c>docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md</c>). One refused that has a default stays optional,
+    /// since the server accepts a call that leaves it out, unless that default is NULL, which fails the call as a NULL sent does
+    /// (<see cref="IrParameter.MayBeLeftOut"/>, <c>docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md</c>).
+    /// <c>z.unknown()</c> accepts NULL already.
     /// </remarks>
     private static ZodExpression Property(IrParameter parameter, TypeLowering types)
     {
@@ -81,7 +84,7 @@ internal static class ParameterLowering
         var value = parameter.Content is { } content ? Sent(content, parameter.Type, types) : Value(parameter.Type, types);
         if (parameter.Type is not IrUnknownType && parameter.Nullable)
             value = value.Then("nullable");
-        if (parameter.HasDefault || parameter.IsOutput)
+        if (parameter.MayBeLeftOut || parameter.IsOutput)
             value = value.Then("optional");
         return parameter.IsOutput
             ? new Noted(value, new ZodNote("An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results."))

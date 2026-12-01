@@ -155,7 +155,7 @@ public class DescriptionTests
         var document = Infer("SELECT UPPER(d.name) AS name FROM kennel.dog AS d;");
 
         Assert.Null(IrDocumentDescribed(document));
-        Assert.Equal(IrDocument.FoldersVersion, IrDocument.ReadableVersions[12]);
+        Assert.Equal(IrDocument.FoldersVersion, IrDocument.ReadableVersions[13]);
         Assert.NotEqual(IrDocument.DescribedVersion, document.Version);
     }
 

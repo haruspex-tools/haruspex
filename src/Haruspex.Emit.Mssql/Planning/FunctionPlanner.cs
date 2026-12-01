@@ -180,9 +180,10 @@ internal static class FunctionPlanner
 
     /// <summary>
     /// How a parameter is sent. One that may be left out (a default, or an <c>OUTPUT</c> one with a default) is bound only when
-    /// given, since bound as undefined it is sent NULL. An <c>OUTPUT</c> one without a default is always bound: unbound, SQL
+    /// given, since bound as undefined it is sent NULL. One whose default is a NULL it refuses may not be left out
+    /// (<see cref="IrParameter.MayBeLeftOut"/>), so it is bound as one without a default is. An <c>OUTPUT</c> one without a default is always bound: unbound, SQL
     /// Server refuses the call (error 201), so NULL is sent when the caller leaves it out.
     /// </summary>
     private static Binding Bind(IrParameter parameter) =>
-        new(SchemaModuleNames.Key(parameter.Name), DriverTypes.Of(parameter.Type), parameter.IsOutput, OnlyWhenGiven: parameter.HasDefault);
+        new(SchemaModuleNames.Key(parameter.Name), DriverTypes.Of(parameter.Type), parameter.IsOutput, OnlyWhenGiven: parameter.MayBeLeftOut);
 }

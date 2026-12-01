@@ -37,10 +37,6 @@
           "nullable": false,
           "refusedBy": [
             {
-              "at": "procedures/scan.sql:4:1",
-              "error": "an error the IF's condition may raise"
-            },
-            {
               "at": "procedures/scan.sql:4:29",
               "error": "THROW 50003"
             }

@@ -65,6 +65,10 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
                     NullableBecause = p.Null is { Accepted: { } accepted, Tested: true }
                         ? [new IrNullReason(IrNullRule.NullAccepted, accepted.At.ToString()) { Detail = accepted.Detail }]
                         : [],
+
+                    // Written only where it decides a claim (decision 0161): a refused parameter whose NULL default fails the call
+                    // that leaves it out, so it may not be.
+                    DefaultNull = p.HasDefault && p.DefaultIsNull && p.Null is { Refused: true },
                 })
                 .ToList();
             foreach (var (key, definition) in analysis.Parameters.Select(p => p.TableType).OfType<(string, IrTableType)>())

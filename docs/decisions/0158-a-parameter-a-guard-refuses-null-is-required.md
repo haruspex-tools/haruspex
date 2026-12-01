@@ -21,11 +21,13 @@ The walk (`Walker.Refusals.cs`) follows one parameter at a time, assumed NULL at
   condition can be FALSE or UNKNOWN: the proof the guards already use (`Typer.Proves`). So `@x IS NULL`, `@x IS NULL OR @y IS
   NULL` (each parameter), `NOT (@x IS NOT NULL)` and `ISNULL(@x, '') = ''` or `COALESCE(@x, 0) = 0` take the first arm; `@x = ''`,
   `@x < 0` and `@x IS NULL AND @y IS NULL` may not.
-- A condition that may raise an error takes neither arm: the caller is handed the error and the procedure goes on after the `IF`,
-  so that path is one that failed and goes on, as after `RAISERROR`. Only a condition built from `IS NULL` and `IS NOT NULL` tests
-  of variables, with `NOT`, `AND` and `OR`, can't raise; any other may convert, divide or read a subquery. So `IF ISNULL(@x, '') = ''
-  THROW …` refuses NULL only when nothing with an effect follows the `IF`, and its `refusedBy` names the condition's error beside the
-  `THROW`.
+- A condition that may raise an error takes the `ELSE` arm, whatever its truth would have been: the caller is handed the error and
+  the procedure goes on through the `ELSE` arm, if there is one, and after the `IF`, so that path is one that failed and goes on, as
+  after `RAISERROR`, and its `refusedBy` names the condition's error beside the `THROW`. Decided 30 Nov 2026 as taking neither arm,
+  which the `IF`s observed then, with no `ELSE`, couldn't tell apart; corrected on 1 Dec 2026 in
+  [decision 0161](0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md). Which conditions can't raise is [decision 0161](0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)'s:
+  comparisons that convert nothing or only widen, of variables and literals, among others. Decided 30 Nov 2026 as only `IS NULL`
+  and `IS NOT NULL` tests of variables, and narrowed on 1 Dec 2026.
 - A path ends in an error at `THROW`, whatever its arguments, and at `RAISERROR` of a literal severity from 11 to 18 when nothing with an effect follows it
   before a `RETURN` or the end. Inside `TRY`, an error goes to `CATCH`, which must end in an error on every path.
 - The parameter is accepted at the first of: a `RETURN` or the end reached with no error; an assignment to it before a test; a
@@ -37,9 +39,10 @@ The walk (`Walker.Refusals.cs`) follows one parameter at a time, assumed NULL at
   has one: a write to a permanent table or to the caller's temporary table, `EXEC`, a transaction statement, and any statement
   not listed.
 
-A parameter with a default keeps `hasDefault`: the server accepts a call that leaves it out, and the call then fails as one that
-sent NULL, so the schema's `.optional()` stays and only `.nullable()` goes. That schema is looser than it could be, never wrong:
-leaving the parameter out fails at the server. Making it required would need the default's value, which the IR doesn't record. The JSON Schema document describes results, not
+A parameter with a default keeps `hasDefault`: the server accepts a call that leaves it out. Where the default is the literal
+NULL, the call then fails as one that sent NULL, so the parameter is required too
+([decision 0161](0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md), 1 Dec 2026); a default of any other value
+keeps `.optional()`, and only `.nullable()` goes. The JSON Schema document describes results, not
 parameters, so it doesn't change. `check` reports a parameter that becomes refused, or stops being refused, as a change of its
 claim (`parameter-nullability-changed`).
 
@@ -49,9 +52,9 @@ claim (`parameter-nullability-changed`).
   the procedure's call failed all the same.
 - A write before the `THROW` stays at either `XACT_ABORT` setting, whether the body or the caller sets it; only a transaction the
   caller began, which `XACT_ABORT ON` dooms, takes it back. A `CATCH` that writes before it throws again leaves its write.
-- A condition that raises an error takes neither arm, and the procedure goes on: `COALESCE(@x, '300') = '300'` of a `tinyint`
+- A condition that raises an error takes the `ELSE` arm, and the procedure goes on: `COALESCE(@x, '300') = '300'` of a `tinyint`
   (244), `COALESCE(@x, '99999999999') = '99999999999'` of an `int` (248) and a division by zero (8134) each skip the `THROW` in the
-  arm, and the `INSERT` after the `IF` is made. A `THROW` whose number is below 50000 fails itself (35100) and one with a NULL
+  first arm, and the `INSERT` in the `ELSE` arm and the one after the `IF` are made. A `THROW` whose number is below 50000 fails itself (35100) and one with a NULL
   message throws it empty; neither lets anything after it run.
 - `RAISERROR` of severity 16 hands the caller the error, but the procedure goes on: a write after it is made and a result after it
   is sent.
@@ -80,8 +83,9 @@ came after a `RAISERROR`, or rows came before a `RAISERROR` followed by `RETURN`
   nothing a reader needs.
 - *Follow loops and `GOTO`.* Possible with the result walk's fixed point, but a guard inside a loop is rare, and leaving them
   out only refuses less.
-- *Drop `.optional()` from a refused parameter with a NULL default.* The server accepts a call that leaves it out, and the IR
-  keeps what the declaration says; refusing it too would be the schema's own rule, not the server's.
+- *Drop `.optional()` from a refused parameter with a NULL default.* Done in
+  [decision 0161](0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md) (1 Dec 2026), once the IR recorded that the
+  default is NULL: the call that leaves it out fails at the server, so refusing it is the server's rule.
 
 **Reason.** Never claim more than the engine guarantees: a parameter is required only where the server fails every call that
 sends NULL and does nothing first that a refusal at the client would skip. The forms that look like a guard but aren't are the

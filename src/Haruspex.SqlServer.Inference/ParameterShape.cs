@@ -23,4 +23,11 @@ internal sealed record ParameterShape(string Name, Shape Type, bool HasDefault, 
     /// (<see cref="Walker.NullArguments"/>); null otherwise, when nothing is known of it.
     /// </summary>
     public NullArgument? Null { get; init; }
+
+    /// <summary>
+    /// Whether its declared default is the literal NULL, so that a call that leaves it out sends NULL (observed:
+    /// <c>A_parameter_left_out_or_sent_default_takes_its_default_and_only_a_null_one_meets_the_guard</c>); false when it has none,
+    /// or another. Why: docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md.
+    /// </summary>
+    public bool DefaultIsNull { get; init; }
 }

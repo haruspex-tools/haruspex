@@ -7,7 +7,7 @@ namespace Haruspex.Tests.Inference;
 /// ends in an error, before any statement with an effect outside the procedure. Each rule is observed in the differential tests'
 /// <c>StatementFlowObservationTests.Refusals.cs</c>, named where it matters; decision 0158 gives the reasons.
 /// </summary>
-public class NullArgumentTests
+public partial class NullArgumentTests
 {
     private const string Tables = """
         CREATE TABLE dbo.t (id int NOT NULL PRIMARY KEY, name nvarchar(10) NULL);
@@ -59,10 +59,10 @@ public class NullArgumentTests
     [Fact]
     public void A_condition_that_may_raise_names_its_error_beside_the_throw()
     {
-        // A_condition_that_raises_an_error_takes_neither_arm_and_the_procedure_goes_on: the call fails either way, and nothing follows.
-        var parameter = Parameter("IF ISNULL(@x, 0) = 0 THROW 50001, N'x', 1;\nSELECT @x AS x;");
+        // A_condition_that_raises_an_error_takes_the_else_arm_and_the_procedure_goes_on: the call fails either way, and nothing follows.
+        var parameter = Parameter("IF COALESCE(@x, '7') = '7' THROW 50001, N'x', 1;\nSELECT @x AS x;");
 
-        Assert.Equal(["p.sql:2:1 an error the IF's condition may raise", "p.sql:2:22 THROW 50001"], parameter.RefusedBy.Select(r => $"{r.At} {r.Error}"));
+        Assert.Equal(["p.sql:2:1 an error the IF's condition may raise", "p.sql:2:28 THROW 50001"], parameter.RefusedBy.Select(r => $"{r.At} {r.Error}"));
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public class NullArgumentTests
     [InlineData("WAITFOR DELAY '00:00:01';\nIF @x IS NULL THROW 50001, N'x', 1;", "the WAITFOR at p.sql:2:1 may change something outside the procedure")]
     [InlineData("DECLARE c CURSOR FOR SELECT t.id FROM dbo.t AS t;\nOPEN c;\nFETCH NEXT FROM c;\nIF @x IS NULL THROW 50001, N'x', 1;", "the DECLARE at p.sql:2:1 may change something outside the procedure")]
     [InlineData("SELECT NEXT VALUE FOR dbo.ticket_numbers AS n;\nIF @x IS NULL THROW 50001, N'x', 1;", "the SELECT at p.sql:2:1 may change something outside the procedure")]
-    [InlineData("IF COALESCE(@x, 7) = 7 THROW 50001, N'x', 1;\nINSERT INTO dbo.t (id) VALUES (1);", "an error the IF's condition may raise at p.sql:2:1 lets the procedure go on to the INSERT at p.sql:3:1")]
+    [InlineData("IF COALESCE(@x, '7') = '7' THROW 50001, N'x', 1;\nINSERT INTO dbo.t (id) VALUES (1);", "an error the IF's condition may raise at p.sql:2:1 lets the procedure go on to the INSERT at p.sql:3:1")]
     [InlineData("IF @x IS NULL OR @y / 0 = 1 THROW 50001, N'x', 1;\nINSERT INTO dbo.t (id) VALUES (1);", "an error the IF's condition may raise at p.sql:2:1 lets the procedure go on to the INSERT at p.sql:3:1")]
     [InlineData("WHILE @y > 0 SET @y -= 1;\nIF @x IS NULL THROW 50001, N'x', 1;", "the WHILE at p.sql:2:1 changes where the body goes next")]
     [InlineData("BEGIN TRY\n  IF @x IS NULL THROW 50001, N'x', 1;\nEND TRY\nBEGIN CATCH\n  INSERT INTO dbo.t (id) VALUES (1);\n  THROW;\nEND CATCH", "the INSERT at p.sql:6:3")]
@@ -130,15 +130,5 @@ public class NullArgumentTests
 
         Assert.True(parameter.Nullable);
         Assert.Empty(parameter.NullableBecause);
-    }
-
-    [Fact]
-    public void A_parameter_with_a_default_is_refused_and_may_still_be_left_out()
-    {
-        // A_parameter_left_out_takes_its_null_default_and_the_guard_fails_the_call: the server's call still accepts it left out.
-        var parameter = Parameter("IF @x IS NULL THROW 50001, N'x', 1;", parameters: "@x int = NULL, @y int");
-
-        Assert.False(parameter.Nullable);
-        Assert.True(parameter.HasDefault);
     }
 }

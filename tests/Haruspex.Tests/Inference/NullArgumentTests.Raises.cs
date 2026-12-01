@@ -1,0 +1,71 @@
+namespace Haruspex.Tests.Inference;
+
+public partial class NullArgumentTests
+{
+    private const string Typed = "@x int, @y int, @b bigint, @t tinyint, @k nvarchar(10), @v varchar(10), @d date, @e date, @m decimal(5,2)";
+
+    [Theory]
+    [InlineData("@y = 1")]
+    [InlineData("@k = N'gift'")]
+    [InlineData("@v = N'gift'")]
+    [InlineData("@k = 'gift'")]
+    [InlineData("@y < @b")]
+    [InlineData("@t = 300")]
+    [InlineData("@t = -1")]
+    [InlineData("@y = NULL")]
+    [InlineData("@y IN (1, 2, NULL)")]
+    [InlineData("@y BETWEEN 1 AND @b")]
+    [InlineData("@k LIKE N'g%'")]
+    [InlineData("@d = @e")]
+    [InlineData("NOT (@y > 0 AND @k <> N'gift')")]
+    [InlineData("COALESCE(@k, @v, N'') = N''")]
+    [InlineData("ISNULL(@t, 0) = 0")]
+    [InlineData("ISNULL(@b, @y) = 0")]
+    [InlineData("ISNULL(@v, @k) = N''")]
+    public void A_condition_that_cant_raise_adds_no_failed_path(string test)
+    {
+        // Comparisons_that_convert_nothing_or_only_widen_never_raise: a NULL @x takes the THROW, and no other path goes on to the
+        // INSERT, so @x is refused by the THROW alone.
+        var parameter = Parameter($"IF @x IS NULL OR {test} THROW 50001, N'x', 1;\nINSERT INTO dbo.t (id) VALUES (1);", parameters: Typed);
+
+        Assert.False(parameter.Nullable, string.Join("; ", parameter.NullableBecause.Select(r => r.Detail)));
+        Assert.Equal(["THROW 50001"], parameter.RefusedBy.Select(r => r.Error));
+    }
+
+    [Theory]
+    [InlineData("@k = 1")]
+    [InlineData("@v = @d")]
+    [InlineData("@m = @y")]
+    [InlineData("@y = 3000000000")]
+    [InlineData("ISNULL(@t, 300) = 0")]
+    [InlineData("ISNULL(@t, @y) = 0")]
+    [InlineData("ISNULL(@y, '') = ''")]
+    [InlineData("COALESCE(@t, '300') = '300'")]
+    [InlineData("@y + 1 > 0")]
+    [InlineData("CAST(@y AS tinyint) = 1")]
+    [InlineData("ABS(@y) > 0")]
+    [InlineData("EXISTS (SELECT 1 FROM dbo.t AS t)")]
+    [InlineData("(SELECT t.id FROM dbo.t AS t) = @y")]
+    [InlineData("@k LIKE N'a' ESCAPE N'b'")]
+    [InlineData("@k COLLATE Latin1_General_CI_AS = N'gift'")]
+    public void A_condition_that_may_raise_lets_the_procedure_go_on_past_it(string test)
+    {
+        // Conditions_that_convert_by_precedence_overflow_or_read_a_subquery_raise, and anything not observed: the error skips the
+        // THROW and the INSERT is made, so the NULL is accepted, saying which error let it go on.
+        var parameter = Parameter($"IF @x IS NULL OR {test} THROW 50001, N'x', 1;\nINSERT INTO dbo.t (id) VALUES (1);", parameters: Typed);
+
+        Assert.True(parameter.Nullable);
+        Assert.Contains("an error the IF's condition may raise at p.sql:2:1 lets the procedure go on to the INSERT", Assert.Single(parameter.NullableBecause).Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_condition_that_may_raise_goes_on_through_the_else_arm()
+    {
+        // A_condition_that_raises_an_error_takes_the_else_arm_and_the_procedure_goes_on: the proof says the first arm is taken for
+        // a NULL, but the error takes the ELSE arm, whose write is made.
+        var parameter = Parameter("IF COALESCE(@t, '300') = '300' THROW 50001, N'x', 1;\nELSE INSERT INTO dbo.t (id) VALUES (1);", name: "@t", parameters: Typed);
+
+        Assert.True(parameter.Nullable);
+        Assert.Contains("lets the procedure go on to the INSERT at p.sql:3:6", Assert.Single(parameter.NullableBecause).Detail, StringComparison.Ordinal);
+    }
+}
