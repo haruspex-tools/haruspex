@@ -34,23 +34,23 @@ public sealed record IrDocument(
     public static IReadOnlyList<string> ReadableVersions { get; } = [CurrentVersion];
 
     /// <summary>
-    /// Whether it declares the response of an external REST endpoint: a declaration in <see cref="Endpoints"/>, or a claim that an
+    /// Whether it declares the response of an external REST endpoint: a declaration in <see cref="IrDeclarations.Endpoints"/>, or a claim that an
     /// object reads one (<see cref="IrOverrideSetting.EndpointJson"/>).
     /// </summary>
-    internal bool DeclaresEndpoints => Endpoints.Count > 0 || Overrides.Any(o => o.Setting == IrOverrideSetting.EndpointJson);
+    internal bool DeclaresEndpoints => Declarations.Endpoints.Count > 0 || Overrides.Any(o => o.Setting == IrOverrideSetting.EndpointJson);
 
     /// <summary>
-    /// Whether it declares a parameter's JSON: a declaration in <see cref="Parameters"/>, a parameter's
+    /// Whether it declares a parameter's JSON: a declaration in <see cref="IrDeclarations.Parameters"/>, a parameter's
     /// <see cref="IrParameter.Content"/>, or a claim that an object reads one (<see cref="IrOverrideSetting.ParameterJson"/>).
     /// </summary>
     internal bool DeclaresParameters =>
-        Parameters.Count > 0 || Overrides.Any(o => o.Setting == IrOverrideSetting.ParameterJson) || Objects.Any(o => o.Parameters.Any(p => p.Content is not null));
+        Declarations.Parameters.Count > 0 || Overrides.Any(o => o.Setting == IrOverrideSetting.ParameterJson) || Objects.Any(o => o.Parameters.Any(p => p.Content is not null));
 
     /// <summary>
-    /// Whether it declares the JSON a CLR function returns: a declaration in <see cref="Functions"/>, or a claim that an object reads
+    /// Whether it declares the JSON a CLR function returns: a declaration in <see cref="IrDeclarations.Functions"/>, or a claim that an object reads
     /// one (<see cref="IrOverrideSetting.FunctionJson"/>).
     /// </summary>
-    internal bool DeclaresFunctions => Functions.Count > 0 || Overrides.Any(o => o.Setting == IrOverrideSetting.FunctionJson);
+    internal bool DeclaresFunctions => Declarations.Functions.Count > 0 || Overrides.Any(o => o.Setting == IrOverrideSetting.FunctionJson);
 
     /// <summary>
     /// The table types the document's table-valued parameters take, by the key a parameter names (<see cref="IrParameter.TableType"/>),
@@ -59,28 +59,10 @@ public sealed record IrDocument(
     public EquatableMap<string, IrTableType> TableTypes { get; init; } = [];
 
     /// <summary>
-    /// The columns the config file declares to hold JSON of a schema, each with the files it read (0.28), sorted by column. Empty
-    /// when none is declared.
+    /// The columns, endpoints, parameters and CLR functions a person declared to hold JSON of a schema, each with the files it read;
+    /// empty when nothing is declared.
     /// </summary>
-    public EquatableArray<IrColumnDeclaration> Columns { get; init; } = [];
-
-    /// <summary>
-    /// The external REST endpoints the config file declares a response for, each with the files it read (0.36), sorted by
-    /// endpoint. Empty when none is declared.
-    /// </summary>
-    public EquatableArray<IrEndpointDeclaration> Endpoints { get; init; } = [];
-
-    /// <summary>
-    /// The procedures' and functions' parameters declared to hold JSON of a schema, each with the files it read (0.37), sorted by
-    /// parameter. Empty when none is declared.
-    /// </summary>
-    public EquatableArray<IrParameterDeclaration> Parameters { get; init; } = [];
-
-    /// <summary>
-    /// The CLR functions' values and table functions' columns declared to return JSON of a schema, each with the files it read
-    /// (0.40), sorted by function and then column. Empty when none is declared.
-    /// </summary>
-    public EquatableArray<IrFunctionDeclaration> Functions { get; init; } = [];
+    public IrDeclarations Declarations { get; init; } = new();
 
     /// <summary>
     /// The claims made by the config file rather than inferred: a nullability, a type or a value set an override
@@ -106,10 +88,7 @@ public sealed record IrDocument(
         && IrDocumentOrder.Overrides(this).SequenceEqual(IrDocumentOrder.Overrides(other))
         && Folds == other.Folds
         && TableTypes == other.TableTypes
-        && IrDocumentOrder.Columns(this).SequenceEqual(IrDocumentOrder.Columns(other))
-        && IrDocumentOrder.Endpoints(this).SequenceEqual(IrDocumentOrder.Endpoints(other))
-        && IrDocumentOrder.Parameters(this).SequenceEqual(IrDocumentOrder.Parameters(other))
-        && IrDocumentOrder.Functions(this).SequenceEqual(IrDocumentOrder.Functions(other));
+        && Declarations == other.Declarations;
 
     /// <summary>A hash that ignores order, as equality does: from what the document holds, not where.</summary>
     public override int GetHashCode() =>

@@ -195,7 +195,7 @@ in it, so it can't state:
 - **a name that names nothing**: a `ref` must name a type in `types`, a value set's `fold` a fold in `folds`, a parameter's
   `tableType` a table type in `tableTypes`, a `column-json` claim's `via` a declared column, an `endpoint-json` claim's `via` a
   declared endpoint, a `parameter-json` claim's `via` a declared parameter, a `function-json` claim's `via` a declared function's
-  value or column, a parameter's `content` a parameter `parameters` declares, and a source's `builds` its `package`
+  value or column, a parameter's `content` a parameter `declarations.parameters` declares, and a source's `builds` its `package`
   or a reference with a `sha256`; a declaration's `files` must hold
   its own `schema`; a table type must be one a parameter takes, a parameter may refer to a named type only as the rows of its table
   type, a table type's row has scalar fields, and a key's columns are the table type's;
@@ -587,13 +587,13 @@ An override is `{ "object", "path", "setting", "via"?, "why"? }`: a claim the co
 that what the database proves and what a person asserts stay apart. `setting` is `not-null` (declared never null), `type`
 (declared an imported schema), `exact-values` (a `collation` value set declared exact), `results` (the results declared,
 not inferred; with `via`, a caller's results include a declared callee's, named by `via`) or (0.28) `column-json` (the object
-reads a column declared to hold JSON of a schema, named by `via` as `schema.table.column`, which `columns` must declare; its
+reads a column declared to hold JSON of a schema, named by `via` as `schema.table.column`, which `declarations.columns` must declare; its
 `path` is `results`) or (0.36) `endpoint-json` (the object reads the response declared for an external REST endpoint, named by
-`via` as its method and URL, `GET https://billing.example/plans/{id}`, which `endpoints` must declare; its `path` is `results`)
+`via` as its method and URL, `GET https://billing.example/plans/{id}`, which `declarations.endpoints` must declare; its `path` is `results`)
 or (0.37) `parameter-json` (the object takes a parameter declared to hold JSON of a schema, or reaches a body that does, named by
-`via` as `schema.object.@name`, which `parameters` must declare; its `path` is `results`) or (0.40) `function-json` (the object
+`via` as `schema.object.@name`, which `declarations.parameters` must declare; its `path` is `results`) or (0.40) `function-json` (the object
 calls a CLR function whose value is declared to be JSON of a schema, or reads such a CLR table function's column, or reaches a body
-that does, named by `via` as `schema.function` or `schema.function.column`, which `functions` must declare; its `path` is
+that does, named by `via` as `schema.function` or `schema.function.column`, which `declarations.functions` must declare; its `path` is
 `results`).
 `why` is the reason the config
 file gives, when it needs one. An emitter needs neither: the types already carry the result.
@@ -609,7 +609,7 @@ from declared finds each kind here.
 | that a value may be null, or a result absent | a reason whose rule is `declared`, among a value's reasons to be null or a result's `missingBecause`; its `at` is the procedure declared ("Null reasons", above) |
 | a value set, or a minimum length | a facet whose `from` is `{ "declared": "<what>" }`, naming the column or the procedure declared ("Facets", below) |
 | a claim made over what was inferred | an entry in `overrides`, by its `setting`: `not-null`, `type`, `exact-values`, `results`, `column-json`, `endpoint-json`, `parameter-json` or `function-json` ("Unknowns and overrides", above) |
-| the JSON a column, an endpoint, a parameter or a CLR function holds | the declarations themselves: `columns`, `endpoints`, `parameters` and `functions`, each with the hash of every file it read ("Column declarations", "Endpoint declarations", "Parameter declarations" and "Function declarations", below) |
+| the JSON a column, an endpoint, a parameter or a CLR function holds | the declarations themselves, under `declarations`: `columns`, `endpoints`, `parameters` and `functions`, each with the hash of every file it read ("Column declarations", "Endpoint declarations", "Parameter declarations" and "Function declarations", below) |
 | that a package was built from a project, so its keys are enforced | `source.builds`, and the baseline's ("A document", above) |
 | what the callers' sessions set | `source.session` ("A document", above) |
 
@@ -829,9 +829,23 @@ setting and `via`; two spaces of indentation, LF line endings, no byte order mar
 absolute paths. Characters are escaped only where JSON requires it. A CI check that compares the file sees a change only
 when the claims change. Another writer need not write the same bytes, but must write a document a reader reads as the same.
 
+## Declarations
+
+What a person declares JSON to be is written under one key, `declarations`, which holds four lists: `columns`, `endpoints`,
+`parameters` and `functions`, each below. Under one key, none is read for a part of the document of the same name (an object's
+`parameters`, a table type's `columns`). `declarations` is left out when nothing is declared, and must not be written empty, and
+each list in it the same.
+
+```jsonc
+"declarations": {
+  "columns": [{ "column": "sales.orders.settings", "schema": "schemas/settings.schema.json", "files": { … } }],
+  "parameters": [{ "parameter": "shop.place_order.@order", "schema": "schemas/order.schema.json", "files": { … } }]
+}
+```
+
 ## Column declarations
 
-`columns` (0.28) lists the columns declared to hold JSON of a schema, by the config file or by the extended property
+`declarations.columns` (0.28) lists the columns declared to hold JSON of a schema, by the config file or by the extended property
 `haruspex.jsonSchema` in the SQL, which the document doesn't tell apart (decision 0141), sorted by `column`; it is left out when
 none is, and must not be written empty. Each is `{ "column", "schema", "pointer"?, "files" }`: the column as `schema.table.column`; the
 schema file, relative to the folder of the config file and `/`-separated; the JSON Pointer to the schema used inside the file,
@@ -844,14 +858,14 @@ hash makes a change to its text a change to the document, which `haruspex check`
 
 ## Endpoint declarations
 
-`endpoints` (0.36) lists the external REST endpoints the config file declares a response for, sorted by method and then `url`;
-it is left out when none is, and must not be written empty. Each is `{ "method", "url", "schema", "pointer"?, "files" }`: the HTTP
-method, one of `GET`, `POST`, `PUT`, `PATCH` and `DELETE`; the URL as the declaration writes it, each `{name}` standing for one
-segment of its path or one value of its query; and the schema, pointer and `files` as a column declaration has them. A
-declaration types the body of the reply that a call of `sys.sp_invoke_external_rest_endpoint` reads into its envelope's
-`result`, where every URL and method the call may send match it, as a claim a person makes about someone else's service, which
-the generated code checks. The envelope around it is the server's, observed, and claimed without a declaration
-([decision 0140](../../docs/decisions/0140-a-rest-response-is-typed-from-a-schema-declared-for-its-endpoint.md)).
+`declarations.endpoints` (0.36) lists the external REST endpoints the config file declares a response for, sorted by method and
+then `url`; it is left out when none is, and must not be written empty. Each is `{ "method", "url", "schema", "pointer"?, "files"
+}`: the HTTP method, one of `GET`, `POST`, `PUT`, `PATCH` and `DELETE`; the URL as the declaration writes it, each `{name}`
+standing for one segment of its path or one value of its query; and the schema, pointer and `files` as a column declaration has
+them. A declaration types the body of the reply that a call of `sys.sp_invoke_external_rest_endpoint` reads into its envelope's
+`result`, where every URL and method the call may send match it, as a claim a person makes about someone else's service, which the
+generated code checks. The envelope around it is the server's, observed, and claimed without a declaration ([decision
+0140](../../docs/decisions/0140-a-rest-response-is-typed-from-a-schema-declared-for-its-endpoint.md)).
 
 An endpoint that is an operation of a service's OpenAPI document (0.42, the config file's `services`) has `document`, `{ "url",
 "openapi" }`: the service's URL, which the operation's path follows in `url`, and the document as the config file names it, a
@@ -903,10 +917,10 @@ explains, and claims nothing its absence doesn't: either way a caller may send N
 
 ## Parameter declarations
 
-`parameters` (0.37) lists the procedures' and functions' parameters declared to hold JSON of a schema that the document's objects
-take or rest on, sorted by `parameter`; it is left out when there is none, and must not be written empty. Each is
-`{ "parameter", "schema", "pointer"?, "files" }`: the parameter as `schema.object.@name`, each part as the source names it, in the
-IR's brackets when it holds a dot or a bracket ("Names and identity", above); and the schema, pointer and `files` as a column
+`declarations.parameters` (0.37) lists the procedures' and functions' parameters declared to hold JSON of a schema that the
+document's objects take or rest on, sorted by `parameter`; it is left out when there is none, and must not be written empty. Each
+is `{ "parameter", "schema", "pointer"?, "files" }`: the parameter as `schema.object.@name`, each part as the source names it, in
+the IR's brackets when it holds a dot or a bracket ("Names and identity", above); and the schema, pointer and `files` as a column
 declaration has them. A parameter so declared has `content` beside its `type`: what a non-null value of it parses to, as declared,
 the JSON a caller is to send, which its `type`, the SQL type it is sent as, still bounds. A declaration is a claim about every
 caller, which the body's reads of the parameter take as given until it is assigned, and which the generated code checks before it
@@ -916,27 +930,27 @@ sends a value ([decision 0143](../../docs/decisions/0143-a-parameter-s-json-may-
 "parameters": [{ "name": "@order", "type": { "kind": "string", "sql": "nvarchar(max)" },
   "content": { "ref": "PlaceOrderOrder" }, "hasDefault": false, "output": false }],
 // …
-"parameters": [{ "parameter": "shop.place_order.@order", "schema": "schemas/order.schema.json",
-  "files": { "schemas/order.schema.json": "…" } }]
+"declarations": { "parameters": [{ "parameter": "shop.place_order.@order", "schema": "schemas/order.schema.json",
+  "files": { "schemas/order.schema.json": "…" } }] }
 ```
 
 ## Function declarations
 
-`functions` (0.40) lists the CLR functions' values and table functions' columns declared to return JSON of a schema that the
-document's objects rest on, sorted by `function` and then `column`, a value before any column; it is left out when there is none,
+`declarations.functions` (0.40) lists the CLR functions' values and table functions' columns declared to return JSON of a schema
+that the document's objects rest on, sorted by `function` and then `column`, a value before any column; it is left out when there is none,
 and must not be written empty. Each is `{ "function", "column"?, "schema", "pointer"?, "files" }`: the function as
 `schema.function`, each part as the source names it, in the IR's brackets when it holds a dot or a bracket ("Names and identity",
 above); the table function's column, left out for a scalar function's value; and the schema, pointer and `files` as a column
 declaration has them. The function's .NET code is not in the project, so a declaration is a claim about it, which every call or
 read takes as what the text holds, typed as JSON text of the schema's type, and which the generated code checks. It says nothing
 of NULL, which stays the value's own ([decision 0151](../../docs/decisions/0151-json-a-clr-function-returns-may-be-declared.md)).
-A table function's column is listed here, not in `columns`, which holds a table's.
+A table function's column is listed here, not in `declarations.columns`, which holds a table's.
 
 ```jsonc
-"functions": [
+"declarations": { "functions": [
   { "function": "rest.get_plan", "schema": "schemas/plan.schema.json", "files": { "schemas/plan.schema.json": "…" } },
   { "function": "io.read_lines", "column": "payload", "schema": "schemas/stock-line.schema.json", "files": { … } }
-]
+] }
 ```
 
 ## Changelog
@@ -958,7 +972,8 @@ document of the same source claimed. The rules that held a label to what a docum
 it holds stay, and one becomes a rule of its own: a document that names its baseline's writer names its own. A set may be named `output` or `returnValue`: the `mssql` emitter
 refuses those names (HAR5203), since they are its keys, not the format's. A parameter's NULL fields are named for what they
 claim: `nullable` false with `refusedBy` is `refusesNull` true with `refusedBy`, `nullable` true with `nullableBecause` is
-`acceptedBecause` alone, and `defaultNull` is `defaultRefused`. A result's two ways not to arrive are two fields: `mayBeAbsent`
+`acceptedBecause` alone, and `defaultNull` is `defaultRefused`. The four declarations, `columns`, `endpoints`, `parameters` and
+`functions`, are under one key, `declarations` (`IrDocument.Declarations`), each list as it was. A result's two ways not to arrive are two fields: `mayBeAbsent`
 with `absentBecause` (`no-rows`) for a set that arrives with no value, and `mayBeMissing` with `missingBecause` (`not-run`,
 `not-in-both`, `declared`) for one that may not arrive at all, which `check` reports apart (`became-may-be-missing`,
 `became-always-returned`); `check`'s `parameter-nullability-changed` is

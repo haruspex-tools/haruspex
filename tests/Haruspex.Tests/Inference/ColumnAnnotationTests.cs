@@ -94,7 +94,7 @@ public class ColumnAnnotationTests
         var configured = Run(Procedure, "", Configured).Expected();
 
         Assert.Equal(configured.Objects, annotated.Objects);
-        Assert.Equal(configured.Columns, annotated.Columns);
+        Assert.Equal(configured.Declarations.Columns, annotated.Declarations.Columns);
         Assert.Equal(configured.Overrides, annotated.Overrides);
         Assert.IsType<IrJsonText>(Field(annotated, "settings").Type);
         Assert.Equal(["fast", "slow"], Assert.IsType<IrScalar>(Field(annotated, "mode").Type).Facets?.Values?.Items.Select(v => v.Text));
@@ -105,7 +105,7 @@ public class ColumnAnnotationTests
     {
         var doc = Run(Procedure, Annotation()).Expected();
 
-        var declared = Assert.Single(doc.Columns);
+        var declared = Assert.Single(doc.Declarations.Columns);
         Assert.Equal(("shop.orders.settings", "schemas/settings.schema.json", null), (declared.Column, declared.Schema, declared.Pointer));
         Assert.Equal(["schemas/settings.schema.json"], declared.Files.Keys);
         var claim = Assert.Single(doc.Overrides, o => o.Setting == IrOverrideSetting.ColumnJson);
@@ -119,7 +119,7 @@ public class ColumnAnnotationTests
             "CREATE PROCEDURE shop.p AS SELECT json_value(o.settings, '$.speed') AS speed FROM shop.orders AS o;",
             "EXEC sp_addextendedproperty N'HARUSPEX.JSONSCHEMA', N'schemas/settings.schema.json#/$defs/other', N'schema', N'SHOP', N'table', N'Orders', N'column', N'SETTINGS';").Expected();
 
-        var declared = Assert.Single(doc.Columns);
+        var declared = Assert.Single(doc.Declarations.Columns);
         Assert.Equal(("shop.orders.settings", "/$defs/other"), (declared.Column, declared.Pointer));
         Assert.Equal(["high", "low"], Assert.IsType<IrScalar>(Field(doc, "speed").Type).Facets?.Values?.Items.Select(v => v.Text).Order(StringComparer.Ordinal));
     }
@@ -135,7 +135,7 @@ public class ColumnAnnotationTests
 
         var doc = package.Infer([new("parcels", "get_parcel")], config).Expected();
 
-        var route = Assert.Single(doc.Columns, c => c.Column == "parcels.parcel.route");
+        var route = Assert.Single(doc.Declarations.Columns, c => c.Column == "parcels.parcel.route");
         Assert.Equal(("schemas/stops.schema.json", "/$defs/route"), (route.Schema, route.Pointer));
         Assert.Contains(doc.Overrides, o => o.Setting == IrOverrideSetting.ColumnJson && o.Via == "parcels.parcel.route");
     }
@@ -183,7 +183,7 @@ public class ColumnAnnotationTests
     {
         var doc = TwoPackages("shop.orders", Both("[SqlColumn].[shop].[orders].[settings]")).Expected();
 
-        Assert.Equal("shop.orders.settings", Assert.Single(doc.Columns).Column);
+        Assert.Equal("shop.orders.settings", Assert.Single(doc.Declarations.Columns).Column);
         Assert.IsType<IrJsonText>(Field(doc, "settings").Type);
         Assert.Equal("The settings of the order.", Field(doc, "settings").Description);
     }
@@ -235,7 +235,7 @@ public class ColumnAnnotationTests
         var run = Run(Procedure, Annotation(), Configured);
 
         Assert.Empty(run.Diagnostics);
-        Assert.Equal(Run(Procedure, "", Configured).Expected().Columns, run.Expected().Columns);
+        Assert.Equal(Run(Procedure, "", Configured).Expected().Declarations.Columns, run.Expected().Declarations.Columns);
     }
 
     [Theory]
@@ -265,7 +265,7 @@ public class ColumnAnnotationTests
 
         Assert.Equal(
             [("shop.orders.settings", "schemas/settings.schema.json"), ("shop.returns.settings", "schemas/copy.schema.json")],
-            doc.Columns.Select(c => (c.Column, c.Schema)).Order());
+            doc.Declarations.Columns.Select(c => (c.Column, c.Schema)).Order());
     }
 
     [Fact]
@@ -273,7 +273,7 @@ public class ColumnAnnotationTests
     {
         var doc = Run(Procedure, "EXEC sp_addextendedproperty N'haruspex.jsonSchema', N'schemas/settings.schema.json', N'SCHEMA', N'archive', N'TABLE', N'orders', N'COLUMN', N'settings';").Expected();
 
-        Assert.Equal("archive.orders.settings", Assert.Single(doc.Columns).Column);
+        Assert.Equal("archive.orders.settings", Assert.Single(doc.Declarations.Columns).Column);
         Assert.DoesNotContain(doc.Overrides, o => o.Setting == IrOverrideSetting.ColumnJson);
         Assert.IsNotType<IrJsonText>(Field(doc, "settings").Type);
     }
@@ -307,7 +307,7 @@ public class ColumnAnnotationTests
         Assert.Equal("HAR4116", code);
         Assert.Contains($"{named} isn't read", message, StringComparison.Ordinal);
         var doc = run.Expected();
-        Assert.Empty(doc.Columns);
+        Assert.Empty(doc.Declarations.Columns);
         Assert.DoesNotContain(doc.Overrides, o => o.Setting == IrOverrideSetting.ColumnJson);
     }
 
@@ -352,7 +352,7 @@ public class ColumnAnnotationTests
     {
         var doc = Run(Procedure, "EXEC sp_addextendedproperty N'jsonSchema', N'schemas/absent.schema.json', N'SCHEMA', N'shop', N'TABLE', N'orders', N'COLUMN', N'settings';").Expected();
 
-        Assert.Empty(doc.Columns);
+        Assert.Empty(doc.Declarations.Columns);
     }
 
     // ---- check -------------------------------------------------------------------------------------------------

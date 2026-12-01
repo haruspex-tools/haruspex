@@ -84,6 +84,6 @@ the same. A document that declares one is 0.40, which a 0.39 reader refuses.
 
 **In the code:** `FunctionDeclaration`, `FunctionDeclarationCheck`, `ColumnDeclarationCheck.Problem`, `JsonSchemaAnnotations` and
 `ColumnSchema.DeclareFunction` in the config layer; `DeclaredFunction`, `DeclaredFunctions`, `Typer.CallFunction` and
-`Typer.ReadClrTable` in the inference; `IrFunctionDeclaration`, `IrDocument.Functions` and `IrOverrideSetting.FunctionJson` in
+`Typer.ReadClrTable` in the inference; `IrFunctionDeclaration`, `IrDeclarations.Functions` and `IrOverrideSetting.FunctionJson` in
 the IR; `Typer.SourceKind` for `AUTO`; `ClrFunctionJsonTests`, `ForJsonAutoTests`, `ClrJsonObservationTests` and
 `ClrFunctionObservationTests`.

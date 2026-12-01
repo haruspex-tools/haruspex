@@ -60,6 +60,7 @@ public class RecordEqualityTests
         ["Haruspex.Config.NamingReplacement"] = "NamingRulesTests.A_rules_equality_keeps_the_laws",
         ["Haruspex.Config.ObjectPattern"] = "ObjectPatternTests.Its_equality_keeps_the_laws",
         ["Haruspex.Collections.EquatableMap`2"] = "EquatableMapTests.Equality_is_reflexive_symmetric_and_transitive_and_equal_maps_hash_equal",
+        ["Haruspex.Ir.IrDeclarations"] = "IrDeclarationsTests.Its_equality_keeps_the_laws_and_ignores_order",
         ["Haruspex.Ir.IrDocument"] = "IrJsonReaderTests.A_document_read_equals_one_whose_sorted_lists_were_in_another_order",
         ["Haruspex.SqlServer.Inference.FieldShape"] = "ValueEqualityTests.The_equality_of_fields_keeps_the_laws_and_leaves_out_the_columns_they_read",
         ["Haruspex.SqlServer.Inference.ColumnSlot"] = "ValueEqualityTests.A_table_variables_column_is_one_place_whatever_the_case_of_its_names",

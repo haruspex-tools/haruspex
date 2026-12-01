@@ -22,28 +22,28 @@ public enum IrOverrideSetting
     /// <summary>
     /// The object reads a column the config file declares to hold JSON of a schema (0.28), named by <see cref="IrOverride.Via"/>,
     /// so what it returns of that JSON rests on the declaration, not on the database
-    /// (<see cref="IrDocument.Columns"/>).
+    /// (<see cref="IrDeclarations.Columns"/>).
     /// </summary>
     ColumnJson,
 
     /// <summary>
     /// The object reads the response the config file declares an external REST endpoint to send (0.36), named by
     /// <see cref="IrOverride.Via"/> as <see cref="IrEndpointDeclaration.Endpoint"/> gives it, so what it returns of that response
-    /// rests on the declaration, not on the database (<see cref="IrDocument.Endpoints"/>).
+    /// rests on the declaration, not on the database (<see cref="IrDeclarations.Endpoints"/>).
     /// </summary>
     EndpointJson,
 
     /// <summary>
     /// The object reads a procedure's or function's parameter declared to hold JSON of a schema (0.37), named by
     /// <see cref="IrOverride.Via"/> as <see cref="IrParameterDeclaration.Parameter"/> gives it, so what it returns of that JSON rests
-    /// on the declaration, a claim about every caller, not on the database (<see cref="IrDocument.Parameters"/>).
+    /// on the declaration, a claim about every caller, not on the database (<see cref="IrDeclarations.Parameters"/>).
     /// </summary>
     ParameterJson,
 
     /// <summary>
     /// The object reads JSON a CLR function is declared to return (0.40), its value or a table function's column, named by
     /// <see cref="IrOverride.Via"/> as <see cref="IrFunctionDeclaration.Declared"/> gives it, so what it returns of that JSON rests
-    /// on the declaration, a claim about the function's .NET code, not on the database (<see cref="IrDocument.Functions"/>).
+    /// on the declaration, a claim about the function's .NET code, not on the database (<see cref="IrDeclarations.Functions"/>).
     /// </summary>
     FunctionJson,
 }

@@ -131,7 +131,8 @@ public static class IrInference
         // document is recorded where a claim rests on it: a document may hold hundreds, of which the SQL calls a few
         // (docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md).
         var called = endpoints.Where(e => !e.Operation || claims.Any(c => c.Setting == IrOverrideSetting.EndpointJson && c.Via == e.Record.Endpoint)).Select(e => e.Record);
-        return new Succeeded<IrDocument>(document with { Overrides = [.. claims], Folds = folds, Columns = [.. columns.Select(c => c.Record)], Endpoints = [.. called], Parameters = [.. recorded], Functions = [.. read] }, [.. warnings]);
+        var declared = new IrDeclarations { Columns = [.. columns.Select(c => c.Record)], Endpoints = [.. called], Parameters = [.. recorded], Functions = [.. read] };
+        return new Succeeded<IrDocument>(document with { Overrides = [.. claims], Folds = folds, Declarations = declared }, [.. warnings]);
     }
 
     /// <summary>

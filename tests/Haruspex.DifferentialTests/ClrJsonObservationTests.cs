@@ -119,7 +119,7 @@ public class ClrJsonObservationTests(SqlServerFixture server)
         var ir = project.Infer(project.Procedures, read.Expected()).Expected();
 
         Assert.Empty(ir.Unknowns);
-        Assert.Equal(2, ir.Functions.Count);
+        Assert.Equal(2, ir.Declarations.Functions.Count);
         foreach (var procedure in new[] { "dbo.plans", "dbo.plan_texts", "dbo.lines" })
             Assert.Empty(IrValidator.Validate(ir, procedure, await clr.RunAsync(procedure)).Violations);
     }

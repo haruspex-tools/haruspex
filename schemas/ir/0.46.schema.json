@@ -220,37 +220,8 @@
         "$ref": "#/$defs/tableType"
       }
     },
-    "columns": {
-      "description": "The columns the config file declares to hold JSON of a schema, sorted by column (0.28).",
-      "type": "array",
-      "minItems": 1,
-      "items": {
-        "$ref": "#/$defs/columnDeclaration"
-      }
-    },
-    "endpoints": {
-      "description": "The external REST endpoints the config file declares a response for, sorted by method and then url (0.36).",
-      "type": "array",
-      "minItems": 1,
-      "items": {
-        "$ref": "#/$defs/endpointDeclaration"
-      }
-    },
-    "parameters": {
-      "description": "The procedures' and functions' parameters declared to hold JSON of a schema, sorted by parameter (0.37).",
-      "type": "array",
-      "minItems": 1,
-      "items": {
-        "$ref": "#/$defs/parameterDeclaration"
-      }
-    },
-    "functions": {
-      "description": "The CLR functions' values and table functions' columns declared to return JSON of a schema, sorted by function and then column, a value before any column (0.40).",
-      "type": "array",
-      "minItems": 1,
-      "items": {
-        "$ref": "#/$defs/functionDeclaration"
-      }
+    "declarations": {
+      "$ref": "#/$defs/declarations"
     },
     "unknowns": {
       "type": "array",
@@ -756,6 +727,46 @@
         "at"
       ],
       "additionalProperties": false
+    },
+    "declarations": {
+      "description": "What the document declares JSON to be (0.28, 0.36, 0.37, 0.40): each list a person's declarations of one kind, with the files each read. Left out when nothing is declared, and each list in it left out when empty.",
+      "type": "object",
+      "properties": {
+        "columns": {
+          "description": "The columns the config file declares to hold JSON of a schema, sorted by column (0.28).",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/columnDeclaration"
+          }
+        },
+        "endpoints": {
+          "description": "The external REST endpoints the config file declares a response for, sorted by method and then url (0.36).",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/endpointDeclaration"
+          }
+        },
+        "parameters": {
+          "description": "The procedures' and functions' parameters declared to hold JSON of a schema, sorted by parameter (0.37).",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/parameterDeclaration"
+          }
+        },
+        "functions": {
+          "description": "The CLR functions' values and table functions' columns declared to return JSON of a schema, sorted by function and then column, a value before any column (0.40).",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/functionDeclaration"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1
     },
     "result": {
       "description": "One result set.",

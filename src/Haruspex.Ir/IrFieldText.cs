@@ -36,16 +36,16 @@ public static class IrFieldText
         // A CLR function's declared JSON (0.40) is what its .NET code returns, which may leave out a key its schema doesn't require.
         const string Function = "the schema a CLR function is declared to return doesn't require the key";
         var combined = document.Source.Baseline is not null;
-        var columns = document.Columns.Count > 0;
-        var parameters = document.Parameters.Count > 0;
-        var functions = document.Functions.Count > 0;
+        var columns = document.Declarations.Columns.Count > 0;
+        var parameters = document.Declarations.Parameters.Count > 0;
+        var functions = document.Declarations.Functions.Count > 0;
         string[] why =
         [
             .. combined ? [Combined] : (string[])[],
             .. columns ? [Declared] : (string[])[],
             .. parameters ? [Parameter] : (string[])[],
             .. functions ? [Function] : (string[])[],
-            .. document.Endpoints.Count > 0 || (!combined && !columns && !parameters && !functions) ? [Rest] : (string[])[],
+            .. document.Declarations.Endpoints.Count > 0 || (!combined && !columns && !parameters && !functions) ? [Rest] : (string[])[],
         ];
         return string.Join("; or ", why);
     }

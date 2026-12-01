@@ -115,7 +115,7 @@ public partial class RestEndpointTests
     {
         var doc = Calling("N'https://gateway.example/billing/plans/7'");
 
-        var read = Assert.Single(doc.Endpoints);
+        var read = Assert.Single(doc.Declarations.Endpoints);
         Assert.Equal(("GET", "https://gateway.example/billing/plans/{id}", "openapi/billing.json", "/paths/~1plans~1{id}/get/responses"), (read.Method, read.Address, read.Schema, read.Pointer));
         Assert.Equal(["openapi/billing.json"], read.Files.Keys);
     }
@@ -142,6 +142,6 @@ public partial class RestEndpointTests
         var doc = Calling("N'https://gateway.example/billing/plans/7'", Both);
 
         AssertDeclared(doc, "GET https://gateway.example/billing/plans/{plan}");
-        Assert.Equal("schemas/plan.json", Assert.Single(doc.Endpoints).Schema);
+        Assert.Equal("schemas/plan.json", Assert.Single(doc.Declarations.Endpoints).Schema);
     }
 }

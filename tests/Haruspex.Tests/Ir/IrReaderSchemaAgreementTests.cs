@@ -89,9 +89,10 @@ public class IrReaderSchemaAgreementTests
         // parameter or function, and a function's column, which the claim names with it; the columns, endpoints, parameters and
         // functions as a whole; and the file's own hash.
         if ((key == "via" && target["setting"]?.GetValue<string>() is "column-json" or "endpoint-json" or "parameter-json" or "function-json")
-            || (location.Length == 0 && key is "columns" or "endpoints" or "parameters" or "functions")
-            || (location.StartsWith("/functions/", StringComparison.Ordinal) && key == "column")
-            || ((location.StartsWith("/columns/", StringComparison.Ordinal) || location.StartsWith("/endpoints/", StringComparison.Ordinal) || location.StartsWith("/parameters/", StringComparison.Ordinal) || location.StartsWith("/functions/", StringComparison.Ordinal))
+            || (location.Length == 0 && key == "declarations")
+            || (location == "/declarations" && key is "columns" or "endpoints" or "parameters" or "functions")
+            || (location.StartsWith("/declarations/functions/", StringComparison.Ordinal) && key == "column")
+            || (location.StartsWith("/declarations/", StringComparison.Ordinal)
                 && location.EndsWith("/files", StringComparison.Ordinal) && At(JsonNode.Parse(File)!, location[..^"/files".Length])["schema"]?.GetValue<string>() == key))
         {
             Assert.Empty(schemaErrors);
@@ -201,7 +202,7 @@ public class IrReaderSchemaAgreementTests
         ["a package's hash that is not one"] = (Everything, json => json["source"]!["sha256"] = "not-a-hash", null),
         ["a reference's hash that is not one"] = (Everything, json => json["source"]!["references"]![1]!["sha256"] = "zzz", null),
         ["a source file's hash that is not one"] = (Derived, json => FirstFile(json["source"]!["files"]!).ReplaceWith("zzz"), null),
-        ["a declared column's file hash in capitals"] = (Declared, json => FirstFile(json["columns"]![0]!["files"]!).ReplaceWith(new string('E', 64)), null),
+        ["a declared column's file hash in capitals"] = (Declared, json => FirstFile(json["declarations"]!["columns"]![0]!["files"]!).ReplaceWith(new string('E', 64)), null),
         ["a fold's class of no characters"] = (Everything, json => json["folds"]!.AsObject().Single().Value!["classes"]!["A"] = "", null),
 
         // What only a document combining two databases says, in a document of one database; and a combined one without its baseline,
@@ -264,14 +265,14 @@ public class IrReaderSchemaAgreementTests
         // A fact an XML schema collection proves (0.35): only in 0.35, where a document holds one.
 
         // A declared endpoint's response (0.36): only in 0.36, where a document declares one, each once, with its file's hash.
-        ["an endpoint of a method no reply has a body for"] = (Endpoints, json => json["endpoints"]![0]!["method"] = "HEAD", null),
-        ["an empty list of endpoints"] = (Endpoints, json => json["endpoints"] = new JsonArray(), null),
-        ["a declared endpoint's file hash in capitals"] = (Endpoints, json => FirstFile(json["endpoints"]![0]!["files"]!).ReplaceWith(new string('C', 64)), null),
+        ["an endpoint of a method no reply has a body for"] = (Endpoints, json => json["declarations"]!["endpoints"]![0]!["method"] = "HEAD", null),
+        ["an empty list of endpoints"] = (Endpoints, json => json["declarations"]!["endpoints"] = new JsonArray(), null),
+        ["a declared endpoint's file hash in capitals"] = (Endpoints, json => FirstFile(json["declarations"]!["endpoints"]![0]!["files"]!).ReplaceWith(new string('C', 64)), null),
 
         // A declared parameter (0.37): only in 0.37, where a document declares one, each once, with its file's hash; and a parameter's
         // content only there.
-        ["an empty list of parameters"] = (Parameters, json => json["parameters"] = new JsonArray(), null),
-        ["a declared parameter's file hash in capitals"] = (Parameters, json => FirstFile(json["parameters"]![0]!["files"]!).ReplaceWith(new string('C', 64)), null),
+        ["an empty list of parameters"] = (Parameters, json => json["declarations"]!["parameters"] = new JsonArray(), null),
+        ["a declared parameter's file hash in capitals"] = (Parameters, json => FirstFile(json["declarations"]!["parameters"]![0]!["files"]!).ReplaceWith(new string('C', 64)), null),
         ["a parameter's content with no parameter declared"] = (Endpoints, json => json["objects"]![0]!["parameters"]![0]!["content"] = JsonNode.Parse("""{ "kind": "string" }"""), NamesNothing),
         ["a claim on a declared column the document doesn't declare"] = (Everything, json => json["overrides"]![0]!["setting"] = "column-json", NamesNothing),
 

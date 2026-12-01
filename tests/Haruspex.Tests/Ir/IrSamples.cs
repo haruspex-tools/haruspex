@@ -287,14 +287,17 @@ internal static class IrSamples
                     Values: new IrValueSet([new IrValue("fast", IsString: true), new IrValue("slow", IsString: true)], IrValueMatch.Exact, [new IrFactSource(IrFactSourceKind.Declared, "sales.orders.settings")]))), IrPresence.Optional, []),
             ],
         }),
-        Columns =
-        [
-            new IrColumnDeclaration(
-                "sales.orders.settings",
-                "schemas/order-settings.schema.json",
-                "/$defs/settings",
-                new Dictionary<string, string> { ["schemas/order-settings.schema.json"] = Hash('a'), ["schemas/common.schema.json"] = Hash('b') }.ToEquatableMap(f => f.Key, f => f.Value)),
-        ],
+        Declarations = new()
+        {
+            Columns =
+            [
+                new IrColumnDeclaration(
+                    "sales.orders.settings",
+                    "schemas/order-settings.schema.json",
+                    "/$defs/settings",
+                    new Dictionary<string, string> { ["schemas/order-settings.schema.json"] = Hash('a'), ["schemas/common.schema.json"] = Hash('b') }.ToEquatableMap(f => f.Key, f => f.Value)),
+            ],
+        },
         Overrides = [.. Binary.Overrides, new IrOverride("sales.get_order", "results", IrOverrideSetting.ColumnJson, null) { Via = "sales.orders.settings" }],
     };
 
@@ -441,15 +444,18 @@ internal static class IrSamples
     /// </summary>
     public static IrDocument Endpoints { get; } = SchemaFacts with
     {
-        Endpoints =
-        [
-            new IrEndpointDeclaration(
-                "GET",
-                "https://billing.example/plans/{id}",
-                "schemas/plan.schema.json",
-                "/$defs/plan",
-                new Dictionary<string, string> { ["schemas/plan.schema.json"] = Hash('c'), ["schemas/tier.schema.json"] = Hash('d') }.ToEquatableMap(f => f.Key, f => f.Value)),
-        ],
+        Declarations = SchemaFacts.Declarations with
+        {
+            Endpoints =
+            [
+                new IrEndpointDeclaration(
+                    "GET",
+                    "https://billing.example/plans/{id}",
+                    "schemas/plan.schema.json",
+                    "/$defs/plan",
+                    new Dictionary<string, string> { ["schemas/plan.schema.json"] = Hash('c'), ["schemas/tier.schema.json"] = Hash('d') }.ToEquatableMap(f => f.Key, f => f.Value)),
+            ],
+        },
         Overrides = [.. SchemaFacts.Overrides, new IrOverride("sales.get_order", "results", IrOverrideSetting.EndpointJson, null) { Via = "GET https://billing.example/plans/{id}" }],
     };
 
@@ -462,14 +468,17 @@ internal static class IrSamples
         Objects = [.. Endpoints.Objects.Select(o => o.Id == "sales.get_order" && o.Parameters.Count > 0
             ? o with { Parameters = [o.Parameters[0] with { Content = new IrScalar(IrScalarKind.String, null, null, null) }, .. o.Parameters.Skip(1)] }
             : o)],
-        Parameters =
-        [
-            new IrParameterDeclaration(
-                "sales.get_order.@order_id",
-                "schemas/order.schema.json",
-                "/$defs/order",
-                new Dictionary<string, string> { ["schemas/order.schema.json"] = Hash('e'), ["schemas/customer.schema.json"] = Hash('f') }.ToEquatableMap(f => f.Key, f => f.Value)),
-        ],
+        Declarations = Endpoints.Declarations with
+        {
+            Parameters =
+            [
+                new IrParameterDeclaration(
+                    "sales.get_order.@order_id",
+                    "schemas/order.schema.json",
+                    "/$defs/order",
+                    new Dictionary<string, string> { ["schemas/order.schema.json"] = Hash('e'), ["schemas/customer.schema.json"] = Hash('f') }.ToEquatableMap(f => f.Key, f => f.Value)),
+            ],
+        },
         Overrides = [.. Endpoints.Overrides, new IrOverride("sales.get_order", "results", IrOverrideSetting.ParameterJson, null) { Via = "sales.get_order.@order_id" }],
     };
 
@@ -480,11 +489,14 @@ internal static class IrSamples
     /// </summary>
     public static IrDocument Functions { get; } = Parameters with
     {
-        Functions =
-        [
-            new IrFunctionDeclaration("rest.get_plan", null, "schemas/plan.schema.json", null, new Dictionary<string, string> { ["schemas/plan.schema.json"] = Hash('a'), ["schemas/tier.schema.json"] = Hash('c') }.ToEquatableMap(f => f.Key, f => f.Value)),
-            new IrFunctionDeclaration("io.read_lines", "payload", "schemas/line.schema.json", "/$defs/line", new Dictionary<string, string> { ["schemas/line.schema.json"] = Hash('b'), ["schemas/sku.schema.json"] = Hash('d') }.ToEquatableMap(f => f.Key, f => f.Value)),
-        ],
+        Declarations = Parameters.Declarations with
+        {
+            Functions =
+            [
+                new IrFunctionDeclaration("rest.get_plan", null, "schemas/plan.schema.json", null, new Dictionary<string, string> { ["schemas/plan.schema.json"] = Hash('a'), ["schemas/tier.schema.json"] = Hash('c') }.ToEquatableMap(f => f.Key, f => f.Value)),
+                new IrFunctionDeclaration("io.read_lines", "payload", "schemas/line.schema.json", "/$defs/line", new Dictionary<string, string> { ["schemas/line.schema.json"] = Hash('b'), ["schemas/sku.schema.json"] = Hash('d') }.ToEquatableMap(f => f.Key, f => f.Value)),
+            ],
+        },
         Overrides =
         [
             .. Parameters.Overrides,
@@ -547,17 +559,20 @@ internal static class IrSamples
     /// </summary>
     public static IrDocument Documented { get; } = Filtered with
     {
-        Endpoints =
-        [
-            .. Filtered.Endpoints,
-            new IrEndpointDeclaration(
-                "GET",
-                "https://gateway.example/billing/plans/{id}",
-                "openapi/billing.json",
-                "/paths/~1plans~1{id}/get/responses",
-                new Dictionary<string, string> { ["openapi/billing.json"] = Hash('f'), ["openapi/shared.json"] = Hash('a') }.ToEquatableMap(f => f.Key, f => f.Value),
-                new IrServiceDocument("https://gateway.example/billing", "openapi/billing.json")),
-        ],
+        Declarations = Filtered.Declarations with
+        {
+            Endpoints =
+            [
+                .. Filtered.Declarations.Endpoints,
+                new IrEndpointDeclaration(
+                    "GET",
+                    "https://gateway.example/billing/plans/{id}",
+                    "openapi/billing.json",
+                    "/paths/~1plans~1{id}/get/responses",
+                    new Dictionary<string, string> { ["openapi/billing.json"] = Hash('f'), ["openapi/shared.json"] = Hash('a') }.ToEquatableMap(f => f.Key, f => f.Value),
+                    new IrServiceDocument("https://gateway.example/billing", "openapi/billing.json")),
+            ],
+        },
         Overrides = [.. Filtered.Overrides, new IrOverride("sales.get_order", "results", IrOverrideSetting.EndpointJson, null) { Via = "GET https://gateway.example/billing/plans/{id}" }],
     };
 

@@ -191,17 +191,17 @@ public partial class RestEndpointTests
     public void The_ir_records_each_declaration_with_its_files_hashes()
     {
         var doc = Named("@url = N'https://billing.example/plans/7', @method = N'GET'");
-        var plan = Assert.Single(doc.Endpoints, e => e.Address == "https://billing.example/plans/{id}");
+        var plan = Assert.Single(doc.Declarations.Endpoints, e => e.Address == "https://billing.example/plans/{id}");
         Assert.Equal(("GET", "schemas/plan.json"), (plan.Method, plan.Schema));
         Assert.Equal(["schemas/plan.json"], plan.Files.Keys);
-        Assert.Equal(["schemas/plan.json", "schemas/plans.json"], Assert.Single(doc.Endpoints, e => e.Address == "https://billing.example/plans").Files.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["schemas/plan.json", "schemas/plans.json"], Assert.Single(doc.Declarations.Endpoints, e => e.Address == "https://billing.example/plans").Files.Keys.Order(StringComparer.Ordinal));
     }
 
     [Fact]
     public void A_changed_schema_file_is_a_change_check_reports()
     {
         var before = Named("@url = N'https://billing.example/plans/7', @method = N'GET'");
-        var after = before with { Endpoints = [.. before.Endpoints.Select(e => e.Address.EndsWith("{id}", StringComparison.Ordinal) ? e with { Files = e.Files.SetItem("schemas/plan.json", new string('0', 64)) } : e)] };
+        var after = before with { Declarations = before.Declarations with { Endpoints = [.. before.Declarations.Endpoints.Select(e => e.Address.EndsWith("{id}", StringComparison.Ordinal) ? e with { Files = e.Files.SetItem("schemas/plan.json", new string('0', 64)) } : e)] } };
 
         var change = Assert.Single(IrComparison.Compare(before, after));
         Assert.Equal(IrChangeKind.EndpointDeclarationChanged, change.Kind);

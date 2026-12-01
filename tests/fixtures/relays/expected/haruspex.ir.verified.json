@@ -608,23 +608,25 @@
       ]
     }
   },
-  "functions": [
-    {
-      "function": "io.read_lines",
-      "column": "payload",
-      "schema": "schemas/stock-line.schema.json",
-      "files": {
-        "schemas/stock-line.schema.json": "8b964a0e50df2884776210de10f9e4b5471a60d00363150203599e6a31744a36"
+  "declarations": {
+    "functions": [
+      {
+        "function": "io.read_lines",
+        "column": "payload",
+        "schema": "schemas/stock-line.schema.json",
+        "files": {
+          "schemas/stock-line.schema.json": "8b964a0e50df2884776210de10f9e4b5471a60d00363150203599e6a31744a36"
+        }
+      },
+      {
+        "function": "rest.get_plan",
+        "schema": "schemas/plan.schema.json",
+        "files": {
+          "schemas/plan.schema.json": "8f2b69d6f681a3a4253650b0a6e85eb26711f73336829fca44dba1eaedc5d6ea"
+        }
       }
-    },
-    {
-      "function": "rest.get_plan",
-      "schema": "schemas/plan.schema.json",
-      "files": {
-        "schemas/plan.schema.json": "8f2b69d6f681a3a4253650b0a6e85eb26711f73336829fca44dba1eaedc5d6ea"
-      }
-    }
-  ],
+    ]
+  },
   "unknowns": [],
   "overrides": [
     {

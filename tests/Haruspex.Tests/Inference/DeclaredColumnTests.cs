@@ -229,7 +229,7 @@ public partial class DeclaredColumnTests
     {
         var doc = Infer("CREATE PROCEDURE shop.p AS SELECT o.total FROM shop.orders AS o;");
 
-        Assert.Equal(["shop.orders.code", "shop.orders.doc", "shop.orders.extras", "shop.orders.settings"], doc.Columns.Select(c => c.Column).Order(StringComparer.Ordinal));
+        Assert.Equal(["shop.orders.code", "shop.orders.doc", "shop.orders.extras", "shop.orders.settings"], doc.Declarations.Columns.Select(c => c.Column).Order(StringComparer.Ordinal));
     }
 
     // ---- what can be declared ----------------------------------------------------------------------------------

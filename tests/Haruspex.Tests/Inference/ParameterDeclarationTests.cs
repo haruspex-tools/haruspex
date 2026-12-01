@@ -107,7 +107,7 @@ public class ParameterDeclarationTests
         var configured = Run("", parameters: Configured).Expected();
 
         Assert.Equal(configured.Objects, annotated.Objects);
-        Assert.Equal(configured.Parameters, annotated.Parameters);
+        Assert.Equal(configured.Declarations, annotated.Declarations);
         Assert.Equal(configured.Overrides, annotated.Overrides);
     }
 
@@ -115,7 +115,7 @@ public class ParameterDeclarationTests
     public void A_declaration_is_recorded_with_its_files_the_parameter_s_content_and_the_claim_of_the_object_that_takes_it()
     {
         var doc = Run("", parameters: Configured).Expected();
-        var declared = Assert.Single(doc.Parameters);
+        var declared = Assert.Single(doc.Declarations.Parameters);
         Assert.Equal(("shop.place_order.@order", "schemas/order.schema.json", null), (declared.Parameter, declared.Schema, declared.Pointer));
         Assert.Equal(["schemas/order.schema.json"], declared.Files.Keys);
         var parameter = Assert.Single(Object(doc, "shop.place_order").Parameters, p => p.Name == "@order");
@@ -130,7 +130,7 @@ public class ParameterDeclarationTests
     public void A_document_that_declares_no_parameter_lists_none_and_gives_no_content()
     {
         var doc = Run("").Expected();
-        Assert.Empty(doc.Parameters);
+        Assert.Empty(doc.Declarations.Parameters);
         Assert.All(doc.Objects.SelectMany(o => o.Parameters), p => Assert.Null(p.Content));
     }
 
@@ -142,7 +142,7 @@ public class ParameterDeclarationTests
             parameters: """ "shop.p.@order": { "json": "schemas/order.schema.json#/$defs/other" } """).Expected();
 
         Assert.Equal(["low", "high"], Values(FieldOf(doc, "shop.p", "speed")));
-        Assert.Equal("/$defs/other", Assert.Single(doc.Parameters).Pointer);
+        Assert.Equal("/$defs/other", Assert.Single(doc.Declarations.Parameters).Pointer);
     }
 
     // ---- NULL where the server can give it ---------------------------------------------------------------------
@@ -393,7 +393,7 @@ public class ParameterDeclarationTests
         var run = Run("", Annotation(), """ "SHOP.Place_Order.@ORDER": { "json": "schemas/order.schema.json" } """);
 
         Assert.Empty(run.Diagnostics);
-        Assert.Single(run.Expected().Parameters);
+        Assert.Single(run.Expected().Declarations.Parameters);
     }
 
     [Theory]

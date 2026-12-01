@@ -86,26 +86,7 @@ public static class IrJsonSchema
                 ("type", "object"),
                 ("minProperties", 1),
                 ("additionalProperties", Ref("tableType")))),
-            ("columns", Node(
-                ("description", "The columns the config file declares to hold JSON of a schema, sorted by column (0.28)."),
-                ("type", "array"),
-                ("minItems", 1),
-                ("items", Ref("columnDeclaration")))),
-            ("endpoints", Node(
-                ("description", "The external REST endpoints the config file declares a response for, sorted by method and then url (0.36)."),
-                ("type", "array"),
-                ("minItems", 1),
-                ("items", Ref("endpointDeclaration")))),
-            ("parameters", Node(
-                ("description", "The procedures' and functions' parameters declared to hold JSON of a schema, sorted by parameter (0.37)."),
-                ("type", "array"),
-                ("minItems", 1),
-                ("items", Ref("parameterDeclaration")))),
-            ("functions", Node(
-                ("description", "The CLR functions' values and table functions' columns declared to return JSON of a schema, sorted by function and then column, a value before any column (0.40)."),
-                ("type", "array"),
-                ("minItems", 1),
-                ("items", Ref("functionDeclaration")))),
+            ("declarations", Ref("declarations")),
             ("unknowns", ArrayOf(Ref("unknown"))),
             ("overrides", ArrayOf(Ref("override"))),
             ("folds", Node(
@@ -255,6 +236,29 @@ public static class IrJsonSchema
             ("rule", Node(("const", IrWireNames.Of(IrNullRule.NullAccepted)))),
             ("at", Text("The statement a NULL's path reaches that lets it through, as path:line:column.")),
             ("detail", Text("What happens there, in words.")))),
+        ("declarations", MinProperties(Closed(
+            "What the document declares JSON to be (0.28, 0.36, 0.37, 0.40): each list a person's declarations of one kind, with the files each read. Left out when nothing is declared, and each list in it left out when empty.",
+            [],
+            ("columns", Node(
+                ("description", "The columns the config file declares to hold JSON of a schema, sorted by column (0.28)."),
+                ("type", "array"),
+                ("minItems", 1),
+                ("items", Ref("columnDeclaration")))),
+            ("endpoints", Node(
+                ("description", "The external REST endpoints the config file declares a response for, sorted by method and then url (0.36)."),
+                ("type", "array"),
+                ("minItems", 1),
+                ("items", Ref("endpointDeclaration")))),
+            ("parameters", Node(
+                ("description", "The procedures' and functions' parameters declared to hold JSON of a schema, sorted by parameter (0.37)."),
+                ("type", "array"),
+                ("minItems", 1),
+                ("items", Ref("parameterDeclaration")))),
+            ("functions", Node(
+                ("description", "The CLR functions' values and table functions' columns declared to return JSON of a schema, sorted by function and then column, a value before any column (0.40)."),
+                ("type", "array"),
+                ("minItems", 1),
+                ("items", Ref("functionDeclaration"))))), 1)),
         ("result", RowsetOfRows(BothAgreeing(
             Closed(
                 "One result set.",
@@ -696,6 +700,13 @@ public static class IrJsonSchema
             ("properties", Node(("hasDefault", Node(("const", true))))),
             ("required", Names("hasDefault"))))));
         return parameter;
+    }
+
+    /// <summary>An object schema that holds at least <paramref name="count"/> properties.</summary>
+    private static JsonObject MinProperties(JsonObject schema, int count)
+    {
+        schema.Add("minProperties", count);
+        return schema;
     }
 
     /// <summary>Reasons of the rules given alone: at least one, each a reason whose rule is one of <paramref name="rules"/>.</summary>

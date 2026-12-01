@@ -202,10 +202,7 @@ public static class IrJsonReader
             Overrides = [.. json.Array("overrides").Select(o => Override(IrJsonObject.At(o.Item, o.Path)))],
             Folds = Folds(json.Object("folds")),
             TableTypes = tableTypes is null ? [] : TableTypes(tableTypes),
-            Columns = Columns(json),
-            Endpoints = Endpoints(json),
-            Parameters = Parameters(json),
-            Functions = Functions(json),
+            Declarations = Declarations(json),
         };
         source.End();
         json.End();
@@ -220,6 +217,25 @@ public static class IrJsonReader
         if (IrDocumentReasons.Of(document).FirstOrDefault(r => r.Reason.Rule == IrNullRule.NullAccepted) is { Path: { } elsewhere })
             throw new IrFormatException(elsewhere + ".rule", $"is \"{IrWireNames.Of(IrNullRule.NullAccepted)}\", a reason only a parameter is given.");
         return document;
+    }
+
+    /// <summary>
+    /// What the document declares JSON to be, under <c>declarations</c>; nothing when the file leaves it out. An empty object is
+    /// refused, as each empty list in it is: the writer leaves them out, so there is one way to say "none".
+    /// </summary>
+    private static IrDeclarations Declarations(IrJsonObject json)
+    {
+        if (json.OptionalObject("declarations") is not { } found)
+            return new();
+        var declarations = new IrDeclarations
+        {
+            Columns = Columns(found),
+            Endpoints = Endpoints(found),
+            Parameters = Parameters(found),
+            Functions = Functions(found),
+        };
+        found.End();
+        return declarations.IsEmpty ? throw new IrFormatException(json.PathOf("declarations"), "is empty: a document that declares nothing leaves it out.") : declarations;
     }
 
     /// <summary>
@@ -346,20 +362,20 @@ public static class IrJsonReader
     /// </summary>
     private static void RequireDeclarationsNamed(IrDocument document)
     {
-        if (document.Endpoints.Count == 0 && document.DeclaresEndpoints)
-            throw new IrFormatException("$.endpoints", "is missing: a document that claims an object reads an endpoint's response lists the endpoints it declares.");
-        if (document.Parameters.Count == 0 && document.DeclaresParameters)
-            throw new IrFormatException("$.parameters", "is missing: a document that gives a parameter's declared content, or claims an object reads a declared parameter, lists the parameters it declares.");
-        if (document.Functions.Count == 0 && document.DeclaresFunctions)
-            throw new IrFormatException("$.functions", "is missing: a document that claims an object reads JSON a function is declared to return lists the functions it declares.");
+        if (document.Declarations.Endpoints.Count == 0 && document.DeclaresEndpoints)
+            throw new IrFormatException("$.declarations.endpoints", "is missing: a document that claims an object reads an endpoint's response lists the endpoints it declares.");
+        if (document.Declarations.Parameters.Count == 0 && document.DeclaresParameters)
+            throw new IrFormatException("$.declarations.parameters", "is missing: a document that gives a parameter's declared content, or claims an object reads a declared parameter, lists the parameters it declares.");
+        if (document.Declarations.Functions.Count == 0 && document.DeclaresFunctions)
+            throw new IrFormatException("$.declarations.functions", "is missing: a document that claims an object reads JSON a function is declared to return lists the functions it declares.");
         foreach (var (claim, i) in IrDocumentOrder.Overrides(document).Select((o, i) => (o, i)))
         {
             var (declared, what) = claim.Setting switch
             {
-                IrOverrideSetting.ColumnJson => (document.Columns.Any(c => c.Column == claim.Via), "a \"column-json\" claim names a column the document declares in $.columns"),
-                IrOverrideSetting.EndpointJson => (document.Endpoints.Any(e => e.Endpoint == claim.Via), "an \"endpoint-json\" claim names an endpoint the document declares in $.endpoints"),
-                IrOverrideSetting.ParameterJson => (document.Parameters.Any(p => p.Parameter == claim.Via), "a \"parameter-json\" claim names a parameter the document declares in $.parameters"),
-                IrOverrideSetting.FunctionJson => (document.Functions.Any(f => f.Declared == claim.Via), "a \"function-json\" claim names a function or a function's column the document declares in $.functions"),
+                IrOverrideSetting.ColumnJson => (document.Declarations.Columns.Any(c => c.Column == claim.Via), "a \"column-json\" claim names a column the document declares in $.declarations.columns"),
+                IrOverrideSetting.EndpointJson => (document.Declarations.Endpoints.Any(e => e.Endpoint == claim.Via), "an \"endpoint-json\" claim names an endpoint the document declares in $.declarations.endpoints"),
+                IrOverrideSetting.ParameterJson => (document.Declarations.Parameters.Any(p => p.Parameter == claim.Via), "a \"parameter-json\" claim names a parameter the document declares in $.declarations.parameters"),
+                IrOverrideSetting.FunctionJson => (document.Declarations.Functions.Any(f => f.Declared == claim.Via), "a \"function-json\" claim names a function or a function's column the document declares in $.declarations.functions"),
                 _ => (true, ""),
             };
             if (!declared)

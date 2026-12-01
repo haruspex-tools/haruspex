@@ -36,18 +36,18 @@ internal static class IrDocumentOrder
             .ThenBy(o => o.Via, StringComparer.Ordinal);
 
     /// <summary>Column declarations by column.</summary>
-    public static IEnumerable<IrColumnDeclaration> Columns(IrDocument document) =>
-        document.Columns.OrderBy(c => c.Column, StringComparer.Ordinal);
+    public static IEnumerable<IrColumnDeclaration> Columns(IrDeclarations declarations) =>
+        declarations.Columns.OrderBy(c => c.Column, StringComparer.Ordinal);
 
     /// <summary>Endpoint declarations by endpoint: method, then URL.</summary>
-    public static IEnumerable<IrEndpointDeclaration> Endpoints(IrDocument document) =>
-        document.Endpoints.OrderBy(e => e.Endpoint, StringComparer.Ordinal);
+    public static IEnumerable<IrEndpointDeclaration> Endpoints(IrDeclarations declarations) =>
+        declarations.Endpoints.OrderBy(e => e.Endpoint, StringComparer.Ordinal);
 
     /// <summary>Parameter declarations by parameter.</summary>
-    public static IEnumerable<IrParameterDeclaration> Parameters(IrDocument document) =>
-        document.Parameters.OrderBy(p => p.Parameter, StringComparer.Ordinal);
+    public static IEnumerable<IrParameterDeclaration> Parameters(IrDeclarations declarations) =>
+        declarations.Parameters.OrderBy(p => p.Parameter, StringComparer.Ordinal);
 
     /// <summary>Function declarations by function, then column, a scalar function's value (no column) first.</summary>
-    public static IEnumerable<IrFunctionDeclaration> Functions(IrDocument document) =>
-        document.Functions.OrderBy(f => f.Function, StringComparer.Ordinal).ThenBy(f => f.Column, StringComparer.Ordinal);
+    public static IEnumerable<IrFunctionDeclaration> Functions(IrDeclarations declarations) =>
+        declarations.Functions.OrderBy(f => f.Function, StringComparer.Ordinal).ThenBy(f => f.Column, StringComparer.Ordinal);
 }

@@ -911,47 +911,49 @@
       ]
     }
   },
-  "endpoints": [
-    {
-      "method": "GET",
-      "url": "https://billing.example/plans",
-      "schema": "schemas/plans.schema.json",
-      "files": {
-        "schemas/plan.schema.json": "16b43e502f3ca993944870590409ae175265757f008ef52786eccbc249c34b97",
-        "schemas/plans.schema.json": "3cb4c06021ba214a46bd8c7ce3b8e8e0b9142533fb66899c44877b1c80136d75"
-      }
-    },
-    {
-      "method": "GET",
-      "url": "https://billing.example/plans/{id}",
-      "schema": "schemas/plan.schema.json",
-      "files": {
-        "schemas/plan.schema.json": "16b43e502f3ca993944870590409ae175265757f008ef52786eccbc249c34b97"
-      }
-    },
-    {
-      "method": "GET",
-      "url": "https://billing.example/plans?tier={tier}",
-      "schema": "schemas/plans.schema.json",
-      "files": {
-        "schemas/plan.schema.json": "16b43e502f3ca993944870590409ae175265757f008ef52786eccbc249c34b97",
-        "schemas/plans.schema.json": "3cb4c06021ba214a46bd8c7ce3b8e8e0b9142533fb66899c44877b1c80136d75"
-      }
-    },
-    {
-      "method": "GET",
-      "url": "https://billing.example/v2/plans/{planId}",
-      "schema": "openapi/billing.json",
-      "pointer": "/paths/~1plans~1{planId}/get/responses",
-      "files": {
-        "openapi/billing.json": "fb4c5a0b4a69bbd0755b978841d2f202e7e2779ab692b651cde394cb95b80b59"
+  "declarations": {
+    "endpoints": [
+      {
+        "method": "GET",
+        "url": "https://billing.example/plans",
+        "schema": "schemas/plans.schema.json",
+        "files": {
+          "schemas/plan.schema.json": "16b43e502f3ca993944870590409ae175265757f008ef52786eccbc249c34b97",
+          "schemas/plans.schema.json": "3cb4c06021ba214a46bd8c7ce3b8e8e0b9142533fb66899c44877b1c80136d75"
+        }
       },
-      "document": {
-        "url": "https://billing.example/v2",
-        "openapi": "openapi/billing.json"
+      {
+        "method": "GET",
+        "url": "https://billing.example/plans/{id}",
+        "schema": "schemas/plan.schema.json",
+        "files": {
+          "schemas/plan.schema.json": "16b43e502f3ca993944870590409ae175265757f008ef52786eccbc249c34b97"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://billing.example/plans?tier={tier}",
+        "schema": "schemas/plans.schema.json",
+        "files": {
+          "schemas/plan.schema.json": "16b43e502f3ca993944870590409ae175265757f008ef52786eccbc249c34b97",
+          "schemas/plans.schema.json": "3cb4c06021ba214a46bd8c7ce3b8e8e0b9142533fb66899c44877b1c80136d75"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://billing.example/v2/plans/{planId}",
+        "schema": "openapi/billing.json",
+        "pointer": "/paths/~1plans~1{planId}/get/responses",
+        "files": {
+          "openapi/billing.json": "fb4c5a0b4a69bbd0755b978841d2f202e7e2779ab692b651cde394cb95b80b59"
+        },
+        "document": {
+          "url": "https://billing.example/v2",
+          "openapi": "openapi/billing.json"
+        }
       }
-    }
-  ],
+    ]
+  },
   "unknowns": [
     {
       "object": "billing.call_api",

@@ -132,10 +132,7 @@ public static partial class IrCombination
                 TableTypes = TableTypes(objects),
 
                 // Both documents are read with one config file, so the candidate's declarations are the application's.
-                Columns = candidate.Columns,
-                Endpoints = candidate.Endpoints,
-                Parameters = candidate.Parameters,
-                Functions = candidate.Functions,
+                Declarations = candidate.Declarations,
             };
             document = document with { Folds = Folds(document) };
             return new IrCombined(document, [.. findings.Distinct().OrderBy(f => f.Object, StringComparer.Ordinal)]);

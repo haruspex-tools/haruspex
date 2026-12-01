@@ -23,7 +23,10 @@ public class IrDeclaredJsonTests
         new Dictionary<string, IrObjectType> { ["Row"] = new([new IrField("v", type, IrPresence.Always, [])]) },
         [])
     {
-        Columns = [.. declared],
+        Declarations = new()
+        {
+            Columns = [.. declared],
+        },
     };
 
     private static List<string> Changes(IrDocument before, IrDocument after) => [.. IrComparison.Compare(before, after).Select(c => c.ToString())];
@@ -47,7 +50,7 @@ public class IrDeclaredJsonTests
     {
         var before = Returning(new IrAnyJson(), Settings);
 
-        Assert.Equal(["columns[\"shop.orders.settings\"]: changed from schemas/settings.schema.json (schemas/settings.schema.json aaaaaaaaaaaa) to none"], Changes(before, Returning(new IrAnyJson()) with { Columns = [] }));
+        Assert.Equal(["columns[\"shop.orders.settings\"]: changed from schemas/settings.schema.json (schemas/settings.schema.json aaaaaaaaaaaa) to none"], Changes(before, Returning(new IrAnyJson()) with { Declarations = new() { Columns = [] } }));
         Assert.Equal(["columns[\"shop.orders.settings\"]: changed from none to schemas/settings.schema.json (schemas/settings.schema.json aaaaaaaaaaaa)"], Changes(Returning(new IrAnyJson()), before));
         Assert.Single(Changes(before, Returning(new IrAnyJson(), Settings with { Pointer = "/$defs/other" })));
         Assert.Empty(Changes(before, Returning(new IrAnyJson(), Settings)));
@@ -83,6 +86,6 @@ public class IrDeclaredJsonTests
         var combined = IrCombination.Of(Returning(new IrAnyJson(), Settings), Returning(new IrAnyJson(ObjectOrArray: true), Settings), new IrFitOptions()).Document;
 
         Assert.Equal(new IrAnyJson(), combined.Types["Row"].Fields[0].Type);
-        Assert.Equal(Settings, Assert.Single(combined.Columns));
+        Assert.Equal(Settings, Assert.Single(combined.Declarations.Columns));
     }
 }

@@ -87,99 +87,102 @@ public static class IrJsonWriter
                 json.WriteEndObject();
             }
 
-            // Left out when no column is declared: the format says "none" one way.
-            if (document.Columns.Count > 0)
+            // The declarations under one key, so that none is read for a part of the same name; left out when nothing is declared, and
+            // each list in it left out when empty: the format says "none" one way.
+            if (document.Declarations is { IsEmpty: false } declarations)
             {
-                json.WriteStartArray("columns");
-                foreach (var column in IrDocumentOrder.Columns(document))
+                json.WriteStartObject("declarations");
+                if (declarations.Columns.Count > 0)
                 {
-                    json.WriteStartObject();
-                    json.WriteString("column", column.Column);
-                    json.WriteString("schema", column.Schema);
-                    if (column.Pointer is not null)
-                        json.WriteString("pointer", column.Pointer);
-                    json.WriteStartObject("files");
-                    foreach (var (file, sha256) in column.Files.OrderBy(f => f.Key, StringComparer.Ordinal))
-                        json.WriteString(file, sha256);
-                    json.WriteEndObject();
-                    json.WriteEndObject();
-                }
-
-                json.WriteEndArray();
-            }
-
-            // Left out when no endpoint is declared: the format says "none" one way.
-            if (document.Endpoints.Count > 0)
-            {
-                json.WriteStartArray("endpoints");
-                foreach (var endpoint in IrDocumentOrder.Endpoints(document))
-                {
-                    json.WriteStartObject();
-                    json.WriteString("method", endpoint.Method);
-                    json.WriteString("url", endpoint.Address);
-                    json.WriteString("schema", endpoint.Schema);
-                    if (endpoint.Pointer is not null)
-                        json.WriteString("pointer", endpoint.Pointer);
-                    json.WriteStartObject("files");
-                    foreach (var (file, sha256) in endpoint.Files.OrderBy(f => f.Key, StringComparer.Ordinal))
-                        json.WriteString(file, sha256);
-                    json.WriteEndObject();
-                    if (endpoint.Document is { } service)
+                    json.WriteStartArray("columns");
+                    foreach (var column in IrDocumentOrder.Columns(declarations))
                     {
-                        json.WriteStartObject("document");
-                        json.WriteString("url", service.Address);
-                        json.WriteString("openapi", service.OpenApi);
+                        json.WriteStartObject();
+                        json.WriteString("column", column.Column);
+                        json.WriteString("schema", column.Schema);
+                        if (column.Pointer is not null)
+                            json.WriteString("pointer", column.Pointer);
+                        json.WriteStartObject("files");
+                        foreach (var (file, sha256) in column.Files.OrderBy(f => f.Key, StringComparer.Ordinal))
+                            json.WriteString(file, sha256);
+                        json.WriteEndObject();
                         json.WriteEndObject();
                     }
 
-                    json.WriteEndObject();
+                    json.WriteEndArray();
                 }
 
-                json.WriteEndArray();
-            }
-
-            // Left out when no parameter is declared: the format says "none" one way.
-            if (document.Parameters.Count > 0)
-            {
-                json.WriteStartArray("parameters");
-                foreach (var parameter in IrDocumentOrder.Parameters(document))
+                if (declarations.Endpoints.Count > 0)
                 {
-                    json.WriteStartObject();
-                    json.WriteString("parameter", parameter.Parameter);
-                    json.WriteString("schema", parameter.Schema);
-                    if (parameter.Pointer is not null)
-                        json.WriteString("pointer", parameter.Pointer);
-                    json.WriteStartObject("files");
-                    foreach (var (file, sha256) in parameter.Files.OrderBy(f => f.Key, StringComparer.Ordinal))
-                        json.WriteString(file, sha256);
-                    json.WriteEndObject();
-                    json.WriteEndObject();
+                    json.WriteStartArray("endpoints");
+                    foreach (var endpoint in IrDocumentOrder.Endpoints(declarations))
+                    {
+                        json.WriteStartObject();
+                        json.WriteString("method", endpoint.Method);
+                        json.WriteString("url", endpoint.Address);
+                        json.WriteString("schema", endpoint.Schema);
+                        if (endpoint.Pointer is not null)
+                            json.WriteString("pointer", endpoint.Pointer);
+                        json.WriteStartObject("files");
+                        foreach (var (file, sha256) in endpoint.Files.OrderBy(f => f.Key, StringComparer.Ordinal))
+                            json.WriteString(file, sha256);
+                        json.WriteEndObject();
+                        if (endpoint.Document is { } service)
+                        {
+                            json.WriteStartObject("document");
+                            json.WriteString("url", service.Address);
+                            json.WriteString("openapi", service.OpenApi);
+                            json.WriteEndObject();
+                        }
+
+                        json.WriteEndObject();
+                    }
+
+                    json.WriteEndArray();
                 }
 
-                json.WriteEndArray();
-            }
-
-            // Left out when no function is declared: the format says "none" one way.
-            if (document.Functions.Count > 0)
-            {
-                json.WriteStartArray("functions");
-                foreach (var function in IrDocumentOrder.Functions(document))
+                if (declarations.Parameters.Count > 0)
                 {
-                    json.WriteStartObject();
-                    json.WriteString("function", function.Function);
-                    if (function.Column is not null)
-                        json.WriteString("column", function.Column);
-                    json.WriteString("schema", function.Schema);
-                    if (function.Pointer is not null)
-                        json.WriteString("pointer", function.Pointer);
-                    json.WriteStartObject("files");
-                    foreach (var (file, sha256) in function.Files.OrderBy(f => f.Key, StringComparer.Ordinal))
-                        json.WriteString(file, sha256);
-                    json.WriteEndObject();
-                    json.WriteEndObject();
+                    json.WriteStartArray("parameters");
+                    foreach (var parameter in IrDocumentOrder.Parameters(declarations))
+                    {
+                        json.WriteStartObject();
+                        json.WriteString("parameter", parameter.Parameter);
+                        json.WriteString("schema", parameter.Schema);
+                        if (parameter.Pointer is not null)
+                            json.WriteString("pointer", parameter.Pointer);
+                        json.WriteStartObject("files");
+                        foreach (var (file, sha256) in parameter.Files.OrderBy(f => f.Key, StringComparer.Ordinal))
+                            json.WriteString(file, sha256);
+                        json.WriteEndObject();
+                        json.WriteEndObject();
+                    }
+
+                    json.WriteEndArray();
                 }
 
-                json.WriteEndArray();
+                if (declarations.Functions.Count > 0)
+                {
+                    json.WriteStartArray("functions");
+                    foreach (var function in IrDocumentOrder.Functions(declarations))
+                    {
+                        json.WriteStartObject();
+                        json.WriteString("function", function.Function);
+                        if (function.Column is not null)
+                            json.WriteString("column", function.Column);
+                        json.WriteString("schema", function.Schema);
+                        if (function.Pointer is not null)
+                            json.WriteString("pointer", function.Pointer);
+                        json.WriteStartObject("files");
+                        foreach (var (file, sha256) in function.Files.OrderBy(f => f.Key, StringComparer.Ordinal))
+                            json.WriteString(file, sha256);
+                        json.WriteEndObject();
+                        json.WriteEndObject();
+                    }
+
+                    json.WriteEndArray();
+                }
+                json.WriteEndObject();
             }
 
             json.WriteStartArray("unknowns");

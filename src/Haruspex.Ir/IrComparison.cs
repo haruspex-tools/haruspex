@@ -133,8 +133,8 @@ public static class IrComparison
     /// </summary>
     private static void Columns(IrDocument before, IrDocument after, List<IrChange> changes)
     {
-        var earlier = before.Columns.ToDictionary(c => c.Column, StringComparer.Ordinal);
-        var later = after.Columns.ToDictionary(c => c.Column, StringComparer.Ordinal);
+        var earlier = before.Declarations.Columns.ToDictionary(c => c.Column, StringComparer.Ordinal);
+        var later = after.Declarations.Columns.ToDictionary(c => c.Column, StringComparer.Ordinal);
         foreach (var column in earlier.Keys.Union(later.Keys).Order(StringComparer.Ordinal))
         {
             var was = earlier.GetValueOrDefault(column);
@@ -150,8 +150,8 @@ public static class IrComparison
     /// </summary>
     private static void Endpoints(IrDocument before, IrDocument after, List<IrChange> changes)
     {
-        var earlier = before.Endpoints.ToDictionary(e => e.Endpoint, StringComparer.Ordinal);
-        var later = after.Endpoints.ToDictionary(e => e.Endpoint, StringComparer.Ordinal);
+        var earlier = before.Declarations.Endpoints.ToDictionary(e => e.Endpoint, StringComparer.Ordinal);
+        var later = after.Declarations.Endpoints.ToDictionary(e => e.Endpoint, StringComparer.Ordinal);
         foreach (var endpoint in earlier.Keys.Union(later.Keys).Order(StringComparer.Ordinal))
         {
             var was = earlier.GetValueOrDefault(endpoint);
@@ -167,8 +167,8 @@ public static class IrComparison
     /// </summary>
     private static void Parameters(IrDocument before, IrDocument after, List<IrChange> changes)
     {
-        var earlier = before.Parameters.ToDictionary(p => p.Parameter, StringComparer.Ordinal);
-        var later = after.Parameters.ToDictionary(p => p.Parameter, StringComparer.Ordinal);
+        var earlier = before.Declarations.Parameters.ToDictionary(p => p.Parameter, StringComparer.Ordinal);
+        var later = after.Declarations.Parameters.ToDictionary(p => p.Parameter, StringComparer.Ordinal);
         foreach (var parameter in earlier.Keys.Union(later.Keys).Order(StringComparer.Ordinal))
         {
             var was = earlier.GetValueOrDefault(parameter);
@@ -185,8 +185,8 @@ public static class IrComparison
     /// </summary>
     private static void Functions(IrDocument before, IrDocument after, List<IrChange> changes)
     {
-        var earlier = before.Functions.ToDictionary(f => f.Declared, StringComparer.Ordinal);
-        var later = after.Functions.ToDictionary(f => f.Declared, StringComparer.Ordinal);
+        var earlier = before.Declarations.Functions.ToDictionary(f => f.Declared, StringComparer.Ordinal);
+        var later = after.Declarations.Functions.ToDictionary(f => f.Declared, StringComparer.Ordinal);
         foreach (var function in earlier.Keys.Union(later.Keys).Order(StringComparer.Ordinal))
         {
             var was = earlier.GetValueOrDefault(function);

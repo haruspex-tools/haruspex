@@ -41,14 +41,17 @@ public partial class IrJsonReaderTests
         var document = IrSamples.Declared with
         {
             Source = IrSamples.Declared.Source with { Files = new Dictionary<string, string> { ["ref"] = hash }.ToEquatableMap(f => f.Key, f => f.Value) },
-            Columns =
-            [
-                new IrColumnDeclaration(
-                    "sales.orders.settings",
-                    "ref",
-                    null,
-                    new Dictionary<string, string> { ["ref"] = hash, ["match"] = hash, ["fold"] = hash }.ToEquatableMap(f => f.Key, f => f.Value)),
-            ],
+            Declarations = IrSamples.Declared.Declarations with
+            {
+                Columns =
+                [
+                    new IrColumnDeclaration(
+                        "sales.orders.settings",
+                        "ref",
+                        null,
+                        new Dictionary<string, string> { ["ref"] = hash, ["match"] = hash, ["fold"] = hash }.ToEquatableMap(f => f.Key, f => f.Value)),
+                ],
+            },
         };
         var json = IrJsonWriter.Write(document);
 
@@ -63,7 +66,7 @@ public partial class IrJsonReaderTests
 
         Assert.Equal(
             $$$"""[{"column":"sales.orders.settings","schema":"schemas/order-settings.schema.json","pointer":"/$defs/settings","files":{"schemas/common.schema.json":"{{{new string('b', 64)}}}","schemas/order-settings.schema.json":"{{{new string('a', 64)}}}"}}]""",
-            json["columns"]!.ToJsonString());
+            json["declarations"]!["columns"]!.ToJsonString());
     }
 
     [Fact]
@@ -86,25 +89,33 @@ public partial class IrJsonReaderTests
     [Fact]
     public void A_column_declared_twice_is_refused()
     {
-        var e = RefusedDeclared(json => json["columns"]!.AsArray().Add(json["columns"]![0]!.DeepClone()));
+        var e = RefusedDeclared(json => json["declarations"]!["columns"]!.AsArray().Add(json["declarations"]!["columns"]![0]!.DeepClone()));
 
-        Assert.Equal("$.columns[1].column", e.Path);
+        Assert.Equal("$.declarations.columns[1].column", e.Path);
     }
 
     [Fact]
     public void A_declaration_without_the_hash_of_its_own_schema_file_is_refused()
     {
-        var e = RefusedDeclared(json => json["columns"]![0]!["files"]!.AsObject().Remove("schemas/order-settings.schema.json"));
+        var e = RefusedDeclared(json => json["declarations"]!["columns"]![0]!["files"]!.AsObject().Remove("schemas/order-settings.schema.json"));
 
-        Assert.Equal("$.columns[0].files", e.Path);
+        Assert.Equal("$.declarations.columns[0].files", e.Path);
+    }
+
+    [Fact]
+    public void An_empty_object_of_declarations_is_refused()
+    {
+        var e = RefusedDeclared(json => json["declarations"] = new JsonObject());
+
+        Assert.Equal("$.declarations is empty: a document that declares nothing leaves it out.", e.Message);
     }
 
     [Fact]
     public void An_empty_list_of_declarations_is_refused()
     {
-        var e = RefusedDeclared(json => json["columns"] = new JsonArray());
+        var e = RefusedDeclared(json => json["declarations"]!["columns"] = new JsonArray());
 
-        Assert.Equal("$.columns", e.Path);
+        Assert.Equal("$.declarations.columns", e.Path);
     }
 
     [Fact]
@@ -116,7 +127,10 @@ public partial class IrJsonReaderTests
             {
                 Fields = [new IrField("note", new IrAnyJson(), IrPresence.Optional, [])],
             }),
-            Columns = IrSamples.Declared.Columns,
+            Declarations = IrSamples.Everything.Declarations with
+            {
+                Columns = IrSamples.Declared.Declarations.Columns,
+            },
         };
         Assert.Equal(oneDatabase, IrJsonReader.Read(IrJsonWriter.Write(oneDatabase)));
     }

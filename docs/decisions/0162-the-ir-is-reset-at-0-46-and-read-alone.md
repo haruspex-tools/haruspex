@@ -55,6 +55,12 @@ generated from the model, as the current version's schema always is.
   `check` reports `parameter-refuses-null-changed` for what was `parameter-nullability-changed`, its before and after the new flag;
   `explain`'s JSON, whose vocabulary is the IR's, follows; and the C# members are `IrParameter.RefusesNull`,
   `IrParameter.AcceptedBecause` and `IrParameter.DefaultRefused`.
+- *The declarations under one key.* `columns`, `endpoints`, `parameters` and `functions` share one shape and were four top-level
+  keys, three of which name other parts too: an object's `parameters`, a table type's `columns`, the type owner `function`. They
+  are now under `declarations`, each list as it was, left out when nothing is declared; the model follows
+  (`IrDocument.Declarations`, an `IrDeclarations`). The config file's override settings (`column-json` and the rest) keep their
+  names, since each names which list its `via` points into. `check` still names a changed declaration as the config file does
+  (`columns["sales.orders.settings"]`).
 - *Every value in kebab case.* The presence `omittedWhenNull` is `omitted-when-null` and the cardinality `atMostOne` is
   `at-most-one`, as every other value of the format is written (`nullable-column`, `single-byte`). The property key `tableType`, an
   identity's owner, stays: it sits among the camel-case keys of an identity, as a key rather than a value. The reason page

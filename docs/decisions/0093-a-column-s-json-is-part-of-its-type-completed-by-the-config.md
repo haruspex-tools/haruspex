@@ -38,6 +38,6 @@ A temporary table's column of a type other than `nvarchar(max)` doesn't carry th
 here: a shorter type may cut the text short.
 
 **In the code:** `ColumnDeclaration`, `DeclaredSchema` and `ColumnDeclarationCheck` in the config layer; `DeclaredColumn`,
-`DeclaredColumns` and `IrInference.ViewColumnSources` in the SQL Server front end; `IrColumnDeclaration`, `IrDocument.Columns`,
+`DeclaredColumns` and `IrInference.ViewColumnSources` in the SQL Server front end; `IrColumnDeclaration`, `IrDeclarations.Columns`,
 `IrObjectType.Open`, `IrOverrideSetting.ColumnJson`, `IrComparison`; the IR README, "Column declarations"; the Inference README,
 "JSON declared for a column"; `DeclaredColumnTests`, `DeclaredColumnObservationTests`, `ColumnDeclarationTests`.

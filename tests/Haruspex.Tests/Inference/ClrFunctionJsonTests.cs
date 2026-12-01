@@ -173,7 +173,7 @@ public class ClrFunctionJsonTests
         var configured = Run(Nested, config: Functions).Expected();
 
         Assert.Equal(configured.Objects, annotated.Objects);
-        Assert.Equal(configured.Functions, annotated.Functions);
+        Assert.Equal(configured.Declarations.Functions, annotated.Declarations.Functions);
         Assert.Equal(configured.Overrides, annotated.Overrides);
     }
 
@@ -181,7 +181,7 @@ public class ClrFunctionJsonTests
     public void A_clr_functions_declaration_is_recorded_with_its_files_and_the_claim_of_the_object_that_calls_it()
     {
         var doc = Run(Nested, config: Functions).Expected();
-        var declared = Assert.Single(doc.Functions);
+        var declared = Assert.Single(doc.Declarations.Functions);
         Assert.Equal("rest.get_plan", declared.Function);
         Assert.Null(declared.Column);
         Assert.Equal("schemas/plan.schema.json", declared.Schema);
@@ -206,7 +206,7 @@ public class ClrFunctionJsonTests
     {
         var doc = Run("SELECT 1 AS one;", config: Functions).Expected();
 
-        Assert.Empty(doc.Functions);
+        Assert.Empty(doc.Declarations.Functions);
         Assert.Empty(doc.Overrides);
     }
 
@@ -222,7 +222,7 @@ public class ClrFunctionJsonTests
     [Fact]
     public void The_config_file_and_the_sql_must_name_the_same_schema_for_a_clr_function()
     {
-        Assert.Single(Run(Nested, OnFunction(), Functions).Expected().Functions);
+        Assert.Single(Run(Nested, OnFunction(), Functions).Expected().Declarations.Functions);
 
         var (code, message) = Only(Run(Nested, OnFunction(schema: "schemas/copy.schema.json"), Functions));
         Assert.Equal("HAR4114", code);
@@ -262,7 +262,7 @@ public class ClrFunctionJsonTests
         var (code, message) = Only(run);
         Assert.Equal("HAR4116", code);
         Assert.Contains("inferred from its body", message, StringComparison.Ordinal);
-        Assert.Empty(run.Expected().Functions);
+        Assert.Empty(run.Expected().Declarations.Functions);
     }
 
     [Fact]
@@ -290,8 +290,8 @@ public class ClrFunctionJsonTests
     public void A_clr_table_functions_column_is_recorded_as_its_functions_declaration_with_the_claim()
     {
         var doc = Run(Lines, config: Columns).Expected();
-        Assert.Empty(doc.Columns);
-        var declared = Assert.Single(doc.Functions);
+        Assert.Empty(doc.Declarations.Columns);
+        var declared = Assert.Single(doc.Declarations.Functions);
         Assert.Equal(("io.read_lines", "payload"), (declared.Function, declared.Column));
         var claim = Assert.Single(doc.Overrides);
         Assert.Equal((IrOverrideSetting.FunctionJson, "io.read_lines.payload"), (claim.Setting, claim.Via));
@@ -304,7 +304,7 @@ public class ClrFunctionJsonTests
         var configured = Run(Lines, config: Columns).Expected();
 
         Assert.Equal(configured.Objects, annotated.Objects);
-        Assert.Equal(configured.Functions, annotated.Functions);
+        Assert.Equal(configured.Declarations.Functions, annotated.Declarations.Functions);
         Assert.Equal(configured.Overrides, annotated.Overrides);
         var (code, _) = Only(Run(Lines, OnColumn(schema: "schemas/copy.schema.json"), Columns));
         Assert.Equal("HAR4114", code);
