@@ -84,6 +84,7 @@
               "at": "queries/basket_card.sql:3:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]
@@ -203,6 +204,7 @@
             }
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]
@@ -276,6 +278,7 @@
               "at": "procedures/basket_line#.sql:9:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]
@@ -325,6 +328,7 @@
               "at": "procedures/get_basket.sql:8:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]
@@ -346,6 +350,7 @@
             }
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]
@@ -392,6 +397,7 @@
             }
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "one"
         }
       ]
@@ -419,6 +425,7 @@
               "at": "procedures/report_sales.sql:6:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]
@@ -447,6 +454,7 @@
               "at": "procedures/report_stock.sql:7:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         },
         {
@@ -459,6 +467,7 @@
             }
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "one"
         }
       ]

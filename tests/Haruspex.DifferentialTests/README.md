@@ -75,7 +75,8 @@ emitter's mistakes. It checks what the IR claims:
 - a field with no `nullableBecause` is never null;
 - every key present is one the type has, at most once, and every key whose presence is `always` is there;
   a key that is `omitted-when-null` is never present with a null;
-- a result without `mayBeAbsent` always comes back (a FOR JSON result with no row is absent, which needs `no-rows`);
+- a result with neither `mayBeAbsent` nor `mayBeMissing` always comes back with a value (a FOR JSON result with no row is
+  absent, which needs `no-rows`; fewer result sets than listed need `not-run` on each missing one);
 - a result returns no more rows than its `cardinality` allows, and exactly one when it is `one` (IR 0.8): a rowset's rows,
   or a FOR JSON result's objects;
 - the number of result sets is the number of results, less any trailing ones that may not run (`not-run`, IR 0.6),
@@ -168,8 +169,8 @@ generated Zod on SQL Server's real output, while the right ones are accepted.
 
 A non-null claim is only tested by data that could break it. So the validator also records what it saw at
 each path, and `The_seed_reaches_every_case_the_ir_allows` fails unless, across a fixture's runs, every
-nullable field was seen null, every field was seen with a value, and every result that may be absent was
-seen absent. A nested object that FOR JSON leaves out because all its values are null counts as each of its
+nullable field was seen null, every field was seen with a value, and every result that may be absent or missing was
+seen so. A nested object that FOR JSON leaves out because all its values are null counts as each of its
 fields being null: the columns of a left join are null together, so they are never seen null one at a time.
 The same holds inside what the constructors build: each position of a tuple, each record's values and each array
 whose items may be null must be seen null (when they can be) and with a value. Tuple positions are paths of their

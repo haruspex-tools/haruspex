@@ -31,6 +31,7 @@
               "at": "procedures/kit_sheets.sql:20:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         },
         {
@@ -42,6 +43,7 @@
             }
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

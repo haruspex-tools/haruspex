@@ -53,6 +53,7 @@
               "at": "procedures/get_sample.sql:7:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]

@@ -53,6 +53,7 @@
               "at": "procedures/get_image_json.sql:2:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]

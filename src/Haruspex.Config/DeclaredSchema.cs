@@ -183,7 +183,8 @@ internal sealed class DeclaredSchema
             return null;
         }
 
-        return new IrResult(IrEncoding.Json, type, mayBeAbsent ? [Declared] : []);
+        // A declaration says the result may be absent, not how, so it may be missing, which a reader reads as an absent one too.
+        return new IrResult(IrEncoding.Json, type, []) { MissingBecause = mayBeAbsent ? [Declared] : [] };
     }
 
     /// <summary>

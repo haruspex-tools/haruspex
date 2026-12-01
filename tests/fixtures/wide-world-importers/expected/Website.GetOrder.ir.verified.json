@@ -56,6 +56,7 @@
               "at": "procedures/GetOrder.sql:6:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]

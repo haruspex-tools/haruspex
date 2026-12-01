@@ -73,11 +73,19 @@ public enum IrChangeKind
     /// <summary>How many rows a result's query returns changed.</summary>
     CardinalityChanged,
 
-    /// <summary>A result that always arrived may now be absent.</summary>
+    /// <summary>A result that always arrived with a value may now arrive with none (<c>mayBeAbsent</c>).</summary>
     BecameMayBeAbsent,
 
-    /// <summary>A result that could be absent now always arrives.</summary>
+    /// <summary>A result that could arrive with no value now always arrives with one.</summary>
     BecameAlwaysPresent,
+
+    /// <summary>
+    /// A result set every call returned may now be missing, so that the sets after it arrive in its place (<c>mayBeMissing</c>).
+    /// </summary>
+    BecameMayBeMissing,
+
+    /// <summary>A result set that could be missing is now returned by every call that returns the sets before it.</summary>
+    BecameAlwaysReturned,
 
     /// <summary>A field only the later type has.</summary>
     FieldAdded,

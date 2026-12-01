@@ -55,6 +55,7 @@
               "at": "procedures/batch_feed.sql:10:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         },
         {
@@ -72,6 +73,7 @@
               "at": "procedures/batch_feed.sql:11:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

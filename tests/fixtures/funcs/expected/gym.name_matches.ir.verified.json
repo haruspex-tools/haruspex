@@ -42,6 +42,7 @@
             }
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "many"
         },
         {
@@ -59,6 +60,7 @@
               "at": "procedures/name_matches.sql:11:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         },
         {
@@ -70,6 +72,7 @@
             }
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

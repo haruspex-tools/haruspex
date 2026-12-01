@@ -31,6 +31,7 @@
               "at": "procedures/list_samples_with_nulls.sql:6:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

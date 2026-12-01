@@ -109,7 +109,7 @@ public class ResultsDeclarationTests
 
         var result = Assert.Single(declared.Results);
         Assert.Equal(IrEncoding.Rowset, result.Encoding);
-        Assert.False(result.MayBeAbsent);
+        Assert.False(result.MayBeAbsentOrMissing);
         var row = declared.Types[Assert.IsType<IrRef>(Assert.IsType<IrArray>(result.Type).Items).Name];
         Assert.Equal(["item_id", "label"], row.Fields.Select(f => f.Name));
         Assert.All(row.Fields, f => Assert.Equal(IrPresence.Always, f.Presence));
@@ -153,7 +153,7 @@ public class ResultsDeclarationTests
         Assert.Equal(2, declared.Results.Count);
         var json = declared.Results[0];
         Assert.Equal(IrEncoding.Json, json.Encoding);
-        Assert.Equal([new IrNullReason(IrNullRule.Declared, "rpt.export")], json.AbsentBecause);
+        Assert.Equal([new IrNullReason(IrNullRule.Declared, "rpt.export")], json.MissingBecause);
         var fields = declared.Types[Assert.IsType<IrRef>(json.Type).Name].Fields.ToDictionary(f => f.Name!);
         Assert.Equal(IrScalarKind.Date, ((IrScalar)fields["on"].Type).Kind);
         Assert.Equal((IrScalarKind.Datetime, IrFormat.Offset), (((IrScalar)fields["at"].Type).Kind, ((IrScalar)fields["at"].Type).Format));

@@ -33,6 +33,7 @@
               "at": "procedures/purchases_json.sql:6:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

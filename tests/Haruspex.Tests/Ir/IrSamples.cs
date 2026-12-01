@@ -164,7 +164,7 @@ internal static class IrSamples
         [
             .. Everything.Objects.Select(o => o.Id != "sales.get_order" ? o : o with
             {
-                Results = [.. o.Results!, new IrResult(IrEncoding.Rowset, new IrArray(new IrRef("FindOrdersRow")), [new IrNullReason(IrNullRule.NotInBoth, "procedures/get_order.sql:9:5")]) { Name = "notes" }],
+                Results = [.. o.Results!, new IrResult(IrEncoding.Rowset, new IrArray(new IrRef("FindOrdersRow")), []) { MissingBecause = [new IrNullReason(IrNullRule.NotInBoth, "procedures/get_order.sql:9:5")], Name = "notes" }],
             }),
         ],
         Types = new Dictionary<string, IrObjectType>(Everything.Types)

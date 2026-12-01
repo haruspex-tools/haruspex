@@ -49,6 +49,7 @@
             }
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "many"
         },
         {
@@ -66,6 +67,7 @@
               "at": "procedures/part_rows.sql:16:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         },
         {
@@ -77,6 +79,7 @@
             }
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "many"
         },
         {
@@ -94,6 +97,7 @@
               "at": "procedures/part_rows.sql:20:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

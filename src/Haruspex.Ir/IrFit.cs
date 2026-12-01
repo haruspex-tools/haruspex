@@ -220,7 +220,7 @@ public static partial class IrFit
                         {
                             // A set the function doesn't count on is read as missing when it doesn't arrive, which a set that may
                             // be missing accepts: [] for rows, null for JSON.
-                            if (i >= counted && before[i].MayBeAbsent)
+                            if (i >= counted && before[i].MayBeAbsentOrMissing)
                                 Add(findings, IrChangeKind.ResultRemoved, path, IrFitVerdict.Ignored, "the application's function doesn't count on it arriving, and reads it as missing");
                             else
                                 Add(findings, IrChangeKind.ResultRemoved, path, IrFitVerdict.Refused, "the application expects it");
@@ -241,8 +241,8 @@ public static partial class IrFit
             }
         }
 
-        /// <summary>Whether a set arrives on every call: it is never absent, or absent only for want of rows, as a <c>FOR JSON</c> set then still arrives.</summary>
-        private static bool AlwaysSent(IrResult result) => result.AbsentBecause.All(reason => reason.Rule == IrNullRule.NoRows);
+        /// <summary>Whether a set arrives on every call: it is never missing, though it may be absent, as a <c>FOR JSON</c> set over no rows still arrives.</summary>
+        private static bool AlwaysSent(IrResult result) => !result.MayBeMissing;
 
         private void Result(IrPathSegment[] path, IrResult known, IrResult met, bool counted)
         {
@@ -252,10 +252,11 @@ public static partial class IrFit
                 return;
             }
 
-            if (met.MayBeAbsent && !known.MayBeAbsent)
-                Add(findings, IrChangeKind.BecameMayBeAbsent, path, IrFitVerdict.Refused, "the application's schema requires it");
+            // An application's schema reads an absent and a missing set alike (null, or []), so either refuses only what it requires.
+            if (met.MayBeAbsentOrMissing && !known.MayBeAbsentOrMissing)
+                Add(findings, met.MayBeMissing ? IrChangeKind.BecameMayBeMissing : IrChangeKind.BecameMayBeAbsent, path, IrFitVerdict.Refused, "the application's schema requires it");
             else if (counted && !AlwaysSent(met))
-                Add(findings, IrChangeKind.BecameMayBeAbsent, path, IrFitVerdict.Refused, "the application's function counts on it arriving on every call");
+                Add(findings, IrChangeKind.BecameMayBeMissing, path, IrFitVerdict.Refused, "the application's function counts on it arriving on every call");
 
             // How many rows a result has is its array's bounds and its cardinality together, which is how the schemas bound it.
             new Values(this, Flow.Results, findings).Type(path, Bounded(known), Bounded(met));

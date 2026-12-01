@@ -54,6 +54,7 @@
               "at": "procedures/one_order.sql:6:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

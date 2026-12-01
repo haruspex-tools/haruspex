@@ -31,6 +31,7 @@
               "at": "procedures/modified_options.sql:6:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

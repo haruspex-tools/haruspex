@@ -49,6 +49,8 @@ public readonly record struct IrChange(IrChangeKind Kind, string Object, string 
         IrChangeKind.CardinalityChanged => $"rows changed from {Before} to {After}",
         IrChangeKind.BecameMayBeAbsent => "may now be absent",
         IrChangeKind.BecameAlwaysPresent => "now always arrives",
+        IrChangeKind.BecameMayBeMissing => "may now be missing",
+        IrChangeKind.BecameAlwaysReturned => "is now always returned",
         IrChangeKind.BecameNullable => "became nullable",
         IrChangeKind.BecameNonNull => "became non-null",
         IrChangeKind.PresenceChanged => $"presence changed from {Before} to {After}",

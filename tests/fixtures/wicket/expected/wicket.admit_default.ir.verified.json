@@ -80,6 +80,7 @@
             }
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "one"
         }
       ]

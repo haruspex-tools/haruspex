@@ -56,8 +56,9 @@
               "ref": "PeekRow"
             }
           },
-          "mayBeAbsent": true,
-          "absentBecause": [
+          "mayBeAbsent": false,
+          "mayBeMissing": true,
+          "missingBecause": [
             {
               "rule": "not-run",
               "at": "procedures/peek.sql:5:1"

@@ -58,7 +58,7 @@ shows one whole, with an unknown.
 ## What it guarantees
 
 - **Every claim holds for every execution.** A field with no `nullableBecause` is never null; a value set holds every value
-  the code can produce; a result without `mayBeAbsent` always arrives. The differential tests check each against SQL
+  the code can produce; a result with neither `mayBeAbsent` nor `mayBeMissing` always arrives with a value. The differential tests check each against SQL
   Server's real output.
 - **Nothing is left out silently.** Whatever could not be typed is an `unknown` node in place and an entry in `unknowns`,
   with a reason from a closed list, a sentence and a location.
@@ -127,7 +127,7 @@ of program handle one.
 - must write a table type in `tableTypes` exactly when a parameter names it, and a parameter that refers to a named type only as
   an array of the rows of the table type its `tableType` names ("Table types", below);
 - must write `text` on an object exactly when its kind is `query`;
-- must write a flag and its reasons together: `nullable`, `itemsNullable`, `valuesNullable` and `mayBeAbsent` are `true`
+- must write a flag and its reasons together: `nullable`, `itemsNullable`, `valuesNullable`, `mayBeAbsent` and `mayBeMissing` are `true`
   exactly when the matching list of reasons (`nullableBecause`, …) is there, with at least one reason;
 - must write every `ref` as the name of a type in `types`, and every `values.fold` as the name of a fold in `folds`;
 - must write a number in a facet (a bound, a value set's item) as plain decimal text, with no exponent;
@@ -162,6 +162,8 @@ of program handle one.
 - must refuse a source's `builds` that is empty, that names a package twice, or that names a package the source didn't read:
   neither its `package` nor a reference with a `sha256`;
 - must refuse an endpoint whose `schema` isn't its document's `openapi`;
+- must refuse a result's `absentBecause` with a rule other than `no-rows`, and its `missingBecause` with one other than `not-run`,
+  `not-in-both` or `declared`;
 - must refuse a property this page doesn't list, a property given twice in one object, a name outside its vocabulary, a
   missing required property, an object of kind `query` without `text` or of another kind with it, a value of the wrong JSON
   type, a count that is negative or past 2,147,483,647, a number in a
@@ -226,6 +228,7 @@ in it, so it can't state:
     "results": [{                     // null when they cannot be listed
       "encoding": "json", "type": { "ref": "GetOrderRow" },
       "mayBeAbsent": true, "absentBecause": [{ "rule": "no-rows", "at": "procedures/get_order.sql:7:5" }],
+      "mayBeMissing": false,          // whether the set may not arrive at all, the sets after it in its place
       "cardinality": "at-most-one"    // how many rows: "one", "at-most-one" or "many"
     }]
   }],
@@ -519,8 +522,8 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 | `function-result` | it is a function's result, typed from its declared return type only |
 | `parameter` | it is a parameter, which a caller may pass as null |
 | `null-input` | it is a call of a function that returns null, without running, when given a null argument |
-| `no-rows` | (of a result) the query returns no row at all when nothing matches |
-| `not-run` | (of a result) the statement that returns it may not run, so the result set is missing, not empty |
+| `no-rows` | (of a result, its `absentBecause`) the query returns no row at all when nothing matches |
+| `not-run` | (of a result, its `missingBecause`) the statement that returns it may not run, so the result set is missing, not empty |
 | `variable` | it is a variable, null until a value never null is assigned on every path |
 | `count-overflow` | it is a count, which overflows its type over enough rows, and the engine or the caller's session may make that null |
 | `arithmetic-overflow` | it is arithmetic or a conversion that can overflow or divide by zero, and the engine or the caller's session may make that null |
@@ -539,8 +542,8 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 | `domain-error` | it is a math function that may be given a value outside its domain, and the engine or the caller's session may make that null |
 | `too-few-values` | it is a sample statistic, null over fewer than two values |
 | `unknown` | its type is unknown, so nothing is proved about it |
-| `declared` | its declaration says it may be null, or absent (in declared results, in the config file or the SQL); `at` is the procedure declared |
-| `not-in-both` | (0.24, of a result in a combined document) only one of the two databases returns it, so against the other it is missing; `at` is the object |
+| `declared` | its declaration says it may be null, or absent (in declared results, in the config file or the SQL), which for a result doesn't say how, so it is among its `missingBecause`; `at` is the procedure declared |
+| `not-in-both` | (0.24, of a result in a combined document, its `missingBecause`) only one of the two databases returns it, so against the other it is missing; `at` is the object |
 | `xml-value` | (0.34) it is read from XML by `.value()`, or as an `OPENXML` column, which is null where its path finds no node, or the XML is null; `at` is the `.value()` or `OPENXML` call |
 | `session-state` | (0.38) it reads the session's state, which holds no value in some states: SQL Server's `SCOPE_IDENTITY()` and `@@IDENTITY` before an insert gives an identity, the error functions outside a `CATCH`; where it is read never removes it; `detail` says which states; `at` is the call |
 | `computed-again` | (0.39) it is computed by a call the server may run again after a filter, a `CASE` branch or `COALESCE` tested it: SQL Server's CLR scalar function, or a T-SQL scalar function that reaches one, which the server copies into the filter and the select list; so the test proves nothing of what is read, and the value keeps its other reasons; `detail` names the call; `at` is the call |
@@ -603,7 +606,7 @@ from declared finds each kind here.
 
 | What a person declares | Where the document records it |
 |---|---|
-| that a value may be null, or a result absent | a reason whose rule is `declared`, among a value's reasons to be null or a result's `absentBecause`; its `at` is the procedure declared ("Null reasons", above) |
+| that a value may be null, or a result absent | a reason whose rule is `declared`, among a value's reasons to be null or a result's `missingBecause`; its `at` is the procedure declared ("Null reasons", above) |
 | a value set, or a minimum length | a facet whose `from` is `{ "declared": "<what>" }`, naming the column or the procedure declared ("Facets", below) |
 | a claim made over what was inferred | an entry in `overrides`, by its `setting`: `not-null`, `type`, `exact-values`, `results`, `column-json`, `endpoint-json`, `parameter-json` or `function-json` ("Unknowns and overrides", above) |
 | the JSON a column, an endpoint, a parameter or a CLR function holds | the declarations themselves: `columns`, `endpoints`, `parameters` and `functions`, each with the hash of every file it read ("Column declarations", "Endpoint declarations", "Parameter declarations" and "Function declarations", below) |
@@ -730,26 +733,30 @@ document would not change. A driver may differ in each: for example, another dri
 of one name win, where `mssql` collects them into an array.
 
 - **Encoding.** A result is a `rowset`, whose type is an array of row objects, or `json`, a JSON document the caller parses.
-- **A result can be absent.** A JSON result may arrive with no value at all: `mayBeAbsent: true` with the reason `no-rows` (SQL
-  Server's top-level `FOR JSON` over no rows returns no row, observed). A rowset with no rows is an empty result set, always
-  present. **Reader convention** (the `mssql` driver's): a reader that finds no value for a JSON result that may be absent yields
+- **A result can be absent.** A JSON result may arrive with no value at all: `mayBeAbsent: true` with the reason `no-rows`, the
+  one reason in `absentBecause` (SQL Server's top-level `FOR JSON` over no rows returns no row, observed; its result set still
+  arrives). A rowset with no rows is an empty result set, always present. **Reader convention** (the `mssql` driver's): a reader that finds no value for a JSON result that may be absent yields
   `null`, whatever the result's type, which is what the mssql driver hands an application for it
   ([decision 0048](../../docs/decisions/0048-an-absent-json-result-reads-as-null.md)). Emitters rely on it: a JSON result that may
   be absent is nullable, an array as much as an object.
 - **A result can be missing.** A result whose statement may not run is not there at all, not empty, and a result after it arrives
   in its place (observed). Results are listed by position: `results[k]` is everything a successful path can return k-th, a `union`
   of the whole results when paths differ (a rowset is then a union of arrays: every row of one result set comes from one
-  statement). A position some path does not reach has `not-run` in `absentBecause`, at each statement that can return it there,
-  and so does every position after it: the result sets a client receives are always the first ones listed. **Reader convention**
-  (the `mssql` driver's): a reader pads the missing ones as absent, `[]` for a rowset and `null` for a JSON result. In a combined
-  document, a trailing result set only one of the two databases returns has `not-in-both`, and is missing against the other in the
-  same way.
+  statement). A position some path does not reach has `mayBeMissing: true` with `not-run` in `missingBecause`, at each statement
+  that can return it there, and so does every position after it: the result sets a client receives are always the first ones
+  listed. **Reader convention** (the `mssql` driver's): a reader pads the missing ones as it reads an absent one, `[]` for a rowset
+  and `null` for a JSON result. In a combined document, a trailing result set only one of the two databases returns has
+  `not-in-both`, and is missing against the other in the same way. A result the config file or the SQL declares may be absent has
+  `declared` there too: the declaration doesn't say how, so it is taken as the wider claim, missing. `missingBecause` holds these
+  three rules alone, and `absentBecause` `no-rows` alone; a reader refuses another rule in either, since it would say the other
+  claim. The two claims differ for a reader that counts the sets: a set that may be absent still arrives, so the `mssql` emitter
+  counts it among those every call returns, and one that may be missing stops the count.
 - **The IR describes calls that succeed.** A path that ends in an error the caller sees describes no call that returns, and
   is left out.
 - **A result says how many rows it returns** (`cardinality`): `one`, `at-most-one` or `many`, counting a rowset's rows, or a
   JSON result's objects (its array's items, or its one object without the array). It is how many the query returns when it
-  runs; whether the result set may be missing is `absentBecause`. `many` claims nothing. A generated client can return one
-  row, or a row or null, rather than a list. Emitters bound an array result by it. A rowset that may be absent reads as
+  runs; whether the result set may be missing is `missingBecause`. `many` claims nothing. A generated client can return one
+  row, or a row or null, rather than a list. Emitters bound an array result by it. A rowset that may be missing reads as
   `[]`, so it is only bounded above. A JSON array never reads as `[]`: `FOR JSON` over no rows returns no row, which reads
   as `null`, so an array that arrives has between one item and as many as `cardinality` allows.
 - **One object without a proof of one row.** A JSON result written as one object (SQL Server's `WITHOUT_ARRAY_WRAPPER`) is
@@ -951,7 +958,10 @@ document of the same source claimed. The rules that held a label to what a docum
 it holds stay, and one becomes a rule of its own: a document that names its baseline's writer names its own. A set may be named `output` or `returnValue`: the `mssql` emitter
 refuses those names (HAR5203), since they are its keys, not the format's. A parameter's NULL fields are named for what they
 claim: `nullable` false with `refusedBy` is `refusesNull` true with `refusedBy`, `nullable` true with `nullableBecause` is
-`acceptedBecause` alone, and `defaultNull` is `defaultRefused`; `check`'s `parameter-nullability-changed` is
+`acceptedBecause` alone, and `defaultNull` is `defaultRefused`. A result's two ways not to arrive are two fields: `mayBeAbsent`
+with `absentBecause` (`no-rows`) for a set that arrives with no value, and `mayBeMissing` with `missingBecause` (`not-run`,
+`not-in-both`, `declared`) for one that may not arrive at all, which `check` reports apart (`became-may-be-missing`,
+`became-always-returned`); `check`'s `parameter-nullability-changed` is
 `parameter-refuses-null-changed`, its before and after the `refusesNull` flag. Two values take the kebab case every other value
 has: the presence `omittedWhenNull` is `omitted-when-null`, and the cardinality `atMostOne` is `at-most-one` (its page moves to
 `reasons/at-most-one`). A document may name

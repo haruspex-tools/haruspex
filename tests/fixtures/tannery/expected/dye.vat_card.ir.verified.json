@@ -53,6 +53,7 @@
               "at": "procedures/vat_card.sql:3:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]

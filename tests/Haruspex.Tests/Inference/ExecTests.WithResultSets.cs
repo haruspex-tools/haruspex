@@ -30,7 +30,7 @@ public partial class ExecTests
         Assert.Equal(2, results.Count);
         Assert.Equal(["orderId", "label"], Names(doc, results[0].Type));
         Assert.Equal(["code"], Names(doc, results[1].Type));
-        Assert.All(results, r => Assert.False(r.MayBeAbsent));
+        Assert.All(results, r => Assert.False(r.MayBeAbsentOrMissing));
         var id = Field(doc, "orderId");
         Assert.Equal("bigint", Scalar(id).Sql);
         Assert.False(id.Nullable);
@@ -96,7 +96,7 @@ public partial class ExecTests
         Assert.Equal(2, results.Count);
         Assert.Equal(["id"], Names(doc, results[0].Type));
         Assert.Equal(["name"], Names(doc, results[1].Type));
-        Assert.All(results, r => Assert.False(r.MayBeAbsent));
+        Assert.All(results, r => Assert.False(r.MayBeAbsentOrMissing));
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public partial class ExecTests
         Assert.Empty(run.Diagnostics);
         var result = Assert.Single(Results(run.Expected()));
         Assert.Equal(["code"], Names(run.Expected(), result.Type));
-        Assert.False(result.MayBeAbsent);
+        Assert.False(result.MayBeAbsentOrMissing);
     }
 
     [Theory]
@@ -164,7 +164,7 @@ public partial class ExecTests
         var doc = Infer(("p", $"CREATE PROCEDURE dbo.p AS {call} WITH RESULT SETS ((id int NOT NULL, name nvarchar(50) NULL));"));
 
         var result = Assert.Single(Results(doc));
-        Assert.False(result.MayBeAbsent);
+        Assert.False(result.MayBeAbsentOrMissing);
         Assert.Equal(["id", "name"], Names(doc, result.Type));
         var id = Field(doc, "id");
         Assert.False(id.Nullable);
@@ -204,9 +204,9 @@ public partial class ExecTests
         var results = Results(doc);
         Assert.Equal(2, results.Count);
         Assert.Equal(["a", "c"], Assert.IsType<IrUnion>(results[0].Type).Variants.SelectMany(v => Names(doc, v)).Order(StringComparer.Ordinal));
-        Assert.False(results[0].MayBeAbsent);
+        Assert.False(results[0].MayBeAbsentOrMissing);
         Assert.Equal(["c"], Names(doc, results[1].Type));
-        Assert.True(results[1].MayBeAbsent);
+        Assert.True(results[1].MayBeMissing);
     }
 
     [Theory]

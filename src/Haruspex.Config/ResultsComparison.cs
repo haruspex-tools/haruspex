@@ -27,8 +27,8 @@ internal static class ResultsComparison
             var (a, b) = (inferred[i], declared.Results[i]);
             if (a.Encoding != b.Encoding)
                 return $"{path}: the inference says {Encoding(a.Encoding)}, the declaration {Encoding(b.Encoding)}.";
-            if (a.MayBeAbsent != b.MayBeAbsent)
-                return $"{path}: the inference says it {(a.MayBeAbsent ? "may be absent" : "is always there")}, the declaration that it {(b.MayBeAbsent ? "may be absent" : "is always there")}.";
+            if (a.MayBeAbsentOrMissing != b.MayBeAbsentOrMissing)
+                return $"{path}: the inference says it {(a.MayBeAbsentOrMissing ? "may be absent" : "is always there")}, the declaration that it {(b.MayBeAbsentOrMissing ? "may be absent" : "is always there")}.";
             if (new Comparer(inferredTypes, declared.IrTypes).Type(a.Type, b.Type, path) is { } difference)
                 return difference;
         }

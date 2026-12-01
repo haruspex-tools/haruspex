@@ -48,9 +48,13 @@ public class IrCombinedDocumentTests
     [Fact]
     public void A_result_missing_because_one_database_lacks_it_is_refused_in_a_document_of_one_database()
     {
-        var e = Refused(IrSamples.Everything, json => json["objects"]![0]!["results"]![0]!["absentBecause"]![0]!["rule"] = "not-in-both");
+        var e = Refused(IrSamples.Everything, json =>
+        {
+            json["objects"]![0]!["results"]![0]!["mayBeMissing"] = true;
+            json["objects"]![0]!["results"]![0]!["missingBecause"] = new JsonArray(new JsonObject { ["rule"] = "not-in-both", ["at"] = "sales.get_order" });
+        });
 
-        Assert.Equal("$.objects[0].results[0].absentBecause[0].rule is \"not-in-both\", which only a document combining two databases says.", e.Message);
+        Assert.Equal("$.objects[0].results[0].missingBecause[0].rule is \"not-in-both\", which only a document combining two databases says.", e.Message);
     }
 
     [Fact]

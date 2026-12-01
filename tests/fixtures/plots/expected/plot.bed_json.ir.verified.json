@@ -53,6 +53,7 @@
               "at": "later.sql:13:9"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]

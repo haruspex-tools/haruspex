@@ -319,9 +319,9 @@ internal static class ZodLowering
     {
         var schema = result.Type is IrArray array ? Rows(array, result, types) : types.Type(result.Type, result.Encoding);
 
-        // A rowset reads as no rows when absent, whatever its type (a union of arrays when branches return different rows).
-        // An unknown JSON result already accepts null.
-        return result.MayBeAbsent && result.Encoding == IrEncoding.Json && result.Type is not IrUnknownType
+        // A rowset reads as no rows when absent or missing, whatever its type (a union of arrays when branches return different
+        // rows), and a JSON result as null. An unknown JSON result already accepts null.
+        return result.MayBeAbsentOrMissing && result.Encoding == IrEncoding.Json && result.Type is not IrUnknownType
             ? schema.Then("nullable")
             : schema;
     }

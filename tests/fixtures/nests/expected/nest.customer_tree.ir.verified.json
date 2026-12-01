@@ -33,6 +33,7 @@
               "at": "procedures/customer_tree.sql:7:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

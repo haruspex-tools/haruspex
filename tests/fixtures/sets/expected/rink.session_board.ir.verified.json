@@ -34,6 +34,7 @@
               "at": "procedures/session_board.sql:8:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         },
         {
@@ -51,6 +52,7 @@
               "at": "procedures/session_board.sql:25:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

@@ -3,8 +3,8 @@
   "source": {
     "dialect": "tsql",
     "writtenBy": {
-      "version": "0.0.0-preview-26f3f98c",
-      "commit": "26f3f98cb43376d8cdc4873f407a4fe80f723cef"
+      "version": "0.0.0-preview-33719b7f",
+      "commit": "33719b7f19ea3e914ee9c3a2f1e50520fc6b1160"
     },
     "path": "database",
     "files": {
@@ -60,6 +60,7 @@
               "at": "procedures/get_plant.sql:3:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]
@@ -81,6 +82,7 @@
             }
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]
@@ -130,6 +132,7 @@
             }
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

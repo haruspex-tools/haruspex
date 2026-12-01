@@ -146,6 +146,8 @@ public static class IrFieldText
             {
                 var set = results.Count == 1 ? "Its result" : $"The result set {result.Name ?? ("#" + (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture))}";
                 foreach (var rule in result.AbsentBecause.Select(r => r.Rule).Distinct())
+                    lines.Add($"{set} may be absent: {IrReasons.Text(rule)} ({IrWireNames.Of(rule)}).");
+                foreach (var rule in result.MissingBecause.Select(r => r.Rule).Distinct())
                     lines.Add($"{set} may be missing: {IrReasons.Text(rule)} ({IrWireNames.Of(rule)}).");
                 if (comments == IrComments.All)
                     lines.Add($"{set} has {IrReasons.Text(result.Cardinality)} ({IrWireNames.Of(result.Cardinality)}).");

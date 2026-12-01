@@ -32,6 +32,7 @@
               "at": "procedures/unmatched_orders.sql:6:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

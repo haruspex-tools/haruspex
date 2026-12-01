@@ -6,14 +6,33 @@ namespace Haruspex.Ir;
 /// <param name="Encoding">How the result is delivered: as rows, or as JSON text to be parsed.</param>
 /// <param name="Type">The shape of the result: for a rowset, an array of row objects.</param>
 /// <param name="AbsentBecause">
-/// Why the result can arrive with no value at all. A top-level <c>FOR JSON</c> query that matches no rows
-/// returns no row, not an empty array or object. Readers follow one convention, stated in README.md: an
-/// absent JSON result reads as <c>null</c>, whatever its type, and an absent rowset as <c>[]</c>.
+/// Why the result can arrive with no value at all (<see cref="IrNullRule.NoRows"/>): a top-level <c>FOR JSON</c> query that matches
+/// no rows returns no row, not an empty array or object, though its result set arrives. Readers follow one convention, stated in
+/// README.md: an absent JSON result reads as <c>null</c>, whatever its type. Why it may be missing altogether is
+/// <see cref="MissingBecause"/>.
 /// </param>
 public sealed record IrResult(IrEncoding Encoding, IrType Type, EquatableArray<IrNullReason> AbsentBecause)
 {
     /// <summary>Whether the result can arrive with no value at all, which <see cref="AbsentBecause"/> explains.</summary>
     public bool MayBeAbsent => AbsentBecause.Count > 0;
+
+    /// <summary>
+    /// Why the result set may be missing from what arrives, not there at all, so that the sets after it arrive in its place: its
+    /// statement may not run (<see cref="IrNullRule.NotRun"/>), only one of two combined databases returns it
+    /// (<see cref="IrNullRule.NotInBoth"/>), or its declaration says it may be absent, which doesn't say how
+    /// (<see cref="IrNullRule.Declared"/>). Readers follow one convention, stated in README.md: a missing set reads as <c>[]</c> for a
+    /// rowset and <c>null</c> for a JSON result. Empty when the set is returned by every call that returns the sets before it.
+    /// </summary>
+    public EquatableArray<IrNullReason> MissingBecause { get; init; } = [];
+
+    /// <summary>Whether the result set may be missing from what arrives, which <see cref="MissingBecause"/> explains.</summary>
+    public bool MayBeMissing => MissingBecause.Count > 0;
+
+    /// <summary>
+    /// Whether the result may come to a reader as nothing, absent or missing: a JSON result then reads as <c>null</c> and a rowset as
+    /// <c>[]</c>, so a schema of what is read takes either alike.
+    /// </summary>
+    public bool MayBeAbsentOrMissing => MayBeAbsent || MayBeMissing;
 
     /// <summary>
     /// The name the config file gives the set, a key of the object its function returns (<c>order</c>, <c>lines</c>), or null
@@ -26,19 +45,19 @@ public sealed record IrResult(IrEncoding Encoding, IrType Type, EquatableArray<I
     /// <summary>
     /// How many rows the result's query returns when it runs: a rowset's rows, or the objects of a FOR JSON result (the
     /// items of its array, or its one object without the array wrapper). Whether the result set may be missing is
-    /// <see cref="AbsentBecause"/>, not this. <see cref="IrCardinality.Many"/> claims nothing.
+    /// <see cref="MissingBecause"/>, not this. <see cref="IrCardinality.Many"/> claims nothing.
     /// </summary>
     public IrCardinality Cardinality { get; init; } = IrCardinality.Many;
 
     /// <summary>
     /// The fewest items an array result has when it is read by the reader conventions in README.md ("Results"), or null when
     /// none is proved or the result is not an array: one for a JSON array, since <c>FOR JSON</c> over no rows returns no row,
-    /// which reads as null rather than <c>[]</c>; one for a rowset that returns one row and is never absent, since an absent
+    /// which reads as null rather than <c>[]</c>; one for a rowset that returns one row and is never missing, since a missing
     /// rowset reads as <c>[]</c>; and never fewer than the array's own <see cref="IrArray.MinItems"/>. A union of arrays is not
     /// bounded, which only claims less.
     /// </summary>
     public int? FewestItems => Type is IrArray array
-        ? Tighter(array.MinItems, Encoding == IrEncoding.Json || (Cardinality == IrCardinality.One && !MayBeAbsent) ? 1 : null, Math.Max)
+        ? Tighter(array.MinItems, Encoding == IrEncoding.Json || (Cardinality == IrCardinality.One && !MayBeAbsentOrMissing) ? 1 : null, Math.Max)
         : null;
 
     /// <summary>

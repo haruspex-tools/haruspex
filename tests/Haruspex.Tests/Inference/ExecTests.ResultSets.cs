@@ -20,7 +20,7 @@ public partial class ExecTests
         Assert.Equal(["b"], Names(doc, results[1].Type));
         Assert.Equal(["c"], Names(doc, results[2].Type));
         Assert.Equal(["d"], Names(doc, results[3].Type));
-        Assert.All(results, r => Assert.False(r.MayBeAbsent));
+        Assert.All(results, r => Assert.False(r.MayBeAbsentOrMissing));
         Assert.False(Field(doc, "b", 1).Nullable);
         Assert.Equal([new IrNullReason(IrNullRule.NullableColumn, "dbo.t.name")], Field(doc, "c", 2).NullableBecause);
         Assert.DoesNotContain(doc.Unknowns, u => u.Object == "dbo.p");
@@ -89,8 +89,8 @@ public partial class ExecTests
         Assert.Equal(2, results.Count);
         var union = Assert.IsType<IrUnion>(results[0].Type);
         Assert.Equal(["id", "name"], union.Variants.SelectMany(v => Names(doc, v)).Order(StringComparer.Ordinal));
-        Assert.False(results[0].MayBeAbsent);
-        Assert.Equal(IrNullRule.NotRun, Assert.Single(results[1].AbsentBecause).Rule);
+        Assert.False(results[0].MayBeAbsentOrMissing);
+        Assert.Equal(IrNullRule.NotRun, Assert.Single(results[1].MissingBecause).Rule);
     }
 
     [Fact]
@@ -105,8 +105,8 @@ public partial class ExecTests
         var results = Results(doc);
         Assert.Equal(2, results.Count);
         Assert.Equal(["id", "name"], Assert.IsType<IrUnion>(results[0].Type).Variants.SelectMany(v => Names(doc, v)).Order(StringComparer.Ordinal));
-        Assert.False(results[0].MayBeAbsent);
-        Assert.Equal(IrNullRule.NotRun, Assert.Single(results[1].AbsentBecause).Rule);
+        Assert.False(results[0].MayBeAbsentOrMissing);
+        Assert.Equal(IrNullRule.NotRun, Assert.Single(results[1].MissingBecause).Rule);
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public partial class ExecTests
 
         var results = Results(doc);
         Assert.Equal(2, results.Count);
-        Assert.False(results[1].MayBeAbsent);
+        Assert.False(results[1].MayBeAbsentOrMissing);
     }
 
     [Fact]
@@ -135,9 +135,9 @@ public partial class ExecTests
         Assert.Equal(["a", "c"], Variants(results[0]));
         Assert.Equal(["b", "c"], Variants(results[1]));
         Assert.Equal(["c"], Variants(results[2]));
-        Assert.False(results[0].MayBeAbsent);
-        Assert.True(results[1].MayBeAbsent);
-        Assert.True(results[2].MayBeAbsent);
+        Assert.False(results[0].MayBeAbsentOrMissing);
+        Assert.True(results[1].MayBeMissing);
+        Assert.True(results[2].MayBeMissing);
     }
 
     [Fact]

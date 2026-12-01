@@ -57,7 +57,7 @@ internal static class ScriptFiles
             yield return obj.At;
             foreach (var result in obj.Results ?? [])
             {
-                foreach (var at in Reasons(result.AbsentBecause).Concat(Nodes(result.Type)))
+                foreach (var at in Reasons(result.AbsentBecause).Concat(Reasons(result.MissingBecause)).Concat(Nodes(result.Type)))
                     yield return at;
             }
         }

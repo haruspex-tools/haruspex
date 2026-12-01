@@ -53,6 +53,7 @@
               "at": "procedures/order_card.sql:12:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]

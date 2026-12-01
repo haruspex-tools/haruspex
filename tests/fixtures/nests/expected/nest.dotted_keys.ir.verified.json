@@ -32,6 +32,7 @@
               "at": "procedures/dotted_keys.sql:6:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

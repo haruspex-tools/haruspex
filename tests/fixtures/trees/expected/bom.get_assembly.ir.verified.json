@@ -55,6 +55,7 @@
               "at": "procedures/get_assembly.sql:7:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]

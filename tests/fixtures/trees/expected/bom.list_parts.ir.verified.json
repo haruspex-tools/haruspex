@@ -33,6 +33,7 @@
               "at": "procedures/list_parts.sql:6:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

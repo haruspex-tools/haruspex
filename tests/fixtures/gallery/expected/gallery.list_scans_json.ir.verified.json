@@ -31,6 +31,7 @@
               "at": "procedures/list_scans_json.sql:2:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

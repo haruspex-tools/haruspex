@@ -3,8 +3,8 @@
   "source": {
     "dialect": "tsql",
     "writtenBy": {
-      "version": "0.0.0-preview-70ee8e6d",
-      "commit": "70ee8e6dca3c37858230e797f33c28e571e91ce5"
+      "version": "0.0.0-preview-33719b7f",
+      "commit": "33719b7f19ea3e914ee9c3a2f1e50520fc6b1160"
     },
     "path": "database",
     "files": {
@@ -93,6 +93,7 @@
             }
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "one"
         }
       ]

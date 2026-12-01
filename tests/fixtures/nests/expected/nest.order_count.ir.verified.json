@@ -21,6 +21,7 @@
             "ref": "OrderCountRow"
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "one"
         }
       ]

@@ -107,13 +107,13 @@ public class IrFieldTextTests
     }
 
     [Fact]
-    public void A_result_that_may_be_missing_is_explained_on_its_object_and_its_rows_under_all()
+    public void A_result_that_may_be_absent_is_explained_on_its_object_and_its_rows_under_all()
     {
         var document = Infer("CREATE PROCEDURE shop.order_json @order_id int AS SELECT o.order_id FROM shop.customer_order AS o WHERE o.order_id = @order_id FOR JSON PATH;");
         var obj = document.Objects.Single();
 
         Assert.Equal(
-            ["Its result may be missing: the query returns nothing when no rows match (no-rows).", "Why: haruspex explain shop.order_json"],
+            ["Its result may be absent: the query returns nothing when no rows match (no-rows).", "Why: haruspex explain shop.order_json"],
             IrFieldText.Of(document, obj, IrComments.Surprises));
         Assert.Contains("Its result has at most one row: TOP (1), FETCH NEXT 1, or a filter that fixes a key (at-most-one).", IrFieldText.Of(document, obj, IrComments.All));
     }

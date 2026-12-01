@@ -240,6 +240,21 @@ public partial class IrJsonReaderTests
         Assert.Equal("$.objects[0].results names some of its sets and not others; an object's sets are named all or none.", e.Message);
     }
 
+    [Theory]
+    [InlineData("absentBecause", "mayBeAbsent", "not-run", "is \"not-run\", which is not a reason a result may be absent: it is no-rows.")]
+    [InlineData("missingBecause", "mayBeMissing", "no-rows", "is \"no-rows\", which is not a reason a result may be missing: it is not-run or not-in-both or declared.")]
+    public void A_result_s_reason_in_the_list_of_the_other_claim_is_refused(string list, string flag, string rule, string problem)
+    {
+        var e = Refused(json =>
+        {
+            FirstResult(json)[flag] = true;
+            FirstResult(json)[list] = new JsonArray(new JsonObject { ["rule"] = rule, ["at"] = "p.sql:1:1" });
+        });
+
+        Assert.Equal($"$.objects[0].results[0].{list}[0].rule", e.Path);
+        Assert.Equal(problem, e.Problem);
+    }
+
     [Fact]
     public void An_object_that_names_two_sets_alike_is_refused()
     {

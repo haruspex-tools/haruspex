@@ -59,6 +59,7 @@
               "at": "procedures/kit_routes.sql:9:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

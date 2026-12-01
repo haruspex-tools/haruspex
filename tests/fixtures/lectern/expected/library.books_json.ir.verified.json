@@ -31,6 +31,7 @@
               "at": "procedures/books_json.sql:3:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

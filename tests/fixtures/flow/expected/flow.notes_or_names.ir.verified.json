@@ -57,6 +57,7 @@
               "at": "procedures/notes_or_names.sql:12:5"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

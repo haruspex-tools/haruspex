@@ -98,8 +98,9 @@
               }
             ]
           },
-          "mayBeAbsent": true,
-          "absentBecause": [
+          "mayBeAbsent": false,
+          "mayBeMissing": true,
+          "missingBecause": [
             {
               "rule": "not-run",
               "at": "procedures/sales_by_mode.sql:14:5"
@@ -125,7 +126,10 @@
             {
               "rule": "no-rows",
               "at": "procedures/sales_by_mode.sql:22:1"
-            },
+            }
+          ],
+          "mayBeMissing": true,
+          "missingBecause": [
             {
               "rule": "not-run",
               "at": "procedures/sales_by_mode.sql:22:1"

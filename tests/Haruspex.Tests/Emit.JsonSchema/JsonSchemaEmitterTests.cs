@@ -388,7 +388,7 @@ public partial class JsonSchemaEmitterTests
     public void An_absent_rowset_reads_as_no_rows_so_is_bounded_only_above() =>
         AssertSchema(
             """{ "title": "shop.get_basket", "type": "array", "items": { "$ref": "#/$defs/Basket" }, "maxItems": 1 }""",
-            Definition(Emit(Results(new IrResult(IrEncoding.Rowset, new IrArray(new IrRef("Basket")), [new IrNullReason(IrNullRule.NotRun, "p.sql:3:1")]) { Cardinality = IrCardinality.One })), "GetBasket"));
+            Definition(Emit(Results(new IrResult(IrEncoding.Rowset, new IrArray(new IrRef("Basket")), []) { MissingBecause = [new IrNullReason(IrNullRule.NotRun, "p.sql:3:1")], Cardinality = IrCardinality.One })), "GetBasket"));
 
     [Fact]
     public void Several_results_are_an_array_of_exactly_that_many()
@@ -515,7 +515,7 @@ public partial class JsonSchemaEmitterTests
     [Fact]
     public void A_result_the_config_declares_may_be_absent_names_the_declaration_as_its_reason()
     {
-        var declared = new IrResult(IrEncoding.Json, new IrArray(new IrScalar(IrScalarKind.Boolean, null, "bit")), [new IrNullReason(IrNullRule.Declared, "shop.list_baskets")]);
+        var declared = new IrResult(IrEncoding.Json, new IrArray(new IrScalar(IrScalarKind.Boolean, null, "bit")), []) { MissingBecause = [new IrNullReason(IrNullRule.Declared, "shop.list_baskets")] };
         var document = new IrDocument(
             new IrSource("tsql"),
             [new IrObject("shop.list_baskets", "ListBaskets", IrObjectKind.Procedure, "p.sql:1:1", [], [declared])],

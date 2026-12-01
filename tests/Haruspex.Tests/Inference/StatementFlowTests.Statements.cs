@@ -21,7 +21,7 @@ public partial class StatementFlowTests
         var results = Results(doc);
         Assert.Equal(2, results.Count);
         Assert.IsType<IrUnion>(results[0].Type);
-        Assert.Equal(IrNullRule.NotRun, Assert.Single(results[1].AbsentBecause).Rule);
+        Assert.Equal(IrNullRule.NotRun, Assert.Single(results[1].MissingBecause).Rule);
     }
 
     [Fact]
@@ -30,7 +30,7 @@ public partial class StatementFlowTests
         var doc = Procedure("GOTO done;\nSELECT t.id FROM dbo.t AS t;\ndone:\nSELECT u.name FROM dbo.u AS u;");
 
         var result = Assert.Single(Results(doc));
-        Assert.False(result.MayBeAbsent);
+        Assert.False(result.MayBeAbsentOrMissing);
         Assert.Equal("name", Assert.Single(Fields(doc)).Name);
     }
 

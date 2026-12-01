@@ -47,6 +47,7 @@
               "at": "procedures/region_report.sql:24:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

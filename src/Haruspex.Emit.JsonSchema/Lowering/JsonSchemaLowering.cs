@@ -239,8 +239,8 @@ internal static class JsonSchemaLowering
         var schema = result.Type is IrArray array
             ? types.Type(array with { MinItems = null, MaxItems = null }, place).With(Keyword.MinItems, result.FewestItems).With(Keyword.MaxItems, result.MostItems)
             : types.Type(result.Type, place);
-        return result.MayBeAbsent && result.Encoding == IrEncoding.Json
-            ? schema.OrNull().Noted(Notes(Origins.Nulls("Null when absent", result.AbsentBecause)))
+        return result.MayBeAbsentOrMissing && result.Encoding == IrEncoding.Json
+            ? schema.OrNull().Noted(Notes(Origins.Nulls("Null when absent", [.. result.AbsentBecause, .. result.MissingBecause])))
             : schema;
     }
 

@@ -32,6 +32,7 @@
               "at": "procedures/orders_and_lines.sql:7:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

@@ -143,7 +143,7 @@ public static class IrJsonSchema
             properties.Add("types", Node(("type", "object"), ("additionalProperties", Node(("type", "object"), ("properties", Node(("fields", Node(("type", "array"), ("items", field)))))))));
 
             // Results are null when they can't be listed, so the rule holds of them only where they are an array.
-            var result = Node(("type", "object"), ("properties", Node(("absentBecause", Reasons()))));
+            var result = Node(("type", "object"), ("properties", Node(("missingBecause", Reasons()))));
             var obj = Node(("type", "object"), ("properties", Node(("results", Node(("anyOf", new JsonArray(Node(("type", "null")), Node(("type", "array"), ("items", result)))))))));
             properties.Add("objects", Node(("type", "array"), ("items", obj)));
         }
@@ -255,18 +255,20 @@ public static class IrJsonSchema
             ("rule", Node(("const", IrWireNames.Of(IrNullRule.NullAccepted)))),
             ("at", Text("The statement a NULL's path reaches that lets it through, as path:line:column.")),
             ("detail", Text("What happens there, in words.")))),
-        ("result", RowsetOfRows(Agreeing(
+        ("result", RowsetOfRows(BothAgreeing(
             Closed(
                 "One result set.",
-                ["encoding", "type", "mayBeAbsent", "cardinality"],
+                ["encoding", "type", "mayBeAbsent", "mayBeMissing", "cardinality"],
                 ("name", SetName("The set's name, a key of the object its function returns; left out when the object's sets are unnamed, and given for all of them or none.")),
                 ("encoding", Vocabulary<IrEncoding>(IrWireNames.Of)),
                 ("type", Ref("type")),
-                ("mayBeAbsent", Flag("Whether the result can arrive with no value at all.")),
-                ("absentBecause", Ref("reasons")),
+                ("mayBeAbsent", Flag("Whether the result can arrive with no value at all, as FOR JSON over no rows does, though its set arrives.")),
+                ("absentBecause", ReasonsOf("Why the result can arrive with no value at all: no-rows.", IrNullRule.NoRows)),
+                ("mayBeMissing", Flag("Whether the result set may be missing from what arrives, so that the sets after it arrive in its place.")),
+                ("missingBecause", ReasonsOf("Why the result set may be missing: not-run, not-in-both or declared.", IrNullRule.NotRun, IrNullRule.NotInBoth, IrNullRule.Declared)),
                 ("cardinality", Vocabulary<IrCardinality>(IrWireNames.Of))),
-            "mayBeAbsent",
-            "absentBecause"))),
+            ("mayBeAbsent", "absentBecause"),
+            ("mayBeMissing", "missingBecause")))),
         ("rows", Node(
             ("description", "What a rowset's type is: one statement's rows, or a union of several statements' when paths differ."),
             ("anyOf", new JsonArray(Ref("statementRows"), OfKind("union", ("variants", Node(("type", "array"), ("items", Ref("statementRows"))))))))),
@@ -694,6 +696,50 @@ public static class IrJsonSchema
             ("properties", Node(("hasDefault", Node(("const", true))))),
             ("required", Names("hasDefault"))))));
         return parameter;
+    }
+
+    /// <summary>Reasons of the rules given alone: at least one, each a reason whose rule is one of <paramref name="rules"/>.</summary>
+    private static JsonObject ReasonsOf(string description, params IrNullRule[] rules) => Node(
+        ("description", description),
+        ("type", "array"),
+        ("items", Node(
+            ("$ref", "#/$defs/reason"),
+            ("type", "object"),
+            ("properties", Node(("rule", Node(("enum", Names([.. rules.Select(r => IrWireNames.Of(r))])))))))),
+        ("minItems", 1));
+
+    /// <summary>
+    /// Holds two flags each to agree with its list of reasons, as <see cref="Agreeing"/> holds one: a branch for each way the two may
+    /// be, since a schema has one <c>anyOf</c>.
+    /// </summary>
+    private static JsonObject BothAgreeing(JsonObject schema, (string Flag, string Reasons) first, (string Flag, string Reasons) second)
+    {
+        JsonObject Branch(bool firstGiven, bool secondGiven)
+        {
+            var properties = Node((first.Flag, Node(("const", firstGiven))), (second.Flag, Node(("const", secondGiven))));
+            var required = new List<string> { first.Flag, second.Flag };
+            var lacking = new List<string>();
+            foreach (var (given, list) in new[] { (firstGiven, first.Reasons), (secondGiven, second.Reasons) })
+            {
+                if (given)
+                {
+                    properties[list] = true;
+                    required.Add(list);
+                }
+                else
+                {
+                    lacking.Add(list);
+                }
+            }
+
+            var branch = Node(("type", "object"), ("properties", properties), ("required", Names([.. required])));
+            if (lacking.Count > 0)
+                branch.Add("not", AnyHaving([.. lacking]));
+            return branch;
+        }
+
+        schema.Add("anyOf", new JsonArray(Branch(true, true), Branch(true, false), Branch(false, true), Branch(false, false)));
+        return schema;
     }
 
     /// <summary>

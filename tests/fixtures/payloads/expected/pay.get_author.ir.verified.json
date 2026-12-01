@@ -54,6 +54,7 @@
               "at": "procedures/get_author.sql:8:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]

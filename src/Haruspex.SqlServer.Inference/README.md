@@ -611,7 +611,7 @@ A branch that is not taken returns no result set at all, so a result after it ar
 the k-th of its path, and `results[k]` is the union of every result some path returns k-th: one shape when they
 agree, a `union` of the whole results when they differ (for a rowset a union of arrays, since every row of one result
 set comes from one statement). A position some
-successful path does not reach may be missing: its `absentBecause` has `not-run` at each statement that returns it
+successful path does not reach may be missing: its `missingBecause` has `not-run` at each statement that returns it
 there. Only trailing positions can be, so the sets that arrive are the first ones listed. Results of different
 encodings at one position, or a result inside a loop, make the results unknown (`varying-results`).
 
@@ -3582,20 +3582,20 @@ README):
   and then its result set is not there at all, not empty; a result after it arrives in its place (observed). Results
   are listed by position: `results[k]` is everything a successful path can return k-th, a `union` of the whole results when
   paths differ (a rowset is then a union of arrays: every row of one result set comes from one statement). A position some path does not reach
-  has `not-run` in `absentBecause`, at each statement that can return it there, and so does every position after it:
+  has `not-run` in `missingBecause`, at each statement that can return it there, and so does every position after it:
   the result sets a client receives are always the first ones listed. **Reader convention:** a reader pads the
-  missing ones as absent, `[]` for a rowset and `null` for a JSON result, as for a JSON result with no row.
+  missing ones as it reads an absent one, `[]` for a rowset and `null` for a JSON result, as for a JSON result with no row.
 - **The IR describes calls that succeed.** A path that ends in an error the caller sees (`THROW`, `RAISERROR` of
   severity 11 or more, observed to fail the call even where the procedure goes on) describes no call that returns,
   and is left out: `IF @x IS NULL THROW …` is a guard, after which the results always run.
 - **A result says how many rows it returns** (`cardinality`): `one`, `at-most-one` or `many`, counting a rowset's
   rows, or a `FOR JSON` result's objects (its array's items, the items of the array under its key with `ROOT`, or its one
   object without the array wrapper). It is how many
-  the query returns when it runs; whether the result set may be missing is `absentBecause`. `one` is an aggregate query
+  the query returns when it runs; whether the result set may be missing is `missingBecause`. `one` is an aggregate query
   without `GROUP BY` or `HAVING`, or a query with no `FROM` and no filter; `at-most-one` adds `TOP (1)`, `FETCH NEXT 1`, and
   a filter that fixes every column of a primary key or unique constraint with `=` in the key's own type (or `IS NULL`: a
   key holds one NULL at most); `many` claims nothing. A generated client can return one row, or a row or null, rather
-  than a list. Emitters bound an array result by it: a rowset that may be absent reads as `[]`, so only from above, and a
+  than a list. Emitters bound an array result by it: a rowset that may be missing reads as `[]`, so only from above, and a
   `FOR JSON` array, which reads as `null` when there is no row, from one item up. A `FOR JSON` query that always returns exactly one row is never absent (observed).
 - **`WITHOUT_ARRAY_WRAPPER` is claimed as one object** even where the query is not proved to return at most one row
   (`cardinality` is `many`). The claim is accepted because it cannot be silently wrong: several rows produce

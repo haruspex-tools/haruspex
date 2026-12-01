@@ -228,8 +228,8 @@ public partial class IrCombinationTests
             Assert.Empty(combined.Findings);
             var results = combined.Document.Objects.Single().Results!;
             Assert.Equal(2, results.Count);
-            Assert.False(results[0].MayBeAbsent);
-            Assert.Equal([IrNullRule.NotInBoth], results[1].AbsentBecause.Select(r => r.Rule));
+            Assert.False(results[0].MayBeAbsentOrMissing);
+            Assert.Equal([IrNullRule.NotInBoth], results[1].MissingBecause.Select(r => r.Rule));
             FitsBoth(combined, baseline, candidate);
             FitsBoth(combined, baseline, candidate, strict: true);
         }

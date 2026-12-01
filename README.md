@@ -196,7 +196,7 @@ And its function, after the helpers every module of functions begins with:
 ```ts haruspex-mssql
 /**
  * Calls Website.GetOrder.
- * Its result may be missing: the query returns nothing when no rows match (no-rows).
+ * Its result may be absent: the query returns nothing when no rows match (no-rows).
  * Why: haruspex explain Website.GetOrder
  */
 export async function getOrder(db: Queryable, params: types.GetOrderParams): Promise<types.GetOrder> {

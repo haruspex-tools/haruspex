@@ -54,6 +54,7 @@
               "at": "procedures/job_card.sql:9:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]

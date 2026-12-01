@@ -200,7 +200,7 @@ public partial class IrFitTests
         var before = Infer("CREATE PROCEDURE shop.get_order @order_id int AS SELECT 1 AS found; SELECT o.customer FROM shop.orders AS o WHERE o.order_id = @order_id;");
         var after = Infer("CREATE PROCEDURE shop.get_order @order_id int AS SELECT 1 AS found; IF @order_id > 0 SELECT o.customer FROM shop.orders AS o WHERE o.order_id = @order_id;");
 
-        Assert.Equal(["refused: shop.get_order results[1]: may now be absent"], Fit(before, after));
+        Assert.Equal(["refused: shop.get_order results[1]: may now be missing"], Fit(before, after));
         Assert.Empty(Fit(after, before));
     }
 
@@ -405,7 +405,7 @@ public partial class IrFitTests
         var before = Infer(Cards);
         var after = Infer(Edit(Cards, "AS SELECT", "AS IF @show = 1 SELECT"));
 
-        Assert.Equal(["refused: shop.list_cards results[0]: may now be absent"], Fit(before, after));
+        Assert.Equal(["refused: shop.list_cards results[0]: may now be missing"], Fit(before, after));
         Assert.Empty(Fit(after, before));
     }
 

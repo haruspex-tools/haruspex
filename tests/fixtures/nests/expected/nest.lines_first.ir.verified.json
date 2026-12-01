@@ -33,6 +33,7 @@
               "at": "procedures/lines_first.sql:7:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

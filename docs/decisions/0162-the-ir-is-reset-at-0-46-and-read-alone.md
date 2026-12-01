@@ -39,6 +39,14 @@ generated from the model, as the current version's schema always is.
 - *A set's name may be `output` or `returnValue`.* They are the keys the `mssql` emitter's functions return beside the sets, so
   that emitter refuses a set of either name (HAR5203), as it refuses `__proto__`; the format allows any identifier, as a front end
   or emitter of another driver would need.
+- *Two ways a result may not arrive, in two fields.* `mayBeAbsent` with `absentBecause` held both a set that arrives with no value
+  (`no-rows`, a `FOR JSON` over no rows) and one that may be missing, so that the sets after it arrive in its place (`not-run`,
+  `not-in-both`), and the claim between them was in the reason, which only explains. They differ for a reader that counts the sets,
+  as the `mssql` emitter's functions do. Now `mayBeAbsent` and `absentBecause` hold `no-rows` alone, and `mayBeMissing` with
+  `missingBecause` the rest; a declared absence (`declared`), which doesn't say how, is the wider claim, missing. A reader refuses a
+  rule in the other list. `check` reports a change of either (`became-may-be-missing` and `became-always-returned` beside the two it
+  had), where a change from one to the other was reported as no change of claim. The readers that counted the sets by the rule now
+  read `mayBeMissing`; those that took any reason alike read both (`IrResult.MayBeAbsentOrMissing`).
 - *A parameter's NULL fields are named for what they claim.* On a field `nullable` is always written and claims a value out; on
   a parameter it was optional, its absence saying nothing, and only `false` claimed anything. So `nullable` false with `refusedBy`
   is `refusesNull` true with `refusedBy`; `nullable` true with `nullableBecause` is `acceptedBecause` alone, which explains and claims

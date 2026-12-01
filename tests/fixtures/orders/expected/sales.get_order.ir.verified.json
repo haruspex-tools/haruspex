@@ -57,6 +57,7 @@
               "at": "procedures/get_order.sql:7:5"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]

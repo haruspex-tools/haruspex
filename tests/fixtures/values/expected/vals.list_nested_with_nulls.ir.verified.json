@@ -32,6 +32,7 @@
               "at": "procedures/list_nested_with_nulls.sql:7:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

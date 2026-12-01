@@ -2,7 +2,8 @@ namespace Haruspex.Ir;
 
 /// <summary>
 /// A result in words, for the summary an emitter writes beside a procedure's schema: <c>rows</c>, or <c>JSON, null when no rows
-/// match</c>. It reads only the IR's own claims (the encoding and <see cref="IrResult.AbsentBecause"/>), so every emitter says
+/// match</c>. It reads only the IR's own claims (the encoding, <see cref="IrResult.AbsentBecause"/> and
+/// <see cref="IrResult.MissingBecause"/>), so every emitter says
 /// the same thing of the same result, each in its own place (a Zod comment, a JSON Schema description).
 /// </summary>
 public static class IrResultText
@@ -17,8 +18,8 @@ public static class IrResultText
     {
         ArgumentNullException.ThrowIfNull(result);
         var noRows = result.AbsentBecause.Any(r => r.Rule == IrNullRule.NoRows);
-        var notRun = result.AbsentBecause.Any(r => r.Rule == IrNullRule.NotRun);
-        var notInBoth = result.AbsentBecause.Any(r => r.Rule == IrNullRule.NotInBoth);
+        var notRun = result.MissingBecause.Any(r => r.Rule == IrNullRule.NotRun);
+        var notInBoth = result.MissingBecause.Any(r => r.Rule == IrNullRule.NotInBoth);
         string[] whens =
         [
             .. noRows ? ["no rows match"] : Array.Empty<string>(),
@@ -31,7 +32,7 @@ public static class IrResultText
 
         // A result declared to be maybe absent says so, but not why: the declaration is the reason. It may be the config file's or the
         // SQL's (haruspex.results), which the IR doesn't tell apart, so the text names neither.
-        var declared = result.AbsentBecause.Any(r => r.Rule == IrNullRule.Declared);
+        var declared = result.MissingBecause.Any(r => r.Rule == IrNullRule.Declared);
         return (when, declared) switch
         {
             (null, false) => what,

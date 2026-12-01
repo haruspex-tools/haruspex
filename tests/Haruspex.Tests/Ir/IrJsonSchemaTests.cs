@@ -121,6 +121,9 @@ public class IrJsonSchemaTests
         (typeof(IrResult), nameof(IrResult.Type), "result", "type"),
         (typeof(IrResult), nameof(IrResult.MayBeAbsent), "result", "mayBeAbsent"),
         (typeof(IrResult), nameof(IrResult.AbsentBecause), "result", "absentBecause"),
+        (typeof(IrResult), nameof(IrResult.MayBeMissing), "result", "mayBeMissing"),
+        (typeof(IrResult), nameof(IrResult.MissingBecause), "result", "missingBecause"),
+        (typeof(IrResult), nameof(IrResult.MayBeAbsentOrMissing), "result", null), // derived from the two above; not written
         (typeof(IrResult), nameof(IrResult.Cardinality), "result", "cardinality"),
         (typeof(IrResult), nameof(IrResult.Name), "result", "name"),
         (typeof(IrResult), nameof(IrResult.FewestItems), "result", null), // derived from the type, cardinality and absence; not written

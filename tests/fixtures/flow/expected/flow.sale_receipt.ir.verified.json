@@ -49,8 +49,9 @@
               "ref": "SaleReceiptResult1Row"
             }
           },
-          "mayBeAbsent": true,
-          "absentBecause": [
+          "mayBeAbsent": false,
+          "mayBeMissing": true,
+          "missingBecause": [
             {
               "rule": "not-run",
               "at": "procedures/sale_receipt.sql:18:1"
@@ -66,8 +67,9 @@
               "ref": "SaleReceiptResult2Row"
             }
           },
-          "mayBeAbsent": true,
-          "absentBecause": [
+          "mayBeAbsent": false,
+          "mayBeMissing": true,
+          "missingBecause": [
             {
               "rule": "not-run",
               "at": "procedures/sale_receipt.sql:22:1"

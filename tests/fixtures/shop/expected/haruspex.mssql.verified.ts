@@ -123,7 +123,7 @@ function readRows(set: unknown): unknown {
 
 /**
  * Runs the query file queries/basket_card.sql.
- * Its result may be missing: the query returns nothing when no rows match (no-rows).
+ * Its result may be absent: the query returns nothing when no rows match (no-rows).
  * Why: haruspex explain queries/basket_card.sql
  */
 export async function basketCard(db: Queryable, params: types.BasketCardParams): Promise<types.BasketCard> {
@@ -159,7 +159,7 @@ export async function productsUnder(db: Queryable, params: types.ProductsUnderPa
 
 /**
  * Calls shop.basket_line#.
- * Its result may be missing: the query returns nothing when no rows match (no-rows).
+ * Its result may be absent: the query returns nothing when no rows match (no-rows).
  * Why: haruspex explain 'shop.basket_line#'
  */
 export async function basketLineRow(db: Queryable, params: types.BasketLineRowParams): Promise<types.BasketLineRow> {
@@ -176,7 +176,7 @@ export async function basketLineRow(db: Queryable, params: types.BasketLineRowPa
 
 /**
  * Calls shop.get_basket.
- * Its result may be missing: the query returns nothing when no rows match (no-rows).
+ * Its result may be absent: the query returns nothing when no rows match (no-rows).
  * Why: haruspex explain shop.get_basket
  */
 export async function basket(db: Queryable, params: types.BasketParams): Promise<types.Basket> {
@@ -214,7 +214,7 @@ export async function orderSummary(db: Queryable, params: types.OrderSummaryPara
 
 /**
  * Calls shop_admin.report_sales.
- * Its result may be missing: the query returns nothing when no rows match (no-rows).
+ * Its result may be absent: the query returns nothing when no rows match (no-rows).
  * Why: haruspex explain shop_admin.report_sales
  */
 export async function adminSales(db: Queryable): Promise<types.AdminSales> {
@@ -228,7 +228,7 @@ export async function adminSales(db: Queryable): Promise<types.AdminSales> {
 
 /**
  * Calls shop_admin.report_stock.
- * The result set products may be missing: the query returns nothing when no rows match (no-rows).
+ * The result set products may be absent: the query returns nothing when no rows match (no-rows).
  * Why: haruspex explain shop_admin.report_stock
  */
 export async function adminStock(db: Queryable): Promise<{ products: types.AdminStock['products']; count: types.AdminStock['count'] }> {

@@ -478,6 +478,9 @@ public static class IrJsonWriter
                 json.WriteBoolean("mayBeAbsent", result.MayBeAbsent);
                 if (result.MayBeAbsent)
                     WriteReasons(json, "absentBecause", result.AbsentBecause);
+                json.WriteBoolean("mayBeMissing", result.MayBeMissing);
+                if (result.MayBeMissing)
+                    WriteReasons(json, "missingBecause", result.MissingBecause);
                 json.WriteString("cardinality", IrWireNames.Of(result.Cardinality));
                 json.WriteEndObject();
             }

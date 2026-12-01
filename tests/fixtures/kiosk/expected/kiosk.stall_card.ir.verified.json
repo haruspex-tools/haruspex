@@ -53,6 +53,7 @@
               "at": "procedures/stall_card.sql:5:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]

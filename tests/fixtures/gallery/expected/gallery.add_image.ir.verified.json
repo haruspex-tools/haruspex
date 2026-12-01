@@ -75,6 +75,7 @@
             }
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]

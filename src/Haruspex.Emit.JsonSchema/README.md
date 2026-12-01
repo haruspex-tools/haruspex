@@ -200,7 +200,7 @@ Each fact becomes the most precise keyword JSON Schema has:
 | a union | `anyOf`, each variant once; an object variant refuses the keys only the others have |
 | a named type, recursion | a definition in `$defs`, and `$ref` |
 | JSON text of known content | `contentMediaType` `application/json` and `contentSchema` |
-| a JSON result that may be absent | nullable, as the mssql driver hands it over ([decision 0048](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0048-an-absent-json-result-reads-as-null.md)) |
+| a JSON result that may be absent or missing | nullable, as the mssql driver hands it over ([decision 0048](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0048-an-absent-json-result-reads-as-null.md)) |
 | how many rows a result returns | `minItems` and `maxItems` on its array |
 | an unknown | `{}`, which accepts anything, with the IR's sentence for why |
 | the SQL type, where each fact came from, why a value may be null | `description` |

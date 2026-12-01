@@ -294,7 +294,7 @@ public class IrValidatorTests
     [Fact]
     public void Trailing_results_that_may_not_run_may_be_missing_and_are_then_absent()
     {
-        var doc = Results(RowsetResult("Row"), new IrResult(IrEncoding.Rowset, new IrArray(new IrRef("Row")), [NotRun]));
+        var doc = Results(RowsetResult("Row"), new IrResult(IrEncoding.Rowset, new IrArray(new IrRef("Row")), []) { MissingBecause = [NotRun] });
 
         var report = IrValidator.Validate(doc, "dbo.p", [new ObservedResultSet([], [])]);
         Assert.Empty(report.Violations);
@@ -305,7 +305,7 @@ public class IrValidatorTests
     [Fact]
     public void A_result_that_always_runs_may_not_be_missing()
     {
-        var doc = Results(RowsetResult("Row"), new IrResult(IrEncoding.Rowset, new IrArray(new IrRef("Row")), [NotRun]));
+        var doc = Results(RowsetResult("Row"), new IrResult(IrEncoding.Rowset, new IrArray(new IrRef("Row")), []) { MissingBecause = [NotRun] });
 
         var v = Single(IrValidator.Validate(doc, "dbo.p", []));
         Assert.Contains("1 to 2 result set", v.Claim, StringComparison.Ordinal);
@@ -314,7 +314,7 @@ public class IrValidatorTests
     [Fact]
     public void A_json_result_that_may_not_run_but_matches_rows_whenever_it_runs_has_a_row()
     {
-        var doc = Results(new IrResult(IrEncoding.Json, new IrArray(new IrRef("Row")), [NotRun]));
+        var doc = Results(new IrResult(IrEncoding.Json, new IrArray(new IrRef("Row")), []) { MissingBecause = [NotRun] });
 
         Assert.Single(IrValidator.Validate(doc, "dbo.p", [new ObservedResultSet([JsonColumn], [])]).Violations);
         Assert.Empty(IrValidator.Validate(doc, "dbo.p", []).Violations);

@@ -325,7 +325,7 @@ public static partial class IrCombination
 
             // A set the other database doesn't return is missing against it, and its function doesn't count on it.
             static IrResult Missing(IrResult result, string at) =>
-                result with { AbsentBecause = [.. result.AbsentBecause, new IrNullReason(IrNullRule.NotInBoth, at)] };
+                result with { MissingBecause = [.. result.MissingBecause, new IrNullReason(IrNullRule.NotInBoth, at)] };
         }
 
         /// <summary>A result set both return, widened: its type, its reasons to be missing, and how many rows it has.</summary>
@@ -335,6 +335,7 @@ public static partial class IrCombination
             {
                 Type = Join(id, path, was.Type, now.Type),
                 AbsentBecause = Reasons(was.AbsentBecause, now.AbsentBecause),
+                MissingBecause = Reasons(was.MissingBecause, now.MissingBecause),
                 Cardinality = was.Cardinality == now.Cardinality ? now.Cardinality
                     : was.Cardinality == IrCardinality.Many || now.Cardinality == IrCardinality.Many ? IrCardinality.Many
                     : IrCardinality.AtMostOne,

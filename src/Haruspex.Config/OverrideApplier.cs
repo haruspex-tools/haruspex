@@ -71,11 +71,18 @@ internal sealed class OverrideApplier(
 
         var canonical = IrPath.Render([new IrPathKey("results"), new IrPathIndex(index), .. rest]);
         var result = results[index];
-        var slot = new Slot(result.Type, result.AbsentBecause, CanBeNull: true);
+        // A result's reasons to be absent and to be missing are its reasons to come to a reader as nothing, which a not-null claim
+        // on the result removes alike; each kept keeps its place.
+        var slot = new Slot(result.Type, [.. result.AbsentBecause, .. result.MissingBecause], CanBeNull: true);
         return Edit(slot, rest, 0, canonical, s => Settle(obj.Id, canonical, s, entry), entry).Select(changed =>
         {
             var list = results.ToList();
-            list[index] = result with { Type = changed.Type, AbsentBecause = changed.Reasons };
+            list[index] = result with
+            {
+                Type = changed.Type,
+                AbsentBecause = [.. result.AbsentBecause.Where(changed.Reasons.Contains)],
+                MissingBecause = [.. result.MissingBecause.Where(changed.Reasons.Contains)],
+            };
             return (EquatableArray<IrResult>)[.. list];
         });
     }

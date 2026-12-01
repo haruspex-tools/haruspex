@@ -23,6 +23,7 @@
             "ref": "NestedDocumentsRow"
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "one"
         }
       ]

@@ -26,6 +26,7 @@
             }
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "many"
         },
         {
@@ -43,6 +44,7 @@
               "at": "procedures/product_cards.sql:10:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

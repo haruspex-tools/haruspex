@@ -46,6 +46,7 @@
             ]
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "many"
         },
         {
@@ -68,6 +69,7 @@
             ]
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         },
         {
@@ -78,8 +80,9 @@
               "ref": "SaleDigestResult3Row"
             }
           },
-          "mayBeAbsent": true,
-          "absentBecause": [
+          "mayBeAbsent": false,
+          "mayBeMissing": true,
+          "missingBecause": [
             {
               "rule": "not-run",
               "at": "procedures/sale_digest.sql:25:1"

@@ -226,7 +226,7 @@ public partial class MssqlEmitterTests
         Assert.DoesNotContain("PSchema", ts, StringComparison.Ordinal);
     }
 
-    private static readonly IrResult NotRun = new(IrEncoding.Rowset, new IrArray(Int), [new IrNullReason(IrNullRule.NotRun, "p.sql:2:1")]);
+    private static readonly IrResult NotRun = new(IrEncoding.Rowset, new IrArray(Int), []) { MissingBecause = [new IrNullReason(IrNullRule.NotRun, "p.sql:2:1")] };
 
     private static string Strict(params IrObject[] objects) => MssqlEmitter.Emit(Document(objects), new MssqlOptions { RefusesExtraResultSets = true }).Expected();
 

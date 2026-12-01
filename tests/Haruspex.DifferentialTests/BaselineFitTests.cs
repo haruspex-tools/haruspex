@@ -136,11 +136,11 @@ public partial class BaselineFitTests(SqlServerFixture server)
             "CREATE PROCEDURE drift.get_pair AS SELECT CAST(1 AS int) AS id;",
             ["refused: drift.get_pair results[1]: removed"],
             Ending.ResultRefused),
-        new("a result set that may now be absent",
+        new("a result set that may now be missing",
             "CREATE PROCEDURE drift.get_both @show int AS SELECT CAST(1 AS int) AS id; SELECT CAST(2 AS int) AS more;",
             "CREATE PROCEDURE drift.get_both @show int AS SELECT CAST(1 AS int) AS id; IF @show = 1 SELECT CAST(2 AS int) AS more;",
             [
-                "refused: drift.get_both results[1]: may now be absent",
+                "refused: drift.get_both results[1]: may now be missing",
                 "refused: drift.get_both results[1]: number of items changed from exactly 1 to at most 1",
             ],
             Ending.ResultRefused)
@@ -219,7 +219,7 @@ public partial class BaselineFitTests(SqlServerFixture server)
         new("a JSON result that may now not be sent",
             "CREATE PROCEDURE drift.get_stub @show int AS SELECT CAST(1 AS int) AS id WHERE @show = 1 FOR JSON PATH;",
             "CREATE PROCEDURE drift.get_stub @show int AS IF @show = 1 SELECT CAST(1 AS int) AS id FOR JSON PATH;",
-            ["refused: drift.get_stub results[0]: may now be absent"],
+            ["refused: drift.get_stub results[0]: may now be missing"],
             Ending.ResultRefused)
         {
             Params = new() { ["show"] = 0 },

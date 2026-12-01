@@ -81,6 +81,7 @@
               "at": "procedures/author_cards.sql:23:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

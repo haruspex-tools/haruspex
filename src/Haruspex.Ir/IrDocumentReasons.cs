@@ -2,7 +2,7 @@ namespace Haruspex.Ir;
 
 /// <summary>
 /// Every reason a document gives why something may be null or absent, with its JSON path in the document's file, in the order of
-/// the file: results' reasons for being absent, named types' fields', then those nested in arrays, records and tuples. Where the
+/// the file: results' reasons for being absent and missing, named types' fields', then those nested in arrays, records and tuples. Where the
 /// reader finds a reason out of place, such as <see cref="IrNullRule.NullAccepted"/> anywhere but a parameter.
 /// </summary>
 internal static class IrDocumentReasons
@@ -15,6 +15,8 @@ internal static class IrDocumentReasons
             foreach (var (result, k) in (obj.Results ?? []).Select((r, k) => (r, k)))
             {
                 foreach (var found in In(result.AbsentBecause, $"$.objects[{i}].results[{k}].absentBecause"))
+                    yield return found;
+                foreach (var found in In(result.MissingBecause, $"$.objects[{i}].results[{k}].missingBecause"))
                     yield return found;
             }
         }

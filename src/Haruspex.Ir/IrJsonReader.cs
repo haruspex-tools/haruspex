@@ -525,7 +525,7 @@ public static class IrJsonReader
         foreach (var (obj, i) in document.Objects.Select((o, i) => (o, i)))
         {
             foreach (var (result, j) in (obj.Results ?? []).Select((r, j) => (r, j)))
-                Rules($"$.objects[{i}].results[{j}].absentBecause", result.AbsentBecause);
+                Rules($"$.objects[{i}].results[{j}].missingBecause", result.MissingBecause);
         }
 
         static void Rules(string at, EquatableArray<IrNullReason> reasons)
@@ -653,8 +653,9 @@ public static class IrJsonReader
         var result = new IrResult(
             json.Name<IrEncoding>("encoding", IrWireNames.TryParse, "a result's encoding"),
             Type(type),
-            Reasons(json, "mayBeAbsent", "absentBecause"))
+            OfRules(json, "absentBecause", Reasons(json, "mayBeAbsent", "absentBecause"), IrNullRule.NoRows))
         {
+            MissingBecause = OfRules(json, "missingBecause", Reasons(json, "mayBeMissing", "missingBecause"), IrNullRule.NotRun, IrNullRule.NotInBoth, IrNullRule.Declared),
             Name = SetName(json),
             Cardinality = json.Name<IrCardinality>("cardinality", IrWireNames.TryParse, "a cardinality"),
         };
@@ -662,6 +663,18 @@ public static class IrJsonReader
         if (result.Encoding == IrEncoding.Rowset && !IsRows(result.Type, union: true))
             throw new IrFormatException(type.Path, "is not what a rowset's type is: an array of rows, each a named type or an unknown, a union of such arrays, an unknown, or a type the config file declared.");
         return result;
+    }
+
+    /// <summary>
+    /// <paramref name="reasons"/>, each of one of <paramref name="rules"/>: a result's reasons to be absent are the rule that it may
+    /// arrive with no value, and its reasons to be missing the rules that it may not arrive at all, so a reason in the wrong list
+    /// would say the other claim.
+    /// </summary>
+    private static EquatableArray<IrNullReason> OfRules(IrJsonObject json, string list, EquatableArray<IrNullReason> reasons, params IrNullRule[] rules)
+    {
+        if (reasons.Select((r, k) => (r, k)).FirstOrDefault(p => !rules.Contains(p.r.Rule)) is ({ } other, var k))
+            throw new IrFormatException($"{json.PathOf(list)}[{k}].rule", $"is \"{IrWireNames.Of(other.Rule)}\", which is not a reason a result {(list == "absentBecause" ? "may be absent" : "may be missing")}: it is {string.Join(" or ", rules.Select(r => IrWireNames.Of(r)))}.");
+        return reasons;
     }
 
     /// <summary>

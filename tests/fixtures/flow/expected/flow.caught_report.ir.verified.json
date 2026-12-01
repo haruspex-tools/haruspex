@@ -63,6 +63,7 @@
             ]
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "many"
         },
         {
@@ -84,8 +85,9 @@
               }
             ]
           },
-          "mayBeAbsent": true,
-          "absentBecause": [
+          "mayBeAbsent": false,
+          "mayBeMissing": true,
+          "missingBecause": [
             {
               "rule": "not-run",
               "at": "procedures/caught_report.sql:12:5"
@@ -105,8 +107,9 @@
               "ref": "CaughtReportResult3Row"
             }
           },
-          "mayBeAbsent": true,
-          "absentBecause": [
+          "mayBeAbsent": false,
+          "mayBeMissing": true,
+          "missingBecause": [
             {
               "rule": "not-run",
               "at": "procedures/caught_report.sql:16:5"

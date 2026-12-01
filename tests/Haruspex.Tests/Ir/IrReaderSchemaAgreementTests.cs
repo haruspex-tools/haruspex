@@ -208,7 +208,13 @@ public class IrReaderSchemaAgreementTests
         // whose fields' sides then say what one database can't.
         ["one database: a field's sides"] = (Everything, json => FirstField(json)["sides"] = Sides(), null),
         ["one database: a field null because not in both"] = (Everything, json => FirstField(json)["nullableBecause"]![0]!["rule"] = "not-in-both", null),
-        ["one database: a result absent because not in both"] = (Everything, json => Result(json)["absentBecause"]![0]!["rule"] = "not-in-both", null),
+        ["one database: a result missing because not in both"] = (Everything, json =>
+        {
+            Result(json)["mayBeMissing"] = true;
+            Result(json)["missingBecause"] = new JsonArray(new JsonObject { ["rule"] = "not-in-both", ["at"] = "sales.get_order" });
+        }, null),
+        ["a result absent because it may not run"] = (Everything, json => Result(json)["absentBecause"]![0]!["rule"] = "not-run", null),
+        ["a result missing without reasons"] = (Everything, json => Result(json)["mayBeMissing"] = true, null),
         ["a combined document without its baseline"] = (Combined, json => json["source"]!.AsObject().Remove("baseline"), null),
 
         // A number's text, which JSON Schema never sees: a count of 99.0 or 1e1 is an integer to it.

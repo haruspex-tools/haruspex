@@ -295,6 +295,8 @@ public static class IrComparison
                 Add(IrChangeKind.CardinalityChanged, path, IrWireNames.Of(was.Cardinality), IrWireNames.Of(now.Cardinality));
             if (was.MayBeAbsent != now.MayBeAbsent)
                 Add(now.MayBeAbsent ? IrChangeKind.BecameMayBeAbsent : IrChangeKind.BecameAlwaysPresent, path);
+            if (was.MayBeMissing != now.MayBeMissing)
+                Add(now.MayBeMissing ? IrChangeKind.BecameMayBeMissing : IrChangeKind.BecameAlwaysReturned, path);
             Type(path, was.Type, now.Type);
         }
 

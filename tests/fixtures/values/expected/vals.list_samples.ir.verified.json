@@ -56,6 +56,7 @@
               "at": "procedures/list_samples.sql:7:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

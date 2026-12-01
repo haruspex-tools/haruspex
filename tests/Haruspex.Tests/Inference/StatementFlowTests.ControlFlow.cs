@@ -11,7 +11,7 @@ public partial class StatementFlowTests
         var doc = Procedure("IF @x = 1 SELECT t.id FROM dbo.t AS t WHERE t.code = 1;\nELSE SELECT t.id FROM dbo.t AS t;", "@x int");
 
         var result = Assert.Single(Results(doc));
-        Assert.False(result.MayBeAbsent);
+        Assert.False(result.MayBeAbsentOrMissing);
         Assert.False(Field(doc, "id").Nullable);
     }
 
@@ -34,9 +34,9 @@ public partial class StatementFlowTests
 
         var results = Results(doc);
         Assert.Equal(2, results.Count);
-        Assert.False(results[0].MayBeAbsent);
+        Assert.False(results[0].MayBeAbsentOrMissing);
         Assert.IsType<IrUnion>(results[0].Type);
-        Assert.Equal(IrNullRule.NotRun, Assert.Single(results[1].AbsentBecause).Rule);
+        Assert.Equal(IrNullRule.NotRun, Assert.Single(results[1].MissingBecause).Rule);
         Assert.Equal("name", Assert.Single(Fields(doc, 1)).Name);
     }
 
@@ -46,8 +46,8 @@ public partial class StatementFlowTests
         var doc = Procedure("SELECT t.id FROM dbo.t AS t;\nIF @x IS NULL RETURN;\nSELECT u.name FROM dbo.u AS u;", "@x int");
 
         var results = Results(doc);
-        Assert.False(results[0].MayBeAbsent);
-        Assert.Equal(IrNullRule.NotRun, Assert.Single(results[1].AbsentBecause).Rule);
+        Assert.False(results[0].MayBeAbsentOrMissing);
+        Assert.Equal(IrNullRule.NotRun, Assert.Single(results[1].MissingBecause).Rule);
     }
 
     [Theory]
@@ -59,7 +59,7 @@ public partial class StatementFlowTests
         // Observed: the call fails, and the IR describes calls that succeed.
         var doc = Procedure($"IF @x IS NULL {guard}\nSELECT t.id FROM dbo.t AS t;", "@x int");
 
-        Assert.False(Assert.Single(Results(doc)).MayBeAbsent);
+        Assert.False(Assert.Single(Results(doc)).MayBeAbsentOrMissing);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public partial class StatementFlowTests
     {
         var doc = Procedure("IF @x IS NULL BEGIN RAISERROR(N'note', 10, 1); RETURN; END\nSELECT t.id FROM dbo.t AS t;", "@x int");
 
-        Assert.True(Assert.Single(Results(doc)).MayBeAbsent);
+        Assert.True(Assert.Single(Results(doc)).MayBeMissing);
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public partial class StatementFlowTests
             END CATCH
             """);
 
-        Assert.False(Assert.Single(Results(doc)).MayBeAbsent);
+        Assert.False(Assert.Single(Results(doc)).MayBeAbsentOrMissing);
     }
 
     [Fact]
@@ -110,9 +110,9 @@ public partial class StatementFlowTests
 
         var results = Results(doc);
         Assert.Equal(3, results.Count);
-        Assert.False(results[0].MayBeAbsent);
-        Assert.True(results[1].MayBeAbsent);
-        Assert.True(results[2].MayBeAbsent);
+        Assert.False(results[0].MayBeAbsentOrMissing);
+        Assert.True(results[1].MayBeMissing);
+        Assert.True(results[2].MayBeMissing);
         Assert.Equal(["id", "label"], VariantFields(doc, results[0]));
         Assert.Equal(["label", "name"], VariantFields(doc, results[1]));
     }
@@ -139,8 +139,8 @@ public partial class StatementFlowTests
 
         var results = Results(doc);
         Assert.Equal(2, results.Count);
-        Assert.False(results[0].MayBeAbsent);
-        Assert.Equal(IrNullRule.NotRun, Assert.Single(results[1].AbsentBecause).Rule);
+        Assert.False(results[0].MayBeAbsentOrMissing);
+        Assert.Equal(IrNullRule.NotRun, Assert.Single(results[1].MissingBecause).Rule);
     }
 
     [Fact]

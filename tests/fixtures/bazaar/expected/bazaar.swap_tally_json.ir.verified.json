@@ -31,6 +31,7 @@
               "at": "procedures/swap_tally_json.sql:7:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

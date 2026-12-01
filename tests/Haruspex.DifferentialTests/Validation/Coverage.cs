@@ -32,7 +32,7 @@ public static class Coverage
             {
                 var path = $"results[{i}]";
                 Need(path, Seen.Value);
-                if (results[i].MayBeAbsent)
+                if (results[i].MayBeAbsentOrMissing)
                     Need(path, Seen.Absent);
                 Walk(document, results[i].Type, path, Need, []);
             }

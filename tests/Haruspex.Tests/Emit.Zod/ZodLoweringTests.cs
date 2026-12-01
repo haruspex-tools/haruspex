@@ -281,12 +281,12 @@ public class ZodLoweringTests
     public void An_absent_rowset_reads_as_no_rows_rather_than_null() =>
         Assert.Equal(
             "s.p: returns rows, [] when it does not run.",
-            Procedure(Lower(Document([], new IrResult(IrEncoding.Rowset, new IrArray(Flag), [new IrNullReason(IrNullRule.NotRun, "p.sql:3:1")])))).Summary);
+            Procedure(Lower(Document([], new IrResult(IrEncoding.Rowset, new IrArray(Flag), []) { MissingBecause = [new IrNullReason(IrNullRule.NotRun, "p.sql:3:1")] }))).Summary);
 
     [Fact]
     public void A_result_the_config_declares_may_be_absent_names_the_declaration_as_its_reason() =>
         // The config file says the result may be absent, not why, so its summary names the declaration.
         Assert.Equal(
             "s.p: returns JSON, null when absent, as its declaration says.",
-            Procedure(Lower(Document([], new IrResult(IrEncoding.Json, new IrArray(Flag), [new IrNullReason(IrNullRule.Declared, "s.p")])))).Summary);
+            Procedure(Lower(Document([], new IrResult(IrEncoding.Json, new IrArray(Flag), []) { MissingBecause = [new IrNullReason(IrNullRule.Declared, "s.p")] }))).Summary);
 }

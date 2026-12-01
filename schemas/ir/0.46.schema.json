@@ -381,7 +381,7 @@
                     "items": {
                       "type": "object",
                       "properties": {
-                        "absentBecause": {
+                        "missingBecause": {
                           "type": "array",
                           "items": {
                             "type": "object",
@@ -776,11 +776,46 @@
           "$ref": "#/$defs/type"
         },
         "mayBeAbsent": {
-          "description": "Whether the result can arrive with no value at all.",
+          "description": "Whether the result can arrive with no value at all, as FOR JSON over no rows does, though its set arrives.",
           "type": "boolean"
         },
         "absentBecause": {
-          "$ref": "#/$defs/reasons"
+          "description": "Why the result can arrive with no value at all: no-rows.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reason",
+            "type": "object",
+            "properties": {
+              "rule": {
+                "enum": [
+                  "no-rows"
+                ]
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "mayBeMissing": {
+          "description": "Whether the result set may be missing from what arrives, so that the sets after it arrive in its place.",
+          "type": "boolean"
+        },
+        "missingBecause": {
+          "description": "Why the result set may be missing: not-run, not-in-both or declared.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reason",
+            "type": "object",
+            "properties": {
+              "rule": {
+                "enum": [
+                  "not-run",
+                  "not-in-both",
+                  "declared"
+                ]
+              }
+            }
+          },
+          "minItems": 1
         },
         "cardinality": {
           "enum": [
@@ -794,6 +829,7 @@
         "encoding",
         "type",
         "mayBeAbsent",
+        "mayBeMissing",
         "cardinality"
       ],
       "additionalProperties": false,
@@ -804,22 +840,60 @@
             "mayBeAbsent": {
               "const": true
             },
-            "absentBecause": true
+            "mayBeMissing": {
+              "const": true
+            },
+            "absentBecause": true,
+            "missingBecause": true
           },
           "required": [
             "mayBeAbsent",
-            "absentBecause"
+            "mayBeMissing",
+            "absentBecause",
+            "missingBecause"
           ]
         },
         {
           "type": "object",
           "properties": {
             "mayBeAbsent": {
+              "const": true
+            },
+            "mayBeMissing": {
               "const": false
-            }
+            },
+            "absentBecause": true
           },
           "required": [
-            "mayBeAbsent"
+            "mayBeAbsent",
+            "mayBeMissing",
+            "absentBecause"
+          ],
+          "not": {
+            "type": "object",
+            "properties": {
+              "missingBecause": true
+            },
+            "required": [
+              "missingBecause"
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mayBeAbsent": {
+              "const": false
+            },
+            "mayBeMissing": {
+              "const": true
+            },
+            "missingBecause": true
+          },
+          "required": [
+            "mayBeAbsent",
+            "mayBeMissing",
+            "missingBecause"
           ],
           "not": {
             "type": "object",
@@ -828,6 +902,44 @@
             },
             "required": [
               "absentBecause"
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mayBeAbsent": {
+              "const": false
+            },
+            "mayBeMissing": {
+              "const": false
+            }
+          },
+          "required": [
+            "mayBeAbsent",
+            "mayBeMissing"
+          ],
+          "not": {
+            "type": "object",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "absentBecause": true
+                },
+                "required": [
+                  "absentBecause"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "missingBecause": true
+                },
+                "required": [
+                  "missingBecause"
+                ]
+              }
             ]
           }
         }

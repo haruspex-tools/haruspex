@@ -15,7 +15,7 @@ public partial class ExecTests
             """));
 
         Assert.Equal(["id"], Names(doc, Assert.Single(Results(doc)).Type));
-        Assert.False(Results(doc)[0].MayBeAbsent);
+        Assert.False(Results(doc)[0].MayBeAbsentOrMissing);
     }
 
     [Fact]

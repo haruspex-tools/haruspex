@@ -30,6 +30,7 @@
               "at": "procedures/staged_routes.sql:6:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

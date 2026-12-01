@@ -32,6 +32,7 @@
               "at": "procedures/scattered_orders.sql:7:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

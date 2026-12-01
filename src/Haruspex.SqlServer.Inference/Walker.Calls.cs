@@ -470,7 +470,7 @@ internal sealed partial class Walker
     {
         var track = ResultTrack.None;
         foreach (var result in declaration.Results)
-            track = track.Append(new ResultShape(result.Encoding, IrShapes.ToShape(result.Type, declaration.Types, $"The declared results of {name}", at), result.AbsentBecause, result.Cardinality), at);
+            track = track.Append(new ResultShape(result.Encoding, IrShapes.ToShape(result.Type, declaration.Types, $"The declared results of {name}", at), result.AbsentBecause, result.Cardinality) { MissingBecause = result.MissingBecause }, at);
         return track;
     }
 

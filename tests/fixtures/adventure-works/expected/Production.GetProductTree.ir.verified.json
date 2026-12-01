@@ -55,6 +55,7 @@
               "at": "procedures/GetProductTree.sql:6:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]

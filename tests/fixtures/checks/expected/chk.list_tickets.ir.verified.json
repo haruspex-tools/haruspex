@@ -33,6 +33,7 @@
               "at": "procedures/list_tickets.sql:7:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

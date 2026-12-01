@@ -33,6 +33,7 @@
             }
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]
@@ -60,6 +61,7 @@
               "at": "procedures/plans.sql:3:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]
@@ -81,6 +83,7 @@
             }
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]
@@ -108,6 +111,7 @@
               "at": "procedures/stock_lines.sql:3:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

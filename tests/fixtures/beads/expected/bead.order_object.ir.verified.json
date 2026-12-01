@@ -53,6 +53,7 @@
               "at": "procedures/order_object.sql:9:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "at-most-one"
         }
       ]

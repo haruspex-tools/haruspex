@@ -114,7 +114,7 @@ function readRows(set: unknown): unknown {
 
 /**
  * Calls garden.get_plant.
- * Its result may be missing: the query returns nothing when no rows match (no-rows).
+ * Its result may be absent: the query returns nothing when no rows match (no-rows).
  * Why: haruspex explain garden.get_plant
  */
 export async function getPlant(db: Queryable, params: types.GetPlantParams): Promise<types.GetPlant> {

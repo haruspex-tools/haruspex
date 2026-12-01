@@ -47,6 +47,7 @@
             ]
           },
           "mayBeAbsent": false,
+          "mayBeMissing": false,
           "cardinality": "many"
         },
         {
@@ -57,8 +58,9 @@
               "ref": "MaybeThenBatchesResult2Row"
             }
           },
-          "mayBeAbsent": true,
-          "absentBecause": [
+          "mayBeAbsent": false,
+          "mayBeMissing": true,
+          "missingBecause": [
             {
               "rule": "not-run",
               "at": "procedures/maybe_then_batches.sql:5:1"

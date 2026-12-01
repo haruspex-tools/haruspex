@@ -28,6 +28,7 @@
               "at": "procedures/rooted_orders.sql:6:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

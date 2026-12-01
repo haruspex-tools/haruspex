@@ -29,6 +29,7 @@
               "at": "procedures/rooted_tree.sql:6:1"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]

@@ -40,7 +40,7 @@ shop.order_summary last_shipped: datetime (local), datetime2(0), nullable
 
 ## Null rules
 
-Why a value may be null, or a result missing: the IR's `nullableBecause` and `absentBecause`.
+Why a value may be null, or a result absent or missing: the IR's `nullableBecause`, `absentBecause` and `missingBecause`.
 
 | Code | Short text |
 |---|---|

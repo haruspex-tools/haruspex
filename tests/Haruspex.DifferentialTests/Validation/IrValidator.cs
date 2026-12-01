@@ -37,7 +37,7 @@ public static partial class IrValidator
 
         // A result whose statement may not run (not-run) may be missing altogether, and only results after which every one
         // may be missing too have the reason, so the sets that arrive are the first ones listed (IR 0.6).
-        var fewest = claimed.TakeWhile(r => !r.AbsentBecause.Any(a => a.Rule == IrNullRule.NotRun)).Count();
+        var fewest = claimed.TakeWhile(r => !r.MissingBecause.Any(a => a.Rule == IrNullRule.NotRun)).Count();
         if (results.Count > claimed.Count || results.Count < fewest)
         {
             var expected = fewest == claimed.Count ? $"{claimed.Count}" : $"{fewest} to {claimed.Count}";

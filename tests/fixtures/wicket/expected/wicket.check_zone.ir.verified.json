@@ -69,8 +69,9 @@
               "ref": "CheckZoneRow"
             }
           },
-          "mayBeAbsent": true,
-          "absentBecause": [
+          "mayBeAbsent": false,
+          "mayBeMissing": true,
+          "missingBecause": [
             {
               "rule": "not-run",
               "at": "procedures/check_zone.sql:15:1"

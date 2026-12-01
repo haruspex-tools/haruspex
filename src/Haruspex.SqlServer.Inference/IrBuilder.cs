@@ -79,7 +79,7 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
             {
                 results = [];
                 for (var i = 0; i < shapes.Count; i++)
-                    results.Add(new IrResult(shapes[i].Encoding, Convert(shapes[i].Shape, owner, id, $"results[{i}]"), shapes[i].AbsentBecause) { Cardinality = shapes[i].Cardinality });
+                    results.Add(new IrResult(shapes[i].Encoding, Convert(shapes[i].Shape, owner, id, $"results[{i}]"), shapes[i].AbsentBecause) { MissingBecause = shapes[i].MissingBecause, Cardinality = shapes[i].Cardinality });
             }
             else
             {

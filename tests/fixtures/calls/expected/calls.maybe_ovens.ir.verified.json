@@ -34,8 +34,9 @@
               "ref": "MaybeOvensRow"
             }
           },
-          "mayBeAbsent": true,
-          "absentBecause": [
+          "mayBeAbsent": false,
+          "mayBeMissing": true,
+          "missingBecause": [
             {
               "rule": "not-run",
               "at": "procedures/maybe_ovens.sql:5:5"

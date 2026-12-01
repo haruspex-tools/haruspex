@@ -57,6 +57,7 @@
               "at": "procedures/full_or_brief.sql:12:5"
             }
           ],
+          "mayBeMissing": false,
           "cardinality": "many"
         }
       ]
