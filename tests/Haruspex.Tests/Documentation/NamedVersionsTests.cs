@@ -1,11 +1,13 @@
 using System.Text.Json;
 using Haruspex.Emit.Zod;
+using Haruspex.Ir;
 
 namespace Haruspex.Tests.Documentation;
 
 /// <summary>
-/// The versions of zod, mssql and TypeScript the documentation names are the ones the tests compile the generated code with, pinned
-/// in <c>tests/emit-check/package.json</c>, so that a reader told "these are known to work" is told the truth after an update.
+/// The versions the documentation names are the ones the code holds: of zod, mssql and TypeScript, the ones the tests compile the
+/// generated code with, pinned in <c>tests/emit-check/package.json</c>, so that a reader told "these are known to work" is told the
+/// truth after an update; and of the IR, the one its writer writes.
 /// </summary>
 public class NamedVersionsTests
 {
@@ -37,6 +39,18 @@ public class NamedVersionsTests
         Assert.Contains("peerDependencies: { zod: `>=${leastZod} <5` }", File.ReadAllText(Path.Combine(RepositoryPaths.Root, "packaging", "npm", "packages.mjs")), StringComparison.Ordinal);
         Assert.Contains($"[Zod](https://zod.dev) {least} or a later 4.x", File.ReadAllText(Path.Combine(RepositoryPaths.Root, "README.md")), StringComparison.Ordinal);
         Assert.Contains($"The module needs zod {least} or a later 4.x", File.ReadAllText(Path.Combine(RepositoryPaths.Root, "docs", "quick-start.md")), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The IR's specification names the version it specifies in its first line, and that is the version the writer writes, so the
+    /// page a reader reviews the format from can't fall behind the format.
+    /// </summary>
+    [Fact]
+    public void The_IR_specification_names_the_current_version_in_its_first_line()
+    {
+        var first = File.ReadLines(Path.Combine(RepositoryPaths.Root, "src", "Haruspex.Ir", "README.md")).First();
+
+        Assert.Equal($"# Haruspex.Ir: the IR format, version {IrDocument.CurrentVersion}", first);
     }
 
     private static string Pinned(string package)
