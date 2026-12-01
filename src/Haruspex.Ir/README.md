@@ -207,7 +207,7 @@ of program handle one.
   on one whose match is;
 - must not supply a default for a required property;
 - should read numbers in facets as exact decimals, not as binary floating point;
-- must follow the reader conventions for results that are absent or missing ("Results", below);
+- must follow the reader conventions for results that are absent or missing, which are the `mssql` driver's ("Results", below);
 - must stop at a recursive type when it expands references ("Recursive types", below).
 
 **An emitter** is a reader that writes code. It must not claim more than the document does: a value with reasons to be
@@ -355,9 +355,12 @@ A result's `name` (0.23) is the key the object's function returns the set under,
 ([decision 0070](../../docs/decisions/0070-a-procedure-s-result-sets-are-named-all-or-none.md)). An object's sets are named all or
 none: a writer must give every set a `name` or leave it out of every one; each name must be an identifier (an ASCII letter, `_` or
 `$`, then letters, digits, `_` or `$`), none may be `output` or `returnValue` (the keys the function returns its `OUTPUT`
-parameters and return code under), and no two sets of an object may have the same one. A reader refuses a document that breaks
-any of these. A name a target's language can't hold as a key, such as `__proto__` in JavaScript, is that target's emitter's to
-refuse.
+parameters and return code under), and no two sets of an object may have the same one. A reader refuses a document that breaks any
+of these. The two refused names are the `mssql` emitter's, not the format's: the function it writes for an object returns the
+named sets in one object beside those two keys, so a set of either name would collide with one
+([decision 0070](../../docs/decisions/0070-a-procedure-s-result-sets-are-named-all-or-none.md)). The config file refuses them
+first ([HAR3023](../../docs/diagnostics/HAR3023.md)), so haruspex writes no document that holds one. A name a target's language
+can't hold as a key, such as `__proto__` in JavaScript, is that target's emitter's to refuse.
 
 `returnsCode` (0.22) says whether a call of the object may end with a return code other than 0: `true` when its body has a
 `RETURN` whose value isn't the constant 0 or NULL, or when the body can't be read; `false` when every call that succeeds ends with
@@ -367,6 +370,13 @@ relative to the source root, or for a null reason the column it applies to (`sch
 relative to depends on the document: the folder of a source read from one folder, or the project file's folder; the config
 file's folder for a query file, and for every script of a source that lists `paths` (0.32), so that the path names the folder
 listed (`procedures/get_order.sql`); inside a package, the package's name (`sales.dacpac/[sales].[get_order]`).
+
+`source.dialect` names the SQL dialect of the source, the language the dialect's words the document carries are in: a scalar's
+`sql`, the names of `session`'s options, a parameter's spelling and the type an unknown's `detail` names. It is a string, not a
+closed vocabulary. SQL Server's front end writes `tsql`, the only value written today; a front end for another dialect writes a
+name of its own, which no rule here reserves. A comparison reports a change of it. No reader in this project reads it otherwise:
+the readers that parse `sql` ("The SQL type a scalar keeps", below) know T-SQL's names whatever it says, and fall back to the
+claim that needs no name for one they don't know.
 
 `source.package` and `source.sha256` (0.19) name the package the source was read from, such as a DACPAC, by its file name
 without a folder, and the SHA-256 of its bytes as 64 lower-case hexadecimal digits; both are left out, together, for a source
@@ -610,9 +620,9 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 
 ## Unknowns and overrides
 
-An unknown is `{ "object", "path", "reason", "detail", "at" }`: the object it belongs to, where in it ("Paths", below), a
-reason, a sentence for people, and the source location. The same reason is the `reason` of the `unknown` node in place. A
-reader must refuse a `reason` not in this list.
+An unknown is `{ "object", "path", "reason", "detail", "at" }`: the object it belongs to, where in it ("Paths", below), a reason,
+a sentence for people (which one reader also reads, failing safe when it can't: "The SQL type a scalar keeps", below), and the
+source location. The same reason is the `reason` of the `unknown` node in place. A reader must refuse a `reason` not in this list.
 
 | `reason` | What could not be typed |
 |---|---|
@@ -657,6 +667,23 @@ that does, named by `via` as `schema.function` or `schema.function.column`, whic
 `why` is the reason the config
 file gives, when it needs one. An emitter needs neither: the types already carry the result.
 
+## What rests on a person's word
+
+Most of a document is proved from the source. Some of it is a person's word instead, through the config file or an annotation
+in the SQL: a claim nothing in the source proves, which the generated code checks where it can. A reader that must tell proved
+from declared finds each kind here.
+
+| What a person declares | Where the document records it |
+|---|---|
+| that a value may be null, or a result absent | a reason whose rule is `declared`, among a value's reasons to be null or a result's `absentBecause`; its `at` is the procedure declared ("Null reasons", above) |
+| a value set, or a minimum length | a facet whose `from` is `{ "declared": "<what>" }`, naming the column or the procedure declared ("Facets", below) |
+| a claim made over what was inferred | an entry in `overrides`, by its `setting`: `not-null`, `type`, `exact-values`, `results`, `column-json`, `endpoint-json`, `parameter-json` or `function-json` ("Unknowns and overrides", above) |
+| the JSON a column, an endpoint, a parameter or a CLR function holds | the declarations themselves: `columns`, `endpoints`, `parameters` and `functions`, each with the hash of every file it read ("Column declarations", "Endpoint declarations", "Parameter declarations" and "Function declarations", below) |
+| that a package was built from a project, so its keys are enforced | `source.builds`, and the baseline's ("A document", above) |
+| what the callers' sessions set | `source.session` ("A document", above) |
+
+The first four are claims about values; the last two are premises every claim in the document rests on, written once in `source`.
+
 ## Paths
 
 Unknowns, type identities and the config file's overrides write a place the same way (`IrPath.cs`): keys as `.key`, or
@@ -681,6 +708,21 @@ its file's path, since a file has no name in the database. Generated names (`nam
 the keys of `types`) come from the config file's naming rules and overrides, applied by Haruspex.Config after
 inference; an emitter uses them as they are and never reads the config file. Two types can share an identity: the
 variants of a union share a path.
+
+Some rules about names are the format's own, and some are the dialect's, carried as data:
+
+- **The brackets are the IR's.** Where a name's parts are joined by dots in one string (a declared parameter's `parameter`, a
+  declared function's `function`, and the `via` that names either, a table function's column included), a part that holds a dot or
+  a bracket is written in brackets, each `]` in it doubled: `shop.[order.v2].@id`. The brackets look like T-SQL's quoting, but
+  they are the IR's own rule, whatever the dialect quotes a name with: a front end for a dialect that quotes with double quotes
+  still writes brackets, so that every document's names are split one way.
+- **A parameter's `@` is the dialect's.** A parameter's `name`, and the last part of `schema.object.@name`, are spelt as the
+  dialect spells them, `@order_id` in T-SQL. The format gives the `@` no meaning: an emitter that makes a key of the name drops a
+  leading `@` if there is one, and a dialect whose parameters have no such mark writes them without it.
+- **Comparing names ignoring case is the dialect's.** A reader refuses two columns of a table type whose names differ only in
+  case, and matches a key's columns to them ignoring case ("Conformance", above). That is T-SQL's rule as haruspex reads it, and
+  `IrJsonReader` applies it to every document whatever its `source.dialect`. A front end for a dialect in which two such names are
+  two columns would need the rule made the dialect's.
 
 ## Recursive types
 
@@ -748,21 +790,29 @@ which constraints it trusts, is in [its README](../Haruspex.SqlServer.Inference/
 
 ## Results
 
+A document says what the server sends. What an application receives also depends on the driver that reads it, so this section
+states three **reader conventions**, each marked where it is given. All three are the `mssql` driver's, the Node driver for SQL
+Server that the generated functions call and the differential tests observe: what it hands over for an absent JSON result, for a
+missing result set and for a row's columns. `IrKeyedRow` holds the third, and is that driver's rule too, though it sits in this
+project for every emitter that writes for it. Another driver's conventions would be stated beside these, under its name, and the
+document would not change. A driver may differ in each: for example, another driver that keys a row by name may let a later column
+of one name win, where `mssql` collects them into an array.
+
 - **Encoding.** A result is a `rowset`, whose type is an array of row objects, or `json`, a JSON document the caller parses.
-- **A result can be absent.** A JSON result may arrive with no value at all: `mayBeAbsent: true` with the reason `no-rows`
-  (SQL Server's top-level `FOR JSON` over no rows returns no row, observed). A rowset with no rows is an empty result set,
-  always present. **Reader convention:** a reader that finds no value for a JSON result that may be absent yields `null`,
-  whatever the result's type, which is what the mssql driver hands an application for it
-  ([decision 0048](../../docs/decisions/0048-an-absent-json-result-reads-as-null.md)). Emitters rely on it: a JSON result
-  that may be absent is nullable, an array as much as an object.
-- **A result can be missing.** A result whose statement may not run is not there at all, not empty, and a result after it
-  arrives in its place (observed). Results are listed by position: `results[k]` is everything a successful path can return
-  k-th, a `union` of the whole results when paths differ (a rowset is then a union of arrays: every row of one result set
-  comes from one statement). A position some path does not reach has `not-run` in `absentBecause`, at each statement that
-  can return it there, and so does every position after it: the result sets a client receives are always the first ones
-  listed. **Reader convention:** a reader pads the missing ones as absent, `[]` for a rowset and `null` for a JSON result.
-  In a combined document, a trailing result set only one of the two databases returns has `not-in-both`, and is missing
-  against the other in the same way.
+- **A result can be absent.** A JSON result may arrive with no value at all: `mayBeAbsent: true` with the reason `no-rows` (SQL
+  Server's top-level `FOR JSON` over no rows returns no row, observed). A rowset with no rows is an empty result set, always
+  present. **Reader convention** (the `mssql` driver's): a reader that finds no value for a JSON result that may be absent yields
+  `null`, whatever the result's type, which is what the mssql driver hands an application for it
+  ([decision 0048](../../docs/decisions/0048-an-absent-json-result-reads-as-null.md)). Emitters rely on it: a JSON result that may
+  be absent is nullable, an array as much as an object.
+- **A result can be missing.** A result whose statement may not run is not there at all, not empty, and a result after it arrives
+  in its place (observed). Results are listed by position: `results[k]` is everything a successful path can return k-th, a `union`
+  of the whole results when paths differ (a rowset is then a union of arrays: every row of one result set comes from one
+  statement). A position some path does not reach has `not-run` in `absentBecause`, at each statement that can return it there,
+  and so does every position after it: the result sets a client receives are always the first ones listed. **Reader convention**
+  (the `mssql` driver's): a reader pads the missing ones as absent, `[]` for a rowset and `null` for a JSON result. In a combined
+  document, a trailing result set only one of the two databases returns has `not-in-both`, and is missing against the other in the
+  same way.
 - **The IR describes calls that succeed.** A path that ends in an error the caller sees describes no call that returns, and
   is left out.
 - **A result says how many rows it returns** (`cardinality`): `one`, `atMostOne` or `many`, counting a rowset's rows, or a
@@ -775,14 +825,15 @@ which constraints it trusts, is in [its README](../Haruspex.SqlServer.Inference/
   claimed as one object even where `cardinality` is `many`. The claim can't be silently wrong: several rows produce
   `{...},{...}`, which is not valid JSON, so parsing fails loudly before any schema is applied.
 - **A row as a reader by name receives it.** A rowset's row is its columns, in order, each with a name but those without one
-  (0.44). **Reader convention:** a reader that keys a row by column name, as the mssql driver does, finds every column without
-  a name under the key `""`, by the driver's rule: a column whose key already holds a value that is neither null nor undefined
-  joins it in an array, and otherwise takes the key, overwriting a null. So one such column is the value of `""`, null
-  included; several whose first is never null are an array of all of them, in order, each null kept; and several whose first
-  may be null are a value in one row and an array of fewer in another, since a null before the first value is dropped, which
-  no type states. `IrKeyedRow` states this once, as the fields such a reader receives, for every emitter that writes for one;
-  the document holds nothing of it, and a reader that takes a row by position (SqlClient by ordinal, `INSERT … EXEC`) reads
-  the columns as they are ([decision 0159](../../docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md)).
+  (0.44). **Reader convention** (the `mssql` driver's): a reader that keys a row by column name, as that driver does, finds every
+  column without a name under the key `""`, by the driver's rule: a column whose key already holds a value that is neither null
+  nor undefined joins it in an array, and otherwise takes the key, overwriting a null. So one such column is the value of `""`,
+  null included; several whose first is never null are an array of all of them, in order, each null kept; and several whose first
+  may be null are a value in one row and an array of fewer in another, since a null before the first value is dropped, which no
+  type states. `IrKeyedRow` states this rule of the `mssql` driver once, as the fields such a reader receives, for every emitter
+  that writes for one; the document holds nothing of it, and a reader that takes a row by position (SqlClient by ordinal,
+  `INSERT … EXEC`) reads the columns as they are
+  ([decision 0159](../../docs/decisions/0159-an-unnamed-column-is-typed-in-its-place.md)).
 - **A result in words.** `IrResultText.Describe` says what a result is and what it reads as when absent, and why (`no-rows`,
   `not-run`, `not-in-both`, or `declared`, the config file's declaration): "JSON, null when no rows match". `IrSourceText`
   says what a combined document means for the code written from it, for an emitter's header. Every emitter's summary of a
@@ -819,6 +870,12 @@ which of two types both procedures take (both through `IrDateTimes`); the Zod em
 (`SentScalars`) check a date or time parameter's range and fraction by them. `IrCombination` also spells a combined decimal from
 `decimal(p,s)` or `numeric(p,s)`, and `IrFit` compares two types it doesn't model by the name an unknown gives them in its
 `detail` ("The type hierarchyid is not modelled yet.").
+
+That last is the one place a reader in this project takes meaning from an unknown's `detail`, which "Unknowns and overrides" calls
+a sentence for people; everywhere else it is shown to people as written. `IrFit` finds the type's name in an
+`unsupported-sql-type` unknown by the pattern `The type <name> is not modelled yet.`, and only when that unknown is the one at its
+path. It fails safe: a sentence worded otherwise, or another writer's, gives no name, and the fit can't be shown, as for any
+unknown. A field of the unknown's own for the type it names would end the exception; it isn't needed yet.
 
 A writer for another dialect, or one that spells a type otherwise, gets the claim that needs no name: a fit that can't be shown,
 a combination that leaves the object out, and a parameter checked without its range or fraction, with a note that a finer
@@ -905,12 +962,12 @@ table-valued parameter is never refused.
 
 `parameters` (0.37) lists the procedures' and functions' parameters declared to hold JSON of a schema that the document's objects
 take or rest on, sorted by `parameter`; it is left out when there is none, and must not be written empty. Each is
-`{ "parameter", "schema", "pointer"?, "files" }`: the parameter as `schema.object.@name`, each part as the source names it, in
-brackets when it holds a dot or a bracket; and the schema, pointer and `files` as a column declaration has them. A parameter so
-declared has `content` beside its `type`: what a non-null value of it parses to, as declared, the JSON a caller is to send, which
-its `type`, the SQL type it is sent as, still bounds. A declaration is a claim about every caller, which the body's reads of the
-parameter take as given until it is assigned, and which the generated code checks before it sends a value
-([decision 0143](../../docs/decisions/0143-a-parameter-s-json-may-be-declared.md)).
+`{ "parameter", "schema", "pointer"?, "files" }`: the parameter as `schema.object.@name`, each part as the source names it, in the
+IR's brackets when it holds a dot or a bracket ("Names and identity", above); and the schema, pointer and `files` as a column
+declaration has them. A parameter so declared has `content` beside its `type`: what a non-null value of it parses to, as declared,
+the JSON a caller is to send, which its `type`, the SQL type it is sent as, still bounds. A declaration is a claim about every
+caller, which the body's reads of the parameter take as given until it is assigned, and which the generated code checks before it
+sends a value ([decision 0143](../../docs/decisions/0143-a-parameter-s-json-may-be-declared.md)).
 
 ```jsonc
 "parameters": [{ "name": "@order", "type": { "kind": "string", "sql": "nvarchar(max)" },
@@ -925,12 +982,12 @@ parameter take as given until it is assigned, and which the generated code check
 `functions` (0.40) lists the CLR functions' values and table functions' columns declared to return JSON of a schema that the
 document's objects rest on, sorted by `function` and then `column`, a value before any column; it is left out when there is none,
 and must not be written empty. Each is `{ "function", "column"?, "schema", "pointer"?, "files" }`: the function as
-`schema.function`, each part as the source names it, in brackets when it holds a dot or a bracket; the table function's column,
-left out for a scalar function's value; and the schema, pointer and `files` as a column declaration has them. The function's .NET
-code is not in the project, so a declaration is a claim about it, which every call or read takes as what the text holds, typed
-as JSON text of the schema's type, and which the generated code checks. It says nothing of NULL, which stays the value's own
-([decision 0151](../../docs/decisions/0151-json-a-clr-function-returns-may-be-declared.md)). A table function's column is listed
-here, not in `columns`, which holds a table's.
+`schema.function`, each part as the source names it, in the IR's brackets when it holds a dot or a bracket ("Names and identity",
+above); the table function's column, left out for a scalar function's value; and the schema, pointer and `files` as a column
+declaration has them. The function's .NET code is not in the project, so a declaration is a claim about it, which every call or
+read takes as what the text holds, typed as JSON text of the schema's type, and which the generated code checks. It says nothing
+of NULL, which stays the value's own ([decision 0151](../../docs/decisions/0151-json-a-clr-function-returns-may-be-declared.md)).
+A table function's column is listed here, not in `columns`, which holds a table's.
 
 ```jsonc
 "functions": [

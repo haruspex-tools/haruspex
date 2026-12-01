@@ -116,7 +116,11 @@ public enum IrChangeKind
     /// <summary>A named object type is reached under another name.</summary>
     TypeRenamed,
 
-    /// <summary>The source's own type of a scalar changed, as written: informational, but part of what the module says.</summary>
+    /// <summary>
+    /// The source's own type of a scalar changed, as written. A claim, not a note: the mssql emitter declares a query file's
+    /// parameters to <c>sp_executesql</c> by it, and the Zod and JSON Schema emitters parse a date or time parameter's range and
+    /// fraction from it (README.md, "The SQL type a scalar keeps").
+    /// </summary>
     SqlTypeChanged,
 
     /// <summary>
