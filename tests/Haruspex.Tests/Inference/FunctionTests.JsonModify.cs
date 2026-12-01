@@ -199,6 +199,17 @@ public partial class FunctionTests
     }
 
     [Fact]
+    public void Json_modify_of_a_value_whose_json_form_is_not_known_is_unknown_naming_the_value()
+    {
+        // Json_modify_writes_a_value_whose_json_form_differs_by_row_as_raw_text_where_it_is_not_json: a CASE of a string and
+        // JSON_QUERY is written unquoted where it gives the string, so the result may not be JSON at all.
+        var doc = Procedure("SELECT t.id, JSON_MODIFY(N'{\"a\":1}', '$.b', CASE WHEN t.id > 1 THEN t.ns ELSE JSON_QUERY(N'{\"x\":1}') END) AS m FROM dbo.t AS t;");
+
+        Unknown(doc, "m");
+        Assert.Contains("whose JSON form is not known", Assert.Single(doc.Unknowns, u => u.Path.EndsWith(".m", StringComparison.Ordinal)).Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Json_modify_of_any_json_is_any_object_or_array()
     {
         // A scalar document is an error (13609), so what comes back is an object or an array, of any content.

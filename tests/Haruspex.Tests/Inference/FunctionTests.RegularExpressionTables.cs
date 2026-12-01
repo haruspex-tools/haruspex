@@ -26,25 +26,49 @@ public partial class FunctionTests
     }
 
     [Theory]
-    [InlineData("N'[0-9]+'", 1, 1, false)]
-    [InlineData("N'([a-z])([0-9])?'", 2, 2, true)]
-    [InlineData("N'(?P<letter>[a-z])(?:[0-9])'", 1, 1, true)]
-    [InlineData("t.ns", 1, null, true)]
-    public void Substring_matches_is_an_array_of_value_start_and_length_one_for_each_group_or_for_the_match(string pattern, int least, int? most, bool nullable)
+    [InlineData("N'[0-9]+'", "v")]
+    [InlineData("N'(?P<letter>[a-z])(?:[0-9])'", "v")]
+    [InlineData("N'([a-z])([0-9])'", "vv")]
+    [InlineData("N'(a)|(b)'", "nn")]
+    [InlineData("N'([a-z])([0-9])?'", "vn")]
+    [InlineData("t.ns", "n+")]
+    public void Substring_matches_has_an_item_for_each_group_null_only_where_the_group_may_take_no_part(string pattern, string items)
     {
-        // Substring_matches_is_an_array_of_value_start_and_length_for_each_group_or_for_the_match_without_one: a group that takes no
-        // part gives null in all three keys; with no group the one item is the match, never null. A pattern whose groups aren't
-        // counted gives at least one item, each of which may be null.
+        // Substring_matches_is_an_array_of_value_start_and_length_for_each_group_or_for_the_match_without_one and
+        // Substring_matches_gives_null_only_for_a_group_that_may_take_no_part: with no group the one item is the match; a group that
+        // always takes part is never null. Items of one kind are an array of that many, of two kinds a tuple; a pattern not read
+        // gives at least one item, each of which may be null. Each item is written v (never null) or n (may be null), n+ for an array
+        // of at least one.
         var doc = Procedure($"SELECT m.substring_matches FROM dbo.t AS t CROSS APPLY REGEXP_MATCHES(t.s, {pattern}) AS m;");
-        var array = Assert.IsType<IrArray>(Assert.IsType<IrJsonText>(Field(doc, "substring_matches").Type).Content);
-        var item = doc.Types[Assert.IsType<IrRef>(array.Items).Name].Fields;
+        var content = Assert.IsType<IrJsonText>(Field(doc, "substring_matches").Type).Content;
+        var described = content switch
+        {
+            IrArray { MaxItems: null } array => Kind(array.Items) + "+",
+            IrArray array => string.Concat(Enumerable.Repeat(Kind(array.Items), array.MaxItems.Value)),
+            IrTuple tuple => string.Concat(tuple.Items.Select(i => Kind(i.Type))),
+            var other => throw new InvalidOperationException($"{other}"),
+        };
 
-        Assert.Equal((least, most), (array.MinItems, array.MaxItems));
-        Assert.Empty(array.ItemsNullableBecause);
-        Assert.Equal(["value", "start", "length"], item.Select(f => f.Name));
-        Assert.Equal([IrScalarKind.String, IrScalarKind.Number, IrScalarKind.Number], item.Select(f => Assert.IsType<IrScalar>(f.Type).Kind));
-        Assert.All(item, f => Assert.Equal(IrPresence.Always, f.Presence));
-        Assert.All(item, f => Assert.Equal(nullable ? [IrNullRule.OutOfRange] : [], f.NullableBecause.Select(r => r.Rule)));
+        Assert.Equal(items, described);
+        if (content is IrArray { MinItems: var least, MaxItems: var most })
+            Assert.Equal(most ?? 1, least);
+
+        string Kind(IrType item)
+        {
+            var fields = doc.Types[Assert.IsType<IrRef>(item).Name].Fields;
+            Assert.Equal(["value", "start", "length"], fields.Select(f => f.Name));
+            Assert.Equal([IrScalarKind.String, IrScalarKind.Number, IrScalarKind.Number], fields.Select(f => Assert.IsType<IrScalar>(f.Type).Kind));
+            Assert.All(fields, f => Assert.Equal(IrPresence.Always, f.Presence));
+            var nullable = fields.Select(f => f.NullableBecause.Select(r => r.Rule).ToArray()).Distinct(new RulesComparer()).Single();
+            return nullable.Length == 0 ? "v" : Assert.Single(nullable) == IrNullRule.OutOfRange ? "n" : "?";
+        }
+    }
+
+    private sealed class RulesComparer : IEqualityComparer<IrNullRule[]>
+    {
+        public bool Equals(IrNullRule[]? x, IrNullRule[]? y) => x is not null && y is not null && x.SequenceEqual(y);
+
+        public int GetHashCode(IrNullRule[] obj) => obj.Length;
     }
 
     [Fact]
@@ -56,6 +80,17 @@ public partial class FunctionTests
         foreach (var name in new[] { "s", "q" })
             Assert.Equal((1, 1), (Assert.IsType<IrArray>(Field(doc, name).Type).MinItems, Assert.IsType<IrArray>(Field(doc, name).Type).MaxItems));
     }
+
+    [Theory]
+    [InlineData("abc", "")]
+    [InlineData("(a)(b)", "++")]
+    [InlineData("(a)|(b)", "--")]
+    [InlineData("((a)|b)c", "+-")]
+    [InlineData("((a)c)?b", "--")]
+    [InlineData("(a)+(b){1,2}(c){0,1}(d)*(e)??(f){x", "++----")]
+    [InlineData("(?:(a)|x)(b)", "-+")]
+    public void A_literal_pattern_s_groups_are_read_as_always_taking_part_only_outside_alternatives_and_optional_parts(string pattern, string always) =>
+        Assert.Equal(always, string.Concat(RegexpGroups.Read(pattern)!.Select(a => a ? "+" : "-"))); // Substring_matches_gives_null_only_for_a_group_that_may_take_no_part.
 
     [Theory]
     [InlineData("abc", 0)]

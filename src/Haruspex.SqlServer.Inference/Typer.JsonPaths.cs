@@ -45,6 +45,17 @@ internal sealed partial class Typer
             || TypeOf(value) is { IsString: true } or { IsInteger: true } or { IsDecimal: true } or { IsApproximate: true } or { IsBit: true };
         if (!written)
             return NotModelled(call, "a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.");
+
+        // A value whose JSON form isn't known may be written as raw text, which makes the document text that is not JSON: a CASE of a
+        // string and JSON_QUERY writes the string unquoted (observed:
+        // Json_modify_writes_a_value_whose_json_form_differs_by_row_as_raw_text_where_it_is_not_json).
+        if (value.Shape is UnknownShape { Reason: var reason, Detail: var detail } && !value.IsLiveJson)
+        {
+            return Value.Unknown(Unsupported(
+                reason,
+                $"{Text(call)} writes {Text(call.Parameters[2])}, whose JSON form is not known, so what it makes may not be JSON: {detail}",
+                At(call)));
+        }
         return new Value(Modified(call, document, new JsonPathWrite.Written(value.Shape, value.NullableBecause, isNull)), document.NullableBecause, IsLiveJson: true);
     }
 

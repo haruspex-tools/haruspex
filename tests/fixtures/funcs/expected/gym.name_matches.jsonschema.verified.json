@@ -89,19 +89,45 @@
         "letters"
       ]
     },
-    "NameMatchesResult2Pair": {
-      "description": "The type at results[1][].pairs[] in gym.name_matches.",
+    "NameMatchesResult2Pairs": {
+      "description": "The type at results[1][].pairs[0] in gym.name_matches.",
       "type": "object",
       "properties": {
         "value": {
-          "description": "May be null: out-of-range (procedures/name_matches.sql:12:34). May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that takes no part in the match gives null for its value, start and length. Why: haruspex explain gym.name_matches '#2.pairs[].value'",
+          "type": "string"
+        },
+        "start": {
+          "description": "SQL type int.",
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "length": {
+          "description": "SQL type int.",
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "value",
+        "start",
+        "length"
+      ]
+    },
+    "NameMatchesResult2Pairs2": {
+      "description": "The type at results[1][].pairs[1] in gym.name_matches.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "description": "May be null: out-of-range (procedures/name_matches.sql:12:34). May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length. Why: haruspex explain gym.name_matches '#2.pairs[1].value'",
           "type": [
             "string",
             "null"
           ]
         },
         "start": {
-          "description": "SQL type int. May be null: out-of-range (procedures/name_matches.sql:12:34). May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that takes no part in the match gives null for its value, start and length. Why: haruspex explain gym.name_matches '#2.pairs[].start'",
+          "description": "SQL type int. May be null: out-of-range (procedures/name_matches.sql:12:34). May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length. Why: haruspex explain gym.name_matches '#2.pairs[1].start'",
           "type": [
             "integer",
             "null"
@@ -110,7 +136,7 @@
           "maximum": 2147483647
         },
         "length": {
-          "description": "SQL type int. May be null: out-of-range (procedures/name_matches.sql:12:34). May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that takes no part in the match gives null for its value, start and length. Why: haruspex explain gym.name_matches '#2.pairs[].length'",
+          "description": "SQL type int. May be null: out-of-range (procedures/name_matches.sql:12:34). May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length. Why: haruspex explain gym.name_matches '#2.pairs[1].length'",
           "type": [
             "integer",
             "null"
@@ -137,11 +163,16 @@
         },
         "pairs": {
           "type": "array",
-          "items": {
-            "$ref": "#/$defs/NameMatchesResult2Pair"
-          },
-          "minItems": 2,
-          "maxItems": 2
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/NameMatchesResult2Pairs"
+            },
+            {
+              "$ref": "#/$defs/NameMatchesResult2Pairs2"
+            }
+          ],
+          "items": false,
+          "minItems": 2
         }
       },
       "required": [
@@ -154,14 +185,14 @@
       "type": "object",
       "properties": {
         "value": {
-          "description": "May be null: out-of-range (procedures/name_matches.sql:17:34). May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that takes no part in the match gives null for its value, start and length. Why: haruspex explain gym.name_matches '#3.found<json>[].value'",
+          "description": "May be null: out-of-range (procedures/name_matches.sql:17:34). May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length. Why: haruspex explain gym.name_matches '#3.found<json>[].value'",
           "type": [
             "string",
             "null"
           ]
         },
         "start": {
-          "description": "SQL type int. May be null: out-of-range (procedures/name_matches.sql:17:34). May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that takes no part in the match gives null for its value, start and length. Why: haruspex explain gym.name_matches '#3.found<json>[].start'",
+          "description": "SQL type int. May be null: out-of-range (procedures/name_matches.sql:17:34). May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length. Why: haruspex explain gym.name_matches '#3.found<json>[].start'",
           "type": [
             "integer",
             "null"
@@ -170,7 +201,7 @@
           "maximum": 2147483647
         },
         "length": {
-          "description": "SQL type int. May be null: out-of-range (procedures/name_matches.sql:17:34). May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that takes no part in the match gives null for its value, start and length. Why: haruspex explain gym.name_matches '#3.found<json>[].length'",
+          "description": "SQL type int. May be null: out-of-range (procedures/name_matches.sql:17:34). May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length. Why: haruspex explain gym.name_matches '#3.found<json>[].length'",
           "type": [
             "integer",
             "null"

@@ -130,4 +130,21 @@ public partial class FunctionObservationTests
                        JSON_MODIFY((SELECT 1 AS [a/b] FOR JSON PATH, WITHOUT_ARRAY_WRAPPER), '$."a/b"', 5) AS c, JSON_MODIFY(N'{}', '$."a/b"', 5) AS d;
                 """)).ToString());
     }
+
+    [Fact]
+    public async Task Json_modify_writes_a_value_whose_json_form_differs_by_row_as_raw_text_where_it_is_not_json()
+    {
+        // A CASE of a column's string and JSON_QUERY is written as JSON where it gives the JSON and as the string unquoted where it
+        // gives the string, which makes text that isn't JSON. Over a table's column: a constant condition is folded, and then the
+        // string is escaped.
+        string[] setup = ["CREATE TABLE dbo.obs_mixed (id int NOT NULL PRIMARY KEY, label nvarchar(20) NOT NULL); INSERT INTO dbo.obs_mixed VALUES (1, N'one'), (2, N'Two words');"];
+        Assert.Equal(
+            """id,m,j: 1,{"a":1,"b":{"x":1}},1;2,{"a":1,"b":Two words},0""",
+            (await Run(setup, """
+                SELECT x.id, d.m, ISJSON(d.m) AS j
+                FROM dbo.obs_mixed AS x
+                CROSS APPLY (SELECT JSON_MODIFY(N'{"a":1}', '$.b', CASE WHEN x.id > 1 THEN x.label ELSE JSON_QUERY(N'{"x":1}') END) AS m) AS d
+                ORDER BY x.id;
+                """)).ToString());
+    }
 }

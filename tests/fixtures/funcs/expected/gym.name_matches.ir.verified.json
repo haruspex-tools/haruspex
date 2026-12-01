@@ -197,11 +197,76 @@
         }
       ]
     },
-    "NameMatchesResult2Pair": {
+    "NameMatchesResult2Pairs": {
       "kind": "object",
       "identity": {
         "procedure": "gym.name_matches",
-        "path": "results[1][].pairs[]"
+        "path": "results[1][].pairs[0]"
+      },
+      "fields": [
+        {
+          "name": "value",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "start",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "length",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "NameMatchesResult2Pairs2": {
+      "kind": "object",
+      "identity": {
+        "procedure": "gym.name_matches",
+        "path": "results[1][].pairs[1]"
       },
       "fields": [
         {
@@ -215,7 +280,7 @@
             {
               "rule": "out-of-range",
               "at": "procedures/name_matches.sql:12:34",
-              "detail": "a group that takes no part in the match gives null for its value, start and length"
+              "detail": "a group that may take no part in the match gives null for its value, start and length"
             }
           ]
         },
@@ -246,7 +311,7 @@
             {
               "rule": "out-of-range",
               "at": "procedures/name_matches.sql:12:34",
-              "detail": "a group that takes no part in the match gives null for its value, start and length"
+              "detail": "a group that may take no part in the match gives null for its value, start and length"
             }
           ]
         },
@@ -277,7 +342,7 @@
             {
               "rule": "out-of-range",
               "at": "procedures/name_matches.sql:12:34",
-              "detail": "a group that takes no part in the match gives null for its value, start and length"
+              "detail": "a group that may take no part in the match gives null for its value, start and length"
             }
           ]
         }
@@ -324,12 +389,21 @@
         {
           "name": "pairs",
           "type": {
-            "kind": "array",
-            "items": {
-              "ref": "NameMatchesResult2Pair"
-            },
-            "minItems": 2,
-            "maxItems": 2
+            "kind": "tuple",
+            "items": [
+              {
+                "type": {
+                  "ref": "NameMatchesResult2Pairs"
+                },
+                "nullable": false
+              },
+              {
+                "type": {
+                  "ref": "NameMatchesResult2Pairs2"
+                },
+                "nullable": false
+              }
+            ]
           },
           "presence": "always",
           "nullable": false
@@ -354,7 +428,7 @@
             {
               "rule": "out-of-range",
               "at": "procedures/name_matches.sql:17:34",
-              "detail": "a group that takes no part in the match gives null for its value, start and length"
+              "detail": "a group that may take no part in the match gives null for its value, start and length"
             }
           ]
         },
@@ -385,7 +459,7 @@
             {
               "rule": "out-of-range",
               "at": "procedures/name_matches.sql:17:34",
-              "detail": "a group that takes no part in the match gives null for its value, start and length"
+              "detail": "a group that may take no part in the match gives null for its value, start and length"
             }
           ]
         },
@@ -416,7 +490,7 @@
             {
               "rule": "out-of-range",
               "at": "procedures/name_matches.sql:17:34",
-              "detail": "a group that takes no part in the match gives null for its value, start and length"
+              "detail": "a group that may take no part in the match gives null for its value, start and length"
             }
           ]
         }

@@ -99,4 +99,41 @@ public partial class FunctionObservationTests
                 """)).ToString());
         Assert.Equal(257, (await Run([], "DECLARE @v nvarchar(max); SELECT @v = m.substring_matches FROM REGEXP_MATCHES(N'a1', N'([a-z])') AS m;")).Error);
     }
+
+    public static TheoryData<string, string, string> Participation =>
+    new()
+    {
+        { "ab12", "([a-z])(?:([0-9])|x)", "vv" },
+        { "aab", "(a)+b", "v" },
+        { "aab", "(a){1,2}b", "v" },
+        { "b", "(a){0,2}b", "n" },
+        { "b", "(a)??b", "n" },
+        { "b", "(a)*b", "n" },
+        { "b", "((a)c)?b", "nn" },
+        { "b", "((a)|b)", "vn" },
+        { "b", "(a)|(b)", "nv" },
+        { "a1b", "([a-z])([0-9])?", "vv;vn" },
+        { "ab", "(x*)a", "v" },
+        { "ab12", "(?P<x>[a-z])(?:[0-9])", "v" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Participation))]
+    public async Task Substring_matches_gives_null_only_for_a_group_that_may_take_no_part(string text, string pattern, string expected)
+    {
+        // Each row's items, v for a value and n for null. A group RegexpGroups reads as always taking part is never null; one beside
+        // an alternative, or optional by its quantifier or a group around it, may be, as these show.
+        var outcome = (await Run([], $$"""
+            SELECT (SELECT STRING_AGG(CASE WHEN JSON_VALUE(o.value, '$.value') IS NULL THEN 'n' ELSE 'v' END, '') WITHIN GROUP (ORDER BY CAST(o.[key] AS int))
+                    FROM OPENJSON(m.substring_matches) AS o) AS kinds
+            FROM REGEXP_MATCHES(N'{{text}}', N'{{pattern}}') AS m;
+            """)).ToString();
+        var always = RegexpGroups.Read(pattern);
+
+        Assert.Equal("kinds: " + expected, outcome);
+        Assert.NotNull(always);
+        foreach (var row in expected.Split(';'))
+            Assert.All(always.Select((a, i) => (a, row[i])), g => Assert.False(g.a && g.Item2 == 'n', $"group {pattern} claimed always"));
+    }
 }
+

@@ -6,8 +6,10 @@
 observed, where the document's shape is known (a declared column, JSON built here, an earlier `JSON_MODIFY`, a literal document)
 and the path is a literal haruspex reads. A key whose value may be NULL under a lax path is left out when null; one under a strict
 path is always there. Anything else is unknown, saying which part isn't known: the path, the document's shape, or the shape after
-the write; a call that always fails is unknown, saying so. `REGEXP_MATCHES`' `substring_matches` is an array of
-`{"value", "start", "length"}`, an item for each group of a literal pattern, or one for the match itself when it has none, and of
+the write; a call that always fails is unknown, saying so. A value whose JSON form isn't known makes the call unknown, since the
+server may write it unquoted. `REGEXP_MATCHES`' `substring_matches` is an array of
+`{"value", "start", "length"}`, an item for each group of a literal pattern, or one for the match itself when it has none, null
+only for a group that may take no part (one beside an alternative, or optional by its own quantifier or a group's around it), and of
 at least one item, each of which may be null, for any other pattern.
 
 **Context.** Observed on SQL Server 2025 RTM-CU10 (`FunctionObservationTests.JsonModify.cs`):
@@ -21,11 +23,13 @@ at least one item, each of which may be null, for any other pattern.
   nothing under a lax path and is an error under a strict one (13621). `$` alone is refused unless appended to (13619).
 - The value is written as `FOR JSON` writes it: a string escaped, JSON (`JSON_QUERY`, a `FOR JSON` subquery, a constructor,
   `JSON_MODIFY`'s own result) nested, `bit` as `true` or `false`.
+  A `CASE` of a column's string and `JSON_QUERY` is written unquoted where it gives the string, which makes text that isn't JSON.
 - A path finds a key only as it is spelled, as a read does ([decision 0147](0147-a-key-a-writer-may-escape-may-be-missing-from-a-path.md)):
   where the document holds the key escaped, the value is added beside it, so the object holds the key twice.
 
 And in `FunctionObservationTests.SubstringMatches.cs`: `substring_matches` holds an item for each capturing group, named or not, a
-non-capturing group none, and the match itself when there is none; a group that takes no part gives `null` for all three keys.
+non-capturing group none, and the match itself when there is none; a group that takes no part gives `null` for all three keys:
+one beside an alternative, or optional by `?`, `*`, `{0,…}` or a group around it, may; one with `+`, `{1,…}` or none never does.
 `FOR JSON` nests it alone, under `JSON_QUERY`, through a subquery, a derived table, a constructor and a `json` variable, and
 escapes it through an `nvarchar(max)` variable. Its group counts, for patterns of every form the counter reads, are compared with
 the server's.
@@ -35,6 +39,8 @@ the server's.
   exactly when the value is NULL, which is what `FOR JSON` does and the IR already says (`IrPresence.OmittedWhenNull`).
 - *Type a write where a key may be spelled otherwise as replacing it.* The server adds a second key instead, and JSON parsers
   disagree on which of two keys they keep, so the result is unknown, naming the key.
+- *Type every item of a pattern with a group as nullable.* Sound, but a group outside every alternative and optional part
+  always takes part, which the server never gives as null, so that would throw a guarantee away.
 - *Count the groups of any pattern.* A pattern of a form not observed (`\Q…\E`, a lookahead the engine refuses, a bracket inside a
   class) is not counted, and gives the shape every pattern gives: at least one item, any of which may be null.
 - *Claim `start` from 1 and `length` from 0.* A group that takes no part gives `null`, and an empty match at a string's end

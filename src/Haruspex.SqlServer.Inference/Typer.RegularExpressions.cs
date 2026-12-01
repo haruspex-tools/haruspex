@@ -220,17 +220,32 @@ internal sealed partial class Typer
     /// has none, each <c>{"value", "start", "length"}</c>, a string and two integers, every key always there; a group that takes no
     /// part gives null in all three (observed:
     /// Substring_matches_is_an_array_of_value_start_and_length_for_each_group_or_for_the_match_without_one). A literal pattern's
-    /// groups are counted (<see cref="RegexpGroups"/>), so the array has that many items; any other pattern has at least one, each
-    /// of which may be null. The keys are SQL Server's own, written as themselves.
+    /// groups are read (<see cref="RegexpGroups"/>), so the array has that many items, and a group that always takes part is never
+    /// null: an array of one kind of item, or a tuple where some may be null and others not. Any other pattern has at least one
+    /// item, each of which may be null. The keys are SQL Server's own, written as themselves.
     /// </summary>
-    private static ArrayShape SubstringMatches(ScalarExpression pattern, SourceLocation at)
+    private static Shape SubstringMatches(ScalarExpression pattern, SourceLocation at)
     {
         var groups = LiteralOf(pattern) is ({ } literal and StringLiteral, false) && SqlcmdVariableReference.FirstIn(literal.Value) is null
-            ? RegexpGroups.Count(literal.Value)
+            ? RegexpGroups.Read(literal.Value)
             : null;
-        EquatableArray<IrNullReason> because = groups == 0
+        if (groups is null)
+            return new ArrayShape(MatchItem(always: false, at), [], 1);
+
+        // No group: the one item is the match itself, which is always there.
+        if (groups.Count == 0)
+            return new ArrayShape(MatchItem(always: true, at), [], 1, 1);
+        if (groups.Distinct().Count() == 1)
+            return new ArrayShape(MatchItem(groups[0], at), [], groups.Count, groups.Count);
+        return new TupleShape([.. groups.Select(always => new ElementShape(MatchItem(always, at), []))]);
+    }
+
+    /// <summary>One item of <c>substring_matches</c>: null in each key unless its group <paramref name="always"/> takes part.</summary>
+    private static ObjectShape MatchItem(bool always, SourceLocation at)
+    {
+        EquatableArray<IrNullReason> because = always
             ? []
-            : [new IrNullReason(IrNullRule.OutOfRange, at.ToString()) { Detail = "a group that takes no part in the match gives null for its value, start and length" }];
+            : [new IrNullReason(IrNullRule.OutOfRange, at.ToString()) { Detail = "a group that may take no part in the match gives null for its value, start and length" }];
         var number = SqlTypes.ToConvertedShape(new ScalarType(BuiltInType.Int), at);
         FieldShape[] keys =
         [
@@ -238,8 +253,6 @@ internal sealed partial class Typer
             new("start", number, IrPresence.Always, because),
             new("length", number, IrPresence.Always, because),
         ];
-        var item = new ObjectShape([.. keys]) { Writers = KeyWriters.SqlServer };
-        var items = groups is { } count ? Math.Max(1, count) : (int?)null;
-        return new ArrayShape(item, [], items ?? 1, items);
+        return new ObjectShape([.. keys]) { Writers = KeyWriters.SqlServer };
     }
 }

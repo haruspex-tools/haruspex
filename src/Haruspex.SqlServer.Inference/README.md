@@ -3265,7 +3265,10 @@ the server refuses (8116), and those are not modelled; so is a literal path it c
   | with `append`, anything else | nothing changes | an error (13621) |
 
   The value is written as `FOR JSON` writes it (`Json_modify_writes_a_value_as_for_json_does_a_string_escaped_and_json_nested`): a
-  string escaped, JSON nested, `bit` as `true` or `false`. A document that is a scalar is an error (13609), so any JSON becomes any
+  string escaped, JSON nested, `bit` as `true` or `false`. A value whose JSON form isn't known (a `CASE` of a string and
+  `JSON_QUERY`, which is written unquoted where it gives the string:
+  `Json_modify_writes_a_value_whose_json_form_differs_by_row_as_raw_text_where_it_is_not_json`) may make text that isn't JSON, so the
+  call is unknown, naming the value and keeping its reason. A document that is a scalar is an error (13609), so any JSON becomes any
   object or array, and `$` alone is refused (13619) unless appended to, which is not modelled. A key the document may hold spelled
   otherwise than the path spells it, as "Paths into JSON" says, isn't found, and the server adds the key a second time
   (`Json_modify_finds_a_key_only_as_it_is_spelled_and_otherwise_writes_it_a_second_time`), so the result is unknown, naming it.
@@ -3347,10 +3350,13 @@ separator (`Regexp_matches_and_regexp_split_to_table_have_fixed_columns_never_nu
   in the order the groups open, or one for the match itself when the pattern has none; a group that takes no part gives `null` in
   all three (`out-of-range`)
   (`Substring_matches_is_an_array_of_value_start_and_length_for_each_group_or_for_the_match_without_one`). A literal pattern's
-  groups are counted (`RegexpGroups`, checked against the server's count in
+  groups are read (`RegexpGroups`, checked against the server's count in
   `Substring_matches_has_an_item_for_each_group_of_a_literal_pattern_counted_as_the_server_counts_them`), so the array has that
-  many items, and none is null when there are no groups; any other pattern, or one of a form the counter doesn't read, gives at
-  least one item, any of which may be null.
+  many items. A group always takes part, and its item is never null, when neither it nor any group around it may match nothing by
+  its quantifier (`?`, `*`, `{0,…}`, lazy or not; `+` and `{1,…}` keep it) and no alternative (`|`) is beside it or beside any group
+  around it (`Substring_matches_gives_null_only_for_a_group_that_may_take_no_part`): items of one kind are an array of that many,
+  of both kinds a tuple. Any other pattern, or one of a form the reader doesn't read, gives at least one item, any of which may be
+  null.
 - `REGEXP_SPLIT_TO_TABLE`: **`value`**, of the string's own type and length, and **`ordinal`**, a `bigint` from 1.
 
 Of a fixed-length string the server describes `match_value` and `value` as that type (`char(5)`), a length their values don't
