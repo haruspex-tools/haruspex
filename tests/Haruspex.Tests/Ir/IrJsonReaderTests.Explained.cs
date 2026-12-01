@@ -5,7 +5,7 @@ namespace Haruspex.Tests.Ir;
 
 /// <summary>
 /// What the reader reads and refuses of a reason that says what makes it so (0.29, <see cref="IrNullReason.Detail"/>): the
-/// round trip, and a minimum length's unit, which is said only for code points. Why:
+/// round trip; a minimum length's unit, which is said only for code points; and a maximum in code points a type gives. Why:
 /// docs/decisions/0097-a-path-into-json-of-known-shape-is-walked-step-by-step.md.
 /// </summary>
 public partial class IrJsonReaderTests
@@ -68,5 +68,26 @@ public partial class IrJsonReaderTests
             var e = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
             Assert.EndsWith(".minLength.unit", e.Path, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public void A_maximum_in_code_points_a_type_gives_reads_back_equal()
+    {
+        // No SQL Server type counts code points, so no document haruspex writes has one; a front end for an engine whose type does
+        // gives the type's own maximum in its own unit, which the format allows beside a declaration's.
+        var limit = new IrLength(20, IsFixed: false, IrLengthUnit.CodePoints, IrByteEncoding.Unknown, new IrFactSource(IrFactSourceKind.Type, "varchar(20)"));
+        var (name, type) = IrSamples.Everything.Types.OrderBy(t => t.Key, StringComparer.Ordinal).First();
+        var document = IrSamples.Everything with
+        {
+            Types = IrSamples.Everything.Types.ToDictionary(t => t.Key, t => t.Key != name ? t.Value : t.Value with
+            {
+                Fields = [.. t.Value.Fields, new IrField("handle", new IrScalar(IrScalarKind.String, null, "varchar(20)", new IrFacets(Length: limit)), IrPresence.Always, [])],
+            }),
+        };
+        var json = IrJsonWriter.Write(document);
+
+        Assert.Contains("\"unit\": \"code-points\"", json, StringComparison.Ordinal);
+        Assert.Equal(document, IrJsonReader.Read(json));
+        Assert.Equal(json, IrJsonWriter.Write(IrJsonReader.Read(json)));
     }
 }

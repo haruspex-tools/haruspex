@@ -695,7 +695,7 @@ null.
 
 | Facet | Meaning |
 |---|---|
-| `maxLength` / `length` | at most, or exactly (padded, as a stored `nchar(n)` or `char(n)` is), `value` of `unit`: `utf16` (UTF-16 code units), `bytes` (of the stored encoding), or (0.28) `code-points` (Unicode code points, as JSON Schema's `maxLength` counts them, a character outside the Basic Multilingual Plane and a lone surrogate one each; only a declaration gives it, as a maximum). With `bytes`, `encoding` is `single-byte` (a byte is a code unit: exact), `utf-8` or `double-byte` (a character takes several, so a maximum is an upper bound on UTF-16 length and a fixed length is only a maximum), or left out when unknown. A scalar has one or the other, never both. A binary value's (0.27) counts its bytes, `bytes` with no `encoding`, since they encode no text: `binary(32)` is exactly 32, `varbinary(8000)` at most 8,000 |
+| `maxLength` / `length` | at most, or exactly (padded, as a stored `nchar(n)` or `char(n)` is), `value` of `unit`: `utf16` (UTF-16 code units), `bytes` (of the stored encoding), or (0.28) `code-points` (Unicode code points, as JSON Schema's `maxLength` counts them, a character outside the Basic Multilingual Plane and a lone surrogate one each; only as a maximum, which a declaration gives, or a type whose own maximum its engine counts in code points: no SQL Server type does, so its front end writes it only for a declaration). With `bytes`, `encoding` is `single-byte` (a byte is a code unit: exact), `utf-8` or `double-byte` (a character takes several, so a maximum is an upper bound on UTF-16 length and a fixed length is only a maximum), or left out when unknown. A scalar has one or the other, never both. A binary value's (0.27) counts its bytes, `bytes` with no `encoding`, since they encode no text: `binary(32)` is exactly 32, `varbinary(8000)` at most 8,000 |
 | `minLength` | at least `value` UTF-16 code units, or (0.29) code points when `unit` is `code-points`, its one other value: a declaration's `minLength`, and a CHECK's `LEN` where it counts a surrogate pair as one character (decision 0095 says where), count code points. A reader must refuse any other `unit` |
 | `digits` | an exact decimal of at most `precision` digits, `scale` of them after the point |
 | `min` / `max` | a bound, `inclusive` or not. `value` is a JSON number written as plain decimal text (`99999999999999999.99`, `-9223372036854775808`), so a reader that parses decimals loses nothing |
@@ -973,7 +973,8 @@ it holds stay, and one becomes a rule of its own: a document that names its base
 refuses those names (HAR5203), since they are its keys, not the format's. A parameter's NULL fields are named for what they
 claim: `nullable` false with `refusedBy` is `refusesNull` true with `refusedBy`, `nullable` true with `nullableBecause` is
 `acceptedBecause` alone, and `defaultNull` is `defaultRefused`. The four declarations, `columns`, `endpoints`, `parameters` and
-`functions`, are under one key, `declarations` (`IrDocument.Declarations`), each list as it was. A result's two ways not to arrive are two fields: `mayBeAbsent`
+`functions`, are under one key, `declarations` (`IrDocument.Declarations`), each list as it was. A maximum length in `code-points` may come from a type whose
+own maximum its engine counts in code points, as well as from a declaration ("Facets"). A result's two ways not to arrive are two fields: `mayBeAbsent`
 with `absentBecause` (`no-rows`) for a set that arrives with no value, and `mayBeMissing` with `missingBecause` (`not-run`,
 `not-in-both`, `declared`) for one that may not arrive at all, which `check` reports apart (`became-may-be-missing`,
 `became-always-returned`); `check`'s `parameter-nullability-changed` is

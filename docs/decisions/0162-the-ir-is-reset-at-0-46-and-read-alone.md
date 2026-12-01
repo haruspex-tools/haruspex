@@ -61,6 +61,9 @@ generated from the model, as the current version's schema always is.
   (`IrDocument.Declarations`, an `IrDeclarations`). The config file's override settings (`column-json` and the rest) keep their
   names, since each names which list its `via` points into. `check` still names a changed declaration as the config file does
   (`columns["sales.orders.settings"]`).
+- *A maximum in code points from a type.* The specification said only a declaration gives a maximum length in `code-points`; it
+  now allows a type whose own maximum its engine counts in code points too. No SQL Server type does, so nothing haruspex writes
+  changes; a front end for another engine needs it, and a reader test holds the reader to it.
 - *Every value in kebab case.* The presence `omittedWhenNull` is `omitted-when-null` and the cardinality `atMostOne` is
   `at-most-one`, as every other value of the format is written (`nullable-column`, `single-byte`). The property key `tableType`, an
   identity's owner, stays: it sits among the camel-case keys of an identity, as a key rather than a value. The reason page
