@@ -1,11 +1,7 @@
 {
-  "irVersion": "0.44",
+  "irVersion": "0.46",
   "source": {
     "dialect": "tsql",
-    "writtenBy": {
-      "version": "0.0.0-test",
-      "commit": "0000000000000000000000000000000000000000"
-    },
     "files": {
       "procedures/customer_totals.sql": "5b35b3fb837f7c5264bfc85133ae97c9833f57954072b2a2c8e0dd25bb75da0e",
       "tables/sale.sql": "ee3e7851e094b00f2c2cf0d0e1b4b818aa2917e72236592831e8ba17f8c4702d"

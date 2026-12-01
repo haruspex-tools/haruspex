@@ -1,11 +1,7 @@
 {
-  "irVersion": "0.43",
+  "irVersion": "0.46",
   "source": {
     "dialect": "tsql",
-    "writtenBy": {
-      "version": "0.0.0-test",
-      "commit": "0000000000000000000000000000000000000000"
-    },
     "files": {
       "procedures/sale_card.sql": "2860810221bc72dd9875dfb316a76d85c174649f61ce6fcc91ecf584b665d3d4"
     }

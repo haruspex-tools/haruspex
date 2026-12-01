@@ -135,6 +135,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0159](0159-an-unnamed-column-is-typed-in-its-place.md) | 30 Nov 2026 | An unnamed column is typed in its place |
 | [0160](0160-json-a-function-writes-is-typed-where-its-input-s-shape-is-known.md) | 1 Dec 2026 | JSON a function writes is typed where its input's shape is known |
 | [0161](0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md) | 1 Dec 2026 | A parameter whose NULL default a guard refuses is required, and a condition that can't raise fails no call |
+| [0162](0162-the-ir-is-reset-at-0-46-and-read-alone.md) | 1 Dec 2026 | The IR is reset at 0.46 and read alone |
 
 ## Writing a record
 

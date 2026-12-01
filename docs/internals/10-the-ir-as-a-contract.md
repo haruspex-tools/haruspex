@@ -114,7 +114,7 @@ a number's text: a count written `99.0` is an integer to it, and a bound written
 number in plain decimal text so that a reader can take it exactly. It can't see a key given twice in one object, which a parser
 keeps one of. It can't compare a value with another elsewhere: that a `ref` names a type in `types`, or that no two objects
 share an `id`. And it can require or refuse a property at a fixed place but not a kind of node at any depth, so it can't say
-that a document labelled 0.27 holds a binary value somewhere. The reader refuses all of these, and the IR README lists them,
+that a column without a name is found only in a rowset's row. The reader refuses all of these, and the IR README lists them,
 under "Rules only the reader checks", as the only ways a file can pass the schema and still not read.
 
 ## The round trip is a law
@@ -166,7 +166,7 @@ The version is read first, before anything else in the file. A file of a version
 a message that names the file's version, the versions the reader reads and where:
 
 ```text
-$.irVersion is "0.15", and this reader reads IR 0.45, 0.44, 0.43, 0.42, 0.41, 0.40, 0.39, 0.38, 0.37, 0.36, 0.35, 0.34, 0.33, 0.32, 0.31, 0.30, 0.29, 0.28, 0.27, 0.26, 0.25, 0.24 and 0.23 only. Run haruspex generate again to write the file in this version.
+$.irVersion is "0.15", and this reader reads IR 0.46 only. Write the file again from its source with haruspex generate, which writes IR 0.46.
 ```
 
 The alternative was to migrate: to read an older file by mapping its differences onto the current version. It was rejected
@@ -184,7 +184,7 @@ The alternative was to migrate: to read an older file by mapping its differences
 
 A newer version than the reader's is refused for the same reason and more plainly: the reader can't know what it would be
 ignoring. One file from every version is kept in [`tests/ir-versions`](../../tests/ir-versions/README.md), and
-`IrVersionTests` checks that each one the reader reads round trips and every older one is refused with that message.
+`IrVersionTests` checks that the one the reader reads round trips and every older one is refused with that message.
 
 Which older versions it reads follows from what a version is for. The test is whether a document of the older version, read as
 the current one, claims exactly what it claimed when it was written
@@ -196,6 +196,12 @@ older claim, and read as the current version it would carry it under a label tha
 `canonical` where 0.19 said `collation` of the same source, a weaker claim, so the 0.20 reader refused 0.19. What decides is the
 meaning of the claims, never only whether the properties are ones the reader knows.
 
+Under that test the 0.45 reader read every label from 0.23 to 0.45. Before the first release the format was reset at 0.46, with
+the changes an audit of the IR recommended, and 0.46 is read alone: no released reader had to go on reading the older files,
+which are build outputs, and one label lets every rule of the reader hold of every document
+([decision 0162](../decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md)). The test decides which versions after 0.46 a
+reader reads.
+
 0.20 is history: a change to a rule moved the version then, and in the safe direction, since the older file claimed less than the
 newer reader would. A correction can go the other way, as
 [decision 0095](../decisions/0095-a-length-is-the-server-s-and-a-target-claims-the-fewest-code-points-it-can-hold.md)'s did: an
@@ -204,15 +210,12 @@ build that wrote a document records it ([decision 0117](../decisions/0117-an-ir-
 The version moves when the format does: a property or a value added, or what one means changed.
 
 The other half of the rule is on the writer's side: **a document is labelled with the oldest version that says all it says**
-([decision 0072](../decisions/0072-a-document-written-with-a-baseline-is-the-combined-one-and-says-so.md)). Each version from
-0.24 to 0.39 added only something a document either has or lacks: a baseline, where a value came from, table types, binary
-values, a declaration of a column's JSON, a reason in words, the build that wrote it, the packages declared builds, a source's
-several folders, the database's descriptions, XML values, facts an XML schema collection proves, declared endpoints, declared parameters, values of the session's state, values the server may compute again. A document that has none of what a version added is written with
+([decision 0072](../decisions/0072-a-document-written-with-a-baseline-is-the-combined-one-and-says-so.md)). A version that adds
+only something a document either has or lacks labels only the documents that have it; one that has none of it is written with
 the earlier label, byte for byte as before, so a reader of that version, haruspex's own or another program's, still reads it, and
-only a document that needs the newer reader says so. The reader holds the label to the document: it refuses a label that says
-more than the document does, or less, by the path of what disagrees. Some of what a label promises can be anywhere in a document
-(a binary value inside a union inside a result, for one), so the reader finds every node of a kind in one walk,
-`IrDocumentScalars`, before it says a label is right.
+only a document that needs the newer reader says so. Each version from 0.24 to 0.45 was such a version, and the reader held each
+label to its document: it refused a label that said more than the document did, or less, by the path of what disagreed. The reset
+took those rules with the labels; a version after 0.46 that adds something a document may lack brings its own.
 
 [`tests/ir-versions`](../../tests/ir-versions/README.md) keeps a file of every version the format has had, says what each added
 and which the reader reads, and `IrVersionTests` holds the reader to it.
@@ -222,9 +225,10 @@ changing the format, so two files of one version may say different things of the
 build that wrote it (`source.writtenBy`), the tool's version and commit, and a reader that holds a later build can tell that a
 file's claims may be ones a fix has since withdrawn. `haruspex generate` and `check` warn of such a file given as a baseline, and
 steer to its source, which they infer again ([decision 0117](../decisions/0117-an-ir-document-names-the-build-that-made-its-claims.md)).
-A file labelled before 0.30 names no build, so its label says only which properties it uses.
+A document a program writes through the library may name no build, and then says only which properties it uses.
 
-Whether this holds after 1.0 is a later decision. A stable format usually promises that a reader of version 1.n reads
+Decision 0162 settles the rule for 0.x after the reset: labelling by content, as above. Whether it holds after 1.0 is a later
+decision. A stable format usually promises that a reader of version 1.n reads
 every 1.m with m ≤ n, which needs additions to be optional and safe to ignore; the argument above about weakening claims
 says that not every addition can be. Until then, the rule is the simple one: a reader reads its own version, and an older one
 only where every file of it is already a file of its own that means the same.

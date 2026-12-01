@@ -5,8 +5,8 @@ using Haruspex.Ir;
 namespace Haruspex.Tests.Ir;
 
 /// <summary>
-/// What the reader reads and refuses of a column declared to hold JSON of a schema (0.28): the label it takes, the declarations
-/// and the claims that rest on them, and any JSON. Why: docs/decisions/0093-a-column-s-json-is-part-of-its-type-completed-by-the-config.md
+/// What the reader reads and refuses of a column declared to hold JSON of a schema (0.28): the declarations and the claims that
+/// rest on them, and any JSON. Why: docs/decisions/0093-a-column-s-json-is-part-of-its-type-completed-by-the-config.md
 /// and docs/decisions/0094-any-json-is-a-type-of-its-own.md.
 /// </summary>
 public partial class IrJsonReaderTests
@@ -23,11 +23,9 @@ public partial class IrJsonReaderTests
         json["types"]!["OrderRow"]!["fields"]!.AsArray().Single(f => (string?)f!["name"] == name)!;
 
     [Fact]
-    public void A_document_that_declares_a_column_is_labelled_0_28_and_reads_back_equal()
+    public void A_document_that_declares_a_column_reads_back_equal()
     {
         var json = IrJsonWriter.Write(IrSamples.Declared);
-
-        Assert.Contains("\"irVersion\": \"0.28\"", json, StringComparison.Ordinal);
         Assert.Equal(IrSamples.Declared, IrJsonReader.Read(json));
         Assert.Equal(json, IrJsonWriter.Write(IrJsonReader.Read(json)));
     }
@@ -78,88 +76,6 @@ public partial class IrJsonReaderTests
     }
 
     [Fact]
-    public void A_document_that_declares_nothing_keeps_the_label_the_rest_of_it_earns()
-    {
-        Assert.Equal("0.27", IrSamples.Binary.Version);
-        Assert.Equal("0.28", (IrSamples.Binary with { Columns = IrSamples.Declared.Columns }).Version);
-        Assert.Equal("0.28", (IrSamples.Everything with { Types = IrSamples.Declared.Types }).Version);
-    }
-
-    [Fact]
-    public void Declarations_in_a_document_labelled_0_27_are_refused()
-    {
-        var e = RefusedDeclared(json =>
-        {
-            json["irVersion"] = IrDocument.BytesVersion;
-            Field(json, "extras")["type"] = JsonNode.Parse("""{ "kind": "json-text" }""");
-            Field(json, "live")["type"] = JsonNode.Parse("""{ "kind": "string" }""");
-            Field(json, "mode")["type"] = JsonNode.Parse("""{ "kind": "string" }""");
-            Field(json, "mode")["presence"] = "always";
-        });
-
-        Assert.Equal("$.columns is given in a document of IR 0.27: a document that declares a column's JSON is IR 0.28 or later.", e.Message);
-    }
-
-    [Fact]
-    public void Any_json_in_a_document_labelled_before_0_28_is_refused_by_its_path()
-    {
-        var e = RefusedDeclared(json =>
-        {
-            json["irVersion"] = IrDocument.BytesVersion;
-            json.Remove("columns");
-            json["overrides"] = new JsonArray();
-            json["types"]!["OrderRow"]!.AsObject().Remove("open");
-            Field(json, "mode")["type"] = JsonNode.Parse("""{ "kind": "string" }""");
-            Field(json, "mode")["presence"] = "always";
-        });
-
-        Assert.Equal("$.types.OrderRow.fields[15].type.content", e.Path);
-        Assert.Contains("any JSON (kind \"any-json\"), given in a document of IR 0.27", e.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void A_fact_a_declaration_states_in_a_document_labelled_before_0_28_is_refused_by_its_path()
-    {
-        var e = RefusedDeclared(json =>
-        {
-            json["irVersion"] = IrDocument.BytesVersion;
-            json.Remove("columns");
-            json["overrides"] = new JsonArray();
-            json["types"]!["OrderRow"]!.AsObject().Remove("open");
-            Field(json, "extras")["type"] = JsonNode.Parse("""{ "kind": "json-text" }""");
-            Field(json, "live")["type"] = JsonNode.Parse("""{ "kind": "string" }""");
-        });
-
-        Assert.Equal("$.types.OrderRow.fields[17].type.minLength", e.Path);
-    }
-
-    [Fact]
-    public void An_open_object_in_a_document_labelled_before_0_28_is_refused_by_its_path()
-    {
-        var e = RefusedDeclared(json =>
-        {
-            json["irVersion"] = IrDocument.BytesVersion;
-            json.Remove("columns");
-            json["overrides"] = new JsonArray();
-            Field(json, "extras")["type"] = JsonNode.Parse("""{ "kind": "json-text" }""");
-            Field(json, "live")["type"] = JsonNode.Parse("""{ "kind": "string" }""");
-            Field(json, "mode")["type"] = JsonNode.Parse("""{ "kind": "string" }""");
-            Field(json, "mode")["presence"] = "always";
-        });
-
-        Assert.Equal("$.types.OrderRow.open", e.Path);
-    }
-
-    [Fact]
-    public void A_document_labelled_0_28_that_declares_nothing_is_refused()
-    {
-        var e = RefusedBinary(json => json["irVersion"] = IrDocument.DeclaredVersion);
-
-        Assert.Equal("$.irVersion", e.Path);
-        Assert.Contains("declares none", e.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void A_claim_on_a_declared_column_the_document_does_not_declare_is_refused()
     {
         var e = RefusedDeclared(json => json["overrides"]!.AsArray().Single(o => (string?)o!["setting"] == "column-json")!["via"] = "sales.orders.notes");
@@ -202,8 +118,6 @@ public partial class IrJsonReaderTests
             }),
             Columns = IrSamples.Declared.Columns,
         };
-
-        Assert.Equal("0.28", oneDatabase.Version);
         Assert.Equal(oneDatabase, IrJsonReader.Read(IrJsonWriter.Write(oneDatabase)));
     }
 }

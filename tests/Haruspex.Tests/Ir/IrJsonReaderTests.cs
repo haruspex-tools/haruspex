@@ -104,7 +104,7 @@ public partial class IrJsonReaderTests
     [Fact]
     public void A_version_that_escapes_half_a_surrogate_pair_is_no_version_and_refused_by_its_path()
     {
-        var json = ReplaceFirst(IrJsonWriter.Write(IrSamples.Everything), $"\"irVersion\": \"{IrSamples.Everything.Version}\"", "\"irVersion\": \"0.2\\ud8009\"");
+        var json = ReplaceFirst(IrJsonWriter.Write(IrSamples.Everything), $"\"irVersion\": \"{IrDocument.CurrentVersion}\"", "\"irVersion\": \"0.2\\ud8009\"");
 
         Assert.Null(IrJsonReader.VersionOf(json));
         Assert.Equal("$.irVersion", Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json)).Path);
@@ -209,7 +209,8 @@ public partial class IrJsonReaderTests
     {
         // Their claims are not the current version's: 0.17's never null a decimal 0.18 says may lose precision, and 0.19's call
         // a set compared under a known collation what 0.20 may call canonical, and 0.20's may claim the written text of a literal a
-        // deployment replaces, and 0.21's don't say whether a procedure returns a code (IrDocument.ReadableVersions).
+        // deployment replaces, and 0.21's don't say whether a procedure returns a code; and the reader reads 0.46 alone
+        // (IrDocument.ReadableVersions).
         var e = Refused(json => json["irVersion"] = version);
 
         Assert.Equal("$.irVersion", e.Path);
@@ -291,7 +292,7 @@ public partial class IrJsonReaderTests
         });
 
         Assert.Equal("$.irVersion", e.Path);
-        Assert.Equal("is \"0.14\", and this reader reads IR 0.45, 0.44, 0.43, 0.42, 0.41, 0.40, 0.39, 0.38, 0.37, 0.36, 0.35, 0.34, 0.33, 0.32, 0.31, 0.30, 0.29, 0.28, 0.27, 0.26, 0.25, 0.24 and 0.23 only. Run haruspex generate again to write the file in this version.", e.Problem);
+        Assert.Equal("is \"0.14\", and this reader reads IR 0.46 only. Write the file again from its source with haruspex generate, which writes IR 0.46.", e.Problem);
     }
 
     [Fact]

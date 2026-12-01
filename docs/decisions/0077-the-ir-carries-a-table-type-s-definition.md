@@ -36,6 +36,6 @@ check or compare. Carrying the definition is what lets an unchanged parameter fi
 document as it was.
 
 **In the code:** `IrTableType`, `IrTableColumn`, `IrTableKey`, `IrColumnGeneration`, `IrParameter.TableType`,
-`IrTypeOwner.TableType`, `IrDocument.TableTypes` and `IrDocument.Version`, `IrJsonReader`, `IrFit.TableTypes.cs`,
+`IrTypeOwner.TableType`, `IrDocument.TableTypes`, `IrJsonReader`, `IrFit.TableTypes.cs`,
 `IrCombination.TableTypes.cs`; `IrFitTests.TableTypes.cs`, `IrCombinationTests.TableTypes.cs`, `BaselineFitTests.TableTypes.cs`,
 `CombinedTypesTests.TableTypes.cs`, `IrJsonReaderTests.TableTypes.cs`, `IrVersionTests`.

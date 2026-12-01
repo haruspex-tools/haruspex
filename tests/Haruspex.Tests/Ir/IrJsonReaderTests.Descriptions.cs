@@ -5,61 +5,18 @@ namespace Haruspex.Tests.Ir;
 
 /// <summary>
 /// What the reader reads and refuses of a description (0.33, <see cref="IrField.Description"/>, <see cref="IrParameter.Description"/>,
-/// <see cref="IrObject.Description"/>): the label a document that records one takes, the round trip, a description in a document
-/// labelled earlier, and what <c>check</c> and a combined document make of one.
+/// <see cref="IrObject.Description"/>): the round trip, an empty one, and what <c>check</c> and a
+/// combined document make of one.
 /// Why: docs/decisions/0128-a-column-s-description-reaches-the-fields-that-are-that-column.md.
 /// </summary>
 public partial class IrJsonReaderTests
 {
     [Fact]
-    public void A_document_that_records_a_description_is_labelled_0_33_and_reads_back_equal()
+    public void A_document_that_records_a_description_reads_back_equal()
     {
         var json = IrJsonWriter.Write(IrSamples.Described);
-
-        Assert.Equal("0.33", IrSamples.Described.Version);
-        Assert.Contains("\"irVersion\": \"0.33\"", json, StringComparison.Ordinal);
         Assert.Equal(IrSamples.Described, IrJsonReader.Read(json));
         Assert.Equal(json, IrJsonWriter.Write(IrJsonReader.Read(json)));
-    }
-
-    [Fact]
-    public void A_document_that_records_none_keeps_its_label()
-    {
-        Assert.Equal("0.32", IrSamples.Folders.Version);
-        Assert.DoesNotContain("\"description\"", IrJsonWriter.Write(IrSamples.Folders), StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("$.objects[0].description")]
-    [InlineData("$.objects[0].parameters[0].description")]
-    [InlineData("$.types.FindOrdersRow.fields[0].description")]
-    public void A_description_in_a_document_labelled_earlier_is_refused_by_its_path(string at)
-    {
-        var json = JsonNode.Parse(IrJsonWriter.Write(IrSamples.Folders))!.AsObject();
-        var owner = at switch
-        {
-            "$.objects[0].description" => json["objects"]![0]!,
-            "$.objects[0].parameters[0].description" => json["objects"]![0]!["parameters"]![0]!,
-            _ => json["types"]!["FindOrdersRow"]!["fields"]![0]!,
-        };
-        owner["description"] = "Words.";
-
-        var e = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
-
-        Assert.Equal(at, e.Path);
-        Assert.Contains("is given in a document of IR 0.32: a description is IR 0.33 or later.", e.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void A_document_labelled_0_33_that_records_no_description_is_refused()
-    {
-        var json = JsonNode.Parse(IrJsonWriter.Write(IrSamples.Folders))!.AsObject();
-        json["irVersion"] = "0.33";
-
-        var e = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
-
-        Assert.Equal("$.irVersion", e.Path);
-        Assert.Contains("records none", e.Message, StringComparison.Ordinal);
     }
 
     [Fact]

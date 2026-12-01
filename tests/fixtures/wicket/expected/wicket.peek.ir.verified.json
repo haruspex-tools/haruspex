@@ -1,11 +1,7 @@
 {
-  "irVersion": "0.43",
+  "irVersion": "0.46",
   "source": {
     "dialect": "tsql",
-    "writtenBy": {
-      "version": "0.0.0-test",
-      "commit": "0000000000000000000000000000000000000000"
-    },
     "files": {
       "procedures/peek.sql": "cddadbe867270d0d827e2b9ef0bf180e1ad1d3d848935d91f73936b66f0511c6",
       "tables/ticket.sql": "124fa8f1c857d794c214b104dbcba76cc45d0f26bb0276f3b70b09f3bb347291"

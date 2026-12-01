@@ -1,11 +1,7 @@
 {
-  "irVersion": "0.44",
+  "irVersion": "0.46",
   "source": {
     "dialect": "tsql",
-    "writtenBy": {
-      "version": "0.0.0-test",
-      "commit": "0000000000000000000000000000000000000000"
-    },
     "files": {
       "procedures/sale_codes.sql": "3d169b4c4c6a7577f629980426be4760640788048ac84fb1758a0b3a8b7feb53",
       "tables/sale.sql": "ee3e7851e094b00f2c2cf0d0e1b4b818aa2917e72236592831e8ba17f8c4702d"

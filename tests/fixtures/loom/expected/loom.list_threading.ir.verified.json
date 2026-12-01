@@ -1,11 +1,7 @@
 {
-  "irVersion": "0.34",
+  "irVersion": "0.46",
   "source": {
     "dialect": "tsql",
-    "writtenBy": {
-      "version": "0.0.0-test",
-      "commit": "0000000000000000000000000000000000000000"
-    },
     "files": {
       "procedures/list_threading.sql": "114efa9babd3282d1da482c68153d54010df70a6c807c4ccca75460746f85afa",
       "tables/pattern.sql": "1c5b8aeb729e205b326bbc881529f5e8f2f770d783cd18a07156ea809c62a48c"

@@ -1,11 +1,7 @@
 {
-  "irVersion": "0.43",
+  "irVersion": "0.46",
   "source": {
     "dialect": "tsql",
-    "writtenBy": {
-      "version": "0.0.0-test",
-      "commit": "0000000000000000000000000000000000000000"
-    },
     "files": {
       "procedures/admit.sql": "5f240973012a3f2d52f2b941f20570ca2ebace2982a040ff94f4d8511b487145",
       "tables/ticket.sql": "124fa8f1c857d794c214b104dbcba76cc45d0f26bb0276f3b70b09f3bb347291"

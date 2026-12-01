@@ -146,17 +146,14 @@ public class DescriptionTests
         var procedure = Assert.Single(document.Objects);
         Assert.Equal("Finds one dog.", procedure.Description);
         Assert.Equal(["The dog to find.", null], procedure.Parameters.Select(p => p.Description));
-        Assert.Equal(IrDocument.DescribedVersion, document.Version);
     }
 
     [Fact]
-    public void A_document_that_records_no_description_keeps_its_older_label()
+    public void An_expression_over_a_described_column_has_no_description()
     {
         var document = Infer("SELECT UPPER(d.name) AS name FROM kennel.dog AS d;");
 
         Assert.Null(IrDocumentDescribed(document));
-        Assert.Equal(IrDocument.FoldersVersion, IrDocument.ReadableVersions[13]);
-        Assert.NotEqual(IrDocument.DescribedVersion, document.Version);
     }
 
     private static string? IrDocumentDescribed(IrDocument document) =>

@@ -4,8 +4,8 @@ using Haruspex.Ir;
 namespace Haruspex.Tests.Ir;
 
 /// <summary>
-/// Where a field came from (IR 0.25, decision 0078): its source columns (<c>from</c>) and, combined, each database's field
-/// (<c>sides</c>) round trip, label a document 0.25, and are refused in a document labelled 0.23 or 0.24, which can't say them.
+/// Where a field came from (decision 0078): its source columns (<c>from</c>) and, combined, each database's field (<c>sides</c>)
+/// round trip, and a field's sides are refused in a document of one database, which can't say them.
 /// </summary>
 public class IrFieldSourceTests
 {
@@ -27,40 +27,6 @@ public class IrFieldSourceTests
 
         Assert.Equal(IrSamples.Derived, read);
         Assert.Equal(json, IrJsonWriter.Write(read));
-        Assert.Equal("0.25", read.Version);
-    }
-
-    [Fact]
-    public void Source_columns_in_a_document_labelled_0_24_are_refused_by_their_path()
-    {
-        var e = Refused(IrSamples.Derived, json =>
-        {
-            json["irVersion"] = "0.24";
-            json["source"]!.AsObject().Remove("files");
-            json["source"]!.AsObject().Remove("path");
-            FindOrdersRowField(json, 0).Remove("sides");
-            FindOrdersRowField(json, 1).Remove("sides");
-        });
-
-        Assert.Equal("$.types.FindOrdersRow.fields[0].from is given in a document of IR 0.24: a field's source columns are IR 0.25.", e.Message);
-    }
-
-    [Fact]
-    public void A_source_s_file_hashes_in_a_document_labelled_0_24_are_refused_and_an_empty_list_of_them_too()
-    {
-        var labelled = Refused(IrSamples.Combined with { Source = IrSamples.Derived.Source with { Path = null } }, json => json["irVersion"] = "0.24");
-        var empty = Refused(IrSamples.Derived, json => json["source"]!["files"] = new JsonObject());
-
-        Assert.Equal("$.source.files is given in a document of IR 0.24: a source's files are IR 0.25.", labelled.Message);
-        Assert.Equal("$.source.files is empty: a source that points into no script leaves it out.", empty.Message);
-    }
-
-    [Fact]
-    public void A_source_s_path_in_a_document_labelled_0_24_is_refused()
-    {
-        var e = Refused(IrSamples.Combined with { Source = IrSamples.Combined.Source with { Path = "database" } }, json => json["irVersion"] = "0.24");
-
-        Assert.Equal("$.source.path is given in a document of IR 0.24: a source's path is IR 0.25.", e.Message);
     }
 
     [Fact]
@@ -68,7 +34,15 @@ public class IrFieldSourceTests
     {
         var e = Refused(IrSamples.Everything, json => FindOrdersRowField(json, 0)["sides"] = JsonNode.Parse("""{ "candidate": { "presence": "always", "nullable": false } }"""));
 
-        Assert.Equal("$.types.FindOrdersRow.fields[0].sides is given, which only a document combining two databases (IR 0.24 or later) says.", e.Message);
+        Assert.Equal("$.types.FindOrdersRow.fields[0].sides is given, which only a document combining two databases says.", e.Message);
+    }
+
+    [Fact]
+    public void An_empty_list_of_a_source_s_file_hashes_is_refused()
+    {
+        var e = Refused(IrSamples.Derived, json => json["source"]!["files"] = new JsonObject());
+
+        Assert.Equal("$.source.files is empty: a source that points into no script leaves it out.", e.Message);
     }
 
     [Fact]

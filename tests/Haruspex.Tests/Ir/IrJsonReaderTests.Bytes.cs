@@ -4,7 +4,7 @@ using Haruspex.Ir;
 namespace Haruspex.Tests.Ir;
 
 /// <summary>
-/// What the reader reads and refuses of a binary value (0.27): the label it takes, and the facets a binary value can't have. Why:
+/// What the reader reads and refuses of a binary value (0.27): the round trip, and the facets a binary value can't have. Why:
 /// docs/decisions/0081-binary-values-are-a-kind-of-their-own-counted-in-bytes.md.
 /// </summary>
 public partial class IrJsonReaderTests
@@ -22,11 +22,9 @@ public partial class IrJsonReaderTests
         json["types"]!["OrderRow"]!["fields"]!.AsArray().Single(f => (string?)f!["name"] == "signature")!["type"]!.AsObject();
 
     [Fact]
-    public void A_document_with_binary_values_is_labelled_0_27_and_reads_back_equal()
+    public void A_document_with_binary_values_reads_back_equal()
     {
         var json = IrJsonWriter.Write(IrSamples.Binary);
-
-        Assert.Contains("\"irVersion\": \"0.27\"", json, StringComparison.Ordinal);
         Assert.Equal(IrSamples.Binary, IrJsonReader.Read(json));
         Assert.Equal(json, IrJsonWriter.Write(IrJsonReader.Read(json)));
     }
@@ -39,25 +37,6 @@ public partial class IrJsonReaderTests
         Assert.Equal(
             """{"kind":"bytes","sql":"binary(32)","length":{"value":32,"unit":"bytes","from":{"type":"binary(32)"}}}""",
             Signature(json).ToJsonString());
-    }
-
-    [Fact]
-    public void A_binary_value_in_a_document_labelled_0_26_is_refused_by_its_path()
-    {
-        var e = RefusedBinary(json => json["irVersion"] = IrDocument.TableTypesVersion);
-
-        Assert.Equal(
-            "$.objects[0].parameters[3].type is a binary value (kind \"bytes\"), given in a document of IR 0.26: a document that holds one is IR 0.27, or 0.28 or later when it declares a column's JSON.",
-            e.Message);
-    }
-
-    [Fact]
-    public void A_document_labelled_0_27_that_holds_no_binary_value_is_refused()
-    {
-        var e = Refused(json => json["irVersion"] = IrDocument.BytesVersion);
-
-        Assert.Equal("$.irVersion", e.Path);
-        Assert.Contains("holds none", e.Message, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -46,7 +46,6 @@ public class SourceFoldersTests
 
         Assert.True(exitCode == 0, error);
         var ir = Ir(folder);
-        Assert.Equal("0.32", ir["irVersion"]!.GetValue<string>());
         Assert.Equal(["procedures", "tables"], ir["source"]!["paths"]!.AsArray().Select(p => p!.GetValue<string>()));
         Assert.Null(ir["source"]!["path"]);
         Assert.Equal("procedures/weigh.sql:1:1", ir["objects"]![0]!["at"]!.GetValue<string>());
@@ -124,7 +123,7 @@ public class SourceFoldersTests
     }
 
     [Fact]
-    public void A_list_of_one_folder_is_that_folder_and_its_document_is_labelled_as_before()
+    public void A_list_of_one_folder_is_that_folder_and_its_document_records_no_folders()
     {
         using var folder = new TempDirectory();
         folder.File("database/ingot.sql", Table);
@@ -134,7 +133,6 @@ public class SourceFoldersTests
         Assert.Equal(0, Run(folder, "generate").ExitCode);
 
         var ir = Ir(folder);
-        Assert.Equal("0.30", ir["irVersion"]!.GetValue<string>());
         Assert.Equal("database", ir["source"]!["path"]!.GetValue<string>());
         Assert.Null(ir["source"]!["paths"]);
         Assert.Equal("weigh.sql:1:1", ir["objects"]![0]!["at"]!.GetValue<string>());

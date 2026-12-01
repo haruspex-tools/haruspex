@@ -5,7 +5,7 @@ namespace Haruspex.Tests.Ir;
 
 /// <summary>
 /// What the reader reads and refuses of a reason that says what makes it so (0.29, <see cref="IrNullReason.Detail"/>): the
-/// label it takes, and a detail in a document labelled earlier. Why:
+/// round trip, and a minimum length's unit, which is said only for code points. Why:
 /// docs/decisions/0097-a-path-into-json-of-known-shape-is-walked-step-by-step.md.
 /// </summary>
 public partial class IrJsonReaderTests
@@ -24,39 +24,13 @@ public partial class IrJsonReaderTests
     }
 
     [Fact]
-    public void A_document_whose_reason_says_what_makes_it_so_is_labelled_0_29_and_reads_back_equal()
+    public void A_document_whose_reason_says_what_makes_it_so_reads_back_equal()
     {
         var document = Explained();
         var json = IrJsonWriter.Write(document);
-
-        Assert.Equal("0.29", document.Version);
         Assert.Contains($"\"detail\": \"{Detail}\"", json, StringComparison.Ordinal);
         Assert.Equal(document, IrJsonReader.Read(json));
         Assert.Equal(json, IrJsonWriter.Write(IrJsonReader.Read(json)));
-    }
-
-    [Fact]
-    public void A_detail_in_a_document_labelled_earlier_is_refused_by_its_path()
-    {
-        var json = JsonNode.Parse(IrJsonWriter.Write(Explained()))!.AsObject();
-        json["irVersion"] = IrSamples.Everything.Version;
-
-        var e = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
-
-        Assert.EndsWith(".detail", e.Path, StringComparison.Ordinal);
-        Assert.Contains("a reason's detail and a minimum length's unit are IR 0.29 or later", e.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void A_document_labelled_0_29_in_which_no_reason_says_more_is_refused()
-    {
-        var json = JsonNode.Parse(IrJsonWriter.Write(IrSamples.Declared))!.AsObject();
-        json["irVersion"] = IrDocument.ExplainedVersion;
-
-        var e = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
-
-        Assert.Equal("$.irVersion", e.Path);
-        Assert.Contains("this one has neither", e.Message, StringComparison.Ordinal);
     }
 
     /// <summary>The declared sample, its declared minimum in code points.</summary>
@@ -72,12 +46,10 @@ public partial class IrJsonReaderTests
         };
 
     [Fact]
-    public void A_minimum_in_code_points_is_written_with_its_unit_labelled_0_29_and_reads_back_equal()
+    public void A_minimum_in_code_points_is_written_with_its_unit_and_reads_back_equal()
     {
         var document = CodePointMinimum();
         var json = IrJsonWriter.Write(document);
-
-        Assert.Equal("0.29", document.Version);
         Assert.Contains("\"unit\": \"code-points\"", json, StringComparison.Ordinal);
         Assert.Equal(document, IrJsonReader.Read(json));
         Assert.Equal(json, IrJsonWriter.Write(IrJsonReader.Read(json)));
@@ -96,16 +68,5 @@ public partial class IrJsonReaderTests
             var e = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
             Assert.EndsWith(".minLength.unit", e.Path, StringComparison.Ordinal);
         }
-    }
-
-    [Fact]
-    public void A_minimum_in_code_points_in_a_document_labelled_0_28_is_refused_by_its_path()
-    {
-        var json = JsonNode.Parse(IrJsonWriter.Write(CodePointMinimum()))!.AsObject();
-        json["irVersion"] = IrDocument.DeclaredVersion;
-
-        var e = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
-
-        Assert.EndsWith(".minLength.unit", e.Path, StringComparison.Ordinal);
     }
 }

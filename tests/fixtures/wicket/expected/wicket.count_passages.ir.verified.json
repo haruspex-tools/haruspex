@@ -1,11 +1,7 @@
 {
-  "irVersion": "0.43",
+  "irVersion": "0.46",
   "source": {
     "dialect": "tsql",
-    "writtenBy": {
-      "version": "0.0.0-test",
-      "commit": "0000000000000000000000000000000000000000"
-    },
     "files": {
       "procedures/count_passages.sql": "40d9ee5ab13067ca487fe564a0928b1a14f51ef543a786dedac294d16f58a84e"
     }

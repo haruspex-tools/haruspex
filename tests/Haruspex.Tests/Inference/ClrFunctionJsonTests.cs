@@ -181,8 +181,6 @@ public class ClrFunctionJsonTests
     public void A_clr_functions_declaration_is_recorded_with_its_files_and_the_claim_of_the_object_that_calls_it()
     {
         var doc = Run(Nested, config: Functions).Expected();
-
-        Assert.Equal(IrDocument.FunctionsVersion, doc.Version);
         var declared = Assert.Single(doc.Functions);
         Assert.Equal("rest.get_plan", declared.Function);
         Assert.Null(declared.Column);
@@ -204,13 +202,12 @@ public class ClrFunctionJsonTests
     }
 
     [Fact]
-    public void A_declaration_nothing_reads_is_not_recorded_and_leaves_the_version_as_it_was()
+    public void A_declaration_nothing_reads_is_not_recorded()
     {
         var doc = Run("SELECT 1 AS one;", config: Functions).Expected();
 
         Assert.Empty(doc.Functions);
         Assert.Empty(doc.Overrides);
-        Assert.NotEqual(IrDocument.FunctionsVersion, doc.Version);
     }
 
     [Fact]
@@ -293,8 +290,6 @@ public class ClrFunctionJsonTests
     public void A_clr_table_functions_column_is_recorded_as_its_functions_declaration_with_the_claim()
     {
         var doc = Run(Lines, config: Columns).Expected();
-
-        Assert.Equal(IrDocument.FunctionsVersion, doc.Version);
         Assert.Empty(doc.Columns);
         var declared = Assert.Single(doc.Functions);
         Assert.Equal(("io.read_lines", "payload"), (declared.Function, declared.Column));

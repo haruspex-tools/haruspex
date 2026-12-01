@@ -30,7 +30,7 @@ namespace Haruspex.Ir;
 /// <c>required</c> and <c>items</c> beside the <c>type</c> it applies to, and every property required named in
 /// <c>properties</c> too. <c>IrJsonSchemaTests</c> compiles it so, with the Ajv <c>tests/emit-check</c> pins.
 /// What JSON Schema can't say (a number's form, a key given
-/// twice, a name that names nothing or is given twice, and what a label says of the whole document) the reader checks alone: the IR
+/// twice, a name that names nothing or is given twice, and a column without a name outside a rowset's row) the reader checks alone: the IR
 /// README lists it under "Rules only the reader checks", and <c>IrReaderSchemaAgreementTests</c> holds the two to that list.
 /// </para>
 /// </remarks>
@@ -69,40 +69,40 @@ public static class IrJsonSchema
         ("$schema", "https://json-schema.org/draft/2020-12/schema"),
         ("$id", Id),
         ("title", "haruspex.ir.json"),
-        ("description", $"An IR file of version {IrDocument.CurrentVersion}, {IrDocument.UnnamedVersion}, {IrDocument.NullArgumentsVersion}, {IrDocument.ServicesVersion}, {IrDocument.FilterVersion}, {IrDocument.FunctionsVersion}, {IrDocument.ComputedAgainVersion}, {IrDocument.SessionStateVersion}, {IrDocument.ParametersVersion}, {IrDocument.EndpointsVersion}, {IrDocument.SchemaFactsVersion}, {IrDocument.XmlVersion}, {IrDocument.DescribedVersion}, {IrDocument.FoldersVersion}, {IrDocument.BuildsVersion}, {IrDocument.StampedVersion}, {IrDocument.ExplainedVersion}, {IrDocument.DeclaredVersion}, {IrDocument.BytesVersion}, {IrDocument.TableTypesVersion}, {IrDocument.SourcesVersion}, {IrDocument.CombinedVersion} or {IrDocument.OneDatabaseVersion}: the shapes haruspex inferred for a set of database objects, of one database or (0.24) combining two, (0.25) where each field's value came from, (0.26) the table types its parameters take, (0.27) binary values, (0.28) the columns the config file declares to hold JSON of a schema, (0.29) what makes a reason so, in words, and a minimum length in code points, (0.30) the build that wrote it, (0.31) the packages the config file declared builds, (0.32) the folders of a source read from several, (0.33) the database's descriptions of objects, parameters and fields, (0.34) XML values, (0.35) facts an XML schema collection proves, (0.36) the responses the config file declares external REST endpoints to send, (0.37) the parameters declared to hold JSON of a schema, (0.38) values of the session's state, (0.39) values the server may compute again after a filter, (0.40) the JSON CLR functions are declared to return, (0.41) facts a filter proves, (0.42) the operations of services' OpenAPI documents, (0.43) what a NULL argument does to a parameter, (0.44) result columns without a name, and (0.45) a refused parameter whose default is NULL. The format is described in src/Haruspex.Ir/README.md."),
+        ("description", $"An IR file of version {IrDocument.CurrentVersion}: the shapes haruspex inferred for a set of database objects, of one database or combining two. The format is described in src/Haruspex.Ir/README.md."),
         ("type", "object"),
         ("properties", Node(
-            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document that holds a refused parameter whose default is NULL (a parameter's defaultNull, which this schema can't require), else {IrDocument.UnnamedVersion} for one that holds a result column without a name (a field that is unnamed, which this schema can't require), else {IrDocument.NullArgumentsVersion} for one that says what a NULL argument does to a parameter (a parameter's nullable, which this schema can't require), else {IrDocument.ServicesVersion} for one that records an operation of a service's OpenAPI document (an endpoint's document, which this schema can't require), else {IrDocument.FilterVersion} for one that holds a fact a filter proves (a fact from filter, which this schema can't require), else {IrDocument.FunctionsVersion} for one that declares the JSON a CLR function returns (functions), else {IrDocument.ComputedAgainVersion} for one that holds a value the server may compute again (a reason of the rule computed-again, which this schema can't require), else {IrDocument.SessionStateVersion} for one that holds a value of the session's state (a reason of the rule session-state, which this schema can't require), else {IrDocument.ParametersVersion} for one that declares a parameter's JSON (parameters), else {IrDocument.EndpointsVersion} for one that declares an endpoint's response (endpoints), else {IrDocument.SchemaFactsVersion} for one that holds a fact an XML schema collection proves (a fact from xml-schema, which this schema can't require), else {IrDocument.XmlVersion} for one that holds an XML value (a scalar of kind xml, or a reason of the rule xml-value, which this schema can't require), else {IrDocument.DescribedVersion} for one that records a description (of an object, a parameter or a field, which this schema can't require), else {IrDocument.FoldersVersion} for one whose source was read from several folders (source.paths, or its baseline's), else {IrDocument.BuildsVersion} for one that records packages declared builds (source.builds, or its baseline's), else {IrDocument.StampedVersion} for one that names the build that wrote it (source.writtenBy), else {IrDocument.ExplainedVersion} for one in which a reason says what makes it so or a minimum length is in code points (a detail or a minimum's unit, which this schema can't require), else {IrDocument.DeclaredVersion} for one that declares a column's JSON (columns, or what only a declaration gives: any JSON, a fact from a declaration or an open object, which this schema can't require), else {IrDocument.BytesVersion} for one that holds a binary value (a scalar of kind bytes, which this schema can't require), else {IrDocument.TableTypesVersion} for one that defines a table type, else {IrDocument.SourcesVersion} for one that says where a field's value came from, else {IrDocument.CombinedVersion} for one combining two databases, else {IrDocument.OneDatabaseVersion}."), ("enum", Names(IrDocument.CurrentVersion, IrDocument.UnnamedVersion, IrDocument.NullArgumentsVersion, IrDocument.ServicesVersion, IrDocument.FilterVersion, IrDocument.FunctionsVersion, IrDocument.ComputedAgainVersion, IrDocument.SessionStateVersion, IrDocument.ParametersVersion, IrDocument.EndpointsVersion, IrDocument.SchemaFactsVersion, IrDocument.XmlVersion, IrDocument.DescribedVersion, IrDocument.FoldersVersion, IrDocument.BuildsVersion, IrDocument.StampedVersion, IrDocument.ExplainedVersion, IrDocument.DeclaredVersion, IrDocument.BytesVersion, IrDocument.TableTypesVersion, IrDocument.SourcesVersion, IrDocument.CombinedVersion, IrDocument.OneDatabaseVersion)))),
+            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else; {IrDocument.CurrentVersion} is the only one this schema describes."), ("const", IrDocument.CurrentVersion))),
             ("source", Source(
                 "Where the shapes were inferred from.",
-                ("baseline", Source("For a document combining two databases (0.24), where the other, the baseline, was read from. Always given when irVersion is 0.24, never when it is 0.23.")))),
+                ("baseline", Source("For a document combining two databases (0.24), where the other, the baseline, was read from.")))),
             ("objects", ArrayOf(Ref("object"))),
             ("types", Node(
                 ("description", "The named object types, by name."),
                 ("type", "object"),
                 ("additionalProperties", Ref("objectType")))),
             ("tableTypes", Node(
-                ("description", "The table types the parameters take, by the key a parameter's tableType names (0.26). Always given when irVersion is 0.26, never before it, and when it is 0.27 exactly when a parameter takes a table type."),
+                ("description", "The table types the parameters take, by the key a parameter's tableType names (0.26). Given exactly when a parameter takes a table type."),
                 ("type", "object"),
                 ("minProperties", 1),
                 ("additionalProperties", Ref("tableType")))),
             ("columns", Node(
-                ("description", "The columns the config file declares to hold JSON of a schema, sorted by column (0.28). Never given before 0.28."),
+                ("description", "The columns the config file declares to hold JSON of a schema, sorted by column (0.28)."),
                 ("type", "array"),
                 ("minItems", 1),
                 ("items", Ref("columnDeclaration")))),
             ("endpoints", Node(
-                ("description", "The external REST endpoints the config file declares a response for, sorted by method and then url (0.36). Never given before 0.36."),
+                ("description", "The external REST endpoints the config file declares a response for, sorted by method and then url (0.36)."),
                 ("type", "array"),
                 ("minItems", 1),
                 ("items", Ref("endpointDeclaration")))),
             ("parameters", Node(
-                ("description", "The procedures' and functions' parameters declared to hold JSON of a schema, sorted by parameter (0.37). Never given before 0.37."),
+                ("description", "The procedures' and functions' parameters declared to hold JSON of a schema, sorted by parameter (0.37)."),
                 ("type", "array"),
                 ("minItems", 1),
                 ("items", Ref("parameterDeclaration")))),
             ("functions", Node(
-                ("description", "The CLR functions' values and table functions' columns declared to return JSON of a schema, sorted by function and then column, a value before any column (0.40). Never given before 0.40."),
+                ("description", "The CLR functions' values and table functions' columns declared to return JSON of a schema, sorted by function and then column, a value before any column (0.40)."),
                 ("type", "array"),
                 ("minItems", 1),
                 ("items", Ref("functionDeclaration")))),
@@ -115,196 +115,40 @@ public static class IrJsonSchema
         ("required", Names("irVersion", "source", "objects", "types", "unknowns", "overrides", "folds")),
         ("additionalProperties", false),
 
-        // What each label allows, a branch for each version and, where it may be either, for a document of one database and one
-        // combining two (Labels).
-        ("anyOf", Labels()),
+        // A document of one database says nothing only a combined one says; one combining two names its baseline (Shapes).
+        ("anyOf", new JsonArray(Shape(combined: false), Shape(combined: true))),
         ("$defs", Definitions()));
 
     /// <summary>
-    /// What a document's label allows, as the reader checks it where JSON Schema can say it (decision 0072's labelling by content): a
-    /// branch for each version, and for each of 0.25 and later one for a document of one database and one combining two. What the
-    /// reader checks that no branch can say (that a document labelled 0.27 holds a binary value somewhere, for one) is listed in
-    /// the IR README's "Rules only the reader checks".
+    /// A document of one database, or one combining two. One combining two names its baseline's source. One of one database says
+    /// nothing only a combined document says: no field has <c>sides</c>, and no reason is <c>not-in-both</c>. Either names its
+    /// baseline's writer only when it names its own. What the reader checks that no branch can say is listed in the IR README's
+    /// "Rules only the reader checks".
     /// </summary>
-    private static JsonArray Labels() =>
-    [
-        Label(IrDocument.OneDatabaseVersion, combined: false),
-        Label(IrDocument.CombinedVersion, combined: true),
-        .. ((string[])[IrDocument.SourcesVersion, IrDocument.TableTypesVersion, IrDocument.BytesVersion, IrDocument.DeclaredVersion, IrDocument.ExplainedVersion, IrDocument.StampedVersion, IrDocument.BuildsVersion, IrDocument.FoldersVersion, IrDocument.DescribedVersion, IrDocument.XmlVersion, IrDocument.SchemaFactsVersion, IrDocument.EndpointsVersion, IrDocument.ParametersVersion, IrDocument.SessionStateVersion, IrDocument.ComputedAgainVersion, IrDocument.FunctionsVersion, IrDocument.FilterVersion, IrDocument.ServicesVersion, IrDocument.NullArgumentsVersion, IrDocument.UnnamedVersion, IrDocument.CurrentVersion])
-            .SelectMany(version => (JsonNode[])[Label(version, combined: false), Label(version, combined: true)]),
-    ];
-
-    /// <summary>
-    /// A document labelled <paramref name="version"/>, of one database or combining two. One labelled before 0.25 says nothing of
-    /// where a value came from: no field has <c>from</c> or <c>sides</c>, and no source has <c>path</c> or <c>files</c>. One labelled
-    /// before 0.26 defines no table type, and one labelled 0.26 always does. One labelled before 0.28 declares no column, has no open
-    /// object type and makes no <c>column-json</c> claim. One of one database says nothing only a combined document says: no field has
-    /// <c>sides</c>, and no reason is <c>not-in-both</c>; nor, before 0.28, is a field's presence <c>optional</c>, which from 0.28 a
-    /// declared column's JSON says too.
-    /// </summary>
-    private static JsonObject Label(string version, bool combined)
+    private static JsonObject Shape(bool combined)
     {
-        var sources = IrDocument.IsSince(version, IrDocument.SourcesVersion);
-        var declares = IrDocument.IsSince(version, IrDocument.DeclaredVersion);
-        var writer = IrDocument.IsSince(version, IrDocument.StampedVersion);
-        var mayDeclareBuilds = IrDocument.IsSince(version, IrDocument.BuildsVersion);
-        var builds = version == IrDocument.BuildsVersion;
-        var mayReadFolders = IrDocument.IsSince(version, IrDocument.FoldersVersion);
-        var folders = version == IrDocument.FoldersVersion;
-        var describes = IrDocument.IsSince(version, IrDocument.DescribedVersion);
         var notInBoth = Node(("not", Node(("const", IrWireNames.Of(IrNullRule.NotInBoth)))));
         JsonObject Reasons() => Node(("type", "array"), ("items", Node(("type", "object"), ("properties", Node(("rule", notInBoth.DeepClone()))))));
 
-        // A source of this document, its own or its baseline: before 0.25, without the path and files it was read from; before 0.30,
-        // without the build that wrote it, which from 0.30 the document's own source always names; before 0.31, without packages
-        // declared builds, which in 0.31 the document's own source or its baseline records; before 0.32, without several folders,
-        // which in 0.32 the document's own source or its baseline records, and from 0.33 may.
-        JsonObject Source(bool baseline)
-        {
-            string[] lacking = [.. sources ? [] : (string[])["path", "files"], .. writer ? [] : (string[])["writtenBy"], .. mayDeclareBuilds ? [] : (string[])["builds"], .. mayReadFolders ? [] : (string[])["paths"]];
-            string[] absent = [.. baseline ? [] : (string[])["baseline"], .. lacking];
-            var source = Node(("type", "object"));
-            if (absent.Length > 0)
-                source["not"] = AnyHaving(absent);
-            var properties = Node();
-            var required = new List<string>();
-            if (baseline)
-            {
-                properties["baseline"] = lacking.Length > 0 ? Lacking(lacking) : true;
-                required.Add("baseline");
-            }
-
-            if (writer)
-            {
-                properties["writtenBy"] = true;
-                required.Add("writtenBy");
-            }
-
-            if (builds && baseline)
-            {
-                // Either source may hold them: the document's own, or its baseline's, read from a package declared a build.
-                source["anyOf"] = new JsonArray(Having("builds"), Node(("type", "object"), ("properties", Node(("baseline", Having("builds"))))));
-            }
-            else if (builds)
-            {
-                properties["builds"] = true;
-                required.Add("builds");
-            }
-
-            if (folders && baseline)
-            {
-                // Either source may have been read from several folders.
-                source["anyOf"] = new JsonArray(Having("paths"), Node(("type", "object"), ("properties", Node(("baseline", Having("paths"))))));
-            }
-            else if (folders)
-            {
-                properties["paths"] = true;
-                required.Add("paths");
-            }
-
-            if (properties.Count > 0)
-                source["properties"] = properties;
-            if (required.Count > 0)
-                source["required"] = Names([.. required]);
-            return source;
-        }
-
-        // Before 0.44 every field has a name: none is unnamed. That a document of 0.44 holds one is the reader's to check.
-        string[] notInField = [.. combined ? [] : (string[])["sides"], .. sources ? [] : (string[])["from", "sides"], .. describes ? [] : (string[])["description"], .. IrDocument.IsSince(version, IrDocument.UnnamedVersion) ? [] : (string[])["unnamed"]];
-        var field = notInField.Length > 0 ? Lacking([.. notInField.Distinct()]) : Node(("type", "object"));
+        // The document's own source: with its baseline exactly when combined, and its own writer whenever the baseline names its.
+        var source = combined ? Node(("type", "object"), ("required", Names("baseline"))) : Lacking("baseline");
+        source["anyOf"] = new JsonArray(
+            Having("writtenBy"),
+            Node(("not", Node(("type", "object"), ("properties", Node(("baseline", Having("writtenBy")))), ("required", Names("baseline"))))));
+        var properties = Node(("source", source));
         if (!combined)
         {
-            field["properties"] = declares
-                ? Node(("nullableBecause", Reasons()))
-                : Node(("nullableBecause", Reasons()), ("presence", Node(("not", Node(("const", IrWireNames.Of(IrPresence.Optional)))))));
-        }
+            var field = Lacking("sides");
+            field["properties"] = Node(("nullableBecause", Reasons()));
+            properties.Add("types", Node(("type", "object"), ("additionalProperties", Node(("type", "object"), ("properties", Node(("fields", Node(("type", "array"), ("items", field)))))))));
 
-        var objectType = declares ? Node(("type", "object")) : Lacking("open");
-        objectType["properties"] = Node(("fields", Node(("type", "array"), ("items", field))));
-        var properties = Node(
-            ("irVersion", Node(("const", version))),
-            ("source", Source(combined)),
-            ("types", Node(("type", "object"), ("additionalProperties", objectType))));
-        // Before 0.33 no object or parameter has a description.
-        var obj = describes ? Node(("type", "object")) : Lacking("description");
-        var objectProperties = Node();
-        // Before 0.37 no parameter has declared content, before 0.43 none says what a NULL argument does to it, and before 0.45 none
-        // says its default is NULL.
-        string[] notInParameter = [.. describes ? [] : (string[])["description"], .. IrDocument.IsSince(version, IrDocument.ParametersVersion) ? [] : (string[])["content"], .. IrDocument.IsSince(version, IrDocument.NullArgumentsVersion) ? [] : (string[])["nullable", "refusedBy", "nullableBecause"], .. IrDocument.IsSince(version, IrDocument.CurrentVersion) ? [] : (string[])["defaultNull"]];
-        if (notInParameter.Length > 0)
-            objectProperties.Add("parameters", Node(("type", "array"), ("items", Lacking(notInParameter))));
-        if (!combined)
-        {
             // Results are null when they can't be listed, so the rule holds of them only where they are an array.
             var result = Node(("type", "object"), ("properties", Node(("absentBecause", Reasons()))));
-            objectProperties.Add("results", Node(("anyOf", new JsonArray(Node(("type", "null")), Node(("type", "array"), ("items", result))))));
-        }
-
-        if (objectProperties.Count > 0)
-        {
-            obj["properties"] = objectProperties;
+            var obj = Node(("type", "object"), ("properties", Node(("results", Node(("anyOf", new JsonArray(Node(("type", "null")), Node(("type", "array"), ("items", result)))))))));
             properties.Add("objects", Node(("type", "array"), ("items", obj)));
         }
 
-        // Before 0.28 no claim reads a declared column, before 0.36 none reads a declared endpoint, before 0.37 none a declared
-        // parameter, whose content is not given either, and before 0.40 none a declared function.
-        var endpoints = IrDocument.IsSince(version, IrDocument.EndpointsVersion);
-        var parameters = IrDocument.IsSince(version, IrDocument.ParametersVersion);
-        var functions = IrDocument.IsSince(version, IrDocument.FunctionsVersion);
-        string[] claims =
-        [
-            .. declares ? [] : (string[])[IrWireNames.Of(IrOverrideSetting.ColumnJson)],
-            .. endpoints ? [] : (string[])[IrWireNames.Of(IrOverrideSetting.EndpointJson)],
-            .. parameters ? [] : (string[])[IrWireNames.Of(IrOverrideSetting.ParameterJson)],
-            .. functions ? [] : (string[])[IrWireNames.Of(IrOverrideSetting.FunctionJson)],
-        ];
-        if (claims.Length > 0)
-        {
-            var claim = Node(("type", "object"), ("properties", Node(("setting", Node(("not", Node(("enum", new JsonArray([.. claims.Select(c => (JsonNode)c)])))))))));
-            properties.Add("overrides", Node(("type", "array"), ("items", claim)));
-        }
-
-        var label = Node(("type", "object"), ("properties", properties));
-        string[] absent = [.. IrDocument.IsSince(version, IrDocument.TableTypesVersion) ? [] : (string[])["tableTypes"], .. declares ? [] : (string[])["columns"], .. endpoints ? [] : (string[])["endpoints"], .. parameters ? [] : (string[])["parameters"], .. functions ? [] : (string[])["functions"]];
-        if (version == IrDocument.TableTypesVersion)
-        {
-            properties.Add("tableTypes", true);
-            label.Add("required", Names("tableTypes"));
-        }
-
-        // A document of 0.36 declares an endpoint, and every claim that one is read names one it lists, so it lists them; one of 0.37
-        // declares a parameter, and lists it, as a parameter's content is there only where one is declared. One of 0.38 or 0.39 may
-        // declare either or neither, since it is labelled by a value of the session's state or one the server may compute again. One
-        // of 0.40 declares a function, and every claim that one is read names one it lists, so it lists them; one of 0.41 may declare
-        // one or not, since it is labelled by a fact a filter proves.
-        if (version == IrDocument.EndpointsVersion)
-        {
-            properties.Add("endpoints", true);
-            label.Add("required", Names("endpoints"));
-        }
-
-        if (version == IrDocument.ParametersVersion)
-        {
-            properties.Add("parameters", true);
-            label.Add("required", Names("parameters"));
-        }
-
-        if (version == IrDocument.FunctionsVersion)
-        {
-            properties.Add("functions", true);
-            label.Add("required", Names("functions"));
-        }
-
-        // An operation of a service's document is recorded with the document from 0.42 on. That a document of 0.42 records one is
-        // the reader's to check, as the schema's subset has no "contains".
-        if (endpoints && !IrDocument.IsSince(version, IrDocument.ServicesVersion))
-        {
-            properties["endpoints"] = Node(("type", "array"), ("items", Lacking(["document"])));
-        }
-
-        if (absent.Length > 0)
-            label.Add("not", AnyHaving(absent));
-        return label;
+        return Node(("type", "object"), ("properties", properties));
     }
 
     /// <summary>A source, with the properties every source has and those given (a document's own source has its baseline).</summary>
@@ -349,7 +193,7 @@ public static class IrJsonSchema
 
     private static JsonObject Definitions() => Node(
         ("build", Closed(
-            "The build of the tool that wrote the source's claims (0.30). Always given for a document's own source when irVersion is 0.30 or later, never before it; a baseline's is left out when not known.",
+            "The build of the tool that wrote the source's claims (0.30). Every document the command line writes names its own; one a program writes through the library may leave it out, and a baseline's is left out when not known. A document that names its baseline's names its own.",
             ["version"],
             ("version", Node(("description", "The tool's version, as it says it, without the commit."), ("type", "string"), ("minLength", 1))),
             ("commit", Node(("description", "The whole commit the build was made from; left out when the build didn't know it."), ("type", "string"), ("pattern", "^[0-9a-f]{40}([0-9a-f]{24})?$"))))),
@@ -638,7 +482,7 @@ public static class IrJsonSchema
                 ("additionalProperties", Node(("type", "string"), ("pattern", "^[0-9a-f]{64}$"))))),
             ("document", Ref("serviceDocument")))),
         ("serviceDocument", Closed(
-            "The service an endpoint is an operation of (0.42), when it is one of the service's OpenAPI document rather than declared in endpoints; the endpoint's schema is then the document. Never given before 0.42.",
+            "The service an endpoint is an operation of (0.42), when it is one of the service's OpenAPI document rather than declared in endpoints; the endpoint's schema is then the document.",
             ["url", "openapi"],
             ("url", Text("The service's URL, as the SQL calls it, which each of the document's paths follows.")),
             ("openapi", Text("The OpenAPI document as the config file names it: a file relative to its folder, /-separated, or a URL.")))),

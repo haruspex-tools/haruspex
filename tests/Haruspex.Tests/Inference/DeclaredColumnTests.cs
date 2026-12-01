@@ -225,12 +225,11 @@ public partial class DeclaredColumnTests
     }
 
     [Fact]
-    public void The_document_records_every_declaration_used_or_not_and_is_labelled_0_28()
+    public void The_document_records_every_declaration_used_or_not()
     {
         var doc = Infer("CREATE PROCEDURE shop.p AS SELECT o.total FROM shop.orders AS o;");
 
         Assert.Equal(["shop.orders.code", "shop.orders.doc", "shop.orders.extras", "shop.orders.settings"], doc.Columns.Select(c => c.Column).Order(StringComparer.Ordinal));
-        Assert.Equal("0.28", doc.Version);
     }
 
     // ---- what can be declared ----------------------------------------------------------------------------------

@@ -115,8 +115,6 @@ public class ParameterDeclarationTests
     public void A_declaration_is_recorded_with_its_files_the_parameter_s_content_and_the_claim_of_the_object_that_takes_it()
     {
         var doc = Run("", parameters: Configured).Expected();
-
-        Assert.Equal(IrDocument.ParametersVersion, doc.Version);
         var declared = Assert.Single(doc.Parameters);
         Assert.Equal(("shop.place_order.@order", "schemas/order.schema.json", null), (declared.Parameter, declared.Schema, declared.Pointer));
         Assert.Equal(["schemas/order.schema.json"], declared.Files.Keys);
@@ -129,11 +127,9 @@ public class ParameterDeclarationTests
     }
 
     [Fact]
-    public void A_document_that_declares_no_parameter_is_written_as_before()
+    public void A_document_that_declares_no_parameter_lists_none_and_gives_no_content()
     {
         var doc = Run("").Expected();
-
-        Assert.NotEqual(IrDocument.ParametersVersion, doc.Version);
         Assert.Empty(doc.Parameters);
         Assert.All(doc.Objects.SelectMany(o => o.Parameters), p => Assert.Null(p.Content));
     }

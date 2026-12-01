@@ -191,12 +191,12 @@ public class CheckTests
     {
         using var folder = Generated();
         var ir = Path.Combine(folder.Path, "generated", HaruspexCli.IrFileName);
-        File.WriteAllText(ir, File.ReadAllText(ir).Replace($"\"irVersion\": \"{IrDocument.StampedVersion}\"", "\"irVersion\": \"0.9\"", StringComparison.Ordinal));
+        File.WriteAllText(ir, File.ReadAllText(ir).Replace($"\"irVersion\": \"{IrDocument.CurrentVersion}\"", "\"irVersion\": \"0.9\"", StringComparison.Ordinal));
 
         var (exitCode, _, error) = Run(folder, "check");
 
         Assert.Equal(1, exitCode);
-        Assert.Contains($"generated/{HaruspexCli.IrFileName}: error HAR6012: this file is IR 0.9, and this haruspex writes IR {IrDocument.StampedVersion}", error, StringComparison.Ordinal);
+        Assert.Contains($"generated/{HaruspexCli.IrFileName}: error HAR6012: this file is IR 0.9, and this haruspex writes IR {IrDocument.CurrentVersion}", error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -255,7 +255,7 @@ public class CheckTests
         const string Described = "EXEC sp_addextendedproperty 'MS_Description', {0}, 'SCHEMA', 'shop', 'TABLE', 'orders', 'COLUMN', 'customer';";
         static string With(string? value) => value is null ? Tables : Tables + "\nGO\n" + string.Format(CultureInfo.InvariantCulture, Described, value);
         using var folder = Generated(tables: With(was));
-        Assert.Equal(was is not null, File.ReadAllText(Path.Combine(folder.Path, "generated", HaruspexCli.IrFileName)).Contains("\"irVersion\": \"0.33\"", StringComparison.Ordinal));
+        Assert.Equal(was is not null, File.ReadAllText(Path.Combine(folder.Path, "generated", HaruspexCli.IrFileName)).Contains("\"description\": \"Who placed the order.\"", StringComparison.Ordinal));
         folder.File("db/tables.sql", With(now));
 
         var (exitCode, _, error) = Run(folder, "check");

@@ -164,7 +164,6 @@ public partial class FunctionTests
         Assert.Equal("numeric(38,0) session-state", Typed(doc, "b"));
         Assert.Equal("numeric(38,0)", Typed(doc, "c"));
         Assert.Contains("insert", Assert.Single(Field(doc, "a").NullableBecause).Detail, StringComparison.Ordinal);
-        Assert.Equal(IrDocument.SessionStateVersion, doc.Version);
     }
 
     [Fact]
@@ -187,12 +186,5 @@ public partial class FunctionTests
         Assert.Equal("int session-state", Typed(doc, "e"));
         Assert.Equal("nvarchar(128) session-state", Typed(doc, "f"));
         Assert.Equal("NULL outside a CATCH", Assert.Single(Field(doc, "a").NullableBecause).Detail);
-    }
-
-    [Fact]
-    public void A_document_without_a_session_value_keeps_its_older_version()
-    {
-        var doc = Procedure("SELECT @@ROWCOUNT AS a;");
-        Assert.NotEqual(IrDocument.CurrentVersion, doc.Version);
     }
 }

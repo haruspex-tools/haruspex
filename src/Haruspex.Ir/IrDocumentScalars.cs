@@ -2,9 +2,8 @@ namespace Haruspex.Ir;
 
 /// <summary>
 /// Every type node a document holds, with the JSON path of the node in the document's file: in a parameter, a result, a named type's
-/// field and a table type's column, nested ones included. What a version is labelled by when it depends on a kind of value
-/// (<see cref="IrDocument.HoldsBytes"/>, <see cref="IrDocument.Declares"/>), where the reader says a node is out of place, and where it
-/// finds every reference and value set it checks names something in the document.
+/// field and a table type's column, nested ones included: where the reader finds every reference and value set it checks names
+/// something in the document.
 /// </summary>
 internal static class IrDocumentScalars
 {

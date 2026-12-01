@@ -1,10 +1,10 @@
 {
-  "irVersion": "0.30",
+  "irVersion": "0.46",
   "source": {
     "dialect": "tsql",
     "writtenBy": {
-      "version": "0.0.0-preview-75164c64",
-      "commit": "75164c64f919e18239aa457d6a7cb3dac147b0a2"
+      "version": "0.0.0-preview-02ab2465",
+      "commit": "02ab2465e9c64510da175e1d96d904854b2b6beb"
     },
     "path": "database",
     "files": {

@@ -70,7 +70,7 @@ internal static class JsonSchemaLowering
                 JsonSchemaPlanEntry.Procedure procedure => new SchemaProperty(procedure.Name, Procedure(procedure.Object, types, unknowns)),
             }),
         ];
-        return new JsonSchemaDocument([.. Description(plan.Document.Source, plan.Document.Version, what, definitions)], [.. definitions]);
+        return new JsonSchemaDocument([.. Description(plan.Document.Source, IrDocument.CurrentVersion, what, definitions)], [.. definitions]);
     }
 
     /// <summary>

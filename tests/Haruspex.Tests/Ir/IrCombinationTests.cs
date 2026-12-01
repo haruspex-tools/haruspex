@@ -71,7 +71,6 @@ public partial class IrCombinationTests
         // Every field as both give it, so no field repeats it as its sides.
         Assert.Empty(combined.Findings);
         Assert.Equal(document with { Source = document.Source with { Baseline = document.Source } }, combined.Document);
-        Assert.Equal(IrDocument.SourcesVersion, combined.Document.Version);
     }
 
     [Fact]

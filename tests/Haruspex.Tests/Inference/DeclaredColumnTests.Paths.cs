@@ -186,7 +186,6 @@ public partial class DeclaredColumnTests
         var doc = Select("JSON_VALUE(o.settings, '$.address.city') AS city");
 
         Assert.Equal("`$.address` may be left out, as the schema doesn't require it", Field(doc, "city").NullableBecause.Single().Detail);
-        Assert.Equal("0.29", doc.Version);
     }
 
     [Fact]

@@ -126,13 +126,6 @@ public class FilterValueTests
     public void A_parameter_proves_no_set() =>
         NoSet(InferProcedure.Infer("dbo.p", ("o.sql", Orders), ("p.sql", "CREATE PROCEDURE dbo.p @s varchar(10) AS SELECT o.status FROM shop.orders AS o WHERE o.status = @s;")), "status");
 
-    [Fact]
-    public void A_set_is_the_oldest_label_that_says_so_0_41()
-    {
-        Assert.Equal(IrDocument.FilterVersion, Procedure("SELECT o.status FROM shop.orders AS o WHERE o.status = 'open';").Version);
-        Assert.NotEqual(IrDocument.FilterVersion, Procedure("SELECT o.status FROM shop.orders AS o WHERE o.status <> 'open';").Version);
-    }
-
     // ---- where a set holds ----------------------------------------------------------------------------------------------
 
     [Fact]

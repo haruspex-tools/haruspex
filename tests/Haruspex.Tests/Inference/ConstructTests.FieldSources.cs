@@ -79,13 +79,4 @@ public partial class ConstructTests
         var person = Assert.Single(json.Types.Values, t => t.Fields.Any(f => f.Name == "name"));
         Assert.Equal(["dbo.t.name"], person.Fields.Single(f => f.Name == "name").From.Select(c => c.Column));
     }
-
-    [Fact]
-    public void A_document_whose_fields_say_where_they_came_from_is_written_as_ir_0_25()
-    {
-        var doc = Procedure("SELECT t.name FROM dbo.t AS t;");
-
-        Assert.Equal("0.25", doc.Version);
-        Assert.StartsWith("{\n  \"irVersion\": \"0.25\",\n", IrJsonWriter.Write(doc), StringComparison.Ordinal);
-    }
 }

@@ -35,5 +35,5 @@ code from it alone. Both need it to describe what the application's code accepts
 **Reason.** The IR is the contract the application's code was written from, and a contract that described something else would
 be read wrongly by whoever trusts it. Labelling a document by what it says keeps every run without a baseline exactly as it was.
 
-**In the code:** `IrSource.Baseline`, `IrDocument.Version` and `IrDocument.OneDatabaseVersion`, `IrPresence.Optional`, `IrNullRule.NotInBoth`,
+**In the code:** `IrSource.Baseline`, `IrPresence.Optional`, `IrNullRule.NotInBoth`,
 `IrJsonReader`; `CombinedTypes` in the CLI; `IrCombinedDocumentTests`, `IrVersionTests`.

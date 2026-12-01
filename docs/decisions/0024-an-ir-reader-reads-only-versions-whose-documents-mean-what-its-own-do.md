@@ -1,12 +1,16 @@
 # An IR reader reads only versions whose documents mean what its own do
 
-**Date:** 12 Nov 2026; restated 23 Nov 2026 as the rule stands at IR 0.30, 25 Nov 2026 for 0.31, and 26 Nov 2026 for 0.32, 0.33 and 0.34, and 27 Nov 2026 for 0.35, 0.36 and 0.37, and 28 Nov 2026 for 0.38 and 0.39, and 29 Nov 2026 for 0.40 and 0.41, and 1 Dec 2026 for 0.42, 0.43, 0.44 and 0.45.
+**Date:** 12 Nov 2026; restated 23 Nov 2026 as the rule stands at IR 0.30, 25 Nov 2026 for 0.31, and 26 Nov 2026 for 0.32, 0.33 and 0.34, and 27 Nov 2026 for 0.35, 0.36 and 0.37, and 28 Nov 2026 for 0.38 and 0.39, and 29 Nov 2026 for 0.40 and 0.41, and 1 Dec 2026 for 0.42, 0.43, 0.44 and 0.45, and for the reset at 0.46.
+
+**Since 0.46** the format is reset and its reader reads 0.46 alone
+([decision 0162](0162-the-ir-is-reset-at-0-46-and-read-alone.md)): the labels 0.23 to 0.45 below are history, and every older
+file is refused. The rule below holds for every version after 0.46, which is labelled by content as these were.
 
 **Decision.** `IrJsonReader` reads a file's `irVersion` before anything else. It reads the current version, and an older one only
 when every document of that version is a document of the current version that means the same (`IrDocument.ReadableVersions`).
 Any other version, older or newer, is refused with a message naming the file's version, the versions the reader reads and the
 path (`$.irVersion`). Nothing is migrated. A writer labels a document with the oldest version that says all it says
-(`IrDocument.Version`), and the reader refuses, by the path of what disagrees, a label that says more or less than its document.
+(until the reset at 0.46, decision 0162), and the reader refuses, by the path of what disagrees, a label that says more or less than its document.
 Anything else the format doesn't allow is refused by its path too, and nothing is read with a default.
 
 **Context.** The IR is at 0.x, and most changes to the format have come with a new version. Some only added something a document
@@ -57,7 +61,8 @@ newer reader says so ([decision 0072](0072-a-document-written-with-a-baseline-is
 
 **Reason.** Regenerating is cheap and always right; migrating is costly and can be silently wrong. Reading a version whose
 documents mean the same costs nothing and spares every reader a rewrite. A refusal that says which command to run costs the
-reader one step. The decision is for 0.x; a stable 1.0 will need its own rule for which additions a reader may skip.
+reader one step. The decision is for 0.x; a stable 1.0 will need its own rule for which additions a reader may skip. Decision 0162 settles
+it for 0.x after the reset: labelling by content, as here.
 
 **See also:** [The IR as a contract](../internals/10-the-ir-as-a-contract.md), "A version the reader doesn't read";
 [decision 0038](0038-the-callers-session-is-declared.md), where the exception was first made.

@@ -181,16 +181,17 @@ public class BaselineCheckTests
     [Theory]
     [InlineData("0.1")]
     [InlineData("0.22")] // the version before set names
+    [InlineData("0.45")] // the version before the reset
     public void A_baseline_ir_of_another_version_is_refused_naming_both_versions(string version)
     {
         using var folder = Released(ListOrders, ListOrders);
         var ir = Path.Combine(folder.Path, "release", "haruspex.ir.json");
-        File.WriteAllText(ir, Edit(File.ReadAllText(ir), $"\"irVersion\": \"{Haruspex.Ir.IrDocument.StampedVersion}\"", $"\"irVersion\": \"{version}\""));
+        File.WriteAllText(ir, Edit(File.ReadAllText(ir), $"\"irVersion\": \"{Haruspex.Ir.IrDocument.CurrentVersion}\"", $"\"irVersion\": \"{version}\""));
 
         var (exitCode, _, error) = Run(folder, "check", "--baseline", "release/haruspex.ir.json");
 
         Assert.Equal(1, exitCode);
-        Assert.Contains($"error HAR6030: the baseline release/haruspex.ir.json is IR {version}, and this haruspex reads IR 0.45, 0.44, 0.43, 0.42, 0.41, 0.40, 0.39, 0.38, 0.37, 0.36, 0.35, 0.34, 0.33, 0.32, 0.31, 0.30, 0.29, 0.28, 0.27, 0.26, 0.25, 0.24 and 0.23", error, StringComparison.Ordinal);
+        Assert.Contains($"error HAR6030: the baseline release/haruspex.ir.json is IR {version}, and this haruspex reads IR 0.46,", error, StringComparison.Ordinal);
         Assert.DoesNotContain("HAR6026", error, StringComparison.Ordinal);
     }
 

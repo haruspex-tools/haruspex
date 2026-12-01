@@ -1,5 +1,5 @@
 {
-  "irVersion": "0.25",
+  "irVersion": "0.46",
   "source": {
     "dialect": "tsql",
     "files": {

@@ -1,11 +1,7 @@
 {
-  "irVersion": "0.34",
+  "irVersion": "0.46",
   "source": {
     "dialect": "tsql",
-    "writtenBy": {
-      "version": "0.0.0-test",
-      "commit": "0000000000000000000000000000000000000000"
-    },
     "files": {
       "procedures/reprice.sql": "2907c3197f3f7a803598239436a15d68211e172e0cd79129f5d9258eec377773"
     }

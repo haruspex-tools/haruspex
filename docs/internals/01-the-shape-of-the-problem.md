@@ -187,7 +187,7 @@ location. It names the build that wrote it too, here the guide's own, whose comm
 
 ```json haruspex-ir
 {
-  "irVersion": "0.30",
+  "irVersion": "0.46",
   "source": {
     "dialect": "tsql",
     "writtenBy": {

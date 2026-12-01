@@ -40,7 +40,7 @@ and no target writes one as a JSON string of its characters.
 it exactly, and keeps a binary value's length out of the rules for text, which are about characters. Labelling by content keeps
 every document without one as it was.
 
-**In the code:** `IrScalarKind.Bytes`, `IrDocument.Version`, `IrDocumentScalars`, `IrJsonReader`, `IrJsonSchema`; in the SQL
+**In the code:** `IrScalarKind.Bytes`, `IrDocumentScalars`, `IrJsonReader`, `IrJsonSchema`; in the SQL
 Server front end, `SqlTypes`, `SchemaRules.TypeFacts`, `SchemaRules.IsNeverNull`, `TypeChain`, `Conversions.Table` and
 `Typer.HashBytes`, whose rules the inference README's "Binary values" gives; `IrJsonReaderTests.Bytes.cs`, `IrVersionTests`,
 `IrJsonSchemaTests`, `BinaryTests`, `BinaryObservationTests` and the fixture `tests/fixtures/gallery`.

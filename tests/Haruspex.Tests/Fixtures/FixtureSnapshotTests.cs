@@ -131,9 +131,8 @@ public class FixtureSnapshotTests
 
         // A fixture's haruspex.json declares results inference can't see; a declaration a procedure doesn't use is only a
         // warning, which a snapshot of one procedure ignores.
-        var document = fixture.Config is null
+        return fixture.Config is null
             ? project.Infer(selection.Procedures).Expected()
             : project.Infer(selection.Procedures, ConfigReader.Read(fixture.Config).Expected()).Expected();
-        return Fixture.Stamped(document);
     }
 }

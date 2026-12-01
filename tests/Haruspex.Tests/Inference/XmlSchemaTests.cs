@@ -375,7 +375,6 @@ public class XmlSchemaTests
         var doc = Faceted("(/r/@size)[1]", "nvarchar(5)");
 
         Assert.Equal(new IrValueSet([new IrValue("S", true), new IrValue("M", true), new IrValue("XL", true)], IrValueMatch.Exact, [Size]), FacetsOf(doc)!.Values);
-        Assert.Equal(IrDocument.SchemaFactsVersion, doc.Version);
     }
 
     [Fact]
@@ -453,21 +452,16 @@ public class XmlSchemaTests
     [InlineData("(/r/@n)[1]", "float")]
     [InlineData("(/r/@n)[1]", "nvarchar(10)")]
     [InlineData("(/r/@when)[1]", "date")]
-    public void Other_conversions_carry_no_facet_of_the_schema(string path, string type)
-    {
-        var doc = Faceted(path, type);
-
-        Assert.NotEqual(IrDocument.SchemaFactsVersion, doc.Version);
-    }
+    public void Other_conversions_carry_no_facet_of_the_schema(string path, string type) =>
+        Assert.DoesNotContain("\"xml-schema\"", IrJsonWriter.Write(Faceted(path, type)), StringComparison.Ordinal);
 
     [Fact]
-    public void A_document_with_no_fact_of_a_schema_is_labelled_0_34()
+    public void A_value_read_from_untyped_xml_is_null_by_its_rule_and_has_no_fact_of_a_schema()
     {
-        // The label holds: a value() read from XML, with no facet of the schema, adds nothing 0.35 says.
         var doc = Value("(/order/note)[1]", "nvarchar(max)");
 
         Assert.Equal([IrNullRule.XmlValue], Rules(doc, "v"));
-        Assert.Equal("0.34", doc.Version);
+        Assert.DoesNotContain("\"xml-schema\"", IrJsonWriter.Write(doc), StringComparison.Ordinal);
     }
 
     // ---- occurrences, rounding, other numbers and namespaces -------------------------------------------------------------

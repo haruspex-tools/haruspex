@@ -74,7 +74,7 @@ public sealed record IrSource(string Dialect)
     /// For a source read from several folders of scripts as one database (0.32), the folders, each by its name as found on disk,
     /// relative to the config file's folder and <c>/</c>-separated, as the locations name it, sorted: then <see cref="Path"/> is null, since no one path says where the source is, and every location into the source's
     /// scripts is relative to the config file's folder, beginning with the folder listed, rather than relative to one folder read. Empty for a source read from one folder,
-    /// a project or a package, and then the file leaves <c>paths</c> out, so that such a document reads as it did before 0.32. Which
+    /// a project or a package, and then the file leaves <c>paths</c> out, as <see cref="Path"/> names it. Which
     /// folders the database is made of is what every claim rests on, so comparing two documents (<see cref="IrComparison"/>)
     /// reports a folder read in one and not the other.
     /// Why: docs/decisions/0127-a-source-may-be-several-folders.md.

@@ -22,16 +22,13 @@ public partial class IrJsonReaderTests
     public void A_refused_and_an_accepted_parameter_read_back_equal()
     {
         var json = IrJsonWriter.Write(IrSamples.Refusing);
-
-        Assert.Equal("0.43", IrSamples.Refusing.Version);
         Assert.Equal(IrSamples.Refusing, IrJsonReader.Read(json));
         Assert.Equal(json, IrJsonWriter.Write(IrJsonReader.Read(json)));
     }
 
     [Fact]
-    public void A_parameter_that_says_nothing_writes_nothing_and_keeps_the_label()
+    public void A_parameter_that_says_nothing_writes_nothing()
     {
-        Assert.Equal("0.42", IrSamples.Documented.Version);
         Assert.DoesNotContain("\"refusedBy\"", IrJsonWriter.Write(IrSamples.Documented), StringComparison.Ordinal);
         Assert.DoesNotContain("null-accepted", IrJsonWriter.Write(IrSamples.Documented), StringComparison.Ordinal);
     }

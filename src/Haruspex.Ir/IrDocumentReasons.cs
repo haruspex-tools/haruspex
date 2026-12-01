@@ -2,8 +2,8 @@ namespace Haruspex.Ir;
 
 /// <summary>
 /// Every reason a document gives why something may be null or absent, with its JSON path in the document's file, in the order of
-/// the file: results' reasons for being absent, named types' fields', then those nested in arrays, records and tuples. Where a
-/// version labelled by a reason's content (<see cref="IrDocument.Explains"/>, <see cref="IrDocument.HoldsXml"/>) finds it.
+/// the file: results' reasons for being absent, named types' fields', then those nested in arrays, records and tuples. Where the
+/// reader finds a reason out of place, such as <see cref="IrNullRule.NullAccepted"/> anywhere but a parameter.
 /// </summary>
 internal static class IrDocumentReasons
 {

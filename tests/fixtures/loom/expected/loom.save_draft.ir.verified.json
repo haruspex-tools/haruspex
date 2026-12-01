@@ -1,11 +1,7 @@
 {
-  "irVersion": "0.34",
+  "irVersion": "0.46",
   "source": {
     "dialect": "tsql",
-    "writtenBy": {
-      "version": "0.0.0-test",
-      "commit": "0000000000000000000000000000000000000000"
-    },
     "files": {
       "procedures/save_draft.sql": "95de6e8f6816327ec3af86b89d266f8410ce1498364dc4d7d49eefcaf467b3da"
     }

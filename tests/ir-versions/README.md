@@ -1,12 +1,11 @@
 # IR files, one per version
 
 One IR file from each version of the format, kept so that the reader is tested against what each version really wrote. The
-current version's file must be read, and round trip to the same bytes; so must 0.44's, 0.43's, 0.42's, 0.41's, 0.40's, 0.39's, 0.38's, 0.37's, 0.36's, 0.35's, 0.34's, 0.33's, 0.32's, 0.31's, 0.30's, 0.29's, 0.28's, 0.27's, 0.26's, 0.25's, 0.24's and 0.23's, the
-older versions the reader still reads, since a document that says less is still labelled with the oldest version that says all it says
-([decision 0072](../../docs/decisions/0072-a-document-written-with-a-baseline-is-the-combined-one-and-says-so.md),
-[decision 0078](../../docs/decisions/0078-the-ir-says-where-each-field-came-from.md)); every other must be refused, naming its version and the versions the reader
-reads (`IrVersionTests`). The reader refuses rather than migrates; the guide's chapter
-[The IR as a contract](../../docs/internals/10-the-ir-as-a-contract.md) says why.
+current version's file must be read, and round trip to the same bytes; every other must be refused, naming its version and the
+version the reader reads, and saying to write the file again from its source (`IrVersionTests`). 0.46 is the format reset before
+haruspex's first release, read alone, so the files of 0.1 to 0.45 are kept as history that the reader refuses
+([decision 0162](../../docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md)). The reader refuses rather than migrates;
+the guide's chapter [The IR as a contract](../../docs/internals/10-the-ir-as-a-contract.md) says why.
 
 Each file is named for its version (`0.15.ir.json`) and holds the IR of the invented procedure `sales.get_order` from the
 `orders` fixture, exactly as haruspex wrote it at the commit that set that version, but where the table says otherwise:
@@ -58,7 +57,9 @@ Each file is named for its version (`0.15.ir.json`) and holds the IR of the inve
 | 0.43 | the commit that set it; a document that says nothing of a NULL argument is still written as before, so this file is `wicket.scan` from the `wicket` fixture, whose `@code` a guard refuses NULL and whose `@holder` is tested for NULL by a message only, written by `haruspex generate database --include wicket.scan` in a copy of the fixture with the build of that change before it was committed, so its `source.writtenBy` names `b792617b`, the commit it was made on |
 | 0.44 | the commit that set it; a document that holds no result column without a name is still written as before, so this file is `tallies.sale_notes` from the `tallies` fixture, whose second column has no name, written by `haruspex generate database --include tallies.sale_notes` in a copy of the fixture with the build of that change before it was committed, so its `source.writtenBy` names `5c9773e5`, the commit it was made on (merged with `main` at `265c7760`, whose 0.43 it follows) |
 | 0.45 | the commit that set it; a document that holds no refused parameter whose default is NULL is still written as before, so this file is `wicket.admit_at` from the `wicket` fixture, whose `@gate_id int = NULL` a guard refuses NULL, written by `haruspex generate database --include wicket.admit_at` in a copy of the fixture with the build of that change before it was committed, so its `source.writtenBy` names `b7af1d78`, the commit it was made on |
+| 0.46 | the commit that set it; every document is 0.46, so this file is `wicket.admit_at` from the `wicket` fixture again, written by `haruspex generate database --include wicket.admit_at` in a copy of the fixture with the build of that change before it was committed, so its `source.writtenBy` names `02ab2465`, the commit it was made on. Where it differs from 0.45's file is the format's reset alone |
 
 **When the version changes**, add the new version's file here, written by the new version, and a row for it. The test fails
-until there is one, so that every version the format has ever had is kept. The previous current file then becomes one the
-reader refuses, which the same test checks.
+until there is one, so that every version the format has ever had is kept. After 0.46 a version is labelled by content, so the
+reader goes on reading an older file whose every document means the same in the new version; the test reads each such file, and
+refuses the rest.

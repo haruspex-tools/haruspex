@@ -5,7 +5,7 @@ namespace Haruspex.Tests.Cli;
 
 /// <summary>
 /// The config file's <c>builds</c>, end to end: a package it names is read as a build, by the <c>.dacpac</c> route and by a
-/// <c>.sqlproj</c> that refers to it; the IR records each package so read (<c>source.builds</c>, IR 0.31); and <c>check</c> reports
+/// <c>.sqlproj</c> that refers to it; the IR records each package so read (<c>source.builds</c>); and <c>check</c> reports
 /// the declaration changing, naming the package. The package is <c>atelier-extract.dacpac</c>, extracted from a database in
 /// which <c>pk_shelf</c>'s index was disabled, which the package can't say (decision 0120), so its key holds only on the user's word.
 /// Why: docs/decisions/0122-the-ir-records-the-packages-declared-builds.md.
@@ -79,7 +79,6 @@ public class DeclaredBuildTests
 
         Assert.True(exitCode == 0, error);
         var ir = Ir(folder);
-        Assert.Equal(declared ? "0.31" : "0.30", ir["irVersion"]!.GetValue<string>());
         Assert.Equal(declared ? """["atelier-extract.dacpac"]""" : null, ir["source"]!["builds"]?.ToJsonString());
         Assert.Equal(declared ? "atMostOne" : "many", Cardinality(ir));
     }

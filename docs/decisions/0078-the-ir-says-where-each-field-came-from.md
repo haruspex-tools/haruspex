@@ -50,5 +50,5 @@ answer, since its lines may have moved.
 and still match, showing the right text at the wrong place; a file's hash says the location and the text are the ones the
 IR was written from, which is what showing a line claims.
 
-**In the code:** `IrField.From`, `IrSourceColumn`, `IrField.Sides`, `IrFieldSides`, `IrFieldSide`, `IrDocument.Version`,
+**In the code:** `IrField.From`, `IrSourceColumn`, `IrField.Sides`, `IrFieldSides`, `IrFieldSide`,
 `IrJsonReader`; `Typer.Reads.cs` in the SQL Server front end; `IrCombination`; `IrVersionTests`.

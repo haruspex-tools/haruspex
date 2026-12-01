@@ -1,10 +1,12 @@
 # The IR's JSON Schema, one file per version
 
 Each file here is the JSON Schema of an IR file, `haruspex.ir.json`, named for the IR version whose reader it describes
-(`0.45.schema.json`). Its `$id` is its own address, `https://haruspex.tools/schemas/ir/<version>.schema.json`,
-so a file checked against it is checked against what that version's reader reads, whatever `main` holds later. A schema lists
-in `irVersion` every version its reader reads: the current one, and the older ones whose documents mean the same
-([decision 0024](../../docs/decisions/0024-an-ir-reader-reads-only-versions-whose-documents-mean-what-its-own-do.md)).
+(`0.46.schema.json`). Its `$id` is its own address, `https://haruspex.tools/schemas/ir/<version>.schema.json`,
+so a file checked against it is checked against what that version's reader reads, whatever `main` holds later. A schema allows
+in `irVersion` every version its reader reads: up to 0.45, the current one and the older ones whose documents mean the same
+([decision 0024](../../docs/decisions/0024-an-ir-reader-reads-only-versions-whose-documents-mean-what-its-own-do.md)); 0.46's,
+0.46 alone, since the format was reset there and its reader reads no other
+([decision 0162](../../docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md)).
 
 - **The current version's file** is generated from the model by `IrJsonSchema` and never edited by hand
   ([decision 0023](../../docs/decisions/0023-the-ir-schema-is-generated-from-the-model.md)). `IrJsonSchemaTests` fails when it

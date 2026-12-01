@@ -90,7 +90,6 @@ public class IrJsonSchemaTests
         (typeof(IrSource), nameof(IrSource.Paths), "document.source", "paths"),
         (typeof(IrBuild), nameof(IrBuild.Version), "build", "version"),
         (typeof(IrBuild), nameof(IrBuild.Commit), "build", "commit"),
-        (typeof(IrDocument), nameof(IrDocument.Version), "", "irVersion"),
         (typeof(IrPackageReference), nameof(IrPackageReference.Name), "packageReference", "package"),
         (typeof(IrPackageReference), nameof(IrPackageReference.Sha256), "packageReference", "sha256"),
         (typeof(IrPackageReference), nameof(IrPackageReference.Database), "packageReference", "database"),
@@ -250,13 +249,14 @@ public class IrJsonSchemaTests
     }
 
     [Fact]
-    public void The_schema_is_a_2020_12_schema_with_its_id_and_the_versions_a_reader_reads()
+    public void The_schema_is_a_2020_12_schema_with_its_id_and_the_one_version_a_reader_reads()
     {
         using var schema = JsonDocument.Parse(IrJsonSchema.Write());
 
         Assert.Equal("https://json-schema.org/draft/2020-12/schema", schema.RootElement.GetProperty("$schema").GetString());
         Assert.Equal(IrJsonSchema.Id, schema.RootElement.GetProperty("$id").GetString());
-        Assert.Equal(IrDocument.ReadableVersions, schema.RootElement.GetProperty("properties").GetProperty("irVersion").GetProperty("enum").EnumerateArray().Select(v => v.GetString()));
+        Assert.Equal([IrDocument.CurrentVersion], IrDocument.ReadableVersions);
+        Assert.Equal(IrDocument.CurrentVersion, schema.RootElement.GetProperty("properties").GetProperty("irVersion").GetProperty("const").GetString());
     }
 
     /// <summary>

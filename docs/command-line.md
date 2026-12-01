@@ -325,13 +325,13 @@ Run haruspex explain shop.order_summary <field> for a field in full.
 
 For a field of a combined IR, written with a baseline, it prints each database's side, labelled with its source as the IR
 records it (as the config file named it, relative to its folder: `release/Shop.dacpac`, `database`), with its own derivation, and how the two were combined;
-a field both give exactly as it is says so. A baseline given as an IR file older than 0.25, or an IR older than 0.25 itself,
-says nothing of where its fields came from, and `explain` says so. The codes are the IR's own, each with a page in
+a field both give exactly as it is says so. A baseline given as an IR file that records no field's source columns (one a program
+wrote through the library may leave them out) says nothing of where its fields came from, and `explain` says so. The codes are the IR's own, each with a page in
 [the reasons](reasons/README.md). Asking about something the IR doesn't have is HAR6038, which lists what it has; no IR to read is
 HAR6037.
 
 **`--json`** writes one document: `version`, now 1, which a tool checks, and which is provisional until haruspex 1.0;
-`derived`, false for an IR older than 0.25; `object`; and `fields`, each with its `path`, the named `type` it is a field of, its `value` in words, its `sql` type when it
+`derived`, which is true, since every IR this haruspex reads can say where a field came from; `object`; and `fields`, each with its `path`, the named `type` it is a field of, its `value` in words, its `sql` type when it
 has one, `nullable`, `presence`, whether it is a `surprise`, whether its type differs from its columns' (`typeDiffers`), `from`
 (each `column`, `sql`, `at`, and `line` when the SQL is at hand), `nullableBecause` (each `rule`, its `text` and `page`, `at`,
 `detail` when the reason says what made it so there, such as a JSON path's steps, `line` when at hand, and whether the rule is one a declaration gives, `declared`), `unknown` when its type is one (`code`,

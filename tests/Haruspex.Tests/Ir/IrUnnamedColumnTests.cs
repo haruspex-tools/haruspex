@@ -47,25 +47,6 @@ public class IrUnnamedColumnTests
         Assert.Equal([false, true, true], Row(read).Fields.Select(f => f.Unnamed));
     }
 
-    [Fact]
-    public void A_document_is_labelled_0_43_exactly_when_it_holds_an_unnamed_column()
-    {
-        var unnamed = IrJsonWriter.Write(Totals(Named("customer_id"), Unnamed()));
-        var named = IrJsonWriter.Write(Totals(Named("customer_id"), Named("orders")));
-
-        Assert.Contains("\"irVersion\": \"0.44\"", unnamed, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"irVersion\": \"0.44\"", named, StringComparison.Ordinal);
-
-        var early = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(unnamed.Replace("\"irVersion\": \"0.44\"", "\"irVersion\": \"0.42\"", StringComparison.Ordinal)));
-        Assert.Equal("$.types.OrderTotalsRow.fields[1].unnamed", early.Path);
-        Assert.Contains("a result column without a name is IR 0.44", early.Problem, StringComparison.Ordinal);
-
-        var version = IrJsonReader.Read(named).Version;
-        var late = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(named.Replace($"\"irVersion\": \"{version}\"", "\"irVersion\": \"0.44\"", StringComparison.Ordinal)));
-        Assert.Equal("$.irVersion", late.Path);
-        Assert.Contains("holds a result column without a name, and this one holds none", late.Problem, StringComparison.Ordinal);
-    }
-
     [Theory]
     [InlineData("\"unnamed\": true", "\"unnamed\": false", "$.types.OrderTotalsRow.fields[1].unnamed", "is false")]
     [InlineData("\"unnamed\": true", "\"unnamed\": true, \"name\": \"orders\"", "$.types.OrderTotalsRow.fields[1].name", "is given beside \"unnamed\"")]

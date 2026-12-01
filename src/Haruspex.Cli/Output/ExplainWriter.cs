@@ -77,8 +77,6 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
             Say(output, $"  both databases ({sources.SourceOf(baseline: true)} and {sources.SourceOf(baseline: false)}) give it exactly as it is");
         }
 
-        SayIfNotDerived(output);
-
         foreach (var way in WaysOut(field))
             Say(output, $"  to change it: {way}");
         foreach (var code in Codes(field))
@@ -129,13 +127,13 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
 
         Say(output, $"  {name} ({source}): {side.Sql ?? "not a scalar"}, {IrWireNames.Of(side.Presence)}, {(side.NullableBecause.Count == 0 ? "never null" : "may be null")}");
         if (baseline && BaselineSaysNoSources)
-            Say(output, "    the baseline was read from an IR older than 0.25, which doesn't say where its fields came from");
+            Say(output, "    the baseline was read from an IR that doesn't say where its fields came from");
         Steps(output, side.From, side.NullableBecause, baseline, "    ");
     }
 
     /// <summary>
-    /// Whether the baseline says nothing of where any field came from while the candidate does: it was given as an IR file written
-    /// before 0.25, which has no derivations to show.
+    /// Whether the baseline says nothing of where any field came from while the candidate does: it was given as an IR file that
+    /// records no field's source columns, so it has no derivations to show.
     /// </summary>
     private bool BaselineSaysNoSources
     {
@@ -144,20 +142,6 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
             var sides = document.Types.Values.SelectMany(t => t.Fields).Select(f => f.Sides).OfType<IrFieldSides>().ToList();
             return sides.Any(s => s.Candidate is { From.Count: > 0 }) && !sides.Any(s => s.Baseline is { From.Count: > 0 });
         }
-    }
-
-    /// <summary>
-    /// Whether the IR says where its fields came from: false for one written before 0.25, which has the reasons but neither the
-    /// columns nor the files' hashes.
-    /// </summary>
-    /// <remarks>Named by the two versions before it, so that a later version is one that says.</remarks>
-    private bool Derived => document.Version is not (IrDocument.CombinedVersion or IrDocument.OneDatabaseVersion);
-
-    /// <summary>For an IR written before 0.25, why no column is shown and no line, and what writes one that has them.</summary>
-    private void SayIfNotDerived(TextWriter output)
-    {
-        if (!Derived)
-            Say(output, $"  this IR is {document.Version}, which doesn't say where a field came from: run haruspex generate to write it as {IrDocument.StampedVersion} or later");
     }
 
     /// <summary>The unknowns at the field's place, with their detail and where.</summary>
@@ -308,7 +292,6 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
         if (surprises.Count == 0 && unknowns.Count == 0)
         {
             Say(output, $"{target}: every field is what its columns declare.");
-            SayIfNotDerived(output);
             return;
         }
 
@@ -325,7 +308,6 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
             Say(output, $"  unknown {unknown.Path} ({IrWireNames.Of(unknown.Reason)}) at {unknown.At}: {unknown.Detail}");
         if (surprises.Count > 0)
             Say(output, $"Run haruspex explain {IrFieldPlaces.ShellWord(target)} <field> for a field in full.");
-        SayIfNotDerived(output);
     }
 
     /// <summary>
@@ -478,14 +460,15 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
             w.WriteEndObject();
     }
 
-    private void Json(TextWriter output, Action<Utf8JsonWriter> body)
+    private static void Json(TextWriter output, Action<Utf8JsonWriter> body)
     {
         using var buffer = new MemoryStream();
         using (var w = new Utf8JsonWriter(buffer, Options))
         {
             w.WriteStartObject();
             w.WriteNumber("version", Version);
-            w.WriteBoolean("derived", Derived);
+            // Every IR this haruspex reads can say where a field came from; the key stays for the report's readers.
+            w.WriteBoolean("derived", true);
             body(w);
             w.WriteEndObject();
         }

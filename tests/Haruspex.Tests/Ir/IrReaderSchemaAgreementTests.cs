@@ -10,8 +10,7 @@ namespace Haruspex.Tests.Ir;
 /// The reader and the published schema agree on every property of every object of the format: removing a property is
 /// refused by the reader exactly when the schema refuses it, and adding one the format doesn't have is refused by both. Each
 /// case is one edit to the file of <see cref="IrSamples.SchemaFacts"/>, which holds every property at least once, so a reader
-/// that read a required property with a default, or an object the schema left open, fails here. And they agree on values and
-/// labels: each way of breaking a file in <see cref="Breakages"/> says which side refuses it, and a rule only the reader checks is
+/// that read a required property with a default, or an object the schema left open, fails here. And they agree on values: each way of breaking a file in <see cref="Breakages"/> says which side refuses it, and a rule only the reader checks is
 /// one the IR README lists, so a disagreement in either direction fails here.
 /// </summary>
 /// <remarks>
@@ -46,15 +45,6 @@ public class IrReaderSchemaAgreementTests
 
         var schemaErrors = SchemaErrors(text);
         var refusal = Refusal(text);
-
-        // The sample's only NULL default (0.45), removed, leaves a document labelled 0.45 that holds none, which the reader refuses
-        // by its label: only the reader sees it.
-        if (key == "defaultNull")
-        {
-            Assert.Empty(schemaErrors);
-            Assert.Equal("$.irVersion", refusal?.Path);
-            return;
-        }
 
         // The things the reader refuses that the schema can't see: a type or a fold removed while something still names it.
         if (location == "/types" && File.Contains($"\"ref\": \"{key}\"", StringComparison.Ordinal))
@@ -97,8 +87,7 @@ public class IrReaderSchemaAgreementTests
         // What ties a claim to the declared column, endpoint, parameter or function it rests on, and a declaration to the hash of its
         // own file (0.28, 0.36, 0.37, 0.40), which the schema can't follow from one place to another: the claim's column, endpoint,
         // parameter or function, and a function's column, which the claim names with it; the columns, endpoints, parameters and
-        // functions as a whole (a 0.41 document may list each or not, being labelled by a fact a filter proves); and the file's own
-        // hash.
+        // functions as a whole; and the file's own hash.
         if ((key == "via" && target["setting"]?.GetValue<string>() is "column-json" or "endpoint-json" or "parameter-json" or "function-json")
             || (location.Length == 0 && key is "columns" or "endpoints" or "parameters" or "functions")
             || (location.StartsWith("/functions/", StringComparison.Ordinal) && key == "column")
@@ -109,9 +98,6 @@ public class IrReaderSchemaAgreementTests
             Assert.NotNull(refusal);
             return;
         }
-
-        // An operation of a service's document (0.42) needn't be recorded in the sample's document, which is labelled 0.44 by its
-        // column without a name; a document labelled 0.42 must record one, which IrVersionTests holds the reader to.
 
         // A column without a name (0.44) says so in its name's place, so a field without it lacks a name, which the reader names.
         if (key == "unnamed")
@@ -178,11 +164,10 @@ public class IrReaderSchemaAgreementTests
     private const string NumberForm = "a number's form";
     private const string NamesNothing = "a name that names nothing";
     private const string NamedTwice = "a name given twice";
-    private const string Label = "what a label says of the whole document";
     private const string RowsOnly = "a column without a name outside a rowset's row";
 
     /// <summary>
-    /// Ways to break a file of a sample, by a value or a label rather than a property: each says which side refuses it. The reader
+    /// Ways to break a file of a sample, by a value rather than a property: each says which side refuses it. The reader
     /// refuses every one; the schema refuses each whose rule is null, and the rest are the rules only the reader checks, by the name the
     /// IR README gives them. A rule JSON Schema could state that the schema left to the reader fails here, and so does one the schema
     /// states that the reader doesn't check.
@@ -221,28 +206,12 @@ public class IrReaderSchemaAgreementTests
         ["a declared column's file hash in capitals"] = (Declared, json => FirstFile(json["columns"]![0]!["files"]!).ReplaceWith(new string('E', 64)), null),
         ["a fold's class of no characters"] = (Everything, json => json["folds"]!.AsObject().Single().Value!["classes"]!["A"] = "", null),
 
-        // What a document of 0.23, which says nothing of where values came from and combines nothing, can't say.
-        ["0.23: a field's source columns"] = (Everything, json => FirstField(json)["from"] = SourceColumns(), null),
-        ["0.23: a field's sides"] = (Everything, json => FirstField(json)["sides"] = Sides(), null),
-        ["0.23: a source's path"] = (Everything, json => json["source"]!["path"] = "database", null),
-        ["0.23: a source's files"] = (Everything, json => json["source"]!["files"] = new JsonObject { ["a.sql"] = Hash }, null),
-        ["0.23: a key left out whatever its value"] = (Everything, json => FirstField(json)["presence"] = "optional", null),
-        ["0.23: a field null because not in both"] = (Everything, json => FirstField(json)["nullableBecause"]![0]!["rule"] = "not-in-both", null),
-        ["0.23: a result absent because not in both"] = (Everything, json => Result(json)["absentBecause"]![0]!["rule"] = "not-in-both", null),
-        ["0.23: an open object"] = (Everything, json => json["types"]!["OrderRow"]!["open"] = true, null),
-        ["0.23: a claim on a declared column"] = (Everything, json => json["overrides"]![0]!["setting"] = "column-json", null),
-
-        // What a document of 0.24, which combines two databases and says nothing of where values came from, can't say.
-        ["0.24: a field's source columns"] = (Combined, json => FirstField(json)["from"] = SourceColumns(), null),
-        ["0.24: a field's sides"] = (Combined, json => FirstField(json)["sides"] = Sides(), null),
-        ["0.24: a source's path"] = (Combined, json => json["source"]!["path"] = "database", null),
-        ["0.24: a baseline's files"] = (Combined, json => json["source"]!["baseline"]!["files"] = new JsonObject { ["a.sql"] = Hash }, null),
-        ["0.24: a document that combines nothing"] = (Combined, json => json["source"]!.AsObject().Remove("baseline"), null),
-        ["0.24, said of a document of 0.25"] = (Derived, json => json["irVersion"] = "0.24", null),
-
-        // A document of one database of 0.25, read from the committed file of that version.
-        ["0.25 of one database: a field null because not in both"] = (() => VersionFile("0.25"), json => NullableField(json)["nullableBecause"]![0]!["rule"] = "not-in-both", null),
-        ["0.27: an open object"] = (Binary, json => json["types"]!["OrderRow"]!["open"] = true, null),
+        // What only a document combining two databases says, in a document of one database; and a combined one without its baseline,
+        // whose fields' sides then say what one database can't.
+        ["one database: a field's sides"] = (Everything, json => FirstField(json)["sides"] = Sides(), null),
+        ["one database: a field null because not in both"] = (Everything, json => FirstField(json)["nullableBecause"]![0]!["rule"] = "not-in-both", null),
+        ["one database: a result absent because not in both"] = (Everything, json => Result(json)["absentBecause"]![0]!["rule"] = "not-in-both", null),
+        ["a combined document without its baseline"] = (Combined, json => json["source"]!.AsObject().Remove("baseline"), null),
 
         // A number's text, which JSON Schema never sees: a count of 99.0 or 1e1 is an integer to it.
         ["a count written 99.0"] = (Everything, json => FirstField(json)["type"]!["maxLength"]!["value"] = JsonNode.Parse("99.0"), NumberForm),
@@ -256,43 +225,19 @@ public class IrReaderSchemaAgreementTests
         ["two fields of one name"] = (Everything, json => json["types"]!["OrderRow"]!["fields"]!.AsArray().Add(FirstField(json).DeepClone()), NamedTwice),
         ["two parameters of one name"] = (Everything, json => json["objects"]![0]!["parameters"]!.AsArray().Add(json["objects"]![0]!["parameters"]![0]!.DeepClone()), NamedTwice),
 
-        // A label whose rule is about something anywhere in the document.
-        ["0.25, said of a document of 0.23"] = (Everything, json => json["irVersion"] = "0.25", Label),
-        ["0.25, said of a document of 0.24"] = (Combined, json => json["irVersion"] = "0.25", Label),
-        ["0.26, said of a document of 0.27"] = (Binary, json => json["irVersion"] = "0.26", Label),
-        ["0.28, said of a document of 0.27"] = (Binary, json => json["irVersion"] = "0.28", Label),
-        ["0.29, said of a document of 0.28"] = (Declared, json => json["irVersion"] = "0.29", Label),
-        ["0.28: a reason's detail"] = (Declared, json => FirstField(json)["nullableBecause"]![0]!["detail"] = "words", Label),
-
-        // The build that wrote a document (0.30): always named in 0.30, its own; never before; a version and, when known, a whole commit.
-        ["0.30: no writer named"] = (Stamped, json => json["source"]!.AsObject().Remove("writtenBy"), null),
-        ["0.28: a writer named"] = (Declared, json => json["source"]!["writtenBy"] = new JsonObject { ["version"] = "0.0.0" }, null),
-        ["0.28: a baseline's writer named"] = (Declared, json => json["source"]!["baseline"]!["writtenBy"] = new JsonObject { ["version"] = "0.0.0" }, null),
-        ["0.29, said of a document that names its writer"] = (Stamped, json => json["irVersion"] = "0.29", null),
+        // The build that wrote a document (0.30): a version and, when known, a whole commit; and the document's own whenever it names
+        // its baseline's.
+        ["a baseline's writer without the document's own"] = (Stamped, json => json["source"]!.AsObject().Remove("writtenBy"), null),
         ["a writer's empty version"] = (Stamped, json => json["source"]!["writtenBy"]!["version"] = "", null),
         ["a writer's commit in capitals"] = (Stamped, json => json["source"]!["writtenBy"]!["commit"] = new string('E', 40), null),
         ["a writer's commit cut short"] = (Stamped, json => json["source"]!["writtenBy"]!["commit"] = "0123abcd", null),
         // Packages declared builds (0.31): only in 0.31, where a source records one; each a package the source read, once.
-        ["0.31: no build recorded"] = (Stamped, json => json["irVersion"] = "0.31", null),
-        ["0.31: no build recorded, combined"] = (Built, json =>
-        {
-            json["source"]!.AsObject().Remove("builds");
-            json["source"]!["baseline"]!.AsObject().Remove("builds");
-        }, null),
-        ["0.30: a build recorded"] = (Stamped, json => json["source"]!["builds"] = new JsonArray("shop.dacpac"), null),
-        ["0.30: a baseline's build recorded"] = (Stamped, json => json["source"]!["baseline"]!["builds"] = new JsonArray("shop-release.dacpac"), null),
-        ["0.31: no writer named"] = (Built, json => json["source"]!.AsObject().Remove("writtenBy"), null),
         ["no build listed"] = (Built, json => json["source"]!["builds"] = new JsonArray(), null),
         ["a build listed twice"] = (Built, json => json["source"]!["builds"] = new JsonArray("shop.dacpac", "shop.dacpac"), null),
         ["a build that is no package read"] = (Built, json => json["source"]!["builds"] = new JsonArray("elsewhere.dacpac"), NamesNothing),
         ["a build that is a reference not found"] = (Built, json => json["source"]!["builds"] = new JsonArray("master.dacpac"), NamesNothing),
         ["a baseline's build that is no package read"] = (Built, json => json["source"]!["baseline"]!["builds"] = new JsonArray("shop.dacpac"), NamesNothing),
         // A source read from several folders (0.32): only in 0.32, where a source records two or more, each once, never beside path.
-        ["0.32: no folders recorded"] = (Built, json => json["irVersion"] = "0.32", null),
-        ["0.32: no folders recorded, combined"] = (Folders, json => json["source"]!["baseline"]!.AsObject().Remove("paths"), null),
-        ["0.31: folders recorded"] = (Built, json => json["source"]!["baseline"]!["paths"] = new JsonArray("release/tables", "release/procedures"), null),
-        ["0.30: folders recorded"] = (Stamped, json => json["source"]!["baseline"]!["paths"] = new JsonArray("release/tables", "release/procedures"), null),
-        ["0.32: no writer named"] = (Folders, json => json["source"]!.AsObject().Remove("writtenBy"), null),
         ["no folder listed"] = (Folders, json => json["source"]!["baseline"]!["paths"] = new JsonArray(), null),
         ["one folder listed"] = (Folders, json => json["source"]!["baseline"]!["paths"] = new JsonArray("release"), null),
         ["a folder listed twice"] = (Folders, json => json["source"]!["baseline"]!["paths"] = new JsonArray("release/tables", "release/tables"), null),
@@ -301,51 +246,35 @@ public class IrReaderSchemaAgreementTests
         ["a path beside folders"] = (Folders, json => json["source"]!["baseline"]!["path"] = "release", null),
         ["the source's folders beside its path"] = (Folders, json => json["source"]!["paths"] = new JsonArray("tables", "procedures"), null),
         // A description (0.33): only in 0.33, where a document records one, and never empty or other than text.
-        ["0.33: no description recorded"] = (Folders, json => json["irVersion"] = "0.33", Label),
-        ["0.32: a description recorded"] = (Folders, json => json["objects"]![0]!["description"] = "One order.", null),
-        ["0.32: a parameter's description recorded"] = (Folders, json => json["objects"]![0]!["parameters"]![0]!["description"] = "The order.", null),
-        ["0.32: a field's description recorded"] = (Folders, json => json["types"]!["FindOrdersRow"]!["fields"]![0]!["description"] = "The number.", null),
-        ["0.31: a description recorded"] = (Built, json => json["objects"]![0]!["description"] = "One order.", null),
         ["an empty description"] = (Described, json => json["objects"]![0]!["description"] = "", null),
         ["an empty field description"] = (Described, json => json["types"]!["FindOrdersRow"]!["fields"]![0]!["description"] = "", null),
         ["a description that is no text"] = (Described, json => json["objects"]![0]!["parameters"]![0]!["description"] = 7, null),
         ["a baseline writer's commit cut short"] = (Stamped, json => json["source"]!["baseline"]!["writtenBy"]!["commit"] = "4567cdef", null),
 
         // An XML value (0.34): only in 0.34, where a document holds one, and with no format and no facets.
-        ["0.34: no XML value held"] = (Described, json => json["irVersion"] = "0.34", Label),
-        ["0.33, said of a document that holds an XML value"] = (Xml, json => json["irVersion"] = "0.33", Label),
         ["an XML value's format"] = (Xml, json => Spec(json)["format"] = "int32", null),
         ["an XML value's length"] = (Xml, json => Spec(json)["maxLength"] = JsonNode.Parse("""{ "value": 10, "unit": "utf16", "from": { "type": "xml" } }"""), null),
         ["an XML value's length in bytes"] = (Xml, json => Spec(json)["length"] = JsonNode.Parse("""{ "value": 10, "unit": "bytes", "from": { "type": "xml" } }"""), null),
         ["an XML value's value set"] = (Xml, json => Spec(json)["values"] = JsonNode.Parse("""{ "items": ["<a/>"], "match": "exact", "from": [{ "type": "xml" }] }"""), null),
 
         // A fact an XML schema collection proves (0.35): only in 0.35, where a document holds one.
-        ["0.35: no fact of a schema held"] = (Xml, json => json["irVersion"] = "0.35", Label),
-        ["0.34, said of a document that holds a fact of a schema"] = (SchemaFacts, json => json["irVersion"] = "0.34", Label),
 
         // A declared endpoint's response (0.36): only in 0.36, where a document declares one, each once, with its file's hash.
-        ["0.36: no endpoint declared"] = (SchemaFacts, json => json["irVersion"] = "0.36", null),
-        ["0.35, said of a document that declares an endpoint"] = (Endpoints, json => json["irVersion"] = "0.35", null),
         ["an endpoint of a method no reply has a body for"] = (Endpoints, json => json["endpoints"]![0]!["method"] = "HEAD", null),
         ["an empty list of endpoints"] = (Endpoints, json => json["endpoints"] = new JsonArray(), null),
         ["a declared endpoint's file hash in capitals"] = (Endpoints, json => FirstFile(json["endpoints"]![0]!["files"]!).ReplaceWith(new string('C', 64)), null),
 
         // A declared parameter (0.37): only in 0.37, where a document declares one, each once, with its file's hash; and a parameter's
         // content only there.
-        ["0.37: no parameter declared"] = (Endpoints, json => json["irVersion"] = "0.37", null),
-        ["0.36, said of a document that declares a parameter"] = (Parameters, json => json["irVersion"] = "0.36", null),
         ["an empty list of parameters"] = (Parameters, json => json["parameters"] = new JsonArray(), null),
         ["a declared parameter's file hash in capitals"] = (Parameters, json => FirstFile(json["parameters"]![0]!["files"]!).ReplaceWith(new string('C', 64)), null),
-        ["a parameter's content in 0.36"] = (Endpoints, json => json["objects"]![0]!["parameters"]![0]!["content"] = JsonNode.Parse("""{ "kind": "string" }"""), null),
+        ["a parameter's content with no parameter declared"] = (Endpoints, json => json["objects"]![0]!["parameters"]![0]!["content"] = JsonNode.Parse("""{ "kind": "string" }"""), NamesNothing),
+        ["a claim on a declared column the document doesn't declare"] = (Everything, json => json["overrides"]![0]!["setting"] = "column-json", NamesNothing),
 
-        // A column without a name (0.44) says so in its name's place, only in a rowset's row, and labels its document 0.44.
-        ["0.44: no column without a name"] = (Documented, json => json["irVersion"] = "0.44", Label),
-        ["0.42, said of a document that holds a column without a name"] = (Unnamed, json => json["irVersion"] = "0.42", null),
+        // A column without a name (0.44) says so in its name's place, and only in a rowset's row.
         ["a field both named and unnamed"] = (Unnamed, json => UnnamedField(json)["name"] = "extra", null),
         ["a field neither named nor unnamed"] = (Unnamed, json => UnnamedField(json).Remove("unnamed"), null),
-        // A refused parameter's NULL default (0.45): only true, only beside nullable false and a default, and it labels its document 0.45.
-        ["0.45: no NULL default"] = (Unnamed, json => json["irVersion"] = "0.45", Label),
-        ["0.44, said of a document that holds a NULL default"] = (NullDefault, json => json["irVersion"] = "0.44", null),
+        // A refused parameter's NULL default (0.45): only true, and only beside nullable false and a default.
         ["a NULL default false"] = (NullDefault, json => DefaultNullParameter(json)["defaultNull"] = false, null),
         ["a NULL default without a default"] = (NullDefault, json => DefaultNullParameter(json)["hasDefault"] = false, null),
         ["a NULL default of a parameter that accepts NULL"] = (NullDefault, json => AcceptingParameter(json)["defaultNull"] = true, null),
@@ -410,7 +339,7 @@ public class IrReaderSchemaAgreementTests
     /// <summary>
     /// Ajv gives every file of the two tests above, a property removed or one the format lacks added, the verdict the tests' own
     /// validator gives: those are the files that exercise <c>required</c>, <c>additionalProperties</c> and <c>dependentRequired</c> in
-    /// each version's branch of the schema.
+    /// both branches of the schema.
     /// </summary>
     [Fact]
     public void Ajv_gives_every_file_with_a_property_removed_or_added_the_verdict_the_schema_subset_gives()
@@ -475,13 +404,9 @@ public class IrReaderSchemaAgreementTests
 
     private static string Xml() => IrJsonWriter.Write(IrSamples.Xml);
 
-    private static string SchemaFacts() => IrJsonWriter.Write(IrSamples.SchemaFacts);
-
     private static string Endpoints() => IrJsonWriter.Write(IrSamples.Endpoints);
 
     private static string Parameters() => IrJsonWriter.Write(IrSamples.Parameters);
-
-    private static string Documented() => IrJsonWriter.Write(IrSamples.Documented);
 
     private static string Unnamed() => IrJsonWriter.Write(IrSamples.Unnamed);
 
@@ -505,22 +430,13 @@ public class IrReaderSchemaAgreementTests
     /// <summary>The type of the XML sample's field <c>spec</c>, an <c>xml(sales.spec_schema)</c>.</summary>
     private static JsonObject Spec(JsonObject json) => json["types"]!["FindOrdersRow"]!["fields"]!.AsArray().Single(f => (string?)f!["name"] == "spec")!["type"]!.AsObject();
 
-    private static string VersionFile(string version) => System.IO.File.ReadAllText(Path.Combine(RepositoryPaths.Root, "tests", "ir-versions", $"{version}.ir.json"));
-
-    private static readonly string Hash = new('e', 64);
-
     private static JsonNode FirstFile(JsonNode files) => files.AsObject().First().Value!;
-
-    private static JsonArray SourceColumns() => [new JsonObject { ["column"] = "sales.orders.id", ["at"] = "tables/orders.sql:2:5" }];
 
     private static JsonObject Sides() => new() { ["candidate"] = new JsonObject { ["presence"] = "always", ["nullable"] = false } };
 
     private static JsonObject FirstField(JsonObject json) => Field(json, "OrderRow", 0);
 
     private static JsonObject Field(JsonObject json, string type, int i) => json["types"]![type]!["fields"]![i]!.AsObject();
-
-    private static JsonObject NullableField(JsonObject json) =>
-        json["types"]!.AsObject().SelectMany(t => t.Value!["fields"]!.AsArray()).First(f => f!["nullableBecause"] is not null)!.AsObject();
 
     private static JsonObject Result(JsonObject json) => json["objects"]![0]!["results"]![0]!.AsObject();
 

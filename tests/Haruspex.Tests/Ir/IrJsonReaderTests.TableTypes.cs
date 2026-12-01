@@ -42,22 +42,6 @@ public partial class IrJsonReaderTests
     }
 
     [Fact]
-    public void Table_types_in_a_document_labelled_before_0_25_are_refused()
-    {
-        var e = RefusedWhole(json => json["irVersion"] = IrDocument.CombinedVersion);
-
-        Assert.Equal("$.tableTypes is given in a document of IR 0.24: a document that defines a table type is IR 0.26, 0.27 when it holds a binary value, or 0.28 or later when it declares a column's JSON.", e.Message);
-    }
-
-    [Fact]
-    public void A_document_labelled_0_26_without_table_types_is_refused()
-    {
-        var e = Refused(json => json["irVersion"] = IrDocument.TableTypesVersion);
-
-        Assert.Equal("$.tableTypes", e.Path);
-    }
-
-    [Fact]
     public void A_table_type_s_row_whose_column_is_not_a_scalar_is_refused()
     {
         var e = RefusedWhole(json => json["types"]!["LineListRow"]!["fields"]![0]!["type"] = JsonNode.Parse("""{ "kind": "json-text" }"""));

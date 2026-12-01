@@ -1,11 +1,7 @@
 {
-  "irVersion": "0.43",
+  "irVersion": "0.46",
   "source": {
     "dialect": "tsql",
-    "writtenBy": {
-      "version": "0.0.0-test",
-      "commit": "0000000000000000000000000000000000000000"
-    },
     "files": {
       "procedures/warn_then_log.sql": "b2ca79292f367d98c4bbe1df7c36c70eeb2ef6ced682695cedb463c35c202006"
     }

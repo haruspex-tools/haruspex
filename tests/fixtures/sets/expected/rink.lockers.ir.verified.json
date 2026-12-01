@@ -1,11 +1,7 @@
 {
-  "irVersion": "0.41",
+  "irVersion": "0.46",
   "source": {
     "dialect": "tsql",
-    "writtenBy": {
-      "version": "0.0.0-test",
-      "commit": "0000000000000000000000000000000000000000"
-    },
     "files": {
       "procedures/lockers.sql": "e940dfd54724d31811a27e31637a1bf314345ec70320e0417d51fb1af3129abb",
       "tables/locker.sql": "909241766432f149e80b400409297bd8445d0cee0df50dddbcd1b2c8de886c53",

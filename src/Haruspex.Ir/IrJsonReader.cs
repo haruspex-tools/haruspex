@@ -19,11 +19,10 @@ namespace Haruspex.Ir;
 /// that.
 /// </para>
 /// <para>
-/// A version it doesn't read is refused before anything else, rather than read with its differences guessed at: the IR has
-/// no stable version yet (0.x), so a file from another version is regenerated, not migrated. It reads the current version and
-/// each older one every document of which is a document of the current version that means the same
-/// (<see cref="IrDocument.ReadableVersions"/>), and holds each document's label to what it says (<see cref="IrDocument.Version"/>).
-/// Why: docs/decisions/0024-an-ir-reader-reads-only-versions-whose-documents-mean-what-its-own-do.md.
+/// A version it doesn't read is refused before anything else, rather than read with its differences guessed at: a file from
+/// another version is written again from its source, not migrated. It reads <see cref="IrDocument.CurrentVersion"/> alone
+/// (<see cref="IrDocument.ReadableVersions"/>), so every rule here holds of every document it reads, whatever the document holds.
+/// Why: docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md.
 /// </para>
 /// </remarks>
 public static class IrJsonReader
@@ -187,22 +186,12 @@ public static class IrJsonReader
         {
             throw new IrFormatException(
                 json.PathOf("irVersion"),
-                $"is \"{version}\", and this reader reads IR {string.Join(", ", IrDocument.ReadableVersions.SkipLast(1))} and {IrDocument.ReadableVersions[^1]} only. Run haruspex generate again to write the file in this version.");
+                $"is \"{version}\", and this reader reads IR {IrDocument.CurrentVersion} only. Write the file again from its source with haruspex generate, which writes IR {IrDocument.CurrentVersion}.");
         }
 
-        // A document is labelled by what it says (IrDocument.Version), so a label that disagrees with it is refused by the path
-        // of what disagrees.
         var source = json.Object("source");
         var baseline = source.OptionalObject("baseline");
-        if (baseline is not null && version == IrDocument.OneDatabaseVersion)
-            throw new IrFormatException(baseline.Path, $"is given in a document of IR {version}, which describes one database: a document combining two is IR {IrDocument.CombinedVersion} or later.");
-        if (baseline is null && version == IrDocument.CombinedVersion)
-            throw new IrFormatException(source.PathOf("baseline"), $"is missing: a document of IR {version} combines two databases and names the other's source. A document of one database is IR {IrDocument.OneDatabaseVersion}, {IrDocument.SourcesVersion} or later.");
         var tableTypes = json.OptionalObject("tableTypes");
-        if (tableTypes is not null && !IrDocument.IsSince(version, IrDocument.TableTypesVersion))
-            throw new IrFormatException(tableTypes.Path, $"is given in a document of IR {version}: a document that defines a table type is IR {IrDocument.TableTypesVersion}, {IrDocument.BytesVersion} when it holds a binary value, or {IrDocument.DeclaredVersion} or later when it declares a column's JSON.");
-        if (tableTypes is null && version == IrDocument.TableTypesVersion)
-            throw new IrFormatException(json.PathOf("tableTypes"), $"is missing: a document of IR {version} defines the table types its parameters take. One that defines none is labelled {IrDocument.SourcesVersion}, {IrDocument.CombinedVersion} or {IrDocument.OneDatabaseVersion}.");
 
         var document = new IrDocument(
             DocumentSource(source) with { Baseline = baseline is null ? null : Baseline(baseline) },
@@ -221,31 +210,15 @@ public static class IrJsonReader
         source.End();
         json.End();
         if (baseline is null)
-            OneDatabase(document, version);
-        if (!IrDocument.IsSince(version, IrDocument.SourcesVersion))
-            SaysNothingOfSources(document, version);
-        if (version == IrDocument.SourcesVersion && !document.SaysSources)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that says where a field's value came from or where its source was read, and this one says neither. One that says neither is labelled {IrDocument.CombinedVersion} or {IrDocument.OneDatabaseVersion}, by whether it combines two databases.");
-        // The newest first, so that a document labelled before what it holds is told of the newest thing it holds.
-        SaysNullDefaultsAsLabelled(document, version);
-        HoldsUnnamedAsLabelled(document, version);
-        SaysNullArgumentsAsLabelled(document, version);
-        DocumentsServicesAsLabelled(document, version);
-        HoldsFilterFactsAsLabelled(document, version);
-        DeclaresFunctionsAsLabelled(document, version);
-        HoldsBytesAsLabelled(document, version);
-        DeclaresAsLabelled(document, version);
-        ExplainsAsLabelled(document, version);
-        NamesItsWriterAsLabelled(document, version);
-        DeclaresBuildsAsLabelled(document, version);
-        ReadsFoldersAsLabelled(document, version);
-        DescribesAsLabelled(document, version);
-        HoldsXmlAsLabelled(document, version);
-        HoldsSchemaFactsAsLabelled(document, version);
-        DeclaresEndpointsAsLabelled(document, version);
-        DeclaresParametersAsLabelled(document, version);
-        HoldsComputedAgainAsLabelled(document, version);
-        HoldsSessionStateAsLabelled(document, version);
+            OneDatabase(document);
+        RequireDeclarationsNamed(document);
+
+        // A document that names its baseline's writer names its own: a reader told whose claims one side holds and not the
+        // other's couldn't tell which build to trust (IrJsonWriter refuses to write one).
+        if (document.Source.WrittenBy is null && document.Source.Baseline?.WrittenBy is not null)
+            throw new IrFormatException("$.source.writtenBy", "is missing, but the baseline names the build that wrote it: a document that names its baseline's writer names its own.");
+        if (IrDocumentReasons.Of(document).FirstOrDefault(r => r.Reason.Rule == IrNullRule.NullAccepted) is { Path: { } elsewhere })
+            throw new IrFormatException(elsewhere + ".rule", $"is \"{IrWireNames.Of(IrNullRule.NullAccepted)}\", a reason only a parameter is given.");
         return document;
     }
 
@@ -312,27 +285,6 @@ public static class IrJsonReader
     }
 
     /// <summary>
-    /// Refuses a declared endpoint (0.36), or a claim that an object reads one, in a document labelled earlier, by its path, and a
-    /// document labelled 0.36 that declares none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>). A
-    /// claim that an object reads an endpoint's response must name one the document declares.
-    /// </summary>
-    private static void DeclaresEndpointsAsLabelled(IrDocument document, string version)
-    {
-        if (IrDocument.IsSince(version, IrDocument.EndpointsVersion) && document.Endpoints.Count == 0 && document.DeclaresEndpoints)
-            throw new IrFormatException("$.endpoints", $"is missing: a document of IR {version} that claims an object reads an endpoint's response lists the endpoints it declares.");
-        foreach (var (claim, i) in IrDocumentOrder.Overrides(document).Select((o, i) => (o, i)))
-        {
-            if (claim.Setting == IrOverrideSetting.EndpointJson && !document.Endpoints.Any(e => e.Endpoint == claim.Via))
-                throw new IrFormatException($"$.overrides[{i}].via", $"is {(claim.Via is null ? "missing" : $"\"{claim.Via}\"")}, but an \"endpoint-json\" claim names an endpoint the document declares in $.endpoints.");
-        }
-
-        if (version == IrDocument.EndpointsVersion && !document.DeclaresEndpoints)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that declares an endpoint's response, and this one declares none. One that declares none is labelled {IrDocument.SchemaFactsVersion} or earlier, by what else it says.");
-        if (!IrDocument.IsSince(version, IrDocument.EndpointsVersion) && document.DeclaresEndpoints)
-            throw new IrFormatException("$.endpoints", $"is given in a document of IR {version}: a document that declares an endpoint's response is IR {IrDocument.EndpointsVersion} or later.");
-    }
-
-    /// <summary>
     /// The procedures' and functions' parameters declared to hold JSON of a schema (0.37); none when the file leaves
     /// <c>parameters</c> out. An empty array is refused: the writer leaves it out, so there is one way to say "none". Each parameter
     /// is declared once.
@@ -357,54 +309,6 @@ public static class IrJsonReader
         }
 
         return parameters.Count > 0 ? [.. parameters] : throw new IrFormatException(json.PathOf("parameters"), "is empty: a document that declares no parameter leaves it out.");
-    }
-
-    /// <summary>
-    /// Refuses a declared parameter (0.37), a parameter's declared content or a claim that an object reads one, in a document labelled
-    /// earlier, by its path, and a document labelled 0.37 that declares none, which is labelled by the rest of what it says
-    /// (<see cref="IrDocument.Version"/>). A claim that an object reads a declared parameter must name one the document declares, and a
-    /// parameter's content is there only where a parameter is declared.
-    /// </summary>
-    private static void DeclaresParametersAsLabelled(IrDocument document, string version)
-    {
-        if (document.Parameters.Count == 0 && document.DeclaresParameters)
-            throw new IrFormatException("$.parameters", $"is missing: a document that gives a parameter's declared content, or claims an object reads a declared parameter, lists the parameters it declares.");
-        foreach (var (claim, i) in IrDocumentOrder.Overrides(document).Select((o, i) => (o, i)))
-        {
-            if (claim.Setting == IrOverrideSetting.ParameterJson && !document.Parameters.Any(p => p.Parameter == claim.Via))
-                throw new IrFormatException($"$.overrides[{i}].via", $"is {(claim.Via is null ? "missing" : $"\"{claim.Via}\"")}, but a \"parameter-json\" claim names a parameter the document declares in $.parameters.");
-        }
-
-        if (version == IrDocument.ParametersVersion && !document.DeclaresParameters)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that declares a parameter's JSON, and this one declares none. One that declares none is labelled {IrDocument.EndpointsVersion} or earlier, by what else it says.");
-        if (!IrDocument.IsSince(version, IrDocument.ParametersVersion) && document.DeclaresParameters)
-            throw new IrFormatException("$.parameters", $"is given in a document of IR {version}: a document that declares a parameter's JSON is IR {IrDocument.ParametersVersion} or later.");
-    }
-
-    /// <summary>
-    /// Refuses a value of the session's state (0.38) in a document labelled earlier, by its path, and a document labelled 0.38 that
-    /// holds none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
-    /// </summary>
-    private static void HoldsSessionStateAsLabelled(IrDocument document, string version)
-    {
-        var first = IrDocumentSessionState.First(document);
-        if (version == IrDocument.SessionStateVersion && first is null)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a value of the session's state, and this one holds none. One that holds none is labelled {IrDocument.ParametersVersion} or earlier, by what else it says.");
-        if (!IrDocument.IsSince(version, IrDocument.SessionStateVersion) && first is { } path)
-            throw new IrFormatException(path, $"is given in a document of IR {version}: a value of the session's state (the rule \"session-state\") is IR {IrDocument.SessionStateVersion} or later.");
-    }
-
-    /// <summary>
-    /// Refuses a value the server may compute again (0.39) in a document labelled earlier, by its path, and a document labelled 0.39
-    /// that holds none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
-    /// </summary>
-    private static void HoldsComputedAgainAsLabelled(IrDocument document, string version)
-    {
-        var first = IrDocumentSessionState.FirstOf(document, IrNullRule.ComputedAgain);
-        if (version == IrDocument.ComputedAgainVersion && first is null)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a value the server may compute again, and this one holds none. One that holds none is labelled {IrDocument.SessionStateVersion} or earlier, by what else it says.");
-        if (!IrDocument.IsSince(version, IrDocument.ComputedAgainVersion) && first is { } path)
-            throw new IrFormatException(path, $"is given in a document of IR {version}: a value the server may compute again (the rule \"computed-again\") is IR {IrDocument.ComputedAgainVersion} or later.");
     }
 
     /// <summary>
@@ -435,134 +339,32 @@ public static class IrJsonReader
     }
 
     /// <summary>
-    /// Refuses a declared function (0.40), or a claim that an object reads one, in a document labelled earlier, by its path, and a
-    /// document labelled 0.40 that declares none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>). A
-    /// claim that an object reads a declared function must name one the document declares.
+    /// Each claim that an object reads a declared column, endpoint, parameter or function (<c>column-json</c>, <c>endpoint-json</c>,
+    /// <c>parameter-json</c>, <c>function-json</c>) names, in its <c>via</c>, a declaration the document lists; and a document that
+    /// gives a parameter's declared content lists the parameters it declares. A claim resting on a declaration the document doesn't
+    /// hold couldn't be checked against its files.
     /// </summary>
-    private static void DeclaresFunctionsAsLabelled(IrDocument document, string version)
+    private static void RequireDeclarationsNamed(IrDocument document)
     {
+        if (document.Endpoints.Count == 0 && document.DeclaresEndpoints)
+            throw new IrFormatException("$.endpoints", "is missing: a document that claims an object reads an endpoint's response lists the endpoints it declares.");
+        if (document.Parameters.Count == 0 && document.DeclaresParameters)
+            throw new IrFormatException("$.parameters", "is missing: a document that gives a parameter's declared content, or claims an object reads a declared parameter, lists the parameters it declares.");
         if (document.Functions.Count == 0 && document.DeclaresFunctions)
             throw new IrFormatException("$.functions", "is missing: a document that claims an object reads JSON a function is declared to return lists the functions it declares.");
         foreach (var (claim, i) in IrDocumentOrder.Overrides(document).Select((o, i) => (o, i)))
         {
-            if (claim.Setting == IrOverrideSetting.FunctionJson && !document.Functions.Any(f => f.Declared == claim.Via))
-                throw new IrFormatException($"$.overrides[{i}].via", $"is {(claim.Via is null ? "missing" : $"\"{claim.Via}\"")}, but a \"function-json\" claim names a function or a function's column the document declares in $.functions.");
+            var (declared, what) = claim.Setting switch
+            {
+                IrOverrideSetting.ColumnJson => (document.Columns.Any(c => c.Column == claim.Via), "a \"column-json\" claim names a column the document declares in $.columns"),
+                IrOverrideSetting.EndpointJson => (document.Endpoints.Any(e => e.Endpoint == claim.Via), "an \"endpoint-json\" claim names an endpoint the document declares in $.endpoints"),
+                IrOverrideSetting.ParameterJson => (document.Parameters.Any(p => p.Parameter == claim.Via), "a \"parameter-json\" claim names a parameter the document declares in $.parameters"),
+                IrOverrideSetting.FunctionJson => (document.Functions.Any(f => f.Declared == claim.Via), "a \"function-json\" claim names a function or a function's column the document declares in $.functions"),
+                _ => (true, ""),
+            };
+            if (!declared)
+                throw new IrFormatException($"$.overrides[{i}].via", $"is {(claim.Via is null ? "missing" : $"\"{claim.Via}\"")}, but {what}.");
         }
-
-        if (version == IrDocument.FunctionsVersion && !document.DeclaresFunctions)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that declares the JSON a CLR function returns, and this one declares none. One that declares none is labelled {IrDocument.ComputedAgainVersion} or earlier, by what else it says.");
-        if (!IrDocument.IsSince(version, IrDocument.FunctionsVersion) && document.DeclaresFunctions)
-            throw new IrFormatException("$.functions", $"is given in a document of IR {version}: a document that declares the JSON a CLR function returns is IR {IrDocument.FunctionsVersion} or later.");
-    }
-
-    /// <summary>
-    /// Refuses a fact a filter proves (0.41) in a document labelled earlier, by its path, and a document labelled 0.41 that holds
-    /// none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
-    /// </summary>
-    private static void HoldsFilterFactsAsLabelled(IrDocument document, string version)
-    {
-        var first = IrDocumentFactSource.First(document, IrFactSourceKind.Filter);
-        if (version == IrDocument.FilterVersion && first is null)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a fact a filter proves, and this one holds none. One that holds none is labelled {IrDocument.FunctionsVersion} or earlier, by what else it says.");
-        if (!IrDocument.IsSince(version, IrDocument.FilterVersion) && first is { } path)
-            throw new IrFormatException(path, $"is given in a document of IR {version}: a fact a filter proves (from \"filter\") is IR {IrDocument.FilterVersion} or later.");
-    }
-
-    /// <summary>
-    /// Refuses a refused parameter's NULL default (0.45) in a document labelled earlier, by its path, and a document labelled 0.45
-    /// that holds none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
-    /// </summary>
-    private static void SaysNullDefaultsAsLabelled(IrDocument document, string version)
-    {
-        var first = document.Objects
-            .SelectMany((o, i) => o.Parameters.Select((p, j) => (p, At: $"$.objects[{i}].parameters[{j}].defaultNull")))
-            .FirstOrDefault(x => x.p.DefaultNull);
-        if (version == IrDocument.CurrentVersion && first.p is null)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a refused parameter whose default is NULL, and this one holds none. One that holds none is labelled {IrDocument.UnnamedVersion} or earlier, by what else it says.");
-        if (!IrDocument.IsSince(version, IrDocument.CurrentVersion) && first.p is not null)
-            throw new IrFormatException(first.At, $"is given in a document of IR {version}: a refused parameter's NULL default is IR {IrDocument.CurrentVersion} or later.");
-    }
-
-    /// <summary>
-    /// Refuses a column without a name (0.44) in a document labelled earlier, by its path, and a document labelled 0.44 that holds
-    /// none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
-    /// </summary>
-    private static void HoldsUnnamedAsLabelled(IrDocument document, string version)
-    {
-        var first = IrDocumentOrder.Types(document)
-            .SelectMany(t => t.Value.Fields.Select((f, i) => (Type: t.Key, Field: f, Index: i)))
-            .FirstOrDefault(p => p.Field.Unnamed);
-        if (version == IrDocument.UnnamedVersion && first.Field is null)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a result column without a name, and this one holds none. One that holds none is labelled {IrDocument.NullArgumentsVersion} or earlier, by what else it says.");
-        if (!IrDocument.IsSince(version, IrDocument.UnnamedVersion) && first.Field is not null)
-            throw new IrFormatException($"$.types{IrPath.Key(first.Type)}.fields[{first.Index}].unnamed", $"is given in a document of IR {version}: a result column without a name is IR {IrDocument.UnnamedVersion} or later.");
-    }
-
-    /// <summary>
-    /// Refuses an operation of a service's document (0.42, an endpoint's <c>document</c>) in a document labelled earlier, by its path,
-    /// and a document labelled 0.42 that records none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
-    /// </summary>
-    private static void DocumentsServicesAsLabelled(IrDocument document, string version)
-    {
-        var first = IrDocumentOrder.Endpoints(document).Select((e, i) => (e, i)).FirstOrDefault(p => p.e.Document is not null);
-        if (version == IrDocument.ServicesVersion && first.e is null)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that records an operation of a service's OpenAPI document, and this one records none. One that records none is labelled {IrDocument.FilterVersion} or earlier, by what else it says.");
-        if (!IrDocument.IsSince(version, IrDocument.ServicesVersion) && first.e is not null)
-            throw new IrFormatException($"$.endpoints[{first.i}].document", $"is given in a document of IR {version}: an operation of a service's OpenAPI document is IR {IrDocument.ServicesVersion} or later.");
-    }
-
-    /// <summary>
-    /// Refuses what a NULL argument does to a parameter (0.43, a parameter's <c>nullable</c>) in a document labelled earlier, by its
-    /// path, and a document labelled 0.43 that says it of none, which is labelled by the rest of what it says
-    /// (<see cref="IrDocument.Version"/>). A reason of the rule <c>null-accepted</c> anywhere but a parameter is refused too.
-    /// </summary>
-    private static void SaysNullArgumentsAsLabelled(IrDocument document, string version)
-    {
-        var first = document.Objects
-            .SelectMany((o, i) => o.Parameters.Select((p, j) => (p, At: $"$.objects[{i}].parameters[{j}].nullable")))
-            .FirstOrDefault(x => !x.p.Nullable || x.p.NullableBecause.Count > 0);
-        if (version == IrDocument.NullArgumentsVersion && first.p is null)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that says what a NULL argument does to a parameter, and this one says it of none. One that says it of none is labelled {IrDocument.ServicesVersion} or earlier, by what else it says.");
-        if (!IrDocument.IsSince(version, IrDocument.NullArgumentsVersion) && first.p is not null)
-            throw new IrFormatException(first.At, $"is given in a document of IR {version}: what a NULL argument does to a parameter is IR {IrDocument.NullArgumentsVersion} or later.");
-        if (IrDocumentSessionState.FirstOf(document, IrNullRule.NullAccepted) is { } elsewhere)
-            throw new IrFormatException(elsewhere, $"is \"{IrWireNames.Of(IrNullRule.NullAccepted)}\", a reason only a parameter is given.");
-    }
-
-    /// <summary>
-    /// Refuses what only a declaration of a column's JSON gives (0.28) in a document labelled before 0.28, by its path, and a document
-    /// labelled 0.28 that says nothing of the kind, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
-    /// A claim that an object reads a declared column must name one the document declares.
-    /// </summary>
-    private static void DeclaresAsLabelled(IrDocument document, string version)
-    {
-        foreach (var (claim, i) in IrDocumentOrder.Overrides(document).Select((o, i) => (o, i)))
-        {
-            if (claim.Setting == IrOverrideSetting.ColumnJson && !document.Columns.Any(c => c.Column == claim.Via))
-                throw new IrFormatException($"$.overrides[{i}].via", $"is {(claim.Via is null ? "missing" : $"\"{claim.Via}\"")}, but a \"column-json\" claim names a column the document declares in $.columns.");
-        }
-
-        if (version == IrDocument.DeclaredVersion && !document.Declares)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that declares a column's JSON, and this one declares none. One that declares none is labelled {IrDocument.BytesVersion} or earlier, by what else it says.");
-        if (IrDocument.IsSince(version, IrDocument.DeclaredVersion))
-            return;
-        if (document.Columns.Count > 0)
-            throw new IrFormatException("$.columns", $"is given in a document of IR {version}: a document that declares a column's JSON is IR {IrDocument.DeclaredVersion} or later.");
-        if (IrDocumentDeclared.First(document) is var (path, what))
-            throw new IrFormatException(path, $"is {what}, given in a document of IR {version}: only a declaration gives it, in IR {IrDocument.DeclaredVersion} or later.");
-    }
-
-    /// <summary>
-    /// Refuses a reason's detail or a minimum length's unit (0.29) in a document labelled before 0.29, by its path, and a document
-    /// labelled 0.29 that has neither, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
-    /// </summary>
-    private static void ExplainsAsLabelled(IrDocument document, string version)
-    {
-        var first = IrDocumentExplained.First(document);
-        if (version == IrDocument.ExplainedVersion && first is null)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document in which a reason says what makes it so or a minimum length is in code points, and this one has neither. One that has neither is labelled {IrDocument.DeclaredVersion} or earlier, by what else it says.");
-        if (!IrDocument.IsSince(version, IrDocument.ExplainedVersion) && first is { } path)
-            throw new IrFormatException(path, $"is given in a document of IR {version}: a reason's detail and a minimum length's unit are IR {IrDocument.ExplainedVersion} or later.");
     }
 
     /// <summary>
@@ -685,95 +487,6 @@ public static class IrJsonReader
         return build;
     }
 
-    /// <summary>
-    /// Refuses a document labelled 0.30 or later that doesn't name the build that wrote it, and the build named in a document labelled
-    /// earlier, its own or its baseline's, by its path: a document of 0.30 or later always names its writer, and one labelled earlier
-    /// names none.
-    /// </summary>
-    private static void NamesItsWriterAsLabelled(IrDocument document, string version)
-    {
-        if (IrDocument.IsSince(version, IrDocument.StampedVersion) && document.Source.WrittenBy is null)
-            throw new IrFormatException("$.source.writtenBy", $"is missing: a document of IR {version} names the build that wrote it. One labelled before {IrDocument.StampedVersion} names none, and is labelled by what else it says.");
-        if (IrDocument.IsSince(version, IrDocument.StampedVersion))
-            return;
-        if (document.Source.WrittenBy is not null)
-            throw new IrFormatException("$.source.writtenBy", $"is given in a document of IR {version}: the build that wrote a document is IR {IrDocument.StampedVersion} or later.");
-        if (document.Source.Baseline?.WrittenBy is not null)
-            throw new IrFormatException("$.source.baseline.writtenBy", $"is given in a document of IR {version}: the build that wrote a document is IR {IrDocument.StampedVersion} or later.");
-    }
-
-    /// <summary>
-    /// Refuses packages declared builds (0.31) in a document labelled earlier, its own source's or its baseline's, by their path, and
-    /// a document labelled 0.31 that declares none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
-    /// </summary>
-    private static void DeclaresBuildsAsLabelled(IrDocument document, string version)
-    {
-        if (version == IrDocument.BuildsVersion && !document.DeclaresBuilds)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that records packages declared builds, and this one records none. One that records none is labelled {IrDocument.StampedVersion} or earlier, by what else it says.");
-        if (IrDocument.IsSince(version, IrDocument.BuildsVersion))
-            return;
-        if (document.Source.Builds.Count > 0)
-            throw new IrFormatException("$.source.builds", $"is given in a document of IR {version}: packages declared builds are IR {IrDocument.BuildsVersion} or later.");
-        if (document.Source.Baseline?.Builds.Count > 0)
-            throw new IrFormatException("$.source.baseline.builds", $"is given in a document of IR {version}: packages declared builds are IR {IrDocument.BuildsVersion} or later.");
-    }
-
-    /// <summary>
-    /// Refuses a source read from several folders (0.32) in a document labelled earlier, its own or its baseline's, by its path, and
-    /// a document labelled 0.32 whose sources were each read from one place, which is labelled by the rest of what it says
-    /// (<see cref="IrDocument.Version"/>).
-    /// </summary>
-    private static void ReadsFoldersAsLabelled(IrDocument document, string version)
-    {
-        if (version == IrDocument.FoldersVersion && !document.ReadsFolders)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document whose source was read from several folders, and this one records no such source. One that records none is labelled {IrDocument.BuildsVersion} or earlier, by what else it says.");
-        if (IrDocument.IsSince(version, IrDocument.FoldersVersion))
-            return;
-        if (document.Source.Paths.Count > 0)
-            throw new IrFormatException("$.source.paths", $"is given in a document of IR {version}: a source read from several folders is IR {IrDocument.FoldersVersion} or later.");
-        if (document.Source.Baseline?.Paths.Count > 0)
-            throw new IrFormatException("$.source.baseline.paths", $"is given in a document of IR {version}: a source read from several folders is IR {IrDocument.FoldersVersion} or later.");
-    }
-
-    /// <summary>
-    /// Refuses a description (0.33) in a document labelled earlier, by its path, and a document labelled 0.33 that records none,
-    /// which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
-    /// </summary>
-    private static void DescribesAsLabelled(IrDocument document, string version)
-    {
-        var first = IrDocumentDescribed.First(document);
-        if (version == IrDocument.DescribedVersion && first is null)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that records a description, and this one records none. One that records none is labelled {IrDocument.FoldersVersion} or earlier, by what else it says.");
-        if (!IrDocument.IsSince(version, IrDocument.DescribedVersion) && first is { } path)
-            throw new IrFormatException(path, $"is given in a document of IR {version}: a description is IR {IrDocument.DescribedVersion} or later.");
-    }
-
-    /// <summary>
-    /// Refuses an XML value (0.34) in a document labelled earlier, by its path, and a document labelled 0.34 that holds none, which
-    /// is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
-    /// </summary>
-    private static void HoldsXmlAsLabelled(IrDocument document, string version)
-    {
-        var first = IrDocumentXml.First(document);
-        if (version == IrDocument.XmlVersion && first is null)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds an XML value, and this one holds none. One that holds none is labelled {IrDocument.DescribedVersion} or earlier, by what else it says.");
-        if (!IrDocument.IsSince(version, IrDocument.XmlVersion) && first is { } path)
-            throw new IrFormatException(path, $"is given in a document of IR {version}: an XML value (kind \"xml\", or a value read from XML by the rule \"xml-value\") is IR {IrDocument.XmlVersion} or later.");
-    }
-
-    /// <summary>
-    /// Refuses a fact an XML schema collection proves (0.35) in a document labelled earlier, by its path, and a document labelled
-    /// 0.35 that holds none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
-    /// </summary>
-    private static void HoldsSchemaFactsAsLabelled(IrDocument document, string version)
-    {
-        var first = IrDocumentFactSource.First(document, IrFactSourceKind.XmlSchema);
-        if (version == IrDocument.SchemaFactsVersion && first is null)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a fact an XML schema collection proves, and this one holds none. One that holds none is labelled {IrDocument.XmlVersion} or earlier, by what else it says.");
-        if (!IrDocument.IsSince(version, IrDocument.SchemaFactsVersion) && first is { } path)
-            throw new IrFormatException(path, $"is given in a document of IR {version}: a fact an XML schema collection proves (from \"xml-schema\") is IR {IrDocument.SchemaFactsVersion} or later.");
-    }
-
     /// <summary>A description (0.33): left out when there is none, and never empty.</summary>
     private static string? Description(IrJsonObject json) => json.OptionalString("description") switch
     {
@@ -790,62 +503,19 @@ public static class IrJsonReader
     }
 
     /// <summary>
-    /// Refuses a binary value (0.27) in a document labelled before 0.27, by the path of the first, and a document labelled 0.27 that
-    /// holds none, which is labelled by the rest of what it says (<see cref="IrDocument.Version"/>).
+    /// Refuses, by its path, what only a document combining two databases says in one of one database: a field's <c>sides</c>, and a
+    /// value or result missing because only one database returns it (<c>not-in-both</c>). A key that may be left out whatever its
+    /// value (<see cref="IrPresence.Optional"/>) is said by both: a combined document, and one in which a column's JSON is declared,
+    /// where a key a schema doesn't require is one an application may leave out or write as null.
     /// </summary>
-    private static void HoldsBytesAsLabelled(IrDocument document, string version)
+    private static void OneDatabase(IrDocument document)
     {
-        var first = IrDocumentScalars.Of(document).FirstOrDefault(s => s.Scalar.Kind == IrScalarKind.Bytes);
-        if (first.Scalar is not null && !IrDocument.IsSince(version, IrDocument.BytesVersion))
-            throw new IrFormatException(first.Path, $"is a binary value (kind \"bytes\"), given in a document of IR {version}: a document that holds one is IR {IrDocument.BytesVersion}, or {IrDocument.DeclaredVersion} or later when it declares a column's JSON.");
-        if (first.Scalar is null && version == IrDocument.BytesVersion)
-            throw new IrFormatException("$.irVersion", $"is \"{version}\", which labels a document that holds a binary value, and this one holds none. One that holds none is labelled {IrDocument.TableTypesVersion} or earlier, by what else it says.");
-    }
-
-    /// <summary>
-    /// Refuses, by its path, where a field's value came from (0.25) in a document labelled 0.23 or 0.24, which can't say it.
-    /// </summary>
-    private static void SaysNothingOfSources(IrDocument document, string version)
-    {
-        if (document.Source.Path is not null)
-            throw new IrFormatException("$.source.path", $"is given in a document of IR {version}: a source's path is IR {IrDocument.SourcesVersion}.");
-        if (document.Source.Baseline?.Path is not null)
-            throw new IrFormatException("$.source.baseline.path", $"is given in a document of IR {version}: a source's path is IR {IrDocument.SourcesVersion}.");
-        if (document.Source.Files.Count > 0)
-            throw new IrFormatException("$.source.files", $"is given in a document of IR {version}: a source's files are IR {IrDocument.SourcesVersion}.");
-        if (document.Source.Baseline?.Files.Count > 0)
-            throw new IrFormatException("$.source.baseline.files", $"is given in a document of IR {version}: a source's files are IR {IrDocument.SourcesVersion}.");
+        const string Why = "which only a document combining two databases says";
         foreach (var (name, type) in document.Types)
         {
             foreach (var (field, i) in type.Fields.Select((f, i) => (f, i)))
             {
                 var at = $"$.types{IrPath.Key(name)}.fields[{i}]";
-                if (field.From.Count > 0)
-                    throw new IrFormatException(at + ".from", $"is given in a document of IR {version}: a field's source columns are IR {IrDocument.SourcesVersion}.");
-                if (field.Sides is not null)
-                    throw new IrFormatException(at + ".sides", $"is given in a document of IR {version}: a combined field's sides are IR {IrDocument.SourcesVersion}.");
-            }
-        }
-    }
-
-    /// <summary>
-    /// Refuses, by its path, what only a document combining two databases says (0.24) in one of one database, which could say
-    /// neither: a key that may be left out whatever its value, and a result missing because only one database returns it.
-    /// </summary>
-    /// <remarks>
-    /// From 0.28 a key may be left out whatever its value in a document of one database too, where a column's JSON is declared: a key
-    /// a schema does not require is one an application may leave out or write as null (<see cref="IrPresence.Optional"/>).
-    /// </remarks>
-    private static void OneDatabase(IrDocument document, string version)
-    {
-        const string Why = "which only a document combining two databases (IR 0.24 or later) says";
-        foreach (var (name, type) in document.Types)
-        {
-            foreach (var (field, i) in type.Fields.Select((f, i) => (f, i)))
-            {
-                var at = $"$.types{IrPath.Key(name)}.fields[{i}]";
-                if (field.Presence == IrPresence.Optional && !IrDocument.IsSince(version, IrDocument.DeclaredVersion))
-                    throw new IrFormatException(at + ".presence", $"is \"{IrWireNames.Of(field.Presence)}\", which only a document combining two databases (IR 0.24 or later), or one declaring a column's JSON (IR {IrDocument.DeclaredVersion} or later), says.");
                 if (field.Sides is not null)
                     throw new IrFormatException(at + ".sides", $"is given, {Why}.");
                 Rules(at + ".nullableBecause", field.NullableBecause);

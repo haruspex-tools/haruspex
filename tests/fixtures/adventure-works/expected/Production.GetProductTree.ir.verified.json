@@ -1,11 +1,7 @@
 {
-  "irVersion": "0.33",
+  "irVersion": "0.46",
   "source": {
     "dialect": "tsql",
-    "writtenBy": {
-      "version": "0.0.0-test",
-      "commit": "0000000000000000000000000000000000000000"
-    },
     "files": {
       "functions/GetComponents.sql": "fb6bcf532dd91813d758591d73cba739576c7c140ca2fc7429c095f768856f7a",
       "procedures/GetProductTree.sql": "3859aee428a657364105d977dcdd1f1e0a37f5fbc3a37a42e7124148bc0c76f4",

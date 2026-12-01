@@ -30,20 +30,8 @@ public static class IrJsonWriter
         ArgumentNullException.ThrowIfNull(document);
         if (document.Source.WrittenBy is null && document.Source.Baseline?.WrittenBy is not null)
         {
-            // Labelled 0.30 for its baseline's writer, it would be refused for lacking its own: a reader can't tell whose claims it holds.
+            // A reader told whose claims the baseline holds and not whose the document's own are couldn't tell which build to trust.
             throw new ArgumentException("The document names the build that wrote its baseline and not its own, so it can't be written: name both, or neither.", nameof(document));
-        }
-
-        if (document.DeclaresBuilds && document.Source.WrittenBy is null)
-        {
-            // Labelled 0.31 for its builds, it would be refused for lacking its writer, which every document of 0.30 or later names.
-            throw new ArgumentException("The document records packages declared builds and names no build of the tool that wrote it, so it can't be written: name the build.", nameof(document));
-        }
-
-        if (document.ReadsFolders && document.Source.WrittenBy is null)
-        {
-            // Labelled 0.32 for its folders, it would be refused for lacking its writer, which every document of 0.30 or later names.
-            throw new ArgumentException("The document records a source read from several folders and names no build of the tool that wrote it, so it can't be written: name the build.", nameof(document));
         }
 
         RequireBuildsRead(document.Source, nameof(document));
@@ -58,13 +46,13 @@ public static class IrJsonWriter
         using (var json = new Utf8JsonWriter(buffer, Options))
         {
             json.WriteStartObject();
-            json.WriteString("irVersion", document.Version);
+            json.WriteString("irVersion", IrDocument.CurrentVersion);
 
             json.WriteStartObject("source");
             WriteSource(json, document.Source);
             if (document.Source.Baseline is { } baseline)
             {
-                // Left out for a document of one database, so that one reads as it did in 0.23.
+                // Left out for a document of one database, which has no other.
                 json.WriteStartObject("baseline");
                 WriteSource(json, baseline);
                 json.WriteEndObject();
@@ -86,7 +74,7 @@ public static class IrJsonWriter
 
             json.WriteEndObject();
 
-            // Left out when no parameter takes a table type, so that such a document reads as it did in 0.25.
+            // Left out when no parameter takes a table type: the format says "none" one way.
             if (document.TableTypes.Count > 0)
             {
                 json.WriteStartObject("tableTypes");
@@ -99,7 +87,7 @@ public static class IrJsonWriter
                 json.WriteEndObject();
             }
 
-            // Left out when no column is declared, so that such a document reads as it did in 0.27.
+            // Left out when no column is declared: the format says "none" one way.
             if (document.Columns.Count > 0)
             {
                 json.WriteStartArray("columns");
@@ -120,7 +108,7 @@ public static class IrJsonWriter
                 json.WriteEndArray();
             }
 
-            // Left out when no endpoint is declared, so that such a document reads as it did in 0.35.
+            // Left out when no endpoint is declared: the format says "none" one way.
             if (document.Endpoints.Count > 0)
             {
                 json.WriteStartArray("endpoints");
@@ -150,7 +138,7 @@ public static class IrJsonWriter
                 json.WriteEndArray();
             }
 
-            // Left out when no parameter is declared, so that such a document reads as it did in 0.36.
+            // Left out when no parameter is declared: the format says "none" one way.
             if (document.Parameters.Count > 0)
             {
                 json.WriteStartArray("parameters");
@@ -171,7 +159,7 @@ public static class IrJsonWriter
                 json.WriteEndArray();
             }
 
-            // Left out when no function is declared, so that such a document reads as it did in 0.39.
+            // Left out when no function is declared: the format says "none" one way.
             if (document.Functions.Count > 0)
             {
                 json.WriteStartArray("functions");
@@ -331,7 +319,7 @@ public static class IrJsonWriter
         json.WriteString("dialect", source.Dialect);
         if (source.WrittenBy is { } build)
         {
-            // Left out when not known, so that a document that names none reads as it did before 0.30.
+            // Left out when not known: a document written through the library may name no build.
             json.WriteStartObject("writtenBy");
             json.WriteString("version", build.Version);
             if (build.Commit is { } commit)
@@ -343,7 +331,7 @@ public static class IrJsonWriter
             json.WriteString("path", read);
         if (source.Paths.Count > 0)
         {
-            // Left out for a source of one folder, a project or a package, so that one reads as it did before 0.32.
+            // Left out for a source of one folder, a project or a package, which path names instead.
             json.WriteStartArray("paths");
             foreach (var folder in source.Paths)
                 json.WriteStringValue(folder);
@@ -353,7 +341,7 @@ public static class IrJsonWriter
         WritePackage(json, source);
         if (source.Builds.Count > 0)
         {
-            // Left out when none is declared, so that a document that declares none reads as it did before 0.31.
+            // Left out when none is declared: the format says "none" one way.
             json.WriteStartArray("builds");
             foreach (var name in source.Builds)
                 json.WriteStringValue(name);
@@ -362,7 +350,7 @@ public static class IrJsonWriter
 
         if (source.Session.Count > 0)
         {
-            // Left out when nothing is declared, so that a document that assumes nothing reads as it did before 0.17.
+            // Left out when nothing is declared: then every claim holds whatever the callers set.
             json.WriteStartObject("session");
             foreach (var option in source.Session.OrderBy(o => o.Name, StringComparer.Ordinal))
                 json.WriteBoolean(option.Name, option.On);
@@ -371,7 +359,7 @@ public static class IrJsonWriter
 
         if (source.Files.Count > 0)
         {
-            // Left out when there are none (a package's document), so that one reads as it did before 0.25.
+            // Left out when there are none (a package's document): the format says "none" one way.
             json.WriteStartObject("files");
             foreach (var (path, sha256) in source.Files.OrderBy(f => f.Key, StringComparer.Ordinal))
                 json.WriteString(path, sha256);
@@ -380,8 +368,8 @@ public static class IrJsonWriter
     }
 
     /// <summary>
-    /// The package and the packages it refers to (0.19), each left out when there is none, so that a document read from a
-    /// folder reads as it did in 0.18. References are sorted by name, then by database, the same database first (<see cref="IrSource.References"/>).
+    /// The package and the packages it refers to (0.19), each left out when there is none, as for a document read from a
+    /// folder. References are sorted by name, then by database, the same database first (<see cref="IrSource.References"/>).
     /// </summary>
     private static void WritePackage(Utf8JsonWriter json, IrSource source)
     {
@@ -439,7 +427,7 @@ public static class IrJsonWriter
             json.WriteBoolean("hasDefault", parameter.HasDefault);
             json.WriteBoolean("output", parameter.IsOutput);
 
-            // Written only where the walk said something (0.43), so a document that says nothing of a NULL argument keeps its version.
+            // Written only where the walk said something (0.43): a parameter with neither says nothing, and may be NULL.
             if (!parameter.Nullable)
             {
                 json.WriteBoolean("nullable", false);
@@ -454,7 +442,7 @@ public static class IrJsonWriter
 
                 json.WriteEndArray();
 
-                // Only a refused parameter's NULL default is said (0.45), so a document without one keeps its version.
+                // Only a refused parameter's NULL default is said (0.45), where it decides whether the parameter may be left out.
                 if (parameter.DefaultNull)
                     json.WriteBoolean("defaultNull", true);
             }
@@ -505,7 +493,7 @@ public static class IrJsonWriter
         json.WriteStartObject();
         json.WriteString("kind", "object");
 
-        // Written only when true, so a type that is not recursive reads as in 0.3.
+        // Written only when true: a type that is not recursive leaves it out.
         if (type.Recursive)
             json.WriteBoolean("recursive", true);
 
@@ -555,14 +543,14 @@ public static class IrJsonWriter
         json.WriteEndObject();
     }
 
-    /// <summary>A description (0.33), left out when there is none, so that a document without one reads as before.</summary>
+    /// <summary>A description (0.33), left out when there is none, so that there is one way to say none.</summary>
     private static void WriteDescription(Utf8JsonWriter json, string? description)
     {
         if (description is not null)
             json.WriteString("description", description);
     }
 
-    /// <summary>A field's source columns (0.25), left out when it has none, so that a document without them reads as before.</summary>
+    /// <summary>A field's source columns (0.25), left out when it has none, so that there is one way to say none.</summary>
     private static void WriteFrom(Utf8JsonWriter json, EquatableArray<IrSourceColumn> from)
     {
         if (from.Count == 0)
@@ -632,7 +620,7 @@ public static class IrJsonWriter
                 json.WritePropertyName("items");
                 WriteType(json, array.Items);
 
-                // Written only when they say something, so an array FOR JSON builds reads as it did in 0.2.
+                // Written only when they say something: an array whose items are never null and unbounded leaves them out.
                 if (array.ItemsNullable)
                 {
                     json.WriteBoolean("itemsNullable", true);
@@ -732,7 +720,7 @@ public static class IrJsonWriter
             json.WriteStartObject("minLength");
             json.WriteNumber("value", minLength.Value);
 
-            // Left out in UTF-16 code units, so that a minimum that says nothing new is written as before 0.29.
+            // Left out in UTF-16 code units, the unit a minimum has when it says none, so that each minimum is written one way.
             if (minLength.Unit != IrLengthUnit.Utf16)
                 json.WriteString("unit", IrWireNames.Of(minLength.Unit));
             WriteSource(json, minLength.From);

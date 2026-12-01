@@ -309,7 +309,7 @@ public class ExplainTests
     }
 
     [Fact]
-    public void A_baseline_read_from_an_ir_older_than_0_25_is_said_to_have_no_derivations()
+    public void A_baseline_read_from_an_ir_that_records_no_source_columns_is_said_to_have_no_derivations()
     {
         using var folder = Generated();
         var ir = Path.Combine(folder.Path, "generated", HaruspexCli.IrFileName);
@@ -320,12 +320,11 @@ public class ExplainTests
             Types = old.Types.ToDictionary(t => t.Key, t => t.Value with { Fields = [.. t.Value.Fields.Select(f => f with { From = [] })] }),
         };
         folder.File("release/haruspex.ir.json", IrJsonWriter.Write(stripped));
-        Assert.Equal(IrDocument.OneDatabaseVersion, stripped.Version);
         Assert.Equal(0, Run(folder, "generate", "--baseline", "release/haruspex.ir.json").ExitCode);
 
         var (_, output, _) = Run(folder, "explain", "shop.order_summary", "last_shipped");
 
-        Assert.Contains("  baseline (release/haruspex.ir.json): datetime2(0), always, may be null\n    the baseline was read from an IR older than 0.25, which doesn't say where its fields came from\n", output, StringComparison.Ordinal);
+        Assert.Contains("  baseline (release/haruspex.ir.json): datetime2(0), always, may be null\n    the baseline was read from an IR that doesn't say where its fields came from\n", output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -386,24 +385,6 @@ public class ExplainTests
 
         Assert.Contains("| max(l.shipped_at) AS last_shipped, -- \\x1B]0;title\\x07\\x1B[31m\n", output, StringComparison.Ordinal);
         Assert.DoesNotContain('\u001b', output);
-    }
-
-    [Fact]
-    public void An_ir_written_before_0_25_is_said_to_say_nothing_of_where_its_fields_came_from()
-    {
-        using var folder = Generated();
-        var ir = Path.Combine(folder.Path, "generated", HaruspexCli.IrFileName);
-        var document = IrJsonReader.Read(File.ReadAllText(ir));
-        File.WriteAllText(ir, IrJsonWriter.Write(document with
-        {
-            Source = document.Source with { Files = [], Path = null, WrittenBy = null },
-            Types = document.Types.ToDictionary(t => t.Key, t => t.Value with { Fields = [.. t.Value.Fields.Select(f => f with { From = [] })] }),
-        }));
-
-        var output = Run(folder, "explain", "shop.order_summary", "last_shipped").Output;
-
-        Assert.Contains("  this IR is 0.23, which doesn't say where a field came from: run haruspex generate to write it as 0.30 or later\n", output, StringComparison.Ordinal);
-        Assert.DoesNotContain("|", output, StringComparison.Ordinal);
     }
 
     [Theory]

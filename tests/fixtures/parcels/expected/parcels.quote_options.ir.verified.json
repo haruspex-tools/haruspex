@@ -1,11 +1,7 @@
 {
-  "irVersion": "0.37",
+  "irVersion": "0.46",
   "source": {
     "dialect": "tsql",
-    "writtenBy": {
-      "version": "0.0.0-test",
-      "commit": "0000000000000000000000000000000000000000"
-    },
     "files": {
       "procedures/quote_options.sql": "edc170247d736db6d4594d6dfbd2ab197f9d123af19597aa1252e025f016eca8"
     }

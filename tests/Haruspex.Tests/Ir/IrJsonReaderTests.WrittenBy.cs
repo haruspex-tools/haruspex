@@ -4,19 +4,17 @@ using Haruspex.Ir;
 namespace Haruspex.Tests.Ir;
 
 /// <summary>
-/// What the reader reads and refuses of the build that wrote a document (0.30, <see cref="IrSource.WrittenBy"/>): the label a
-/// stamped document takes, a 0.30 document without its stamp, and a stamp in a document labelled earlier, which carries none.
+/// What the reader reads and refuses of the build that wrote a document (0.30, <see cref="IrSource.WrittenBy"/>): the round
+/// trip, a commit and a version that are no build's, and a baseline's writer named without the document's own.
 /// Why: docs/decisions/0117-an-ir-document-names-the-build-that-made-its-claims.md.
 /// </summary>
 public partial class IrJsonReaderTests
 {
     [Fact]
-    public void A_document_that_names_its_writer_is_labelled_0_30_and_reads_back_equal()
+    public void A_document_that_names_its_writer_reads_back_equal()
     {
         var document = IrSamples.Stamped;
         var json = IrJsonWriter.Write(document);
-
-        Assert.Equal("0.30", document.Version);
         Assert.Contains($"\"writtenBy\": {{\n      \"version\": \"{IrSamples.Build.Version}\",\n      \"commit\": \"{IrSamples.Build.Commit}\"\n    }}", json, StringComparison.Ordinal);
         Assert.Equal(document, IrJsonReader.Read(json));
         Assert.Equal(json, IrJsonWriter.Write(IrJsonReader.Read(json)));
@@ -27,8 +25,6 @@ public partial class IrJsonReaderTests
     {
         var document = IrSamples.Everything with { Source = IrSamples.Everything.Source with { WrittenBy = new IrBuild("0.0.0-preview") } };
         var json = IrJsonWriter.Write(document);
-
-        Assert.Equal("0.30", document.Version);
         Assert.Contains("\"writtenBy\": {\n      \"version\": \"0.0.0-preview\"\n    }", json, StringComparison.Ordinal);
         Assert.Equal(document, IrJsonReader.Read(json));
     }
@@ -42,33 +38,6 @@ public partial class IrJsonReaderTests
         Assert.Null(json["source"]!["baseline"]!["writtenBy"]);
         Assert.NotNull(json["source"]!["writtenBy"]);
         Assert.Equal(document, IrJsonReader.Read(json.ToJsonString()));
-    }
-
-    [Fact]
-    public void A_document_labelled_0_30_that_names_no_writer_is_refused()
-    {
-        var json = JsonNode.Parse(IrJsonWriter.Write(IrSamples.Stamped))!.AsObject();
-        json["source"]!.AsObject().Remove("writtenBy");
-
-        var e = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
-
-        Assert.Equal("$.source.writtenBy", e.Path);
-        Assert.Contains("is missing: a document of IR 0.30 names the build that wrote it", e.Message, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("$.source")]
-    [InlineData("$.source.baseline")]
-    public void A_writer_named_in_a_document_labelled_earlier_is_refused_by_its_path(string at)
-    {
-        var json = JsonNode.Parse(IrJsonWriter.Write(IrSamples.Declared))!.AsObject();
-        var source = at == "$.source" ? json["source"]! : json["source"]!["baseline"]!;
-        source["writtenBy"] = new JsonObject { ["version"] = IrSamples.Build.Version };
-
-        var e = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
-
-        Assert.Equal(at + ".writtenBy", e.Path);
-        Assert.Contains("is given in a document of IR 0.28: the build that wrote a document is IR 0.30", e.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -107,10 +76,22 @@ public partial class IrJsonReaderTests
     }
 
     [Fact]
-    public void A_document_that_names_no_writer_is_still_labelled_by_the_rest_of_what_it_says()
+    public void A_baseline_s_writer_named_without_the_document_s_own_is_refused()
     {
-        Assert.Equal("0.28", IrSamples.Declared.Version);
-        Assert.Equal("0.29", Explained().Version);
-        Assert.Equal("0.30", (Explained() with { Source = Explained().Source with { WrittenBy = IrSamples.Build } }).Version);
+        var json = JsonNode.Parse(IrJsonWriter.Write(IrSamples.Stamped))!.AsObject();
+        json["source"]!.AsObject().Remove("writtenBy");
+
+        var e = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
+
+        Assert.Equal("$.source.writtenBy is missing, but the baseline names the build that wrote it: a document that names its baseline's writer names its own.", e.Message);
+    }
+
+    [Fact]
+    public void A_document_that_names_no_writer_reads_back_equal_as_one_written_through_the_library_may()
+    {
+        var json = IrJsonWriter.Write(IrSamples.Declared);
+
+        Assert.DoesNotContain("writtenBy", json, StringComparison.Ordinal);
+        Assert.Equal(IrSamples.Declared, IrJsonReader.Read(json));
     }
 }
