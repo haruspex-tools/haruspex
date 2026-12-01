@@ -50,12 +50,12 @@ public class IrWireNamesTests
 
     [Fact]
     public void Cardinalities_keep_their_names() => Assert.Equal(
-        ["many", "atMostOne", "one"],
+        ["many", "at-most-one", "one"],
         Names<IrCardinality>(IrWireNames.Of));
 
     [Fact]
     public void Presences_keep_their_names() => Assert.Equal(
-        ["always", "omittedWhenNull", "optional"],
+        ["always", "omitted-when-null", "optional"],
         Names<IrPresence>(IrWireNames.Of));
 
     [Fact]

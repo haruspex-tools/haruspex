@@ -144,7 +144,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -181,7 +181,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -218,7 +218,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -255,7 +255,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -299,7 +299,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -343,7 +343,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -387,7 +387,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -431,7 +431,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -475,7 +475,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -519,7 +519,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -542,7 +542,7 @@
             "format": "float",
             "sql": "float"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -565,7 +565,7 @@
             "format": "float",
             "sql": "real"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -587,7 +587,7 @@
             "kind": "boolean",
             "sql": "bit"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -609,7 +609,7 @@
             "kind": "date",
             "sql": "date"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -631,7 +631,7 @@
             "kind": "time",
             "sql": "time(0)"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -653,7 +653,7 @@
             "kind": "time",
             "sql": "time(3)"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -675,7 +675,7 @@
             "kind": "time",
             "sql": "time(7)"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -698,7 +698,7 @@
             "format": "local",
             "sql": "datetime2(0)"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -721,7 +721,7 @@
             "format": "local",
             "sql": "datetime2(3)"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -744,7 +744,7 @@
             "format": "local",
             "sql": "datetime2(7)"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -767,7 +767,7 @@
             "format": "offset",
             "sql": "datetimeoffset(0)"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -790,7 +790,7 @@
             "format": "offset",
             "sql": "datetimeoffset(3)"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -813,7 +813,7 @@
             "format": "offset",
             "sql": "datetimeoffset(7)"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -836,7 +836,7 @@
             "format": "local",
             "sql": "smalldatetime"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -859,7 +859,7 @@
             "format": "local",
             "sql": "datetime"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -881,7 +881,7 @@
             "kind": "uuid",
             "sql": "uniqueidentifier"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -910,7 +910,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -939,7 +939,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -968,7 +968,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -990,7 +990,7 @@
             "kind": "string",
             "sql": "nvarchar(max)"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

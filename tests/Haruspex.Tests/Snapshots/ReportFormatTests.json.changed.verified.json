@@ -63,8 +63,8 @@
             "object": "kennel.list_dogs",
             "path": "results[0][].name",
             "before": "always",
-            "after": "omittedWhenNull",
-            "text": "kennel.list_dogs results[0][].name: presence changed from always to omittedWhenNull"
+            "after": "omitted-when-null",
+            "text": "kennel.list_dogs results[0][].name: presence changed from always to omitted-when-null"
           }
         ],
         "newUnknowns": [],

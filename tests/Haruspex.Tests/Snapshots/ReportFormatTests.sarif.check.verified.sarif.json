@@ -196,7 +196,7 @@
           "ruleIndex": 3,
           "level": "error",
           "message": {
-            "text": "kennel.list_dogs results[0][].name: presence changed from omittedWhenNull to always. Why, once generated: haruspex explain kennel.list_dogs name"
+            "text": "kennel.list_dogs results[0][].name: presence changed from omitted-when-null to always. Why, once generated: haruspex explain kennel.list_dogs name"
           },
           "locations": [
             {

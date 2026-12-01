@@ -56,7 +56,7 @@
               "at": "procedures/tab_receipt.sql:8:1"
             }
           ],
-          "cardinality": "atMostOne"
+          "cardinality": "at-most-one"
         }
       ]
     }
@@ -110,7 +110,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -202,7 +202,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -244,7 +244,7 @@
             },
             "minItems": 1
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -342,7 +342,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

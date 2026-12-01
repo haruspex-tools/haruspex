@@ -134,7 +134,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -178,7 +178,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -219,7 +219,7 @@
               ]
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -311,7 +311,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -386,7 +386,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -423,7 +423,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -470,7 +470,7 @@
               ]
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -514,7 +514,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -558,7 +558,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -595,7 +595,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -660,7 +660,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -703,7 +703,7 @@
               "fold": "Latin1_General_100_CI_AS.codepage"
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -746,7 +746,7 @@
               ]
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -776,7 +776,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -806,7 +806,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -867,7 +867,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -904,7 +904,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -941,7 +941,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -962,7 +962,7 @@
           "type": {
             "ref": "ListTicketsOwner"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -980,7 +980,7 @@
             },
             "minItems": 1
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

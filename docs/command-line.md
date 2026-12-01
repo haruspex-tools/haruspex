@@ -82,7 +82,7 @@ haruspex: 4 procedures, 3 unknowns. Wrote src/db/haruspex.ir.json and src/db/har
   + kennel.get_dog results[0][].notes: added (string, nvarchar(max), nullable)
   ~ kennel.get_dog results[0][].name: became nullable
   ~ kennel.list_dogs results[0][].name: became nullable
-  ~ kennel.list_dogs results[0][].name: presence changed from always to omittedWhenNull
+  ~ kennel.list_dogs results[0][].name: presence changed from always to omitted-when-null
   + kennel.walk_dogs: added
 Unknowns: 1 new, 1 resolved, 2 as before (--verbose lists them).
   + kennel.walk_dogs results[0][].walker: HAR2008 A table the project doesn't define (db/procedures.sql:12:8)

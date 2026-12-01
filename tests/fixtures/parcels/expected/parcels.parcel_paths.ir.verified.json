@@ -158,7 +158,7 @@
               ]
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -199,7 +199,7 @@
               ]
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -235,7 +235,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -269,7 +269,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -303,7 +303,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -372,7 +372,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -402,7 +402,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -428,7 +428,7 @@
           "type": {
             "ref": "ParcelPathsResult1DeliveryWindow"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -455,7 +455,7 @@
             "kind": "any-json",
             "objectOrArray": true
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

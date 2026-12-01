@@ -115,7 +115,7 @@ public class IrFieldTextTests
         Assert.Equal(
             ["Its result may be missing: the query returns nothing when no rows match (no-rows).", "Why: haruspex explain shop.order_json"],
             IrFieldText.Of(document, obj, IrComments.Surprises));
-        Assert.Contains("Its result has at most one row: TOP (1), FETCH NEXT 1, or a filter that fixes a key (atMostOne).", IrFieldText.Of(document, obj, IrComments.All));
+        Assert.Contains("Its result has at most one row: TOP (1), FETCH NEXT 1, or a filter that fixes a key (at-most-one).", IrFieldText.Of(document, obj, IrComments.All));
     }
 
     [Fact]

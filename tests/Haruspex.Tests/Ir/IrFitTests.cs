@@ -213,7 +213,7 @@ public partial class IrFitTests
         Assert.Equal(
             [
                 "refused: shop.get_order results[0][].customer: became nullable",
-                "refused: shop.get_order results[0][].customer: presence changed from always to omittedWhenNull",
+                "refused: shop.get_order results[0][].customer: presence changed from always to omitted-when-null",
             ],
             Fit(before, after));
         Assert.Empty(Fit(after, before));
@@ -393,8 +393,8 @@ public partial class IrFitTests
         var before = Infer(Cards);
         var after = Infer(Edit(Cards, "FOR JSON PATH", "FOR JSON PATH, INCLUDE_NULL_VALUES"));
 
-        Assert.Equal(["refused: shop.list_cards results[0][].note: presence changed from omittedWhenNull to always"], Fit(before, after));
-        Assert.Equal(["refused: shop.list_cards results[0][].note: presence changed from always to omittedWhenNull"], Fit(after, before));
+        Assert.Equal(["refused: shop.list_cards results[0][].note: presence changed from omitted-when-null to always"], Fit(before, after));
+        Assert.Equal(["refused: shop.list_cards results[0][].note: presence changed from always to omitted-when-null"], Fit(after, before));
     }
 
     [Fact]

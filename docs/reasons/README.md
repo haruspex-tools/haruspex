@@ -119,5 +119,5 @@ How many rows a result's query returns: the IR's `cardinality`.
 | Code | Short text |
 |---|---|
 | [`many`](many.md) | any number of rows, none included: nothing bounds them |
-| [`atMostOne`](atMostOne.md) | at most one row: `TOP (1)`, `FETCH NEXT 1`, or a filter that fixes a key |
+| [`at-most-one`](at-most-one.md) | at most one row: `TOP (1)`, `FETCH NEXT 1`, or a filter that fixes a key |
 | [`one`](one.md) | exactly one row: an aggregate without `GROUP BY`, or a query without `FROM` |

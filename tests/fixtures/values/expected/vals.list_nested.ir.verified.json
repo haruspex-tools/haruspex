@@ -50,7 +50,7 @@
           "type": {
             "ref": "ListNestedDeepInner"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -65,7 +65,7 @@
             "kind": "uuid",
             "sql": "uniqueidentifier"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -111,7 +111,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -133,7 +133,7 @@
             "kind": "boolean",
             "sql": "bit"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -194,7 +194,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -255,7 +255,7 @@
           "type": {
             "ref": "ListNestedWhen"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -277,7 +277,7 @@
           "type": {
             "ref": "ListNestedDeep"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -295,7 +295,7 @@
             },
             "minItems": 1
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -380,7 +380,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -411,7 +411,7 @@
             "kind": "date",
             "sql": "date"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -433,7 +433,7 @@
             "kind": "time",
             "sql": "time(0)"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

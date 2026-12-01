@@ -39,6 +39,10 @@ generated from the model, as the current version's schema always is.
 - *A set's name may be `output` or `returnValue`.* They are the keys the `mssql` emitter's functions return beside the sets, so
   that emitter refuses a set of either name (HAR5203), as it refuses `__proto__`; the format allows any identifier, as a front end
   or emitter of another driver would need.
+- *Every value in kebab case.* The presence `omittedWhenNull` is `omitted-when-null` and the cardinality `atMostOne` is
+  `at-most-one`, as every other value of the format is written (`nullable-column`, `single-byte`). The property key `tableType`, an
+  identity's owner, stays: it sits among the camel-case keys of an identity, as a key rather than a value. The reason page
+  `reasons/atMostOne` moves to `reasons/at-most-one`, which generated files and `explain` link to.
 
 **`source.writtenBy` may be left out.** Every document the command line writes names the build that wrote it, as from 0.30. A
 document a program writes through the library may name none; under labels such a document was given an older label, and with one

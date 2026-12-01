@@ -3,8 +3,8 @@
   "source": {
     "dialect": "tsql",
     "writtenBy": {
-      "version": "0.0.0-preview-02ab2465",
-      "commit": "02ab2465e9c64510da175e1d96d904854b2b6beb"
+      "version": "0.0.0-preview-26f3f98c",
+      "commit": "26f3f98cb43376d8cdc4873f407a4fe80f723cef"
     },
     "path": "database",
     "files": {
@@ -60,7 +60,7 @@
               "at": "procedures/get_plant.sql:3:1"
             }
           ],
-          "cardinality": "atMostOne"
+          "cardinality": "at-most-one"
         }
       ]
     },
@@ -242,7 +242,7 @@
             },
             "minItems": 1
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

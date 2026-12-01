@@ -54,7 +54,7 @@
               "at": "procedures/get_order.sql:8:5"
             }
           ],
-          "cardinality": "atMostOne"
+          "cardinality": "at-most-one"
         }
       ]
     }
@@ -218,7 +218,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -243,7 +243,7 @@
             },
             "minItems": 1
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

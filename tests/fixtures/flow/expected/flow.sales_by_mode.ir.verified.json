@@ -131,7 +131,7 @@
               "at": "procedures/sales_by_mode.sql:22:1"
             }
           ],
-          "cardinality": "atMostOne"
+          "cardinality": "at-most-one"
         }
       ]
     }

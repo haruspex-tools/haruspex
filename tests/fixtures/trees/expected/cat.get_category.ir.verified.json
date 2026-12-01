@@ -56,7 +56,7 @@
               "at": "procedures/get_category.sql:7:1"
             }
           ],
-          "cardinality": "atMostOne"
+          "cardinality": "at-most-one"
         }
       ]
     }
@@ -79,7 +79,7 @@
             },
             "minItems": 1
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -97,7 +97,7 @@
             },
             "minItems": 1
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -320,7 +320,7 @@
             },
             "minItems": 1
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

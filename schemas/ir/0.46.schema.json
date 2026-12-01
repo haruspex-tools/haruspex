@@ -848,7 +848,7 @@
         "cardinality": {
           "enum": [
             "many",
-            "atMostOne",
+            "at-most-one",
             "one"
           ]
         }
@@ -1249,7 +1249,7 @@
         "presence": {
           "enum": [
             "always",
-            "omittedWhenNull",
+            "omitted-when-null",
             "optional"
           ]
         },
@@ -1398,7 +1398,7 @@
         "presence": {
           "enum": [
             "always",
-            "omittedWhenNull"
+            "omitted-when-null"
           ]
         },
         "nullable": {

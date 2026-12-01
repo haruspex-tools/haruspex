@@ -279,7 +279,7 @@
           "type": {
             "ref": "OptionsOfOneOptions"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -297,7 +297,7 @@
           "type": {
             "ref": "OptionsOfOneCalled"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

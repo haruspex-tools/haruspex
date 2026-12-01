@@ -2396,7 +2396,7 @@ columns by the sources they read. Microsoft's page describes the nesting only lo
   `INCLUDE_NULL_VALUES` (`An_unmatched_child_is_one_object_with_its_keys_left_out_or_with_include_null_values_null`,
   `An_unmatched_parent_is_an_object_with_its_keys_left_out`). So an inner array has at least one item, and exactly one when
   the query returns at most one row; nothing more is claimed. An object is never left out, as a `PATH` object whose values are
-  all null is; a key is left out when null by the rule both modes share, so the optional side's keys are `omittedWhenNull`.
+  all null is; a key is left out when null by the rule both modes share, so the optional side's keys are `omitted-when-null`.
 - **The outermost array.** As `PATH`'s: absent over no rows (`no-rows`), left out with `WITHOUT_ARRAY_WRAPPER`, and a subquery
   is JSON with its wrapper and text without (`A_for_json_auto_subquery_nests_as_json_with_its_wrapper_and_as_text_without`).
 - **`ROOT`**, under `PATH` or `AUTO`, puts the array under one key: the name given, taken as written (a dot nests nothing, `''`
@@ -3588,11 +3588,11 @@ README):
 - **The IR describes calls that succeed.** A path that ends in an error the caller sees (`THROW`, `RAISERROR` of
   severity 11 or more, observed to fail the call even where the procedure goes on) describes no call that returns,
   and is left out: `IF @x IS NULL THROW …` is a guard, after which the results always run.
-- **A result says how many rows it returns** (`cardinality`): `one`, `atMostOne` or `many`, counting a rowset's
+- **A result says how many rows it returns** (`cardinality`): `one`, `at-most-one` or `many`, counting a rowset's
   rows, or a `FOR JSON` result's objects (its array's items, the items of the array under its key with `ROOT`, or its one
   object without the array wrapper). It is how many
   the query returns when it runs; whether the result set may be missing is `absentBecause`. `one` is an aggregate query
-  without `GROUP BY` or `HAVING`, or a query with no `FROM` and no filter; `atMostOne` adds `TOP (1)`, `FETCH NEXT 1`, and
+  without `GROUP BY` or `HAVING`, or a query with no `FROM` and no filter; `at-most-one` adds `TOP (1)`, `FETCH NEXT 1`, and
   a filter that fixes every column of a primary key or unique constraint with `=` in the key's own type (or `IS NULL`: a
   key holds one NULL at most); `many` claims nothing. A generated client can return one row, or a row or null, rather
   than a list. Emitters bound an array result by it: a rowset that may be absent reads as `[]`, so only from above, and a
@@ -3600,7 +3600,7 @@ README):
 - **`WITHOUT_ARRAY_WRAPPER` is claimed as one object** even where the query is not proved to return at most one row
   (`cardinality` is `many`). The claim is accepted because it cannot be silently wrong: several rows produce
   `{...},{...}`, which is not valid JSON, so parsing fails loudly before any schema is applied. Where `cardinality` is
-  `one` or `atMostOne`, it is proved and the caveat does not apply.
+  `one` or `at-most-one`, it is proved and the caveat does not apply.
 - **Filters refine.** A column is non-null where a `WHERE`, an inner join's `ON` or a `HAVING` keeps only rows in which
   it cannot be null, by three-valued logic (`@x IS NULL OR c = @x` does not narrow `c`); an outer join's optional side
   is not null-extended where a filter proves its row matched; an aggregate query's scalar subquery is never empty;
@@ -3619,7 +3619,7 @@ README):
   consumer must parse; a `json` column and a `json` parameter are `json-text` too. A `json` value inside JSON is
   live but of unknown shape (`json-shape-unknown`): its shape is in the data.
 - **A nested object that may be absent.** `FOR JSON PATH` builds nested objects from dotted aliases. Without
-  `INCLUDE_NULL_VALUES` an object whose values are all null is left out, so it is `omittedWhenNull` with the
+  `INCLUDE_NULL_VALUES` an object whose values are all null is left out, so it is `omitted-when-null` with the
   reason `all-fields-null` when every field in it can be null. With `INCLUDE_NULL_VALUES` it is always
   written, its keys null, however deeply nested: `{"a":{"b":{"y":null}}}`. Both observed (see "Scalars in JSON").
   An object's keys come from adjacent columns; a key reused after another column, or both a value and an object, is refused
@@ -3668,7 +3668,7 @@ What each constructor gives, every rule observed on SQL Server 2025 RTM-CU10 and
 
 | Constructor | Default null option | IR |
 |---|---|---|
-| `json_object('k': v, …)` | `NULL ON NULL`: a null value's key is kept, with null | an object; each field's presence is `always`, or `omittedWhenNull` under `ABSENT ON NULL`. Never null. Keys must be literals: a key that is an expression makes the keys data (`unsupported-expression`), and a repeated key is written twice (`duplicate-column`). Keys differing in case are two keys |
+| `json_object('k': v, …)` | `NULL ON NULL`: a null value's key is kept, with null | an object; each field's presence is `always`, or `omitted-when-null` under `ABSENT ON NULL`. Never null. Keys must be literals: a key that is an expression makes the keys data (`unsupported-expression`), and a repeated key is written twice (`duplicate-column`). Keys differing in case are two keys |
 | `json_array(v, …)` | `ABSENT ON NULL`: a null element is dropped and the rest close up | under `NULL ON NULL`, or when no element can be null, a tuple; otherwise an array of the elements' types (a union when they differ) with `minItems` the elements never null and `maxItems` all of them. Never null |
 | `json_arrayagg(v [ORDER BY …])` | `ABSENT ON NULL` | an array of v; items nullable only under `NULL ON NULL`; `minItems` 1 when no item can be dropped |
 | `json_objectagg(k: v)` | `NULL ON NULL` | a record of v; values nullable only under `NULL ON NULL`. Every key is a string, whatever k's type; a repeated key is written each time |
@@ -3697,7 +3697,7 @@ in `tests/Haruspex.DifferentialTests/JsonFunctionObservationTests.cs`:
   `json-text` with the shape as `content`. `json_query(f(…))` embeds it as JSON, and so does a call of a function
   returning `json`, without `json_query`.
 - **Its nullability is the body's.** FOR JSON over no rows returns NULL from the function (so a FOR JSON PATH key
-  holding it is left out: `omittedWhenNull`, `empty-subquery`); a constructor never returns NULL.
+  holding it is left out: `omitted-when-null`, `empty-subquery`); a constructor never returns NULL.
 - **Parameters** inside the body are nullable (`parameter`), since the shape is the same for every call, and keep their
   type's facets: an argument is converted to the parameter's type (a string cut short, a decimal rounded). With
   `RETURNS NULL ON NULL INPUT` they are non-null, because a null argument makes the call NULL without running the
@@ -3805,10 +3805,10 @@ rules, each observed, are above ("Expressions", "Table-valued functions",
   String `+` is null when an operand is, which holds whether or not the session concatenates NULL as empty.
 - A table-valued function's columns carry their reasons from its body or its return table: a `nullable-column` names the base
   table's column, or `<function>.<column>` for a multi-statement function's declared table; an argument that may be null keeps
-  its reasons through the body, and one not modelled is `parameter`. A result may be `atMostOne` through a function's key or
+  its reasons through the body, and one not modelled is `parameter`. A result may be `at-most-one` through a function's key or
   its one row per call.
 - A `NOLOCK` or `READUNCOMMITTED` hint, or `READ UNCOMMITTED` set in the procedure or a caller, removes the keys of what it
-  reads, so a result once `atMostOne` by a key is `many`. An isolation level the outermost caller sets is not seen: the
+  reads, so a result once `at-most-one` by a key is `many`. An isolation level the outermost caller sets is not seen: the
   IR assumes it does not read uncommitted.
 
 ### CASE, IIF, CHOOSE, NULLIF and COALESCE over JSON

@@ -221,7 +221,7 @@ public partial class IrComparisonTests
 
         Assert.Equal(
             [
-                "shop.list_orders results[0]: rows changed from many to atMostOne",
+                "shop.list_orders results[0]: rows changed from many to at-most-one",
                 "shop.list_orders results[0][]: type renamed from ListOrdersRow to ListOrdersResult1Row",
 
                 // The filter proves the key's value too (decision 0153).
@@ -289,7 +289,7 @@ public partial class IrComparisonTests
         var before = Hand(new() { ["Row"] = Row(Field("id", Int, nullable: true)) }, "Row");
         var after = Hand(new() { ["Row"] = Row(Field("id", Int, nullable: true) with { Presence = IrPresence.OmittedWhenNull }) }, "Row");
 
-        Assert.Equal(["shop.list_orders results[0][].id: presence changed from always to omittedWhenNull"], Changes(before, after));
+        Assert.Equal(["shop.list_orders results[0][].id: presence changed from always to omitted-when-null"], Changes(before, after));
     }
 
     [Fact]

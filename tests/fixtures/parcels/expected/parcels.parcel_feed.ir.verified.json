@@ -269,7 +269,7 @@
           "type": {
             "ref": "ParcelFeedOptions"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -318,7 +318,7 @@
             "kind": "any-json",
             "objectOrArray": true
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

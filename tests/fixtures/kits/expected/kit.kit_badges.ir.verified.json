@@ -235,7 +235,7 @@
             "kind": "unknown",
             "reason": "json-shape-unknown"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -292,7 +292,7 @@
             "kind": "unknown",
             "reason": "json-shape-unknown"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

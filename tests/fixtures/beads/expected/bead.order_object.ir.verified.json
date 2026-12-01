@@ -53,7 +53,7 @@
               "at": "procedures/order_object.sql:9:1"
             }
           ],
-          "cardinality": "atMostOne"
+          "cardinality": "at-most-one"
         }
       ]
     }
@@ -139,7 +139,7 @@
           "type": {
             "kind": "boolean"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -153,7 +153,7 @@
           "type": {
             "kind": "boolean"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -335,7 +335,7 @@
             },
             "valuesNullable": false
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -350,7 +350,7 @@
             "kind": "unknown",
             "reason": "json-shape-unknown"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

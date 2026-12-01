@@ -226,7 +226,7 @@ in it, so it can't state:
     "results": [{                     // null when they cannot be listed
       "encoding": "json", "type": { "ref": "GetOrderRow" },
       "mayBeAbsent": true, "absentBecause": [{ "rule": "no-rows", "at": "procedures/get_order.sql:7:5" }],
-      "cardinality": "atMostOne"      // how many rows: "one", "atMostOne" or "many"
+      "cardinality": "at-most-one"    // how many rows: "one", "at-most-one" or "many"
     }]
   }],
   "types": {                          // named object types, sorted by name
@@ -234,7 +234,7 @@ in it, so it can't state:
       "identity": { "procedure": "sales.get_order", "path": "results[0]" },   // what it is, whatever it is named
       "fields": [
       { "name": "shippedAt", "description": "When the order left the warehouse.", "type": { "kind": "datetime", "format": "offset", "sql": "datetimeoffset(0)" },
-        "presence": "omittedWhenNull", "nullable": true,
+        "presence": "omitted-when-null", "nullable": true,
         "nullableBecause": [{ "rule": "nullable-column", "at": "sales.order.shipped_at" }],
         "from": [{ "column": "sales.order.shipped_at", "sql": "datetimeoffset(0)", "at": "tables/order.sql:6:5" }] },  // where it is read from
       { "name": "status", "type": { "kind": "string", "sql": "varchar(10)",
@@ -439,7 +439,7 @@ A type node is one of these, and nothing else:
 
 A named object type, in `types`, is `{ "kind": "object", "recursive"?, "nameDeclared"?, "open"?, "identity"?, "fields": […] }`; each field is
 `{ "name", "description"?, "type", "presence", "nullable", "nullableBecause"?, "from"?, "sides"? }`. `presence` is `always` (the key is there, null or not),
-`omittedWhenNull` (the key is left out when the value is null), or (0.24) `optional` (the key may be left out whatever its
+`omitted-when-null` (the key is left out when the value is null), or (0.24) `optional` (the key may be left out whatever its
 value, and when it is there, its value is null only with a reason). A combined document has `optional` where one of its
 databases doesn't return the key, or one leaves it out when null where the other sends the null; and (0.28) a document has it in
 JSON a column is declared to hold, for a key the schema doesn't require: the application may leave it out, or write it null where
@@ -746,7 +746,7 @@ of one name win, where `mssql` collects them into an array.
   same way.
 - **The IR describes calls that succeed.** A path that ends in an error the caller sees describes no call that returns, and
   is left out.
-- **A result says how many rows it returns** (`cardinality`): `one`, `atMostOne` or `many`, counting a rowset's rows, or a
+- **A result says how many rows it returns** (`cardinality`): `one`, `at-most-one` or `many`, counting a rowset's rows, or a
   JSON result's objects (its array's items, or its one object without the array). It is how many the query returns when it
   runs; whether the result set may be missing is `absentBecause`. `many` claims nothing. A generated client can return one
   row, or a row or null, rather than a list. Emitters bound an array result by it. A rowset that may be absent reads as
@@ -945,7 +945,9 @@ other version, saying to write the file again from its source, and every documen
 ([decision 0162](../../docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md)). What any document claims is what a 0.45
 document of the same source claimed. The rules that held a label to what a document holds are gone; those that hold whatever
 it holds stay, and one becomes a rule of its own: a document that names its baseline's writer names its own. A set may be named `output` or `returnValue`: the `mssql` emitter
-refuses those names (HAR5203), since they are its keys, not the format's. A document may name
+refuses those names (HAR5203), since they are its keys, not the format's. Two values take the kebab case every other value
+has: the presence `omittedWhenNull` is `omitted-when-null`, and the cardinality `atMostOne` is `at-most-one` (its page moves to
+`reasons/at-most-one`). A document may name
 no writer (`source.writtenBy`), as one a program writes through the library may not; every document haruspex's command line
 writes names one. After 0.46 a version is labelled by content again, as decision 0024 says.
 

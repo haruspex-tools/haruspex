@@ -89,7 +89,7 @@
               "at": "procedures/batch_rows.sql:5:1"
             }
           ],
-          "cardinality": "atMostOne"
+          "cardinality": "at-most-one"
         }
       ]
     }

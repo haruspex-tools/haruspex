@@ -95,7 +95,7 @@
         {
           "code": "HAR6014",
           "severity": "error",
-          "message": "kennel.list_dogs results[0][].name: presence changed from omittedWhenNull to always. Why, once generated: haruspex explain kennel.list_dogs name",
+          "message": "kennel.list_dogs results[0][].name: presence changed from omitted-when-null to always. Why, once generated: haruspex explain kennel.list_dogs name",
           "file": "db/procedures.sql",
           "line": 1,
           "column": 1,

@@ -53,7 +53,7 @@
               "at": "procedures/get_image_json.sql:2:1"
             }
           ],
-          "cardinality": "atMostOne"
+          "cardinality": "at-most-one"
         }
       ]
     }
@@ -110,7 +110,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -178,7 +178,7 @@
             "kind": "bytes",
             "sql": "varbinary(max)"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

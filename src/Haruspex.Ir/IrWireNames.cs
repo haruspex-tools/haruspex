@@ -67,7 +67,7 @@ public static class IrWireNames
     public static string Of(IrCardinality value) => value switch
     {
         IrCardinality.Many => "many",
-        IrCardinality.AtMostOne => "atMostOne",
+        IrCardinality.AtMostOne => "at-most-one",
         IrCardinality.One => "one",
     };
 
@@ -75,7 +75,7 @@ public static class IrWireNames
     public static string Of(IrPresence value) => value switch
     {
         IrPresence.Always => "always",
-        IrPresence.OmittedWhenNull => "omittedWhenNull",
+        IrPresence.OmittedWhenNull => "omitted-when-null",
         IrPresence.Optional => "optional",
     };
 

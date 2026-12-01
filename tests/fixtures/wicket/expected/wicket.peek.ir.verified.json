@@ -64,7 +64,7 @@
               "at": "procedures/peek.sql:5:1"
             }
           ],
-          "cardinality": "atMostOne"
+          "cardinality": "at-most-one"
         }
       ]
     }

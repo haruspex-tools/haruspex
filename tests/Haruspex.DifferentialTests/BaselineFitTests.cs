@@ -152,7 +152,7 @@ public partial class BaselineFitTests(SqlServerFixture server)
             "CREATE PROCEDURE drift.get_card AS SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH;",
             [
                 "refused: drift.get_card results[0][].note: became nullable",
-                "refused: drift.get_card results[0][].note: presence changed from always to omittedWhenNull",
+                "refused: drift.get_card results[0][].note: presence changed from always to omitted-when-null",
             ],
             Ending.ResultRefused),
         new("a new parameter without a default",
@@ -214,7 +214,7 @@ public partial class BaselineFitTests(SqlServerFixture server)
         new("a key left out when null that now arrives as null",
             "CREATE PROCEDURE drift.get_slip AS SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH;",
             "CREATE PROCEDURE drift.get_slip AS SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH, INCLUDE_NULL_VALUES;",
-            ["refused: drift.get_slip results[0][].note: presence changed from omittedWhenNull to always"],
+            ["refused: drift.get_slip results[0][].note: presence changed from omitted-when-null to always"],
             Ending.ResultRefused),
         new("a JSON result that may now not be sent",
             "CREATE PROCEDURE drift.get_stub @show int AS SELECT CAST(1 AS int) AS id WHERE @show = 1 FOR JSON PATH;",

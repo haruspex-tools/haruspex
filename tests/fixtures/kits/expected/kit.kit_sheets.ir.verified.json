@@ -275,7 +275,7 @@
               "ref": "KitSheetsResult1Part"
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -300,7 +300,7 @@
               "ref": "KitSheetsResult1CopiedItem"
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

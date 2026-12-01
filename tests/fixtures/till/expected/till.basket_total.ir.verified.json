@@ -66,7 +66,7 @@
             }
           },
           "mayBeAbsent": false,
-          "cardinality": "atMostOne"
+          "cardinality": "at-most-one"
         }
       ]
     }

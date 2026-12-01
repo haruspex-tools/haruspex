@@ -81,7 +81,7 @@ public partial class CliTests
 
     [Theory]
     [InlineData("", "many")]
-    [InlineData(""" "builds": ["atelier-extract.dacpac"],""", "atMostOne")]
+    [InlineData(""" "builds": ["atelier-extract.dacpac"],""", "at-most-one")]
     public void An_extract_s_key_constraints_hold_only_when_the_config_file_declares_it_a_build(string builds, string cardinality)
     {
         // Declaring it a build is the user's assumption that its keys are enforced (decision 0120): pk_shelf's index is in fact

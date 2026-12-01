@@ -74,7 +74,7 @@ emitter's mistakes. It checks what the IR claims:
 
 - a field with no `nullableBecause` is never null;
 - every key present is one the type has, at most once, and every key whose presence is `always` is there;
-  a key that is `omittedWhenNull` is never present with a null;
+  a key that is `omitted-when-null` is never present with a null;
 - a result without `mayBeAbsent` always comes back (a FOR JSON result with no row is absent, which needs `no-rows`);
 - a result returns no more rows than its `cardinality` allows, and exactly one when it is `one` (IR 0.8): a rowset's rows,
   or a FOR JSON result's objects;

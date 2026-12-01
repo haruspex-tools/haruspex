@@ -53,7 +53,7 @@
               "at": "procedures/vat_card.sql:3:1"
             }
           ],
-          "cardinality": "atMostOne"
+          "cardinality": "at-most-one"
         }
       ]
     }
@@ -201,7 +201,7 @@
               "fold": "Latin1_General_100_CS_AS.codepage"
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

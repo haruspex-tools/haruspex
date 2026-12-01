@@ -4,7 +4,7 @@ haruspex: 4 procedures, 3 unknowns. Wrote src/db/haruspex.ir.json and src/db/har
 ␛[1m3 changes since the last run:␛[0m
   ␛[33m~␛[0m kennel.get_dog results[0][].name: became nullable
   ␛[33m~␛[0m kennel.list_dogs results[0][].name: became nullable
-  ␛[33m~␛[0m kennel.list_dogs results[0][].name: presence changed from always to omittedWhenNull
+  ␛[33m~␛[0m kennel.list_dogs results[0][].name: presence changed from always to omitted-when-null
 3 unknowns, as before.
 --- standard error
 haruspex.json: ␛[1;33mwarning␛[0m ␛]8;;https://haruspex.tools/diagnostics/HAR4204␛\HAR4204␛]8;;␛\: kennel.find_dogs: its result sets are unknown: EXEC sp_executesql @sql runs dynamic SQL, a string built when the procedure runs, so its result sets are not known. (procedures.sql:9:1) Declare them in haruspex.json under procedures["kennel.find_dogs"].results, as "none" or a JSON Schema, or declare the results of the procedure that runs it.

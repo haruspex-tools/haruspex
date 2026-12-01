@@ -182,7 +182,7 @@
               "ref": "ProductRefsResult1Ref"
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -211,7 +211,7 @@
               "ref": "ProductRefsResult1FirstTag"
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

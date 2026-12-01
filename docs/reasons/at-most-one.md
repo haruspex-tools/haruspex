@@ -1,4 +1,4 @@
-# The cardinality `atMostOne`
+# The cardinality `at-most-one`
 
 A cardinality, `IrCardinality.AtMostOne` in the IR's model. A result returns at most one row: `TOP (1)`, `FETCH NEXT 1`, or a filter that fixes a key.
 

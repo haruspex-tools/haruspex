@@ -190,7 +190,7 @@
               "ref": "OptionsTextOptions"
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

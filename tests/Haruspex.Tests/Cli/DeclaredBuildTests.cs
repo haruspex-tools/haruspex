@@ -80,7 +80,7 @@ public class DeclaredBuildTests
         Assert.True(exitCode == 0, error);
         var ir = Ir(folder);
         Assert.Equal(declared ? """["atelier-extract.dacpac"]""" : null, ir["source"]!["builds"]?.ToJsonString());
-        Assert.Equal(declared ? "atMostOne" : "many", Cardinality(ir));
+        Assert.Equal(declared ? "at-most-one" : "many", Cardinality(ir));
     }
 
     [Theory]
@@ -119,7 +119,7 @@ public class DeclaredBuildTests
 
         Assert.True(exitCode == 0, error);
         var ir = Ir(folder);
-        Assert.Equal(declared ? "atMostOne" : "many", Cardinality(ir));
+        Assert.Equal(declared ? "at-most-one" : "many", Cardinality(ir));
         Assert.Equal(declared ? """["atelier-extract.dacpac"]""" : null, ir["source"]!["builds"]?.ToJsonString());
         Assert.Null(ir["source"]!["package"]);
     }

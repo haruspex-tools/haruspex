@@ -179,7 +179,7 @@
           "type": {
             "ref": "StagedOptionsOptions"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

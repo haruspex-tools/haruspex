@@ -168,7 +168,7 @@ public class ResultsDeclarationTests
         Assert.Equal(1, tags.MinItems);
         Assert.Equal(["name"], declared.Types[Assert.IsType<IrRef>(tags.Items).Name].Fields.Select(f => f.Name));
 
-        // Not required, never null: may be left out, never null (FOR JSON's omittedWhenNull).
+        // Not required, never null: may be left out, never null (FOR JSON's omitted-when-null).
         Assert.Equal(IrPresence.OmittedWhenNull, fields["extra"].Presence);
         Assert.True(fields["extra"].Nullable);
         Assert.IsType<IrRecord>(fields["extra"].Type);

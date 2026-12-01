@@ -129,7 +129,7 @@
               }
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -388,7 +388,7 @@
           "type": {
             "ref": "ModifiedOptionsLabelled"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -414,7 +414,7 @@
           "type": {
             "ref": "ModifiedOptionsAttempted"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -440,7 +440,7 @@
           "type": {
             "ref": "ModifiedOptionsTagged"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -461,7 +461,7 @@
           "type": {
             "ref": "ModifiedOptionsRushed"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -509,7 +509,7 @@
           "type": {
             "ref": "ModifiedOptionsSigned"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

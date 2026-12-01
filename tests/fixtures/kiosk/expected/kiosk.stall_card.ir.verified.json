@@ -53,7 +53,7 @@
               "at": "procedures/stall_card.sql:5:1"
             }
           ],
-          "cardinality": "atMostOne"
+          "cardinality": "at-most-one"
         }
       ]
     }
@@ -103,7 +103,7 @@
             "kind": "unknown",
             "reason": "sqlcmd-variable"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -125,7 +125,7 @@
             "kind": "unknown",
             "reason": "sqlcmd-variable"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

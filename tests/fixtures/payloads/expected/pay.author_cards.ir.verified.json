@@ -236,7 +236,7 @@
           "type": {
             "ref": "AuthorCardsCard"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -250,7 +250,7 @@
           "type": {
             "ref": "AuthorCardsAbout"
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
@@ -271,7 +271,7 @@
               "ref": "AuthorCardsBook"
             }
           },
-          "presence": "omittedWhenNull",
+          "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {

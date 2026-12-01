@@ -77,7 +77,7 @@ haruspex: 3 procedures, 1 unknown. Wrote src/db/haruspex.ir.json and src/db/haru
   + kennel.count_dogs: added
   ~ kennel.get_dog results[0][].name: became nullable
   ~ kennel.list_dogs results[0][].name: became nullable
-  ~ kennel.list_dogs results[0][].name: presence changed from always to omittedWhenNull
+  ~ kennel.list_dogs results[0][].name: presence changed from always to omitted-when-null
 1 unknown, as before (--verbose lists them).
 ```
 

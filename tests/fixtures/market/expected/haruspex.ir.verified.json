@@ -67,7 +67,7 @@
             }
           },
           "mayBeAbsent": false,
-          "cardinality": "atMostOne"
+          "cardinality": "at-most-one"
         }
       ]
     },
@@ -234,7 +234,7 @@
             }
           },
           "mayBeAbsent": false,
-          "cardinality": "atMostOne"
+          "cardinality": "at-most-one"
         }
       ]
     },
@@ -339,7 +339,7 @@
             }
           },
           "mayBeAbsent": false,
-          "cardinality": "atMostOne"
+          "cardinality": "at-most-one"
         },
         {
           "name": "orders",
