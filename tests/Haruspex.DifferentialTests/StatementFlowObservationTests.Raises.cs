@@ -53,7 +53,7 @@ public partial class StatementFlowObservationTests
     [InlineData("ISNULL(@s, -32768) = 0", "@s")]
     [InlineData("NOT (@i IS NULL AND @nv IS NOT NULL)", "")]
     [InlineData("@m IS NULL", "")]
-    public async Task Comparisons_that_convert_nothing_or_only_widen_never_raise(string condition, string nulled)
+    public async Task Comparisons_that_convert_nothing_or_only_widen_never_raise(string condition, string madeNull)
     {
         // Integers and bits compare by widening the narrower; strings by converting a varchar to nvarchar, which can't fail; two
         // values of one type convert nothing. ISNULL converts its second argument to its first's type, which cuts a string short
@@ -66,7 +66,7 @@ public partial class StatementFlowObservationTests
         string[] runs = [
             Ends,
             string.Join(", ", ends.Select(_ => "NULL")),
-            string.Join(", ", ends.Select((a, k) => names[k] == nulled ? "NULL" : a)),
+            string.Join(", ", ends.Select((a, k) => names[k] == madeNull ? "NULL" : a)),
         ];
 
         foreach (var setting in new[] { "ON", "OFF" })
