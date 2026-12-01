@@ -12,8 +12,8 @@ internal sealed partial class Typer
 {
     /// <summary>
     /// Whether <paramref name="condition"/> can't raise an error at run time, under any session setting: <c>NOT</c>, <c>AND</c> and
-    /// <c>OR</c> over <c>IS [NOT] NULL</c>, comparisons, <c>BETWEEN</c>, <c>IN</c> of a list and <c>LIKE</c> of a pattern not of a max
-    /// type and without <c>ESCAPE</c>,
+    /// <c>OR</c> over <c>IS [NOT] NULL</c>, comparisons, <c>BETWEEN</c>, <c>IN</c> of a list and <c>LIKE</c> of a pattern whose type
+    /// can't be max and without <c>ESCAPE</c>,
     /// each of operands that read a variable or a literal (or <c>ISNULL</c> or <c>COALESCE</c> of them) and that the server compares
     /// without a conversion that can fail. False for anything else: arithmetic, a conversion that may fail, a function, a subquery.
     /// </summary>
@@ -35,11 +35,25 @@ internal sealed partial class Typer
             // LIKE converts both sides to strings; of strings that conversion is only to Unicode. But a pattern of a max type past
             // 8,000 bytes is cut short with an error (8152), and an ESCAPE of more than one character fails (506), so neither is
             // counted (observed: A_like_pattern_of_a_max_type_past_8000_bytes_raises_and_one_of_another_type_never_does).
-            LikePredicate { EscapeExpression: null } like => Text(Quiet(like.FirstExpression)) && Quiet(like.SecondExpression) is { IsNull: true } or { Type: { Type.Family: TypeFamily.String, Length: not -1 } },
+            LikePredicate { EscapeExpression: null } like => Text(Quiet(like.FirstExpression)) && Text(Quiet(like.SecondExpression)) && Bounded(like.SecondExpression),
             _ => false,
         };
 
         static bool Text(QuietOperand? operand) => operand is { IsNull: true } or { Type.Type.Family: TypeFamily.String };
+
+        // A LIKE pattern whose type can't be max: a variable declared so, a literal the server types with its length (at most 4,000
+        // UTF-16 code units, or 2,000 characters of varchar, which take at most four bytes each, so never past 8,000 bytes; longer
+        // ones the server types max), NULL, or ISNULL of such a first argument, whose type it takes. COALESCE takes its widest
+        // argument's length, and anything else isn't known not to be max.
+        bool Bounded(ScalarExpression pattern) => pattern switch
+        {
+            ParenthesisExpression { Collation: null } parenthesis => Bounded(parenthesis.Expression),
+            NullLiteral => true,
+            StringLiteral literal when !literal.Value.Contains("$(", StringComparison.Ordinal) => literal.Value.Length <= (literal.IsNational ? 4000 : 2000),
+            VariableReference => Quiet(pattern) is { Type: { Type.Family: TypeFamily.String, Length: not -1 } },
+            FunctionCall { CallTarget: null, Parameters: [var first, _] } call when BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) == ScalarFunctions.IsNull => Bounded(first),
+            _ => false,
+        };
 
         // Read for its type only when its every part can't raise: a variable, a literal, and ISNULL or COALESCE of them.
         QuietOperand? Quiet(ScalarExpression expression)

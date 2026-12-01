@@ -550,12 +550,16 @@ under every setting of `ARITHABORT` and `ANSI_WARNINGS` ([decision 0161](../../d
 - **Its comparisons**, with `BETWEEN` and `IN` of a list, compare two integers or bits (the narrower widens), two strings (a
   `varchar` converts to `nvarchar`, which can't fail), or two values of one type of a family that converts to nothing else; NULL
   compares with anything. A string compared with a number, a date or a GUID is converted to it and may not be one (245, 241,
-  8169), so it may raise. `LIKE` counts for two strings, a pattern whose type isn't max and no `ESCAPE`: a pattern of a max type
-  past 8,000 bytes is cut short with an error (8152), and an `ESCAPE` of two characters fails (506).
+  8169), so it may raise. `LIKE` counts for two strings and no `ESCAPE`, and a pattern whose type can't be max: a variable
+  declared so, NULL, an `nvarchar` literal of at most 4,000 characters or a `varchar` one of at most 2,000 (four bytes at most
+  each), or `ISNULL` of such a first argument. A pattern of a max type past 8,000 bytes is cut short with an error (8152), and the
+  server types a longer literal, and `COALESCE` with a max argument, as max; an `ESCAPE` of two characters fails (506).
 - **`NOT`, `AND`, `OR` and `IS [NOT] NULL`** of what can't raise can't raise either.
 
 `Comparisons_that_convert_nothing_or_only_widen_never_raise` observes each form at the ends of each type's range under both
-settings, `A_like_pattern_of_a_max_type_past_8000_bytes_raises_and_one_of_another_type_never_does` the pattern's length, and `Conditions_that_convert_by_precedence_overflow_or_read_a_subquery_raise` each that raises. A form not listed, such as
+settings, `A_like_pattern_of_a_max_type_past_8000_bytes_raises_and_one_of_another_type_never_does`,
+`A_like_pattern_literal_past_4000_nchar_is_max_and_raises` and
+`A_like_pattern_of_coalesce_takes_its_widest_argument_s_type_and_may_raise` the pattern's type, and `Conditions_that_convert_by_precedence_overflow_or_read_a_subquery_raise` each that raises. A form not listed, such as
 a `decimal` compared with an `int`, which the server does without an error in every case tried, still may raise until it is
 observed: that claims less, never more.
 

@@ -17,6 +17,7 @@ public partial class NullArgumentTests
     [InlineData("@y BETWEEN 1 AND @b")]
     [InlineData("@k LIKE N'g%'")]
     [InlineData("@pm LIKE @p")]
+    [InlineData("@k LIKE ISNULL(@p, @pm)")]
     [InlineData("@d = @e")]
     [InlineData("NOT (@y > 0 AND @k <> N'gift')")]
     [InlineData("COALESCE(@k, @v, N'') = N''")]
@@ -49,6 +50,8 @@ public partial class NullArgumentTests
     [InlineData("(SELECT t.id FROM dbo.t AS t) = @y")]
     [InlineData("@k LIKE N'a' ESCAPE N'b'")]
     [InlineData("@k LIKE @pm")]
+    [InlineData("@k LIKE COALESCE(@p, @pm)")]
+    [InlineData("@k LIKE COALESCE(@k, @p)")]
     [InlineData("COALESCE(@t, '300') = @y")]
     [InlineData("COALESCE(@t, '300') IS NULL")]
     [InlineData("@k COLLATE Latin1_General_CI_AS = N'gift'")]
@@ -71,5 +74,20 @@ public partial class NullArgumentTests
 
         Assert.True(parameter.Nullable);
         Assert.Contains("lets the procedure go on to the INSERT at p.sql:3:6", Assert.Single(parameter.NullableBecause).Detail, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, 4000, true)]
+    [InlineData(true, 4001, false)]
+    [InlineData(false, 2000, true)]
+    [InlineData(false, 2001, false)]
+    public void A_like_pattern_literal_can_t_raise_only_while_the_server_types_it_short_of_max(bool national, int length, bool quiet)
+    {
+        // A_like_pattern_literal_past_4000_nchar_is_max_and_raises: a longer literal is typed max, and past 8,000 bytes as the
+        // subject's type it is cut short with an error. A varchar literal is counted only to 2,000 characters, four bytes at most each.
+        var pattern = (national ? "N'" : "'") + new string('%', length) + "'";
+        var parameter = Parameter($"IF @x IS NULL OR @k LIKE {pattern} THROW 50001, N'x', 1;\nINSERT INTO dbo.t (id) VALUES (1);", parameters: Typed);
+
+        Assert.Equal(!quiet, parameter.Nullable);
     }
 }

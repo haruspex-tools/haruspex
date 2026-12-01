@@ -151,4 +151,31 @@ public partial class StatementFlowObservationTests
 
         yield return arguments[start..].Trim();
     }
+
+    [Theory]
+    [InlineData(4000, null)]
+    [InlineData(4001, 8152)]
+    public async Task A_like_pattern_literal_past_4000_nchar_is_max_and_raises(int length, int? error)
+    {
+        // The server types an nvarchar literal of more than 4,000 characters as nvarchar(max), so as a LIKE pattern it raises 8152
+        // as a variable of that type does; one of 4,000 never does.
+        string[] setup = [$"CREATE PROCEDURE dbo.obs_like_literal @s nvarchar(10) AS IF @s LIKE N'{new string('%', length)}' SELECT 1 AS t; ELSE SELECT 0 AS t;"];
+
+        Assert.Equal(error, await Fails(setup, "EXEC dbo.obs_like_literal N'a';"));
+    }
+
+    [Fact]
+    public async Task A_like_pattern_of_coalesce_takes_its_widest_argument_s_type_and_may_raise()
+    {
+        // COALESCE of nvarchar(10) and nvarchar(max) is nvarchar(max): with the first NULL and the second past 4,000 characters, the
+        // pattern raises 8152. ISNULL takes its first argument's type, so with nvarchar(10) first it never does.
+        string[] setup = [
+            "CREATE PROCEDURE dbo.obs_like_coalesce @s nvarchar(10), @short nvarchar(10), @long nvarchar(max) AS IF @s LIKE COALESCE(@short, @long) SELECT 1 AS t; ELSE SELECT 0 AS t;",
+            "CREATE PROCEDURE dbo.obs_like_isnull @s nvarchar(10), @short nvarchar(10), @long nvarchar(max) AS IF @s LIKE ISNULL(@short, @long) SELECT 1 AS t; ELSE SELECT 0 AS t;",
+        ];
+        const string Long = "DECLARE @long nvarchar(max) = REPLICATE(CAST(N'%' AS nvarchar(max)), 5000);";
+
+        Assert.Equal(8152, await Fails(setup, $"{Long} EXEC dbo.obs_like_coalesce N'a', NULL, @long;"));
+        Assert.Null(await Fails(setup, $"{Long} EXEC dbo.obs_like_isnull N'a', NULL, @long;"));
+    }
 }

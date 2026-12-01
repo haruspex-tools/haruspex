@@ -30,7 +30,8 @@ the combined document fits both.
 *A condition that can't raise adds no failed path.* 0158 followed a path past any `IF` whose condition wasn't only `IS [NOT] NULL`
 tests of variables, as one that failed and goes on. Most conditions can't raise: `@kind = N'gift'` compares two strings. One place,
 `Typer.NeverRaises`, decides it from what is observed: comparisons of integers or bits, of strings, or of two values of one type;
-`BETWEEN` and `IN` of a list of the same; `LIKE` of two strings without `ESCAPE` and with a pattern whose type isn't max; `ISNULL` and `COALESCE` whose conversions only widen or cut a
+`BETWEEN` and `IN` of a list of the same; `LIKE` of two strings without `ESCAPE` and with a pattern whose type can't be max (a variable declared so, NULL, a literal of at
+most 4,000 `nvarchar` or 2,000 `varchar` characters, or `ISNULL` of such a first argument); `ISNULL` and `COALESCE` whose conversions only widen or cut a
 string short; and `NOT`, `AND`, `OR` and `IS [NOT] NULL` over them, all of operands that read a variable or a literal. Anything
 else may raise. Such a condition names no error in `refusedBy`, and a write after its `IF` no longer lets the NULL through.
 
@@ -56,7 +57,10 @@ through: `IF COALESCE(@tiny, '300') = '300' THROW … ELSE INSERT …` refused i
   an `OR`). A `LIKE` pattern of a max type past 8,000 bytes raises 8152 (4,001 characters of `nvarchar(max)`, or of `varchar(max)`
   against an `nvarchar` subject), at every setting; one of `varchar(8000)`, `char(8000)` or `nvarchar(4000)` never does, against
   an `nvarchar(max)` subject of 9,000 characters
-  (`A_like_pattern_of_a_max_type_past_8000_bytes_raises_and_one_of_another_type_never_does`). A string compared with an `int` raises 245, with a `date` 241,
+  (`A_like_pattern_of_a_max_type_past_8000_bytes_raises_and_one_of_another_type_never_does`). The server types an `nvarchar`
+  literal of 4,001 characters, and `COALESCE` of `nvarchar(10)` and `nvarchar(max)`, as max, and each raises 8152 as a pattern
+  past that length; `ISNULL` of the same, first argument `nvarchar(10)`, doesn't (`A_like_pattern_literal_past_4000_nchar_is_max_and_raises`,
+  `A_like_pattern_of_coalesce_takes_its_widest_argument_s_type_and_may_raise`). A string compared with an `int` raises 245, with a `date` 241,
   with a `uniqueidentifier` 8169; `ISNULL(@tinyint, 300)` 220 and `ISNULL(@int, @bigint)` 8115; arithmetic, `CAST` and `ABS` overflow;
   a subquery of two rows raises 512 and one that divides by zero 8134; `ESCAPE N'ab'` raises 506
   (`Conditions_that_convert_by_precedence_overflow_or_read_a_subquery_raise`).
