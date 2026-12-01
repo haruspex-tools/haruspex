@@ -16,7 +16,7 @@ export const MemberDatesRowSchema = z.object({
   minutes_alive: z.string().regex(/^(0|-?[1-9]\d{0,18})$/).refine((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, { error: "Outside the range of bigint" }).nullable(),
   /**
    * Its type is int, where gym.member.joined is date: what it is computed with makes it another type.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain gym.member_dates day_number
    */

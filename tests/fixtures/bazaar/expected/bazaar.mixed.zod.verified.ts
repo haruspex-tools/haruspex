@@ -10,7 +10,7 @@ export const MixedResult1RowSchema = z.object({
   /**
    * The driver may round decimal(38,8) past its bounds in a row, so they are not checked.
    * Its type is decimal(38,8), where bazaar.auction_lot.hammer is decimal(38,10) and bazaar.auction_lot.reserve is decimal(30,0): what it is computed with makes it another type.
-   * May be null: a decimal rounded to fewer places is null under a caller's NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off (precision-loss).
+   * May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss).
    * May be null: it is, or may be, the NULL literal (null-literal).
    * To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
    * Why: haruspex explain bazaar.mixed '#1.price'
@@ -53,7 +53,7 @@ export type MixedResult3Row = z.infer<typeof MixedResult3RowSchema>
 export const MixedResult4RowSchema = z.object({
   /**
    * The driver may round decimal(38,0) past its bounds in a row, so they are not checked.
-   * May be null: a decimal rounded to fewer places is null under a caller's NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off (precision-loss).
+   * May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss).
    * To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
    * Why: haruspex explain bazaar.mixed '#4.band'
    */
@@ -88,7 +88,7 @@ export const MixedResult7RowSchema = z.object({
   qty_or_price: z.number().multipleOf(1e-4),
   /**
    * The driver may round numeric(38,0) past its bounds in a row, so they are not checked.
-   * May be null: a decimal rounded to fewer places is null under a caller's NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off (precision-loss).
+   * May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss).
    * To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
    * Why: haruspex explain bazaar.mixed '#7.big_or_half'
    */

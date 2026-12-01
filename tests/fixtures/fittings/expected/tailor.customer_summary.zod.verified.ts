@@ -10,7 +10,7 @@ export const CustomerSummaryRowSchema = z.object({
   name: z.string().max(40),
   /**
    * Its type is int, where tailor.customer.band is tinyint: what it is computed with makes it another type.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain tailor.customer_summary next_band
    */
@@ -39,7 +39,7 @@ export const CustomerSummaryRowSchema = z.object({
   size_or_m10: z.string().max(3),
   /**
    * Its type is int, where tailor.customer.born is date: what it is computed with makes it another type.
-   * May be null: COUNT is an int, null past 2,147,483,647 rows when the caller's session has ANSI_WARNINGS and ARITHABORT off (count-overflow).
+   * May be null: COUNT is an int, which past 2,147,483,647 rows the engine or the caller's session may make null (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (count-overflow).
    * To change it: use COUNT_BIG, or declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session".
    * Why: haruspex explain tailor.customer_summary with_birthday
    */

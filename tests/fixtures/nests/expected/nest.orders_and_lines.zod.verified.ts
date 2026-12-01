@@ -19,7 +19,7 @@ export const OrdersAndLinesLItemSchema = z.object({
   sku: z.string().max(8).optional(),
   /**
    * May be null: it comes from the optional side of an outer join, which has no row when nothing matches (unmatched-row).
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.

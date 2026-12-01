@@ -6,7 +6,7 @@ export const AttemptedReadingsRowSchema = z.object({
   sample_id: z.int32(),
   /**
    * Its type is decimal(10,2), where assay.sample.concentration is decimal(10,4): what it is computed with makes it another type.
-   * May be null: a decimal rounded to fewer places is null under a caller's NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off (precision-loss).
+   * May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss).
    * To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
    * Why: haruspex explain assay.attempted_readings attempted_2dp
    */

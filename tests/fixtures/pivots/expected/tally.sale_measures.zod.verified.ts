@@ -13,7 +13,7 @@ export const SaleMeasuresResult1RowSchema = z.object({
   region: z.string().max(10).nullable(),
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain tally.sale_measures '#1.mean_units'
@@ -29,7 +29,7 @@ export const SaleMeasuresResult2RowSchema = z.object({
    * The driver may round decimal(38,6) past its bounds in a row, so they are not checked.
    * Its type is decimal(38,6), where tally.sale.amount is decimal(9,2): what it is computed with makes it another type.
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
-   * May be null: a decimal rounded to fewer places is null under a caller's NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off (precision-loss).
+   * May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
    * Why: haruspex explain tally.sale_measures '#2.mean_amount'
@@ -69,7 +69,7 @@ export const SaleMeasuresResult5RowSchema = z.object({
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * May be null: STDEV and VAR are null over fewer than two values (too-few-values).
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain tally.sale_measures '#5.spread'
@@ -83,7 +83,7 @@ export const SaleMeasuresResult6RowSchema = z.object({
   region: z.string().max(10).nullable(),
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain tally.sale_measures '#6.variance'

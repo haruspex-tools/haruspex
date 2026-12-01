@@ -17,7 +17,7 @@ public partial class JsonSchemaEmitterTests
         var lines = Definition(Emit(document, new JsonSchemaOptions()), "LineCountRow")["properties"]!["lines"]!["description"]!.GetValue<string>();
         var none = Definition(Emit(document, new JsonSchemaOptions { Comments = IrComments.None }), "LineCountRow")["properties"]!["lines"]!["description"]!.GetValue<string>();
 
-        Assert.EndsWith("ANSI_WARNINGS and ARITHABORT off (count-overflow). To change it: use COUNT_BIG, or declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\". Why: haruspex explain shop.line_count lines", lines, StringComparison.Ordinal);
+        Assert.EndsWith("ANSI_WARNINGS and ARITHABORT off) (count-overflow). To change it: use COUNT_BIG, or declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\". Why: haruspex explain shop.line_count lines", lines, StringComparison.Ordinal);
         Assert.DoesNotContain("Why:", none, StringComparison.Ordinal);
     }
 }

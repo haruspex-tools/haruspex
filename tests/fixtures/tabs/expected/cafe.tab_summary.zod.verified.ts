@@ -24,7 +24,7 @@ export const TabSummaryRowSchema = z.object({
   /**
    * The driver may round decimal(19,2) past its bounds in a row, so they are not checked.
    * Its type is decimal(19,2), where cafe.tab_item.qty is smallint and cafe.menu_item.price is decimal(9,2): what it is computed with makes it another type.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain cafe.tab_summary subtotal_2dp
    */
@@ -38,7 +38,7 @@ export const TabSummaryRowSchema = z.object({
   /**
    * The driver may round decimal(20,2) past its bounds in a row, so they are not checked.
    * Its type is decimal(20,2), where cafe.tab_item.qty is smallint, cafe.menu_item.price is decimal(9,2) and cafe.tab_item.discount is decimal(5,2): what it is computed with makes it another type.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain cafe.tab_summary due
    */

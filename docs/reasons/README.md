@@ -56,9 +56,9 @@ Why a value may be null, or a result missing: the IR's `nullableBecause` and `ab
 | [`no-rows`](no-rows.md) | the query returns nothing when no rows match |
 | [`not-run`](not-run.md) | the statement that returns it may not run |
 | [`variable`](variable.md) | it is a variable that may not have been given a value that is never null |
-| [`count-overflow`](count-overflow.md) | `COUNT` is an `int`, null past 2,147,483,647 rows when the caller's session has `ANSI_WARNINGS` and `ARITHABORT` off |
-| [`arithmetic-overflow`](arithmetic-overflow.md) | arithmetic that overflows or divides by zero is null when the caller's session has `ANSI_WARNINGS` and `ARITHABORT` off |
-| [`precision-loss`](precision-loss.md) | a decimal rounded to fewer places is null under a caller's `NUMERIC_ROUNDABORT` on with `ANSI_WARNINGS` and `ARITHABORT` off |
+| [`count-overflow`](count-overflow.md) | `COUNT` is an `int`, which past 2,147,483,647 rows the engine or the caller's session may make null (in SQL Server, a session with `ANSI_WARNINGS` and `ARITHABORT` off) |
+| [`arithmetic-overflow`](arithmetic-overflow.md) | arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with `ANSI_WARNINGS` and `ARITHABORT` off) |
+| [`precision-loss`](precision-loss.md) | a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, `NUMERIC_ROUNDABORT` on with `ANSI_WARNINGS` and `ARITHABORT` off) |
 | [`failed-conversion`](failed-conversion.md) | `TRY_CAST` and `TRY_CONVERT` give null for a value that doesn't convert |
 | [`subtotal-row`](subtotal-row.md) | `ROLLUP`, `CUBE` or `GROUPING SETS` add subtotal rows, which hold null in it |
 | [`missing-for-action`](missing-for-action.md) | a `MERGE`'s `OUTPUT` has no value for it for some of its actions |
@@ -70,7 +70,7 @@ Why a value may be null, or a result missing: the IR's `nullableBecause` and `ab
 | [`json-null-or-absent`](json-null-or-absent.md) | it is read from JSON, which may hold null or nothing there |
 | [`empty-frame`](empty-frame.md) | a window function over a frame that may hold no row is null there |
 | [`window-edge`](window-edge.md) | `LAG` or `LEAD` without a default is null past the partition's edge |
-| [`domain-error`](domain-error.md) | a math function outside its domain is null when the caller's session has `ANSI_WARNINGS` and `ARITHABORT` off |
+| [`domain-error`](domain-error.md) | a math function outside its domain may be made null by the engine or the caller's session (in SQL Server, a session with `ANSI_WARNINGS` and `ARITHABORT` off) |
 | [`too-few-values`](too-few-values.md) | `STDEV` and `VAR` are null over fewer than two values |
 | [`unknown`](unknown.md) | its type is unknown, so nothing is proved of it |
 | [`declared`](declared.md) | its declaration says it may be |
@@ -95,7 +95,7 @@ Why a value or a result can't be typed: the IR's `unknowns` and `unknown` nodes.
 | [`unsupported-sql-type`](unsupported-sql-type.md) | a SQL type is not modelled yet |
 | [`unresolved-table`](unresolved-table.md) | a table it reads is not defined in the project |
 | [`unresolved-column`](unresolved-column.md) | a column can't be found, or is ambiguous, in the tables in scope |
-| [`unnamed-column`](unnamed-column.md) | a result column has no name |
+| [`unnamed-column`](unnamed-column.md) | a column has no name where one is needed, as in `FOR JSON` or `SELECT … INTO`, or is one of several without a name, read by name, whose first may be null |
 | [`duplicate-column`](duplicate-column.md) | two result columns claim the same key |
 | [`unresolved-recursion`](unresolved-recursion.md) | functions that call themselves reached no fixed point |
 | [`json-shape-unknown`](json-shape-unknown.md) | the JSON's shape is in the data, not the code |

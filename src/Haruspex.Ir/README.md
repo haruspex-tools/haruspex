@@ -438,8 +438,9 @@ taking a source of one folder as its `path`; two sources each of one place compa
 ([decision 0127](../../docs/decisions/0127-a-source-may-be-several-folders.md)).
 
 `source.session` (0.17) holds the options the callers' sessions are declared to set, by the dialect's name for each as the
-config file writes it, `true` for on and `false` for off: for `tsql`, `ansiWarnings`, `arithAbort`, `concatNullYieldsNull`,
-(0.18) `numericRoundAbort` and `unmask`. `unmask` is not a `SET` option but a permission: `true` says the callers hold
+config file writes it, `true` for on and `false` for off: for `tsql`, `ansiWarnings`, `arithAbort` and `concatNullYieldsNull`
+(each since 0.17), `numericRoundAbort` (since 0.18) and `unmask` (since 24 Nov 2026, within 0.30: a reader doesn't interpret the
+names, so a new one moved no version). `unmask` is not a `SET` option but a permission: `true` says the callers hold
 `UNMASK`, so a masked column gives them its values
 ([decision 0118](../../docs/decisions/0118-a-masked-column-claims-only-its-type-nullability-and-greatest-length.md)). Every claim in the document assumes them. It is left out when none is declared, and must not be
 written empty: then every claim holds whatever the callers set, as in every version before 0.17. A reader doesn't interpret
@@ -594,9 +595,9 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 | `no-rows` | (of a result) the query returns no row at all when nothing matches |
 | `not-run` | (of a result) the statement that returns it may not run, so the result set is missing, not empty |
 | `variable` | it is a variable, null until a value never null is assigned on every path |
-| `count-overflow` | it is a count, which overflows its type over enough rows, and the caller's session may make that null |
-| `arithmetic-overflow` | it is arithmetic or a conversion that can overflow or divide by zero, and the caller's session may make that null |
-| `precision-loss` | it is a decimal that may be rounded to fewer places, and the caller's session may make that null |
+| `count-overflow` | it is a count, which overflows its type over enough rows, and the engine or the caller's session may make that null |
+| `arithmetic-overflow` | it is arithmetic or a conversion that can overflow or divide by zero, and the engine or the caller's session may make that null |
+| `precision-loss` | it is a decimal that may be rounded to fewer places, and the engine or the caller's session may make that null |
 | `failed-conversion` | it is a conversion that gives null rather than an error when the value doesn't convert |
 | `subtotal-row` | it is a grouped column, and the query adds subtotal rows, which total over it and hold null in it |
 | `missing-for-action` | it is a column a statement taking several actions reports, which some of the actions don't set |
@@ -608,7 +609,7 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 | `json-null-or-absent` | it is read from JSON at a path, where the JSON may hold null, nothing, or the wrong kind of value |
 | `empty-frame` | it is a window function over a frame that may hold no row |
 | `window-edge` | it reads a row before or after the current one, which may be past the edge of its partition |
-| `domain-error` | it is a math function that may be given a value outside its domain, and the caller's session may make that null |
+| `domain-error` | it is a math function that may be given a value outside its domain, and the engine or the caller's session may make that null |
 | `too-few-values` | it is a sample statistic, null over fewer than two values |
 | `unknown` | its type is unknown, so nothing is proved about it |
 | `declared` | its declaration says it may be null, or absent (in declared results, in the config file or the SQL); `at` is the procedure declared |
@@ -635,7 +636,7 @@ source location. The same reason is the `reason` of the `unknown` node in place.
 | `unsupported-sql-type` | a SQL type not modelled yet |
 | `unresolved-table` | a table not defined in the project |
 | `unresolved-column` | a column that cannot be found, or is ambiguous, in the tables in scope |
-| `unnamed-column` | a result column without a name |
+| `unnamed-column` | a column without a name where a name is needed (`FOR JSON`, a table `SELECT … INTO` makes), or named after one the source doesn't record; a rowset's column without a name is typed in its place ("Columns without a name") |
 | `duplicate-column` | two result columns that claim the same key |
 | `unresolved-recursion` | functions that call themselves and reached no fixed point, or never return a value |
 | `json-shape-unknown` | JSON whose shape is in the data, not the project |
@@ -720,9 +721,12 @@ Some rules about names are the format's own, and some are the dialect's, carried
   dialect spells them, `@order_id` in T-SQL. The format gives the `@` no meaning: an emitter that makes a key of the name drops a
   leading `@` if there is one, and a dialect whose parameters have no such mark writes them without it.
 - **Comparing names ignoring case is the dialect's.** A reader refuses two columns of a table type whose names differ only in
-  case, and matches a key's columns to them ignoring case ("Conformance", above). That is T-SQL's rule as haruspex reads it, and
-  `IrJsonReader` applies it to every document whatever its `source.dialect`. A front end for a dialect in which two such names are
-  two columns would need the rule made the dialect's.
+  case, and matches a key's columns to them ignoring case ("Conformance", above). That is T-SQL's rule under a case-insensitive
+  collation, which haruspex assumes of every name: under a case-sensitive one SQL Server holds two such names apart, and haruspex
+  refuses a source that has two in one namespace rather than model them
+  ([decision 0119](../../docs/decisions/0119-names-that-differ-only-in-case-are-an-error.md)), so no document it writes holds a
+  pair. `IrJsonReader` applies the rule to every document whatever its `source.dialect`. A front end for a dialect, or a
+  collation, in which two such names are two columns would need the rule made the dialect's.
 
 ## Recursive types
 

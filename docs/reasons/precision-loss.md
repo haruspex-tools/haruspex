@@ -1,10 +1,12 @@
 # The null rule `precision-loss`
 
-A null rule, `IrNullRule.PrecisionLoss` in the IR's model. A value may be null, or a result missing, because a decimal rounded to fewer places is null under a caller's `NUMERIC_ROUNDABORT` on with `ANSI_WARNINGS` and `ARITHABORT` off.
+A null rule, `IrNullRule.PrecisionLoss` in the IR's model. A value may be null, or a result missing, because a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, `NUMERIC_ROUNDABORT` on with `ANSI_WARNINGS` and `ARITHABORT` off).
 
 ## What it means
 
 It is a decimal value that may be rounded to fewer places than it has: a conversion to a type of fewer places, an assignment that converts so, values brought to a common type of fewer places, arithmetic whose result keeps fewer places than its operands need, an average. In SQL Server that rounds silently by default, but with `NUMERIC_ROUNDABORT` on it is an error, NULL when the caller's session also has `ANSI_WARNINGS` and `ARITHABORT` off, and NULL under `TRY_CAST` and `TRY_CONVERT` whatever those are: a session a procedure cannot prevent.
+
+The rule names why, not which engine: in SQL Server the caller's session makes the value NULL, and a front end for an engine whose own rule gives NULL here would give the same rule.
 
 ## What to do
 

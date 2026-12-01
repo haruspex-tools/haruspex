@@ -20,7 +20,7 @@ export const ExactReadingsResult1RowSchema = z.object({
   doubled: z.number().min(-999999999.99).max(999999999.99).multipleOf(1e-2),
   standard: z.number().min(-99999999.99).max(99999999.99).multipleOf(1e-2),
   /**
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain assay.exact_readings '#1.text_standard'
    */
@@ -38,7 +38,7 @@ export const ExactReadingsResult1RowSchema = z.object({
   concentration_money: z.number().multipleOf(1e-4),
   /**
    * Its type is decimal(10,2), where assay.sample.absorbance is float: what it is computed with makes it another type.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain assay.exact_readings '#1.absorbance_2dp'
    */
@@ -50,7 +50,7 @@ export const ExactReadingsResult1RowSchema = z.object({
    */
   fee_4dp: z.number().multipleOf(1e-4),
   /**
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain assay.exact_readings '#1.concentration_rounded'
    */
@@ -64,14 +64,14 @@ export const ExactReadingsResult1RowSchema = z.object({
   /**
    * The driver may round decimal(23,13) past its bounds in a row, so they are not checked.
    * Its type is decimal(23,13), where assay.sample.dilution is decimal(10,2): what it is computed with makes it another type.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain assay.exact_readings '#1.unit'
    */
   unit: z.number().multipleOf(1e-13).nullable(),
   /**
    * The driver may round money past its bounds in a row, so they are not checked.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain assay.exact_readings '#1.fee_squared'
    */
@@ -94,7 +94,7 @@ export const ExactReadingsResult2RowSchema = z.object({
   total: z.number().multipleOf(1e-4),
   /**
    * The driver may round money past its bounds in a row, so they are not checked.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain assay.exact_readings '#2.mean_fee'
    */

@@ -9,21 +9,21 @@ import { z } from 'zod'
 export const AccountStatsResult1RowSchema = z.object({
   account_id: z.int32(),
   /**
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain ledger.account_stats '#1.avg_qty'
    */
   avg_qty: z.int32().nullable(),
   /**
    * Its type is int, where ledger.line.units is tinyint: what it is computed with makes it another type.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain ledger.account_stats '#1.avg_units'
    */
   avg_units: z.int32().nullable(),
   /**
    * Its type is int, where ledger.line.delta is smallint: what it is computed with makes it another type.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain ledger.account_stats '#1.avg_delta'
    */
@@ -31,7 +31,7 @@ export const AccountStatsResult1RowSchema = z.object({
   /**
    * The driver may round decimal(38,6) past its bounds in a row, so they are not checked.
    * Its type is decimal(38,6), where ledger.line.unit_price is decimal(19,2): what it is computed with makes it another type.
-   * May be null: a decimal rounded to fewer places is null under a caller's NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off (precision-loss).
+   * May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss).
    * To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
    * Why: haruspex explain ledger.account_stats '#1.avg_price'
    */
@@ -39,7 +39,7 @@ export const AccountStatsResult1RowSchema = z.object({
   /**
    * The driver may round decimal(38,6) past its bounds in a row, so they are not checked.
    * Its type is decimal(38,6), where ledger.line.rate is decimal(19,6): what it is computed with makes it another type.
-   * May be null: a decimal rounded to fewer places is null under a caller's NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off (precision-loss).
+   * May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss).
    * To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
    * Why: haruspex explain ledger.account_stats '#1.avg_rate'
    */
@@ -47,29 +47,29 @@ export const AccountStatsResult1RowSchema = z.object({
   /**
    * The driver may round numeric(38,6) past its bounds in a row, so they are not checked.
    * Its type is numeric(38,6), where ledger.line.discount is numeric(5,4): what it is computed with makes it another type.
-   * May be null: a decimal rounded to fewer places is null under a caller's NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off (precision-loss).
+   * May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss).
    * To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
    * Why: haruspex explain ledger.account_stats '#1.avg_discount'
    */
   avg_discount: z.number().multipleOf(1e-6).nullable(),
   /**
    * The driver may round money past its bounds in a row, so they are not checked.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain ledger.account_stats '#1.avg_fee'
    */
   avg_fee: z.number().multipleOf(1e-4).nullable(),
   /**
    * Its type is float, where ledger.line.score is real: what it is computed with makes it another type.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain ledger.account_stats '#1.avg_score'
    */
   avg_score: z.number().nullable(),
   /**
    * The driver may round decimal(38,38) past its bounds in a row, so they are not checked.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
-   * May be null: a decimal rounded to fewer places is null under a caller's NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off (precision-loss).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
+   * May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
    * Why: haruspex explain ledger.account_stats '#1.avg_frac'
@@ -99,7 +99,7 @@ export const AccountStatsResult1RowSchema = z.object({
   varp_score: z.number().nullable(),
   /**
    * May be null: STDEV and VAR are null over fewer than two values (too-few-values).
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain ledger.account_stats '#1.var_weight'
    */
@@ -112,7 +112,7 @@ export const AccountStatsResult2RowSchema = z.object({
    * The driver may round decimal(38,6) past its bounds in a row, so they are not checked.
    * Its type is decimal(38,6), where ledger.line.unit_price is decimal(19,2): what it is computed with makes it another type.
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
-   * May be null: a decimal rounded to fewer places is null under a caller's NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off (precision-loss).
+   * May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
    * Why: haruspex explain ledger.account_stats '#2.avg_price'

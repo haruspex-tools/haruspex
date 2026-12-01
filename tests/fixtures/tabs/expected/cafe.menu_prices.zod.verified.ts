@@ -20,7 +20,7 @@ export const MenuPricesRowSchema = z.object({
   price_with_tax: z.number().min(-999999999.999).max(999999999.999).multipleOf(1e-3),
   /**
    * Its type is int, where cafe.menu_item.price is decimal(9,2): what it is computed with makes it another type.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain cafe.menu_prices pence
    */

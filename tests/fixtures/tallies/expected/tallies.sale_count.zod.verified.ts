@@ -5,7 +5,7 @@ import { z } from 'zod'
 export const SaleCountRowSchema = z.object({
   /**
    * Column 1 has no name, so the mssql driver keys it ""; give it an alias to name it.
-   * May be null: COUNT is an int, null past 2,147,483,647 rows when the caller's session has ANSI_WARNINGS and ARITHABORT off (count-overflow).
+   * May be null: COUNT is an int, which past 2,147,483,647 rows the engine or the caller's session may make null (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (count-overflow).
    * To change it: use COUNT_BIG, or declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session".
    * Why: haruspex explain tallies.sale_count '[#1]'
    */

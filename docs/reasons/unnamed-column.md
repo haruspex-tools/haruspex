@@ -1,6 +1,6 @@
 # The unknown reason `unnamed-column`
 
-An unknown reason, `IrUnknownReason.UnnamedColumn` in the IR's model. A value or a result is unknown because a result column has no name.
+An unknown reason, `IrUnknownReason.UnnamedColumn` in the IR's model. A value or a result is unknown because a column has no name where one is needed, as in `FOR JSON` or `SELECT … INTO`, or is one of several without a name, read by name, whose first may be null.
 
 ## What it means
 

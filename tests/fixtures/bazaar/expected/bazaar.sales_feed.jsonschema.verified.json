@@ -57,7 +57,7 @@
           "maximum": 9223372036854775807
         },
         "amount": {
-          "description": "SQL type decimal(38,10). At most 10 decimal places, which multipleOf would check inexactly. decimal(38,10) has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: arithmetic-overflow (views/all_sales.sql:9:47). May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow). To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\", or wrap it in COALESCE or ISNULL. Why: haruspex explain bazaar.sales_feed '#1.amount'",
+          "description": "SQL type decimal(38,10). At most 10 decimal places, which multipleOf would check inexactly. decimal(38,10) has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: arithmetic-overflow (views/all_sales.sql:9:47). May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow). To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\", or wrap it in COALESCE or ISNULL. Why: haruspex explain bazaar.sales_feed '#1.amount'",
           "type": [
             "number",
             "null"
@@ -123,7 +123,7 @@
           "maximum": 9223372036854775807
         },
         "amount": {
-          "description": "SQL type decimal(38,10). At most 10 decimal places, which multipleOf would check inexactly. decimal(38,10) has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: arithmetic-overflow (views/all_sales.sql:9:47). May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow). To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\", or wrap it in COALESCE or ISNULL. Why: haruspex explain bazaar.sales_feed '#2.feed<json>[].amount'",
+          "description": "SQL type decimal(38,10). At most 10 decimal places, which multipleOf would check inexactly. decimal(38,10) has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: arithmetic-overflow (views/all_sales.sql:9:47). May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow). To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\", or wrap it in COALESCE or ISNULL. Why: haruspex explain bazaar.sales_feed '#2.feed<json>[].amount'",
           "type": [
             "number",
             "null"

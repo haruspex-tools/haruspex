@@ -17,7 +17,7 @@ export const LineValuesRowSchema = z.object({
   /**
    * The driver may round decimal(38,7) past its bounds in a row, so they are not checked.
    * Its type is decimal(38,7), where ledger.line.unit_price is decimal(19,2) and ledger.line.rate is decimal(19,6): what it is computed with makes it another type.
-   * May be null: a decimal rounded to fewer places is null under a caller's NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off (precision-loss).
+   * May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss).
    * To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
    * Why: haruspex explain ledger.line_values rated
    */
@@ -37,7 +37,7 @@ export const LineValuesRowSchema = z.object({
   /**
    * The driver may round decimal(38,37) past its bounds in a row, so they are not checked.
    * Its type is decimal(38,37), where ledger.line.frac is decimal(38,38): what it is computed with makes it another type.
-   * May be null: a decimal rounded to fewer places is null under a caller's NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off (precision-loss).
+   * May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss).
    * To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
    * Why: haruspex explain ledger.line_values frac_squared
    */
@@ -57,7 +57,7 @@ export const LineValuesRowSchema = z.object({
   /**
    * The driver may round decimal(30,13) past its bounds in a row, so they are not checked.
    * Its type is decimal(30,13), where ledger.line.unit_price is decimal(19,2) and ledger.line.qty is int: what it is computed with makes it another type.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain ledger.line_values per_unit
    */

@@ -99,7 +99,7 @@ export const LineFunctionsRowSchema = z.object({
   sqrt_units: z.number(),
   /**
    * Its type is float, where ledger.line.score is real: what it is computed with makes it another type.
-   * May be null: a math function outside its domain is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (domain-error).
+   * May be null: a math function outside its domain may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (domain-error).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain ledger.line_functions sqrt_score
    */
@@ -126,24 +126,24 @@ export const LineFunctionsRowSchema = z.object({
   exp_discount: z.number().nullable(),
   /**
    * Its type is float, where ledger.line.units is tinyint: what it is computed with makes it another type.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
-   * May be null: a math function outside its domain is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (domain-error).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
+   * May be null: a math function outside its domain may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (domain-error).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain ledger.line_functions log_units
    */
   log_units: z.number().nullable(),
   /**
    * Its type is float, where ledger.line.units is tinyint: what it is computed with makes it another type.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
-   * May be null: a math function outside its domain is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (domain-error).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
+   * May be null: a math function outside its domain may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (domain-error).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain ledger.line_functions log2_units
    */
   log2_units: z.number().nullable(),
   /**
    * Its type is float, where ledger.line.units is tinyint: what it is computed with makes it another type.
-   * May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow).
-   * May be null: a math function outside its domain is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (domain-error).
+   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
+   * May be null: a math function outside its domain may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (domain-error).
    * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
    * Why: haruspex explain ledger.line_functions log10_units
    */

@@ -52,7 +52,7 @@
           "maximum": 99999999.99
         },
         "text_standard": {
-          "description": "SQL type decimal(10,2). At most 2 decimal places, which multipleOf would check inexactly. May be null: arithmetic-overflow (procedures/exact_readings.sql:11:8). May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow). To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\", or wrap it in COALESCE or ISNULL. Why: haruspex explain assay.exact_readings '#1.text_standard'",
+          "description": "SQL type decimal(10,2). At most 2 decimal places, which multipleOf would check inexactly. May be null: arithmetic-overflow (procedures/exact_readings.sql:11:8). May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow). To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\", or wrap it in COALESCE or ISNULL. Why: haruspex explain assay.exact_readings '#1.text_standard'",
           "type": [
             "number",
             "null"
@@ -73,7 +73,7 @@
           "maximum": 922337203685477.5807
         },
         "absorbance_2dp": {
-          "description": "SQL type decimal(10,2). At most 2 decimal places, which multipleOf would check inexactly. May be null: arithmetic-overflow (procedures/exact_readings.sql:14:8). Its type is decimal(10,2), where assay.sample.absorbance is float: what it is computed with makes it another type. May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow). To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\", or wrap it in COALESCE or ISNULL. Why: haruspex explain assay.exact_readings '#1.absorbance_2dp'",
+          "description": "SQL type decimal(10,2). At most 2 decimal places, which multipleOf would check inexactly. May be null: arithmetic-overflow (procedures/exact_readings.sql:14:8). Its type is decimal(10,2), where assay.sample.absorbance is float: what it is computed with makes it another type. May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow). To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\", or wrap it in COALESCE or ISNULL. Why: haruspex explain assay.exact_readings '#1.absorbance_2dp'",
           "type": [
             "number",
             "null"
@@ -88,7 +88,7 @@
           "maximum": 999999999999999.9999
         },
         "concentration_rounded": {
-          "description": "SQL type decimal(10,4). At most 4 decimal places, which multipleOf would check inexactly. May be null: arithmetic-overflow (procedures/exact_readings.sql:16:8). May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow). To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\", or wrap it in COALESCE or ISNULL. Why: haruspex explain assay.exact_readings '#1.concentration_rounded'",
+          "description": "SQL type decimal(10,4). At most 4 decimal places, which multipleOf would check inexactly. May be null: arithmetic-overflow (procedures/exact_readings.sql:16:8). May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow). To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\", or wrap it in COALESCE or ISNULL. Why: haruspex explain assay.exact_readings '#1.concentration_rounded'",
           "type": [
             "number",
             "null"
@@ -103,7 +103,7 @@
           "maximum": 9999999999999.99999999
         },
         "unit": {
-          "description": "SQL type decimal(23,13). At most 13 decimal places, which multipleOf would check inexactly. decimal(23,13) has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: arithmetic-overflow (procedures/exact_readings.sql:18:8). Its type is decimal(23,13), where assay.sample.dilution is decimal(10,2): what it is computed with makes it another type. May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow). To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\", or wrap it in COALESCE or ISNULL. Why: haruspex explain assay.exact_readings '#1.unit'",
+          "description": "SQL type decimal(23,13). At most 13 decimal places, which multipleOf would check inexactly. decimal(23,13) has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: arithmetic-overflow (procedures/exact_readings.sql:18:8). Its type is decimal(23,13), where assay.sample.dilution is decimal(10,2): what it is computed with makes it another type. May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow). To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\", or wrap it in COALESCE or ISNULL. Why: haruspex explain assay.exact_readings '#1.unit'",
           "type": [
             "number",
             "null"
@@ -112,7 +112,7 @@
           "maximum": 9999999999.9999999999999
         },
         "fee_squared": {
-          "description": "SQL type money. At most 4 decimal places, which multipleOf would check inexactly. money has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: arithmetic-overflow (procedures/exact_readings.sql:19:8). May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow). To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\", or wrap it in COALESCE or ISNULL. Why: haruspex explain assay.exact_readings '#1.fee_squared'",
+          "description": "SQL type money. At most 4 decimal places, which multipleOf would check inexactly. money has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: arithmetic-overflow (procedures/exact_readings.sql:19:8). May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow). To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\", or wrap it in COALESCE or ISNULL. Why: haruspex explain assay.exact_readings '#1.fee_squared'",
           "type": [
             "number",
             "null"
@@ -161,7 +161,7 @@
           "maximum": 9999999999999999999999999999999999.9999
         },
         "mean_fee": {
-          "description": "SQL type money. At most 4 decimal places, which multipleOf would check inexactly. money has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: arithmetic-overflow (procedures/exact_readings.sql:24:52). May be null: arithmetic that overflows or divides by zero is null when the caller's session has ANSI_WARNINGS and ARITHABORT off (arithmetic-overflow). To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\", or wrap it in COALESCE or ISNULL. Why: haruspex explain assay.exact_readings '#2.mean_fee'",
+          "description": "SQL type money. At most 4 decimal places, which multipleOf would check inexactly. money has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: arithmetic-overflow (procedures/exact_readings.sql:24:52). May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow). To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's \"session\", or wrap it in COALESCE or ISNULL. Why: haruspex explain assay.exact_readings '#2.mean_fee'",
           "type": [
             "number",
             "null"

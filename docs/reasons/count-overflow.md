@@ -1,10 +1,12 @@
 # The null rule `count-overflow`
 
-A null rule, `IrNullRule.CountOverflow` in the IR's model. A value may be null, or a result missing, because `COUNT` is an `int`, null past 2,147,483,647 rows when the caller's session has `ANSI_WARNINGS` and `ARITHABORT` off.
+A null rule, `IrNullRule.CountOverflow` in the IR's model. A value may be null, or a result missing, because `COUNT` is an `int`, which past 2,147,483,647 rows the engine or the caller's session may make null (in SQL Server, a session with `ANSI_WARNINGS` and `ARITHABORT` off).
 
 ## What it means
 
 It is a `COUNT`, an `int`, which over more than 2,147,483,647 rows overflows: an error by default, but NULL when the caller's session has `ANSI_WARNINGS` and `ARITHABORT` off, which a procedure cannot prevent. `COUNT_BIG` does not.
+
+The rule names why, not which engine: in SQL Server the caller's session makes the value NULL, and a front end for an engine whose own rule gives NULL here would give the same rule.
 
 ## What to do
 

@@ -1,10 +1,12 @@
 # The null rule `domain-error`
 
-A null rule, `IrNullRule.DomainError` in the IR's model. A value may be null, or a result missing, because a math function outside its domain is null when the caller's session has `ANSI_WARNINGS` and `ARITHABORT` off.
+A null rule, `IrNullRule.DomainError` in the IR's model. A value may be null, or a result missing, because a math function outside its domain may be made null by the engine or the caller's session (in SQL Server, a session with `ANSI_WARNINGS` and `ARITHABORT` off).
 
 ## What it means
 
 It is a math function that may be given a value outside its domain: `SQRT` of a negative, `LOG` or `LOG10` of 0 or less or to a base of 0 or 1, `POWER` of a negative to a fractional power. That is an invalid floating point operation: an error by default, but NULL when the caller's session has `ANSI_WARNINGS` and `ARITHABORT` off, which a procedure cannot prevent, as for `IrNullRule.ArithmeticOverflow`.
+
+The rule names why, not which engine: in SQL Server the caller's session makes the value NULL, and a front end for an engine whose own rule gives NULL here would give the same rule.
 
 ## What to do
 
