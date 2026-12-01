@@ -92,7 +92,7 @@ public static class IrReasons
         IrUnknownReason.UnsupportedSqlType => "a SQL type is not modelled yet",
         IrUnknownReason.UnresolvedTable => "a table it reads is not defined in the project",
         IrUnknownReason.UnresolvedColumn => "a column can't be found, or is ambiguous, in the tables in scope",
-        IrUnknownReason.UnnamedColumn => "a column has no name where one is needed, as in FOR JSON or SELECT … INTO, or is one of several without a name, read by name, whose first may be null",
+        IrUnknownReason.UnnamedColumn => "a column has no name where one is needed, as in FOR JSON or SELECT … INTO, is named after a column the project's model doesn't record, or is one of several without a name, read by name, whose first may be null",
         IrUnknownReason.DuplicateColumn => "two result columns claim the same key",
         IrUnknownReason.UnresolvedRecursion => "functions that call themselves reached no fixed point",
         IrUnknownReason.JsonShapeUnknown => "the JSON's shape is in the data, not the code",

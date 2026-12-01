@@ -95,7 +95,7 @@ Why a value or a result can't be typed: the IR's `unknowns` and `unknown` nodes.
 | [`unsupported-sql-type`](unsupported-sql-type.md) | a SQL type is not modelled yet |
 | [`unresolved-table`](unresolved-table.md) | a table it reads is not defined in the project |
 | [`unresolved-column`](unresolved-column.md) | a column can't be found, or is ambiguous, in the tables in scope |
-| [`unnamed-column`](unnamed-column.md) | a column has no name where one is needed, as in `FOR JSON` or `SELECT … INTO`, or is one of several without a name, read by name, whose first may be null |
+| [`unnamed-column`](unnamed-column.md) | a column has no name where one is needed, as in `FOR JSON` or `SELECT … INTO`, is named after a column the project's model doesn't record, or is one of several without a name, read by name, whose first may be null |
 | [`duplicate-column`](duplicate-column.md) | two result columns claim the same key |
 | [`unresolved-recursion`](unresolved-recursion.md) | functions that call themselves reached no fixed point |
 | [`json-shape-unknown`](json-shape-unknown.md) | the JSON's shape is in the data, not the code |
