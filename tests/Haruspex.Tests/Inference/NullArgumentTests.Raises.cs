@@ -2,7 +2,7 @@ namespace Haruspex.Tests.Inference;
 
 public partial class NullArgumentTests
 {
-    private const string Typed = "@x int, @y int, @b bigint, @t tinyint, @k nvarchar(10), @v varchar(10), @d date, @e date, @m decimal(5,2)";
+    private const string Typed = "@x int, @y int, @b bigint, @t tinyint, @k nvarchar(10), @v varchar(10), @d date, @e date, @m decimal(5,2), @pm nvarchar(max), @p nvarchar(4000)";
 
     [Theory]
     [InlineData("@y = 1")]
@@ -16,6 +16,7 @@ public partial class NullArgumentTests
     [InlineData("@y IN (1, 2, NULL)")]
     [InlineData("@y BETWEEN 1 AND @b")]
     [InlineData("@k LIKE N'g%'")]
+    [InlineData("@pm LIKE @p")]
     [InlineData("@d = @e")]
     [InlineData("NOT (@y > 0 AND @k <> N'gift')")]
     [InlineData("COALESCE(@k, @v, N'') = N''")]
@@ -47,6 +48,9 @@ public partial class NullArgumentTests
     [InlineData("EXISTS (SELECT 1 FROM dbo.t AS t)")]
     [InlineData("(SELECT t.id FROM dbo.t AS t) = @y")]
     [InlineData("@k LIKE N'a' ESCAPE N'b'")]
+    [InlineData("@k LIKE @pm")]
+    [InlineData("COALESCE(@t, '300') = @y")]
+    [InlineData("COALESCE(@t, '300') IS NULL")]
     [InlineData("@k COLLATE Latin1_General_CI_AS = N'gift'")]
     public void A_condition_that_may_raise_lets_the_procedure_go_on_past_it(string test)
     {

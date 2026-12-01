@@ -12,7 +12,8 @@ internal sealed partial class Typer
 {
     /// <summary>
     /// Whether <paramref name="condition"/> can't raise an error at run time, under any session setting: <c>NOT</c>, <c>AND</c> and
-    /// <c>OR</c> over <c>IS [NOT] NULL</c>, comparisons, <c>BETWEEN</c>, <c>IN</c> of a list and <c>LIKE</c> without <c>ESCAPE</c>,
+    /// <c>OR</c> over <c>IS [NOT] NULL</c>, comparisons, <c>BETWEEN</c>, <c>IN</c> of a list and <c>LIKE</c> of a pattern not of a max
+    /// type and without <c>ESCAPE</c>,
     /// each of operands that read a variable or a literal (or <c>ISNULL</c> or <c>COALESCE</c> of them) and that the server compares
     /// without a conversion that can fail. False for anything else: arithmetic, a conversion that may fail, a function, a subquery.
     /// </summary>
@@ -31,9 +32,10 @@ internal sealed partial class Typer
                 Comparable(value, Quiet(between.SecondExpression)) && Comparable(value, Quiet(between.ThirdExpression)),
             InPredicate { Subquery: null } list when Quiet(list.Expression) is { } value => list.Values.All(v => Comparable(value, Quiet(v))),
 
-            // LIKE converts both sides to strings; of strings that conversion is only to Unicode. An ESCAPE of more than one
-            // character fails (506), so a LIKE with one isn't counted.
-            LikePredicate { EscapeExpression: null } like => Text(Quiet(like.FirstExpression)) && Text(Quiet(like.SecondExpression)),
+            // LIKE converts both sides to strings; of strings that conversion is only to Unicode. But a pattern of a max type past
+            // 8,000 bytes is cut short with an error (8152), and an ESCAPE of more than one character fails (506), so neither is
+            // counted (observed: A_like_pattern_of_a_max_type_past_8000_bytes_raises_and_one_of_another_type_never_does).
+            LikePredicate { EscapeExpression: null } like => Text(Quiet(like.FirstExpression)) && Quiet(like.SecondExpression) is { IsNull: true } or { Type: { Type.Family: TypeFamily.String, Length: not -1 } },
             _ => false,
         };
 

@@ -10,32 +10,91 @@ public partial class StatementFlowObservationTests
     private const string Ends = "1, 255, -32768, 2147483647, -9223372036854775808, 'abc', 'é', REPLICATE(CAST('x' AS varchar(max)), 9000), N'abé', N'中文', N'😀', '0001-01-01', '9999-12-31', -999.99, 999.99, NEWID(), NEWID(), 0x00, 0xFFFFFFFF";
 
     [Theory]
-    [InlineData("@a = @b OR @t < @i OR @s >= @b OR @i <> @t OR @b = @a")]
-    [InlineData("@t = 300 OR @a = 5 OR @s = -1 OR @b < 2147483647 OR @t = NULL")]
-    [InlineData("@c = @nv OR @v < @nm OR @vm > @n OR @nv = @c OR @nm <= @vm")]
-    [InlineData("@v = N'中' OR @nv = 'é' OR @vm = N'' OR @c < N'😀'")]
-    [InlineData("@d < @e OR @m = @f OR @u = @g OR @y > @z")]
-    [InlineData("@t IN (@i, @b, 300, NULL) OR @s BETWEEN @b AND @t OR @v BETWEEN @nm AND N'中'")]
-    [InlineData("@v LIKE @nv OR @nm LIKE N'[[]%' OR NOT (@c LIKE '%[a-')")]
-    [InlineData("COALESCE(@t, @b, 0) = 0 OR COALESCE(@v, @nm, N'') = N'' OR ISNULL(@v, @nm) = N'' OR ISNULL(@n, @nm) = N''")]
-    [InlineData("ISNULL(@t, 0) = 0 OR ISNULL(@a, @b) = 0 OR ISNULL(@b, @t) = 0 OR ISNULL(@s, -32768) = 0")]
-    [InlineData("NOT (@i IS NULL AND @nv IS NOT NULL) OR @m IS NULL")]
-    public async Task Comparisons_that_convert_nothing_or_only_widen_never_raise(string condition)
+    [InlineData("@a = @b", "")]
+    [InlineData("@t < @i", "")]
+    [InlineData("@s >= @b", "")]
+    [InlineData("@i <> @t", "")]
+    [InlineData("@b = @a", "")]
+    [InlineData("@t = 300", "")]
+    [InlineData("@a = 5", "")]
+    [InlineData("@s = -1", "")]
+    [InlineData("@b < 2147483647", "")]
+    [InlineData("@t = NULL", "")]
+    [InlineData("@c = @nv", "")]
+    [InlineData("@v < @nm", "")]
+    [InlineData("@vm > @n", "")]
+    [InlineData("@nv = @c", "")]
+    [InlineData("@nm <= @vm", "")]
+    [InlineData("@v = N'中'", "")]
+    [InlineData("@nv = 'é'", "")]
+    [InlineData("@vm = N''", "")]
+    [InlineData("@c < N'😀'", "")]
+    [InlineData("@d < @e", "")]
+    [InlineData("@m = @f", "")]
+    [InlineData("@u = @g", "")]
+    [InlineData("@y > @z", "")]
+    [InlineData("@t IN (@i, @b, 300, NULL)", "")]
+    [InlineData("@s BETWEEN @b AND @t", "")]
+    [InlineData("@v BETWEEN @nm AND N'中'", "")]
+    [InlineData("@v LIKE @nv", "")]
+    [InlineData("@vm LIKE @c", "")]
+    [InlineData("@nm LIKE N'[[]%'", "")]
+    [InlineData("NOT (@c LIKE '%[a-')", "")]
+    [InlineData("COALESCE(@t, @b, 0) = 0", "@t")]
+    [InlineData("COALESCE(@v, @nm, N'') = N''", "@v")]
+    [InlineData("COALESCE(@v, @vm) = ''", "@v")]
+    [InlineData("ISNULL(@v, @nm) = N''", "@v")]
+    [InlineData("ISNULL(@v, @vm) = ''", "@v")]
+    [InlineData("ISNULL(@n, @nm) = N''", "@n")]
+    [InlineData("ISNULL(@t, 0) = 0", "@t")]
+    [InlineData("ISNULL(@a, @b) = 0", "@a")]
+    [InlineData("ISNULL(@b, @t) = 0", "@b")]
+    [InlineData("ISNULL(@i, @s) = 0", "@i")]
+    [InlineData("ISNULL(@s, -32768) = 0", "@s")]
+    [InlineData("NOT (@i IS NULL AND @nv IS NOT NULL)", "")]
+    [InlineData("@m IS NULL", "")]
+    public async Task Comparisons_that_convert_nothing_or_only_widen_never_raise(string condition, string nulled)
     {
         // Integers and bits compare by widening the narrower; strings by converting a varchar to nvarchar, which can't fail; two
         // values of one type convert nothing. ISNULL converts its second argument to its first's type, which cuts a string short
-        // without an error, and takes an integer of no wider a type, or a literal in range. None raises at the ends of each
-        // range, under any setting of ARITHABORT and ANSI_WARNINGS.
+        // without an error, and takes an integer of no wider a type, or a literal in range; so its first argument is NULL beside
+        // the others at the ends of their ranges. A LIKE pattern of a type that isn't max is never cut short. One comparison an
+        // IF, since the server stops at the first TRUE of an OR. None raises, under any setting of ARITHABORT and ANSI_WARNINGS.
         string[] setup = [$"CREATE PROCEDURE dbo.obs_quiet {Quiet} AS IF {condition} SELECT 1 AS t; ELSE SELECT 0 AS t;"];
+        var names = Quiet.Split(", ").Select(p => p.Split(' ')[0]).ToList();
+        var ends = Arguments(Ends).ToList();
+        string[] runs = [
+            Ends,
+            string.Join(", ", ends.Select(_ => "NULL")),
+            string.Join(", ", ends.Select((a, k) => names[k] == nulled ? "NULL" : a)),
+        ];
 
         foreach (var setting in new[] { "ON", "OFF" })
         {
-            foreach (var arguments in new[] { Ends, string.Join(", ", Enumerable.Repeat("NULL", Arguments(Ends).Count())) })
+            foreach (var arguments in runs)
             {
                 var called = await Run(setup, $"SET ARITHABORT {setting}; SET ANSI_WARNINGS {setting}; {Declared(arguments)} EXEC dbo.obs_quiet {Variables()};");
-                Assert.True(called.Error is null, $"{condition}, {setting}: error {called.Error}");
+                Assert.True(called.Error is null, $"{condition}, {setting}, {arguments}: error {called.Error}");
             }
         }
+    }
+
+    [Theory]
+    [InlineData("nvarchar(max)", "REPLICATE(CAST(N'%' AS nvarchar(max)), 4000)", null)]
+    [InlineData("nvarchar(max)", "REPLICATE(CAST(N'%' AS nvarchar(max)), 4001)", 8152)]
+    [InlineData("varchar(max)", "REPLICATE(CAST('%' AS varchar(max)), 4001)", 8152)]
+    [InlineData("varchar(8000)", "REPLICATE('%', 8000)", null)]
+    [InlineData("char(8000)", "REPLICATE('%', 8000)", null)]
+    [InlineData("nvarchar(4000)", "REPLICATE(N'%', 4000)", null)]
+    public async Task A_like_pattern_of_a_max_type_past_8000_bytes_raises_and_one_of_another_type_never_does(string type, string pattern, int? error)
+    {
+        // LIKE converts its pattern to the subject's type: one of a max type past 8,000 bytes as an nvarchar, so past 4,000
+        // characters against an nvarchar subject, raises 8152; one of a type that isn't max never does, even 8,000 characters
+        // against an nvarchar(max) subject, under any setting of ARITHABORT and ANSI_WARNINGS.
+        string[] setup = [$"CREATE PROCEDURE dbo.obs_like @s nvarchar(max), @p {type} AS IF @s LIKE @p SELECT 1 AS t; ELSE SELECT 0 AS t;"];
+
+        foreach (var setting in new[] { "ON", "OFF" })
+            Assert.Equal(error, await Fails(setup, $"SET ARITHABORT {setting}; SET ANSI_WARNINGS {setting}; DECLARE @s nvarchar(max) = REPLICATE(CAST(N'x' AS nvarchar(max)), 9000), @p {type} = {pattern}; EXEC dbo.obs_like @s, @p;"));
     }
 
     [Theory]
