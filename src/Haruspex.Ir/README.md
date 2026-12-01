@@ -968,21 +968,27 @@ before 0.30 names none, and its label says only which properties it uses.
 **0.46** (1 Dec 2026, the reset before the first release). The format is read alone: a reader reads 0.46 and refuses every
 other version, saying to write the file again from its source, and every document is written as 0.46 whatever it holds
 ([decision 0162](../../docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md)). What any document claims is what a 0.45
-document of the same source claimed. The rules that held a label to what a document holds are gone; those that hold whatever
-it holds stay, and one becomes a rule of its own: a document that names its baseline's writer names its own. A set may be named `output` or `returnValue`: the `mssql` emitter
-refuses those names (HAR5203), since they are its keys, not the format's. A parameter's NULL fields are named for what they
-claim: `nullable` false with `refusedBy` is `refusesNull` true with `refusedBy`, `nullable` true with `nullableBecause` is
-`acceptedBecause` alone, and `defaultNull` is `defaultRefused`. The four declarations, `columns`, `endpoints`, `parameters` and
-`functions`, are under one key, `declarations` (`IrDocument.Declarations`), each list as it was. A maximum length in `code-points` may come from a type whose
-own maximum its engine counts in code points, as well as from a declaration ("Facets"). A result's two ways not to arrive are two fields: `mayBeAbsent`
-with `absentBecause` (`no-rows`) for a set that arrives with no value, and `mayBeMissing` with `missingBecause` (`not-run`,
-`not-in-both`, `declared`) for one that may not arrive at all, which `check` reports apart (`became-may-be-missing`,
-`became-always-returned`); `check`'s `parameter-nullability-changed` is
-`parameter-refuses-null-changed`, its before and after the `refusesNull` flag. Two values take the kebab case every other value
-has: the presence `omittedWhenNull` is `omitted-when-null`, and the cardinality `atMostOne` is `at-most-one` (its page moves to
-`reasons/at-most-one`). A document may name
-no writer (`source.writtenBy`), as one a program writes through the library may not; every document haruspex's command line
-writes names one. After 0.46 a version is labelled by content again, as decision 0024 says.
+document of the same source claimed; the format, its names and what this page promises a reader changed:
+
+- **No label rules.** The rules that held a label to what a document holds are gone; those that hold whatever it holds stay, and
+  one becomes a rule of its own: a document that names its baseline's writer names its own. A document may name no writer
+  (`source.writtenBy`), as one a program writes through the library may not; every document the command line writes names one.
+- **A result's two ways not to arrive are two fields.** `mayBeAbsent` with `absentBecause` (`no-rows`) for a set that arrives with
+  no value, and `mayBeMissing` with `missingBecause` (`not-run`, `not-in-both`, `declared`) for one that may not arrive at all,
+  which `check` reports apart (`became-may-be-missing`, `became-always-returned`).
+- **A parameter's NULL fields are named for what they claim.** `nullable` false with `refusedBy` is `refusesNull` true with
+  `refusedBy`, `nullable` true with `nullableBecause` is `acceptedBecause` alone, and `defaultNull` is `defaultRefused`; `check`'s
+  `parameter-nullability-changed` is `parameter-refuses-null-changed`, its before and after the `refusesNull` flag.
+- **Every value in kebab case.** The presence `omittedWhenNull` is `omitted-when-null`, and the cardinality `atMostOne` is
+  `at-most-one` (its page moves to `reasons/at-most-one`).
+- **The declarations under one key.** `columns`, `endpoints`, `parameters` and `functions` are under `declarations`
+  (`IrDocument.Declarations`), each list as it was.
+- **A set may be named `output` or `returnValue`.** The `mssql` emitter refuses those names (HAR5203), since they are its keys,
+  not the format's.
+- **A maximum length in `code-points` may come from a type** whose own maximum its engine counts in code points, as well as from a
+  declaration ("Facets").
+
+After 0.46 a version is labelled by content again, as decision 0024 says.
 
 **0.45** (1 Dec 2026, a refused parameter whose default is NULL). A parameter's `defaultNull` ("A parameter a NULL argument fails",
 above; [decision 0161](../../docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)). Only a document
