@@ -57,7 +57,14 @@ internal static class FunctionPlanner
 
             bound[name] = obj;
 
-            // The IR allows any identifier but the function's own keys; __proto__ is one an object literal can't hold as a key.
+            // The IR allows any identifier. A set is returned under its name beside the function's own keys, which it would
+            // collide with, and __proto__ is one an object literal can't hold as a key.
+            if (obj.SetNames?.FirstOrDefault(s => MssqlFunction.KeysBesideSets.Contains(s, StringComparer.Ordinal)) is { } taken)
+            {
+                refusals.Add(MssqlCodes.SetNameUnusable.At(null, $"A result set of {obj.Id} is named {taken}, which the object its function returns already has as a key, for its {(taken == "output" ? "OUTPUT parameters" : "return code")}; rename the set."));
+                continue;
+            }
+
             if (obj.SetNames?.FirstOrDefault(s => s == "__proto__") is { } unusable)
             {
                 refusals.Add(MssqlCodes.SetNameUnusable.At(null, $"A result set of {obj.Id} is named {unusable}, which as a key of the object its function returns sets its prototype rather than adding a key; rename the set."));

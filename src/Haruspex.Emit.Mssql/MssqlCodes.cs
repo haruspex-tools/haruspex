@@ -19,8 +19,8 @@ public static class MssqlCodes
     public static DiagnosticCode QueryParameterCannotBeDeclared { get; } = new(5202, DiagnosticSeverity.Error, "A query file's parameter can't be declared");
 
     /// <summary>
-    /// A result set named <c>__proto__</c>, which as a key of the object the function returns would set its prototype rather than
-    /// add a key.
+    /// A result set named <c>output</c> or <c>returnValue</c>, keys the function already returns beside its sets, or
+    /// <c>__proto__</c>, which as a key of the object the function returns would set its prototype rather than add a key.
     /// </summary>
     public static DiagnosticCode SetNameUnusable { get; } = new(5203, DiagnosticSeverity.Error, "A result set's name can't be a key of the function's object");
 

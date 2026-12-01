@@ -680,16 +680,14 @@ public static class IrJsonReader
     private static bool Declared(IrType type) => type is IrImport || (type is IrArray { Items: var items } && Declared(items));
 
     /// <summary>
-    /// A set's name, a key of its function's object, so an identifier and none of <see cref="IrResult.KeysBesideSets"/>; null when
-    /// the set is unnamed.
+    /// A set's name, a key of its function's object, so an identifier; null when the set is unnamed. A name a target can't hold as
+    /// a key (the mssql emitter's <c>output</c> and <c>returnValue</c>) is that target's emitter's to refuse, not the format's.
     /// </summary>
     private static string? SetName(IrJsonObject json)
     {
         var name = json.OptionalString("name");
         if (name is not null && !IrIdentifiers.IsIdentifier(name))
             throw new IrFormatException(json.PathOf("name"), $"is \"{name}\", which is not an identifier.");
-        if (name is not null && IrResult.KeysBesideSets.Contains(name, StringComparer.Ordinal))
-            throw new IrFormatException(json.PathOf("name"), $"is \"{name}\", which can't name a set: the object its function returns already has that key.");
         return name;
     }
 

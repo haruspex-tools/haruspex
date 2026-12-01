@@ -83,7 +83,8 @@ files of several config files are ([decision 0074](https://github.com/haruspex-t
   file names them (always an object then, even for one set:
   [decision 0070](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0070-a-procedure-s-result-sets-are-named-all-or-none.md)),
   `output` for the `OUTPUT` parameters, and `returnValue` when the code may be other than 0; and nothing, when there is nothing
-  to hand back. A `FOR JSON` result is read as
+  to hand back. Those two keys are this emitter's, not the IR's, so a set the IR names `output` or `returnValue`, or `__proto__`,
+  which as a key would set the object's prototype, is refused (HAR5203). A `FOR JSON` result is read as
   decision 0048 fixes, whether the pool parses JSON or not.
 - **A row is what the driver builds**, checked as it arrives. Its columns without a name are under the one key `""`, as the
   driver keys them, which the Zod module's schemas state by the IR's reader convention (`IrKeyedRow`): the function reads

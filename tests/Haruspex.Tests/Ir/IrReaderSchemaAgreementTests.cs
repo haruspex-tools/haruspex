@@ -194,8 +194,6 @@ public class IrReaderSchemaAgreementTests
         ["results that are neither listed nor null"] = (Everything, json => json["objects"]![0]!["results"] = "none", null),
         ["an absent result without reasons"] = (Everything, json => Result(json).Remove("absentBecause"), null),
         ["sets named some but not all"] = (Everything, json => Result(json).Remove("name"), null),
-        ["a set named output"] = (Everything, json => Result(json)["name"] = "output", null),
-        ["a set named returnValue"] = (Everything, json => Result(json)["name"] = "returnValue", null),
         ["a negative count"] = (Everything, json => FirstField(json)["type"]!["maxLength"]!["value"] = -1, null),
         ["a count past 32 bits"] = (Everything, json => Field(json, "OrderRow", 3)["type"]!["maxItems"] = 4294967296, null),
         ["a rowset typed as a string"] = (Everything, json => Rowset(json)["type"] = new JsonObject { ["kind"] = "string" }, null),

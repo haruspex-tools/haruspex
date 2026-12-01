@@ -279,13 +279,14 @@ its types' identity names it as `{ "query": "queries/get_order_card.sql", "path"
 A result's `name` (0.23) is the key the object's function returns the set under, `order` or `lines`, as the config file names it
 ([decision 0070](../../docs/decisions/0070-a-procedure-s-result-sets-are-named-all-or-none.md)). An object's sets are named all or
 none: a writer must give every set a `name` or leave it out of every one; each name must be an identifier (an ASCII letter, `_` or
-`$`, then letters, digits, `_` or `$`), none may be `output` or `returnValue` (the keys the function returns its `OUTPUT`
-parameters and return code under), and no two sets of an object may have the same one. A reader refuses a document that breaks any
-of these. The two refused names are the `mssql` emitter's, not the format's: the function it writes for an object returns the
-named sets in one object beside those two keys, so a set of either name would collide with one
-([decision 0070](../../docs/decisions/0070-a-procedure-s-result-sets-are-named-all-or-none.md)). The config file refuses them
-first ([HAR3023](../../docs/diagnostics/HAR3023.md)), so haruspex writes no document that holds one. A name a target's language
-can't hold as a key, such as `__proto__` in JavaScript, is that target's emitter's to refuse.
+`$`, then letters, digits, `_` or `$`), and no two sets of an object may have the same one. A reader refuses a document that
+breaks any of these. `output` and `returnValue` are names the `mssql` emitter refuses, not the format: the function it writes for
+an object returns the named sets in one object beside those two keys, under which it returns the `OUTPUT` parameters and the
+return code, so a set of either name would collide with one
+([decision 0070](../../docs/decisions/0070-a-procedure-s-result-sets-are-named-all-or-none.md)). That emitter refuses such a set
+([HAR5203](../../docs/diagnostics/HAR5203.md)), and the config file refuses the names first
+([HAR3023](../../docs/diagnostics/HAR3023.md)), so haruspex writes no document that holds one. Likewise a name a target's
+language can't hold as a key, such as `__proto__` in JavaScript, is that target's emitter's to refuse.
 
 `returnsCode` (0.22) says whether a call of the object may end with a return code other than 0: `true` when its body has a
 `RETURN` whose value isn't the constant 0 or NULL, or when the body can't be read; `false` when every call that succeeds ends with
@@ -943,7 +944,8 @@ before 0.30 names none, and its label says only which properties it uses.
 other version, saying to write the file again from its source, and every document is written as 0.46 whatever it holds
 ([decision 0162](../../docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md)). What any document claims is what a 0.45
 document of the same source claimed. The rules that held a label to what a document holds are gone; those that hold whatever
-it holds stay, and one becomes a rule of its own: a document that names its baseline's writer names its own. A document may name
+it holds stay, and one becomes a rule of its own: a document that names its baseline's writer names its own. A set may be named `output` or `returnValue`: the `mssql` emitter
+refuses those names (HAR5203), since they are its keys, not the format's. A document may name
 no writer (`source.writtenBy`), as one a program writes through the library may not; every document haruspex's command line
 writes names one. After 0.46 a version is labelled by content again, as decision 0024 says.
 

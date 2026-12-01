@@ -43,6 +43,13 @@ internal sealed record MssqlFunction(string Name, IrObject Procedure, EquatableA
     public int SetsAlwaysReturned =>
         Procedure.Results is { } results ? results.TakeWhile(r => r.AbsentBecause.All(reason => reason.Rule == IrNullRule.NoRows)).Count() : 0;
 
+    /// <summary>
+    /// The keys the function returns beside the sets, its <c>OUTPUT</c> parameters' values and its return code, which no set may be
+    /// named, since a set is returned under its own name beside them. The IR allows them, being any identifier: they are this
+    /// emitter's keys, not the format's (<c>docs/decisions/0070-a-procedure-s-result-sets-are-named-all-or-none.md</c>).
+    /// </summary>
+    public static IReadOnlyList<string> KeysBesideSets { get; } = ["output", "returnValue"];
+
     /// <summary>Whether the procedure has <c>OUTPUT</c> parameters, whose values come back.</summary>
     public bool HasOutput => Bindings.Any(b => b.IsOutput);
 

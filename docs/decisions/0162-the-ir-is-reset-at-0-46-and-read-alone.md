@@ -34,6 +34,12 @@ refused with the message to write it again. The schemas of 0.29 to 0.45 in `sche
 its address ([decision 0121](0121-every-address-haruspex-writes-is-served-from-haruspex-tools.md)); `schemas/ir/0.46.schema.json` is
 generated from the model, as the current version's schema always is.
 
+**The format changes made with it.** Each changes a name, a shape or where a rule is checked, and no claim:
+
+- *A set's name may be `output` or `returnValue`.* They are the keys the `mssql` emitter's functions return beside the sets, so
+  that emitter refuses a set of either name (HAR5203), as it refuses `__proto__`; the format allows any identifier, as a front end
+  or emitter of another driver would need.
+
 **`source.writtenBy` may be left out.** Every document the command line writes names the build that wrote it, as from 0.30. A
 document a program writes through the library may name none; under labels such a document was given an older label, and with one
 label it is a 0.46 document without a writer. A baseline read from one is warned of, as before (HAR6043).

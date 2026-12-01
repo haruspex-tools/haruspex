@@ -770,13 +770,12 @@ public static class IrJsonSchema
     /// <summary>A description from the database (0.33): text, never empty, since a thing with none leaves it out.</summary>
     private static JsonObject Description(string description) => Node(("description", description), ("type", "string"), ("minLength", 1));
 
-    /// <summary>A set's name: an identifier, as <see cref="IrIdentifiers.IsIdentifier"/> reads one, and none of <see cref="IrResult.KeysBesideSets"/>.</summary>
+    /// <summary>A set's name: an identifier, as <see cref="IrIdentifiers.IsIdentifier"/> reads one.</summary>
     private static JsonObject SetName(string description) =>
         Node(
             ("description", description),
             ("type", "string"),
-            ("pattern", "^[A-Za-z_$][A-Za-z0-9_$]*$"),
-            ("not", Node(("enum", new JsonArray([.. IrResult.KeysBesideSets.Select(n => (JsonNode)n)])))));
+            ("pattern", "^[A-Za-z_$][A-Za-z0-9_$]*$"));
 
     /// <summary>The object schema with each of <paramref name="names"/> required whenever any other of them is there.</summary>
     private static JsonObject Together(string[] names, JsonObject schema)

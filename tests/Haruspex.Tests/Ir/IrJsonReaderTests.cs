@@ -251,11 +251,13 @@ public partial class IrJsonReaderTests
     [Theory]
     [InlineData("output")]
     [InlineData("returnValue")]
-    public void A_set_name_its_function_already_returns_is_refused(string name)
+    public void A_set_name_the_mssql_emitter_returns_beside_its_sets_is_one_the_format_allows(string name)
     {
-        var e = Refused(json => FirstResult(json)["name"] = name);
+        // The two keys are the mssql emitter's, which refuses such a set (HAR5203); the format allows any identifier.
+        var json = JsonNode.Parse(IrJsonWriter.Write(IrSamples.Everything))!.AsObject();
+        FirstResult(json)["name"] = name;
 
-        Assert.Equal($"$.objects[0].results[0].name is \"{name}\", which can't name a set: the object its function returns already has that key.", e.Message);
+        Assert.Equal(name, IrJsonReader.Read(json.ToJsonString()).Objects[0].Results![0].Name);
     }
 
     [Fact]

@@ -347,7 +347,7 @@ internal static class MssqlPrinter
             "returnValue" => (name, "number", "returnValue: response.returnValue"),
 
             // The sets come first, so a set's place among the fields is its place among the sets. A set's name is never output
-            // or returnValue (SetNameRules).
+            // or returnValue: FunctionPlanner refuses one (MssqlFunction.KeysBesideSets).
             _ when function.NamesSets => (name, $"{results}['{name}']", $"{name}: result.{name}"),
             _ => (name, sets ? $"{results}[{i.ToString(CultureInfo.InvariantCulture)}]" : results, name),
         });

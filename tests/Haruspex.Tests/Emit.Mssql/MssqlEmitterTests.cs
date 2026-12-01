@@ -66,6 +66,19 @@ public partial class MssqlEmitterTests
             Assert.Single(Assert.IsType<Failed<string>>(refused).Diagnostics).ToString());
     }
 
+    [Theory]
+    [InlineData("output", "OUTPUT parameters")]
+    [InlineData("returnValue", "return code")]
+    public void A_set_named_for_a_key_the_function_returns_beside_its_sets_is_refused(string name, string what)
+    {
+        // The IR allows any identifier as a set's name; these two are this emitter's keys, which a set of either name would collide with.
+        var refused = MssqlEmitter.Emit(Document(Procedure("GetOrder", [], Rows with { Name = name })));
+
+        Assert.Equal(
+            $"haruspex: error HAR5203: A result set of shop.GetOrder is named {name}, which the object its function returns already has as a key, for its {what}; rename the set.",
+            Assert.Single(Assert.IsType<Failed<string>>(refused).Diagnostics).ToString());
+    }
+
     [Fact]
     public void A_procedure_without_parameters_takes_only_the_connection() =>
         Assert.Contains("export async function listOrders(db: Queryable): Promise<", Emitted(Procedure("ListOrders", [], Rows)), StringComparison.Ordinal);
