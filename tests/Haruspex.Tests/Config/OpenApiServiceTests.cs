@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -636,16 +637,23 @@ public class OpenApiServiceTests
     }
 
     [Fact]
-    public void A_fetch_that_can_t_connect_fails_naming_the_url_and_is_never_unknown()
+    public void A_fetch_that_gets_no_answer_fails_naming_the_url_and_is_never_unknown()
     {
+        // A port nothing listens on can't be kept free: on Linux a socket bound without listening doesn't stop another process
+        // listening on its port. So the server listens and hangs up on each request, which fails it with an exception, as a refused
+        // connection does, and reaches the same path in OpenApiDocuments.Fetch: the one whose message ends by naming the network,
+        // which no answered status gives.
         using var dir = new TempDirectory();
-        var url = $"http://127.0.0.1:{FreePort()}/openapi.json";
+        using var server = LocalServer.HangingUp();
+        var url = $"{server.Url}openapi.json";
 
         var read = Read(dir, $$"""{ "services": [{ "url": "https://billing.example/api", "openapi": "{{url}}" }] }""");
 
         var problem = Assert.Single(read.Diagnostics);
         Assert.True(problem.IsError);
-        Assert.Contains($"cannot fetch the OpenAPI document {url}", problem.Message, StringComparison.Ordinal);
+        Assert.StartsWith($"cannot fetch the OpenAPI document {url}: ", problem.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("it answered", problem.Message, StringComparison.Ordinal);
+        Assert.EndsWith("keep a copy beside the config file and name that to work without the network.", problem.Message, StringComparison.Ordinal);
         Assert.IsType<Failed<HaruspexConfig>>(read);
     }
 
@@ -661,35 +669,46 @@ public class OpenApiServiceTests
         Assert.Contains("not an https URL", problem.Message, StringComparison.Ordinal);
     }
 
-    private static int FreePort()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
-    }
-
-    /// <summary>A listener on this machine that answers each request with what <c>answer</c> gives for its path; no test reaches the network.</summary>
+    /// <summary>
+    /// A server on this machine that answers each request with what <c>answer</c> gives for its path; no test reaches the network.
+    /// </summary>
+    /// <remarks>
+    /// It listens on port 0, so the system gives it a free port and it keeps that port from the start. Choosing a free port first
+    /// and binding to it afterwards (as an <see cref="HttpListener"/> must, since it can't bind port 0) left a gap in which another
+    /// process could take the port, and the test failed with "Address already in use". It speaks only as much HTTP/1.1 as the
+    /// fetcher needs: one GET per connection, answered with a status, a content type, a <c>Location</c> for a redirect and a body,
+    /// and the connection closed. Every read and write has a timeout, so a client that stops can't hang the run, and disposing the
+    /// server ends its wait for the next connection.
+    /// </remarks>
     private sealed class LocalServer : IDisposable
     {
-        private readonly HttpListener listener = new();
-        private readonly Func<string, (int Status, string Body)> answer;
-        private readonly Thread thread;
+        private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
+        private readonly TcpListener listener = new(IPAddress.Loopback, 0);
+        private readonly Func<string, (int Status, string Body)>? answer;
         private readonly string contentType;
+        private readonly Thread thread;
 
         public LocalServer(Func<string, (int Status, string Body)> answer, string contentType = "application/json")
         {
             this.answer = answer;
             this.contentType = contentType;
-            var port = FreePort();
-            Url = $"http://127.0.0.1:{port}/";
-            listener.Prefixes.Add(Url);
-            listener.Start();
-            thread = new Thread(Serve) { IsBackground = true };
-            thread.Start();
+            thread = Start();
         }
 
-        public string Url { get; }
+        private LocalServer()
+        {
+            contentType = "";
+            thread = Start();
+        }
+
+        /// <summary>
+        /// A server that reads each request and closes the connection without answering, so a request to it gets no answer at all.
+        /// It reads the request first because closing with unread bytes would reset the connection rather than close it.
+        /// </summary>
+        public static LocalServer HangingUp() => new();
+
+        public string Url => $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/";
 
         public List<string> Paths { get; } = [];
 
@@ -697,36 +716,89 @@ public class OpenApiServiceTests
 
         public void Dispose()
         {
-            listener.Stop();
-            listener.Close();
+            listener.Dispose();
+            thread.Join(Patience);
+        }
+
+        private Thread Start()
+        {
+            listener.Start();
+            var serving = new Thread(Serve) { IsBackground = true };
+            serving.Start();
+            return serving;
         }
 
         private void Serve()
         {
-            while (listener.IsListening)
+            while (true)
             {
-                HttpListenerContext context;
+                Socket socket;
                 try
                 {
-                    context = listener.GetContext();
+                    socket = listener.AcceptSocket();
                 }
-                catch (Exception e) when (e is HttpListenerException or ObjectDisposedException or InvalidOperationException)
+                catch (Exception e) when (e is SocketException or ObjectDisposedException or InvalidOperationException)
                 {
                     return;
                 }
 
-                lock (Paths)
-                    Paths.Add(context.Request.Url!.AbsolutePath);
-                SawCredentials |= context.Request.Headers.AllKeys.Any(k => k is not null && (k.StartsWith("Auth", StringComparison.OrdinalIgnoreCase) || k.Equals("Cookie", StringComparison.OrdinalIgnoreCase)));
-                var (status, body) = answer(context.Request.Url!.AbsolutePath);
-                var bytes = Encoding.UTF8.GetBytes(body);
-                context.Response.StatusCode = status;
-                if (status is >= 300 and < 400)
-                    context.Response.RedirectLocation = body;
-                context.Response.ContentType = contentType;
-                context.Response.OutputStream.Write(bytes);
-                context.Response.Close();
+                using (socket)
+                {
+                    try
+                    {
+                        Answer(socket);
+                    }
+                    catch (Exception e) when (e is IOException or SocketException)
+                    {
+                        // The client went away or stopped sending: the next connection is served as usual.
+                    }
+                }
             }
         }
+
+        private void Answer(Socket socket)
+        {
+            socket.ReceiveTimeout = socket.SendTimeout = (int)Patience.TotalMilliseconds;
+            using var stream = new NetworkStream(socket);
+            using var reader = new StreamReader(stream, Encoding.ASCII, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
+            var line = (reader.ReadLine() ?? throw new IOException("The connection closed before a request.")).Split(' ');
+            if (line.Length != 3)
+                throw new IOException("The request line is not a method, a target and a version.");
+            var path = line[1].Split('?')[0];
+            for (var header = reader.ReadLine(); !string.IsNullOrEmpty(header); header = reader.ReadLine())
+            {
+                var name = header[..Math.Max(header.IndexOf(':', StringComparison.Ordinal), 0)];
+                SawCredentials |= name.StartsWith("Auth", StringComparison.OrdinalIgnoreCase) || name.Equals("Cookie", StringComparison.OrdinalIgnoreCase);
+            }
+
+            lock (Paths)
+                Paths.Add(path);
+            if (answer is null)
+                return;
+
+            var (status, body) = answer(path);
+            var redirect = status is >= 300 and < 400;
+            var bytes = Encoding.UTF8.GetBytes(redirect ? "" : body);
+            var head = new StringBuilder()
+                .Append(CultureInfo.InvariantCulture, $"HTTP/1.1 {status} {Reason(status)}\r\n")
+                .Append(CultureInfo.InvariantCulture, $"Content-Type: {contentType}\r\n")
+                .Append(CultureInfo.InvariantCulture, $"Content-Length: {bytes.Length}\r\n")
+                .Append(redirect ? $"Location: {body}\r\n" : "")
+                .Append("Connection: close\r\n\r\n");
+            stream.Write(Encoding.ASCII.GetBytes(head.ToString()));
+            stream.Write(bytes);
+        }
+
+        /// <summary>
+        /// The reason phrase for a status, which the fetcher's messages name. Any other status gets a phrase of its own rather than an
+        /// exception, since an exception on the server's thread would end the whole test run.
+        /// </summary>
+        private static string Reason(int status) => status switch
+        {
+            200 => "OK",
+            302 => "Found",
+            404 => "Not Found",
+            _ => "Other",
+        };
     }
 }
