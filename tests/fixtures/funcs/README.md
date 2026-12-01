@@ -1,8 +1,8 @@
 # Fixture: funcs
 
 An invented small gym for the built-in functions: date and string functions, `STRING_AGG`, `JSON_VALUE`, window
-functions, arithmetic and precedence over `float`, `real`, `money`, `smallmoney`, `datetime` and `smalldatetime`, the bare `NULL`
-and `GENERATE_SERIES`. No part of it comes from a real system. The seed (`tests/fixtures/funcs/seed.sql`) makes each nullable input NULL at
+functions, arithmetic and precedence over `float`, `real`, `money`, `smallmoney`, `datetime` and `smalldatetime`, the bare `NULL`,
+`GENERATE_SERIES` and `REGEXP_MATCHES`. No part of it comes from a real system. The seed (`tests/fixtures/funcs/seed.sql`) makes each nullable input NULL at
 least once, gives the plus plan only NULL nicknames, gives one member only untimed visits, and leaves every framed window and
 `LAG`/`LEAD` empty at a member's first or last visit.
 
@@ -19,4 +19,5 @@ throughout member 2's visits); `LAG` and `LEAD` without a default (`window-edge`
 | `gym.visit_money` | `money` and `smallmoney` with integers, a decimal and a literal; `float` and `real`; unary minus over `money`, `float` and `tinyint` (`smallint`); `float` and `money` literals; `datetime` and `smalldatetime` arithmetic; `COALESCE` over `real` and `float`, `smallmoney` and `tinyint`, `datetime` and `datetime2(3)`, `smalldatetime` and `datetime` |
 | `gym.lenient` | run only under the caller's `ANSI_WARNINGS` and `ARITHABORT` off (the run's setup sets them): a `LAG` default that overflows `tinyint` past the edge, and `float`, `money` and `datetime` arithmetic that overflows on some rows, each NULL there (`arithmetic-overflow`) |
 | `gym.series` | `GENERATE_SERIES` up to a parameter (NULL: no rows), applied per visit over `tinyint`, and over decimals |
+| `gym.name_matches` | `REGEXP_MATCHES`' `substring_matches`: of a pattern with no group, of two groups, one optional (null where it takes no part, nested by `FOR JSON PATH`), and of a parameter ([decision 0160](../../../docs/decisions/0160-json-a-function-writes-is-typed-where-its-input-s-shape-is-known.md)) |
 | `gym.transaction_state` | `XACT_STATE()` as a column and as a `FOR JSON` key, outside a transaction (0) and inside one (1); -1 is left to its observation test, since a doomed transaction ends with its batch |

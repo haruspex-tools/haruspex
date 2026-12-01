@@ -2444,7 +2444,7 @@ Every rule is observed in `JsonTracingObservationTests`.
   of both (so `'[]'` keeps an array's items and only drops its least count); objects with the same keys in the same order, each
   present the same way, join key by key, and records join value by value; scalars of one type keep the facts both prove; anything else is a `union` of both, which is exact. NULL adds
   nothing. A write of a value that may not be JSON built here (a parameter, a stored column, concatenation that is not JSON
-  assembled as text (below), `json_modify`, a literal that is not a JSON document, a default, an `INSERT … EXEC` of a call not followed or of a column that
+  assembled as text (below), `json_modify` whose content is not known, a literal that is not a JSON document, a default, an `INSERT … EXEC` of a call not followed or of a column that
   is not JSON text, a write through a CTE or derived table)
   makes the content unknown, and `json_query` over the place reports `json-shape-unknown` at that write, naming it.
 - **Literals** (`JsonLiterals`). A literal that is valid JSON of an object or array has an exact shape: an array a tuple, keys
@@ -3275,11 +3275,37 @@ the server refuses (8116), and those are not modelled; so is a literal path it c
   is `nvarchar(max)`, `json` of a `json` document. NULL only when the document is: a NULL value removes the key under a lax path
   and writes `null` under a strict one, and a NULL path, a document that isn't a JSON object or array, a path it can't use and a
   strict path that finds nothing are errors
-  (`Json_modify_is_nvarchar_max_or_json_of_a_json_document_and_null_only_for_a_null_document`). What the modified document holds
-  is not modelled: in a row it is text holding JSON, claiming nothing of its content, as a `json` column is, and nested it is
-  unknown (`json-shape-unknown`). So nesting it as JSON rather than as an escaped string changes no output yet, only the row's
-  type; the step that types its content makes the nesting observable, and must test it. A value of a date, `money`, binary, `uniqueidentifier` or `xml` type the server refuses, and
-  that is not modelled; live JSON is read as a value, though a `json` one is refused, since then no value comes back.
+  (`Json_modify_is_nvarchar_max_or_json_of_a_json_document_and_null_only_for_a_null_document`). Now that its content is typed,
+  `FOR JSON` is seen to nest it: the key holds the object, not a string
+  (`For_json_nests_json_modify_s_result_as_json_alone_and_under_json_query_but_not_through_a_variable`). A value of a date,
+  `money`, binary, `uniqueidentifier` or `xml` type the server refuses, and that is not modelled; live JSON is read as a value,
+  though a `json` one is refused, since then no value comes back.
+- **What `JSON_MODIFY` writes** (`JsonPathWrite`, the write beside `JsonPathWalk`'s read;
+  [decision 0160](../../docs/decisions/0160-json-a-function-writes-is-typed-where-its-input-s-shape-is-known.md)). Where the
+  document's shape is known (a declared column, JSON built here, an earlier `JSON_MODIFY`, a literal document) and the path is a
+  literal read as above, it holds that shape with the value written; observed in `FunctionObservationTests.JsonModify.cs`:
+
+  | The path finds | Under a lax path | Under a strict path |
+  |---|---|---|
+  | a key the object has, or may have | the value replaces it in its place; a value that may be NULL makes the key left out when null, and the NULL literal removes it | the value replaces it, `null` for NULL; where the key isn't there, an error (13608) |
+  | a key the object doesn't have | added at the object's end, spelled as the path spells it, the same way | an error: no value |
+  | an index of an array | the item replaced, `null` for NULL; past the end, nothing changes | the same; past the end, an error |
+  | no place on the way (a missing key, a scalar, `null`, a key of an array, an index of an object) | nothing changes | an error |
+  | with `append`, an array | the value added as its last item, `null` for NULL | the same |
+  | with `append`, a missing key whose object is there | an array of the value | an error |
+  | with `append`, anything else | nothing changes | an error (13621) |
+
+  The value is written as `FOR JSON` writes it (`Json_modify_writes_a_value_as_for_json_does_a_string_escaped_and_json_nested`): a
+  string escaped, JSON nested, `bit` as `true` or `false`. A value whose JSON form isn't known (a `CASE` of a string and
+  `JSON_QUERY`, which is written unquoted where it gives the string:
+  `Json_modify_writes_a_value_whose_json_form_differs_by_row_as_raw_text_where_it_is_not_json`) may make text that isn't JSON, so the
+  call is unknown, naming the value and keeping its reason. A document that is a scalar is an error (13609), so any JSON becomes any
+  object or array, and `$` alone is refused (13619) unless appended to, which is not modelled. A key the document may hold spelled
+  otherwise than the path spells it, as "Paths into JSON" says, isn't found, and the server adds the key a second time
+  (`Json_modify_finds_a_key_only_as_it_is_spelled_and_otherwise_writes_it_a_second_time`), so the result is unknown, naming it.
+  Anything else is unknown, saying which part isn't known: a path that isn't a literal, a document whose shape isn't known, or a
+  write into JSON whose shape refers to itself; and a write that always fails (a strict path to a key the object never has) is
+  unknown, saying every call is an error.
 - **`UNISTR(s [, escape])`** of strings: `s`'s type made varying, of its length (`nchar(4)` gives `nvarchar(4)`), max staying
   max, whatever the escape character; an escape writes one character, or two for one past U+FFFF, so the text is never longer.
   NULL when an argument is; an escape it can't read is an error (9841)
@@ -3348,8 +3374,20 @@ separator (`Regexp_matches_and_regexp_split_to_table_have_fixed_columns_never_nu
 
 - `REGEXP_MATCHES`: **`match_id`**, a `bigint` from 1 (`min` 1 `from` `{ "engine": "REGEXP_MATCHES" }`); **`start_position`**
   and **`end_position`**, `int`, with no range claimed; **`match_value`**, of the string's own type and length; and
-  **`substring_matches`**, `json`, an array of what each group captured, which `FOR JSON` nests as JSON and whose content is not
-  modelled: text holding JSON in a row, unknown (`json-shape-unknown`) nested.
+  **`substring_matches`**, `json`, which `FOR JSON` nests as JSON, alone, under `JSON_QUERY`, through a subquery and a `json`
+  variable, and escapes through an `nvarchar(max)` one
+  (`Substring_matches_nests_as_json_in_for_json_and_through_a_json_variable_but_not_through_a_string`): an array of
+  `{"value", "start", "length"}`, a string and two integers, every key always there, an item for each capturing group, named or not,
+  in the order the groups open, or one for the match itself when the pattern has none; a group that takes no part gives `null` in
+  all three (`out-of-range`)
+  (`Substring_matches_is_an_array_of_value_start_and_length_for_each_group_or_for_the_match_without_one`). A literal pattern's
+  groups are read (`RegexpGroups`, checked against the server's count in
+  `Substring_matches_has_an_item_for_each_group_of_a_literal_pattern_counted_as_the_server_counts_them`), so the array has that
+  many items. A group always takes part, and its item is never null, when neither it nor any group around it may match nothing by
+  its quantifier (`?`, `*`, `{0,…}`, lazy or not; `+` and `{1,…}` keep it) and no alternative (`|`) is beside it or beside any group
+  around it (`Substring_matches_gives_null_only_for_a_group_that_may_take_no_part`): items of one kind are an array of that many,
+  of both kinds a tuple. Any other pattern, or one of a form the reader doesn't read, gives at least one item, any of which may be
+  null.
 - `REGEXP_SPLIT_TO_TABLE`: **`value`**, of the string's own type and length, and **`ordinal`**, a `bigint` from 1.
 
 Of a fixed-length string the server describes `match_value` and `value` as that type (`char(5)`), a length their values don't

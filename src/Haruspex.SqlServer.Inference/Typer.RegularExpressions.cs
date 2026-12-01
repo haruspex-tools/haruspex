@@ -1,8 +1,10 @@
 using System.Collections.Immutable;
 using Haruspex.Collections;
+using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference.Lattice;
 using Haruspex.SqlServer.Semantics;
+using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
@@ -171,7 +173,7 @@ internal sealed partial class Typer
     /// <c>match_value</c> and <c>value</c> are s's type and length; over a fixed-length string the server describes that type, a
     /// length its values don't have, so those columns are not modelled. <c>match_id</c> and <c>ordinal</c> are each a bigint from 1,
     /// unique within one call but not across an APPLY's rows, so no key is claimed; <c>start_position</c> and <c>end_position</c> are each an int;
-    /// <c>substring_matches</c> is json, an array of the groups each match captured, whose content is not modelled. The arguments
+    /// <c>substring_matches</c> is json, an array of what each group captured (<see cref="SubstringMatches"/>). The arguments
     /// are checked as the scalar functions' are (<see cref="Refused(FunctionCall, List{Value}, BuiltInFunction)"/>). Below
     /// compatibility level 170 SQL Server doesn't find either (208), so either is unknown in a project known to be below it
     /// (docs/decisions/0067-a-function-a-compatibility-level-lacks-is-unknown-only-at-a-level-known-to-lack-it.md).
@@ -209,7 +211,48 @@ internal sealed partial class Typer
             return new LocalRelationValues(symbol.Columns, [matched, counted], null);
 
         var position = Typed(ScalarType.Of(BuiltInType.Int), [], reference);
-        var groups = new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{Text(reference)}: substring_matches is a JSON array of what each group captured, which is not modelled.", at), [], IsLiveJson: true);
+        var groups = new Value(SubstringMatches(reference.Parameters[1], at), [], IsLiveJson: true);
         return new LocalRelationValues(symbol.Columns, [counted, position, position, matched, groups], null);
+    }
+
+    /// <summary>
+    /// <c>substring_matches</c>' JSON: an array of an item for each group of the pattern, or of one for the match itself when it
+    /// has none, each <c>{"value", "start", "length"}</c>, a string and two integers, every key always there; a group that takes no
+    /// part gives null in all three (observed:
+    /// Substring_matches_is_an_array_of_value_start_and_length_for_each_group_or_for_the_match_without_one). A literal pattern's
+    /// groups are read (<see cref="RegexpGroups"/>), so the array has that many items, and a group that always takes part is never
+    /// null: an array of one kind of item, or a tuple where some may be null and others not. Any other pattern has at least one
+    /// item, each of which may be null. The keys are SQL Server's own, written as themselves.
+    /// </summary>
+    private static Shape SubstringMatches(ScalarExpression pattern, SourceLocation at)
+    {
+        var groups = LiteralOf(pattern) is ({ } literal and StringLiteral, false) && SqlcmdVariableReference.FirstIn(literal.Value) is null
+            ? RegexpGroups.Read(literal.Value)
+            : null;
+        if (groups is null)
+            return new ArrayShape(MatchItem(always: false, at), [], 1);
+
+        // No group: the one item is the match itself, which is always there.
+        if (groups.Count == 0)
+            return new ArrayShape(MatchItem(always: true, at), [], 1, 1);
+        if (groups.Distinct().Count() == 1)
+            return new ArrayShape(MatchItem(groups[0], at), [], groups.Count, groups.Count);
+        return new TupleShape([.. groups.Select(always => new ElementShape(MatchItem(always, at), []))]);
+    }
+
+    /// <summary>One item of <c>substring_matches</c>: null in each key unless its group <paramref name="always"/> takes part.</summary>
+    private static ObjectShape MatchItem(bool always, SourceLocation at)
+    {
+        EquatableArray<IrNullReason> because = always
+            ? []
+            : [new IrNullReason(IrNullRule.OutOfRange, at.ToString()) { Detail = "a group that may take no part in the match gives null for its value, start and length" }];
+        var number = SqlTypes.ToConvertedShape(new ScalarType(BuiltInType.Int), at);
+        FieldShape[] keys =
+        [
+            new("value", RestCalls.AnyString, IrPresence.Always, because),
+            new("start", number, IrPresence.Always, because),
+            new("length", number, IrPresence.Always, because),
+        ];
+        return new ObjectShape([.. keys]) { Writers = KeyWriters.SqlServer };
     }
 }

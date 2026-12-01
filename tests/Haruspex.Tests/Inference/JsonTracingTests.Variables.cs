@@ -63,9 +63,26 @@ public partial class JsonTracingTests
         Assert.Empty(doc.Unknowns);
     }
 
+    [Fact]
+    public void Json_modify_of_json_built_here_keeps_its_content_with_the_value_written()
+    {
+        // Json_modify_replaces_a_key_in_its_place_and_adds_a_new_one_at_the_end_of_its_object: its result is JSON built here too
+        // (docs/decisions/0160-json-a-function-writes-is-typed-where-its-input-s-shape-is-known.md).
+        var doc = Infer("""
+            DECLARE @x nvarchar(max) = json_object('n': 1);
+            IF @flag = 1 SET @x = json_modify(@x, '$.n', N'two');
+            SELECT json_query(@x) AS x FOR JSON PATH;
+            """);
+
+        var n = Assert.Single(Fields(doc, Field(doc, "x").Type));
+        Assert.Equal("n", n.Name);
+        Assert.Equal([IrScalarKind.String, IrScalarKind.Number], Assert.IsType<IrUnion>(n.Type).Variants.Select(v => Assert.IsType<IrScalar>(v).Kind).Order());
+        Assert.Empty(doc.Unknowns);
+    }
+
     [Theory]
     [InlineData("SET @x = @raw;", "@raw")]
-    [InlineData("SET @x = json_modify(@x, '$.n', 2);", "json_modify")]
+    [InlineData("SET @x = json_modify(@raw, '$.n', 2);", "json_modify")]
     [InlineData("SET @x = @x + N'';", "@x")]
     [InlineData("SELECT @x = o.notes FROM sales.[order] AS o WHERE o.order_id = @id;", "o.notes")]
     [InlineData("SET @x = '';", "not valid JSON")]

@@ -50,6 +50,9 @@
     { "name": "staged_routes, no parcels", "procedure": "parcels.staged_routes", "setup": "no parcels" },
     { "name": "parcel_paths", "procedure": "parcels.parcel_paths" },
     { "name": "parcel_paths, the shortest note", "procedure": "parcels.parcel_paths", "setup": "a note of one character" },
-    { "name": "parcel_paths, no parcels", "procedure": "parcels.parcel_paths", "setup": "no parcels" }
+    { "name": "parcel_paths, no parcels", "procedure": "parcels.parcel_paths", "setup": "no parcels" },
+    { "name": "modified_options", "procedure": "parcels.modified_options" },
+    { "name": "modified_options, the shortest note", "procedure": "parcels.modified_options", "setup": "a note of one character" },
+    { "name": "modified_options, no parcels", "procedure": "parcels.modified_options", "setup": "no parcels" }
   ]
 }

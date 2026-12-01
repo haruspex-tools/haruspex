@@ -21,12 +21,19 @@ internal sealed partial class Typer
     /// text its content, a literal that is a JSON document its parsed shape; and why it may be NULL. Null when not known, and then
     /// <paramref name="notJson"/> is why, when the value says.
     /// </summary>
-    private (Shape Shape, EquatableArray<IrNullReason> NullableBecause)? DocumentOf(ScalarExpression document, ReadScope scope, out UnknownShape? notJson)
+    private (Shape Shape, EquatableArray<IrNullReason> NullableBecause)? DocumentOf(ScalarExpression document, ReadScope scope, out UnknownShape? notJson) =>
+        DocumentOf(document, () => Expression(document, scope), out notJson);
+
+    /// <summary>
+    /// The JSON a document argument holds, as <see cref="DocumentOf(ScalarExpression, ReadScope, out UnknownShape?)"/> says, its value
+    /// given by <paramref name="read"/>, which a literal doesn't need: for a call that has read it already.
+    /// </summary>
+    private (Shape Shape, EquatableArray<IrNullReason> NullableBecause)? DocumentOf(ScalarExpression document, Func<Value> read, out UnknownShape? notJson)
     {
         notJson = null;
         if (LiteralOf(document) is ({ } literal and StringLiteral, false))
             return JsonLiterals.Parse(literal.Value, literal is StringLiteral { IsNational: true }, At(literal)) is var parsed and not UnknownShape ? (parsed, []) : null;
-        var value = Expression(document, scope);
+        var value = read();
         notJson = value.JsonWhy;
         var shape = value.IsLiveJson ? value.Shape : value.Shape is JsonTextShape { Content: var content } ? content : Assembled(value, document);
         return shape is null or UnknownShape or RecursiveShape ? null : (shape, value.NullableBecause);

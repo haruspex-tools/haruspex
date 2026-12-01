@@ -28,10 +28,11 @@ internal sealed partial class Typer
     /// Json_modify_nests_as_json_in_for_json_and_the_constructors_but_not_through_a_variable). Its text is nvarchar(max), json of a
     /// json document; NULL only when the document is, since a NULL value removes the key or writes null, and a NULL path, a
     /// document that isn't a JSON object or array and a path it can't use are errors
-    /// (Json_modify_is_nvarchar_max_or_json_of_a_json_document_and_null_only_for_a_null_document). What the modified document
-    /// holds is not modelled: it is unknown, with the reason, as a json column's content is. A value it refuses (a date, money,
-    /// binary, a uniqueidentifier, xml, a json value) is not modelled; live JSON is read as a value, since only a json-typed one is
-    /// refused, and then the procedure gives no value to compare.
+    /// (Json_modify_is_nvarchar_max_or_json_of_a_json_document_and_null_only_for_a_null_document). Where the document's shape is
+    /// known and the path is a literal, it holds that shape with the value written (<see cref="JsonPathWrite"/>); otherwise its
+    /// content is unknown, saying which part isn't known. A value it refuses (a date, money, binary, a uniqueidentifier, xml, a
+    /// json value) is not modelled; live JSON is read as a value, since only a json-typed one is refused, and then the procedure
+    /// gives no value to compare.
     /// </summary>
     private Value JsonModify(FunctionCall call, ReadScope scope)
     {
@@ -39,14 +40,54 @@ internal sealed partial class Typer
         if (PathRefused(call, document, path, modify: true) is { } refused)
             return refused;
         var value = Expression(call.Parameters[2], scope);
-        if (value.Shape is UnknownShape && !value.IsLiveJson)
-            return value;
-        var written = Strip(call.Parameters[2]) is NullLiteral || value.IsLiveJson
+        var isNull = Strip(call.Parameters[2]) is NullLiteral;
+        var written = isNull || value.IsLiveJson || value.Shape is UnknownShape
             || TypeOf(value) is { IsString: true } or { IsInteger: true } or { IsDecimal: true } or { IsApproximate: true } or { IsBit: true };
         if (!written)
             return NotModelled(call, "a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.");
-        var why = Unsupported(IrUnknownReason.JsonShapeUnknown, $"{Text(call)} is JSON whose content is the document's with the value written at the path, which is not modelled.", At(call));
-        return new Value(why, document.NullableBecause, IsLiveJson: true);
+
+        // A value whose JSON form isn't known may be written as raw text, which makes the document text that is not JSON: a CASE of a
+        // string and JSON_QUERY writes the string unquoted (observed:
+        // Json_modify_writes_a_value_whose_json_form_differs_by_row_as_raw_text_where_it_is_not_json).
+        if (value.Shape is UnknownShape { Reason: var reason, Detail: var detail } && !value.IsLiveJson)
+        {
+            return Value.Unknown(Unsupported(
+                reason,
+                $"{Text(call)} writes {Text(call.Parameters[2])}, whose JSON form is not known, so what it makes may not be JSON: {detail}",
+                At(call)));
+        }
+        return new Value(Modified(call, document, new JsonPathWrite.Written(value.Shape, value.NullableBecause, isNull)), document.NullableBecause, IsLiveJson: true);
+    }
+
+    /// <summary>
+    /// What JSON_MODIFY's document holds after the write: its shape with the value written at a literal path, or why that is
+    /// unknown: the path isn't a literal, the document's shape isn't known, or the write's isn't; or every call is an error.
+    /// </summary>
+    private Shape Modified(FunctionCall call, Value document, JsonPathWrite.Written value)
+    {
+        var at = At(call);
+        if (LiteralOf(call.Parameters[1]) is not ({ } literal and StringLiteral, false) || ModifyPath(literal.Value, out var append, out _) is not { } path)
+            return Unsupported(IrUnknownReason.JsonShapeUnknown, $"{Text(call)} writes at a path that is not a literal, so where the value goes is not known.", at);
+        if (DocumentOf(call.Parameters[0], () => document, out var notJson) is not ({ } shape, _))
+            return notJson ?? Unsupported(IrUnknownReason.JsonShapeUnknown, $"{Text(call)} modifies a document that is not JSON built here or declared, so the document's shape is unknown.", at);
+
+        var outcome = JsonPathWrite.Write(shape, path, append, value);
+        if (outcome.Shape is { } modified)
+            return modified;
+        return Unsupported(IrUnknownReason.JsonShapeUnknown, outcome.NotKnown is { } why
+            ? $"{Text(call)} writes JSON whose shape after the write is not known: {why}."
+            : $"{Text(call)} never gives a value: {outcome.Fails}, so every call is an error.", at);
+    }
+
+    /// <summary>
+    /// A JSON_MODIFY path, read as JSON_VALUE's is after its <c>append</c>, which comes before <c>lax</c> or <c>strict</c> and
+    /// never after them (observed: 13607); null when it is not read, and then <paramref name="why"/> says why.
+    /// </summary>
+    private static JsonPath? ModifyPath(string text, out bool append, out string why)
+    {
+        var trimmed = text.TrimStart(' ');
+        append = trimmed.StartsWith("append ", StringComparison.Ordinal);
+        return JsonPath.Parse(append ? trimmed["append ".Length..] : text, out why);
     }
 
     /// <summary>
@@ -67,10 +108,16 @@ internal sealed partial class Typer
 
         // A literal path is read as JSON_VALUE's is (JsonPath.Parse), after JSON_MODIFY's append; one it doesn't read the server
         // refuses (13607) or reads as several values, so it is not modelled.
-        if (LiteralOf(call.Parameters[1]) is ({ } literal and StringLiteral, _)
-            && JsonPath.Parse(modify && literal.Value.TrimStart(' ').StartsWith("append ", StringComparison.Ordinal) ? literal.Value.TrimStart(' ')["append ".Length..] : literal.Value, out var why) is null)
+        if (LiteralOf(call.Parameters[1]) is ({ } literal and StringLiteral, _))
         {
-            return NotModelled(call, $"a literal path that is not read is not modelled: {why}.");
+            var append = false;
+            if ((modify ? ModifyPath(literal.Value, out append, out var why) : JsonPath.Parse(literal.Value, out why)) is not { } read)
+                return NotModelled(call, $"a literal path that is not read is not modelled: {why}.");
+
+            // JSON_MODIFY writes at $ only to append (13619 otherwise, observed:
+            // Json_modify_appends_to_an_array_makes_one_of_a_missing_key_and_changes_nothing_else).
+            if (modify && !append && read.Steps.Count == 0)
+                return NotModelled(call, "a path of $ alone is not modelled, and SQL Server refuses it unless it appends (13619).");
         }
 
         return null;

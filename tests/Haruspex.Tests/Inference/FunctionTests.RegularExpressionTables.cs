@@ -1,5 +1,6 @@
 using Haruspex.Cli;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Inference;
 
 namespace Haruspex.Tests.Inference;
 
@@ -19,10 +20,102 @@ public partial class FunctionTests
         Assert.Equal("int", Typed(doc, "end_position"));
         Assert.Equal("nvarchar(20)", Typed(doc, "match_value"));
 
-        // substring_matches is json: text holding JSON in a row, claiming nothing of its content.
-        Assert.Null(Assert.IsType<IrJsonText>(Field(doc, "substring_matches").Type).Content);
+        // substring_matches is json: text holding JSON in a row, of a pattern with no group one item, the match.
+        Assert.IsType<IrJsonText>(Field(doc, "substring_matches").Type);
         Assert.Empty(Field(doc, "substring_matches").NullableBecause);
     }
+
+    [Theory]
+    [InlineData("N'[0-9]+'", "v")]
+    [InlineData("N'(?P<letter>[a-z])(?:[0-9])'", "v")]
+    [InlineData("N'([a-z])([0-9])'", "vv")]
+    [InlineData("N'(a)|(b)'", "nn")]
+    [InlineData("N'([a-z])([0-9])?'", "vn")]
+    [InlineData("t.ns", "n+")]
+    public void Substring_matches_has_an_item_for_each_group_null_only_where_the_group_may_take_no_part(string pattern, string items)
+    {
+        // Substring_matches_is_an_array_of_value_start_and_length_for_each_group_or_for_the_match_without_one and
+        // Substring_matches_gives_null_only_for_a_group_that_may_take_no_part: with no group the one item is the match; a group that
+        // always takes part is never null. Items of one kind are an array of that many, of two kinds a tuple; a pattern not read
+        // gives at least one item, each of which may be null. Each item is written v (never null) or n (may be null), n+ for an array
+        // of at least one.
+        var doc = Procedure($"SELECT m.substring_matches FROM dbo.t AS t CROSS APPLY REGEXP_MATCHES(t.s, {pattern}) AS m;");
+        var content = Assert.IsType<IrJsonText>(Field(doc, "substring_matches").Type).Content;
+        var described = content switch
+        {
+            IrArray { MaxItems: null } array => Kind(array.Items) + "+",
+            IrArray array => string.Concat(Enumerable.Repeat(Kind(array.Items), array.MaxItems.Value)),
+            IrTuple tuple => string.Concat(tuple.Items.Select(i => Kind(i.Type))),
+            var other => throw new InvalidOperationException($"{other}"),
+        };
+
+        Assert.Equal(items, described);
+        if (content is IrArray { MinItems: var least, MaxItems: var most })
+            Assert.Equal(most ?? 1, least);
+
+        string Kind(IrType item)
+        {
+            var fields = doc.Types[Assert.IsType<IrRef>(item).Name].Fields;
+            Assert.Equal(["value", "start", "length"], fields.Select(f => f.Name));
+            Assert.Equal([IrScalarKind.String, IrScalarKind.Number, IrScalarKind.Number], fields.Select(f => Assert.IsType<IrScalar>(f.Type).Kind));
+            Assert.All(fields, f => Assert.Equal(IrPresence.Always, f.Presence));
+            var nullable = fields.Select(f => f.NullableBecause.Select(r => r.Rule).ToArray()).Distinct(new RulesComparer()).Single();
+            return nullable.Length == 0 ? "v" : Assert.Single(nullable) == IrNullRule.OutOfRange ? "n" : "?";
+        }
+    }
+
+    private sealed class RulesComparer : IEqualityComparer<IrNullRule[]>
+    {
+        public bool Equals(IrNullRule[]? x, IrNullRule[]? y) => x is not null && y is not null && x.SequenceEqual(y);
+
+        public int GetHashCode(IrNullRule[] obj) => obj.Length;
+    }
+
+    [Fact]
+    public void For_json_nests_substring_matches_as_its_array()
+    {
+        // Substring_matches_nests_as_json_in_for_json_and_through_a_json_variable_but_not_through_a_string.
+        var doc = Procedure("SELECT m.match_id, m.substring_matches AS s, JSON_QUERY(m.substring_matches) AS q FROM REGEXP_MATCHES(N'a1', N'([a-z])') AS m FOR JSON PATH;");
+
+        foreach (var name in new[] { "s", "q" })
+            Assert.Equal((1, 1), (Assert.IsType<IrArray>(Field(doc, name).Type).MinItems, Assert.IsType<IrArray>(Field(doc, name).Type).MaxItems));
+    }
+
+    [Theory]
+    [InlineData("abc", "")]
+    [InlineData("(a)(b)", "++")]
+    [InlineData("(a)|(b)", "--")]
+    [InlineData("((a)|b)c", "+-")]
+    [InlineData("((a)c)?b", "--")]
+    [InlineData("(a)+(b){1,2}(c){0,1}(d)*(e)??(f){x", "++----")]
+    [InlineData("(?:(a)|x)(b)", "-+")]
+    public void A_literal_pattern_s_groups_are_read_as_always_taking_part_only_outside_alternatives_and_optional_parts(string pattern, string always) =>
+        Assert.Equal(always, string.Concat(RegexpGroups.Read(pattern)!.Select(a => a ? "+" : "-"))); // Substring_matches_gives_null_only_for_a_group_that_may_take_no_part.
+
+    [Theory]
+    [InlineData("abc", 0)]
+    [InlineData("(a)(b)", 2)]
+    [InlineData("(?P<x>a)(?:b)(?i)(?i-s:c)", 1)]
+    [InlineData(@"\((b)\)", 1)]
+    [InlineData("[(](b)", 1)]
+    [InlineData("[]()](b)", 1)]
+    [InlineData(@"[^]()]\((b)", 1)]
+    [InlineData("[[:alpha:]](b)", 1)]
+    [InlineData("((a)(b))|(c)", 4)]
+    [InlineData(@"a\(b", 0)]
+    public void A_literal_pattern_s_groups_are_counted_as_the_server_counts_them(string pattern, int groups) =>
+        Assert.Equal(groups, RegexpGroups.Count(pattern)); // Substring_matches_has_an_item_for_each_group_of_a_literal_pattern_counted_as_the_server_counts_them.
+
+    [Theory]
+    [InlineData("(?<x>a)")]
+    [InlineData("(?=a)")]
+    [InlineData(@"\Q(a)\E")]
+    [InlineData("(a")]
+    [InlineData("a)")]
+    [InlineData("[a")]
+    [InlineData("[[a]]")]
+    public void A_pattern_whose_groups_are_not_surely_counted_is_counted_as_not_known(string pattern) =>
+        Assert.Null(RegexpGroups.Count(pattern));
 
     [Theory]
     [InlineData("t.s, ','", "varchar(10)")]

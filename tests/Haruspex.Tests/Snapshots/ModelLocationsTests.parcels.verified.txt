@@ -12,6 +12,7 @@ parameter parcels.options_of_one @parcel_id at procedures/options_of_one.sql:2:4
 parameter parcels.quote_options @options at procedures/quote_options.sql:3:40
 procedure parcels.claimed_options at procedures/claimed_options.sql:2:1
 procedure parcels.get_parcel at procedures/get_parcel.sql:2:1
+procedure parcels.modified_options at procedures/modified_options.sql:4:1
 procedure parcels.options_by_view at procedures/options_by_view.sql:2:1
 procedure parcels.options_of_one at procedures/options_of_one.sql:2:1
 procedure parcels.options_text at procedures/options_text.sql:2:1

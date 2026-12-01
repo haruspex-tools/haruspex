@@ -27,6 +27,10 @@
     { "name": "visit_money", "procedure": "gym.visit_money" },
     { "name": "series, up to 3", "procedure": "gym.series", "parameters": { "@upto": 3 } },
     { "name": "series, up to NULL", "procedure": "gym.series", "parameters": { "@upto": null } },
+    { "name": "name_matches, a group that may take no part", "procedure": "gym.name_matches", "parameters": { "@pattern": "(a)|(e)" } },
+    { "name": "name_matches, no group", "procedure": "gym.name_matches", "parameters": { "@pattern": "[A-Z]" } },
+    { "name": "name_matches, no pattern", "procedure": "gym.name_matches", "parameters": { "@pattern": null } },
+    { "name": "name_matches, an empty gym", "procedure": "gym.name_matches", "parameters": { "@pattern": "x" }, "setup": "an empty gym" },
     { "name": "transaction_state, outside a transaction", "procedure": "gym.transaction_state" },
     // A run with a setup is inside the transaction that is rolled back after it.
     { "name": "transaction_state, inside a transaction", "procedure": "gym.transaction_state", "setup": "writes" }
