@@ -39,20 +39,25 @@ public sealed record IrParameter(string Name, IrType Type, bool HasDefault, bool
 
     /// <summary>
     /// For an input parameter the body tests for NULL that a NULL argument may still not fail a call of (0.43), why: one reason of
-    /// the rule <see cref="IrNullRule.NullAccepted"/>. Empty for a refused parameter, and for one the body never tests for NULL.
+    /// the rule <see cref="IrNullRule.NullAccepted"/>. Empty for a refused parameter, and for one the body never tests for NULL. It
+    /// explains, and claims nothing an empty list doesn't: either way a caller may send NULL.
     /// </summary>
-    public EquatableArray<IrNullReason> NullableBecause { get; init; } = [];
-
-    /// <summary>Whether a caller may send NULL: every parameter but one a NULL argument fails every call of (<see cref="RefusedBy"/>).</summary>
-    public bool Nullable => RefusedBy.Count == 0;
+    public EquatableArray<IrNullReason> AcceptedBecause { get; init; } = [];
 
     /// <summary>
-    /// For a refused parameter (<see cref="RefusedBy"/>) whose declared default is the literal NULL (0.45), true: a call that leaves it
-    /// out sends NULL and fails as one that sends it. False for every other parameter, so false says nothing of what the default is:
-    /// the fact is written only where it decides a claim. Why: docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md.
+    /// Whether a NULL argument fails every call (<see cref="RefusedBy"/>), so a caller may not send one. False claims nothing: a
+    /// caller may send NULL.
     /// </summary>
-    public bool DefaultNull { get; init; }
+    public bool RefusesNull => RefusedBy.Count > 0;
+
+    /// <summary>
+    /// For a refused parameter (<see cref="RefusesNull"/>) whose declared default is the literal NULL (0.45), true: a call that
+    /// leaves it out sends NULL and fails as one that sends it, so its default is refused too. False for every other parameter, so
+    /// false says nothing of what the default is: the fact is written only where it decides a claim.
+    /// Why: docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md.
+    /// </summary>
+    public bool DefaultRefused { get; init; }
 
     /// <summary>Whether a caller may leave it out: it has a default, and that default is not a NULL the procedure refuses.</summary>
-    public bool MayBeLeftOut => HasDefault && !DefaultNull;
+    public bool MayBeLeftOut => HasDefault && !DefaultRefused;
 }

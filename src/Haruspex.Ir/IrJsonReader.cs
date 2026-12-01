@@ -595,49 +595,50 @@ public static class IrJsonReader
     }
 
     /// <summary>
-    /// What a NULL argument does to a parameter (0.43): <c>nullable</c> false with <c>refusedBy</c>, each error that ends a path the
-    /// NULL takes; or <c>nullable</c> true with <c>nullableBecause</c>, reasons of the rule <c>null-accepted</c>; or neither, a
-    /// parameter that may be NULL with nothing said. An <c>OUTPUT</c> or table-valued parameter is never refused. A refused one
-    /// with a default may say it is NULL (0.45, <c>defaultNull</c>), and no other.
+    /// What a NULL argument does to a parameter (0.43): <c>refusesNull</c> true with <c>refusedBy</c>, each error that ends a path
+    /// the NULL takes; or <c>acceptedBecause</c> alone, reasons of the rule <c>null-accepted</c>; or neither, a parameter that may be
+    /// NULL with nothing said. Each flag is written only true, and each list only beside what it explains and never empty. An
+    /// <c>OUTPUT</c> or table-valued parameter is never refused. A refused one with a default may say that default is refused too
+    /// (0.45, <c>defaultRefused</c>), and no other.
     /// </summary>
     private static IrParameter NullArgument(IrJsonObject json, IrParameter parameter)
     {
-        var defaultNull = json.OptionalBoolean("defaultNull");
-        if (defaultNull is false)
-            throw new IrFormatException(json.PathOf("defaultNull"), "is false, which is never written: a parameter whose default isn't a NULL it refuses leaves it out.");
-        if (defaultNull is true && !parameter.HasDefault)
-            throw new IrFormatException(json.PathOf("defaultNull"), "is true, but hasDefault is false: only a parameter with a default has a NULL one.");
-        if (json.OptionalBoolean("nullable") is not { } nullable)
+        var defaultRefused = json.OptionalBoolean("defaultRefused");
+        if (defaultRefused is false)
+            throw new IrFormatException(json.PathOf("defaultRefused"), "is false, which is never written: a parameter whose default isn't a NULL it refuses leaves it out.");
+        if (defaultRefused is true && !parameter.HasDefault)
+            throw new IrFormatException(json.PathOf("defaultRefused"), "is true, but hasDefault is false: only a parameter with a default has a refused one.");
+        var refusesNull = json.OptionalBoolean("refusesNull");
+        if (refusesNull is false)
+            throw new IrFormatException(json.PathOf("refusesNull"), "is false, which is never written: a parameter a NULL argument may be sent for leaves it out.");
+        if (refusesNull is null)
         {
-            if (json.Has("refusedBy") || json.Has("nullableBecause"))
-                throw new IrFormatException(json.PathOf("nullable"), $"is missing, but {(json.Has("refusedBy") ? "refusedBy" : "nullableBecause")} is given: a parameter that says what a NULL argument does says whether it may be NULL.");
-            return defaultNull is true ? throw NotRefused(json) : parameter;
-        }
-
-        if (nullable)
-        {
-            if (defaultNull is true)
-                throw NotRefused(json);
             if (json.Has("refusedBy"))
-                throw new IrFormatException(json.PathOf("refusedBy"), "is given, but nullable is true: a parameter a NULL argument may be sent for is refused by nothing.");
-            var reasons = Reasons(json, "nullable", "nullableBecause");
+                throw new IrFormatException(json.PathOf("refusesNull"), "is missing, but refusedBy is given: a refused parameter says that it refuses NULL.");
+            if (defaultRefused is true)
+                throw NotRefused(json);
+            if (!json.Has("acceptedBecause"))
+                return parameter;
+            EquatableArray<IrNullReason> reasons = [.. json.Array("acceptedBecause").Select(r => Reason(IrJsonObject.At(r.Item, r.Path)))];
+            if (reasons.Count == 0)
+                throw new IrFormatException(json.PathOf("acceptedBecause"), "is empty: a parameter accepted for no reason given leaves it out.");
             if (reasons.Select((r, k) => (r, k)).FirstOrDefault(p => p.r.Rule != IrNullRule.NullAccepted) is ({ } other, var k))
-                throw new IrFormatException($"{json.PathOf("nullableBecause")}[{k}].rule", $"is \"{IrWireNames.Of(other.Rule)}\": a parameter's reason is {IrWireNames.Of(IrNullRule.NullAccepted)}.");
-            return parameter with { NullableBecause = reasons };
+                throw new IrFormatException($"{json.PathOf("acceptedBecause")}[{k}].rule", $"is \"{IrWireNames.Of(other.Rule)}\": a parameter's reason is {IrWireNames.Of(IrNullRule.NullAccepted)}.");
+            return parameter with { AcceptedBecause = reasons };
         }
 
         if (parameter.IsOutput || parameter.TableType is not null)
-            throw new IrFormatException(json.PathOf("nullable"), $"is false for {(parameter.IsOutput ? "an OUTPUT" : "a table-valued")} parameter, which is never refused NULL.");
-        if (json.Has("nullableBecause"))
-            throw new IrFormatException(json.PathOf("nullableBecause"), "is given, but nullable is false: a value that is never null has no reasons.");
+            throw new IrFormatException(json.PathOf("refusesNull"), $"is true for {(parameter.IsOutput ? "an OUTPUT" : "a table-valued")} parameter, which is never refused NULL.");
+        if (json.Has("acceptedBecause"))
+            throw new IrFormatException(json.PathOf("acceptedBecause"), "is given, but refusesNull is true: a parameter that refuses NULL isn't accepted.");
         EquatableArray<IrRefusal> refusals = [.. json.Array("refusedBy").Select(r => Refusal(IrJsonObject.At(r.Item, r.Path)))];
         return refusals.Count > 0
-            ? parameter with { RefusedBy = refusals, DefaultNull = defaultNull is true }
-            : throw new IrFormatException(json.PathOf("refusedBy"), "is empty, but nullable is false: a refused parameter names what refuses it.");
+            ? parameter with { RefusedBy = refusals, DefaultRefused = defaultRefused is true }
+            : throw new IrFormatException(json.PathOf("refusedBy"), "is empty, but refusesNull is true: a refused parameter names what refuses it.");
     }
 
     private static IrFormatException NotRefused(IrJsonObject json) =>
-        new(json.PathOf("defaultNull"), "is true, but nullable is not false: a NULL default is said only of a refused parameter, where it decides whether the parameter may be left out.");
+        new(json.PathOf("defaultRefused"), "is true, but refusesNull is not: a refused default is said only of a refused parameter, where it decides whether the parameter may be left out.");
 
     private static IrRefusal Refusal(IrJsonObject json)
     {

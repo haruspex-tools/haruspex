@@ -39,8 +39,8 @@ public partial class DacpacReaderTests
         var parameter = Assert.Single(Assert.Single(SqlProject.LoadPackage(path, []).Infer([new ObjectName("dbo", "sealed")]).Expected().Objects).Parameters);
 
         Assert.True(parameter.HasDefault);
-        Assert.True(parameter.Nullable);
-        Assert.False(parameter.DefaultNull);
+        Assert.False(parameter.RefusesNull);
+        Assert.False(parameter.DefaultRefused);
         Assert.True(parameter.MayBeLeftOut);
     }
 }

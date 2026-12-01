@@ -37,8 +37,7 @@
           },
           "hasDefault": false,
           "output": false,
-          "nullable": true,
-          "nullableBecause": [
+          "acceptedBecause": [
             {
               "rule": "null-accepted",
               "at": "procedures/log_then_admit.sql:5:1",

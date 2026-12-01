@@ -62,13 +62,13 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
 
                     // What a NULL argument does (decision 0158): the errors that refuse it, or why it isn't refused where the body tests it.
                     RefusedBy = p.Null is { Refused: true } refused ? [.. refused.RefusedBy.Select(e => new IrRefusal(e.At.ToString(), e.Error))] : [],
-                    NullableBecause = p.Null is { Accepted: { } accepted, Tested: true }
+                    AcceptedBecause = p.Null is { Accepted: { } accepted, Tested: true }
                         ? [new IrNullReason(IrNullRule.NullAccepted, accepted.At.ToString()) { Detail = accepted.Detail }]
                         : [],
 
                     // Written only where it decides a claim (decision 0161): a refused parameter whose NULL default fails the call
                     // that leaves it out, so it may not be.
-                    DefaultNull = p.HasDefault && p.DefaultIsNull && p.Null is { Refused: true },
+                    DefaultRefused = p.HasDefault && p.DefaultIsNull && p.Null is { Refused: true },
                 })
                 .ToList();
             foreach (var (key, definition) in analysis.Parameters.Select(p => p.TableType).OfType<(string, IrTableType)>())

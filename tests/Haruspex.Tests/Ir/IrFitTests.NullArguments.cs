@@ -20,7 +20,7 @@ public partial class IrFitTests
         var refusing = Infer(OrderCard + "IF @order_id IS NULL THROW 50001, N'order_id is required', 1;\n" + ReadOrder);
 
         var finding = Assert.Single(IrFit.Of(accepting, refusing, new IrFitOptions()));
-        Assert.Equal(IrChangeKind.ParameterNullabilityChanged, finding.Change.Kind);
+        Assert.Equal(IrChangeKind.ParameterRefusesNullChanged, finding.Change.Kind);
         Assert.Equal(IrFitVerdict.Refused, finding.Verdict);
         Assert.Empty(IrFit.Of(refusing, accepting, new IrFitOptions()));
     }

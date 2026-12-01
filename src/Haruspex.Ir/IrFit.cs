@@ -124,8 +124,8 @@ public static partial class IrFit
                     Add(findings, IrChangeKind.ParameterDirectionChanged, path, IrFitVerdict.Refused, "the application sends it as an output parameter", "true", "false");
 
                 // A NULL the application may send now fails every call (0.43); one it may no longer send is still accepted.
-                if (parameter.Nullable && !now.Nullable)
-                    Add(findings, IrChangeKind.ParameterNullabilityChanged, path, IrFitVerdict.Refused, "the application may send it NULL, which now fails the call", "true", "false");
+                if (!parameter.RefusesNull && now.RefusesNull)
+                    Add(findings, IrChangeKind.ParameterRefusesNullChanged, path, IrFitVerdict.Refused, "the application may send it NULL, which now fails the call", "false", "true");
 
                 // Left out, a parameter whose default is now a NULL it refuses fails the call (0.45).
                 if (parameter.MayBeLeftOut && now.HasDefault && !now.MayBeLeftOut)

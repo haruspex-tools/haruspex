@@ -142,9 +142,9 @@ of program handle one.
 - must refuse a claim on a declared column, endpoint, parameter or function (`column-json`, `endpoint-json`, `parameter-json`,
   `function-json`) whose `via` names nothing the document declares, a parameter's `content` in a document that declares no
   parameter, and a reason of the rule `null-accepted` anywhere but a parameter;
-- must refuse a parameter's `refusedBy` without `nullable` false, its `nullableBecause` without `nullable` true or with a rule other
-  than `null-accepted`, `nullable` false for an `OUTPUT` or table-valued parameter, and a parameter's `defaultNull` other than
-  `true`, without `nullable` false or without `hasDefault` true;
+- must refuse a parameter's `refusesNull` other than `true` or without `refusedBy`, its `refusedBy` without `refusesNull`, its
+  `acceptedBecause` beside `refusesNull`, empty or with a rule other than `null-accepted`, `refusesNull` for an `OUTPUT` or
+  table-valued parameter, and a parameter's `defaultRefused` other than `true`, without `refusesNull` or without `hasDefault` true;
 - must refuse a field with both `name` and `unnamed`, with neither, or with `unnamed` false, and a field that is `unnamed` in a
   type that is no rowset result's row;
 - must refuse an empty `description`;
@@ -856,39 +856,43 @@ on is recorded; each carries every document's hash, so a changed document is a c
 ## A parameter a NULL argument fails
 
 A procedure's input parameter may say what a NULL argument does to a call (0.43,
-[decision 0158](../../docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md)):
+[decision 0158](../../docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md)). Its fields are named for what they
+claim, and none is named for nullability, since a parameter's absent field says nothing, where a field's `nullable` is always
+written:
 
 ```jsonc
 "parameters": [
   { "name": "@ticket_id", "type": { … }, "hasDefault": false, "output": false,
-    "nullable": false,                // a NULL argument fails every call
+    "refusesNull": true,              // a NULL argument fails every call
     "refusedBy": [{ "at": "procedures/admit.sql:4:24", "error": "THROW 50001" }] },
   { "name": "@holder", "type": { … }, "hasDefault": false, "output": false,
-    "nullable": true,                 // the body tests it for NULL, but a NULL may still not fail the call
-    "nullableBecause": [{ "rule": "null-accepted", "at": "procedures/scan.sql:6:1", "detail": "a NULL @holder reaches …" }] }
+    // the body tests it for NULL, but a NULL may still not fail the call
+    "acceptedBecause": [{ "rule": "null-accepted", "at": "procedures/scan.sql:6:1", "detail": "a NULL @holder reaches …" }] }
 ]
 ```
 
-`nullable` false claims that every path a NULL argument takes through the body ends in an error the caller is handed, before any
+`refusesNull` claims that every path a NULL argument takes through the body ends in an error the caller is handed, before any
 statement that may change something outside the procedure: a client may refuse NULL itself, which changes nothing the procedure
-would have done. `refusedBy` lists, in the order of the body, each statement that ends such a path, where it is and its error in
-words from the SQL (`THROW 50001`, `THROW` for a number that isn't a literal, `RAISERROR severity 16`, or `an error the IF's
-condition may raise` where a condition that may fail lets the procedure go on past the `IF`). Those words and locations
-are for people, as a reason's are: only `nullable` is a claim, and `check` reports only a change of it. `an error the IF's
-condition may raise` goes on through the `IF`'s `ELSE` arm, if it has one, which the server takes when the condition raises.
+would have done. It is written only `true`, and always with `refusedBy`, which lists, in the order of the body, each statement that
+ends such a path, where it is and its error in words from the SQL (`THROW 50001`, `THROW` for a number that isn't a literal,
+`RAISERROR severity 16`, or `an error the IF's condition may raise` where a condition that may fail lets the procedure go on past
+the `IF`). Those words and locations are for people, as a reason's are: only `refusesNull` is a claim, and `check` reports only a
+change of it (`parameter-refuses-null-changed`). `an error the IF's condition may raise` goes on through the `IF`'s `ELSE` arm, if
+it has one, which the server takes when the condition raises.
 
 A parameter refused with `hasDefault` true may be left out: the server accepts that call, which takes the default. When that
-default is the literal NULL, the call then fails as one that sent NULL, and the parameter says so with `defaultNull` true (0.45,
+default is the literal NULL, the call then fails as one that sent NULL, so the default is refused too, and the parameter says so
+with `defaultRefused` true (0.45,
 [decision 0161](../../docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)): it may not be left out.
-`defaultNull` is written only there, on a parameter with `nullable` false and `hasDefault` true, where it decides a claim, and is
+`defaultRefused` is written only there, on a parameter with `refusesNull` and `hasDefault` true, where it decides a claim, and is
 never written false: **its absence says nothing of what a default is**, only that leaving the parameter out isn't known to fail.
 `check` reports a parameter that keeps its default but may no longer be left out, or may be again
 (`parameter-left-out-changed`); a default that becomes or stops being NULL on a parameter that isn't refused is no change.
 
-`nullable` true, with one reason of the rule `null-accepted`, says that the body tests the parameter for NULL, as a guard would,
-but that a NULL may still not fail the call; its `at` is where the NULL's path is let through, and its `detail` says how. A
-parameter with neither says nothing: it may be NULL. An `OUTPUT` or
-table-valued parameter is never refused.
+`acceptedBecause`, with one reason of the rule `null-accepted`, says that the body tests the parameter for NULL, as a guard would,
+but that a NULL may still not fail the call; its `at` is where the NULL's path is let through, and its `detail` says how. It
+explains, and claims nothing its absence doesn't: either way a caller may send NULL. A parameter with neither `refusesNull` nor
+`acceptedBecause` says nothing: it may be NULL. An `OUTPUT` or table-valued parameter is never refused.
 
 ## Parameter declarations
 
@@ -945,7 +949,10 @@ other version, saying to write the file again from its source, and every documen
 ([decision 0162](../../docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md)). What any document claims is what a 0.45
 document of the same source claimed. The rules that held a label to what a document holds are gone; those that hold whatever
 it holds stay, and one becomes a rule of its own: a document that names its baseline's writer names its own. A set may be named `output` or `returnValue`: the `mssql` emitter
-refuses those names (HAR5203), since they are its keys, not the format's. Two values take the kebab case every other value
+refuses those names (HAR5203), since they are its keys, not the format's. A parameter's NULL fields are named for what they
+claim: `nullable` false with `refusedBy` is `refusesNull` true with `refusedBy`, `nullable` true with `nullableBecause` is
+`acceptedBecause` alone, and `defaultNull` is `defaultRefused`; `check`'s `parameter-nullability-changed` is
+`parameter-refuses-null-changed`, its before and after the `refusesNull` flag. Two values take the kebab case every other value
 has: the presence `omittedWhenNull` is `omitted-when-null`, and the cardinality `atMostOne` is `at-most-one` (its page moves to
 `reasons/at-most-one`). A document may name
 no writer (`source.writtenBy`), as one a program writes through the library may not; every document haruspex's command line

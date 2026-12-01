@@ -20,10 +20,10 @@ public partial class IrComparisonTests
         var refusing = Infer(Card + "IF @order_id IS NULL THROW 50001, N'order_id is required', 1;\n" + Read);
 
         var refused = Assert.Single(IrComparison.Compare(accepting, refusing));
-        Assert.Equal(IrChangeKind.ParameterNullabilityChanged, refused.Kind);
+        Assert.Equal(IrChangeKind.ParameterRefusesNullChanged, refused.Kind);
         Assert.Equal("parameters[\"@order_id\"]", refused.Path);
-        Assert.Equal(("true", "false"), (refused.Before, refused.After));
-        Assert.Equal(IrChangeKind.ParameterNullabilityChanged, Assert.Single(IrComparison.Compare(refusing, accepting)).Kind);
+        Assert.Equal(("false", "true"), (refused.Before, refused.After));
+        Assert.Equal(IrChangeKind.ParameterRefusesNullChanged, Assert.Single(IrComparison.Compare(refusing, accepting)).Kind);
     }
 
     [Fact]

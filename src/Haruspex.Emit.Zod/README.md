@@ -111,12 +111,12 @@ since a type without an offset would drop the `Z` without an error. A `bigint` i
 string of digits a rowset hands over. A binary value is a `Buffer` of at most its length, fixed or not, since a shorter one is
 padded; the driver refuses a plain `Uint8Array`.
 A parameter accepts `null`, since a procedure can't declare one `NOT NULL`, unless the IR says a NULL argument fails every call
-(`nullable` false, IR 0.43): every path a NULL takes through the body ends in an error before the procedure does anything outside
+(`refusesNull`, IR 0.43): every path a NULL takes through the body ends in an error before the procedure does anything outside
 itself, so refusing it at the client changes nothing the procedure would have done, and its schema leaves out `.nullable()`
 ([decision 0158](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md)).
 `ParameterLowering.Property` is the one place that reads it, and the generated function's argument, inferred from the schema,
 follows. One with a default, or an `OUTPUT` one, may be left out, a refused one with a default too, since the server accepts that
-call, unless the IR says that default is NULL (`defaultNull`, IR 0.45): the call then sends a NULL the procedure refuses, so the
+call, unless the IR says that default is refused (`defaultRefused`, IR 0.45): the call then sends a NULL the procedure refuses, so the
 schema leaves out `.optional()` as well, and the generated function binds it as one without a default
 ([decision 0161](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)).
 The IR says it only of a refused parameter, so its absence says nothing of what a default is. A `json` one is a string.

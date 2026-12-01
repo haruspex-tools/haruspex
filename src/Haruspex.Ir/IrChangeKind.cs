@@ -41,10 +41,10 @@ public enum IrChangeKind
     ParameterDirectionChanged,
 
     /// <summary>
-    /// Whether a caller may send the parameter NULL changed (0.43): a NULL argument now fails every call, or no longer does.
+    /// Whether the parameter refuses NULL changed (0.43, <c>refusesNull</c>): a NULL argument now fails every call, or no longer does.
     /// Why: docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md.
     /// </summary>
-    ParameterNullabilityChanged,
+    ParameterRefusesNullChanged,
 
     /// <summary>
     /// Whether a caller may leave out a parameter that keeps its default changed (0.45): its default is now a NULL it refuses, or no

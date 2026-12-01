@@ -5,7 +5,7 @@ namespace Haruspex.Tests.Ir;
 
 /// <summary>
 /// What the reader reads and refuses of what a NULL argument does to a parameter (0.43, <see cref="IrParameter.RefusedBy"/>,
-/// <see cref="IrParameter.NullableBecause"/>): the round trip, and <c>nullable</c> and its lists agreeing.
+/// <see cref="IrParameter.AcceptedBecause"/>): the round trip, and <c>refusesNull</c> and the lists agreeing.
 /// Why: docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md.
 /// </summary>
 public partial class IrJsonReaderTests
@@ -15,7 +15,7 @@ public partial class IrJsonReaderTests
     {
         var json = JsonNode.Parse(IrJsonWriter.Write(IrSamples.Refusing))!.AsObject(); // Never null: the writer writes an object.
         var parameters = json["objects"]!.AsArray().SelectMany(o => o!["parameters"]!.AsArray()).Select(p => p!.AsObject()).ToList(); // Never null: every object has parameters.
-        return (json, parameters.Single(p => p.ContainsKey("refusedBy")), parameters.Single(p => p.ContainsKey("nullableBecause")));
+        return (json, parameters.Single(p => p.ContainsKey("refusedBy")), parameters.Single(p => p.ContainsKey("acceptedBecause")));
     }
 
     [Fact]
@@ -34,14 +34,28 @@ public partial class IrJsonReaderTests
     }
 
     [Fact]
-    public void A_refused_parameter_with_nullable_true_is_refused()
+    public void A_refused_parameter_without_refuses_null_or_with_it_false_is_refused()
     {
         var (json, refused, _) = NullArguments();
-        refused["nullable"] = true;
+        refused.Remove("refusesNull");
+        var missing = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
+        refused["refusesNull"] = false;
+        var written = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
+
+        Assert.EndsWith(".refusesNull", missing.Path, StringComparison.Ordinal);
+        Assert.Contains("is missing, but refusedBy is given", missing.Message, StringComparison.Ordinal);
+        Assert.Contains("is false, which is never written", written.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_refused_parameter_with_reasons_it_is_accepted_is_refused()
+    {
+        var (json, refused, accepted) = NullArguments();
+        refused["acceptedBecause"] = accepted["acceptedBecause"]!.DeepClone();
 
         var e = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
 
-        Assert.EndsWith(".refusedBy", e.Path, StringComparison.Ordinal);
+        Assert.EndsWith(".acceptedBecause", e.Path, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -63,7 +77,7 @@ public partial class IrJsonReaderTests
 
         var e = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
 
-        Assert.EndsWith(".nullable", e.Path, StringComparison.Ordinal);
+        Assert.EndsWith(".refusesNull", e.Path, StringComparison.Ordinal);
         Assert.Contains("an OUTPUT parameter, which is never refused NULL", e.Message, StringComparison.Ordinal);
     }
 
@@ -71,11 +85,11 @@ public partial class IrJsonReaderTests
     public void A_parameter_s_reason_of_another_rule_is_refused()
     {
         var (json, _, accepted) = NullArguments();
-        accepted["nullableBecause"]![0]!["rule"] = "parameter"; // Never null: the sample's accepted parameter has one reason.
+        accepted["acceptedBecause"]![0]!["rule"] = "parameter"; // Never null: the sample's accepted parameter has one reason.
 
         var e = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
 
-        Assert.EndsWith(".nullableBecause[0].rule", e.Path, StringComparison.Ordinal);
+        Assert.EndsWith(".acceptedBecause[0].rule", e.Path, StringComparison.Ordinal);
     }
 
     [Fact]

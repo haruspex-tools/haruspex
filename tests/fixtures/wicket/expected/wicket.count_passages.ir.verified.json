@@ -37,7 +37,7 @@
           },
           "hasDefault": false,
           "output": false,
-          "nullable": false,
+          "refusesNull": true,
           "refusedBy": [
             {
               "at": "procedures/count_passages.sql:4:23",

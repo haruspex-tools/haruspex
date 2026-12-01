@@ -30,7 +30,7 @@ public partial class NullArgumentTests
         // INSERT, so @x is refused by the THROW alone.
         var parameter = Parameter($"IF @x IS NULL OR {test} THROW 50001, N'x', 1;\nINSERT INTO dbo.t (id) VALUES (1);", parameters: Typed);
 
-        Assert.False(parameter.Nullable, string.Join("; ", parameter.NullableBecause.Select(r => r.Detail)));
+        Assert.True(parameter.RefusesNull, string.Join("; ", parameter.AcceptedBecause.Select(r => r.Detail)));
         Assert.Equal(["THROW 50001"], parameter.RefusedBy.Select(r => r.Error));
     }
 
@@ -61,8 +61,8 @@ public partial class NullArgumentTests
         // THROW and the INSERT is made, so the NULL is accepted, saying which error let it go on.
         var parameter = Parameter($"IF @x IS NULL OR {test} THROW 50001, N'x', 1;\nINSERT INTO dbo.t (id) VALUES (1);", parameters: Typed);
 
-        Assert.True(parameter.Nullable);
-        Assert.Contains("an error the IF's condition may raise at p.sql:2:1 lets the procedure go on to the INSERT", Assert.Single(parameter.NullableBecause).Detail, StringComparison.Ordinal);
+        Assert.False(parameter.RefusesNull);
+        Assert.Contains("an error the IF's condition may raise at p.sql:2:1 lets the procedure go on to the INSERT", Assert.Single(parameter.AcceptedBecause).Detail, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -72,8 +72,8 @@ public partial class NullArgumentTests
         // a NULL, but the error takes the ELSE arm, whose write is made.
         var parameter = Parameter("IF COALESCE(@t, '300') = '300' THROW 50001, N'x', 1;\nELSE INSERT INTO dbo.t (id) VALUES (1);", name: "@t", parameters: Typed);
 
-        Assert.True(parameter.Nullable);
-        Assert.Contains("lets the procedure go on to the INSERT at p.sql:3:6", Assert.Single(parameter.NullableBecause).Detail, StringComparison.Ordinal);
+        Assert.False(parameter.RefusesNull);
+        Assert.Contains("lets the procedure go on to the INSERT at p.sql:3:6", Assert.Single(parameter.AcceptedBecause).Detail, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -88,6 +88,6 @@ public partial class NullArgumentTests
         var pattern = (national ? "N'" : "'") + new string('%', length) + "'";
         var parameter = Parameter($"IF @x IS NULL OR @k LIKE {pattern} THROW 50001, N'x', 1;\nINSERT INTO dbo.t (id) VALUES (1);", parameters: Typed);
 
-        Assert.Equal(!quiet, parameter.Nullable);
+        Assert.Equal(quiet, parameter.RefusesNull);
     }
 }

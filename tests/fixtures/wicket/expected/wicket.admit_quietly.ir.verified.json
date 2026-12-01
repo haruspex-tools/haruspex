@@ -37,8 +37,7 @@
           },
           "hasDefault": false,
           "output": false,
-          "nullable": true,
-          "nullableBecause": [
+          "acceptedBecause": [
             {
               "rule": "null-accepted",
               "at": "procedures/admit_quietly.sql:9:32",

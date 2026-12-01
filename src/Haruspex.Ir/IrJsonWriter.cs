@@ -428,9 +428,9 @@ public static class IrJsonWriter
             json.WriteBoolean("output", parameter.IsOutput);
 
             // Written only where the walk said something (0.43): a parameter with neither says nothing, and may be NULL.
-            if (!parameter.Nullable)
+            if (parameter.RefusesNull)
             {
-                json.WriteBoolean("nullable", false);
+                json.WriteBoolean("refusesNull", true);
                 json.WriteStartArray("refusedBy");
                 foreach (var refusal in parameter.RefusedBy)
                 {
@@ -442,14 +442,14 @@ public static class IrJsonWriter
 
                 json.WriteEndArray();
 
-                // Only a refused parameter's NULL default is said (0.45), where it decides whether the parameter may be left out.
-                if (parameter.DefaultNull)
-                    json.WriteBoolean("defaultNull", true);
+                // Only a refused parameter's refused NULL default is said (0.45), where it decides whether the parameter may be left out.
+                if (parameter.DefaultRefused)
+                    json.WriteBoolean("defaultRefused", true);
             }
-            else if (parameter.NullableBecause.Count > 0)
+            else if (parameter.AcceptedBecause.Count > 0)
             {
-                json.WriteBoolean("nullable", true);
-                WriteReasons(json, "nullableBecause", parameter.NullableBecause);
+                // Reasons alone, with no flag: they explain, and claim nothing a parameter that says nothing doesn't.
+                WriteReasons(json, "acceptedBecause", parameter.AcceptedBecause);
             }
 
             json.WriteEndObject();

@@ -37,7 +37,7 @@
           },
           "hasDefault": false,
           "output": false,
-          "nullable": false,
+          "refusesNull": true,
           "refusedBy": [
             {
               "at": "procedures/sale_card.sql:10:5",

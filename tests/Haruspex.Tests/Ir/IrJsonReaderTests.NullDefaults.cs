@@ -4,8 +4,8 @@ using Haruspex.Ir;
 namespace Haruspex.Tests.Ir;
 
 /// <summary>
-/// What the reader reads and refuses of a refused parameter's NULL default (0.45, <see cref="IrParameter.DefaultNull"/>): the round
-/// trip, and <c>defaultNull</c> only true, only beside <c>nullable</c> false and a default.
+/// What the reader reads and refuses of a refused parameter's NULL default (0.45, <see cref="IrParameter.DefaultRefused"/>): the round
+/// trip, and <c>defaultRefused</c> only true, only beside <c>refusesNull</c> and a default.
 /// Why: docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md.
 /// </summary>
 public partial class IrJsonReaderTests
@@ -15,7 +15,7 @@ public partial class IrJsonReaderTests
     {
         var json = JsonNode.Parse(IrJsonWriter.Write(IrSamples.NullDefault))!.AsObject(); // Never null: the writer writes an object.
         var parameters = json["objects"]!.AsArray().SelectMany(o => o!["parameters"]!.AsArray()).Select(p => p!.AsObject()); // Never null: every object has parameters.
-        return (json, parameters.Single(p => p.ContainsKey("defaultNull")));
+        return (json, parameters.Single(p => p.ContainsKey("defaultRefused")));
     }
 
     private static IrFormatException RefusedNullDefault(JsonObject json) => Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
@@ -33,7 +33,7 @@ public partial class IrJsonReaderTests
     public void A_null_default_false_is_refused()
     {
         var (json, parameter) = NullDefault();
-        parameter["defaultNull"] = false;
+        parameter["defaultRefused"] = false;
 
         Assert.Contains("is false, which is never written", RefusedNullDefault(json).Message, StringComparison.Ordinal);
     }
@@ -44,19 +44,19 @@ public partial class IrJsonReaderTests
         var (json, parameter) = NullDefault();
         parameter["hasDefault"] = false;
 
-        Assert.Contains("only a parameter with a default has a NULL one", RefusedNullDefault(json).Message, StringComparison.Ordinal);
+        Assert.Contains("only a parameter with a default has a refused one", RefusedNullDefault(json).Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public void A_null_default_of_a_parameter_not_refused_is_refused()
     {
         var (json, parameter) = NullDefault();
-        parameter.Remove("nullable");
+        parameter.Remove("refusesNull");
         parameter.Remove("refusedBy");
 
         var e = RefusedNullDefault(json);
 
-        Assert.EndsWith(".defaultNull", e.Path, StringComparison.Ordinal);
-        Assert.Contains("a NULL default is said only of a refused parameter", e.Message, StringComparison.Ordinal);
+        Assert.EndsWith(".defaultRefused", e.Path, StringComparison.Ordinal);
+        Assert.Contains("a refused default is said only of a refused parameter", e.Message, StringComparison.Ordinal);
     }
 }

@@ -38,8 +38,7 @@
           },
           "hasDefault": false,
           "output": false,
-          "nullable": true,
-          "nullableBecause": [
+          "acceptedBecause": [
             {
               "rule": "null-accepted",
               "at": "procedures/peek.sql:4:23",

@@ -37,7 +37,7 @@
           },
           "hasDefault": false,
           "output": false,
-          "nullable": false,
+          "refusesNull": true,
           "refusedBy": [
             {
               "at": "procedures/admit_at.sql:7:5",
@@ -68,14 +68,14 @@
           },
           "hasDefault": true,
           "output": false,
-          "nullable": false,
+          "refusesNull": true,
           "refusedBy": [
             {
               "at": "procedures/admit_at.sql:7:5",
               "error": "THROW 50002"
             }
           ],
-          "defaultNull": true
+          "defaultRefused": true
         }
       ],
       "results": [

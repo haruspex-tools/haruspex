@@ -581,7 +581,7 @@ internal static class IrSamples
             ? o with
             {
                 Parameters = [.. o.Parameters.Select((q, k) => k == o.Parameters.Select((r, n) => (r, n)).First(p => !p.r.IsOutput && p.r.TableType is null).n
-                    ? q with { NullableBecause = [new IrNullReason(IrNullRule.NullAccepted, "procedures/list_orders.sql:5:1") { Detail = "a NULL reaches the RETURN at procedures/list_orders.sql:5:1 with no error" }] }
+                    ? q with { AcceptedBecause = [new IrNullReason(IrNullRule.NullAccepted, "procedures/list_orders.sql:5:1") { Detail = "a NULL reaches the RETURN at procedures/list_orders.sql:5:1 with no error" }] }
                     : q)],
             }
             : o)],
@@ -606,7 +606,7 @@ internal static class IrSamples
     public static IrDocument NullDefault { get; } = Unnamed with
     {
         Objects = [.. Unnamed.Objects.Select(o => o.Id == "sales.get_order"
-            ? o with { Parameters = [o.Parameters[0] with { HasDefault = true, DefaultNull = true }, .. o.Parameters.Skip(1)] }
+            ? o with { Parameters = [o.Parameters[0] with { HasDefault = true, DefaultRefused = true }, .. o.Parameters.Skip(1)] }
             : o)],
     };
 

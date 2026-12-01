@@ -68,7 +68,7 @@ internal static class ParameterLowering
     /// <c>OUTPUT</c> one (the procedure is then sent NULL for it, as <c>EXEC</c> with an unset variable would send).
     /// </summary>
     /// <remarks>
-    /// A parameter accepts NULL unless the IR says a NULL argument fails every call (<see cref="IrParameter.Nullable"/>): an
+    /// A parameter accepts NULL unless the IR says a NULL argument fails every call (<see cref="IrParameter.RefusesNull"/>): an
     /// interpreted procedure can't declare one <c>NOT NULL</c>, so NULL is a value it may be sent, and only a guard that ends every
     /// path a NULL takes in an error proves sending one never succeeds. This is the one place the schema follows it, and the
     /// generated function binds what the schema accepts, so its argument's type follows too
@@ -82,7 +82,7 @@ internal static class ParameterLowering
         if (parameter is { TableType: { } tableType, Type: IrArray { Items: IrRef row } })
             return TableValued(tableType, row);
         var value = parameter.Content is { } content ? Sent(content, parameter.Type, types) : Value(parameter.Type, types);
-        if (parameter.Type is not IrUnknownType && parameter.Nullable)
+        if (parameter.Type is not IrUnknownType && !parameter.RefusesNull)
             value = value.Then("nullable");
         if (parameter.MayBeLeftOut || parameter.IsOutput)
             value = value.Then("optional");

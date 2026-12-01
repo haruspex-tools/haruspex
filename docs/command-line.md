@@ -340,8 +340,8 @@ for a combined field (`baseline` and `candidate`, each with its `source`, or `nu
 key, and for the baseline whether it says where its fields came from, `derived`) or `sameInBoth` where both give it alike, and
 its `waysOut`. Without a field, `fields`
 lists the surprises and `unknowns` the object's (`path`, `reason`, `detail`, `at`); a parameter gives `parameter` (`name`,
-`value`, `sql`, `hasDefault`, `output`, `nullable`, and `refusedBy`, each with its `at`, `error` and `line` when at hand, and
-`defaultNull` when its default is a NULL it refuses, or `nullableBecause` as a field's) instead. A parameter a NULL argument fails
+`value`, `sql`, `hasDefault`, `output`, `refusesNull`, and `refusedBy`, each with its `at`, `error` and `line` when at hand, and
+`defaultRefused` when its default is a NULL it refuses, or `acceptedBecause` as a field's `nullableBecause`) instead. A parameter a NULL argument fails
 every call of is printed with each error that refuses it ([decision 0158](decisions/0158-a-parameter-a-guard-refuses-null-is-required.md)),
 and says that it may not be left out when its default is NULL
 ([decision 0161](decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)); one the body tests for NULL that is

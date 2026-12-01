@@ -273,9 +273,12 @@ public class IrReaderSchemaAgreementTests
         ["a field both named and unnamed"] = (Unnamed, json => UnnamedField(json)["name"] = "extra", null),
         ["a field neither named nor unnamed"] = (Unnamed, json => UnnamedField(json).Remove("unnamed"), null),
         // A refused parameter's NULL default (0.45): only true, and only beside nullable false and a default.
-        ["a NULL default false"] = (NullDefault, json => DefaultNullParameter(json)["defaultNull"] = false, null),
-        ["a NULL default without a default"] = (NullDefault, json => DefaultNullParameter(json)["hasDefault"] = false, null),
-        ["a NULL default of a parameter that accepts NULL"] = (NullDefault, json => AcceptingParameter(json)["defaultNull"] = true, null),
+        ["a refused default false"] = (NullDefault, json => DefaultRefusedParameter(json)["defaultRefused"] = false, null),
+        ["a refused default without a default"] = (NullDefault, json => DefaultRefusedParameter(json)["hasDefault"] = false, null),
+        ["a refused default of a parameter that accepts NULL"] = (NullDefault, json => AcceptingParameter(json)["defaultRefused"] = true, null),
+        ["refuses NULL written false"] = (NullDefault, json => DefaultRefusedParameter(json)["refusesNull"] = false, null),
+        ["refused by errors without refusing NULL"] = (NullDefault, json => DefaultRefusedParameter(json).Remove("refusesNull"), null),
+        ["refusing NULL with reasons it is accepted"] = (NullDefault, json => DefaultRefusedParameter(json)["acceptedBecause"] = AcceptingParameter(json)["acceptedBecause"]!.DeepClone(), null),
 
         ["a field unnamed false"] = (Unnamed, json => UnnamedField(json)["unnamed"] = false, null),
         ["a column without a name in an object of JSON"] = (Unnamed, json => json["types"]!["OrderRow"]!["fields"]!.AsArray().Add(JsonNode.Parse("""{ "unnamed": true, "type": { "kind": "number", "format": "int32", "sql": "int" }, "presence": "always", "nullable": false }""")), RowsOnly),
@@ -411,13 +414,13 @@ public class IrReaderSchemaAgreementTests
     private static string NullDefault() => IrJsonWriter.Write(IrSamples.NullDefault);
 
     /// <summary>The sample's one parameter whose default is a NULL it refuses.</summary>
-    private static JsonObject DefaultNullParameter(JsonObject json) =>
-        json["objects"]!.AsArray().SelectMany(o => o!["parameters"]!.AsArray()).Single(p => p!["defaultNull"] is not null)!.AsObject();
+    private static JsonObject DefaultRefusedParameter(JsonObject json) =>
+        json["objects"]!.AsArray().SelectMany(o => o!["parameters"]!.AsArray()).Single(p => p!["defaultRefused"] is not null)!.AsObject();
 
     /// <summary>The sample's first parameter that accepts NULL with a reason, which has a default given for the case.</summary>
     private static JsonObject AcceptingParameter(JsonObject json)
     {
-        var parameter = json["objects"]!.AsArray().SelectMany(o => o!["parameters"]!.AsArray()).First(p => p!["nullableBecause"] is not null)!.AsObject();
+        var parameter = json["objects"]!.AsArray().SelectMany(o => o!["parameters"]!.AsArray()).First(p => p!["acceptedBecause"] is not null)!.AsObject();
         parameter["hasDefault"] = true;
         return parameter;
     }

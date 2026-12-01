@@ -648,28 +648,28 @@
           "description": "Whether it is an output parameter.",
           "type": "boolean"
         },
-        "nullable": {
-          "description": "What a NULL argument does to it (0.43): false when a NULL argument fails every call, given with refusedBy; true when the body tests it for NULL but a NULL may still not fail the call, given with nullableBecause. Left out when nothing is said, and the parameter may be NULL.",
-          "type": "boolean"
+        "refusesNull": {
+          "description": "True when a NULL argument fails every call (0.43), given with refusedBy, and never written false: left out, the parameter may be NULL.",
+          "const": true
         },
         "refusedBy": {
-          "description": "When nullable is false (0.43), each statement that ends a path a NULL argument takes with an error, in the order of the body: at least one.",
+          "description": "When refusesNull is true (0.43), each statement that ends a path a NULL argument takes with an error, in the order of the body: at least one.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/refusal"
           },
           "minItems": 1
         },
-        "nullableBecause": {
-          "description": "When nullable is true (0.43), why a NULL argument may not fail the call: reasons of the rule null-accepted.",
+        "acceptedBecause": {
+          "description": "When the body tests the parameter for NULL but a NULL may still not fail the call (0.43), why: reasons of the rule null-accepted. Never beside refusesNull; it explains, and claims nothing its absence doesn't.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/acceptedNull"
           },
           "minItems": 1
         },
-        "defaultNull": {
-          "description": "For a refused parameter, nullable false, whose declared default is the literal NULL (0.45): a call that leaves it out sends NULL and fails, so it may not be left out. Written only there: its absence says nothing of what the default is.",
+        "defaultRefused": {
+          "description": "For a refused parameter (refusesNull) whose declared default is the literal NULL (0.45): a call that leaves it out sends NULL and fails, so it may not be left out. Written only there: its absence says nothing of what the default is.",
           "const": true
         }
       },
@@ -680,107 +680,44 @@
         "output"
       ],
       "additionalProperties": false,
-      "anyOf": [
-        {
-          "type": "object",
-          "not": {
-            "type": "object",
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "nullable": true
-                },
-                "required": [
-                  "nullable"
-                ]
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "refusedBy": true
-                },
-                "required": [
-                  "refusedBy"
-                ]
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "nullableBecause": true
-                },
-                "required": [
-                  "nullableBecause"
-                ]
-              }
-            ]
-          }
+      "dependentRequired": {
+        "refusesNull": [
+          "refusedBy"
+        ],
+        "refusedBy": [
+          "refusesNull"
+        ],
+        "defaultRefused": [
+          "refusesNull"
+        ]
+      },
+      "not": {
+        "type": "object",
+        "properties": {
+          "refusesNull": true,
+          "acceptedBecause": true
         },
-        {
-          "type": "object",
-          "properties": {
-            "nullable": {
-              "const": false
-            },
-            "refusedBy": true
-          },
-          "required": [
-            "nullable",
-            "refusedBy"
-          ],
-          "not": {
-            "type": "object",
-            "properties": {
-              "nullableBecause": true
-            },
-            "required": [
-              "nullableBecause"
-            ]
-          }
-        },
-        {
-          "type": "object",
-          "properties": {
-            "nullable": {
-              "const": true
-            },
-            "nullableBecause": true
-          },
-          "required": [
-            "nullable",
-            "nullableBecause"
-          ],
-          "not": {
-            "type": "object",
-            "properties": {
-              "refusedBy": true
-            },
-            "required": [
-              "refusedBy"
-            ]
-          }
-        }
-      ],
+        "required": [
+          "refusesNull",
+          "acceptedBecause"
+        ]
+      },
       "dependentSchemas": {
-        "defaultNull": {
+        "defaultRefused": {
           "type": "object",
           "properties": {
-            "nullable": {
-              "const": false
-            },
             "hasDefault": {
               "const": true
             }
           },
           "required": [
-            "nullable",
             "hasDefault"
           ]
         }
       }
     },
     "refusal": {
-      "description": "A statement that ends a path a NULL argument takes with an error the caller is handed (0.43). For people: only nullable is compared.",
+      "description": "A statement that ends a path a NULL argument takes with an error the caller is handed (0.43). For people: only refusesNull is compared.",
       "type": "object",
       "properties": {
         "at": {

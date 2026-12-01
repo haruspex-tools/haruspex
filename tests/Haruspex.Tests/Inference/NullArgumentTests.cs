@@ -43,9 +43,9 @@ public partial class NullArgumentTests
     {
         var parameter = Parameter(body);
 
-        Assert.False(parameter.Nullable);
+        Assert.True(parameter.RefusesNull);
         Assert.NotEmpty(parameter.RefusedBy);
-        Assert.Empty(parameter.NullableBecause);
+        Assert.Empty(parameter.AcceptedBecause);
     }
 
     [Fact]
@@ -69,8 +69,8 @@ public partial class NullArgumentTests
     public void A_test_of_two_parameters_joined_by_or_refuses_each_and_one_joined_by_and_neither()
     {
         // A_test_of_two_parameters_joined_by_or_refuses_either_null_and_one_joined_by_and_only_both.
-        Assert.All(Parameters("IF @x IS NULL OR @y IS NULL THROW 50001, N'both', 1;"), p => Assert.False(p.Nullable));
-        Assert.All(Parameters("IF @x IS NULL AND @y IS NULL THROW 50001, N'either', 1;"), p => Assert.True(p.Nullable));
+        Assert.All(Parameters("IF @x IS NULL OR @y IS NULL THROW 50001, N'both', 1;"), p => Assert.True(p.RefusesNull));
+        Assert.All(Parameters("IF @x IS NULL AND @y IS NULL THROW 50001, N'either', 1;"), p => Assert.False(p.RefusesNull));
     }
 
     [Theory]
@@ -100,9 +100,9 @@ public partial class NullArgumentTests
         // A_catch_that_rethrows_fails_the_call_and_one_that_writes_first_leaves_the_write, A_throw_caught_in_the_same_procedure_lets_the_null_past.
         var parameter = Parameter(body);
 
-        Assert.True(parameter.Nullable);
+        Assert.False(parameter.RefusesNull);
         Assert.Empty(parameter.RefusedBy);
-        var reason = Assert.Single(parameter.NullableBecause);
+        var reason = Assert.Single(parameter.AcceptedBecause);
         Assert.Equal(IrNullRule.NullAccepted, reason.Rule);
         Assert.Contains(why, reason.Detail, StringComparison.Ordinal);
     }
@@ -118,9 +118,9 @@ public partial class NullArgumentTests
         // is no guard to say why it didn't count.
         var parameter = Parameter(body);
 
-        Assert.True(parameter.Nullable);
+        Assert.False(parameter.RefusesNull);
         Assert.Empty(parameter.RefusedBy);
-        Assert.Empty(parameter.NullableBecause);
+        Assert.Empty(parameter.AcceptedBecause);
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public partial class NullArgumentTests
     {
         var parameter = Parameter("IF @x IS NULL THROW 50001, N'x', 1;", parameters: "@x int OUTPUT, @y int");
 
-        Assert.True(parameter.Nullable);
-        Assert.Empty(parameter.NullableBecause);
+        Assert.False(parameter.RefusesNull);
+        Assert.Empty(parameter.AcceptedBecause);
     }
 }

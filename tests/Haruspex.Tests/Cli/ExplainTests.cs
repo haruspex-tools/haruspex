@@ -211,7 +211,7 @@ public class ExplainTests
         var json = Run(folder, "explain", "shop.order_card", "@order_id", "--json").Output;
 
         Assert.Contains("a null argument fails every call, so a caller may not pass one, nor leave it out: its default is NULL, which fails the call as a NULL sent does\n", output, StringComparison.Ordinal);
-        Assert.Contains("\"defaultNull\": true", json, StringComparison.Ordinal);
+        Assert.Contains("\"defaultRefused\": true", json, StringComparison.Ordinal);
     }
 
     [Fact]

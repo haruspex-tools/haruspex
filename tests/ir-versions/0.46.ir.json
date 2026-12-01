@@ -3,8 +3,8 @@
   "source": {
     "dialect": "tsql",
     "writtenBy": {
-      "version": "0.0.0-preview-02ab2465",
-      "commit": "02ab2465e9c64510da175e1d96d904854b2b6beb"
+      "version": "0.0.0-preview-70ee8e6d",
+      "commit": "70ee8e6dca3c37858230e797f33c28e571e91ce5"
     },
     "path": "database",
     "files": {
@@ -42,7 +42,7 @@
           },
           "hasDefault": false,
           "output": false,
-          "nullable": false,
+          "refusesNull": true,
           "refusedBy": [
             {
               "at": "procedures/admit_at.sql:7:5",
@@ -73,14 +73,14 @@
           },
           "hasDefault": true,
           "output": false,
-          "nullable": false,
+          "refusesNull": true,
           "refusedBy": [
             {
               "at": "procedures/admit_at.sql:7:5",
               "error": "THROW 50002"
             }
           ],
-          "defaultNull": true
+          "defaultRefused": true
         }
       ],
       "results": [

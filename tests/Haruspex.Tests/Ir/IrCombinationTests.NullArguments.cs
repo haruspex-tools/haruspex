@@ -23,7 +23,7 @@ public partial class IrCombinationTests
 
         Assert.Empty(combined.Findings);
         var parameter = Assert.Single(Assert.Single(combined.Document.Objects).Parameters);
-        Assert.False(parameter.Nullable);
+        Assert.True(parameter.RefusesNull);
         Assert.Equal("THROW 50001", Assert.Single(parameter.RefusedBy).Error);
     }
 

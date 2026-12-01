@@ -109,11 +109,11 @@ public class IrJsonSchemaTests
         (typeof(IrParameter), nameof(IrParameter.IsOutput), "parameter", "output"),
         (typeof(IrParameter), nameof(IrParameter.TableType), "parameter", "tableType"),
         (typeof(IrParameter), nameof(IrParameter.Description), "parameter", "description"),
-        (typeof(IrParameter), nameof(IrParameter.Nullable), "parameter", "nullable"),
+        (typeof(IrParameter), nameof(IrParameter.RefusesNull), "parameter", "refusesNull"),
         (typeof(IrParameter), nameof(IrParameter.RefusedBy), "parameter", "refusedBy"),
-        (typeof(IrParameter), nameof(IrParameter.NullableBecause), "parameter", "nullableBecause"),
-        (typeof(IrParameter), nameof(IrParameter.DefaultNull), "parameter", "defaultNull"),
-        (typeof(IrParameter), nameof(IrParameter.MayBeLeftOut), "parameter", null), // derived: hasDefault and not defaultNull
+        (typeof(IrParameter), nameof(IrParameter.AcceptedBecause), "parameter", "acceptedBecause"),
+        (typeof(IrParameter), nameof(IrParameter.DefaultRefused), "parameter", "defaultRefused"),
+        (typeof(IrParameter), nameof(IrParameter.MayBeLeftOut), "parameter", null), // derived: hasDefault and not defaultRefused
         (typeof(IrRefusal), nameof(IrRefusal.At), "refusal", "at"),
         (typeof(IrRefusal), nameof(IrRefusal.Error), "refusal", "error"),
         (typeof(IrParameter), nameof(IrParameter.Content), "parameter", "content"),

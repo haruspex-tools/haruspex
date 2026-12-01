@@ -232,20 +232,20 @@ public static class IrJsonSchema
                 ("$ref", "#/$defs/type"))),
             ("hasDefault", Flag("Whether the caller may omit it.")),
             ("output", Flag("Whether it is an output parameter.")),
-            ("nullable", Flag("What a NULL argument does to it (0.43): false when a NULL argument fails every call, given with refusedBy; true when the body tests it for NULL but a NULL may still not fail the call, given with nullableBecause. Left out when nothing is said, and the parameter may be NULL.")),
+            ("refusesNull", Node(("description", "True when a NULL argument fails every call (0.43), given with refusedBy, and never written false: left out, the parameter may be NULL."), ("const", true))),
             ("refusedBy", Node(
-                ("description", "When nullable is false (0.43), each statement that ends a path a NULL argument takes with an error, in the order of the body: at least one."),
+                ("description", "When refusesNull is true (0.43), each statement that ends a path a NULL argument takes with an error, in the order of the body: at least one."),
                 ("type", "array"),
                 ("items", Ref("refusal")),
                 ("minItems", 1))),
-            ("nullableBecause", Node(
-                ("description", "When nullable is true (0.43), why a NULL argument may not fail the call: reasons of the rule null-accepted."),
+            ("acceptedBecause", Node(
+                ("description", "When the body tests the parameter for NULL but a NULL may still not fail the call (0.43), why: reasons of the rule null-accepted. Never beside refusesNull; it explains, and claims nothing its absence doesn't."),
                 ("type", "array"),
                 ("items", Ref("acceptedNull")),
                 ("minItems", 1))),
-            ("defaultNull", Node(("description", "For a refused parameter, nullable false, whose declared default is the literal NULL (0.45): a call that leaves it out sends NULL and fails, so it may not be left out. Written only there: its absence says nothing of what the default is."), ("const", true)))))),
+            ("defaultRefused", Node(("description", "For a refused parameter (refusesNull) whose declared default is the literal NULL (0.45): a call that leaves it out sends NULL and fails, so it may not be left out. Written only there: its absence says nothing of what the default is."), ("const", true)))))),
         ("refusal", Closed(
-            "A statement that ends a path a NULL argument takes with an error the caller is handed (0.43). For people: only nullable is compared.",
+            "A statement that ends a path a NULL argument takes with an error the caller is handed (0.43). For people: only refusesNull is compared.",
             ["at", "error"],
             ("at", Text("Where the statement is, as path:line:column.")),
             ("error", Text("The statement and its error in words from the SQL: THROW 50001, THROW, or RAISERROR severity 16.")))),
@@ -680,26 +680,19 @@ public static class IrJsonSchema
     }
 
     /// <summary>
-    /// A parameter's <c>nullable</c> and its lists agreeing (0.43): none of the three, <c>nullable</c> false with <c>refusedBy</c>
-    /// alone, or <c>nullable</c> true with <c>nullableBecause</c> alone; and <c>defaultNull</c> (0.45) only with <c>nullable</c> false
-    /// and <c>hasDefault</c> true.
+    /// A parameter's NULL fields agreeing (0.43): <c>refusesNull</c> exactly with <c>refusedBy</c>, and <c>acceptedBecause</c> never
+    /// beside them; and <c>defaultRefused</c> (0.45) only with <c>refusesNull</c> and <c>hasDefault</c> true.
     /// </summary>
     private static JsonObject NullArgument(JsonObject parameter)
     {
-        static JsonObject Given(bool nullable, string list, string other) => Node(
-            ("type", "object"),
-            ("properties", Node(("nullable", Node(("const", nullable))), (list, (JsonNode?)true))),
-            ("required", Names("nullable", list)),
-            ("not", Having(other)));
-        var refused = Given(false, "refusedBy", "nullableBecause");
-        var accepted = Given(true, "nullableBecause", "refusedBy");
-        parameter.Add("anyOf", new JsonArray(Lacking("nullable", "refusedBy", "nullableBecause"), refused, accepted));
+        parameter.Add("dependentRequired", Node(("refusesNull", Names("refusedBy")), ("refusedBy", Names("refusesNull")), ("defaultRefused", Names("refusesNull"))));
+        parameter.Add("not", Having("refusesNull", "acceptedBecause"));
 
-        // A NULL default is said only of a refused parameter with a default (0.45).
-        parameter.Add("dependentSchemas", Node(("defaultNull", Node(
+        // A refused default is said only of a refused parameter with a default (0.45).
+        parameter.Add("dependentSchemas", Node(("defaultRefused", Node(
             ("type", "object"),
-            ("properties", Node(("nullable", Node(("const", false))), ("hasDefault", Node(("const", true))))),
-            ("required", Names("nullable", "hasDefault"))))));
+            ("properties", Node(("hasDefault", Node(("const", true))))),
+            ("required", Names("hasDefault"))))));
         return parameter;
     }
 

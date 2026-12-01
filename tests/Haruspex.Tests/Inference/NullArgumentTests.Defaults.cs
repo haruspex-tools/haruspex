@@ -16,10 +16,10 @@ public partial class NullArgumentTests
         // its default, and only the literal NULL fails at the guard. The string 'NULL' and a bare word are strings.
         var parameter = Parameter("IF @x IS NULL THROW 50001, N'x', 1;", parameters: parameters);
 
-        Assert.False(parameter.Nullable);
+        Assert.True(parameter.RefusesNull);
         Assert.True(parameter.HasDefault);
         Assert.Equal(mayBeLeftOut, parameter.MayBeLeftOut);
-        Assert.Equal(!mayBeLeftOut, parameter.DefaultNull);
+        Assert.Equal(!mayBeLeftOut, parameter.DefaultRefused);
     }
 
     [Theory]
@@ -31,8 +31,8 @@ public partial class NullArgumentTests
         // Leaving it out sends NULL, which the procedure accepts, so it may be: the NULL default decides nothing and isn't said.
         var parameter = Parameter(body, parameters: "@x int = NULL, @y int");
 
-        Assert.True(parameter.Nullable);
-        Assert.False(parameter.DefaultNull);
+        Assert.False(parameter.RefusesNull);
+        Assert.False(parameter.DefaultRefused);
         Assert.True(parameter.MayBeLeftOut);
     }
 
@@ -41,7 +41,7 @@ public partial class NullArgumentTests
     {
         var parameter = Parameter("IF @x IS NULL THROW 50001, N'x', 1;", parameters: "@x int = NULL OUTPUT, @y int");
 
-        Assert.False(parameter.DefaultNull);
+        Assert.False(parameter.DefaultRefused);
         Assert.True(parameter.MayBeLeftOut);
     }
 }

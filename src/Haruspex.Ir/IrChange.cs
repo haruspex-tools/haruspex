@@ -40,7 +40,7 @@ public readonly record struct IrChange(IrChangeKind Kind, string Object, string 
         IrChangeKind.ColumnNamed => Before is null ? $"now named {After}, where it had no name" : $"no longer named {Before}: it has no name",
         IrChangeKind.ParameterDefaultChanged => After == "true" ? "now has a default" : "no longer has a default",
         IrChangeKind.ParameterDirectionChanged => After == "true" ? "is now an output parameter" : "is no longer an output parameter",
-        IrChangeKind.ParameterNullabilityChanged => After == "true" ? "now accepts NULL" : "now refuses NULL: a NULL argument fails every call",
+        IrChangeKind.ParameterRefusesNullChanged => After == "true" ? "now refuses NULL: a NULL argument fails every call" : "now accepts NULL",
         IrChangeKind.ParameterLeftOutChanged => After == "true" ? "may now be left out" : "may no longer be left out: its default is NULL, which it now refuses",
         IrChangeKind.ResultsBecameUnknown => "became unknown: the result sets can't be listed",
         IrChangeKind.ResultsBecameKnown => $"became known: {After}",

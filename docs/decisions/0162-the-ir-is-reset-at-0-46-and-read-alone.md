@@ -39,6 +39,14 @@ generated from the model, as the current version's schema always is.
 - *A set's name may be `output` or `returnValue`.* They are the keys the `mssql` emitter's functions return beside the sets, so
   that emitter refuses a set of either name (HAR5203), as it refuses `__proto__`; the format allows any identifier, as a front end
   or emitter of another driver would need.
+- *A parameter's NULL fields are named for what they claim.* On a field `nullable` is always written and claims a value out; on
+  a parameter it was optional, its absence saying nothing, and only `false` claimed anything. So `nullable` false with `refusedBy`
+  is `refusesNull` true with `refusedBy`; `nullable` true with `nullableBecause` is `acceptedBecause` alone, which explains and claims
+  nothing its absence doesn't; and `defaultNull`, which named an incidental fact where the claim is that leaving the parameter out
+  fails, is `defaultRefused`. No field of a parameter keeps the word `nullable`, so no reader takes a missing one for `false`.
+  `check` reports `parameter-refuses-null-changed` for what was `parameter-nullability-changed`, its before and after the new flag;
+  `explain`'s JSON, whose vocabulary is the IR's, follows; and the C# members are `IrParameter.RefusesNull`,
+  `IrParameter.AcceptedBecause` and `IrParameter.DefaultRefused`.
 - *Every value in kebab case.* The presence `omittedWhenNull` is `omitted-when-null` and the cardinality `atMostOne` is
   `at-most-one`, as every other value of the format is written (`nullable-column`, `single-byte`). The property key `tableType`, an
   identity's owner, stays: it sits among the camel-case keys of an identity, as a key rather than a value. The reason page
