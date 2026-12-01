@@ -1,0 +1,885 @@
+{
+  "irVersion": "0.29",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/modified_options.sql": "51ffbc5bfe4ac485582bd6f89c32a93a1a3055eb5dfc4e334f182cf2deca8b3a",
+      "tables/parcel.sql": "e3cca638de072556e20927d57d122dab1ebb428214ac2dc34b02de5fd7e5dfdf"
+    }
+  },
+  "objects": [
+    {
+      "id": "parcels.modified_options",
+      "name": "ModifiedOptions",
+      "kind": "procedure",
+      "at": "procedures/modified_options.sql:4:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "json",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "ModifiedOptionsRow"
+            }
+          },
+          "mayBeAbsent": true,
+          "absentBecause": [
+            {
+              "rule": "no-rows",
+              "at": "procedures/modified_options.sql:6:1"
+            }
+          ],
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "ModifiedOptionsAttempted": {
+      "kind": "object",
+      "identity": {
+        "procedure": "parcels.modified_options",
+        "path": "results[0][].attempted"
+      },
+      "fields": [
+        {
+          "name": "speed",
+          "type": {
+            "kind": "string",
+            "values": {
+              "match": "exact",
+              "items": [
+                "standard",
+                "express"
+              ],
+              "from": [
+                {
+                  "declared": "parcels.parcel.options"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "signature",
+          "type": {
+            "kind": "boolean"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "note",
+          "type": {
+            "kind": "string",
+            "maxLength": {
+              "value": 200,
+              "unit": "code-points",
+              "from": {
+                "declared": "parcels.parcel.options"
+              }
+            },
+            "minLength": {
+              "value": 1,
+              "unit": "code-points",
+              "from": {
+                "declared": "parcels.parcel.options"
+              }
+            }
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "declared",
+              "at": "parcels.parcel.options"
+            }
+          ]
+        },
+        {
+          "name": "window",
+          "type": {
+            "ref": "ModifiedOptionsAttemptedWindow"
+          },
+          "presence": "optional",
+          "nullable": false
+        },
+        {
+          "name": "attempts",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "omittedWhenNull",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "no-branch-matched",
+              "at": "procedures/modified_options.sql:8:46"
+            }
+          ]
+        }
+      ]
+    },
+    "ModifiedOptionsAttemptedWindow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "parcels.modified_options",
+        "path": "results[0][].attempted.window"
+      },
+      "fields": [
+        {
+          "name": "from",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "to",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "ModifiedOptionsLabelled": {
+      "kind": "object",
+      "identity": {
+        "procedure": "parcels.modified_options",
+        "path": "results[0][].labelled"
+      },
+      "fields": [
+        {
+          "name": "speed",
+          "type": {
+            "kind": "string",
+            "values": {
+              "match": "exact",
+              "items": [
+                "standard",
+                "express"
+              ],
+              "from": [
+                {
+                  "declared": "parcels.parcel.options"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "signature",
+          "type": {
+            "kind": "boolean"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "note",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(40)",
+            "maxLength": {
+              "value": 40,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(40)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "window",
+          "type": {
+            "ref": "ModifiedOptionsLabelledWindow"
+          },
+          "presence": "optional",
+          "nullable": false
+        },
+        {
+          "name": "attempts",
+          "type": {
+            "kind": "number",
+            "format": "int32"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "ModifiedOptionsLabelledWindow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "parcels.modified_options",
+        "path": "results[0][].labelled.window"
+      },
+      "fields": [
+        {
+          "name": "from",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "to",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "ModifiedOptionsReroutedItem": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "parcels.modified_options",
+        "path": "results[0][].rerouted[]"
+      },
+      "fields": [
+        {
+          "name": "kind",
+          "type": {
+            "kind": "string",
+            "values": {
+              "match": "exact",
+              "items": [
+                "depot"
+              ],
+              "from": [
+                {
+                  "declared": "parcels.parcel.route"
+                },
+                {
+                  "expression": "procedures/modified_options.sql:11:53"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "depot",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "ModifiedOptionsReroutedItem2": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "parcels.modified_options",
+        "path": "results[0][].rerouted[]"
+      },
+      "fields": [
+        {
+          "name": "kind",
+          "type": {
+            "kind": "string",
+            "values": {
+              "match": "exact",
+              "items": [
+                "address"
+              ],
+              "from": [
+                {
+                  "declared": "parcels.parcel.route"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "postcode",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "line",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "ModifiedOptionsRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "parcels.modified_options",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "parcel_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "parcels.parcel.parcel_id",
+              "sql": "int",
+              "at": "tables/parcel.sql:6:5"
+            }
+          ]
+        },
+        {
+          "name": "labelled",
+          "type": {
+            "ref": "ModifiedOptionsLabelled"
+          },
+          "presence": "omittedWhenNull",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "parcels.parcel.options"
+            }
+          ],
+          "from": [
+            {
+              "column": "parcels.parcel.options",
+              "sql": "nvarchar(max)",
+              "at": "tables/parcel.sql:8:5"
+            },
+            {
+              "column": "parcels.parcel.label",
+              "sql": "nvarchar(40)",
+              "at": "tables/parcel.sql:7:5"
+            }
+          ]
+        },
+        {
+          "name": "attempted",
+          "type": {
+            "ref": "ModifiedOptionsAttempted"
+          },
+          "presence": "omittedWhenNull",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "parcels.parcel.options"
+            }
+          ],
+          "from": [
+            {
+              "column": "parcels.parcel.options",
+              "sql": "nvarchar(max)",
+              "at": "tables/parcel.sql:8:5"
+            },
+            {
+              "column": "parcels.parcel.parcel_id",
+              "sql": "int",
+              "at": "tables/parcel.sql:6:5"
+            }
+          ]
+        },
+        {
+          "name": "tagged",
+          "type": {
+            "ref": "ModifiedOptionsTagged"
+          },
+          "presence": "omittedWhenNull",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "parcels.parcel.options"
+            }
+          ],
+          "from": [
+            {
+              "column": "parcels.parcel.options",
+              "sql": "nvarchar(max)",
+              "at": "tables/parcel.sql:8:5"
+            }
+          ]
+        },
+        {
+          "name": "rushed",
+          "type": {
+            "ref": "ModifiedOptionsRushed"
+          },
+          "presence": "omittedWhenNull",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "parcels.parcel.options"
+            }
+          ],
+          "from": [
+            {
+              "column": "parcels.parcel.options",
+              "sql": "nvarchar(max)",
+              "at": "tables/parcel.sql:8:5"
+            }
+          ]
+        },
+        {
+          "name": "rerouted",
+          "type": {
+            "kind": "array",
+            "items": {
+              "kind": "union",
+              "variants": [
+                {
+                  "ref": "ModifiedOptionsReroutedItem"
+                },
+                {
+                  "ref": "ModifiedOptionsReroutedItem2"
+                }
+              ]
+            },
+            "minItems": 2
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "parcels.parcel.route",
+              "sql": "varchar(4000)",
+              "at": "tables/parcel.sql:9:5"
+            }
+          ]
+        },
+        {
+          "name": "signed",
+          "type": {
+            "ref": "ModifiedOptionsSigned"
+          },
+          "presence": "omittedWhenNull",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "parcels.parcel.options"
+            }
+          ],
+          "from": [
+            {
+              "column": "parcels.parcel.options",
+              "sql": "nvarchar(max)",
+              "at": "tables/parcel.sql:8:5"
+            }
+          ]
+        }
+      ]
+    },
+    "ModifiedOptionsRushed": {
+      "kind": "object",
+      "identity": {
+        "procedure": "parcels.modified_options",
+        "path": "results[0][].rushed"
+      },
+      "fields": [
+        {
+          "name": "speed",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(7)",
+            "maxLength": {
+              "value": 7,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(7)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "signature",
+          "type": {
+            "kind": "boolean"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "note",
+          "type": {
+            "kind": "string",
+            "maxLength": {
+              "value": 200,
+              "unit": "code-points",
+              "from": {
+                "declared": "parcels.parcel.options"
+              }
+            },
+            "minLength": {
+              "value": 1,
+              "unit": "code-points",
+              "from": {
+                "declared": "parcels.parcel.options"
+              }
+            }
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "declared",
+              "at": "parcels.parcel.options"
+            }
+          ]
+        },
+        {
+          "name": "window",
+          "type": {
+            "ref": "ModifiedOptionsRushedWindow"
+          },
+          "presence": "optional",
+          "nullable": false
+        },
+        {
+          "name": "attempts",
+          "type": {
+            "kind": "number",
+            "format": "int32"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "ModifiedOptionsRushedWindow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "parcels.modified_options",
+        "path": "results[0][].rushed.window"
+      },
+      "fields": [
+        {
+          "name": "from",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "to",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "ModifiedOptionsSigned": {
+      "kind": "object",
+      "identity": {
+        "procedure": "parcels.modified_options",
+        "path": "results[0][].signed"
+      },
+      "fields": [
+        {
+          "name": "speed",
+          "type": {
+            "kind": "string",
+            "values": {
+              "match": "exact",
+              "items": [
+                "standard",
+                "express"
+              ],
+              "from": [
+                {
+                  "declared": "parcels.parcel.options"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "signature",
+          "type": {
+            "kind": "boolean",
+            "sql": "bit"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "window",
+          "type": {
+            "ref": "ModifiedOptionsSignedWindow"
+          },
+          "presence": "optional",
+          "nullable": false
+        },
+        {
+          "name": "attempts",
+          "type": {
+            "kind": "number",
+            "format": "int32"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "ModifiedOptionsSignedWindow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "parcels.modified_options",
+        "path": "results[0][].signed.window"
+      },
+      "fields": [
+        {
+          "name": "from",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "to",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "ModifiedOptionsTagged": {
+      "kind": "object",
+      "identity": {
+        "procedure": "parcels.modified_options",
+        "path": "results[0][].tagged"
+      },
+      "fields": [
+        {
+          "name": "speed",
+          "type": {
+            "kind": "string",
+            "values": {
+              "match": "exact",
+              "items": [
+                "standard",
+                "express"
+              ],
+              "from": [
+                {
+                  "declared": "parcels.parcel.options"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "signature",
+          "type": {
+            "kind": "boolean"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "note",
+          "type": {
+            "kind": "string",
+            "maxLength": {
+              "value": 200,
+              "unit": "code-points",
+              "from": {
+                "declared": "parcels.parcel.options"
+              }
+            },
+            "minLength": {
+              "value": 1,
+              "unit": "code-points",
+              "from": {
+                "declared": "parcels.parcel.options"
+              }
+            }
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "declared",
+              "at": "parcels.parcel.options"
+            }
+          ]
+        },
+        {
+          "name": "window",
+          "type": {
+            "ref": "ModifiedOptionsTaggedWindow"
+          },
+          "presence": "optional",
+          "nullable": false
+        },
+        {
+          "name": "attempts",
+          "type": {
+            "kind": "number",
+            "format": "int32"
+          },
+          "presence": "optional",
+          "nullable": false
+        },
+        {
+          "name": "tags",
+          "type": {
+            "kind": "tuple",
+            "items": [
+              {
+                "type": {
+                  "kind": "string",
+                  "sql": "nvarchar(7)",
+                  "maxLength": {
+                    "value": 7,
+                    "unit": "utf16",
+                    "from": {
+                      "type": "nvarchar(7)"
+                    }
+                  }
+                },
+                "nullable": false
+              }
+            ]
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "ModifiedOptionsTaggedWindow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "parcels.modified_options",
+        "path": "results[0][].tagged.window"
+      },
+      "fields": [
+        {
+          "name": "from",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "to",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    }
+  },
+  "columns": [
+    {
+      "column": "parcels.parcel.extra",
+      "schema": "schemas/extra.schema.json",
+      "files": {
+        "schemas/extra.schema.json": "472291066421206dc5fcd304132d9fdfb046a84a78d70445db2c42c82932b661"
+      }
+    },
+    {
+      "column": "parcels.parcel.options",
+      "schema": "schemas/options.schema.json",
+      "files": {
+        "schemas/options.schema.json": "53f54affcc1662009b8a064da5b0b4c1b72e33ef9db4292c353b69460e8c92d3"
+      }
+    },
+    {
+      "column": "parcels.parcel.route",
+      "schema": "schemas/stops.schema.json",
+      "pointer": "/$defs/route",
+      "files": {
+        "schemas/stops.schema.json": "c5bae5bc1f32a26e87711e8b18dcdfdd3bc05719672aecc6cd7d4f9e3acebd7f"
+      }
+    }
+  ],
+  "unknowns": [],
+  "overrides": [
+    {
+      "object": "parcels.modified_options",
+      "path": "results",
+      "setting": "column-json",
+      "via": "parcels.parcel.options"
+    },
+    {
+      "object": "parcels.modified_options",
+      "path": "results",
+      "setting": "column-json",
+      "via": "parcels.parcel.route"
+    }
+  ],
+  "folds": {}
+}

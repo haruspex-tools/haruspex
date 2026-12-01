@@ -279,7 +279,7 @@ internal sealed partial class Typer
 
         // ---- JSON paths and UNISTR (Typer.JsonPaths.cs, Typer.StringFunctions.cs) ----
         Typing(ScalarFunctions.JsonPathExists, (2, 2), "int, 0 or 1", [], ["Json_path_exists_is_an_int_of_0_or_1_and_null_only_for_a_null_document", PathLevels], (a, e, s) => Within(a.JsonPathExists(Call(e), s), 0, 1, "JSON_PATH_EXISTS")),
-        Typing(ScalarFunctions.JsonModify, (3, 3), "nvarchar(max) holding JSON, json of a json document, nested as JSON; its content unknown", [], ["Json_modify_is_nvarchar_max_or_json_of_a_json_document_and_null_only_for_a_null_document", "Json_modify_nests_as_json_in_for_json_and_the_constructors_but_not_through_a_variable", PathLevels], (a, e, s) => a.JsonModify(Call(e), s)),
+        Typing(ScalarFunctions.JsonModify, (3, 3), "nvarchar(max) holding JSON, json of a json document, nested as JSON; the document's shape with the value written, where both are known", [], ["Json_modify_is_nvarchar_max_or_json_of_a_json_document_and_null_only_for_a_null_document", "Json_modify_nests_as_json_in_for_json_and_the_constructors_but_not_through_a_variable", "Json_modify_replaces_a_key_in_its_place_and_adds_a_new_one_at_the_end_of_its_object", PathLevels], (a, e, s) => a.JsonModify(Call(e), s)),
         Typing(ScalarFunctions.Unistr, (1, 2), "the string's length, varying", [], ["Unistr_keeps_its_strings_type_and_length_varying_and_is_null_only_for_a_null_argument", PathLevels], (a, e, s) => a.Unistr(Call(e), s)),
 
         // ---- fuzzy matching (Typer.FuzzyMatching.cs) ----

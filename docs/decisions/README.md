@@ -133,6 +133,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0157](0157-a-function-claims-what-holds-wherever-its-value-is-read.md) | 30 Nov 2026 | A function claims what holds wherever its value is read |
 | [0158](0158-a-parameter-a-guard-refuses-null-is-required.md) | 30 Nov 2026 | A parameter a guard refuses NULL is required |
 | [0159](0159-an-unnamed-column-is-typed-in-its-place.md) | 30 Nov 2026 | An unnamed column is typed in its place |
+| [0160](0160-json-a-function-writes-is-typed-where-its-input-s-shape-is-known.md) | 1 Dec 2026 | JSON a function writes is typed where its input's shape is known |
 
 ## Writing a record
 

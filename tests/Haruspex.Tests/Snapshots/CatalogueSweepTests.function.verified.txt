@@ -5013,7 +5013,7 @@ JSON_MODIFY(N'{}', '$.a', bin4) -> unknown unsupported-expression: JSON_MODIFY(N
 JSON_MODIFY(N'{}', '$.a', vb10) -> unknown unsupported-expression: JSON_MODIFY(N'{}', '$.a', vb10): a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.
 JSON_MODIFY(N'{}', '$.a', x) -> unknown unsupported-expression: JSON_MODIFY(N'{}', '$.a', x): a value of this type is not modelled, and SQL Server refuses a date, money, binary, a uniqueidentifier and xml.
 JSON_MODIFY(N'{}', '$.a', sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
-JSON_MODIFY(N'{}', '$.a', j) -> unknown (no unknown recorded)
+JSON_MODIFY(N'{}', '$.a', j) -> unknown json-shape-unknown: dbo.g.j is a json column: its shape is in the data, not the schema.
 JSON_MODIFY(N'{}', '$.a', 1) -> unknown (no unknown recorded)
 JSON_MODIFY(N'{}', '$.a', 12345) -> unknown (no unknown recorded)
 JSON_MODIFY(N'{}', '$.a', 2.50) -> unknown (no unknown recorded)
