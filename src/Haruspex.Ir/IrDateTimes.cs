@@ -7,10 +7,26 @@ namespace Haruspex.Ir;
 /// The range and fraction of a date and time type, read from the SQL type a scalar keeps (<see cref="IrScalar.Sql"/>), spelt as
 /// decision 0041 fixes, as the Zod emitter's <c>DateTimes</c> reads them. The IR has no fact for either, so a parameter's
 /// date or time is compared by its type: <see cref="IrFit"/> asks whether a procedure takes what an application sends, and
-/// <see cref="IrCombination"/> which of two types both procedures take.
+/// <see cref="IrCombination"/> which of two types both procedures take. The emitters read the same spelling through
+/// <see cref="Spelt"/>, so the one pattern that names these types is here.
 /// </summary>
-internal static partial class IrDateTimes
+public static partial class IrDateTimes
 {
+    /// <summary>
+    /// A date and time type's name and scale, read from the SQL type a scalar keeps (<c>datetime2(3)</c> is <c>datetime2</c> and
+    /// 3): one of the six names decision 0041 spells, and the scale written after it, or null when none is. A null name when
+    /// <paramref name="sql"/> is none of them. Which pairs are a type the caller decides, since decision 0041 always writes the
+    /// scale of <c>time</c>, <c>datetime2</c> and <c>datetimeoffset</c> and never another's; a caller that can't place a pair falls
+    /// back to the claim that needs no name (README.md, "The SQL type a scalar keeps").
+    /// </summary>
+    public static (string? Name, int? Scale) Spelt(string? sql)
+    {
+        var type = sql is null ? Match.Empty : Spelling().Match(sql);
+        var name = type.Success ? type.Groups["name"].Value : null;
+        var scale = type.Groups["scale"].Success ? int.Parse(type.Groups["scale"].Value, CultureInfo.InvariantCulture) : (int?)null;
+        return (name, scale);
+    }
+
     /// <summary>
     /// Whether every date or time of the type <paramref name="given"/> is taken exactly by the type <paramref name="accepting"/>:
     /// its range within the other's and no finer fraction. A type outside the list decision 0041 spells can't be shown to fit.
@@ -38,18 +54,14 @@ internal static partial class IrDateTimes
         };
 
     /// <summary>A date and time type's range, as ISO text, which orders as time does; and its fraction of a second.</summary>
-    private static (string Earliest, string Latest, Fraction Fraction, int Digits)? Type(string? sql) => Spelling().Match(sql ?? "") switch
+    private static (string Earliest, string Latest, Fraction Fraction, int Digits)? Type(string? sql) => Spelt(sql) switch
     {
-        { Success: false } => null,
-        var type => (type.Groups["name"].Value, type.Groups["scale"].Success ? int.Parse(type.Groups["scale"].Value, CultureInfo.InvariantCulture) : (int?)null) switch
-        {
-            ("date", null) => ("0001-01-01", "9999-12-31", Fraction.None, 0),
-            ("time", { } n) => ("00:00:00", "23:59:59", Fraction.Digits, n),
-            ("datetime2" or "datetimeoffset", { } n) => ("0001-01-01", "9999-12-31T23:59:59", Fraction.Digits, n),
-            ("datetime", null) => ("1753-01-01", "9999-12-31T23:59:59", Fraction.Datetime, 3),
-            ("smalldatetime", null) => ("1900-01-01", "2079-06-06T23:59:00", Fraction.None, 0),
-            _ => null,
-        },
+        ("date", null) => ("0001-01-01", "9999-12-31", Fraction.None, 0),
+        ("time", { } n) => ("00:00:00", "23:59:59", Fraction.Digits, n),
+        ("datetime2" or "datetimeoffset", { } n) => ("0001-01-01", "9999-12-31T23:59:59", Fraction.Digits, n),
+        ("datetime", null) => ("1753-01-01", "9999-12-31T23:59:59", Fraction.Datetime, 3),
+        ("smalldatetime", null) => ("1900-01-01", "2079-06-06T23:59:00", Fraction.None, 0),
+        _ => null,
     };
 
     /// <summary>A date and time type as decision 0041 spells it: its name, and its scale where it has one.</summary>

@@ -866,8 +866,9 @@ A scalar's `sql` is the source's own name for its type, which the format doesn't
 time type's range or the places of its fraction, so four readers parse `sql` for them, by the names SQL Server's front end
 spells ([decision 0041](../../docs/decisions/0041-a-type-is-spelt-with-its-defaults-written-out.md)): `date`, `time(n)`, `datetime2(n)`, `datetimeoffset(n)`, `datetime` and `smalldatetime`,
 with `n` from 0 to 7. `IrFit` asks by them whether a procedure takes every date or time an application sends, and `IrCombination`
-which of two types both procedures take (both through `IrDateTimes`); the Zod emitter (`DateTimes`) and the JSON Schema emitter
-(`SentScalars`) check a date or time parameter's range and fraction by them. `IrCombination` also spells a combined decimal from
+which of two types both procedures take; the Zod emitter (`DateTimes`) and the JSON Schema emitter (`SentScalars`) check a date
+or time parameter's range and fraction by them. All four read the name through `IrDateTimes`, which holds the one pattern that
+spells these types. `IrCombination` also spells a combined decimal from
 `decimal(p,s)` or `numeric(p,s)`, and `IrFit` compares two types it doesn't model by the name an unknown gives them in its
 `detail` ("The type hierarchyid is not modelled yet.").
 

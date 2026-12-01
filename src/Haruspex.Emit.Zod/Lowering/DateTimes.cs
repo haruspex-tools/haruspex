@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using Haruspex.Emit.Zod.Model;
 using Haruspex.Ir;
 using static Haruspex.Emit.Zod.Model.ZodExpression;
@@ -26,7 +25,7 @@ namespace Haruspex.Emit.Zod.Lowering;
 /// as text, which for strings of one fixed form is their order in time.
 /// </para>
 /// </remarks>
-internal static partial class DateTimes
+internal static class DateTimes
 {
     private const string Day = @"\d{4}-\d{2}-\d{2}";
     private const string Clock = @"\d{2}:\d{2}:\d{2}";
@@ -80,13 +79,7 @@ internal static partial class DateTimes
     }
 
     /// <summary>A date and time type's name and scale, as decision 0041 spells it; a null name when it isn't one.</summary>
-    private static (string? Name, int? Scale) Type(IrScalar scalar)
-    {
-        var type = scalar.Sql is { } sql ? Spelling().Match(sql) : Match.Empty;
-        var name = type.Success ? type.Groups["name"].Value : null;
-        var scale = type.Groups["scale"].Success ? int.Parse(type.Groups["scale"].Value, CultureInfo.InvariantCulture) : (int?)null;
-        return (name, scale);
-    }
+    private static (string? Name, int? Scale) Type(IrScalar scalar) => IrDateTimes.Spelt(scalar.Sql);
 
     /// <summary>A type not in the list: the kind's ISO format, whose fraction the type may round.</summary>
     private static ZodExpression Unknown(IrScalar scalar)
@@ -121,7 +114,4 @@ internal static partial class DateTimes
 
     private static Call Iso(string format, params ZodExpression[] arguments) => new(new Name(ZodModule.ZodName + ".iso"), format, [.. arguments]);
 
-    /// <summary>A date and time type as decision 0041 spells it: its name, and its scale where it has one.</summary>
-    [GeneratedRegex(@"^(?<name>date|time|datetime2|datetimeoffset|datetime|smalldatetime)(\((?<scale>[0-7])\))?$", RegexOptions.CultureInvariant)]
-    private static partial Regex Spelling();
 }

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using Haruspex.Emit.JsonSchema.Model;
 using Haruspex.Ir;
 
@@ -19,7 +18,7 @@ namespace Haruspex.Emit.JsonSchema.Lowering;
 /// range is no pattern's to check, so a <c>datetime</c> before 1753 or a <c>smalldatetime</c> outside its range is left to the
 /// server, which refuses it with an error rather than changing it. A type not in the list takes the result's form, with a note.
 /// </remarks>
-internal static partial class SentScalars
+internal static class SentScalars
 {
     private const string Day = @"\d{4}-\d{2}-\d{2}";
     private const string Clock = @"\d{2}:\d{2}:\d{2}";
@@ -63,13 +62,7 @@ internal static partial class SentScalars
     }
 
     /// <summary>A date and time type's name and scale, as decision 0041 spells it; a null name when it isn't one.</summary>
-    private static (string? Name, int? Scale) Type(IrScalar scalar)
-    {
-        var type = scalar.Sql is { } sql ? Spelling().Match(sql) : Match.Empty;
-        var name = type.Success ? type.Groups["name"].Value : null;
-        var scale = type.Groups["scale"].Success ? int.Parse(type.Groups["scale"].Value, CultureInfo.InvariantCulture) : (int?)null;
-        return (name, scale);
-    }
+    private static (string? Name, int? Scale) Type(IrScalar scalar) => IrDateTimes.Spelt(scalar.Sql);
 
     /// <summary>Exactly <paramref name="scale"/> digits of a second, or none, as <c>FOR JSON</c> writes them.</summary>
     private static string Exactly(int scale) => scale == 0 ? "" : $@"(?:\.\d{{{scale.ToString(CultureInfo.InvariantCulture)}}})?";
@@ -116,7 +109,4 @@ internal static partial class SentScalars
     /// <summary>Up to <paramref name="scale"/> digits of a second, or none.</summary>
     private static string Fraction(int scale) => scale == 0 ? "" : $@"(?:\.\d{{1,{scale.ToString(CultureInfo.InvariantCulture)}}})?";
 
-    /// <summary>A date and time type as decision 0041 spells it: its name, and its scale where it has one.</summary>
-    [GeneratedRegex(@"^(?<name>date|time|datetime2|datetimeoffset|datetime|smalldatetime)(\((?<scale>[0-7])\))?$", RegexOptions.CultureInvariant)]
-    private static partial Regex Spelling();
 }
