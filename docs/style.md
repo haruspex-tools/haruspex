@@ -122,6 +122,11 @@ fixed point*, *widening*, *strongly connected component*, *dataflow analysis*.
 - **A diagnostic says what is wrong, where, and what to do**, in that order: "`sales.get_order`: `@id` is
   compared with `customer.id`, which is `bigint`; declare `@id` as `bigint`." It has a stable code that links
   its page.
+- **The command line's own messages (HAR6xxx) are terse and start in lower case**, as a compiler's do: what is wrong,
+  then, after a colon, the name or path it is about ("config file not found: nowhere.json", "invalid --include pattern: …"),
+  then what to do when there is something to do ("nothing to compare with: … Run haruspex generate, read what it writes,
+  and commit it."). They are read beside a compiler's and a linter's, in a terminal or a CI log. The other steps write the
+  same three parts in sentences, after the path or name a message is about, and their first letter isn't fixed.
 - **Generated comments are for the reader of the generated file**: what a check means and why it is there, in
   one line, with shared caveats stated once at the top of the file.
 

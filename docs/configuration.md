@@ -1323,3 +1323,35 @@ null can be NULL. The IR records it (`source.session`) and the generated module'
 assumed. A procedure that sets one of these options otherwise in its body overrides the declaration until it
 returns; haruspex then leaves its results unknown. Other options that change no claim haruspex makes (`DATEFIRST`,
 `LANGUAGE`, `DATEFORMAT`) are not settings; writing one is an unknown setting.
+
+## What the IR records of each setting
+
+**For a reader of `haruspex.ir.json`** who wants to know which setting made a claim. The IR names some things in its own words,
+so a setting and what it leaves in the document don't always share a name. Settings left out of the table (`out`, `split`,
+`emit`, `serverOnly`, `comments`, `objects`, `check` and `acknowledge`) change what is written or checked, not the document.
+
+| Setting | What the IR records |
+|---|---|
+| `source` | `source.path`, or `source.paths` for several folders, with `package` and its `sha256` for a DACPAC |
+| `baseline` | `source.baseline`, in a document `generate --baseline` writes |
+| `references` | `source.references`, each package read with its `sha256` |
+| `builds` | `source.builds` |
+| `collation` | no field of its own: its effects, a value set kept or left a comment and a `varchar`'s reads |
+| `descriptions` | `description` on objects, parameters and fields |
+| `queries` | objects of kind `query`, with their `text` |
+| `schemas`, `naming`, `schemas.*.prefix` and `schemas.*.naming` | which objects there are, and each `name`; a type's `nameDeclared` when `paths.*.name` named it |
+| `procedures.*.name` | the object's `name` |
+| `procedures.*.sets` | each result's `name` |
+| `procedures.*.paths.*.nullable: false` | an override whose `setting` is `not-null` |
+| `procedures.*.paths.*.values: "exact"` | an override whose `setting` is `exact-values` |
+| `procedures.*.paths.*.type` and `import` | an override whose `setting` is `type`, and a node of kind `import` with `name` (the `type`) and `from` (the `import`) |
+| `procedures.*.results` | an override whose `setting` is `results`, and the null rule `declared` where a result may be absent |
+| `columns.*.jsonSchema` | `declarations.columns`, and an override `column-json` on each object that reads the column |
+| `parameters.*.jsonSchema` | `declarations.parameters`, the parameter's `content`, and an override `parameter-json` |
+| `functions.*.jsonSchema` | `declarations.functions`, and an override `function-json` |
+| `endpoints` | `declarations.endpoints`, and an override `endpoint-json` |
+| `services` | `declarations.endpoints`, one for each operation read, with `document` naming the service's `url` and its `openapi` document |
+| `session` | `source.session` |
+
+The IR's own list of what rests on a person's word, rather than on the source, is in
+[its specification](../src/Haruspex.Ir/README.md#what-rests-on-a-persons-word).
