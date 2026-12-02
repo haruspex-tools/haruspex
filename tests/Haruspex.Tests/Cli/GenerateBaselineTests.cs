@@ -121,10 +121,15 @@ public class GenerateBaselineTests
 
         Assert.Equal(1, exitCode);
         Assert.StartsWith(
-            "db/procedures.sql:1:1: error HAR6033: shop.get_order results[0][]: channel is sent as null by the baseline's GetOrderRow2 and left out when null by its GetOrderRow,",
+            "db/procedures.sql:1:1: error HAR6046: shop.get_order results[0][]: channel is sent as null by the baseline's GetOrderRow2 and left out when null by its GetOrderRow,",
             error,
             StringComparison.Ordinal);
-        Assert.Contains("Until then the module leaves out its function and types, since haruspex can't say how their field was made from both databases.\n", error, StringComparison.Ordinal);
+        Assert.EndsWith(
+            "or generate this procedure without a baseline. Until then the module leaves out its function and types.\n"
+            + "haruspex: 1 field whose sides the IR can't say, each procedure left out of the module written. Each error says what to do.\n",
+            error,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("HAR6033", error, StringComparison.Ordinal);
         var functions = Written(folder, HaruspexCli.MssqlFileName);
         Assert.Contains("export async function listOrders(", functions, StringComparison.Ordinal);
         Assert.DoesNotContain("getOrder", functions, StringComparison.Ordinal);

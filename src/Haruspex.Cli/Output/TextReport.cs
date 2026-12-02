@@ -274,10 +274,19 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
             return lines.Any(l => l is not null) ? string.Join('\n', lines.OfType<string>()) : null;
         }
 
-        // A change that can't be bridged leaves its procedure out of a module that is written all the same.
+        // A change that can't be bridged, or a field whose sides the IR can't say, leaves its procedure out of a module that is
+        // written all the same.
         var stuck = module.Diagnostics.Count(d => d.Code == CliCodes.Unbridgeable);
-        if (stuck > 0)
-            return $"haruspex: {Counted(stuck, "change")} no one function bridges, each procedure left out of the module written. Ship each in two releases.";
+        var unsaid = module.Diagnostics.Count(d => d.Code == CliCodes.SidesUnsaid);
+        if (stuck > 0 || unsaid > 0)
+        {
+            string?[] left =
+            [
+                stuck == 0 ? null : $"haruspex: {Counted(stuck, "change")} no one function bridges, each procedure left out of the module written. Ship each in two releases.",
+                unsaid == 0 ? null : $"haruspex: {Counted(unsaid, "field")} whose sides the IR can't say, each procedure left out of the module written. Each error says what to do.",
+            ];
+            return string.Join('\n', left.OfType<string>());
+        }
 
         var sql = module.Diagnostics.Count(d => d.IsError && d.At is SourceLocation);
         return sql == 0 ? null : $"haruspex: {Counted(sql, "error")}; nothing was written.";

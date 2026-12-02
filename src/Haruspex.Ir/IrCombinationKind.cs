@@ -10,9 +10,11 @@ public enum IrCombinationKind
     Unbridgeable,
 
     /// <summary>
-    /// A field one of the baseline's types sends as null and another leaves out when null, both met by one combined type: the IR
-    /// has one baseline side for a field, which can't say both, so the object is left out rather than written with a side that is
-    /// false of one of them. A function could work against both databases; what can't be written is how its field was made.
+    /// A combined field whose sides the IR can't say, so the object is left out rather than written with a side false of one
+    /// database: one of the baseline's types sends the key as null and another leaves it out when null, both met by one combined
+    /// type, which one baseline side can't say; or a database's own field may be left out whatever its value (0.28), which a side
+    /// can't say at this version of the IR. A function could work against both databases; what can't be written is how its field
+    /// was made.
     /// </summary>
     SidesUnsaid,
 

@@ -559,3 +559,6 @@ haruspex: error HAR6044: release.dacpac is a .dacpac, a whole database, so it ca
 HAR6045
 out/haruspex.ir.json: error HAR6045: it would break its schema, schemas/ir/0.46.schema.json, at /irVersion (the rule at /properties/irVersion/const): Expected the value to be the string 'planted'. Nothing is written. This is a fault in haruspex, not in its input: please report it, with the command that was run.
 
+HAR6046
+db/p1.sql:1:1: error HAR6046: lib.get_book results[0][]: note is sent as null by the baseline's GetBookRow2 and left out when null by its GetBookRow, and the IR gives a field one baseline side, which can't say both: make the baseline's branches send it alike and deploy that first, or generate this procedure without a baseline. Until then the module leaves out its function and types.
+

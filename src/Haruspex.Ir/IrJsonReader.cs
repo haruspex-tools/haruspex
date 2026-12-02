@@ -837,10 +837,11 @@ public static class IrJsonReader
 
     private static IrFieldSide Side(IrJsonObject json)
     {
-        // A side refuses "optional" as it is built, so it is read first, to be reported where it is in the file.
+        // A side refuses "optional" as it is built, as the schema does at this version, so it is read first, to be reported where
+        // it is in the file.
         var presence = json.Name<IrPresence>("presence", IrWireNames.TryParse, "a presence");
         if (presence == IrPresence.Optional)
-            throw new IrFormatException(json.PathOf("presence"), "is \"optional\", which only a combined field is: each side is one database's.");
+            throw new IrFormatException(json.PathOf("presence"), "is \"optional\", which a side can't say at this version of the IR.");
         var side = new IrFieldSide(presence, Reasons(json, "nullable", "nullableBecause"), json.OptionalString("sql"))
         {
             From = From(json),

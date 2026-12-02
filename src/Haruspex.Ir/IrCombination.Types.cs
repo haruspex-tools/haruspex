@@ -231,29 +231,28 @@ public static partial class IrCombination
         }
 
         /// <summary>
-        /// The fields whose baseline side can't be said as one: one of the baseline's types sends the key as null and another
-        /// leaves it out when null (<see cref="BaselineSide"/>), each with the combined type and the baseline's types.
+        /// The fields whose sides the IR can't say, each with its combined type, one of the baseline's types it met (to find where),
+        /// and why, in words: one of the baseline's types sends the key as null and another leaves it out when null
+        /// (<see cref="BaselineSide"/>), or a database's own field may be left out whatever its value (<see cref="Sided"/>).
         /// </summary>
-        private readonly List<(string Type, string Key, string Null, string Omitted)> unsaid = [];
+        private readonly List<(string Type, string Partner, string What)> unsaid = [];
 
         /// <summary>
-        /// Leaves out each object that reaches a field whose baseline side can't be said, and says so: the IR has one baseline side
-        /// for a field, and no one side is what both of those types give. The combined function would work against both databases;
-        /// what can't be written is how its field was made from them, so the object is left out rather than written with a side
-        /// that is false of one of them.
+        /// Leaves out each object that reaches a field whose sides the IR can't say, and says so. The combined function would work
+        /// against both databases; what can't be written is how its field was made from them, so the object is left out rather
+        /// than written with a side that is false of one of them.
         /// </summary>
-        private void LeaveOut(List<IrObject> objects, Dictionary<string, IrObjectType> types, List<(string Type, string Key, string Null, string Omitted)> at)
+        private void LeaveOut(List<IrObject> objects, Dictionary<string, IrObjectType> types, List<(string Type, string Partner, string What)> at)
         {
             var graph = IrTypeGraph.Of(new IrDocument(candidate.Source, [.. objects], types, []));
             var left = new HashSet<string>(StringComparer.Ordinal);
             foreach (var obj in objects)
             {
                 var reached = graph.ReachableFrom(Roots([obj]));
-                foreach (var (type, key, sent, omitted) in at.Where(u => reached.Contains(u.Type)))
+                foreach (var (type, partner, what) in at.Where(u => reached.Contains(u.Type)))
                 {
-                    var (id, path) = met.TryGetValue((type, sent), out var place) && place.Object == obj.Id ? place : (obj.Id, []);
-                    findings.Add(new IrCombinationFinding(IrCombinationKind.SidesUnsaid, obj.Id, IrPath.Render(path),
-                        $"{key} is sent as null by the baseline's {sent} and left out when null by its {omitted}, and the IR gives a field one baseline side, which can't say both: deploy the database's change first, and this procedure's function in a later release"));
+                    var (_, path) = met.TryGetValue((type, partner), out var place) && place.Object == obj.Id ? place : (obj.Id, []);
+                    findings.Add(new IrCombinationFinding(IrCombinationKind.SidesUnsaid, obj.Id, IrPath.Render(path), what));
                     left.Add(obj.Id);
                 }
             }
@@ -451,6 +450,24 @@ public static partial class IrCombination
         private IrField Sided(string name, Widening field)
         {
             var claim = field.Claim;
+
+            // Decided from the fields, before any side is built: a key one database's declared JSON doesn't require is optional
+            // in that database's own document (0.28), which a side can't hold, but where both give it alike none is needed.
+            if (field.Candidate is { } mine && field.Baseline.Count > 0 && Alike(mine, claim) && field.Baseline.All(b => Alike(b.Field, mine)))
+                return claim;
+
+            // A key one database's declared JSON doesn't require may be left out whatever its value there (0.28), which a side
+            // can't say at this version of the IR: the object is left out (LeaveOut) rather than written with a side false of it.
+            var partner = field.Baseline.Select(b => b.Type).FirstOrDefault() ?? Partners(name).FirstOrDefault() ?? name;
+            var optional = field.Candidate is { Presence: IrPresence.Optional } ? $"the candidate's {name}"
+                : field.Baseline.FirstOrDefault(f => f.Field.Presence == IrPresence.Optional) is { Field: not null } theirs ? $"the baseline's {theirs.Type}"
+                : null;
+            if (optional is not null)
+            {
+                unsaid.Add((name, partner, $"{field.Claim.Name} may be left out whatever its value in {optional}, a key its declared JSON schema doesn't require, and a side of the IR can't yet say so: generate this procedure without a baseline until it can"));
+                return claim;
+            }
+
             var after = field.Candidate is { } own ? IrFieldSide.Of(own) : null;
             var before = field.Baseline.Count > 0 ? BaselineSide(name, field) : null;
             IrFieldSides sides = (before, after) switch
@@ -460,7 +477,11 @@ public static partial class IrCombination
                 (null, { } c) => new IrCandidateOnly(c),
                 (null, null) => throw new InvalidOperationException("A combined field is made from at least one database's field."),
             };
-            return claim.Presence != IrPresence.Optional && before == after && after == IrFieldSide.Of(claim) ? claim : claim with { Sides = sides };
+            return claim with { Sides = sides };
+
+            // Whether two fields are the same as a side says a field: presence, reasons, SQL type and columns.
+            static bool Alike(IrField one, IrField other) =>
+                one.Presence == other.Presence && one.NullableBecause == other.NullableBecause && (one.Type as IrScalar)?.Sql == (other.Type as IrScalar)?.Sql && one.From == other.From;
         }
 
         /// <summary>
@@ -487,7 +508,7 @@ public static partial class IrCombination
 
             var sent = field.Baseline.First(b => b.Field.Presence == IrPresence.Always && b.Field.Nullable).Type;
             var omitted = field.Baseline.First(b => b.Field.Presence == IrPresence.OmittedWhenNull).Type;
-            unsaid.Add((name, field.Claim.Name ?? "", sent, omitted));
+            unsaid.Add((name, sent, $"{field.Claim.Name} is sent as null by the baseline's {sent} and left out when null by its {omitted}, and the IR gives a field one baseline side, which can't say both: make the baseline's branches send it alike and deploy that first, or generate this procedure without a baseline"));
             return new IrFieldSide(IrPresence.Always, because, sql) { From = from };
         }
 

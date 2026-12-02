@@ -458,6 +458,12 @@ public class DiagnosticMessagesTests
             Version = FixedBuild.Version,
             Schemas = new OwnSchemas { Ir = HaruspexSchema.FromText(HaruspexSchema.Ir.Path, HaruspexSchema.Ir.Text.Replace($"\"const\": \"{IrDocument.CurrentVersion}\"", "\"const\": \"planted\"", StringComparison.Ordinal)) },
         })),
+        (6046, () =>
+        {
+            // The same procedure in both: one branch sends a null note, the other leaves it out, so no one baseline side says both.
+            const string TwoWays = "CREATE PROCEDURE lib.get_book @all bit AS IF @all = 1 SELECT b.id, b.note FROM lib.book AS b FOR JSON PATH ELSE SELECT b.id, b.note FROM lib.book AS b FOR JSON PATH, INCLUDE_NULL_VALUES;";
+            return Combined(TwoWays, TwoWays);
+        }),
         (6044, () => Cli([GetBook], args: ["db", "release.dacpac", "--include", "*.*", "--out", "out"], arrange: f => f.File("release.dacpac", ""))),
         (6043, () => AgainstBaseline(GetBook, GetBook, baseline: "release.ir.json", arrange: f =>
         {

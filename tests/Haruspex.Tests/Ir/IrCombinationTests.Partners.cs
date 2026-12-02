@@ -162,6 +162,8 @@ public partial class IrCombinationTests
     public void A_key_one_baseline_type_sends_as_null_and_another_leaves_out_when_null_leaves_its_procedure_out_and_says_so()
     {
         // FOR JSON leaves a null key out, unless INCLUDE_NULL_VALUES sends it as null: the IR's one baseline side can't say both.
+        // The procedure changed: the candidate returns one array where the baseline returns two, so both of the baseline's meet
+        // the candidate's one type however variants are paired.
         const string Other = "CREATE PROCEDURE shop.list_orders AS SELECT o.order_id FROM shop.orders AS o;";
         var baseline = Infer($"""
             CREATE PROCEDURE shop.get_order @mode int AS
@@ -185,6 +187,59 @@ public partial class IrCombinationTests
         Assert.Equal(["shop.list_orders"], combined.Document.Objects.Select(o => o.Id));
         Assert.DoesNotContain(combined.Document.Types.Keys, k => k.StartsWith("GetOrder", StringComparison.Ordinal));
         FitsBoth(combined, baseline, candidate);
+        WritesAndReadsBack(combined);
+    }
+
+    [Fact]
+    public void A_procedure_unchanged_whose_own_branches_send_a_key_two_ways_is_said_with_advice_that_needs_no_change_to_deploy()
+    {
+        // Nothing changed, so no order of releases helps: the advice is to make the branches agree, or to go without a baseline.
+        var document = Infer("""
+            CREATE PROCEDURE shop.get_order @mode int AS
+            IF @mode = 1 SELECT o.order_id, o.note FROM shop.orders AS o FOR JSON PATH
+            ELSE SELECT o.order_id, o.note FROM shop.orders AS o FOR JSON PATH, INCLUDE_NULL_VALUES;
+            """);
+
+        var combined = Combine(document, document);
+
+        var finding = Assert.Single(combined.Findings);
+        Assert.Equal(IrCombinationKind.SidesUnsaid, finding.Kind);
+        Assert.Contains("make the baseline's branches send it alike", finding.What, StringComparison.Ordinal);
+        Assert.DoesNotContain("deploy the database's change first", finding.What, StringComparison.Ordinal);
+        Assert.Empty(combined.Document.Objects);
+    }
+
+    [Fact]
+    public void A_document_whose_own_keys_may_be_left_out_combined_with_itself_says_what_it_says()
+    {
+        // A key a column's declared JSON schema doesn't require is optional in one database's own document (0.28). Both give it
+        // alike, so it has no sides, and none is built to find that out.
+        var document = Fixture.Named("relays").Ir;
+        Assert.Contains(document.Types.Values.SelectMany(t => t.Fields), f => f.Presence == IrPresence.Optional);
+
+        var combined = Combine(document, document);
+
+        Assert.Empty(combined.Findings);
+        Assert.Equal(document with { Source = document.Source with { Baseline = document.Source } }, combined.Document);
+    }
+
+    [Theory]
+    [InlineData("tariffs", new[] { "billing.get_plan_v2" })]
+    [InlineData("parcels", new[] { "parcels.get_parcel", "parcels.modified_options", "parcels.parcel_feed", "parcels.routes", "parcels.staged_routes" })]
+    public void A_key_optional_in_its_own_database_that_needs_a_side_leaves_its_procedure_out_and_says_so(string fixture, string[] left)
+    {
+        // Combined with itself, a type of rows of two shapes meets both of the baseline's, so a key only the second returns, optional
+        // there, has a baseline side alone, which can't say optional at this version of the IR. On main the side was written and
+        // broke the IR's schema (HAR6045), so nothing was written; now those procedures are left out and said, and the rest kept.
+        var document = Fixture.Named(fixture).Ir;
+
+        var combined = Combine(document, document);
+
+        Assert.All(combined.Findings, f => Assert.Equal(IrCombinationKind.SidesUnsaid, f.Kind));
+        Assert.All(combined.Findings, f => Assert.Contains("a key its declared JSON schema doesn't require, and a side of the IR can't yet say so: generate this procedure without a baseline until it can", f.What, StringComparison.Ordinal));
+        Assert.Equal(left, combined.Findings.Select(f => f.Object).Distinct().Order(StringComparer.Ordinal));
+        Assert.Equal(document.Objects.Select(o => o.Id).Except(left).Order(StringComparer.Ordinal), combined.Document.Objects.Select(o => o.Id).Order(StringComparer.Ordinal));
+        FitsBoth(combined, document, document);
         WritesAndReadsBack(combined);
     }
 

@@ -55,13 +55,19 @@ baseline's types it meets: a candidate's row that meets the rows of two branches
 field's candidate side is always the candidate's own field, never one already combined, and its baseline side is said once from
 the field of each of those types that returns the key: that field where they give it alike; otherwise `always` only where each
 always sends the key, left out when null where each leaves it out when null or never sends null, null for each reason any gives,
-read from each column any reads, and of a SQL type only where each gives the same. A side is one database's, so it is never
-`optional`, and `IrFieldSide` refuses that as it is built. One case can't be said as one side: one type sends the key as null and
-another leaves it out when null. The object is then left out and said as HAR6033, since a side false of one of them would misstate
-the derivation `explain` shows. Combining folded each type of the baseline's in turn into the combined type, and so read a side
-from a field it had already combined, which the IR's schema refuses
-(`IrCombinationTests.A_type_that_meets_two_of_the_baseline_s_keeps_the_candidate_s_own_side_and_the_baseline_s_of_each_key`). A
-side for each of the baseline's types, which would say every case exactly, changes the format and is left for later.
+read from each column any reads, and of a SQL type only where each gives the same. Combining folded each type of the baseline's in
+turn into the combined type, and so read a side from a field it had already combined, which the IR's schema refuses
+(`IrCombinationTests.A_type_that_meets_two_of_the_baseline_s_keeps_the_candidate_s_own_side_and_the_baseline_s_of_each_key`). The
+schema refuses `optional` in a side, on the ground that a side is one database's field and only a combined field is optional. That
+has been false since 0.28, where a database's own field is optional for a key its declared JSON schema doesn't require. At this
+version `IrFieldSide` still refuses `optional`, as the schema does, so two cases can't be said, and the object is left out and
+said as HAR6046 rather than written with a side false of one database: one of the baseline's types sends the key as null and
+another leaves it out when null, and a field that needs a side is `optional` in its own database. Each can happen though the
+procedure didn't change: combined with itself, a procedure whose branches return rows of two shapes meets both of the baseline's
+with one type. `generate` wrote such a procedure before either with a baseline side from one branch alone or with an `optional`
+side that broke the schema, which stopped the run (HAR6045). A later version of the IR is to allow `optional` in a side, which
+removes both cases; pairing each of the baseline's variants with the candidate's of the same shape, rather than with the first
+alike, removes the unchanged procedure's first case, but not a changed one's.
 
 **In the code:** `IrField.From`, `IrSourceColumn`, `IrField.Sides`, `IrFieldSides`, `IrFieldSide`,
 `IrJsonReader`; `Typer.Reads.cs` in the SQL Server front end; `IrCombination`; `IrVersionTests`.

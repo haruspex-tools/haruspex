@@ -256,3 +256,4 @@ far.
 | [HAR6043](HAR6043.md) | warning | A baseline whose claims are another build's |
 | [HAR6044](HAR6044.md) | error | Several sources name a project or a package |
 | [HAR6045](HAR6045.md) | error | A file haruspex would write breaks its schema |
+| [HAR6046](HAR6046.md) | error | A field whose sides the IR can't say |

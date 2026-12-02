@@ -488,14 +488,17 @@ field as each database gave it before they were combined, `{ "baseline"?, "candi
 and at least one given: a combined field comes from one database or both, the three cases of `IrFieldSides`, so sides with
 neither can't be built, and the reader refuses them; `sides` is left out where both databases give the field exactly as it is,
 which it would only repeat.
-A side's `presence` is never `optional`, which only a combined field is: `IrFieldSide` refuses it as it is built. One combined
-type may accept several of the baseline's types, as a candidate's row accepts the rows of each branch of the baseline's
-procedure; its candidate side is then still the candidate's own field, and its baseline side stands for each of those types
-that returns the key. It is that one's field where they give it alike, and otherwise `always` only where each always sends
-the key, `omitted-when-null` where each leaves it out when null or never sends null, `nullableBecause` and `from` each type's
-together, and `sql` only where each gives the same. A key one of them doesn't return is shown by the combined field's
-`optional`, not by its side. Where one sends the key as null and another leaves it out when null, no one side is true of both,
-and the object is left out and said as [HAR6033](../../docs/diagnostics/HAR6033.md)
+A side's `presence` can't be `optional` at this version, and `IrFieldSide` refuses it as it is built, though since 0.28 a
+database's own field may be: a key a column's declared JSON schema doesn't require. One combined type may accept several of the
+baseline's types, as a candidate's row accepts the rows of each branch of the baseline's procedure; its candidate side is then
+still the candidate's own field, and its baseline side stands for each of those types that returns the key. It is that one's
+field where they give it alike, and otherwise `always` only where each always sends the key, `omitted-when-null` where each
+leaves it out when null or never sends null, `nullableBecause` and `from` each type's together, and `sql` only where each gives
+the same. A key one of them doesn't return is shown by the combined field's `optional`, not by its side. Where no side the IR
+can write is true, the object is left out and said as [HAR6046](../../docs/diagnostics/HAR6046.md): where one of those types
+sends the key as null and another leaves it out when null, which one side can't say, and where a field that needs a side is
+`optional` in its own database. A side false of one database would misstate the field's derivation, and each case can happen
+though the procedure didn't change. A later version of the IR is to allow `optional` in a side, which removes both
 ([decision 0078](../../docs/decisions/0078-the-ir-says-where-each-field-came-from.md), amended).
 A source's `path` (0.25) is where it was read from, as the config file names it, relative to that file's folder and
 `/`-separated, so the same on every machine; `explain` labels each side of a combined field with it. A source's `files` (0.25) gives the SHA-256 of each script file the document's locations point into, by its path as a location

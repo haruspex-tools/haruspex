@@ -66,7 +66,7 @@ public class IrFieldSourceTests
     {
         var e = Refused(IrSamples.Derived, json => FindOrdersRowField(json, 0)["sides"]!["baseline"]!["presence"] = "optional");
 
-        Assert.Equal("$.types.FindOrdersRow.fields[0].sides.baseline.presence is \"optional\", which only a combined field is: each side is one database's.", e.Message);
+        Assert.Equal("$.types.FindOrdersRow.fields[0].sides.baseline.presence is \"optional\", which a side can't say at this version of the IR.", e.Message);
     }
 
     [Fact]
