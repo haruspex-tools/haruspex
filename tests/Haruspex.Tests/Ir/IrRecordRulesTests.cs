@@ -64,12 +64,6 @@ public class IrRecordRulesTests
         ["a refused default on a parameter with no default"] = () => WithParameter(p => p with { HasDefault = false, DefaultRefused = true }),
         ["a fold given with a match that isn't canonical"] = () => WithValueSet(set => set["match"] = "exact"),
         ["a canonical match without its fold"] = () => WithValueSet(set => set.Remove("fold")),
-        ["a combined field with neither side"] = () =>
-        {
-            var json = JsonNode.Parse(IrJsonWriter.Write(IrSamples.Derived))!;
-            First(json, "sides")["sides"] = new JsonObject();
-            return json.ToJsonString();
-        },
         ["an object that names one of its result sets and not another"] = () =>
         {
             var json = JsonNode.Parse(File.ReadAllText(Path.Combine(RepositoryPaths.Fixtures, "apply", "expected", "mart.customer_activity.ir.verified.json")))!;

@@ -107,11 +107,12 @@ refused, the nearer the message is to the code that made it. The IR's records go
 | a value set's `fold` with a match that isn't `canonical` | refuses it (the match's branches) | refused when written |
 | a `canonical` match without a `fold` | refuses it | refused when written |
 | a fold that names no fold in `folds` | can't say it | refused by the reader only: one of the IR README's rules only the reader checks (a gap) |
-| a combined field with neither side | refuses it (`sides`: at least one property) | refused when written |
+| a combined field with neither side | refuses it (`sides`: at least one property) | can't be built: `IrFieldSides` is the baseline's side alone, the candidate's alone or both ([decision 0165](0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md)) |
 | an object that names some of its result sets and not others | refuses it (named all or none) | refused when written |
 | a field that is `unnamed` outside a rowset's row | can't say it | refused by the reader only (a gap) |
 
-`IrRecordRulesTests` builds each state and sees it refused: by the check when the file is written, or by the writer.
+`IrRecordRulesTests` builds each state and sees it refused: by the check when the file is written, or by the writer. A state that
+can't be built is shown not compiling (`IrFieldSidesTypeTests`).
 
 ## What this leaves for later
 

@@ -68,8 +68,9 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
             Say(output, $"  declared {IrWireNames.Of(claim.Setting)} in the config file{(claim.Why is { } why ? $": {why}" : "")}");
         if (field.Sides is { } sides)
         {
-            Side(output, sides.Baseline, baseline: true);
-            Side(output, sides.Candidate, baseline: false);
+            var (fromBaseline, fromCandidate) = Each(sides);
+            Side(output, fromBaseline, baseline: true);
+            Side(output, fromCandidate, baseline: false);
             Say(output, $"  combined: {Combined(field)}");
         }
         else if (document.Source.Baseline is not null)
@@ -139,10 +140,18 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
     {
         get
         {
-            var sides = document.Types.Values.SelectMany(t => t.Fields).Select(f => f.Sides).OfType<IrFieldSides>().ToList();
+            var sides = document.Types.Values.SelectMany(t => t.Fields).Select(f => f.Sides).OfType<IrFieldSides>().Select(Each).ToList();
             return sides.Any(s => s.Candidate is { From.Count: > 0 }) && !sides.Any(s => s.Baseline is { From.Count: > 0 });
         }
     }
+
+    /// <summary>A combined field's two sides, null for the one whose database doesn't return the key, which <c>explain</c> says.</summary>
+    private static (IrFieldSide? Baseline, IrFieldSide? Candidate) Each(IrFieldSides sides) => sides switch
+    {
+        IrBaselineOnly only => (only.Baseline, null),
+        IrCandidateOnly only => (null, only.Candidate),
+        IrBothSides both => (both.Baseline, both.Candidate),
+    };
 
     /// <summary>The unknowns at the field's place, with their detail and where.</summary>
     private IEnumerable<IrUnknown> Unknowns(IrFieldPlace place)
@@ -366,8 +375,9 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
             if (field.Sides is { } sides)
             {
                 w.WriteStartObject("sides");
-                SideJson(w, "baseline", sides.Baseline, baseline: true);
-                SideJson(w, "candidate", sides.Candidate, baseline: false);
+                var (fromBaseline, fromCandidate) = Each(sides);
+                SideJson(w, "baseline", fromBaseline, baseline: true);
+                SideJson(w, "candidate", fromCandidate, baseline: false);
                 w.WriteEndObject();
             }
             else if (document.Source.Baseline is not null)

@@ -323,7 +323,7 @@ public static partial class IrCombination
 
             // Where both databases give the field exactly as combined, the sides would only repeat it, so they are left out.
             var (before, after) = (IrFieldSide.Of(was), IrFieldSide.Of(now));
-            return before == after && after == IrFieldSide.Of(joined) ? joined : joined with { Sides = new IrFieldSides(before, after) };
+            return before == after && after == IrFieldSide.Of(joined) ? joined : joined with { Sides = new IrBothSides(before, after) };
 
             IrField Joined(IrField was, IrField now) => (was.Presence, now.Presence) switch
             {
@@ -345,7 +345,7 @@ public static partial class IrCombination
         {
             Presence = IrPresence.Optional,
             NullableBecause = field.Presence == IrPresence.OmittedWhenNull ? [] : field.NullableBecause,
-            Sides = baseline ? new IrFieldSides(IrFieldSide.Of(field), null) : new IrFieldSides(null, IrFieldSide.Of(field)),
+            Sides = baseline ? new IrBaselineOnly(IrFieldSide.Of(field)) : new IrCandidateOnly(IrFieldSide.Of(field)),
         };
 
         /// <summary>The folds the combined document's value sets name, each as the candidate defines it, or the baseline where it doesn't.</summary>
