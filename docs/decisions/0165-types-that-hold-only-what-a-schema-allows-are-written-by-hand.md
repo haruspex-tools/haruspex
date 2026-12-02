@@ -16,7 +16,7 @@ stays as the backstop for whatever a type misses. Six choices make this up:
 3. **The states 0164's table leaves to the write-time check are removed by type, one at a time**, in this order: the list of files
    `generate` wrote (this record, below); an analyser rule that stops an assembly outside a closed hierarchy's own from adding a
    case to it (HX0004, in place: [decision 0031](0031-the-model-is-closed-hierarchies-of-records.md)); a parameter's NULL argument
-   as one of three cases (untested, accepted with why, refused with what refuses it); a combined field's sides as one of three
+   as one of three cases (untested, accepted with why, refused with what refuses it; in place, below); a combined field's sides as one of three
    cases (the baseline's alone, the candidate's alone, both); a value set's match carrying its own fold; the JSON report's three
    `oneOf`. None changes a file's text. The config file's types are never reshaped so: `init` writes it from a template with
    comments, which no JSON builder writes, and its reader must hold whatever the user wrote, wrong values included, to report
@@ -43,6 +43,20 @@ each way. No release has carried the schema, so it is tightened with nothing kep
 passes it, since every path on one passed the reader's rule. A run's path the type refuses, which no input reaches today since
 [decision 0074](0074-a-config-may-split-its-output-into-modules.md) holds a module's names to the same characters, is reported
 as a file that would break its schema, [HAR6045](../diagnostics/HAR6045.md), a fault in haruspex with exit 3, not as an exception.
+
+**A parameter's NULL argument.** `IrParameter.Null` is an `IrNullArgument`: `IrNullUntested`, `IrNullAccepted` with its reasons
+(at least one, each of the rule `null-accepted`) or `IrNullRefused` with what refuses it (at least one) and whether its default is
+refused, where `IrParameter` held `RefusedBy`, `AcceptedBecause` and `DefaultRefused` side by side. So a refused parameter can't
+say why NULL is accepted, and only a refused one has a refused default: the two states `IrJsonWriter.Write` refused until then
+can't be built, and its check is gone; the writer switches over the cases, which HX0001 and HX0002 hold exhaustive. A refusal or
+an acceptance with nothing in it is refused as it is built. `RefusedBy`, `AcceptedBecause`, `DefaultRefused` and `RefusesNull`
+stay on `IrParameter` as read-only properties read from `Null`, so the code that only reads a parameter (the comparison, the fit,
+the Zod emitter, `explain`) didn't change; every writer of a parameter builds an `IrNullArgument` (inference's `IrBuilder`, the
+reader, `IrCombination`). Combining two databases keeps its rule: refused where either refuses, with the candidate's errors where
+both do and its default refused where both have one and either refuses it, and otherwise the candidate's. Inference's own
+`NullArgument` has the same three cases (`NullUntested`, `NullAccepted`, `NullRefused`), where it held refusals beside an
+acceptance and a flag for whether the body tested the parameter, and `IrBuilder` maps case to case (choice 5). The IR's text is
+unchanged (`NullArgumentTypeTests`, `IrRecordRulesTests`).
 
 **Context.** Richard, 2 Dec 2026, asking for the write-time check: "In the end I'd really like to generate C# types from the JSON
 Schema to make invalid values impossible to represent." A design the same day tried four approaches on a branch never merged:
@@ -93,4 +107,7 @@ the disk at the time of a run).
 
 **In the code:** `OutputPath`, `FilesList`, `OutputList`, `StaleFiles` (which holds the last run's entries to
 `OutputPath.Refusal`), `OwnSchemas.Fault`, `Generate.Tidied` and `Check.Differences` in `src/Haruspex.Cli`;
-`schemas/haruspex.files.schema.json`; `FilesListTypeTests`, `OutputSchemasTests` and `ModuleAssignmentTests`.
+`schemas/haruspex.files.schema.json`; `IrNullArgument` and its cases, `IrParameter`, `IrJsonWriter`, `IrJsonReader` and
+`IrCombination` in `src/Haruspex.Ir`; `NullArgument` and its cases, `Walker.NullArguments` and `IrBuilder` in
+`src/Haruspex.SqlServer.Inference`; `FilesListTypeTests`, `OutputSchemasTests`, `ModuleAssignmentTests`,
+`NullArgumentTypeTests` and `IrRecordRulesTests`.
