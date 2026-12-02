@@ -1,4 +1,6 @@
+using System.Text;
 using Haruspex.Cli;
+using Haruspex.SqlServer.Model;
 
 namespace Haruspex.Tests.Cli;
 
@@ -55,6 +57,9 @@ public class InitTests
                 "audit": { "include": ["*"] },
                 "sales": { "include": ["*"] },
               },
+              // The SET options the callers' connections run with, which decide what may be null. The line below is what the mssql
+              // package's driver sets: uncomment it if every caller connects through that driver.
+              // "session": { "ansiWarnings": true, "arithAbort": true, "concatNullYieldsNull": true, "numericRoundAbort": false },
             }
 
             """,
@@ -408,6 +413,29 @@ public class InitTests
             "haruspex: wrote haruspex.json, which reads db/Shop.sqlproj, but reading it gave 1 error. Correct it, then run haruspex generate.\n",
             output.ReplaceLineEndings("\n"));
         Assert.True(File.Exists(Path.Combine(folder.Path, "haruspex.json")));
+    }
+
+    /// <summary>
+    /// Almost every application calls through the <c>mssql</c> package, whose driver sets the options that make an overflow an
+    /// error, but another caller (an agent job, a report) may set less, so the sound default stays: the file as written declares
+    /// no session, and the block it shows commented out declares the driver's options once it is uncommented. What the driver
+    /// sets is in docs/decisions/0038-the-callers-session-is-declared.md.
+    /// </summary>
+    [Fact]
+    public void The_session_block_is_written_commented_out_so_nothing_is_assumed_until_it_is_uncommented()
+    {
+        using var folder = new TempDirectory();
+        folder.File("db/p.sql", Procedure);
+        Assert.Equal(0, Run(folder).ExitCode);
+        var written = Config(folder);
+        var uncommented = written.Replace("// \"session\"", "\"session\"", StringComparison.Ordinal);
+
+        Assert.True(Read(written).Session.IsNotKnown);
+        Assert.NotEqual(written, uncommented);
+        Assert.Equal(new SessionOptions(AnsiWarnings: true, ArithAbort: true, ConcatNullYieldsNull: true, NumericRoundAbort: false), Read(uncommented).Session);
+
+        HaruspexConfig Read(string text) =>
+            ConfigReader.Read(Encoding.UTF8.GetBytes(text), Path.Combine(folder.Path, "haruspex.json"), folder.Path).Expected();
     }
 
     /// <summary>The section the file init writes points to is on the configuration page, under the heading it names.</summary>

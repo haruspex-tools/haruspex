@@ -421,6 +421,13 @@ internal static class Init
             text.Append("  },\n");
         }
 
+        // Almost every application calls through the mssql package, whose driver (tedious) sets these options at login, and
+        // without them every overflow, COUNT and rounding is nullable. But another caller, such as an agent job, may set less,
+        // so the sound default stays: nothing is assumed until the developer uncomments the line, which is their claim to make
+        // (docs/decisions/0038-the-callers-session-is-declared.md).
+        text.Append("  // The SET options the callers' connections run with, which decide what may be null. The line below is what the mssql\n");
+        text.Append("  // package's driver sets: uncomment it if every caller connects through that driver.\n");
+        text.Append("  // \"session\": { \"ansiWarnings\": true, \"arithAbort\": true, \"concatNullYieldsNull\": true, \"numericRoundAbort\": false },\n");
         text.Append("}\n");
         return text.ToString();
     }

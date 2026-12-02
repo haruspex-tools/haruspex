@@ -177,8 +177,14 @@ types every procedure of each schema that has one, and writes to `src/db`, or `g
     "audit": { "include": ["*"] },
     "sales": { "include": ["*"] },
   },
+  // The SET options the callers' connections run with, which decide what may be null. The line below is what the mssql
+  // package's driver sets: uncomment it if every caller connects through that driver.
+  // "session": { "ansiWarnings": true, "arithAbort": true, "concatNullYieldsNull": true, "numericRoundAbort": false },
 }
 ```
+
+The `session` line is written commented out, so nothing is assumed of the callers until you uncomment it: another caller, such
+as an agent job, may set less than the driver ([the callers' session](configuration.md#the-callers-session-session)).
 
 It prints what it chose and the next command. When reading the source finds errors (a script that doesn't parse, a project
 file that isn't one), it prints them, keeps the file it wrote, and fails (exit code 1). It never writes over a config file (HAR6021). When it finds nothing it says so

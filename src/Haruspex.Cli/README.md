@@ -73,7 +73,8 @@ haruspex generate -c plugins/orders/haruspex.json -c plugins/returns/haruspex.js
 build writes one, leaving out the system databases' packages beside it), then the deepest folder holding every `.sql` file the folder
 reader takes something from (`QueryOnlyScripts`), naming each folder of the others as possible query files, and writes
 a `haruspex.json` that reads it, types every procedure of each schema that has one, and writes to `src/db` (or `generated`
-when there is no `src` folder). It never writes over a config file, and when it finds two of a kind it names them and asks
+when there is no `src` folder), with the `mssql` package's `session` commented out, since only the developer can say that every
+caller connects through that driver. It never writes over a config file, and when it finds two of a kind it names them and asks
 for one: `haruspex init Sales/Sales.sqlproj`.
 
 `generate` writes `haruspex.ir.json` to the output folder, and beside it what the config file's `emit` names: `haruspex.zod.ts`
