@@ -208,6 +208,37 @@ public class StaleFilesTests
         Assert.Contains("\"sales.zod.ts\"", ListText(folder), StringComparison.Ordinal);
     }
 
+    // A lone surrogate escape is valid JSON, so the parser takes it, but it is no text: reading it as a string threw, and generate
+    // and check ended with an exception rather than saying the list can't be read.
+    [Fact]
+    public void A_list_with_a_lone_surrogate_escape_is_warned_about_as_unreadable_and_written_anew()
+    {
+        using var folder = Shop();
+        Assert.Equal(0, Run(folder, "generate").ExitCode);
+        folder.File("out/haruspex.files.json", """{ "about": "x", "files": ["admin.zod.ts", "\uD800"] }""");
+        folder.File("haruspex.json", SalesOnly);
+
+        var (exitCode, said) = Run(folder, "generate");
+
+        Assert.True(exitCode == 0, said);
+        Assert.Contains("out/haruspex.files.json: warning HAR6039: this list of the files the last run wrote can't be read: a path in it isn't text", said, StringComparison.Ordinal);
+        Assert.All(AdminFiles, f => Assert.True(File.Exists(Out(folder, f)), f));
+        Assert.DoesNotContain("\\uD800", ListText(folder), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Check_reports_a_list_with_a_lone_surrogate_escape_as_unreadable()
+    {
+        using var folder = Shop();
+        Assert.Equal(0, Run(folder, "generate").ExitCode);
+        folder.File("out/haruspex.files.json", """{ "about": "x", "files": ["\uD800"] }""");
+
+        var (exitCode, said) = Run(folder, "check");
+
+        Assert.True(exitCode == 1, said);
+        Assert.Contains("this list of the files generate wrote can't be read: a path in it isn't text", said, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("../x.ts")]
     [InlineData("sub/../../x.ts")]

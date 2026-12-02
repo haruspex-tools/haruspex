@@ -59,9 +59,7 @@ internal static class OutputList
             if (!File.Exists(path))
                 return new EarlierList.Absent();
             var text = File.ReadAllText(path);
-            return Entries(text) is { } entries
-                ? new EarlierList.Readable([.. entries], text)
-                : new EarlierList.Unreadable("it isn't an object whose \"files\" is a list of paths.");
+            return Entries(text);
         }
         catch (JsonException e)
         {
@@ -74,8 +72,8 @@ internal static class OutputList
         }
     }
 
-    /// <summary>The paths <paramref name="text"/> lists under <c>"files"</c>; null when it isn't such a list.</summary>
-    private static List<string>? Entries(string text)
+    /// <summary>The list <paramref name="text"/> holds: the paths it lists under <c>"files"</c>, or why it isn't such a list.</summary>
+    private static EarlierList Entries(string text)
     {
         using var document = JsonDocument.Parse(text);
         if (document.RootElement.ValueKind != JsonValueKind.Object
@@ -83,9 +81,25 @@ internal static class OutputList
             || files.ValueKind != JsonValueKind.Array
             || files.EnumerateArray().Any(f => f.ValueKind != JsonValueKind.String))
         {
-            return null;
+            return new EarlierList.Unreadable("it isn't an object whose \"files\" is a list of paths.");
         }
 
-        return [.. files.EnumerateArray().Select(f => f.GetString()).OfType<string>()];
+        var entries = new List<string>();
+        foreach (var file in files.EnumerateArray())
+        {
+            try
+            {
+                if (file.GetString() is { } entry)
+                    entries.Add(entry);
+            }
+            catch (InvalidOperationException)
+            {
+                // A lone surrogate escape ("\uD800") is valid JSON, so the parser takes it, but it is half a character, which no
+                // string holds; reading it throws, and nothing else does here, since every element is a string.
+                return new EarlierList.Unreadable("a path in it isn't text: it escapes half of a UTF-16 surrogate pair alone.");
+            }
+        }
+
+        return new EarlierList.Readable([.. entries], text);
     }
 }
