@@ -103,7 +103,7 @@ refused, the nearer the message is to the code that made it. The IR's records go
 | A record holding | The 0.46 schema | So |
 |---|---|---|
 | a parameter's `acceptedBecause` beside `refusedBy` | refuses it (`not` both `refusesNull` and `acceptedBecause`) | can't be built: a parameter's NULL argument is one of `IrNullUntested`, `IrNullAccepted` and `IrNullRefused`, and only an acceptance holds reasons |
-| `defaultRefused` without `refusedBy` | refuses it (`dependentRequired`) | can't be built: only `IrNullRefused` holds `DefaultRefused` |
+| `defaultRefused` without `refusedBy` | refuses it (`dependentRequired`) | can't be built: only a refusal holds `IrNullRefused.DefaultRefused` |
 | `defaultRefused` without `hasDefault` | refuses it (`dependentSchemas`: `hasDefault` true) | refused when written (HAR6045) |
 | a value set's `fold` with a match that isn't `canonical` | refuses it (the match's branches) | refused when written |
 | a `canonical` match without a `fold` | refuses it | refused when written |

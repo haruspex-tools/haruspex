@@ -46,17 +46,18 @@ as a file that would break its schema, [HAR6045](../diagnostics/HAR6045.md), a f
 
 **A parameter's NULL argument.** `IrParameter.Null` is an `IrNullArgument`: `IrNullUntested`, `IrNullAccepted` with its reasons
 (at least one, each of the rule `null-accepted`) or `IrNullRefused` with what refuses it (at least one) and whether its default is
-refused, where `IrParameter` held `RefusedBy`, `AcceptedBecause` and `DefaultRefused` side by side. So a refused parameter can't
-say why NULL is accepted, and only a refused one has a refused default: the two states `IrJsonWriter.Write` refused until then
-can't be built, and its check is gone; the writer switches over the cases, which HX0001 and HX0002 hold exhaustive. A refusal or
-an acceptance with nothing in it is refused as it is built. `RefusedBy`, `AcceptedBecause`, `DefaultRefused` and `RefusesNull`
-stay on `IrParameter` as read-only properties read from `Null`, so the code that only reads a parameter (the comparison, the fit,
-the Zod emitter, `explain`) didn't change; every writer of a parameter builds an `IrNullArgument` (inference's `IrBuilder`, the
-reader, `IrCombination`). Combining two databases keeps its rule: refused where either refuses, with the candidate's errors where
-both do and its default refused where both have one and either refuses it, and otherwise the candidate's. Inference's own
-`NullArgument` has the same three cases (`NullUntested`, `NullAccepted`, `NullRefused`), where it held refusals beside an
-acceptance and a flag for whether the body tested the parameter, and `IrBuilder` maps case to case (choice 5). The IR's text is
-unchanged (`NullArgumentTypeTests`, `IrRecordRulesTests`).
+refused, where `IrParameter` held `IrParameter.RefusedBy`, `IrParameter.AcceptedBecause` and `IrParameter.DefaultRefused` side by
+side. So a refused parameter can't say why NULL is accepted, and only a refused one has a refused default: the two states
+`IrJsonWriter.Write` refused until then can't be built, and its check is gone; the writer switches over the cases, which HX0001
+and HX0002 hold exhaustive. A refusal or an acceptance with nothing in it is refused as it is built. `IrParameter.RefusedBy`,
+`IrParameter.AcceptedBecause`, `IrParameter.DefaultRefused` and `IrParameter.RefusesNull` stay as read-only properties read from
+`IrParameter.Null`, so the code that only reads a parameter (the comparison, the fit, the Zod emitter, `explain`) didn't change;
+every writer of a parameter builds an `IrNullArgument` (inference's `IrBuilder`, the reader, `IrCombination`). Combining two
+databases keeps its rule: refused where either refuses, with the candidate's errors where both do and its default refused where
+both have one and either refuses it, and otherwise the candidate's. Inference's own `NullArgument` has the same three cases
+(`NullUntested`, `NullAccepted`, `NullRefused`), where it held refusals beside an acceptance and a flag for whether the body
+tested the parameter, and `IrBuilder` maps case to case (choice 5). The IR's text is unchanged (`NullArgumentTypeTests`,
+`IrRecordRulesTests`).
 
 **Context.** Richard, 2 Dec 2026, asking for the write-time check: "In the end I'd really like to generate C# types from the JSON
 Schema to make invalid values impossible to represent." A design the same day tried four approaches on a branch never merged:
