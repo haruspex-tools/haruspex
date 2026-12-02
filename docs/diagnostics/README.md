@@ -11,6 +11,25 @@ written, some leave the output standing, and a run over several modules still wr
 couldn't be checked, or what in the config file can go; a **note** says what the output is, such as an unknown with its
 reason.
 
+## The numbers
+
+The first digit is the step, and the hundreds group a step's codes by what they are about, each declared in one class:
+
+| Codes | What | Declared in |
+|---|---|---|
+| HAR10xx | reading the SQL | `SourceCodes` |
+| HAR20xx | an unknown in the output, a note for each of its reasons | `InferenceCodes` |
+| HAR21xx | what inference couldn't check, as warnings | `InferenceCodes` |
+| HAR30xx | reading the config file | `ConfigCodes` |
+| HAR31xx | the JSON Schemas and OpenAPI documents it names; from HAR3150, warnings about a keyword or format in one that isn't checked | `ConfigCodes` |
+| HAR40xx, HAR41xx, HAR42xx, HAR43xx | applying the config file: selection, overrides and declarations, declared results, naming | `ConfigCodes` |
+| HAR50xx, HAR51xx, HAR52xx | emitting: Zod, JSON Schema, the `mssql` module | `ZodCodes`, `JsonSchemaCodes`, `MssqlCodes` |
+| HAR60xx | the command line and files | `CliCodes` |
+
+A gap in the numbers is a code no release carried, removed rather than retired, whose number is never given out again
+([decision 0163](../decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)). HAR1006 is the one so
+far.
+
 ## Reading the SQL
 
 | Code | Severity | What |
@@ -74,7 +93,7 @@ reason.
 | [HAR2103](HAR2103.md) | warning | The callers' UNMASK isn't applied |
 | [HAR2104](HAR2104.md) | warning | A declared result column narrower than the callee's |
 | [HAR2105](HAR2105.md) | warning | Declared result sets the callee never returns |
-| [HAR2106](HAR2106.md) | warning | A result column without a name |
+| [HAR2106](HAR2106.md) | warning | A result column the mssql driver keys by an empty name |
 
 ## Reading the config file
 
@@ -142,7 +161,7 @@ reason.
 | [HAR4101](HAR4101.md) | error | An override of a procedure the project doesn't have |
 | [HAR4102](HAR4102.md) | error | An override of a procedure that isn't selected |
 | [HAR4103](HAR4103.md) | error | Two overrides of one procedure |
-| [HAR4104](HAR4104.md) | error | A path that doesn't exist |
+| [HAR4104](HAR4104.md) | error | A path an override can't take |
 | [HAR4105](HAR4105.md) | error | A path through a value of several types |
 | [HAR4106](HAR4106.md) | error | An override of a shared recursive type |
 | [HAR4107](HAR4107.md) | error | Nullability declared for JSON text's content |

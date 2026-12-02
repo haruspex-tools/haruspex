@@ -4,7 +4,8 @@ namespace Haruspex.Config;
 
 /// <summary>
 /// The codes of the problems found in a config file (docs/decisions/0036-diagnostics-have-stable-codes.md), each explained on
-/// its page in <c>docs/diagnostics</c>: reading it (HAR30xx), the JSON Schemas it declares results with (HAR31xx), and
+/// its page in <c>docs/diagnostics</c>: reading it (HAR30xx), the JSON Schemas and OpenAPI documents it names (HAR31xx, and
+/// from HAR3150 the warnings about a keyword or format in one that isn't checked), and
 /// applying it to what was inferred (HAR40xx selection, HAR41xx overrides, HAR42xx declared results, HAR43xx naming).
 /// </summary>
 public static class ConfigCodes
@@ -195,8 +196,11 @@ public static class ConfigCodes
     /// <summary>Two overrides of one procedure, whose names differ only in case or brackets.</summary>
     public static DiagnosticCode OverriddenTwice { get; } = new(4103, Error, "Two overrides of one procedure");
 
-    /// <summary>An override's path that leads nowhere in the procedure's results.</summary>
-    public static DiagnosticCode NoSuchPath { get; } = new(4104, Error, "A path that doesn't exist");
+    /// <summary>
+    /// An override's path that leads nowhere in the procedure's results, or that leads to a column an override doesn't take: one
+    /// without a name, which an alias in the SQL names (decision 0159), or a named one given by its place rather than its key.
+    /// </summary>
+    public static DiagnosticCode NoSuchPath { get; } = new(4104, Error, "A path an override can't take");
 
     /// <summary>An override's path through a value of several types, between which it can't choose.</summary>
     public static DiagnosticCode PathThroughUnion { get; } = new(4105, Error, "A path through a value of several types");

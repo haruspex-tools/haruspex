@@ -14,7 +14,7 @@ CLI writes them all with the formatter.
 
 ```mermaid
 flowchart LR
-    layers["Sources, Inference, Config, Emit.Zod, CLI"] -->|declare| code["DiagnosticCode: HAR1001, severity, title"]
+    layers["Sources, Inference, Config, Emit.Zod, Emit.JsonSchema, Emit.Mssql, CLI"] -->|declare| code["DiagnosticCode: HAR1001, severity, title"]
     layers -->|report| diagnostic["Diagnostic: code, message, location"]
     diagnostic --> location["SourceLocation, JsonLocation or FileLocation"]
     layers -->|return| outcome["Outcome: Succeeded or Failed"]

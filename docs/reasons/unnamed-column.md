@@ -7,7 +7,10 @@ An unknown reason, `IrUnknownReason.UnnamedColumn` in the IR's model. A value or
 A column without a name, where haruspex can't type what it gives:
 
 - **in a `FOR JSON` query**, which SQL Server refuses (13605), or in a temporary table `SELECT … INTO` makes (1038), so the
-  result or the table is unknown;
+  result or the table is unknown. Two columns of one name in such a table give this reason too, though each has a name: SQL
+  Server refuses the statement for either (2705 for two of one name), so the table is never made, and
+  [`duplicate-column`](duplicate-column.md) is for keys a result or a JSON object would carry twice, which this table never
+  carries;
 - **named after a column the project's model doesn't record**: `$ROWGUID`, and `$IDENTITY` of anything but a table, have a
   name, but not one haruspex knows;
 - **under the key `""`, when several columns without a name may begin with a NULL.** A rowset's column without a name is
@@ -24,8 +27,8 @@ To change it, give the column a name.
 
 ## What it rests on
 
-SQL Server's refusals and the driver's rule are observed in `UnnamedColumnObservationTests` and
-`MssqlDriverObservationTests.UnnamedColumns.cs`. `An_unnamed_column_makes_a_for_json_result_unknown` (`ConstructTests`) and
+SQL Server's refusals and the driver's rule are observed in `UnnamedColumnObservationTests`,
+`MssqlDriverObservationTests.UnnamedColumns.cs` and, for two columns of one name in `SELECT … INTO`, `SelectStarObservationTests`. `An_unnamed_column_makes_a_for_json_result_unknown` (`ConstructTests`) and
 `Several_whose_first_may_be_null_are_unknown_since_the_driver_drops_a_leading_null` (`IrUnnamedColumnTests`) show haruspex
 giving it.
 
