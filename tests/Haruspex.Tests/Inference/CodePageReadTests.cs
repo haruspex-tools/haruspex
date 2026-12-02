@@ -56,7 +56,7 @@ public class CodePageReadTests
         dir.File("schemas/badge.schema.json", Badge);
         var project = SqlProject.Load(Path.Combine(dir.Path, "db"), database);
         Assert.DoesNotContain(project.Diagnostics, d => d.IsError);
-        var setting = column ? """ "columns": { "shop.badges.body": { "json": "schemas/badge.schema.json" } } """ : """ "parameters": { "shop.p.@body": { "json": "schemas/badge.schema.json" } } """;
+        var setting = column ? """ "columns": { "shop.badges.body": { "jsonSchema": "schemas/badge.schema.json" } } """ : """ "parameters": { "shop.p.@body": { "jsonSchema": "schemas/badge.schema.json" } } """;
         var read = ConfigReader.Read(Encoding.UTF8.GetBytes($"{{ {setting} }}"), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
         Assert.DoesNotContain(read.Diagnostics, d => d.IsError);
         return project.Infer(project.Procedures, read.Expected()).Expected();
@@ -178,7 +178,7 @@ public class CodePageReadTests
             """);
         dir.File("schemas/badge.schema.json", Badge);
         var project = SqlProject.Load(Path.Combine(dir.Path, "db"), "SQL_Latin1_General_CP1_CI_AS");
-        var read = ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "columns": { "shop.badges.body": { "json": "schemas/badge.schema.json" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
+        var read = ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "columns": { "shop.badges.body": { "jsonSchema": "schemas/badge.schema.json" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
         var doc = project.Infer(project.Procedures, read.Expected()).Expected();
 
         Assert.Empty(Values(doc, "tier"));
@@ -211,7 +211,7 @@ public class CodePageReadTests
                 """);
         dir.File("schemas/keyed.schema.json", Keyed);
         var project = SqlProject.Load(Path.Combine(dir.Path, "db"), collation);
-        var setting = column ? """ "columns": { "shop.badges.body": { "json": "schemas/keyed.schema.json" } } """ : """ "parameters": { "shop.p.@body": { "json": "schemas/keyed.schema.json" } } """;
+        var setting = column ? """ "columns": { "shop.badges.body": { "jsonSchema": "schemas/keyed.schema.json" } } """ : """ "parameters": { "shop.p.@body": { "jsonSchema": "schemas/keyed.schema.json" } } """;
         var read = ConfigReader.Read(Encoding.UTF8.GetBytes($"{{ {setting} }}"), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
         var doc = project.Infer(project.Procedures, read.Expected()).Expected();
         var content = Assert.IsType<IrRef>(Assert.IsType<IrJsonText>(Field(doc, "body").Type).Content);

@@ -687,9 +687,9 @@ haruspex types it only when it is declared ([decision 0017](decisions/0017-store
 
 ```jsonc
 "columns": {
-  "shop.orders.settings": { "json": "schemas/order-settings.schema.json" },
-  "shop.parties.details": { "json": "schemas/party.schema.json#/$defs/person" },
-  "shop.steps.args": { "json": "schemas/anything.schema.json" }   // {}: any JSON
+  "shop.orders.settings": { "jsonSchema": "schemas/order-settings.schema.json" },
+  "shop.parties.details": { "jsonSchema": "schemas/party.schema.json#/$defs/person" },
+  "shop.steps.args": { "jsonSchema": "schemas/anything.schema.json" }   // {}: any JSON
 }
 ```
 
@@ -699,7 +699,7 @@ haruspex types it only when it is declared ([decision 0017](decisions/0017-store
   declaring it is HAR4113, naming that column. A CLR table function's `nvarchar` column can be declared too, as
   `schema.function.column` ([JSON a CLR function returns](#json-a-clr-function-returns-functions), below); a T-SQL table
   function's can't, for the reason a view's can't.
-- **`json`** is the schema file, relative to this file, with a JSON Pointer after `#` to a schema inside it when it isn't the
+- **`jsonSchema`** is the schema file, relative to this file, with a JSON Pointer after `#` to a schema inside it when it isn't the
   whole file. A reference in the schema to another file is read relative to the file it is written in.
 - **The declaration is part of the column's type**, so it goes wherever the column's value goes: through views, functions,
   variables, temporary tables, table variables, `INSERT … EXEC` and `OUTPUT … INTO`
@@ -744,7 +744,7 @@ haruspex types it only when it is declared ([decision 0017](decisions/0017-store
 **For a team whose database should carry its columns' schemas**, so that they travel with its scripts and its DACPAC rather
 than with one application's `haruspex.json`.
 
-The extended property `haruspex.jsonSchema` on a table's column names its schema, written as `json` is above (a path relative
+The extended property `haruspex.jsonSchema` on a table's column names its schema, written as `jsonSchema` is above (a path relative
 to the config file's folder, with a JSON Pointer after `#`), and declares exactly what that `columns` entry would
 ([decision 0141](decisions/0141-a-column-s-json-schema-may-be-named-in-the-sql.md)):
 
@@ -780,8 +780,8 @@ for the parameter, with a JSON Schema file:
 
 ```jsonc
 "parameters": {
-  "shop.place_order.@order": { "json": "schemas/order.schema.json" },
-  "shop.lines_of.@doc": { "json": "schemas/order.schema.json#/$defs/lines" }   // a function's parameter
+  "shop.place_order.@order": { "jsonSchema": "schemas/order.schema.json" },
+  "shop.lines_of.@doc": { "jsonSchema": "schemas/order.schema.json#/$defs/lines" }   // a function's parameter
 }
 ```
 
@@ -789,7 +789,7 @@ for the parameter, with a JSON Schema file:
   parameter of a procedure or function in the project, not `OUTPUT`, of a string type (`char`, `varchar`, `nchar`, `nvarchar`,
   directly or through an alias type) or `json`; anything else is HAR4117. A numbered procedure's parameter
   (`shop.get_order;2.@order`) can't be declared: haruspex reads no numbered procedure.
-- **`json`** is the schema file, as for [`columns`](#json-stored-in-a-column-columns), and is read as
+- **`jsonSchema`** is the schema file, as for [`columns`](#json-stored-in-a-column-columns), and is read as
   [the JSON Schemas a declaration reads](#the-json-schemas-a-declaration-reads) says. Its top can't allow `null` (HAR3115): SQL
   Server's JSON functions refuse the text `null`, and a caller with no value sends NULL, which the parameter's own nullability says.
 - **The body's reads take it as given** until the parameter is assigned: `JSON_VALUE(@order, '$.mode')`, `json_query`, `OPENJSON`
@@ -829,10 +829,10 @@ scalar function's value, and `columns` a CLR table function's column, with a JSO
 
 ```jsonc
 "functions": {
-  "rest.get_plan": { "json": "schemas/plan.schema.json" }
+  "rest.get_plan": { "jsonSchema": "schemas/plan.schema.json" }
 },
 "columns": {
-  "io.read_lines.payload": { "json": "schemas/stock-line.schema.json" }   // a CLR table function's column
+  "io.read_lines.payload": { "jsonSchema": "schemas/stock-line.schema.json" }   // a CLR table function's column
 }
 ```
 
@@ -852,7 +852,7 @@ FROM io.read_lines(N'/data/stock.jsonl') AS l CROSS APPLY OPENJSON(l.payload) WI
 - **A T-SQL function's JSON is inferred from its body**, so it can't be declared: a `functions` entry for one is HAR4118, and the
   property on one HAR4116, a warning. A T-SQL table function's column holds what its query returns, so declare the table column it
   reads (HAR4113).
-- **`json`** is the schema file, as for [`columns`](#json-stored-in-a-column-columns), and is read as
+- **`jsonSchema`** is the schema file, as for [`columns`](#json-stored-in-a-column-columns), and is read as
   [the JSON Schemas a declaration reads](#the-json-schemas-a-declaration-reads) says. Its top can't allow `null` (HAR3115): the
   server's JSON functions refuse the text `null` as any bare scalar, and a function with no value returns NULL.
 - **It gives the content only.** A call is text holding JSON of the schema's type, as a declared column is: `json_query` nests it

@@ -114,7 +114,7 @@ public class ClrJsonObservationTests(SqlServerFixture server)
         dir.File("db/objects.sql", string.Join("\nGO\n", objects));
         dir.File("schemas/plan.schema.json", plan);
         var project = SqlProject.Load(Path.Combine(dir.Path, "db"));
-        var config = """{ "functions": { "dbo.s": { "json": "schemas/plan.schema.json" } }, "columns": { "dbo.t.v": { "json": "schemas/plan.schema.json" } } }""";
+        var config = """{ "functions": { "dbo.s": { "jsonSchema": "schemas/plan.schema.json" } }, "columns": { "dbo.t.v": { "jsonSchema": "schemas/plan.schema.json" } } }""";
         var read = ConfigReader.Read(Encoding.UTF8.GetBytes(config), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
         var ir = project.Infer(project.Procedures, read.Expected()).Expected();
 

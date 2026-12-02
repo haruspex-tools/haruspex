@@ -421,7 +421,7 @@ it, so it is typed only when declared ([decision 0017](docs/decisions/0017-store
 JSON Schema file declares it once, for the column:
 
 ```jsonc
-"columns": { "shop.orders.settings": { "json": "schemas/order-settings.schema.json" } }
+"columns": { "shop.orders.settings": { "jsonSchema": "schemas/order-settings.schema.json" } }
 ```
 
 The declaration is part of the column's type, so it goes wherever the column's value goes, through views, functions, variables

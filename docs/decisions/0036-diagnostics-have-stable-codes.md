@@ -63,4 +63,8 @@ config layer, as a warning with what to declare (HAR4204, HAR4205), and has no n
 note codes first given to those six reasons (HAR2002, HAR2016 to HAR2020) are retired, each with its page, and their
 numbers are never given out again.
 
+**Amended 2 Dec 2026.** A code no release has carried may be removed instead of retired: its declaration and page go, and its
+number is still never given out again. HAR1006 is the one removed so far, dropped before it reached `main`
+([decision 0163](0163-what-no-release-has-carried-changes-without-compatibility.md)).
+
 **See also:** `src/Haruspex.Diagnostics/README.md`; [decision 0037](0037-steps-return-outcomes.md), on how steps return them.

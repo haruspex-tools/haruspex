@@ -7,7 +7,7 @@ using Haruspex.SqlServer.Model;
 namespace Haruspex.Config;
 
 /// <summary>
-/// A column the config file declares to hold JSON of a schema (<c>columns["shop.orders.settings"].json</c>), translated into the
+/// A column the config file declares to hold JSON of a schema (<c>columns["shop.orders.settings"].jsonSchema</c>), translated into the
 /// IR: what its text parses to, part of the column's type, which the inference reads at every read of the column
 /// (docs/decisions/0093-a-column-s-json-is-part-of-its-type-completed-by-the-config.md).
 /// </summary>

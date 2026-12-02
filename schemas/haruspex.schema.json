@@ -346,39 +346,39 @@
       "description": "What a column holds.",
       "type": "object",
       "properties": {
-        "json": {
+        "jsonSchema": {
           "description": "The JSON Schema file of the JSON the column holds, relative to this file, with a JSON Pointer after # to a schema inside it when it isn't the whole file: schemas/party.schema.json#/$defs/person.",
           "type": "string",
           "minLength": 1
         }
       },
-      "required": ["json"],
+      "required": ["jsonSchema"],
       "additionalProperties": false
     },
     "parameter": {
       "description": "What a parameter holds.",
       "type": "object",
       "properties": {
-        "json": {
+        "jsonSchema": {
           "description": "The JSON Schema file of the JSON a caller sends, relative to this file, with a JSON Pointer after # to a schema inside it when it isn't the whole file: schemas/order.schema.json#/$defs/order.",
           "type": "string",
           "minLength": 1
         }
       },
-      "required": ["json"],
+      "required": ["jsonSchema"],
       "additionalProperties": false
     },
     "function": {
       "description": "What a CLR function returns.",
       "type": "object",
       "properties": {
-        "json": {
+        "jsonSchema": {
           "description": "The JSON Schema file of the JSON the function's text holds, relative to this file, with a JSON Pointer after # to a schema inside it when it isn't the whole file: schemas/plan.schema.json#/$defs/plan.",
           "type": "string",
           "minLength": 1
         }
       },
-      "required": ["json"],
+      "required": ["jsonSchema"],
       "additionalProperties": false
     },
     "queryEntry": {

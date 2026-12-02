@@ -213,7 +213,7 @@ public class DiagnosticMessagesTests
 
     /// <summary>A run whose config file declares <c>lib.book.extra</c> to hold JSON of <paramref name="schema"/>, in a file of its own.</summary>
     private static string[] DeclaresColumn(string schema) =>
-        Cli([GetBook], $"{{ {Plain}, \"columns\": {{ \"lib.book.extra\": {{ \"json\": \"schemas/extra.schema.json\" }} }} }}", arrange: f => f.File("schemas/extra.schema.json", schema));
+        Cli([GetBook], $"{{ {Plain}, \"columns\": {{ \"lib.book.extra\": {{ \"jsonSchema\": \"schemas/extra.schema.json\" }} }} }}", arrange: f => f.File("schemas/extra.schema.json", schema));
 
     /// <summary>A run whose config file overrides <c>lib.get_book</c>'s path with <paramref name="setting"/>.</summary>
     private static string[] Override(string path, string setting, params string[] sql) =>
@@ -324,10 +324,10 @@ public class DiagnosticMessagesTests
         (3115, () => DeclaresColumn("{ \"type\": [\"object\", \"null\"], \"properties\": {} }")),
         (3116, () => Cli([GetBook], $"{{ {Plain}, \"services\": [{{ \"url\": \"https://loans.example/api\", \"openapi\": \"openapi/loans.json\" }}] }}", arrange: f => f.File("openapi/loans.json", "{ \"swagger\": \"2.0\", \"paths\": {} }"))),
         (3117, () => Cli([GetBook], $"{{ {Plain}, \"services\": [{{ \"url\": \"https://loans.example/api\", \"openapi\": \"openapi/loans.yaml\" }}] }}", arrange: f => f.File("openapi/loans.yaml", "openapi: 3.1.0\nopenapi: 3.0.3\n"))),
-        (4113, () => Cli([GetBook], $"{{ {Plain}, \"columns\": {{ \"lib.book.copies\": {{ \"json\": \"schemas/copies.schema.json\" }} }} }}", arrange: f => f.File("schemas/copies.schema.json", "{}"))),
+        (4113, () => Cli([GetBook], $"{{ {Plain}, \"columns\": {{ \"lib.book.copies\": {{ \"jsonSchema\": \"schemas/copies.schema.json\" }} }} }}", arrange: f => f.File("schemas/copies.schema.json", "{}"))),
         (4114, () => Cli(
             [GetBook, Annotated("schemas/extra-v2.schema.json")],
-            $"{{ {Plain}, \"columns\": {{ \"lib.book.extra\": {{ \"json\": \"schemas/extra.schema.json\" }} }} }}",
+            $"{{ {Plain}, \"columns\": {{ \"lib.book.extra\": {{ \"jsonSchema\": \"schemas/extra.schema.json\" }} }} }}",
             arrange: f =>
             {
                 f.File("schemas/extra.schema.json", "{}");
@@ -335,8 +335,8 @@ public class DiagnosticMessagesTests
             })),
         (4115, () => Cli([GetBook, Annotated("schemas/extra.schema.json", "N'TABLE', N'book', N'COLUMN', N'extras'")], $"{{ {Plain} }}", arrange: f => f.File("schemas/extra.schema.json", "{}"))),
         (4116, () => Cli([GetBook, Annotated("schemas/extra.schema.json", "N'PROCEDURE', N'save_book'"), "CREATE PROCEDURE lib.save_book @extra nvarchar(max) AS SELECT 1 AS one;"], $"{{ {Plain} }}", arrange: f => f.File("schemas/extra.schema.json", "{}"))),
-        (4117, () => Cli([GetBook, "CREATE PROCEDURE lib.save_book @copies int AS SELECT 1 AS one;"], $$"""{ {{Plain}}, "parameters": { "lib.save_book.@copies": { "json": "schemas/extra.schema.json" } } }""", arrange: f => f.File("schemas/extra.schema.json", "{}"))),
-        (4118, () => Cli([GetBook, "CREATE FUNCTION lib.title_of(@id int) RETURNS nvarchar(max) AS BEGIN RETURN N'{}'; END;"], $$"""{ {{Plain}}, "functions": { "lib.title_of": { "json": "schemas/extra.schema.json" } } }""", arrange: f => f.File("schemas/extra.schema.json", "{}"))),
+        (4117, () => Cli([GetBook, "CREATE PROCEDURE lib.save_book @copies int AS SELECT 1 AS one;"], $$"""{ {{Plain}}, "parameters": { "lib.save_book.@copies": { "jsonSchema": "schemas/extra.schema.json" } } }""", arrange: f => f.File("schemas/extra.schema.json", "{}"))),
+        (4118, () => Cli([GetBook, "CREATE FUNCTION lib.title_of(@id int) RETURNS nvarchar(max) AS BEGIN RETURN N'{}'; END;"], $$"""{ {{Plain}}, "functions": { "lib.title_of": { "jsonSchema": "schemas/extra.schema.json" } } }""", arrange: f => f.File("schemas/extra.schema.json", "{}"))),
         (3150, () => Declares("{ \"json\": { \"type\": \"string\", \"format\": \"ipv4\" } }")),
         (3151, () => Declares("{ \"json\": { \"type\": \"string\", \"pattern\": \"^a\" } }")),
         (3152, () => Declares("{ \"json\": { \"$ref\": \"#/$defs/a\", \"type\": \"string\", \"$defs\": { \"a\": { \"type\": \"string\" } } } }")),

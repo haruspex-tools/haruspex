@@ -45,7 +45,7 @@ public partial class DeclaredColumnTests
         dir.File("schemas/order.schema.json", Order);
         var project = SqlProject.Load(Path.Combine(dir.Path, "db"));
         Assert.Empty(project.Diagnostics);
-        var read = ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "columns": { "shop.orders.settings": { "json": "schemas/order.schema.json" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
+        var read = ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "columns": { "shop.orders.settings": { "jsonSchema": "schemas/order.schema.json" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
         Assert.DoesNotContain(read.Diagnostics, d => d.IsError);
         return project.Infer(project.Procedures, read.Expected());
     }

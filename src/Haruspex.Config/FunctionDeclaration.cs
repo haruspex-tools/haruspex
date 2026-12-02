@@ -7,7 +7,7 @@ using Haruspex.SqlServer.Model;
 namespace Haruspex.Config;
 
 /// <summary>
-/// JSON a CLR function is declared to return, translated into the IR: a scalar function's value (<c>functions["rest.get_plan"].json</c>,
+/// JSON a CLR function is declared to return, translated into the IR: a scalar function's value (<c>functions["rest.get_plan"].jsonSchema</c>,
 /// or the extended property <c>haruspex.jsonSchema</c> on the function), or a table function's column (<c>columns</c>, or the
 /// property on the column). The .NET code is not in the project, so this is a claim about it, which every call takes as what the
 /// text holds and the generated code checks (docs/decisions/0151-json-a-clr-function-returns-may-be-declared.md).

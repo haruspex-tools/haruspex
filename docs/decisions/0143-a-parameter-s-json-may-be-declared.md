@@ -4,7 +4,7 @@
 merge.
 
 **Decision.** A procedure's or function's parameter may be declared to hold JSON of a schema, in the config file
-(`parameters["shop.place_order.@order"].json`) or in the SQL (the extended property `haruspex.jsonSchema` on the parameter, read as
+(`parameters["shop.place_order.@order"].jsonSchema`, named so by [decision 0163](0163-what-no-release-has-carried-changes-without-compatibility.md)) or in the SQL (the extended property `haruspex.jsonSchema` on the parameter, read as
 [decision 0141](0141-a-column-s-json-schema-may-be-named-in-the-sql.md) reads it on a column). The declaration is a claim about
 every caller, not a fact, and is recorded as declared, never as proven.
 

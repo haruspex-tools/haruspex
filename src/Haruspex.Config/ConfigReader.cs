@@ -1153,7 +1153,7 @@ public static class ConfigReader
         }
 
         /// <summary>
-        /// <c>columns</c>: each a column, <c>schema.table.column</c>, and what it holds, <c>{ "json": "file#pointer" }</c>: the JSON
+        /// <c>columns</c>: each a column, <c>schema.table.column</c>, and what it holds, <c>{ "jsonSchema": "file#pointer" }</c>: the JSON
         /// Schema file of its JSON, relative to this file, and a JSON Pointer to the schema inside it when it isn't the whole file.
         /// Whether the project has the column, and whether it can hold text, is checked against the project
         /// (<c>DeclaredColumns</c> in the inference).
@@ -1181,23 +1181,10 @@ public static class ConfigReader
 
                 if (Object(entry.Value, entryPath) is not { } body)
                     continue;
-                JsonStringValue? json = null;
-                foreach (var member in body.Members)
-                {
-                    if (member.Name == "json")
-                        json = NonEmpty(member.Value, Child(entryPath, "json")) is not null ? (JsonStringValue)member.Value : null;
-                    else
-                        Unknown(member, Child(entryPath, member.Name), "json");
-                }
-
-                if (json is null)
-                {
-                    if (!body.Members.Any(m => m.Name == "json"))
-                        Report(ConfigCodes.NeedsAnother, body, entryPath, "needs \"json\": the path of the JSON Schema of what the column holds, relative to this file.");
+                if (SchemaFile(body, entryPath, "column holds") is not { } schemaFile)
                     continue;
-                }
 
-                if (Column(entry.Name, table, column, json, Child(entryPath, "json"), at) is { } declared)
+                if (Column(entry.Name, table, column, schemaFile, Child(entryPath, "jsonSchema"), at) is { } declared)
                     columns.Add(declared);
             }
 
@@ -1206,7 +1193,7 @@ public static class ConfigReader
 
         /// <summary>
         /// <c>parameters</c>: each a procedure's or function's parameter, <c>schema.object.@name</c>, and what it holds,
-        /// <c>{ "json": "file#pointer" }</c>, as <c>columns</c> takes it. Whether the project has the parameter, and whether it can
+        /// <c>{ "jsonSchema": "file#pointer" }</c>, as <c>columns</c> takes it. Whether the project has the parameter, and whether it can
         /// hold text, is checked against the project (<see cref="ParameterDeclarationCheck"/>).
         /// </summary>
         private List<ParameterDeclaration> Parameters(JsonValue value, string path)
@@ -1232,23 +1219,10 @@ public static class ConfigReader
 
                 if (Object(entry.Value, entryPath) is not { } body)
                     continue;
-                JsonStringValue? json = null;
-                foreach (var member in body.Members)
-                {
-                    if (member.Name == "json")
-                        json = NonEmpty(member.Value, Child(entryPath, "json")) is not null ? (JsonStringValue)member.Value : null;
-                    else
-                        Unknown(member, Child(entryPath, member.Name), "json");
-                }
-
-                if (json is null)
-                {
-                    if (!body.Members.Any(m => m.Name == "json"))
-                        Report(ConfigCodes.NeedsAnother, body, entryPath, "needs \"json\": the path of the JSON Schema of what the parameter holds, relative to this file.");
+                if (SchemaFile(body, entryPath, "parameter holds") is not { } schemaFile)
                     continue;
-                }
 
-                if (ColumnSchema.DeclareParameter(SchemaFiles, directory, owner, parameter, json.Value, At(json, Child(entryPath, "json")), Problems) is { } declared)
+                if (ColumnSchema.DeclareParameter(SchemaFiles, directory, owner, parameter, schemaFile.Value, At(schemaFile, Child(entryPath, "jsonSchema")), Problems) is { } declared)
                     parameters.Add(declared with { At = at });
             }
 
@@ -1256,7 +1230,7 @@ public static class ConfigReader
         }
 
         /// <summary>
-        /// <c>functions</c>: each a CLR scalar function, <c>schema.function</c>, and what it returns, <c>{ "json": "file#pointer" }</c>,
+        /// <c>functions</c>: each a CLR scalar function, <c>schema.function</c>, and what it returns, <c>{ "jsonSchema": "file#pointer" }</c>,
         /// as <c>columns</c> takes it. Whether the project has the function, and whether its value can be declared, is checked against
         /// the project (<see cref="FunctionDeclarationCheck"/>).
         /// </summary>
@@ -1283,27 +1257,44 @@ public static class ConfigReader
 
                 if (Object(entry.Value, entryPath) is not { } body)
                     continue;
-                JsonStringValue? json = null;
-                foreach (var member in body.Members)
-                {
-                    if (member.Name == "json")
-                        json = NonEmpty(member.Value, Child(entryPath, "json")) is not null ? (JsonStringValue)member.Value : null;
-                    else
-                        Unknown(member, Child(entryPath, member.Name), "json");
-                }
-
-                if (json is null)
-                {
-                    if (!body.Members.Any(m => m.Name == "json"))
-                        Report(ConfigCodes.NeedsAnother, body, entryPath, "needs \"json\": the path of the JSON Schema of what the function returns, relative to this file.");
+                if (SchemaFile(body, entryPath, "function returns") is not { } schemaFile)
                     continue;
-                }
 
-                if (ColumnSchema.DeclareFunction(SchemaFiles, directory, function, json.Value, At(json, Child(entryPath, "json")), Problems) is { } declared)
+                if (ColumnSchema.DeclareFunction(SchemaFiles, directory, function, schemaFile.Value, At(schemaFile, Child(entryPath, "jsonSchema")), Problems) is { } declared)
                     functions.Add(declared with { At = at });
             }
 
             return functions;
+        }
+
+        /// <summary>
+        /// The schema file a declaration in <c>columns</c>, <c>parameters</c> or <c>functions</c> names in <c>jsonSchema</c>, its only
+        /// key; null when it has a problem (reported). <paramref name="what"/> says what the schema describes, in the error when the
+        /// key is missing.
+        /// </summary>
+        /// <remarks>
+        /// The key is the SQL's own word, <c>haruspex.jsonSchema</c>, and was <c>json</c> before 0.1. With no release to keep
+        /// working, <c>json</c> is refused as any unknown key is, but its message says what it became, and the "needs" error that
+        /// would follow is left out, since the user has written the key under its old name. Decided 2 Dec 2026:
+        /// docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md.
+        /// </remarks>
+        private JsonStringValue? SchemaFile(JsonObjectValue body, string entryPath, string what)
+        {
+            JsonStringValue? named = null;
+            foreach (var member in body.Members)
+            {
+                var memberPath = Child(entryPath, member.Name);
+                if (member.Name == "jsonSchema")
+                    named = NonEmpty(member.Value, memberPath) is not null ? (JsonStringValue)member.Value : null;
+                else if (member.Name == "json")
+                    Problems.Add(ConfigCodes.UnknownSetting.At(new JsonLocation(file, memberPath, member.Line, member.Column), "\"json\" is now \"jsonSchema\", the word the SQL's haruspex.jsonSchema uses: rename the key."));
+                else
+                    Unknown(member, memberPath, "jsonSchema");
+            }
+
+            if (!body.Members.Any(m => m.Name is "jsonSchema" or "json"))
+                Report(ConfigCodes.NeedsAnother, body, entryPath, $"needs \"jsonSchema\": the path of the JSON Schema of what the {what}, relative to this file.");
+            return named;
         }
 
         /// <summary>One column's declaration, its schema read and translated; null when it has a problem (reported).</summary>

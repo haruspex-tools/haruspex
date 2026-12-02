@@ -10,6 +10,6 @@
     "shop": { "include": ["*"] },
   },
   "functions": {
-    "rest.get_plan": { "json": "schemas/plan.schema.json" },
+    "rest.get_plan": { "jsonSchema": "schemas/plan.schema.json" },
   },
 }

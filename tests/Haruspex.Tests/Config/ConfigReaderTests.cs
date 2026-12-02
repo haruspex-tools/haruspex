@@ -188,6 +188,18 @@ public class ConfigReaderTests
     public void A_collation_name_is_read_ignoring_case_as_sql_server_reads_it() =>
         Assert.Equal("latin1_general_100_ci_as", Read("""{ "collation": "latin1_general_100_ci_as" }""").Expected().Collation);
 
+    /// <summary>
+    /// A declaration's schema file is named by <c>jsonSchema</c>, the SQL's own word. The key was <c>json</c> before 0.1 and is
+    /// refused as any unknown key is, with no compatibility, but the message says what it became, and no "needs" error follows it.
+    /// Why: docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md.
+    /// </summary>
+    [Theory]
+    [InlineData("""{ "columns": { "shop.orders.settings": { "json": "settings.schema.json" } } }""", "haruspex.json:1:42: error HAR3004: columns[\"shop.orders.settings\"].json: \"json\" is now \"jsonSchema\", the word the SQL's haruspex.jsonSchema uses: rename the key.")]
+    [InlineData("""{ "parameters": { "shop.place_order.@order": { "json": "order.schema.json" } } }""", "haruspex.json:1:48: error HAR3004: parameters[\"shop.place_order.@order\"].json: \"json\" is now \"jsonSchema\", the word the SQL's haruspex.jsonSchema uses: rename the key.")]
+    [InlineData("""{ "functions": { "shop.plan_of": { "json": "plan.schema.json" } } }""", "haruspex.json:1:36: error HAR3004: functions[\"shop.plan_of\"].json: \"json\" is now \"jsonSchema\", the word the SQL's haruspex.jsonSchema uses: rename the key.")]
+    public void The_old_key_json_of_a_declaration_is_refused_saying_it_is_now_json_schema(string config, string expected) =>
+        Assert.Equal(expected, Single(config));
+
     [Fact]
     public void An_empty_object_is_a_valid_config_with_every_default()
     {

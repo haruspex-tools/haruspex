@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schemas/haruspex.schema.json",
   "columns": {
-    "parcels.parcel.options": { "json": "schemas/options.schema.json" },
-    "parcels.parcel.extra": { "json": "schemas/extra.schema.json" }
+    "parcels.parcel.options": { "jsonSchema": "schemas/options.schema.json" },
+    "parcels.parcel.extra": { "jsonSchema": "schemas/extra.schema.json" }
   }
 }

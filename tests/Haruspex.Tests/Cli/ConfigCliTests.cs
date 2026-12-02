@@ -289,7 +289,7 @@ public class ConfigCliTests
     [Fact]
     public void A_problem_in_a_column_s_schema_file_names_the_file_from_the_working_directory()
     {
-        using var copy = ShopWith("""{ "schemas": { "shop": { "include": ["*"] } }, "columns": { "shop.customer.name": { "json": "schemas/name.schema.json" } } }""");
+        using var copy = ShopWith("""{ "schemas": { "shop": { "include": ["*"] } }, "columns": { "shop.customer.name": { "jsonSchema": "schemas/name.schema.json" } } }""");
         copy.File("schemas/name.schema.json", """{ "$ref": "https://example.com/name.json" }""");
 
         var (exitCode, output, error) = Run(copy.Path, "generate", "--out", Path.Combine(copy.Path, "out"));

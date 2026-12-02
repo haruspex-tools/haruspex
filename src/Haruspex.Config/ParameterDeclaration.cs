@@ -7,7 +7,7 @@ using Haruspex.SqlServer.Model;
 namespace Haruspex.Config;
 
 /// <summary>
-/// A procedure's or function's parameter declared to hold JSON of a schema (<c>parameters["shop.place_order.@order"].json</c>, or the
+/// A procedure's or function's parameter declared to hold JSON of a schema (<c>parameters["shop.place_order.@order"].jsonSchema</c>, or the
 /// extended property <c>haruspex.jsonSchema</c> on the parameter), translated into the IR: what a caller's text parses to, a claim
 /// about every caller, which the body's reads of the parameter take as given and the generated code checks before it sends
 /// (docs/decisions/0143-a-parameter-s-json-may-be-declared.md).

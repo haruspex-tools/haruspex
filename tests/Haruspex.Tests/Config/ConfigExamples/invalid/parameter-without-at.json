@@ -1,1 +1,1 @@
-{ "$schema": "../../../../schemas/haruspex.schema.json", "parameters": { "shop.place_order.order": { "json": "order.schema.json" } } }
+{ "$schema": "../../../../schemas/haruspex.schema.json", "parameters": { "shop.place_order.order": { "jsonSchema": "order.schema.json" } } }

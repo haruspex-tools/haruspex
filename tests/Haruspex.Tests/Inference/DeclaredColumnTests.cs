@@ -41,10 +41,10 @@ public partial class DeclaredColumnTests
 
     private const string Columns = """
         "columns": {
-            "shop.orders.settings": { "json": "schemas/settings.schema.json" },
-            "shop.orders.extras": { "json": "schemas/any.schema.json" },
-            "shop.orders.code": { "json": "schemas/code.schema.json" },
-            "shop.orders.doc": { "json": "schemas/settings.schema.json" } }
+            "shop.orders.settings": { "jsonSchema": "schemas/settings.schema.json" },
+            "shop.orders.extras": { "jsonSchema": "schemas/any.schema.json" },
+            "shop.orders.code": { "jsonSchema": "schemas/code.schema.json" },
+            "shop.orders.doc": { "jsonSchema": "schemas/settings.schema.json" } }
         """;
 
     /// <summary>Infers the procedures in <paramref name="procedures"/>, with the standard declarations and <paramref name="columns"/>.</summary>
@@ -242,7 +242,7 @@ public partial class DeclaredColumnTests
     public void A_column_that_can_t_hold_declared_json_is_an_error_saying_why(string column, string problem)
     {
         var run = Run("CREATE PROCEDURE shop.p AS SELECT o.total FROM shop.orders AS o;", $$"""
-            "columns": { "{{column}}": { "json": "schemas/settings.schema.json" } }
+            "columns": { "{{column}}": { "jsonSchema": "schemas/settings.schema.json" } }
             """);
 
         var error = Assert.Single(Assert.IsType<Failed<IrDocument>>(run).Diagnostics);
@@ -257,7 +257,7 @@ public partial class DeclaredColumnTests
         dir.File("db/tables.sql", Tables);
         dir.File("db/procedures.sql", "CREATE PROCEDURE shop.p AS SELECT o.settings FROM shop.orders AS o;");
         dir.File("schemas/settings.schema.json", Settings);
-        dir.File("haruspex.json", """{ "source": "db", "out": "out", "schemas": { "shop": { "include": ["*"] } }, "columns": { "shop.orders.settings": { "json": "schemas/settings.schema.json" } } }""");
+        dir.File("haruspex.json", """{ "source": "db", "out": "out", "schemas": { "shop": { "include": ["*"] } }, "columns": { "shop.orders.settings": { "jsonSchema": "schemas/settings.schema.json" } } }""");
         using var output = new StringWriter();
         using var error = new StringWriter();
         Assert.Equal(0, HaruspexCli.Run(["generate"], output, error, dir.Path));

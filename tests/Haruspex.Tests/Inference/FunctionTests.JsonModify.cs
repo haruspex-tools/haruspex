@@ -37,7 +37,7 @@ public partial class FunctionTests
         dir.File("schemas/any.schema.json", "{}");
         var project = SqlProject.Load(Path.Combine(dir.Path, "db"));
         Assert.Empty(project.Diagnostics);
-        var columns = """{ "columns": { "shop.parts.spec": { "json": "schemas/spec.schema.json" }, "shop.parts.extra": { "json": "schemas/any.schema.json" } } }""";
+        var columns = """{ "columns": { "shop.parts.spec": { "jsonSchema": "schemas/spec.schema.json" }, "shop.parts.extra": { "jsonSchema": "schemas/any.schema.json" } } }""";
         var read = ConfigReader.Read(Encoding.UTF8.GetBytes(columns), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
         Assert.DoesNotContain(read.Diagnostics, d => d.IsError);
         return project.Infer(project.Procedures, read.Expected()).Expected();

@@ -7,7 +7,7 @@ using Haruspex.SqlServer.Model;
 namespace Haruspex.Tests.Config;
 
 /// <summary>
-/// A column declared to hold JSON of a schema (<c>columns["shop.orders.settings"].json</c>), read from the config file into the
+/// A column declared to hold JSON of a schema (<c>columns["shop.orders.settings"].jsonSchema</c>), read from the config file into the
 /// IR: the schema file and the files it reaches, a pointer inside one, and each keyword read, read wider with a warning, or
 /// refused. What the inference does with it is in the Inference tests' <c>DeclaredColumnTests</c>. Why:
 /// docs/decisions/0093-a-column-s-json-is-part-of-its-type-completed-by-the-config.md.
@@ -18,7 +18,7 @@ public partial class ColumnDeclarationTests
 
     /// <summary>The config file declaring <see cref="Key"/> to hold JSON of <paramref name="json"/>, read in <paramref name="dir"/>.</summary>
     private static Outcome<HaruspexConfig> Read(TempDirectory dir, string json = "schemas/settings.schema.json", string key = Key) =>
-        ConfigReader.Read(Encoding.UTF8.GetBytes($$"""{ "columns": { "{{key}}": { "json": "{{json}}" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
+        ConfigReader.Read(Encoding.UTF8.GetBytes($$"""{ "columns": { "{{key}}": { "jsonSchema": "{{json}}" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
 
     /// <summary>The one declaration of a config that reads with no problem.</summary>
     private static ColumnDeclaration Declared(TempDirectory dir, string schema)
@@ -128,7 +128,7 @@ public partial class ColumnDeclarationTests
         dir.File("schemas/party.schema.json", """{ "$defs": {} }""");
 
         Assert.Equal(
-            ["haruspex.json:1:50: error HAR3113: columns[\"shop.orders.settings\"].json: points at \"/$defs/person\" in schemas/party.schema.json, which names nothing: a pointer is a JSON Pointer, such as #/$defs/person."],
+            ["haruspex.json:1:56: error HAR3113: columns[\"shop.orders.settings\"].jsonSchema: points at \"/$defs/person\" in schemas/party.schema.json, which names nothing: a pointer is a JSON Pointer, such as #/$defs/person."],
             Problems(dir, Read(dir, "schemas/party.schema.json#/$defs/person")));
     }
 
@@ -188,13 +188,13 @@ public partial class ColumnDeclarationTests
     }
 
     [Fact]
-    public void A_column_block_needs_json_and_nothing_else()
+    public void A_column_block_needs_json_schema_and_nothing_else()
     {
         using var dir = new TempDirectory();
         dir.File("schemas/settings.schema.json", "{}");
 
-        Assert.Contains("needs \"json\"", Assert.Single(Problems(ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "columns": { "shop.orders.settings": {} } }"""), "haruspex.json", dir.Path))), StringComparison.Ordinal);
-        Assert.Contains("error HAR3004", Assert.Single(Problems(ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "columns": { "shop.orders.settings": { "json": "schemas/settings.schema.json", "why": "x" } } }"""), "haruspex.json", dir.Path))), StringComparison.Ordinal);
+        Assert.Contains("needs \"jsonSchema\"", Assert.Single(Problems(ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "columns": { "shop.orders.settings": {} } }"""), "haruspex.json", dir.Path))), StringComparison.Ordinal);
+        Assert.Contains("error HAR3004", Assert.Single(Problems(ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "columns": { "shop.orders.settings": { "jsonSchema": "schemas/settings.schema.json", "why": "x" } } }"""), "haruspex.json", dir.Path))), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public partial class ColumnDeclarationTests
         using var dir = new TempDirectory();
         dir.File("schemas/settings.schema.json", "{}");
 
-        var read = ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "columns": { "shop.orders.settings": { "json": "schemas/settings.schema.json" }, "shop.orders.SETTINGS": { "json": "schemas/settings.schema.json" } } }"""), "haruspex.json", dir.Path);
+        var read = ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "columns": { "shop.orders.settings": { "jsonSchema": "schemas/settings.schema.json" }, "shop.orders.SETTINGS": { "jsonSchema": "schemas/settings.schema.json" } } }"""), "haruspex.json", dir.Path);
 
         Assert.Contains("error HAR3003", Assert.Single(Problems(read)), StringComparison.Ordinal);
     }
@@ -458,7 +458,7 @@ public partial class ColumnDeclarationTests
         using var dir = new TempDirectory();
 
         Assert.Equal(
-            ["haruspex.json:1:50: error HAR3112: columns[\"shop.orders.settings\"].json: refers to https://example.com/settings.json, which is not a local file: haruspex never fetches a schema, so keep a copy beside this one and refer to it."],
+            ["haruspex.json:1:56: error HAR3112: columns[\"shop.orders.settings\"].jsonSchema: refers to https://example.com/settings.json, which is not a local file: haruspex never fetches a schema, so keep a copy beside this one and refer to it."],
             Problems(dir, Read(dir, "https://example.com/settings.json")));
     }
 

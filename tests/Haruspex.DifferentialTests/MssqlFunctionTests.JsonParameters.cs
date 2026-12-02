@@ -35,7 +35,7 @@ public partial class MssqlFunctionTests
         var project = SqlProject.Load(Path.Combine(dir.Path, "db"));
         Assert.Empty(project.Diagnostics);
         var config = ConfigReader.Read(
-            Encoding.UTF8.GetBytes("""{ "parameters": { "outlet.read_order.@order": { "json": "schemas/order.schema.json" }, "outlet.read_order.@label": { "json": "schemas/order.schema.json" } } }"""),
+            Encoding.UTF8.GetBytes("""{ "parameters": { "outlet.read_order.@order": { "jsonSchema": "schemas/order.schema.json" }, "outlet.read_order.@label": { "jsonSchema": "schemas/order.schema.json" } } }"""),
             Path.Combine(dir.Path, "haruspex.json"),
             dir.Path).Expected();
         return project.Infer(project.Procedures, config).Expected();
@@ -129,7 +129,7 @@ public partial class MssqlFunctionTests
                 "o": { "type": "object", "required": ["Ω"], "properties": { "Ω": { "type": "string" } } } } }
             """);
         var project = SqlProject.Load(Path.Combine(dir.Path, "db"), "SQL_Latin1_General_CP1_CI_AS");
-        var config = ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "parameters": { "outlet.read_badge.@badge": { "json": "schemas/badge.schema.json" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path).Expected();
+        var config = ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "parameters": { "outlet.read_badge.@badge": { "jsonSchema": "schemas/badge.schema.json" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path).Expected();
         var doc = project.Infer(project.Procedures, config).Expected();
 
         var response = Assert.Single(await Run(doc, [ReadBadge], new GeneratedFunctions.Call("keys", "readBadge", Params(("badge", Params(("café", "ā"), ("o", Params(("Ω", "p")))))))));

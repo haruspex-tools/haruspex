@@ -33,7 +33,7 @@ public class EscapedKeyTests
 
     private static string WithColumns => string.Join(", ", Keys.Select(k => $"{k.Column} nvarchar(20) '{k.Path}'"));
 
-    private const string Column = """ "columns": { "shop.orders.extra": { "json": "schemas/extra.schema.json" } } """;
+    private const string Column = """ "columns": { "shop.orders.extra": { "jsonSchema": "schemas/extra.schema.json" } } """;
 
     /// <summary>The procedure <c>shop.p</c> that reads every key of <see cref="Extra"/> by <paramref name="reader"/>, inferred.</summary>
     private static IrDocument Read(string reader) => reader switch
@@ -52,7 +52,7 @@ public class EscapedKeyTests
             """ "endpoints": [ { "url": "https://sizes.example/extra", "method": "GET", "response": "schemas/extra.schema.json" } ] """),
     };
 
-    private const string Parameter = """ "parameters": { "shop.p.@extra": { "json": "schemas/extra.schema.json" } } """;
+    private const string Parameter = """ "parameters": { "shop.p.@extra": { "jsonSchema": "schemas/extra.schema.json" } } """;
 
     /// <summary>
     /// <paramref name="procedure"/> inferred beside <c>shop.orders</c>, with <paramref name="setting"/> in the config file and

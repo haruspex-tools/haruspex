@@ -50,7 +50,7 @@ public class ParameterDeclarationTests
     private static string Annotation(string schema = "schemas/order.schema.json", string owner = "PROCEDURE', N'place_order", string parameter = "@order") =>
         $"EXEC sp_addextendedproperty N'haruspex.jsonSchema', N'{schema}', N'SCHEMA', N'shop', N'{owner}', N'PARAMETER', N'{parameter}';";
 
-    private const string Configured = """ "shop.place_order.@order": { "json": "schemas/order.schema.json" } """;
+    private const string Configured = """ "shop.place_order.@order": { "jsonSchema": "schemas/order.schema.json" } """;
 
     /// <summary>
     /// Infers <paramref name="procedures"/> beside the objects, with <paramref name="annotations"/> (a script of its own) and
@@ -139,7 +139,7 @@ public class ParameterDeclarationTests
     {
         var doc = Run(
             "CREATE PROCEDURE shop.p @order nvarchar(max) AS SELECT json_value(@order, '$.speed') AS speed;",
-            parameters: """ "shop.p.@order": { "json": "schemas/order.schema.json#/$defs/other" } """).Expected();
+            parameters: """ "shop.p.@order": { "jsonSchema": "schemas/order.schema.json#/$defs/other" } """).Expected();
 
         Assert.Equal(["low", "high"], Values(FieldOf(doc, "shop.p", "speed")));
         Assert.Equal("/$defs/other", Assert.Single(doc.Declarations.Parameters).Pointer);
@@ -152,7 +152,7 @@ public class ParameterDeclarationTests
     {
         var doc = Run(
             "CREATE PROCEDURE shop.p @order nvarchar(max) AS IF @order IS NULL RETURN; SELECT json_value(@order, '$.mode') AS mode;",
-            parameters: """ "shop.p.@order": { "json": "schemas/order.schema.json" } """).Expected();
+            parameters: """ "shop.p.@order": { "jsonSchema": "schemas/order.schema.json" } """).Expected();
 
         var mode = FieldOf(doc, "shop.p", "mode");
         Assert.False(mode.Nullable);
@@ -164,7 +164,7 @@ public class ParameterDeclarationTests
     {
         var doc = Run(
             "CREATE PROCEDURE shop.p @order nvarchar(max) AS IF @order IS NULL RETURN; SELECT json_value(@order, '$.note') AS note, json_value(@order, '$.lines[0].sku') AS sku;",
-            parameters: """ "shop.p.@order": { "json": "schemas/order.schema.json" } """).Expected();
+            parameters: """ "shop.p.@order": { "jsonSchema": "schemas/order.schema.json" } """).Expected();
 
         Assert.True(FieldOf(doc, "shop.p", "note").Nullable);
         Assert.True(FieldOf(doc, "shop.p", "sku").Nullable);
@@ -177,7 +177,7 @@ public class ParameterDeclarationTests
     {
         var doc = Run(
             "CREATE PROCEDURE shop.p @order nvarchar(max) AS DECLARE @copy nvarchar(max) = @order; SELECT json_value(@copy, '$.mode') AS mode;",
-            parameters: """ "shop.p.@order": { "json": "schemas/order.schema.json" } """).Expected();
+            parameters: """ "shop.p.@order": { "jsonSchema": "schemas/order.schema.json" } """).Expected();
 
         Assert.Equal(["fast", "slow"], Values(FieldOf(doc, "shop.p", "mode")));
     }
@@ -187,7 +187,7 @@ public class ParameterDeclarationTests
     {
         var doc = Run(
             "CREATE PROCEDURE shop.p @order nvarchar(max) AS SELECT json_value(@order, '$.mode') AS before_set; SET @order = N'{\"mode\":\"other\"}'; SELECT json_value(@order, '$.mode') AS after_set;",
-            parameters: """ "shop.p.@order": { "json": "schemas/order.schema.json" } """).Expected();
+            parameters: """ "shop.p.@order": { "jsonSchema": "schemas/order.schema.json" } """).Expected();
 
         var results = Object(doc, "shop.p").Results!;
         Assert.Equal(["fast", "slow"], Values(Assert.Single(Fields(doc, results[0].Type))));
@@ -205,7 +205,7 @@ public class ParameterDeclarationTests
             SELECT l.sku FROM OPENJSON(@order, '$.lines') WITH (sku nvarchar(20) '$.sku') AS l;
             SELECT json_query(@order, '$.lines') AS lines FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;
             """,
-            parameters: """ "shop.p.@order": { "json": "schemas/order.schema.json" } """).Expected();
+            parameters: """ "shop.p.@order": { "jsonSchema": "schemas/order.schema.json" } """).Expected();
 
         AllTyped(doc);
         var results = Object(doc, "shop.p").Results!;
@@ -240,7 +240,7 @@ public class ParameterDeclarationTests
             SELECT m.mode FROM shop.modes(N'{"mode":"fast"}') AS m;
             SELECT m.mode FROM shop.modes(NULL) AS m;
             """,
-            parameters: """ "shop.modes.@doc": { "json": "schemas/order.schema.json" } """).Expected();
+            parameters: """ "shop.modes.@doc": { "jsonSchema": "schemas/order.schema.json" } """).Expected();
 
         var results = Object(doc, "shop.p").Results!;
         var given = Assert.Single(Fields(doc, results[0].Type));
@@ -256,7 +256,7 @@ public class ParameterDeclarationTests
     {
         var doc = Run(
             "CREATE PROCEDURE shop.p @order nvarchar(max) AS SELECT json_query(d.lines) AS lines FROM shop.line_docs(@order) AS d FOR JSON PATH;",
-            parameters: """ "shop.line_docs.@doc": { "json": "schemas/order.schema.json" } """,
+            parameters: """ "shop.line_docs.@doc": { "jsonSchema": "schemas/order.schema.json" } """,
             selected: "shop.p").Expected();
 
         var lines = FieldOf(doc, "shop.p", "lines");
@@ -283,7 +283,7 @@ public class ParameterDeclarationTests
                 "grade": { "enum": ["Ω", "alpha"] }, "mode": { "enum": ["fast", "slow"] } } }
             """);
         var project = SqlProject.Load(Path.Combine(dir.Path, "db"));
-        var config = ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "parameters": { "shop.grade.@doc": { "json": "schemas/grade.schema.json" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path).Expected();
+        var config = ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "parameters": { "shop.grade.@doc": { "jsonSchema": "schemas/grade.schema.json" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path).Expected();
         var doc = project.Infer(project.Procedures, config).Expected();
 
         // Read through the code page, Ω may come back as O (observed in ParameterJsonObservationTests).
@@ -302,7 +302,7 @@ public class ParameterDeclarationTests
         // the schema requires it (observed by ann2-review: EXEC with no argument returns NULL).
         var doc = Run(
             "CREATE PROCEDURE shop.p @order nvarchar(max) = N'{}' AS IF @order IS NULL RETURN; SELECT json_value(@order, '$.mode') AS mode;",
-            parameters: """ "shop.p.@order": { "json": "schemas/order.schema.json" } """).Expected();
+            parameters: """ "shop.p.@order": { "jsonSchema": "schemas/order.schema.json" } """).Expected();
 
         Assert.True(FieldOf(doc, "shop.p", "mode").Nullable);
     }
@@ -316,7 +316,7 @@ public class ParameterDeclarationTests
             IF @order IS NULL OR @other IS NULL RETURN;
             SELECT json_value(@order, '$.mode') AS mode, json_value(@other, '$.mode') AS other_mode;
             """,
-            parameters: """ "shop.p.@order": { "json": "schemas/order.schema.json" }, "shop.p.@other": { "json": "schemas/order.schema.json" } """).Expected();
+            parameters: """ "shop.p.@order": { "jsonSchema": "schemas/order.schema.json" }, "shop.p.@other": { "jsonSchema": "schemas/order.schema.json" } """).Expected();
 
         Assert.False(FieldOf(doc, "shop.p", "mode").Nullable);
         Assert.Equal(["fast", "slow"], Values(FieldOf(doc, "shop.p", "mode")));
@@ -334,7 +334,7 @@ public class ParameterDeclarationTests
             GO
             CREATE PROCEDURE shop.p AS SELECT json_value(shop.mode_doc(DEFAULT), '$.mode') AS mode;
             """,
-            parameters: """ "shop.mode_doc.@doc": { "json": "schemas/order.schema.json" } """,
+            parameters: """ "shop.mode_doc.@doc": { "jsonSchema": "schemas/order.schema.json" } """,
             selected: "shop.p").Expected();
 
         Assert.Contains("warp", Values(FieldOf(doc, "shop.p", "mode")));
@@ -345,7 +345,7 @@ public class ParameterDeclarationTests
     {
         var doc = Run(
             "CREATE PROCEDURE shop.p AS SELECT m.mode FROM shop.modes_or_none(DEFAULT) AS m;",
-            parameters: """ "shop.modes_or_none.@doc": { "json": "schemas/order.schema.json" } """).Expected();
+            parameters: """ "shop.modes_or_none.@doc": { "jsonSchema": "schemas/order.schema.json" } """).Expected();
 
         var mode = FieldOf(doc, "shop.p", "mode");
         Assert.Empty(Values(mode));
@@ -368,7 +368,7 @@ public class ParameterDeclarationTests
     [Fact]
     public void A_numbered_procedure_s_parameter_can_t_be_declared_in_the_config_file()
     {
-        var run = Run("", parameters: """ "shop.place_order;2.@order": { "json": "schemas/order.schema.json" } """);
+        var run = Run("", parameters: """ "shop.place_order;2.@order": { "jsonSchema": "schemas/order.schema.json" } """);
 
         var (code, message) = Only(Assert.IsType<Failed<IrDocument>>(run));
         Assert.Equal("HAR4117", code);
@@ -390,7 +390,7 @@ public class ParameterDeclarationTests
     [Fact]
     public void An_annotation_that_names_the_schema_the_config_file_declares_agrees_and_is_one_declaration()
     {
-        var run = Run("", Annotation(), """ "SHOP.Place_Order.@ORDER": { "json": "schemas/order.schema.json" } """);
+        var run = Run("", Annotation(), """ "SHOP.Place_Order.@ORDER": { "jsonSchema": "schemas/order.schema.json" } """);
 
         Assert.Empty(run.Diagnostics);
         Assert.Single(run.Expected().Declarations.Parameters);
@@ -417,7 +417,7 @@ public class ParameterDeclarationTests
     [InlineData("shop.place_order.@receipt", "shop.place_order.@receipt is an OUTPUT parameter")]
     public void A_declaration_of_a_parameter_that_can_t_hold_json_is_an_error_naming_why(string key, string problem)
     {
-        var run = Run("", parameters: $$""" "{{key}}": { "json": "schemas/order.schema.json" } """);
+        var run = Run("", parameters: $$""" "{{key}}": { "jsonSchema": "schemas/order.schema.json" } """);
 
         var (code, message) = Only(Assert.IsType<Failed<IrDocument>>(run));
         Assert.Equal("HAR4117", code);
@@ -441,7 +441,7 @@ public class ParameterDeclarationTests
     {
         using var dir = new TempDirectory();
         dir.File("schemas/order.schema.json", Order);
-        var read = ConfigReader.Read(Encoding.UTF8.GetBytes($$"""{ "parameters": { "{{key}}": { "json": "schemas/order.schema.json" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
+        var read = ConfigReader.Read(Encoding.UTF8.GetBytes($$"""{ "parameters": { "{{key}}": { "jsonSchema": "schemas/order.schema.json" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
 
         var error = Assert.Single(read.Diagnostics, d => d.IsError);
         Assert.Contains(problem, error.Message, StringComparison.Ordinal);
@@ -452,7 +452,7 @@ public class ParameterDeclarationTests
     {
         using var dir = new TempDirectory();
         dir.File("schemas/maybe.schema.json", """{ "type": ["object", "null"] }""");
-        var read = ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "parameters": { "shop.p.@order": { "json": "schemas/maybe.schema.json" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
+        var read = ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "parameters": { "shop.p.@order": { "jsonSchema": "schemas/maybe.schema.json" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
 
         var error = Assert.Single(read.Diagnostics, d => d.IsError);
         Assert.Equal("HAR3115", error.Code.ToString());

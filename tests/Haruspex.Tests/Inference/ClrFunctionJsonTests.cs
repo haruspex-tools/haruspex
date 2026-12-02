@@ -60,8 +60,8 @@ public class ClrFunctionJsonTests
     private const string Nested = "SELECT p.id, json_query(rest.get_plan(p.id)) AS [plan] FROM shop.plan_request AS p FOR JSON PATH;";
     private const string Lines = "SELECT l.line_no, json_value(l.payload, '$.sku') AS sku, j.qty FROM io.read_lines(N'/data/stock.jsonl') AS l CROSS APPLY OPENJSON(l.payload) WITH (sku nvarchar(20), qty int) AS j;";
 
-    private const string Functions = """ "functions": { "rest.get_plan": { "json": "schemas/plan.schema.json" } } """;
-    private const string Columns = """ "columns": { "io.read_lines.payload": { "json": "schemas/line.schema.json" } } """;
+    private const string Functions = """ "functions": { "rest.get_plan": { "jsonSchema": "schemas/plan.schema.json" } } """;
+    private const string Columns = """ "columns": { "io.read_lines.payload": { "jsonSchema": "schemas/line.schema.json" } } """;
 
     private static string OnFunction(string function = "get_plan", string schema = "schemas/plan.schema.json") =>
         $"EXEC sp_addextendedproperty N'haruspex.jsonSchema', N'{schema}', N'SCHEMA', N'rest', N'FUNCTION', N'{function}';";
@@ -159,7 +159,7 @@ public class ClrFunctionJsonTests
     public void A_declared_clr_function_returning_null_on_null_input_keeps_that_reason()
     {
         var field = FieldOf(
-            Run("SELECT rest.get_plan_strict(CAST(NULL AS int)) AS plan_text;", config: """ "functions": { "rest.get_plan_strict": { "json": "schemas/plan.schema.json" } } """).Expected(),
+            Run("SELECT rest.get_plan_strict(CAST(NULL AS int)) AS plan_text;", config: """ "functions": { "rest.get_plan_strict": { "jsonSchema": "schemas/plan.schema.json" } } """).Expected(),
             "plan_text");
 
         Assert.IsType<IrJsonText>(field.Type);
@@ -248,7 +248,7 @@ public class ClrFunctionJsonTests
     [InlineData("rest.missing", "there is no function rest.missing")]
     public void A_functions_entry_for_anything_but_a_clr_scalar_function_of_nvarchar_is_har4118(string function, string why)
     {
-        var (code, message) = Only(Run(PlanText, config: $$""" "functions": { "{{function}}": { "json": "schemas/plan.schema.json" } } """));
+        var (code, message) = Only(Run(PlanText, config: $$""" "functions": { "{{function}}": { "jsonSchema": "schemas/plan.schema.json" } } """));
 
         Assert.Equal("HAR4118", code);
         Assert.Contains(why, message, StringComparison.Ordinal);
@@ -321,10 +321,10 @@ public class ClrFunctionJsonTests
     }
 
     [Theory]
-    [InlineData(""" "columns": { "io.t_lines.payload": { "json": "schemas/line.schema.json" } } """, "", "holds what its query returns")]
+    [InlineData(""" "columns": { "io.t_lines.payload": { "jsonSchema": "schemas/line.schema.json" } } """, "", "holds what its query returns")]
     [InlineData("", "t_lines", "holds what its query returns")]
-    [InlineData(""" "columns": { "io.read_lines.tag": { "json": "schemas/line.schema.json" } } """, "", "only in nvarchar")]
-    [InlineData(""" "columns": { "io.read_lines.nothing": { "json": "schemas/line.schema.json" } } """, "", "has no column nothing")]
+    [InlineData(""" "columns": { "io.read_lines.tag": { "jsonSchema": "schemas/line.schema.json" } } """, "", "only in nvarchar")]
+    [InlineData(""" "columns": { "io.read_lines.nothing": { "jsonSchema": "schemas/line.schema.json" } } """, "", "has no column nothing")]
     public void A_t_sql_table_functions_column_and_a_clr_ones_not_of_nvarchar_are_har4113(string config, string annotated, string why)
     {
         var (code, message) = Only(Run(Lines, annotated.Length == 0 ? "" : OnColumn(annotated), config));

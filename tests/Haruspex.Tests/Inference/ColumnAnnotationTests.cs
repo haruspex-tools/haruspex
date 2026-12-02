@@ -76,7 +76,7 @@ public class ColumnAnnotationTests
         return project.Infer(project.Procedures, read.Expected());
     }
 
-    private const string Configured = """ "shop.orders.settings": { "json": "schemas/settings.schema.json" } """;
+    private const string Configured = """ "shop.orders.settings": { "jsonSchema": "schemas/settings.schema.json" } """;
 
     /// <summary>The one diagnostic of a run, as its code and message.</summary>
     private static (string Code, string Message) Only(Outcome<IrDocument> run)
@@ -253,7 +253,7 @@ public class ColumnAnnotationTests
     [Fact]
     public void An_annotation_disagreeing_with_a_config_declaration_spelt_in_another_case_is_still_an_error()
     {
-        var run = Run(Procedure, Annotation("schemas/copy.schema.json"), """ "SHOP.ORDERS.Settings": { "json": "schemas/settings.schema.json" } """);
+        var run = Run(Procedure, Annotation("schemas/copy.schema.json"), """ "SHOP.ORDERS.Settings": { "jsonSchema": "schemas/settings.schema.json" } """);
 
         Assert.Equal("HAR4114", Only(Assert.IsType<Failed<IrDocument>>(run)).Code);
     }
@@ -261,7 +261,7 @@ public class ColumnAnnotationTests
     [Fact]
     public void An_annotation_and_a_config_declaration_of_another_table_s_column_of_the_same_name_are_two_declarations()
     {
-        var doc = Run(Procedure, Annotation(), """ "shop.returns.settings": { "json": "schemas/copy.schema.json" } """).Expected();
+        var doc = Run(Procedure, Annotation(), """ "shop.returns.settings": { "jsonSchema": "schemas/copy.schema.json" } """).Expected();
 
         Assert.Equal(
             [("shop.orders.settings", "schemas/settings.schema.json"), ("shop.returns.settings", "schemas/copy.schema.json")],

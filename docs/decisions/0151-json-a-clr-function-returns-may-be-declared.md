@@ -4,7 +4,7 @@
 at the merge.
 
 **Decision.** JSON text a CLR function returns may be declared to be of a schema: a scalar function's value, in the config file
-(`functions["rest.get_plan"].json`) or in the SQL (the extended property `haruspex.jsonSchema` on the function); and a table
+(`functions["rest.get_plan"].jsonSchema`, named so by [decision 0163](0163-what-no-release-has-carried-changes-without-compatibility.md)) or in the SQL (the extended property `haruspex.jsonSchema` on the function); and a table
 function's column, by `columns["io.read_lines.payload"]` or by the property on the column. The schema is read as a column's
 JSON is ([decision 0093](0093-a-column-s-json-is-part-of-its-type-completed-by-the-config.md)), and its top can't allow `null`
 (HAR3115). The declaration is a claim about the function's .NET code, which the project doesn't hold, and is recorded as

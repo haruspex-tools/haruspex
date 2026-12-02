@@ -3,7 +3,7 @@
 **Date:** 21 Nov 2026
 
 **Decision.** The config file may declare that a table's column holds JSON of a JSON Schema
-(`"columns": { "shop.orders.settings": { "json": "schemas/order-settings.schema.json" } }`). The declaration is part of the column's
+(`"columns": { "shop.orders.settings": { "jsonSchema": "schemas/order-settings.schema.json" } }`, the key named so by [decision 0163](0163-what-no-release-has-carried-changes-without-compatibility.md)). The declaration is part of the column's
 type: inference reads it at every read of the column, as it reads the column's SQL type and its `CHECK` constraints, so it reaches
 every result the column's value reaches, through `json_query`, `FOR JSON`, variables, temporary tables, table variables, views,
 functions, `INSERT … EXEC` and `OUTPUT … INTO`. Read plainly, the column is JSON text of the schema's type; through `json_query`, live JSON of it.
