@@ -43,9 +43,20 @@ internal sealed class OwnSchemas
             RuleBroken broken => $"it would break its schema, {schema.Path}, at {Pointer(broken.At)} (the rule at {Pointer(broken.Rule)}): {broken.Message}",
             CheckUnfinished unfinished => $"the check against its schema, {schema.Path}, couldn't finish ({unfinished.Why})",
         };
-        return problem is null
-            ? null
-            : CliCodes.NotConformant.At(new FileLocation(file), $"{problem.TrimEnd('.')}. {instead} This is a fault in haruspex, not in its input: please report it, with the command that was run.");
+        return problem is null ? null : Fault(file, problem, instead);
+    }
+
+    /// <summary>
+    /// A file haruspex would write that breaks its schema (<see cref="CliCodes.NotConformant"/>), found by the check or before it,
+    /// as a fault in haruspex.
+    /// </summary>
+    /// <param name="file">The file as the message names it, and where the diagnostic is placed.</param>
+    /// <param name="problem">What breaks the schema, as a clause: "it would break its schema, …".</param>
+    /// <param name="instead">What the run does instead of writing it, as a sentence: "Nothing is written."</param>
+    public static Diagnostic Fault(string file, string problem, string instead)
+    {
+        ArgumentNullException.ThrowIfNull(problem);
+        return CliCodes.NotConformant.At(new FileLocation(file), $"{problem.TrimEnd('.')}. {instead} This is a fault in haruspex, not in its input: please report it, with the command that was run.");
     }
 
     /// <summary>A JSON pointer as a message shows it: the whole document's, which is empty, as <c>/</c>.</summary>

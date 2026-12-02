@@ -11,7 +11,11 @@
     "files": {
       "description": "Each file's path relative to the output folder, with / between names, sorted ordinally, each once.",
       "type": "array",
-      "items": { "type": "string", "minLength": 1 },
+      "items": {
+        "description": "A path generate writes: names of ASCII letters, digits, '.', '-' and '_', none of them '.' or '..', joined by /.",
+        "type": "string",
+        "pattern": "^(?!\\.\\.?(?:/|$))[A-Za-z0-9._-]+(?:/(?!\\.\\.?(?:/|$))[A-Za-z0-9._-]+)*$"
+      },
       "uniqueItems": true
     }
   }

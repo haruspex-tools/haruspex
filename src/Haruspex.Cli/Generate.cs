@@ -206,8 +206,16 @@ internal static class Generate
                 break;
         }
 
-        var text = OutputList.Text([.. names, .. kept]);
-        if (OwnSchemas.Refusal(schemas.FileList, list, text, "The module is written, but the list isn't: the next run goes by the list that is there, if any, which may not name every file this run wrote.") is { } refusal)
+        const string NotWritten = "The module is written, but the list isn't: the next run goes by the list that is there, if any, which may not name every file this run wrote.";
+        var built = OutputList.Of([.. names, .. kept], list, NotWritten);
+        if (built is not Succeeded<FilesList> { Value: var files })
+        {
+            warnings.AddRange(built.Diagnostics);
+            return new Written(module, paths, [.. removed], [.. warnings]);
+        }
+
+        var text = OutputList.Text(files);
+        if (OwnSchemas.Refusal(schemas.FileList, list, text, NotWritten) is { } refusal)
         {
             warnings.Add(refusal);
             return new Written(module, paths, [.. removed], [.. warnings]);

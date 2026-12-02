@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using Haruspex.Diagnostics;
+using Haruspex.Schemas;
 
 namespace Haruspex.Cli;
 
@@ -30,19 +32,49 @@ internal static class OutputList
     };
 
     /// <summary>
-    /// The list's text for <paramref name="entries"/>: sorted ordinally, each once, so the same files always give the same bytes,
-    /// with a line break at the end as every generated file has.
+    /// The list naming <paramref name="entries"/>, a run's files by their paths in the output folder; or, for an entry that isn't
+    /// a path generate writes, why the list can't be written, as a fault in haruspex (<see cref="CliCodes.NotConformant"/>) at
+    /// <paramref name="file"/>, saying <paramref name="instead"/>.
     /// </summary>
-    public static string Text(IEnumerable<string> entries)
+    /// <remarks>
+    /// No entry reaches the refusal today: a run's paths are the IR's and the module's file names, which decision 0074 holds to
+    /// the characters a path may have, and the last run's entries carried over have passed the same rule as they were read
+    /// (<see cref="StaleFiles"/>). It is there so that a fault that breaks that is reported, with exit 3, rather than ending the
+    /// run with an exception.
+    /// </remarks>
+    public static Outcome<FilesList> Of(IEnumerable<string> entries, string file, string instead)
     {
+        var paths = new List<OutputPath>();
+        foreach (var entry in entries)
+        {
+            if (OutputPath.Refusal(entry) is { } why)
+            {
+                return new Failed<FilesList>([OwnSchemas.Fault(file,
+                    $"it would name \"{entry}\", which {why}, a path its schema, {HaruspexSchema.FileList.Path}, refuses", instead)]);
+            }
+
+            paths.Add(OutputPath.Of(entry));
+        }
+
+        return new Succeeded<FilesList>(FilesList.Of(paths));
+    }
+
+    /// <summary>
+    /// The text of <paramref name="list"/>, which is sorted and each path once (<see cref="FilesList"/>), so the same files always
+    /// give the same bytes, with a line break at the end as every generated file has.
+    /// </summary>
+    /// <remarks>It takes the list's own type, not strings, so no caller can hand it a path out of order, twice or refused.</remarks>
+    public static string Text(FilesList list)
+    {
+        ArgumentNullException.ThrowIfNull(list);
         using var buffer = new MemoryStream();
         using (var json = new Utf8JsonWriter(buffer, Options))
         {
             json.WriteStartObject();
             json.WriteString("about", About);
             json.WriteStartArray("files");
-            foreach (var entry in entries.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
-                json.WriteStringValue(entry);
+            foreach (var path in list.Files)
+                json.WriteStringValue(path.Text);
             json.WriteEndArray();
             json.WriteEndObject();
         }

@@ -138,6 +138,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0162](0162-the-ir-is-reset-at-0-46-and-read-alone.md) | 1 Dec 2026 | The IR is reset at 0.46 and read alone |
 | [0163](0163-what-no-release-has-carried-changes-without-compatibility.md) | 2 Dec 2026 | What no release has carried changes without compatibility: `jsonSchema`, and a code removed |
 | [0164](0164-every-file-haruspex-writes-is-checked-against-its-schema.md) | 2 Dec 2026 | Every file haruspex writes is checked against its schema before it is written, with Corvus.Text.Json's validator |
+| [0165](0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md) | 2 Dec 2026 | Types that hold only what a schema allows are written by hand, not generated; the list of files is the first |
 
 ## Writing a record
 

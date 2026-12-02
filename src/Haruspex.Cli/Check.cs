@@ -118,7 +118,14 @@ internal static class Check
 
         // The list differs wherever a file would be removed, which those files' own errors say better; otherwise, it is compared
         // as each emitted file is.
-        var list = stale.Count > 0 ? [] : TextDiffers(Path.Join(module.Out, OutputList.FileName), committed.List.Text, OutputList.Text(Written(module)));
+        var listPath = Path.Join(module.Out, OutputList.FileName);
+        IEnumerable<Diagnostic> list = stale.Count > 0
+            ? []
+            : OutputList.Of(Written(module), listPath, "The list in the output folder isn't compared with it.") switch
+            {
+                Succeeded<FilesList> { Value: var files } => TextDiffers(listPath, committed.List.Text, OutputList.Text(files)),
+                Failed<FilesList> failed => failed.Diagnostics,
+            };
         return
         [
             .. module.Files.Zip(committed.Files).SelectMany(pair => TextDiffers(module.PathOf(pair.First), pair.Second, pair.First.Text)),

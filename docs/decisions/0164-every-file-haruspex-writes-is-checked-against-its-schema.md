@@ -30,9 +30,11 @@ so it can't pass by seeing nothing.
 
 A `pattern` is matched with a time limit of 5 seconds. None of today's patterns backtracks more than once a character: each
 repetition's alternatives begin with different characters (a name part `[^\[.]` or a bracketed one `\[`, inside which `[^\]]` or
-`\]\]`), every other is a run of one class of characters, and the one lookahead with `.*`, in the config file's relative path, is
-tried once, at the start. So a match takes time in proportion to the text, and the limit is a bound on a pattern added later, never
-reached today. A limit rather than none, because a check that can't end would hang the run instead of refusing the file.
+`\]\]`, or, in the list of files' path, a name after `/`, which no name holds), every other is a run of one class of characters,
+the one lookahead with `.*`, in the config file's relative path, is tried once, at the start, and the path's lookahead, tried at
+the start of each name, reads at most three characters. So a match takes time in proportion to the text, and the limit is a bound
+on a pattern added later, never reached today. A limit rather than none, because a check that can't end would hang the run instead
+of refusing the file.
 
 **Context.** Richard, 2 Dec 2026, asking whether haruspex has "a JSON writing system that can only write conformant files":
 "Corvus JSON would seem useful here", then "Yes, please. In the end I'd really like to generate C# types from the JSON Schema to
@@ -113,9 +115,14 @@ refused, the nearer the message is to the code that made it. The IR's records go
 
 ## What this leaves for later
 
-Types generated from the schemas, so that an invalid value can't be built at all, are a design not yet made. Holding every
-schema in one project, as the files committed in `schemas/`, is meant to leave that easier: the generator would read them where
-the validator reads them now.
+Types that can't hold an invalid value, so that one can't be built at all, are written by hand, not generated from the schemas
+([decision 0165](0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md)): a rule within a value held by a
+checked constructor, a rule across properties by a closed hierarchy whose cases each hold an allowed combination. The check here
+stays as the backstop for every rule a type doesn't hold. Each change that removes a row of the table above by type rewrites its
+"So" to "can't be built" and removes what the writer refused for it; 0165 gives their order.
+
+The list of files is the first built so: its paths are held by `OutputPath` and the list by `FilesList`, so a list its schema
+refuses can't be built, and the check has nothing left to find in it but what a type might miss later.
 
 **In the code:** `HaruspexSchema` and `Conformance` in `src/Haruspex.Schemas`; `OwnSchemas` in `src/Haruspex.Cli`, and the checks in
 `Generate`, `Init` and `JsonReport`; `HaruspexSchemaTests`, `OwnSchemasTests`, `CheckedWritesTests`, and the fence in `ArchitectureTests`.

@@ -82,6 +82,13 @@ public class OutputSchemasTests
         ["a file with no name"] = """{ "about": "x", "files": [""] }""",
         ["files that aren't a list"] = """{ "about": "x", "files": "a.ts" }""",
         ["a key the format lacks"] = """{ "about": "x", "files": [], "planted": true }""",
+        ["a path that climbs out"] = """{ "about": "x", "files": ["sub/../../a.ts"] }""",
+        ["an absolute path"] = """{ "about": "x", "files": ["/a.ts"] }""",
+        ["a path with a name of a dot"] = """{ "about": "x", "files": ["./a.ts"] }""",
+        ["a path with an empty name"] = """{ "about": "x", "files": ["a//b.ts"] }""",
+        ["a path with a backslash"] = """{ "about": "x", "files": ["a\\b.ts"] }""",
+        ["a path with a letter generate never writes"] = """{ "about": "x", "files": ["café.ts"] }""",
+        ["a path ending in a line break"] = """{ "about": "x", "files": ["a.ts\n"] }""",
     };
 
     [Theory]

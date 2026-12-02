@@ -42,7 +42,7 @@ internal static class StaleFiles
             // The list itself is written anew, never removed, however an edit spells its name.
             if (now.Contains(Key(entry, ignoresCase)) || Key(entry, ignoresCase) == Key(OutputList.FileName, ignoresCase))
                 continue;
-            if (Unsafe(entry) is { } why)
+            if (OutputPath.Refusal(entry) is { } why)
             {
                 refused.Add(new Refusal(entry, why));
                 continue;
@@ -66,31 +66,6 @@ internal static class StaleFiles
 
     /// <summary>Where an entry is in the folder, on every platform: its names joined by the platform's separator.</summary>
     public static string PathOf(string folder, string entry) => Path.Join([folder, .. entry.Split('/')]);
-
-    /// <summary>
-    /// Why an entry can't be a path generate wrote, which the list's own form can say without touching the disk: absolute, or
-    /// climbing out, or with a character no name generate writes has. Null for one that can. generate writes names alone, so anything more is an
-    /// edit; accepting only plain relative names makes the folder the only place an entry can reach, links aside.
-    /// </summary>
-    private static string? Unsafe(string entry)
-    {
-        if (entry.Length == 0)
-            return "is empty";
-        if (entry.StartsWith('/') || Path.IsPathRooted(entry))
-            return "is an absolute path";
-        var names = entry.Split('/');
-        if (names.Contains(".."))
-            return "climbs out of the output folder";
-
-        // generate writes names of ASCII letters, digits, '.', '-' and '_' alone (a module's name is held to them, decision 0074), so
-        // any other character is an edit. Holding entries to them also makes the comparison with this run's files exact: a file
-        // system that ignores case folds ASCII as ToUpperInvariant does, but may fold other letters its own way (macOS's takes the
-        // Kelvin sign for K) and take an accent composed another way as the same, so an entry with either could name a file this
-        // run wrote under a name that compares as another. A backslash, a colon and a name of '.' or nothing are refused too.
-        if (names.Any(n => n.Length == 0 || n == "." || !n.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_')))
-            return "isn't a path generate writes, names of ASCII letters, digits, '.', '-' and '_' joined by /";
-        return null;
-    }
 
     private enum Reach
     {
@@ -145,7 +120,7 @@ internal static class StaleFiles
     /// <summary>
     /// An entry as the file system tells it apart: in upper case where case is ignored. Every name generate writes is ASCII (a
     /// module's name is, docs/decisions/0074-a-config-may-split-its-output-into-modules.md), and an entry with any other character
-    /// is refused before it could be removed (<see cref="Unsafe"/>), so how a file system folds other letters, or composes an
+    /// is refused before it could be removed (<see cref="OutputPath.Refusal"/>), so how a file system folds other letters, or composes an
     /// accent, never decides whether a file it wrote is written again.
     /// </summary>
     private static string Key(string entry, bool ignoresCase) => ignoresCase ? entry.ToUpperInvariant() : entry;

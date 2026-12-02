@@ -1,0 +1,91 @@
+# Types that hold only what a schema allows are written by hand
+
+**Date:** 2 Dec 2026
+
+**Decision.** A file haruspex writes is made unable to break its schema by the types it is built from, written by hand, not
+generated from the schema. Each rule a schema states is held where the value is built: a rule within one value by a constructor or
+factory that refuses a value breaking it, a rule across properties by a closed hierarchy of records whose cases can each hold only
+an allowed combination. A value that breaks a rule then either doesn't compile or is refused as it is built, nearer the code that
+made it than the write-time check of [decision 0164](0164-every-file-haruspex-writes-is-checked-against-its-schema.md), which
+stays as the backstop for whatever a type misses. Six choices make this up:
+
+0. **No translation to generated types at the boundary.** The model is kept and no type generated from a schema sits between it
+   and the file, now; it can be added later over what this decision builds, without changing it.
+1. **Nothing is generated from the schemas.** Neither Corvus.Text.Json's source generator nor a generator of haruspex's own.
+2. **The IR's model stays its source.** The IR's schema stays generated from the model (`IrJsonSchema`), as it is today.
+3. **The states 0164's table leaves to the write-time check are removed by type, one at a time**, in this order: the list of
+   files `generate` wrote (this record, below); an analyser rule that stops an assembly outside a closed hierarchy's own from
+   adding a case to it; a parameter's NULL argument as one of three cases (untested, accepted with why, refused with what refuses
+   it); a combined field's sides as one of three cases (the baseline's alone, the candidate's alone, both); a value set's match
+   carrying its own fold; the JSON report's three `oneOf`. None changes a file's text.
+4. **A refused default on a parameter with no default stays a write-time check.** Holding it by type would make `IrParameter` a
+   class built by a checked constructor, and lose the `with` that combining two databases and the reader use on it.
+5. **Inference's own records are reshaped with the IR's** where they hold the same state, a NULL argument's refusals beside its
+   acceptance, in the change that reshapes the IR's record.
+
+**The list of files.** `haruspex.files.json` is the first file built this way. `OutputPath` is a path `generate` writes, built
+only by `OutputPath.Of`, which refuses any other: relative, names of ASCII letters, digits, `.`, `-` and `_` joined by `/`, no
+name `.` or `..`. That is the rule the list's reader already held each entry to before it could remove a file
+([decision 0091](0091-generate-removes-only-the-files-its-list-names.md)), moved into the type. `FilesList` is built only by
+`FilesList.Of`, which sorts the paths ordinally and takes each once; it is a class, not a record, so no `with` makes one around
+the factory. The list's `about` is the writer's constant, not a value of the list's. `OutputList.Text` takes a `FilesList`, so
+no caller can hand the writer strings. A list of strings, either constructor, a string where a path goes, an `about` of the
+caller's and a list changed once built don't compile, and every path the schema refuses is refused as it is built
+(`FilesListTypeTests`).
+
+The schema says the same of a path as the type: its items gained a `pattern` holding the reader's rule, where they held only
+`minLength: 1`, so a path the type refuses is one the schema refuses, and the type and the schema are held to agree path by path,
+each way. No release has carried the schema, so it is tightened with nothing kept for compatibility
+([decision 0163](0163-what-no-release-has-carried-changes-without-compatibility.md)), and every list `generate` has written
+passes it, since every path on one passed the reader's rule. A run's path the type refuses, which no input reaches today since
+[decision 0074](0074-a-config-may-split-its-output-into-modules.md) holds a module's names to the same characters, is reported
+as a file that would break its schema, [HAR6045](../diagnostics/HAR6045.md), a fault in haruspex with exit 3, not as an exception.
+
+**Context.** Richard, 2 Dec 2026, asking for the write-time check: "In the end I'd really like to generate C# types from the JSON
+Schema to make invalid values impossible to represent." A design the same day tried four approaches on a branch never merged:
+Corvus's source generator (A), a generator of haruspex's own (B, not built), hand-written types with checked constructors and
+closed hierarchies (C), and Richard's own, "keep our internal representation, generate the Corvus types, and have translation
+functions" (D). Richard, 2 Dec 2026, on its six choices, each recommended as above: "Accept all".
+
+What the branch showed:
+
+- **Corvus's generated types don't make a wrong document impossible, or even hard, to build.** They are views over JSON with
+  builders. A required property left out, an empty string where `minLength` is 1, a number where a string goes and a path given
+  twice were each built without a compile error or an exception; only `EvaluateSchema()`, the same check as 0164's, refused them.
+- **Its size is out of proportion.** The four schemas (121 KB) became 780,474 lines of C# in 1,459 files, the IR's alone
+  513,303; a clean build of `Haruspex.Schemas` took about 12 to 25 times as long, and its Release assembly grew from 136 KB to
+  9.1 MB.
+- **The schemas are flat where the rules cross properties.** A schema says "not both" with `not` and `dependentSchemas`, which a
+  generator turns into side-by-side properties and a check: Corvus's IR parameter holds a refusal beside an acceptance, the state
+  0164's writer refuses. A union in C# needs the union in what it is generated from, and the IR's model is that already.
+- **Reshaping the model is cheap.** A parameter's NULL argument as three cases changed five files of the model, four that build
+  or write a parameter and none that only read one, with no change to the IR's text; the two states the IR's writer refused no
+  longer compiled in haruspex's code.
+- **D works, and adds no guarantee.** What can't be built is decided by the hand-written types on one side; the generated ones
+  hold any JSON, so reading through them repeats every rule the reader checks. The branch's translation of a parameter checked
+  five of the reader's ten NULL rules, and read documents breaking the other five with another meaning rather than refusing them.
+  What D adds is the compiler holding the translation to the schema's property names, which misses an optional property added
+  and, with positional arguments, one renamed in place.
+
+**Alternatives.**
+- *Corvus's source generator (A).* Above: no value refused as it is built, 780,474 generated lines, a slower build, a package,
+  and the generated types kept internal to avoid 108 missing-documentation errors.
+- *A generator of haruspex's own (B).* It could give records with validating constructors and unions where a schema is a `oneOf`
+  of shapes, but today's schemas have three `oneOf`, none where the IR's rules across properties are, so the schemas would first
+  be rewritten as unions for it, and it is a second compiler-facing project to keep. For the IR, the schema is generated from the
+  model, so a model generated from that schema would be circular.
+- *Richard's translation (D), now.* It keeps the model, which is right, but its guarantee comes from the hand-written types
+  either way, and it costs the generated code, a translation the size of the writer and the reader, and Corvus's fence moved to
+  where the model is. Left for later, if the compiler's hold on property names is wanted; it fits over this without changing it.
+- *Keep the files list's schema at `minLength: 1`, the type stricter.* The type would then refuse paths the schema allows, so a
+  path refused at run time would be reported as breaking a schema it doesn't break, and the schema would promise a reader less
+  than every list holds.
+
+**Reason.** The rules are already in the model's shape where the model is right, and where it isn't, reshaping it is a few files a
+rule, while a generator gives types that hold anything and a second copy of the shape to keep in step. Each state removed by type
+is one the write-time check no longer has to find, reported where it is made rather than when the file is written; the check
+stays for every rule a type doesn't hold yet, and for the rules no type can (the reader's gaps in 0164's table, a path's place on
+the disk at the time of a run).
+
+**In the code:** `OutputPath`, `FilesList` and `OutputList` in `src/Haruspex.Cli`; `schemas/haruspex.files.schema.json`;
+`FilesListTypeTests`, `OutputSchemasTests`.
