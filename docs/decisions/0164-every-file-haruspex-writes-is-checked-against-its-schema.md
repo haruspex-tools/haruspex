@@ -108,12 +108,13 @@ refused, the nearer the message is to the code that made it. The IR's records go
 | a value set's `fold` with a match that isn't `canonical` | refuses it (the match's branches) | refused when written |
 | a `canonical` match without a `fold` | refuses it | refused when written |
 | a fold that names no fold in `folds` | can't say it | refused by the reader only: one of the IR README's rules only the reader checks (a gap) |
-| a combined field with neither side | refuses it (`sides`: at least one property) | refused when written |
+| a combined field with neither side | refuses it (`sides`: at least one property) | can't be built: `IrFieldSides` is the baseline's side alone, the candidate's alone or both ([decision 0165](0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md)) |
 | an object that names some of its result sets and not others | refuses it (named all or none) | refused when written |
 | a field that is `unnamed` outside a rowset's row | can't say it | refused by the reader only (a gap) |
 
-`IrRecordRulesTests` builds each state that can still be built and sees it refused by the check when the file is written;
-`NullArgumentTypeTests` compiles each that can't and sees the compiler refuse it.
+`IrRecordRulesTests` builds each state that can still be built and sees it refused by the check when the file is written. A
+state that can't be built is shown not compiling: a parameter's NULL argument's by `NullArgumentTypeTests`, a combined field's
+sides' by `IrFieldSidesTypeTests`.
 
 ## What this leaves for later
 
@@ -127,8 +128,10 @@ The list of files is the first built so: its paths are held by `OutputPath` and 
 refuses can't be built, and the check has nothing left to find in it but what a type might miss later.
 
 A parameter's NULL argument is the second: `IrNullArgument` is untested, accepted with why or refused with what refuses it, so the
-table's first two rows can't be built, and `IrJsonWriter.Write` no longer checks them. The third, a refused default on a
-parameter with no default, crosses the parameter and its NULL argument and stays with this check (0165, choice 4).
+table's first two rows can't be built, and `IrJsonWriter.Write` no longer checks them. The table's third row, a refused default
+on a parameter with no default, crosses the parameter and its NULL argument and stays with this check (0165, choice 4). A
+combined field's sides are the third: `IrFieldSides` is the baseline's side alone, the candidate's alone or both, so a combined
+field with neither side can't be built.
 
 **In the code:** `HaruspexSchema` and `Conformance` in `src/Haruspex.Schemas`; `OwnSchemas` in `src/Haruspex.Cli`, and the checks in
 `Generate`, `Init` and `JsonReport`; `HaruspexSchemaTests`, `OwnSchemasTests`, `CheckedWritesTests`, and the fence in `ArchitectureTests`.

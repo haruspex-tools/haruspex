@@ -195,12 +195,12 @@ internal static class IrSamples
                     ? f with
                     {
                         From = [Channel],
-                        Sides = new IrFieldSides(null, new IrFieldSide(IrPresence.Always, [Column], "varchar(10)") { From = [Channel] }),
+                        Sides = new IrCandidateOnly(new IrFieldSide(IrPresence.Always, [Column], "varchar(10)") { From = [Channel] }),
                     }
                     : f with
                     {
                         From = [OrderId],
-                        Sides = new IrFieldSides(IrFieldSide.Of(f) with { From = [OrderId] }, IrFieldSide.Of(f) with { From = [OrderId] }),
+                        Sides = new IrBothSides(IrFieldSide.Of(f) with { From = [OrderId] }, IrFieldSide.Of(f) with { From = [OrderId] }),
                     }),
             ],
         }),

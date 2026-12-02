@@ -100,9 +100,9 @@ public partial class IrCombinationTests
         var combined = Combine(baseline, candidate);
 
         var channel = Field(combined.Document, "shop.get_order", "channel");
-        Assert.Null(channel.Sides!.Baseline);
-        Assert.Equal(IrPresence.Always, channel.Sides.Candidate!.Presence);
-        Assert.Equal(["shop.orders.channel"], channel.Sides.Candidate.From.Select(c => c.Column));
+        var only = Assert.IsType<IrCandidateOnly>(channel.Sides);
+        Assert.Equal(IrPresence.Always, only.Candidate.Presence);
+        Assert.Equal(["shop.orders.channel"], only.Candidate.From.Select(c => c.Column));
         var status = Field(combined.Document, "shop.get_order", "status");
         Assert.Null(status.Sides);
         Assert.Equal(["shop.orders.status"], status.From.Select(c => c.Column));

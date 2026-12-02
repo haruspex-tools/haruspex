@@ -540,8 +540,20 @@ public static class IrJsonWriter
             if (field.Sides is { } sides)
             {
                 json.WriteStartObject("sides");
-                WriteSide(json, "baseline", sides.Baseline);
-                WriteSide(json, "candidate", sides.Candidate);
+                switch (sides)
+                {
+                    case IrBaselineOnly only:
+                        WriteSide(json, "baseline", only.Baseline);
+                        break;
+                    case IrCandidateOnly only:
+                        WriteSide(json, "candidate", only.Candidate);
+                        break;
+                    case IrBothSides both:
+                        WriteSide(json, "baseline", both.Baseline);
+                        WriteSide(json, "candidate", both.Candidate);
+                        break;
+                }
+
                 json.WriteEndObject();
             }
 
@@ -578,11 +590,9 @@ public static class IrJsonWriter
         json.WriteEndArray();
     }
 
-    /// <summary>One database's field in a combined one (0.25), left out where that database doesn't return the key.</summary>
-    private static void WriteSide(Utf8JsonWriter json, string name, IrFieldSide? side)
+    /// <summary>One database's field in a combined one (0.25); a side that database doesn't give has no case to write it.</summary>
+    private static void WriteSide(Utf8JsonWriter json, string name, IrFieldSide side)
     {
-        if (side is null)
-            return;
         json.WriteStartObject(name);
         json.WriteString("presence", IrWireNames.Of(side.Presence));
         json.WriteBoolean("nullable", side.NullableBecause.Count > 0);

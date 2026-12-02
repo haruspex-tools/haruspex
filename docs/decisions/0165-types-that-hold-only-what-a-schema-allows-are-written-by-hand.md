@@ -16,11 +16,11 @@ stays as the backstop for whatever a type misses. Six choices make this up:
 3. **The states 0164's table leaves to the write-time check are removed by type, one at a time**, in this order: the list of files
    `generate` wrote (this record, below); an analyser rule that stops an assembly outside a closed hierarchy's own from adding a
    case to it (HX0004, in place: [decision 0031](0031-the-model-is-closed-hierarchies-of-records.md)); a parameter's NULL argument
-   as one of three cases (untested, accepted with why, refused with what refuses it; in place, below); a combined field's sides as one of three
-   cases (the baseline's alone, the candidate's alone, both); a value set's match carrying its own fold; the JSON report's three
-   `oneOf`. None changes a file's text. The config file's types are never reshaped so: `init` writes it from a template with
-   comments, which no JSON builder writes, and its reader must hold whatever the user wrote, wrong values included, to report
-   them.
+   as one of three cases (untested, accepted with why, refused with what refuses it; in place, below); a combined field's sides
+   as one of three cases (the baseline's alone, the candidate's alone, both; in place: `IrFieldSides`, `IrFieldSidesTypeTests`);
+   a value set's match carrying its own fold; the JSON report's three `oneOf`. None changes a file's text. The config file's
+   types are never reshaped so: `init` writes it from a template with comments, which no JSON builder writes, and its reader
+   must hold whatever the user wrote, wrong values included, to report them.
 4. **A refused default on a parameter with no default stays a write-time check.** Holding it by type would make `IrParameter` a
    class built by a checked constructor, and lose the `with` that combining two databases and the reader use on it.
 5. **Inference's own records are reshaped with the IR's** where they hold the same state, a NULL argument's refusals beside its
@@ -109,7 +109,8 @@ the disk at the time of a run).
 
 **In the code:** `OutputPath`, `FilesList`, `OutputList`, `StaleFiles` (which holds the last run's entries to
 `OutputPath.Refusal`), `OwnSchemas.Fault`, `Generate.Tidied` and `Check.Differences` in `src/Haruspex.Cli`;
-`schemas/haruspex.files.schema.json`; `IrNullArgument` and its cases, `IrParameter`, `IrJsonWriter`, `IrJsonReader` and
-`IrCombination` in `src/Haruspex.Ir`; `NullArgument` and its cases, `Walker.NullArguments` and `IrBuilder` in
-`src/Haruspex.SqlServer.Inference`; `FilesListTypeTests`, `OutputSchemasTests`, `ModuleAssignmentTests`,
-`NullArgumentTypeTests` and `IrRecordRulesTests`.
+`schemas/haruspex.files.schema.json`; `FilesListTypeTests`, `OutputSchemasTests` and `ModuleAssignmentTests`. `IrNullArgument`
+and its cases, `IrParameter`, `IrJsonWriter`, `IrJsonReader` and `IrCombination` in `src/Haruspex.Ir`; `NullArgument` and its
+cases, `Walker.NullArguments` and `IrBuilder` in `src/Haruspex.SqlServer.Inference`; `NullArgumentTypeTests` and
+`IrRecordRulesTests`. `IrFieldSides` and its three cases, `IrBaselineOnly`, `IrCandidateOnly` and `IrBothSides`, in
+`src/Haruspex.Ir`; `IrFieldSidesTypeTests`.

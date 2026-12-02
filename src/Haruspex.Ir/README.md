@@ -487,8 +487,10 @@ only tested (a `WHEN`, a condition), only ordering or partitioning a window, or 
 where it applied, it is the field's derivation, which `haruspex explain` shows without the SQL
 ([decision 0078](../../docs/decisions/0078-the-ir-says-where-each-field-came-from.md)). In a combined document, `sides` gives the
 field as each database gave it before they were combined, `{ "baseline"?, "candidate"? }`, each
-`{ "presence", "nullable", "nullableBecause"?, "sql"?, "from"? }`, a side left out where that database doesn't return the key;
-`sides` is left out where both databases give the field exactly as it is, which it would only repeat.
+`{ "presence", "nullable", "nullableBecause"?, "sql"?, "from"? }`, a side left out where that database doesn't return the key,
+and at least one given: a combined field comes from one database or both, the three cases of `IrFieldSides`, so sides with
+neither can't be built, and the reader refuses them; `sides` is left out where both databases give the field exactly as it is,
+which it would only repeat.
 A source's `path` (0.25) is where it was read from, as the config file names it, relative to that file's folder and
 `/`-separated, so the same on every machine; `explain` labels each side of a combined field with it. A source's `files` (0.25) gives the SHA-256 of each script file the document's locations point into, by its path as a location
 writes it, of its text with LF line endings in UTF-8, so that a reader can tell the file in front of it is the one a location

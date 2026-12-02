@@ -154,8 +154,10 @@ public class IrJsonSchemaTests
         (typeof(IrSourceColumn), nameof(IrSourceColumn.Column), "sourceColumn", "column"),
         (typeof(IrSourceColumn), nameof(IrSourceColumn.Sql), "sourceColumn", "sql"),
         (typeof(IrSourceColumn), nameof(IrSourceColumn.At), "sourceColumn", "at"),
-        (typeof(IrFieldSides), nameof(IrFieldSides.Baseline), "field", null), // inside the field's sides
-        (typeof(IrFieldSides), nameof(IrFieldSides.Candidate), "field", null),
+        (typeof(IrBaselineOnly), nameof(IrBaselineOnly.Baseline), "field", null), // inside the field's sides
+        (typeof(IrCandidateOnly), nameof(IrCandidateOnly.Candidate), "field", null),
+        (typeof(IrBothSides), nameof(IrBothSides.Baseline), "field", null),
+        (typeof(IrBothSides), nameof(IrBothSides.Candidate), "field", null),
         (typeof(IrFieldSide), nameof(IrFieldSide.Presence), "side", "presence"),
         (typeof(IrFieldSide), nameof(IrFieldSide.NullableBecause), "side", "nullableBecause"),
         (typeof(IrFieldSide), nameof(IrFieldSide.Sql), "side", "sql"),

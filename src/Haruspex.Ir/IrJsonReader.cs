@@ -823,13 +823,16 @@ public static class IrJsonReader
     /// <summary>Each database's field in a combined one (0.25): at least one of them gives it.</summary>
     private static IrFieldSides Sides(IrJsonObject json)
     {
-        var sides = new IrFieldSides(
-            json.OptionalObject("baseline") is { } baseline ? Side(baseline) : null,
-            json.OptionalObject("candidate") is { } candidate ? Side(candidate) : null);
+        var baseline = json.OptionalObject("baseline") is { } b ? Side(b) : null;
+        var candidate = json.OptionalObject("candidate") is { } c ? Side(c) : null;
         json.End();
-        return sides.Baseline is null && sides.Candidate is null
-            ? throw new IrFormatException(json.Path, "names neither side: a combined field comes from at least one of the two databases.")
-            : sides;
+        return (baseline, candidate) switch
+        {
+            ({ } fromBaseline, { } fromCandidate) => new IrBothSides(fromBaseline, fromCandidate),
+            ({ } fromBaseline, null) => new IrBaselineOnly(fromBaseline),
+            (null, { } fromCandidate) => new IrCandidateOnly(fromCandidate),
+            (null, null) => throw new IrFormatException(json.Path, "names neither side: a combined field comes from at least one of the two databases."),
+        };
     }
 
     private static IrFieldSide Side(IrJsonObject json)
