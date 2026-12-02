@@ -13,13 +13,14 @@ stays as the backstop for whatever a type misses. Six choices make this up:
    and the file, now; it can be added later over what this decision builds, without changing it.
 1. **Nothing is generated from the schemas.** Neither Corvus.Text.Json's source generator nor a generator of haruspex's own.
 2. **The IR's model stays its source.** The IR's schema stays generated from the model (`IrJsonSchema`), as it is today.
-3. **The states 0164's table leaves to the write-time check are removed by type, one at a time**, in this order: the list of
-   files `generate` wrote (this record, below); an analyser rule that stops an assembly outside a closed hierarchy's own from
-   adding a case to it; a parameter's NULL argument as one of three cases (untested, accepted with why, refused with what refuses
-   it); a combined field's sides as one of three cases (the baseline's alone, the candidate's alone, both); a value set's match
-   carrying its own fold; the JSON report's three `oneOf`. None changes a file's text. The config file's types are never
-   reshaped so: `init` writes it from a template with comments, which no JSON builder writes, and its reader must hold whatever
-   the user wrote, wrong values included, to report them.
+3. **The states 0164's table leaves to the write-time check are removed by type, one at a time**, in this order: the list of files
+   `generate` wrote (this record, below); an analyser rule that stops an assembly outside a closed hierarchy's own from adding a
+   case to it (HX0004, in place: [decision 0031](0031-the-model-is-closed-hierarchies-of-records.md)); a parameter's NULL argument
+   as one of three cases (untested, accepted with why, refused with what refuses it); a combined field's sides as one of three
+   cases (the baseline's alone, the candidate's alone, both); a value set's match carrying its own fold; the JSON report's three
+   `oneOf`. None changes a file's text. The config file's types are never reshaped so: `init` writes it from a template with
+   comments, which no JSON builder writes, and its reader must hold whatever the user wrote, wrong values included, to report
+   them.
 4. **A refused default on a parameter with no default stays a write-time check.** Holding it by type would make `IrParameter` a
    class built by a checked constructor, and lose the `with` that combining two databases and the reader use on it.
 5. **Inference's own records are reshaped with the IR's** where they hold the same state, a NULL argument's refusals beside its
