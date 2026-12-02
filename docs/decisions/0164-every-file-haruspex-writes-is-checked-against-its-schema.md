@@ -46,8 +46,12 @@ Measured before the writers were built on it, with Native AOT on x86-64 Linux, a
 publishes with no AOT or trimming warnings and validates in the native binary; compiling the IR's schema takes about 4 ms; the
 338 fixture IR documents (2.2 MiB) are checked in about 0.1 s in all, 2 ms at most; the IR of the nine corpora `generate` writes
 with every procedure selected (4.7 MiB) in 0.2 s, of which 0.18 s is one corpus's 4.4 MB IR, whose `generate` takes 0.69 s.
-That is about 40 ms a mebibyte: under 5% of a run's time on every corpus but that one, and about 26% on it. Memory stays below
-`generate`'s own peak.
+That is about 40 ms a mebibyte: under 5% of a run's time on every corpus but that one, and about 26% on it.
+
+Measured again once the writers were built, the command itself, `main` against this change, each as a Native AOT binary, three
+runs each: on that largest corpus, `generate` takes 0.63 s and then 0.76 s, and its peak memory grows from about 125 MB to
+144 MB; on a corpus of a 145 KB IR, no difference shows beyond the runs' own spread; on one of 148 KB, 0.01 s and 5 MB more,
+the validator's own cost of loading.
 
 **Alternatives.**
 - *Check only in the tests, as before.* Cheaper by the figures above, but it proves conformance only for the inputs the tests
