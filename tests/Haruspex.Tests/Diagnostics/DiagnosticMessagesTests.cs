@@ -456,7 +456,7 @@ public class DiagnosticMessagesTests
         {
             // A fault in haruspex, planted: the IR's schema with the version the IR names refused, as a writer that broke the schema would be.
             Version = FixedBuild.Version,
-            Schemas = new OwnSchemas { Ir = HaruspexSchema.Planted(HaruspexSchema.Ir.Path, HaruspexSchema.Ir.Text.Replace($"\"const\": \"{IrDocument.CurrentVersion}\"", "\"const\": \"planted\"", StringComparison.Ordinal)) },
+            Schemas = new OwnSchemas { Ir = HaruspexSchema.FromText(HaruspexSchema.Ir.Path, HaruspexSchema.Ir.Text.Replace($"\"const\": \"{IrDocument.CurrentVersion}\"", "\"const\": \"planted\"", StringComparison.Ordinal)) },
         })),
         (6044, () => Cli([GetBook], args: ["db", "release.dacpac", "--include", "*.*", "--out", "out"], arrange: f => f.File("release.dacpac", ""))),
         (6043, () => AgainstBaseline(GetBook, GetBook, baseline: "release.ir.json", arrange: f =>

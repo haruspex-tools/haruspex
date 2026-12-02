@@ -63,9 +63,10 @@ That is about 40 ms a mebibyte: under 5% of a run's time on every corpus but tha
   nothing generated and works from the same committed files.
 - *Another .NET validator.* None was measured. Corvus's version 5 states that it publishes under Native AOT without warnings,
   the measurement above saw it do so, and the maintainer approved it as the one new dependency.
-- *Keep the tests' hand-written subset validator (`SchemaSubset`) and use it in the writers too.* It implements only the keywords
-  the schemas use, written for the tests; a keyword it read differently from a real validator would pass both a schema and its
-  writer. A validator that implements the whole of draft 2020-12, checked beside Ajv in the tests, is the stronger evidence.
+- *Keep the tests' hand-written validator of the keywords the schemas use, and use it in the writers too.* It was written for the
+  tests, and a keyword it read differently from a real validator would pass both a schema and its writer. It is gone from the
+  tests too: they ask the writers' validator, which implements the whole of draft 2020-12, and Ajv, a validator a consumer would
+  use; two validators written apart that agree are the evidence.
 
 **Reason.** A schema that is published is a promise to every reader of the file, and only a check at the moment of writing keeps
 it for input the tests never saw. Refusing the file is the soundness principle applied to haruspex's own output: what can't be

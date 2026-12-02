@@ -3,6 +3,7 @@ using System.Text.Json;
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.Emit.Zod;
+using Haruspex.Schemas;
 using Haruspex.Tests.Schemas;
 
 namespace Haruspex.Tests.Config;
@@ -26,17 +27,7 @@ public class ConfigSchemaTests
 
     private static string Examples => Path.Combine(RepositoryPaths.Root, "tests", "Haruspex.Tests", "Config", "ConfigExamples");
 
-    private static SchemaSubset Schema()
-    {
-        using var schema = JsonDocument.Parse(File.ReadAllText(SchemaPath));
-        return new SchemaSubset(schema.RootElement.Clone());
-    }
-
-    private static List<string> SchemaErrors(string file)
-    {
-        using var instance = JsonDocument.Parse(File.ReadAllText(file), Jsonc);
-        return Schema().Validate(instance.RootElement);
-    }
+    private static List<string> SchemaErrors(string file) => Schemas.SchemaErrors.Of(HaruspexSchema.Config, File.ReadAllText(file));
 
     private static EquatableArray<Diagnostic> ReaderProblems(string file) => ConfigReader.Read(file).Diagnostics;
 
@@ -123,8 +114,7 @@ public class ConfigSchemaTests
         var (config, code, rule) = ReaderOnlyCases[name];
         using var folder = new TempDirectory();
 
-        using (var instance = JsonDocument.Parse(config, Jsonc))
-            Assert.Empty(Schema().Validate(instance.RootElement));
+        Assert.Empty(Schemas.SchemaErrors.Of(HaruspexSchema.Config, config));
         var read = ConfigReader.Read(Encoding.UTF8.GetBytes(config), Path.Combine(folder.Path, "haruspex.json"), folder.Path, new ReservedWords(TypeScriptNames.Language, TypeScriptNames.IsReserved));
         Assert.Contains(read.Diagnostics, d => d.IsError && d.Code.ToString() == code);
         Assert.Contains($"- **{rule}**", EditorCantCheck(), StringComparison.Ordinal);
@@ -140,12 +130,12 @@ public class ConfigSchemaTests
     }
 
     /// <summary>
-    /// Ajv gives every example, and every config only the reader refuses, the verdict the tests' own validator gives, so a keyword
-    /// <see cref="SchemaSubset"/> read differently from a real validator (the <c>not</c> and <c>items</c> that say "contains") can't
-    /// pass the schema and these tests both.
+    /// Ajv gives every example, and every config only the reader refuses, the verdict the validator the writers use gives
+    /// (<see cref="HaruspexSchema"/>), so a keyword one of the two read differently (the <c>not</c> and <c>items</c> that say
+    /// "contains") can't pass the schema and these tests both.
     /// </summary>
     [Fact]
-    public void Ajv_gives_every_example_the_verdict_the_schema_subset_gives()
+    public void Ajv_gives_every_example_the_verdict_the_writers_validator_gives()
     {
         var documents = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var file in Directory.GetFiles(Examples, "*", SearchOption.AllDirectories))
@@ -157,9 +147,8 @@ public class ConfigSchemaTests
 
         Assert.All(documents, d =>
         {
-            using var instance = JsonDocument.Parse(d.Value);
-            var subset = Schema().Validate(instance.RootElement);
-            Assert.True(subset.Count == 0 == (verdicts[d.Key].Count == 0), $"{d.Key}: Ajv says {Verdict(verdicts[d.Key])}, the schema subset {Verdict(subset)}.");
+            var ours = Schemas.SchemaErrors.Of(HaruspexSchema.Config, d.Value);
+            Assert.True(ours.Count == 0 == (verdicts[d.Key].Count == 0), $"{d.Key}: Ajv says {Verdict(verdicts[d.Key])}, the writers' validator {Verdict(ours)}.");
         });
     }
 

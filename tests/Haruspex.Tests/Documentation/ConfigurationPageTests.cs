@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Haruspex.Schemas;
 using Haruspex.Tests.Schemas;
 
 namespace Haruspex.Tests.Documentation;
@@ -50,7 +51,7 @@ public partial class ConfigurationPageTests
     {
         var block = MarkdownText.FencedBlocks(Markdown).Single(b => b.Line == line);
         using var example = Parse(block.Text);
-        var errors = new SchemaSubset(SchemaDocument().RootElement.Clone()).Validate(example.RootElement);
+        var errors = SchemaErrors.Of(HaruspexSchema.Config, example.RootElement.GetRawText());
 
         Assert.True(errors.Count == 0, $"{Page}:{line.ToString(CultureInfo.InvariantCulture)}: the example isn't a valid config file:\n{string.Join("\n", errors)}");
     }

@@ -18,7 +18,7 @@ public class OwnSchemasTests
     private static HaruspexSchema Planted(HaruspexSchema real, string rule, string planted, bool comments = false)
     {
         Assert.Contains(rule, real.Text, StringComparison.Ordinal);
-        return HaruspexSchema.Planted(real.Path, real.Text.Replace(rule, planted, StringComparison.Ordinal), comments);
+        return HaruspexSchema.FromText(real.Path, real.Text.Replace(rule, planted, StringComparison.Ordinal), comments);
     }
 
     private static Terminal With(OwnSchemas schemas) => new() { Schemas = schemas };
@@ -53,7 +53,7 @@ public class OwnSchemasTests
         folder.File("db/orders.sql", Procedure);
         var schemas = new OwnSchemas
         {
-            Ir = HaruspexSchema.Planted(HaruspexSchema.Ir.Path, """{"$id": "https://example.invalid/refers.json", "$ref": "https://example.invalid/elsewhere.json"}"""),
+            Ir = HaruspexSchema.FromText(HaruspexSchema.Ir.Path, """{"$id": "https://example.invalid/refers.json", "$ref": "https://example.invalid/elsewhere.json"}"""),
         };
 
         var (exitCode, _, error) = Run(folder, With(schemas), "generate", "db", "--include", "sales.*", "--out", "generated");

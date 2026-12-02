@@ -70,11 +70,11 @@ public sealed class HaruspexSchema
     }
 
     /// <summary>
-    /// A schema planted by a test in a writer's place (<paramref name="text"/>, under the name <paramref name="path"/>), one that a
-    /// correct file breaks, to see the file refused; the writers use only <see cref="Ir"/>, <see cref="Config"/>, <see cref="Report"/>
-    /// and <see cref="FileList"/>.
+    /// A schema the writers don't use, from its <paramref name="text"/> under the name <paramref name="path"/>: an older IR version's,
+    /// which the tests hold to its version's file, or one a test plants in a writer's place, which a correct file breaks, to see the
+    /// file refused. The writers use only <see cref="Ir"/>, <see cref="Config"/>, <see cref="Report"/> and <see cref="FileList"/>.
     /// </summary>
-    internal static HaruspexSchema Planted(string path, string text, bool comments = false) =>
+    internal static HaruspexSchema FromText(string path, string text, bool comments = false) =>
         new(path, comments, () => Validator.FromText(text, null, Options(PatternTimeout), refreshCache: true));
 
     /// <summary>

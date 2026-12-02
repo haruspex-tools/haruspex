@@ -4,9 +4,9 @@ namespace Haruspex.Tests.Schemas;
 
 /// <summary>
 /// What Ajv, the JSON Schema validator a consumer is most likely to use, makes of each of a set of documents against one of
-/// haruspex's own schemas, compiled in strict mode (<c>tests/emit-check/src/verdicts.mjs</c>). <see cref="SchemaSubset"/> is
-/// written for the tests; a keyword it read differently from a real validator would pass both a schema and its tests, so the tests
-/// that hold the IR's schema and the config file's to their readers ask Ajv too.
+/// haruspex's own schemas, compiled in strict mode (<c>tests/emit-check/src/verdicts.mjs</c>). The tests that
+/// hold haruspex's schemas to their readers and writers ask both it and the validator the writers use (<see cref="SchemaErrors"/>):
+/// a keyword one of the two read differently would otherwise pass both a schema and its tests.
 /// </summary>
 internal static class AjvVerdicts
 {

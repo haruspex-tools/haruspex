@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using Haruspex.Ir;
+using Haruspex.Schemas;
 using Haruspex.Tests.Schemas;
 using Haruspex.Tests.Snapshotting;
 
@@ -309,8 +310,7 @@ public class IrJsonSchemaTests
             Assert.True(File.Exists(fixture), $"schemas/ir/{Path.GetFileName(schema)} names no version the format has had: there is no {fixture}.");
             using var parsed = JsonDocument.Parse(File.ReadAllText(schema));
             Assert.Equal($"https://haruspex.tools/schemas/ir/{version}.schema.json", parsed.RootElement.GetProperty("$id").GetString());
-            using var instance = JsonDocument.Parse(File.ReadAllText(fixture));
-            Assert.Empty(new SchemaSubset(parsed.RootElement.Clone()).Validate(instance.RootElement));
+            Assert.Empty(SchemaErrors.Of(HaruspexSchema.FromText($"schemas/ir/{Path.GetFileName(schema)}", File.ReadAllText(schema)), File.ReadAllText(fixture)));
             Assert.Empty(AjvVerdicts.Of(schema, new Dictionary<string, string> { [version] = File.ReadAllText(fixture) })[version]);
         }
     }
@@ -343,7 +343,7 @@ public class IrJsonSchemaTests
 
     /// <summary>
     /// Every file haruspex writes passes the schema in Ajv too, a validator a consumer would use, compiled strictly: what the tests
-    /// above check with <see cref="SchemaSubset"/>, written for the tests, which could read a keyword differently from a real one.
+    /// above check with the validator the writers use (<see cref="HaruspexSchema"/>), so the two, written apart, must agree.
     /// <c>IrReaderSchemaAgreementTests</c> asks Ajv about every broken file.
     /// </summary>
     [Fact]
@@ -377,17 +377,7 @@ public class IrJsonSchemaTests
             p => Assert.True(PropertiesOf(p.Definition).TryGetProperty(p.Key!, out _), $"{p.Record.Name}.{p.Property}: the schema's {p.Definition} has no {p.Key}."));
     }
 
-    private static void AssertValid(string json)
-    {
-        using var instance = JsonDocument.Parse(json);
-        Assert.Empty(Schema().Validate(instance.RootElement));
-    }
-
-    private static SchemaSubset Schema()
-    {
-        using var schema = JsonDocument.Parse(File.ReadAllText(SchemaPath));
-        return new SchemaSubset(schema.RootElement.Clone());
-    }
+    private static void AssertValid(string json) => Assert.Empty(SchemaErrors.Of(HaruspexSchema.Ir, json));
 
     private static JsonElement Definition(string name)
     {

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Haruspex.Ir;
+using Haruspex.Schemas;
 using Haruspex.Tests.Schemas;
 
 namespace Haruspex.Tests.Ir;
@@ -328,10 +329,10 @@ public class IrReaderSchemaAgreementTests
 
     /// <summary>
     /// Ajv, a validator a consumer would use, compiled strictly, gives every breakage the verdict the tests' own validator gives, so a
-    /// keyword <see cref="SchemaSubset"/> read differently from a real validator can't pass the schema and these tests both.
+    /// keyword the writers' validator (<see cref="HaruspexSchema"/>) read differently from Ajv can't pass the schema and these tests both.
     /// </summary>
     [Fact]
-    public void Ajv_gives_every_broken_file_the_verdict_the_schema_subset_gives()
+    public void Ajv_gives_every_broken_file_the_verdict_the_writers_validator_gives()
     {
         var documents = Breakages.Keys.ToDictionary(name => name, Broken, StringComparer.Ordinal);
 
@@ -339,18 +340,18 @@ public class IrReaderSchemaAgreementTests
 
         Assert.All(documents, d =>
         {
-            var subset = SchemaErrors(d.Value);
-            Assert.True(subset.Count == 0 == (verdicts[d.Key].Count == 0), $"{d.Key}: Ajv says {Verdict(verdicts[d.Key])}, the schema subset {Verdict(subset)}.");
+            var ours = SchemaErrors(d.Value);
+            Assert.True(ours.Count == 0 == (verdicts[d.Key].Count == 0), $"{d.Key}: Ajv says {Verdict(verdicts[d.Key])}, the writers' validator {Verdict(ours)}.");
         });
     }
 
     /// <summary>
-    /// Ajv gives every file of the two tests above, a property removed or one the format lacks added, the verdict the tests' own
+    /// Ajv gives every file of the two tests above, a property removed or one the format lacks added, the verdict the writers'
     /// validator gives: those are the files that exercise <c>required</c>, <c>additionalProperties</c> and <c>dependentRequired</c> in
     /// both branches of the schema.
     /// </summary>
     [Fact]
-    public void Ajv_gives_every_file_with_a_property_removed_or_added_the_verdict_the_schema_subset_gives()
+    public void Ajv_gives_every_file_with_a_property_removed_or_added_the_verdict_the_writers_validator_gives()
     {
         var documents = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (location, key) in PropertyLocations())
@@ -371,8 +372,8 @@ public class IrReaderSchemaAgreementTests
 
         Assert.All(documents, d =>
         {
-            var subset = SchemaErrors(d.Value);
-            Assert.True(subset.Count == 0 == (verdicts[d.Key].Count == 0), $"{d.Key}: Ajv says {Verdict(verdicts[d.Key])}, the schema subset {Verdict(subset)}.");
+            var ours = SchemaErrors(d.Value);
+            Assert.True(ours.Count == 0 == (verdicts[d.Key].Count == 0), $"{d.Key}: Ajv says {Verdict(verdicts[d.Key])}, the writers' validator {Verdict(ours)}.");
         });
     }
 
@@ -496,12 +497,7 @@ public class IrReaderSchemaAgreementTests
         (node.Count == 1 && node.Any(p => IrWireNames.TryParse(p.Key, out IrFactSourceKind _) && p.Value is System.Text.Json.Nodes.JsonValue))
         || (node.ContainsKey("path") && node.Any(p => IrWireNames.TryParse(p.Key, out IrTypeOwner _)));
 
-    private static List<string> SchemaErrors(string text)
-    {
-        using var schema = JsonDocument.Parse(IrJsonSchema.Write());
-        using var instance = JsonDocument.Parse(text);
-        return new SchemaSubset(schema.RootElement.Clone()).Validate(instance.RootElement);
-    }
+    private static List<string> SchemaErrors(string text) => Schemas.SchemaErrors.Of(HaruspexSchema.Ir, text);
 
     private static IrFormatException? Refusal(string text)
     {
