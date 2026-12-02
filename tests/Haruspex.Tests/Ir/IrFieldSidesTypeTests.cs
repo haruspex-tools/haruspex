@@ -61,6 +61,18 @@ public class IrFieldSidesTypeTests
         Assert.Throws<ArgumentNullException>(() => new IrBothSides(Side, Side) with { Candidate = null! });
     }
 
+    [Fact]
+    public void A_side_that_says_optional_is_refused_as_it_is_built()
+    {
+        // A side is one database's own field; only a combined field may be left out whatever its value, so a side taken from
+        // one, as combining two databases once did with a type that met two of the baseline's, is refused where it is made.
+        var combined = new IrField("code", new IrScalar(IrScalarKind.String, null, "char(3)"), IrPresence.Optional, []);
+        Assert.Throws<ArgumentException>(() => IrFieldSide.Of(combined));
+        Assert.Throws<ArgumentException>(() => new IrFieldSide(IrPresence.Optional, [], "int"));
+        Assert.Throws<ArgumentException>(() => Side with { Presence = IrPresence.Optional });
+        Assert.Equal(IrPresence.OmittedWhenNull, (Side with { Presence = IrPresence.OmittedWhenNull }).Presence);
+    }
+
     /// <summary>The errors compiling <paramref name="statements"/> gives, warnings included as errors, beside a method that makes a side.</summary>
     private static List<string> Errors(string statements)
     {

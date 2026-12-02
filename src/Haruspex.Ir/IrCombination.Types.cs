@@ -219,9 +219,59 @@ public static partial class IrCombination
         /// </summary>
         private Dictionary<string, IrObjectType> Types(List<IrObject> objects)
         {
+            while (true)
+            {
+                unsaid.Clear();
+                var types = TypesOf(objects);
+                var at = unsaid.Where(u => types.ContainsKey(u.Type)).ToList();
+                if (at.Count == 0)
+                    return types;
+                LeaveOut(objects, types, at);
+            }
+        }
+
+        /// <summary>
+        /// The fields whose baseline side can't be said as one: one of the baseline's types sends the key as null and another
+        /// leaves it out when null (<see cref="BaselineSide"/>), each with the combined type and the baseline's types.
+        /// </summary>
+        private readonly List<(string Type, string Key, string Null, string Omitted)> unsaid = [];
+
+        /// <summary>
+        /// Leaves out each object that reaches a field whose baseline side can't be said, and says so: the IR has one baseline side
+        /// for a field, and no one side is what both of those types give. The combined function would work against both databases;
+        /// what can't be written is how its field was made from them, so the object is left out rather than written with a side
+        /// that is false of one of them.
+        /// </summary>
+        private void LeaveOut(List<IrObject> objects, Dictionary<string, IrObjectType> types, List<(string Type, string Key, string Null, string Omitted)> at)
+        {
+            var graph = IrTypeGraph.Of(new IrDocument(candidate.Source, [.. objects], types, []));
+            var left = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var obj in objects)
+            {
+                var reached = graph.ReachableFrom(Roots([obj]));
+                foreach (var (type, key, sent, omitted) in at.Where(u => reached.Contains(u.Type)))
+                {
+                    var (id, path) = met.TryGetValue((type, sent), out var place) && place.Object == obj.Id ? place : (obj.Id, []);
+                    findings.Add(new IrCombinationFinding(IrCombinationKind.SidesUnsaid, obj.Id, IrPath.Render(path),
+                        $"{key} is sent as null by the baseline's {sent} and left out when null by its {omitted}, and the IR gives a field one baseline side, which can't say both: deploy the database's change first, and this procedure's function in a later release"));
+                    left.Add(obj.Id);
+                }
+            }
+
+            objects.RemoveAll(o => left.Contains(o.Id));
+            findings.RemoveAll(f => f.Kind == IrCombinationKind.PossibleRename && left.Contains(f.Object));
+        }
+
+        /// <summary>The types each of <paramref name="objects"/> starts from: its parameters' and its results'.</summary>
+        private static List<IrType> Roots(IEnumerable<IrObject> objects) =>
+            [.. objects.SelectMany(o => o.Parameters.Select(p => p.Type).Concat(o.Parameters.Select(p => p.Content).OfType<IrType>()).Concat(o.Results?.Select(r => r.Type) ?? []))];
+
+        /// <summary>The combined types <see cref="Types"/> describes, for the objects as they stand.</summary>
+        private Dictionary<string, IrObjectType> TypesOf(List<IrObject> objects)
+        {
             var types = new Dictionary<string, IrObjectType>(StringComparer.Ordinal);
             var widenedBy = new Dictionary<string, int>(StringComparer.Ordinal);
-            var roots = objects.SelectMany(o => o.Parameters.Select(p => p.Type).Concat(o.Parameters.Select(p => p.Content).OfType<IrType>()).Concat(o.Results?.Select(r => r.Type) ?? [])).ToList();
+            var roots = Roots(objects);
             var pending = new Queue<string>(roots.SelectMany(IrTypeTree.References).Distinct(StringComparer.Ordinal));
             while (pending.Count > 0 || Stale().FirstOrDefault() is not null)
             {
@@ -258,13 +308,13 @@ public static partial class IrCombination
             {
                 var partnered = Partners(name);
                 widenedBy[name] = partnered.Count;
-                var own = candidate.Types.TryGetValue(name, out var found) ? found : Adopted(name);
-                var fields = own.Fields.ToList();
-                foreach (var was in partnered.ToList())
-                    fields = Fields(name, was, fields);
+                var mine = candidate.Types.TryGetValue(name, out var found);
+                var own = found ?? Adopted(name);
+                if (partnered.Count == 0)
+                    return own;
 
                 // Open in either, open combined: it must accept the keys either's values may hold.
-                return own with { Fields = [.. fields], Open = own.Open || partnered.Any(was => baseline.Types[was].Open) };
+                return own with { Fields = [.. Fields(name, own, mine, partnered)], Open = own.Open || partnered.Any(was => baseline.Types[was].Open) };
             }
         }
 
@@ -278,34 +328,84 @@ public static partial class IrCombination
         }
 
         /// <summary>
-        /// The fields of a combined type, widened to accept the baseline's type <paramref name="was"/> too: a key both have is
-        /// joined, and a key only one has may be left out. A key that went with another that appeared is said as a possible rename.
+        /// A field of a combined type as it is being widened: what it claims so far, and the fields of each database it is made
+        /// from, from which its sides are said once every type it must accept has widened it. A side is one database's own field,
+        /// so it is never read from a claim, which may be a combination already.
         /// </summary>
-        private List<IrField> Fields(string name, string was, List<IrField> now)
+        private sealed class Widening(IrField claim, IrField? candidate, (string Type, IrField Field)? baseline)
+        {
+            public IrField Claim { get; set; } = claim;
+
+            /// <summary>The candidate's own field; null where the candidate doesn't return the key.</summary>
+            public IrField? Candidate { get; } = candidate;
+
+            /// <summary>The field of each of the baseline's types that returns the key, with that type's name.</summary>
+            public List<(string Type, IrField Field)> Baseline { get; } = baseline is { } one ? [one] : [];
+        }
+
+        /// <summary>
+        /// The fields of a combined type, widened to accept each of the baseline's types <paramref name="partnered"/> too: a key
+        /// both have is joined, and a key only one has may be left out. Each of the baseline's types widens what the others left,
+        /// so that the type accepts every one of them, and each field's sides are said from the fields it was made from: the
+        /// candidate's own, and each baseline type's that returns the key.
+        /// </summary>
+        /// <param name="name">The combined type.</param>
+        /// <param name="own">The candidate's type of the name, or the baseline's adopted where the candidate has none.</param>
+        /// <param name="mine">Whether <paramref name="own"/> is the candidate's.</param>
+        /// <param name="partnered">The baseline's types the combined type must also accept.</param>
+        private List<IrField> Fields(string name, IrObjectType own, bool mine, List<string> partnered)
+        {
+            var fields = own.Fields.Select(f => mine ? new Widening(f, f, null) : new Widening(f, null, (name, f))).ToList();
+            foreach (var was in partnered)
+                Widen(name, was, fields, mine ? own : null);
+            return [.. fields.Select(f => Sided(name, f))];
+        }
+
+        /// <summary>
+        /// Widens <paramref name="fields"/> to accept the baseline's type <paramref name="was"/>: a key both have is joined, and a
+        /// key only one has may be left out. A key that went with another that appeared is said as a possible rename.
+        /// </summary>
+        /// <param name="name">The combined type.</param>
+        /// <param name="was">The baseline's type it must also accept.</param>
+        /// <param name="fields">The combined type's fields so far, widened in place.</param>
+        /// <param name="own">The candidate's type, whose keys say what went and what appeared; null where it has none.</param>
+        private void Widen(string name, string was, List<Widening> fields, IrObjectType? own)
         {
             var before = baseline.Types[was].Fields;
             var had = IrKeyedRow.Named(before).ToDictionary(p => p.Name, p => p.Field, StringComparer.Ordinal);
-            var has = now.Select(f => f.Name).OfType<string>().ToHashSet(StringComparer.Ordinal);
+            var has = fields.Select(f => f.Claim.Name).OfType<string>().ToHashSet(StringComparer.Ordinal);
             var (id, path) = met.TryGetValue((name, was), out var at) ? at : ("", []);
 
             // Columns without a name are paired in order. Rows with different numbers of them, each some, are never paired
             // (UnnamedApart), so they pair up, or only one side has any, and those may be left out.
             var oldUnnamed = new Queue<IrField>(before.Where(f => f.Unnamed));
-            var paired = now.Count(f => f.Unnamed) == oldUnnamed.Count;
-            var fields = now.Select((field, i) => field.Name is { } key
-                ? had.TryGetValue(key, out var old) ? Field(id, [.. path, new IrPathKey(key)], old, field) : OneSided(field, baseline: false)
-                : paired ? Field(id, [.. path, new IrPathColumn(i + 1)], oldUnnamed.Dequeue(), field) : OneSided(field, baseline: false)).ToList();
-            fields.AddRange(before.Where(f => f.Name is { } key ? !has.Contains(key) : !paired).Select(f => OneSided(f with { Type = Adopt(f.Type) }, baseline: true)));
+            var paired = fields.Count(f => f.Claim.Unnamed) == oldUnnamed.Count;
+            foreach (var (field, i) in fields.Select((f, i) => (f, i)))
+            {
+                var (old, place) = field.Claim.Name is { } key
+                    ? (had.GetValueOrDefault(key), (IrPathSegment)new IrPathKey(key))
+                    : (paired ? oldUnnamed.Dequeue() : null, new IrPathColumn(i + 1));
+                if (old is null)
+                {
+                    field.Claim = OneSided(field.Claim);
+                    continue;
+                }
 
-            var gone = before.Select(f => f.Name).OfType<string>().Where(n => !has.Contains(n)).ToList();
-            var appeared = candidate.Types.TryGetValue(name, out var own) ? own.Fields.Select(f => f.Name).OfType<string>().Where(n => !had.ContainsKey(n)).ToList() : [];
+                field.Claim = Field(id, [.. path, place], old, field.Claim);
+                field.Baseline.Add((was, old));
+            }
+
+            fields.AddRange(before.Where(f => f.Name is { } key ? !has.Contains(key) : !paired).Select(f => new Widening(OneSided(f with { Type = Adopt(f.Type) }), null, (was, f))));
+
+            // What went and appeared is the candidate's own type against this one of the baseline's, not against the others.
+            var mine = own?.Fields.Select(f => f.Name).OfType<string>().ToHashSet(StringComparer.Ordinal) ?? [];
+            var gone = before.Select(f => f.Name).OfType<string>().Where(n => !mine.Contains(n)).ToList();
+            var appeared = mine.Where(n => !had.ContainsKey(n)).ToList();
             if (gone.Count > 0 && appeared.Count > 0 && id.Length > 0)
             {
                 findings.Add(new IrCombinationFinding(IrCombinationKind.PossibleRename, id, IrPath.Render(path),
                     $"{EnglishList(gone)} went and {EnglishList(appeared)} appeared; if {(gone.Count == 1 && appeared.Count == 1 ? "it was" : "one was")} renamed, read both until the baseline moves on"));
             }
-
-            return fields;
 
             static string EnglishList(List<string> names) => names.Count == 1 ? names[0] : string.Join(", ", names[..^1]) + " and " + names[^1];
         }
@@ -314,18 +414,16 @@ public static partial class IrCombination
         /// A key both have, joined. It is always there only where both always send it; left out when null where one leaves it
         /// out when null and the other never sends null; and otherwise it may be left out, and is null where either may send null.
         /// </summary>
+        /// <param name="id">The object, for a possible rename found inside.</param>
+        /// <param name="path">Where in it.</param>
+        /// <param name="was">The baseline's field.</param>
+        /// <param name="now">The combined field so far, whose sides are said once it is widened (<see cref="Sided"/>).</param>
         private IrField Field(string id, IrPathSegment[] path, IrField was, IrField now)
         {
             var type = Join(id, path, was.Type, now.Type);
             // A description is the database's text for one column; kept only where both give the same, so that it never describes
             // a value one database reads from elsewhere (docs/decisions/0128-a-column-s-description-reaches-the-fields-that-are-that-column.md).
-            var joined = Joined(was, now) with { From = [.. was.From.Concat(now.From).Distinct()], Sides = null, Description = Same(was.Description, now.Description) };
-
-            // Where both databases give the field exactly as combined, the sides would only repeat it, so they are left out.
-            var (before, after) = (IrFieldSide.Of(was), IrFieldSide.Of(now));
-            return before == after && after == IrFieldSide.Of(joined) ? joined : joined with { Sides = new IrBothSides(before, after) };
-
-            IrField Joined(IrField was, IrField now) => (was.Presence, now.Presence) switch
+            var joined = (was.Presence, now.Presence) switch
             {
                 (IrPresence.Always, IrPresence.Always) or (IrPresence.OmittedWhenNull, IrPresence.OmittedWhenNull) =>
                     now with { Type = type, NullableBecause = Reasons(was.NullableBecause, now.NullableBecause) },
@@ -333,20 +431,65 @@ public static partial class IrCombination
                 (IrPresence.OmittedWhenNull, IrPresence.Always) when !now.Nullable => now with { Type = type, Presence = IrPresence.OmittedWhenNull, NullableBecause = was.NullableBecause },
                 _ => now with { Type = type, Presence = IrPresence.Optional, NullableBecause = Reasons(SentNull(was), SentNull(now)) },
             };
+            return joined with { From = [.. was.From.Concat(now.From).Distinct()], Sides = null, Description = Same(was.Description, now.Description) };
 
             // The reasons a key's value may arrive as null: none where a null leaves the key out.
             static EquatableArray<IrNullReason> SentNull(IrField field) => field.Presence == IrPresence.OmittedWhenNull ? [] : field.NullableBecause;
         }
 
-        /// <summary>A key only one database returns, which may be left out against the other; null where that one may send null.</summary>
-        /// <param name="field">The key as the one database gives it.</param>
-        /// <param name="baseline">Whether that is the baseline.</param>
-        private static IrField OneSided(IrField field, bool baseline) => field with
+        /// <summary>A key one of the two doesn't return, which may be left out; null where the other may send null.</summary>
+        private static IrField OneSided(IrField field) => field with
         {
             Presence = IrPresence.Optional,
             NullableBecause = field.Presence == IrPresence.OmittedWhenNull ? [] : field.NullableBecause,
-            Sides = baseline ? new IrBaselineOnly(IrFieldSide.Of(field)) : new IrCandidateOnly(IrFieldSide.Of(field)),
         };
+
+        /// <summary>
+        /// A widened field with its sides: the candidate's own field, and the baseline's (<see cref="BaselineSide"/>). Where both
+        /// databases give the field exactly as combined, the sides would only repeat it, so they are left out.
+        /// </summary>
+        private IrField Sided(string name, Widening field)
+        {
+            var claim = field.Claim;
+            var after = field.Candidate is { } own ? IrFieldSide.Of(own) : null;
+            var before = field.Baseline.Count > 0 ? BaselineSide(name, field) : null;
+            IrFieldSides sides = (before, after) switch
+            {
+                ({ } b, { } c) => new IrBothSides(b, c),
+                ({ } b, null) => new IrBaselineOnly(b),
+                (null, { } c) => new IrCandidateOnly(c),
+                (null, null) => throw new InvalidOperationException("A combined field is made from at least one database's field."),
+            };
+            return claim.Presence != IrPresence.Optional && before == after && after == IrFieldSide.Of(claim) ? claim : claim with { Sides = sides };
+        }
+
+        /// <summary>
+        /// The baseline's side of a field, from the field of each of its types that returns the key: that field, where they give
+        /// it alike. Otherwise it stands for each of them: always there where each always sends it, and left out when null where
+        /// each leaves it out when null or never sends null; null for each reason any gives, read from each column any reads, and
+        /// of a SQL type only where each gives the same one, since a value of two SQL types isn't of one. Where one sends null and
+        /// another leaves the key out when null, no one side is true of both: that is recorded (<see cref="unsaid"/>), and every object
+        /// that reaches the field is left out (<see cref="LeaveOut"/>), so the side returned then is never written.
+        /// </summary>
+        private IrFieldSide BaselineSide(string name, Widening field)
+        {
+            var sides = field.Baseline.Select(b => IrFieldSide.Of(b.Field)).Distinct().ToList();
+            if (sides.Count == 1)
+                return sides[0];
+
+            var sql = sides.Select(s => s.Sql).Distinct().Count() == 1 ? sides[0].Sql : null;
+            var because = (EquatableArray<IrNullReason>)[.. sides.SelectMany(s => s.NullableBecause).Distinct()];
+            var from = (EquatableArray<IrSourceColumn>)[.. sides.SelectMany(s => s.From).Distinct()];
+            if (sides.All(s => s.Presence == IrPresence.Always))
+                return new IrFieldSide(IrPresence.Always, because, sql) { From = from };
+            if (sides.All(s => s.Presence == IrPresence.OmittedWhenNull || s.NullableBecause.Count == 0))
+                return new IrFieldSide(IrPresence.OmittedWhenNull, because, sql) { From = from };
+
+            var sent = field.Baseline.First(b => b.Field.Presence == IrPresence.Always && b.Field.Nullable).Type;
+            var omitted = field.Baseline.First(b => b.Field.Presence == IrPresence.OmittedWhenNull).Type;
+            unsaid.Add((name, field.Claim.Name ?? "", sent, omitted));
+            return new IrFieldSide(IrPresence.Always, because, sql) { From = from };
+        }
 
         /// <summary>The folds the combined document's value sets name, each as the candidate defines it, or the baseline where it doesn't.</summary>
         private EquatableMap<string, IrFold> Folds(IrDocument combined) =>

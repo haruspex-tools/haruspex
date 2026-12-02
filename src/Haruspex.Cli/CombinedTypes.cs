@@ -36,6 +36,7 @@ internal static class CombinedTypes
         var (code, message) = finding.Kind switch
         {
             IrCombinationKind.Unbridgeable => (CliCodes.Unbridgeable, $"{at}: {finding.What}. Until then the module leaves out its function and types, since none works against both databases."),
+            IrCombinationKind.SidesUnsaid => (CliCodes.Unbridgeable, $"{at}: {finding.What}. Until then the module leaves out its function and types, since haruspex can't say how their field was made from both databases."),
             IrCombinationKind.PossibleRename => (CliCodes.PossibleRename, $"{at}: {finding.What}. The combined type has both keys, each optional."),
             IrCombinationKind.OnlyInCandidate or IrCombinationKind.OnlyInBaseline => (CliCodes.InOneDatabase, $"{at}: {finding.What}; the module leaves it out until the baseline moves on."),
         };

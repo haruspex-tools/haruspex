@@ -106,6 +106,31 @@ public class GenerateBaselineTests
     }
 
     [Fact]
+    public void A_field_whose_baseline_side_can_t_be_said_fails_the_run_at_its_procedure_and_the_module_is_written_for_the_rest()
+    {
+        // One branch of the baseline sends a null channel, the other leaves the key out: no one baseline side says both.
+        const string Json = "CREATE PROCEDURE shop.get_order @mode int AS\nSELECT o.order_id, o.channel FROM shop.orders AS o FOR JSON PATH;";
+        const string Released = """
+            CREATE PROCEDURE shop.get_order @mode int AS
+            IF @mode = 1 SELECT o.order_id, o.channel FROM shop.orders AS o FOR JSON PATH
+            ELSE SELECT o.order_id, o.channel FROM shop.orders AS o FOR JSON PATH, INCLUDE_NULL_VALUES;
+            """;
+        using var folder = Project(Released + "\nGO\n" + ListOrders, Json + "\nGO\n" + ListOrders);
+
+        var (exitCode, _, error) = Run(folder, "generate", "--baseline", "release/db");
+
+        Assert.Equal(1, exitCode);
+        Assert.StartsWith(
+            "db/procedures.sql:1:1: error HAR6033: shop.get_order results[0][]: channel is sent as null by the baseline's GetOrderRow2 and left out when null by its GetOrderRow,",
+            error,
+            StringComparison.Ordinal);
+        Assert.Contains("Until then the module leaves out its function and types, since haruspex can't say how their field was made from both databases.\n", error, StringComparison.Ordinal);
+        var functions = Written(folder, HaruspexCli.MssqlFileName);
+        Assert.Contains("export async function listOrders(", functions, StringComparison.Ordinal);
+        Assert.DoesNotContain("getOrder", functions, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Check_with_the_same_baseline_finds_the_combined_module_up_to_date_and_fails_on_what_can_t_be_bridged()
     {
         using var folder = Project(GetOrder, Edit(GetOrder, "o.status FROM", "o.status, o.channel FROM"));

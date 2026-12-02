@@ -50,5 +50,18 @@ answer, since its lines may have moved.
 and still match, showing the right text at the wrong place; a file's hash says the location and the text are the ones the
 IR was written from, which is what showing a line claims.
 
+**Amended** (2 Dec 2026). A baseline side may stand for several of the baseline's types. A combined type accepts each of the
+baseline's types it meets: a candidate's row that meets the rows of two branches of the baseline's procedure accepts both. A
+field's candidate side is always the candidate's own field, never one already combined, and its baseline side is said once from
+the field of each of those types that returns the key: that field where they give it alike; otherwise `always` only where each
+always sends the key, left out when null where each leaves it out when null or never sends null, null for each reason any gives,
+read from each column any reads, and of a SQL type only where each gives the same. A side is one database's, so it is never
+`optional`, and `IrFieldSide` refuses that as it is built. One case can't be said as one side: one type sends the key as null and
+another leaves it out when null. The object is then left out and said as HAR6033, since a side false of one of them would misstate
+the derivation `explain` shows. Combining folded each type of the baseline's in turn into the combined type, and so read a side
+from a field it had already combined, which the IR's schema refuses
+(`IrCombinationTests.A_type_that_meets_two_of_the_baseline_s_keeps_the_candidate_s_own_side_and_the_baseline_s_of_each_key`). A
+side for each of the baseline's types, which would say every case exactly, changes the format and is left for later.
+
 **In the code:** `IrField.From`, `IrSourceColumn`, `IrField.Sides`, `IrFieldSides`, `IrFieldSide`,
 `IrJsonReader`; `Typer.Reads.cs` in the SQL Server front end; `IrCombination`; `IrVersionTests`.
