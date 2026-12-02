@@ -31,41 +31,41 @@ public sealed record IrParameter(string Name, IrType Type, bool HasDefault, bool
     public IrType? Content { get; init; }
 
     /// <summary>
-    /// For an input parameter a NULL argument fails every call of (0.43), each statement that ends a path the NULL takes, in the
-    /// order of the body; empty for every other parameter. A client may then refuse NULL itself, which changes nothing the
-    /// procedure would have done. Why: docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md.
+    /// What a NULL argument does (0.43): untested, accepted with why, or refused with what refuses it, one value so the three can't
+    /// disagree (<see cref="IrNullArgument"/>). Untested unless a walk of the body said otherwise. Inference walks no OUTPUT or
+    /// table-valued parameter, and the reader refuses one that is refused; nothing here holds either.
     /// </summary>
-    public EquatableArray<IrRefusal> RefusedBy { get; init; } = [];
-
-    /// <summary>
-    /// For an input parameter the body tests for NULL that a NULL argument may still not fail a call of (0.43), why: one reason of
-    /// the rule <see cref="IrNullRule.NullAccepted"/>. Empty for a refused parameter, and for one the body never tests for NULL. It
-    /// explains, and claims nothing an empty list doesn't: either way a caller may send NULL.
-    /// </summary>
-    /// <remarks>Each reason must be of that rule, which the schema requires: any other throws.</remarks>
-    public EquatableArray<IrNullReason> AcceptedBecause
+    public IrNullArgument Null
     {
         get;
         init
         {
             ArgumentNullException.ThrowIfNull(value);
-            field = IrReasonRules.Only(value, "IrParameter.AcceptedBecause", IrNullRule.NullAccepted);
+            field = value;
         }
-    } = [];
+    } = new IrNullUntested();
+
+    // The four below are read from Null, never stored, and can't be set: they stay for the code that only reads a parameter (the
+    // comparison, the fit, the Zod emitter, explain and the tests), which would otherwise each switch over the cases to ask one
+    // question. Code that builds or writes a parameter uses Null.
+
+    /// <summary>For a refused parameter, each statement that ends a path the NULL takes (<see cref="IrNullRefused.By"/>); empty for every other.</summary>
+    public EquatableArray<IrRefusal> RefusedBy => Null is IrNullRefused refused ? refused.By : [];
+
+    /// <summary>For an accepted parameter, why (<see cref="IrNullAccepted.Because"/>); empty for every other.</summary>
+    public EquatableArray<IrNullReason> AcceptedBecause => Null is IrNullAccepted accepted ? accepted.Because : [];
 
     /// <summary>
-    /// Whether a NULL argument fails every call (<see cref="RefusedBy"/>), so a caller may not send one. False claims nothing: a
+    /// Whether a NULL argument fails every call (<see cref="IrNullRefused"/>), so a caller may not send one. False claims nothing: a
     /// caller may send NULL.
     /// </summary>
-    public bool RefusesNull => RefusedBy.Count > 0;
+    public bool RefusesNull => Null is IrNullRefused;
 
     /// <summary>
-    /// For a refused parameter (<see cref="RefusesNull"/>) whose declared default is the literal NULL (0.45), true: a call that
-    /// leaves it out sends NULL and fails as one that sends it, so its default is refused too. False for every other parameter, so
-    /// false says nothing of what the default is: the fact is written only where it decides a claim.
-    /// Why: docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md.
+    /// Whether a refused parameter's declared default is a NULL it refuses (<see cref="IrNullRefused.DefaultRefused"/>). False for
+    /// every other parameter, so false says nothing of what the default is: the fact is written only where it decides a claim.
     /// </summary>
-    public bool DefaultRefused { get; init; }
+    public bool DefaultRefused => Null is IrNullRefused { DefaultRefused: true };
 
     /// <summary>Whether a caller may leave it out: it has a default, and that default is not a NULL the procedure refuses.</summary>
     public bool MayBeLeftOut => HasDefault && !DefaultRefused;

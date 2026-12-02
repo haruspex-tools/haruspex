@@ -126,7 +126,10 @@ refuse, so code that would build a bad value doesn't compile, or fails where the
 `OutputPath` is a path `generate` writes, made only by `OutputPath.Of`, and `FilesList`, made only by `FilesList.Of`, holds
 those paths sorted and each once; `OutputList.Text` takes nothing else, so for the list the check is a backstop. A path that
 fails `OutputPath`'s rule, which no input can give today, is reported as the check's refusal is, a fault in haruspex
-([decision 0165](../decisions/0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md)).
+([decision 0165](../decisions/0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md)). The IR is built so in
+part: what a NULL argument does to a parameter is one value, `IrNullArgument`, untested, accepted with why or refused with what
+refuses it, so a parameter can't both refuse NULL and say why it is accepted. A rule across a parameter and its NULL argument
+(a refused default on one with no default) can still be built, and the check is what refuses it.
 
 At the end, `Generate.Run` turns the outcome into a `ModuleReport`: everything found, in the order it was found, and the exit
 code from what failed (the input itself or the write, 1; the command line or the config file, 2; a file that would break its

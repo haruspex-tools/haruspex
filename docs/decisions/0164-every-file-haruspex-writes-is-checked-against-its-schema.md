@@ -85,24 +85,25 @@ A file is checked when it is written; a record that can't hold a bad state needs
 refused, the nearer the message is to the code that made it. The IR's records go part of that way.
 
 - **A flag can't disagree with its reasons.** Each flag is read from its list of reasons, never stored beside it: a parameter
-  refuses NULL exactly when `IrParameter.RefusedBy` holds a refusal (`IrParameter.RefusesNull`), and a field is nullable, a result absent or
+  refuses NULL exactly when its NULL argument is a refusal, which holds at least one (`IrNullRefused`, `IrParameter.RefusesNull`), and a field is nullable, a result absent or
   missing, an array's items or a record's values nullable, exactly when the list says why. So "`refusesNull` without `refusedBy`",
   and its reverse, can't be built, and need no check.
 - **A list of reasons holds only the rules the schema allows it.** A result's `absentBecause` holds `no-rows` only; its
-  `missingBecause`, `not-run`, `not-in-both` or `declared`; a parameter's `acceptedBecause`, `null-accepted`. Each is checked when
+  `missingBecause`, `not-run`, `not-in-both` or `declared`; a parameter's `acceptedBecause` (`IrNullAccepted.Because`), `null-accepted`. Each is checked when
   it is set, by the constructor or by `with`, and any other rule throws, naming the record, the list and the rule
   (`IrReasonRules`, `IrRecordRulesTests`).
 - **A rule across two properties isn't checked as a record is built.** A `with` sets properties one at a time, and the code that
-  combines two databases or applies an override sets two that must agree in one `with` (`IrParameter.HasDefault` and `IrParameter.DefaultRefused`, a
-  value set's `IrValueSet.Match` and `IrValueSet.Fold`), so a check in either setter would refuse a state on its way to a correct one. These are left to the
-  check when the file is written, which the table below says covers each. Two of them the file has no place for, since the
-  other field makes one moot; the IR's writer refuses those itself (`IrJsonWriter.Write` throws, naming the parameter and the
-  rule) rather than leave the moot field out and drop what the record held without a word. A record that can't hold any of them is a matter for types generated from the schemas, below.
+  combines two databases or applies an override sets two that must agree in one `with` (`IrParameter.HasDefault` and its NULL argument's
+  `IrNullRefused.DefaultRefused`, a value set's `IrValueSet.Match` and `IrValueSet.Fold`), so a check in either setter would refuse a
+  state on its way to a correct one. These are left to the check when the file is written, which the table below says covers each.
+  Two of them the file had no place for, since the other field made one moot, and the IR's writer refused those itself; a
+  parameter's NULL argument is now one value of three cases, which can't hold either, so the writer's own check is gone. A
+  record that can't hold the rest is a matter for types written to hold only what the schema allows, below.
 
 | A record holding | The 0.46 schema | So |
 |---|---|---|
-| a parameter's `acceptedBecause` beside `refusedBy` | refuses it (`not` both `refusesNull` and `acceptedBecause`) | refused by the IR's writer, which has no place for both |
-| `defaultRefused` without `refusedBy` | refuses it (`dependentRequired`) | refused by the IR's writer, which writes `defaultRefused` only beside `refusedBy` |
+| a parameter's `acceptedBecause` beside `refusedBy` | refuses it (`not` both `refusesNull` and `acceptedBecause`) | can't be built: a parameter's NULL argument is one of `IrNullUntested`, `IrNullAccepted` and `IrNullRefused`, and only an acceptance holds reasons |
+| `defaultRefused` without `refusedBy` | refuses it (`dependentRequired`) | can't be built: only a refusal holds `IrNullRefused.DefaultRefused` |
 | `defaultRefused` without `hasDefault` | refuses it (`dependentSchemas`: `hasDefault` true) | refused when written (HAR6045) |
 | a value set's `fold` with a match that isn't `canonical` | refuses it (the match's branches) | refused when written |
 | a `canonical` match without a `fold` | refuses it | refused when written |
@@ -111,8 +112,9 @@ refused, the nearer the message is to the code that made it. The IR's records go
 | an object that names some of its result sets and not others | refuses it (named all or none) | refused when written |
 | a field that is `unnamed` outside a rowset's row | can't say it | refused by the reader only (a gap) |
 
-`IrRecordRulesTests` builds each state and sees it refused: by the check when the file is written, or by the writer. A state that
-can't be built is shown not compiling (`IrFieldSidesTypeTests`).
+`IrRecordRulesTests` builds each state that can still be built and sees it refused by the check when the file is written. A
+state that can't be built is shown not compiling: a parameter's NULL argument's by `NullArgumentTypeTests`, a combined field's
+sides' by `IrFieldSidesTypeTests`.
 
 ## What this leaves for later
 
@@ -124,6 +126,12 @@ stays as the backstop for every rule a type doesn't hold. Each change that remov
 
 The list of files is the first built so: its paths are held by `OutputPath` and the list by `FilesList`, so a list its schema
 refuses can't be built, and the check has nothing left to find in it but what a type might miss later.
+
+A parameter's NULL argument is the second: `IrNullArgument` is untested, accepted with why or refused with what refuses it, so the
+table's first two rows can't be built, and `IrJsonWriter.Write` no longer checks them. The table's third row, a refused default
+on a parameter with no default, crosses the parameter and its NULL argument and stays with this check (0165, choice 4). A
+combined field's sides are the third: `IrFieldSides` is the baseline's side alone, the candidate's alone or both, so a combined
+field with neither side can't be built.
 
 **In the code:** `HaruspexSchema` and `Conformance` in `src/Haruspex.Schemas`; `OwnSchemas` in `src/Haruspex.Cli`, and the checks in
 `Generate`, `Init` and `JsonReport`; `HaruspexSchemaTests`, `OwnSchemasTests`, `CheckedWritesTests`, and the fence in `ArchitectureTests`.

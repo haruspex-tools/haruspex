@@ -27,6 +27,45 @@ public partial class IrCombinationTests
         Assert.Equal("THROW 50001", Assert.Single(parameter.RefusedBy).Error);
     }
 
+    /// <summary>
+    /// Each pair of NULL arguments, one from each database, and what the combined parameter holds: refused where either refuses,
+    /// with the errors of the one that refuses, the candidate's where both do; otherwise the candidate's, an acceptance's reasons
+    /// included. The two refusals name different errors so the test can tell whose are kept.
+    /// </summary>
+    [Theory]
+    [InlineData("untested", "untested", "untested")]
+    [InlineData("untested", "accepted", "accepted")]
+    [InlineData("untested", "refused", "refused THROW 50002")]
+    [InlineData("accepted", "untested", "untested")]
+    [InlineData("accepted", "accepted", "accepted")]
+    [InlineData("accepted", "refused", "refused THROW 50002")]
+    [InlineData("refused", "untested", "refused THROW 50001")]
+    [InlineData("refused", "accepted", "refused THROW 50001")]
+    [InlineData("refused", "refused", "refused THROW 50002")]
+    public void A_combined_parameter_s_null_argument_is_refused_where_either_refuses_and_otherwise_the_candidate_s(string baseline, string candidate, string combined)
+    {
+        static IrDocument With(string argument, string error)
+        {
+            IrNullArgument value = argument switch
+            {
+                "refused" => new IrNullRefused([new IrRefusal("procedures.sql:2:1", error)], defaultRefused: false),
+                "accepted" => new IrNullAccepted([new IrNullReason(IrNullRule.NullAccepted, "procedures.sql:3:1") { Detail = "a NULL @order_id reaches the end of the procedure with no error" }]),
+                _ => new IrNullUntested(),
+            };
+            var document = Infer(GetOrder);
+            return document with { Objects = [.. document.Objects.Select(o => o with { Parameters = [.. o.Parameters.Select(p => p with { Null = value })] })] };
+        }
+
+        var parameter = Assert.Single(Assert.Single(Combine(With(baseline, "THROW 50001"), With(candidate, "THROW 50002")).Document.Objects).Parameters);
+
+        Assert.Equal(combined, parameter.Null switch
+        {
+            IrNullRefused refused => $"refused {Assert.Single(refused.By).Error}",
+            IrNullAccepted accepted => Assert.Single(accepted.Because).At == "procedures.sql:3:1" ? "accepted" : "accepted elsewhere",
+            IrNullUntested => "untested",
+        });
+    }
+
     [Theory]
     [InlineData("NULL", "NULL", false)]
     [InlineData("NULL", "0", false)]

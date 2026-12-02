@@ -588,7 +588,7 @@ internal static class IrSamples
             {
                 Parameters =
                 [
-                    o.Parameters[0] with { RefusedBy = [new IrRefusal("procedures/get_order.sql:4:24", "THROW 50001"), new IrRefusal("procedures/get_order.sql:6:5", "RAISERROR severity 16")] },
+                    o.Parameters[0] with { Null = new IrNullRefused([new IrRefusal("procedures/get_order.sql:4:24", "THROW 50001"), new IrRefusal("procedures/get_order.sql:6:5", "RAISERROR severity 16")], defaultRefused: false) },
                     .. o.Parameters.Skip(1),
                 ],
             }
@@ -596,7 +596,7 @@ internal static class IrSamples
             ? o with
             {
                 Parameters = [.. o.Parameters.Select((q, k) => k == o.Parameters.Select((r, n) => (r, n)).First(p => !p.r.IsOutput && p.r.TableType is null).n
-                    ? q with { AcceptedBecause = [new IrNullReason(IrNullRule.NullAccepted, "procedures/list_orders.sql:5:1") { Detail = "a NULL reaches the RETURN at procedures/list_orders.sql:5:1 with no error" }] }
+                    ? q with { Null = new IrNullAccepted([new IrNullReason(IrNullRule.NullAccepted, "procedures/list_orders.sql:5:1") { Detail = "a NULL reaches the RETURN at procedures/list_orders.sql:5:1 with no error" }]) }
                     : q)],
             }
             : o)],
@@ -621,7 +621,7 @@ internal static class IrSamples
     public static IrDocument NullDefault { get; } = Unnamed with
     {
         Objects = [.. Unnamed.Objects.Select(o => o.Id == "sales.get_order"
-            ? o with { Parameters = [o.Parameters[0] with { HasDefault = true, DefaultRefused = true }, .. o.Parameters.Skip(1)] }
+            ? o with { Parameters = [o.Parameters[0] with { HasDefault = true, Null = new IrNullRefused(o.Parameters[0].RefusedBy, defaultRefused: true) }, .. o.Parameters.Skip(1)] }
             : o)],
     };
 

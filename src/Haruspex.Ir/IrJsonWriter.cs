@@ -42,8 +42,6 @@ public static class IrJsonWriter
             RequireFolders(other, nameof(document));
         }
 
-        RequireNullArgumentsAgree(document, nameof(document));
-
         using var buffer = new MemoryStream();
         using (var json = new Utf8JsonWriter(buffer, Options))
         {
@@ -287,27 +285,6 @@ public static class IrJsonWriter
     }
 
     /// <summary>
-    /// Refuses a parameter whose NULL fields disagree in a way the file has no place for, rather than leave one out: a refused
-    /// parameter that also says why NULL is accepted, and a refused default on one that isn't refused. The schema refuses both,
-    /// but the file would lose the field the other makes moot and pass, so what the record held would be dropped without a word;
-    /// it is a fault in whatever built the record. A record can hold them because a <c>with</c> sets the fields one at a time
-    /// (docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md).
-    /// </summary>
-    private static void RequireNullArgumentsAgree(IrDocument document, string parameter)
-    {
-        foreach (var obj in document.Objects)
-        {
-            foreach (var argument in obj.Parameters)
-            {
-                if (argument.RefusesNull && argument.AcceptedBecause.Count > 0)
-                    throw new ArgumentException($"The parameter {argument.Name} of {obj.Id} refuses NULL (IrParameter.RefusedBy) and says why NULL is accepted (IrParameter.AcceptedBecause), so it can't be written: a parameter that refuses NULL isn't accepted.", parameter);
-                if (!argument.RefusesNull && argument.DefaultRefused)
-                    throw new ArgumentException($"The parameter {argument.Name} of {obj.Id} has a refused default (IrParameter.DefaultRefused) but doesn't refuse NULL (IrParameter.RefusedBy is empty), so it can't be written: a refused default is said only of a refused parameter.", parameter);
-            }
-        }
-    }
-
-    /// <summary>
     /// Refuses a source whose packages declared builds are not all packages it read, its own or a reference found, which the reader
     /// refuses: a package not read can't be read as a build.
     /// </summary>
@@ -454,28 +431,31 @@ public static class IrJsonWriter
             json.WriteBoolean("output", parameter.IsOutput);
 
             // Written only where the walk said something (0.43): a parameter with neither says nothing, and may be NULL.
-            if (parameter.RefusesNull)
+            switch (parameter.Null)
             {
-                json.WriteBoolean("refusesNull", true);
-                json.WriteStartArray("refusedBy");
-                foreach (var refusal in parameter.RefusedBy)
-                {
-                    json.WriteStartObject();
-                    json.WriteString("at", refusal.At);
-                    json.WriteString("error", refusal.Error);
-                    json.WriteEndObject();
-                }
+                case IrNullRefused refused:
+                    json.WriteBoolean("refusesNull", true);
+                    json.WriteStartArray("refusedBy");
+                    foreach (var refusal in refused.By)
+                    {
+                        json.WriteStartObject();
+                        json.WriteString("at", refusal.At);
+                        json.WriteString("error", refusal.Error);
+                        json.WriteEndObject();
+                    }
 
-                json.WriteEndArray();
+                    json.WriteEndArray();
 
-                // Only a refused parameter's refused NULL default is said (0.45), where it decides whether the parameter may be left out.
-                if (parameter.DefaultRefused)
-                    json.WriteBoolean("defaultRefused", true);
-            }
-            else if (parameter.AcceptedBecause.Count > 0)
-            {
-                // Reasons alone, with no flag: they explain, and claim nothing a parameter that says nothing doesn't.
-                WriteReasons(json, "acceptedBecause", parameter.AcceptedBecause);
+                    // Only a refused parameter's refused NULL default is said (0.45), where it decides whether the parameter may be left out.
+                    if (refused.DefaultRefused)
+                        json.WriteBoolean("defaultRefused", true);
+                    break;
+                case IrNullAccepted accepted:
+                    // Reasons alone, with no flag: they explain, and claim nothing a parameter that says nothing doesn't.
+                    WriteReasons(json, "acceptedBecause", accepted.Because);
+                    break;
+                case IrNullUntested:
+                    break;
             }
 
             json.WriteEndObject();

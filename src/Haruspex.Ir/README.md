@@ -71,7 +71,10 @@ shows one whole, with an unknown.
   the enums, and every file haruspex writes passes it ([decision 0023](../../docs/decisions/0023-the-ir-schema-is-generated-from-the-model.md)):
   the command checks each IR it writes against the schema before writing it, and writes none that breaks it
   ([decision 0164](../../docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md)). The records refuse,
-  as they are built, a list of reasons of a rule the schema refuses there (a result absent for a reason other than no rows).
+  as they are built, a list of reasons of a rule the schema refuses there (a result absent for a reason other than no rows). A
+  parameter's NULL argument is one value of three cases (`IrNullArgument`: untested, accepted with why, refused with what refuses
+  it), so a parameter that refuses NULL and says why it is accepted, or has a refused default without refusing NULL, can't be
+  built ([decision 0165](../../docs/decisions/0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md)).
 - **Types compare by value.** Two type nodes, fields or results describing the same thing are equal, lists included
   (`EquatableArray`), and two documents are equal when their files say the same, so code that asks whether two are the
   same asks the records, never their JSON.

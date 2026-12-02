@@ -640,7 +640,7 @@ public static class IrJsonReader
                 throw new IrFormatException(json.PathOf("acceptedBecause"), "is empty: a parameter accepted for no reason given leaves it out.");
             if (reasons.Select((r, k) => (r, k)).FirstOrDefault(p => p.r.Rule != IrNullRule.NullAccepted) is ({ } other, var k))
                 throw new IrFormatException($"{json.PathOf("acceptedBecause")}[{k}].rule", $"is \"{IrWireNames.Of(other.Rule)}\": a parameter's reason is {IrWireNames.Of(IrNullRule.NullAccepted)}.");
-            return parameter with { AcceptedBecause = reasons };
+            return parameter with { Null = new IrNullAccepted(reasons) };
         }
 
         if (parameter.IsOutput || parameter.TableType is not null)
@@ -649,7 +649,7 @@ public static class IrJsonReader
             throw new IrFormatException(json.PathOf("acceptedBecause"), "is given, but refusesNull is true: a parameter that refuses NULL isn't accepted.");
         EquatableArray<IrRefusal> refusals = [.. json.Array("refusedBy").Select(r => Refusal(IrJsonObject.At(r.Item, r.Path)))];
         return refusals.Count > 0
-            ? parameter with { RefusedBy = refusals, DefaultRefused = defaultRefused is true }
+            ? parameter with { Null = new IrNullRefused(refusals, defaultRefused is true) }
             : throw new IrFormatException(json.PathOf("refusedBy"), "is empty, but refusesNull is true: a refused parameter names what refuses it.");
     }
 
