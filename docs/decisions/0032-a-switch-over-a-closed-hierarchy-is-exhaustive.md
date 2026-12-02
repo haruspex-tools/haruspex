@@ -54,4 +54,9 @@ holds only for a case that passes the root its own type parameters, each once, a
 the hierarchy has another shape and could be a value of the switched type, the hierarchy is not taken as closed for that
 switch, and the compiler's check stands (`analysers/README.md`; `ExhaustiveSwitchTests`, one test per shape).
 
+**Amended 2 Dec 2026.** The limits left out one: a closed hierarchy's cases are its own assembly's only while no other
+assembly derives from it, which a record's copy constructor and a friend assembly both allow. HX0004 refuses that in
+haruspex's projects; decision [0031](0031-the-model-is-closed-hierarchies-of-records.md)'s amendment of the same day says
+what it can't hold.
+
 **See also:** `analysers/README.md`; decision [0031](0031-the-model-is-closed-hierarchies-of-records.md).

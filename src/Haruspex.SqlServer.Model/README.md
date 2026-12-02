@@ -51,8 +51,10 @@ foreach (var table in model.Tables)
 
 - **One of several is a closed set of kinds.** A function is a `ScalarFunction`, an `InlineFunction` or a `TableFunction`, a
   body a `SqlBody`, a `ClrBody`, a `NoBody` or an `EncryptedBody` (text the source doesn't hold), a user type an `AliasType`, a `ClrType` or a `TableType`: a reader matches on the kind and gets
-  exactly its fields, and no other assembly can add one
-  ([decision 0031](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0031-the-model-is-closed-hierarchies-of-records.md)).
+  exactly its fields. The set is closed to haruspex's own assemblies, which a build-time rule holds; an assembly built
+  elsewhere can still add a kind through a record's copy constructor, and that is unsupported
+  ([decision 0031](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0031-the-model-is-closed-hierarchies-of-records.md)
+  and its amendment of 2 Dec 2026).
 - **ScriptDom only in code.** ScriptDom's types appear only as bodies and expressions; names, types, parameters and options
   are the model's own values.
 - **One order.** Every collection of schema objects is in source order: by file, in ordinal order of the relative paths,

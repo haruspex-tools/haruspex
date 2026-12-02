@@ -7,7 +7,8 @@ namespace Haruspex.Analysers;
 /// What a closed hierarchy is, as haruspex writes one (docs/decisions/0031-the-model-is-closed-hierarchies-of-records.md): an
 /// abstract class (a record, usually) of haruspex whose every constructor is <c>private</c>, <c>private protected</c> or
 /// <c>internal</c>, so that only its own assembly can derive from it. Its cases are the types that do and are not abstract
-/// themselves.
+/// themselves. A record's copy constructor, and a friend assembly's access to the others, are ways round that the language
+/// leaves, which <see cref="ExhaustiveSwitchAnalyser.ForeignCase"/> (HX0004) refuses.
 /// </summary>
 internal static class ClosedHierarchies
 {
@@ -136,11 +137,12 @@ internal static class ClosedHierarchies
 
     /// <summary>
     /// Whether the type is one of haruspex's own and no other assembly can call a constructor of it: each is private, private
-    /// protected or internal. Read from another assembly, such constructors are not there at all (the compiler imports only
-    /// what that assembly could call), which says the same. The copy constructor the compiler writes for a record is
-    /// protected, but a derived record calls it only from its own, which must chain to one of the others; it is recognised by
-    /// its shape, one parameter of the record's own type, since read from another assembly it is not marked as written by the
-    /// compiler. A library's abstract type is never taken to be closed: its derived types that this compilation can't see
+    /// protected or internal. Read from another assembly, some of them may not be there at all (the compiler need not import
+    /// what that assembly can't call), which says the same. The copy constructor the compiler writes for a record is passed
+    /// over: it is protected, and C# allows nothing narrower for a record that isn't sealed (CS8878), so every record root
+    /// has one. Another assembly can derive a case through it (<c>: base(other)</c>), which
+    /// <see cref="ExhaustiveSwitchAnalyser.ForeignCase"/> (HX0004) refuses. It is recognised by its shape, one parameter of the
+    /// record's own type, since read from another assembly it is not marked as written by the compiler. A library's abstract type is never taken to be closed: its derived types that this compilation can't see
     /// would be cases no switch could name.
     /// </summary>
     private static bool IsClosed(INamedTypeSymbol type) =>
