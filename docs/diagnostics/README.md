@@ -80,7 +80,7 @@ reason.
 
 | Code | Severity | What |
 |---|---|---|
-| [HAR3001](HAR3001.md) | error | A config file can't be read |
+| [HAR3001](HAR3001.md) | error | A config file, or a file it names, can't be read |
 | [HAR3002](HAR3002.md) | error | The config file isn't JSON |
 | [HAR3003](HAR3003.md) | error | A key is written twice in one object |
 | [HAR3004](HAR3004.md) | error | An unknown setting |

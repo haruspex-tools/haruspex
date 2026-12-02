@@ -12,8 +12,8 @@ public static class ConfigCodes
     private const DiagnosticSeverity Error = DiagnosticSeverity.Error;
     private const DiagnosticSeverity Warning = DiagnosticSeverity.Warning;
 
-    /// <summary>The config file, or a schema file it names, can't be read.</summary>
-    public static DiagnosticCode Unreadable { get; } = new(3001, Error, "A config file can't be read");
+    /// <summary>The config file, or a file it names (a schema file, or an OpenAPI document read from disk or fetched), can't be read.</summary>
+    public static DiagnosticCode Unreadable { get; } = new(3001, Error, "A config file, or a file it names, can't be read");
 
     /// <summary>The text isn't JSON, with the comments and trailing commas the file allows.</summary>
     public static DiagnosticCode NotJson { get; } = new(3002, Error, "The config file isn't JSON");
