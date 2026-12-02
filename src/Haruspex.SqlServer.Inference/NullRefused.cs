@@ -11,7 +11,7 @@ internal sealed record NullRefused : NullArgument
         By = by;
     }
 
-    /// <summary>Each statement that ends a path the NULL takes, in the order of the body: at least one, and none throws.</summary>
+    /// <summary>Each statement that ends a path the NULL takes, in the order of the body: at least one, and an empty list throws.</summary>
     public EquatableArray<NullError> By
     {
         get;

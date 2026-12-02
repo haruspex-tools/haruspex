@@ -56,8 +56,9 @@ every writer of a parameter builds an `IrNullArgument` (inference's `IrBuilder`,
 databases keeps its rule: refused where either refuses, with the candidate's errors where both do and its default refused where
 both have one and either refuses it, and otherwise the candidate's. Inference's own `NullArgument` has the same three cases
 (`NullUntested`, `NullAccepted`, `NullRefused`), where it held refusals beside an acceptance and a flag for whether the body
-tested the parameter, and `IrBuilder` maps case to case (choice 5). The IR's text is unchanged (`NullArgumentTypeTests`,
-`IrRecordRulesTests`).
+tested the parameter, and `IrBuilder` maps case to case (choice 5). `NullArgumentTypeTests` shows each state that can't be built
+refused by the compiler, and `IrRecordRulesTests` the one left refused when the file is written. The IR's text is unchanged: no
+snapshot changed.
 
 **Context.** Richard, 2 Dec 2026, asking for the write-time check: "In the end I'd really like to generate C# types from the JSON
 Schema to make invalid values impossible to represent." A design the same day tried four approaches on a branch never merged:

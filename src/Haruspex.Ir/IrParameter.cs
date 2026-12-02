@@ -32,8 +32,8 @@ public sealed record IrParameter(string Name, IrType Type, bool HasDefault, bool
 
     /// <summary>
     /// What a NULL argument does (0.43): untested, accepted with why, or refused with what refuses it, one value so the three can't
-    /// disagree (<see cref="IrNullArgument"/>). Untested unless a walk of the body said otherwise, and always for an OUTPUT or a
-    /// table-valued parameter.
+    /// disagree (<see cref="IrNullArgument"/>). Untested unless a walk of the body said otherwise. Inference walks no OUTPUT or
+    /// table-valued parameter, and the reader refuses one that is refused; nothing here holds either.
     /// </summary>
     public IrNullArgument Null
     {

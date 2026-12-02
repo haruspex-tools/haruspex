@@ -4,7 +4,8 @@ namespace Haruspex.Ir;
 
 /// <summary>
 /// A NULL argument fails every call, so a caller may not send one; a client may then refuse NULL itself, which changes nothing the
-/// procedure would have done. Only an input parameter that isn't table-valued is refused, which the reader holds.
+/// procedure would have done. Inference refuses only an input parameter that isn't table-valued, and the reader refuses a refused
+/// OUTPUT or table-valued one; the type itself can be built on any parameter.
 /// </summary>
 public sealed record IrNullRefused : IrNullArgument
 {
@@ -16,7 +17,7 @@ public sealed record IrNullRefused : IrNullArgument
         DefaultRefused = defaultRefused;
     }
 
-    /// <summary>Each statement that ends a path the NULL takes, in the order of the body: at least one, and none throws.</summary>
+    /// <summary>Each statement that ends a path the NULL takes, in the order of the body: at least one, and an empty list throws.</summary>
     public EquatableArray<IrRefusal> By
     {
         get;
