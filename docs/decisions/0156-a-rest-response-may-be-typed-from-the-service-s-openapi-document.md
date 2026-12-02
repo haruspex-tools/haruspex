@@ -73,11 +73,12 @@ the document doesn't give for every status, or gives in a form haruspex can't re
 - **A URL is a fetch, on every run.** The document is fetched with the platform's HTTP client, sending no credentials and no
   cookies, over `https`, or over `http` from the machine itself only (`localhost`, `127.0.0.1`, `::1`), within 30 seconds. A
   fetch that can't connect, a status other than 2xx and a document that isn't JSON are errors naming the URL, which stop the
-  run: never an unknown, and never an earlier copy. No redirect is followed: the IR names a document by the URL the config file
-  writes, so a redirect is an error naming where it points, and the person names that URL instead. A redirect followed could
-    leave `https` or reach another host while the IR named the first URL. A local file is the reproducible form, and the
-  documentation says so. Swagger 2.0 is not read (an error saying so): its schemas, media types and bodies are written in other
-  places, and reading it as OpenAPI 3 would claim what it doesn't say.
+  run: never an unknown, and never an earlier copy. So is every other way a fetch fails, a connection reset or a reply cut
+  short among them: the message names what went wrong, and no exception escapes the config reader. No redirect is followed:
+  the IR names a document by the URL the config file writes, so a redirect is an error naming where it points, and the person
+  names that URL instead. A redirect followed could leave `https` or reach another host while the IR named the first URL. A
+  local file is the reproducible form, and the documentation says so. Swagger 2.0 is not read (an error saying so): its
+  schemas, media types and bodies are written in other places, and reading it as OpenAPI 3 would claim what it doesn't say.
 - **YAML, for an OpenAPI document only** (the maintainer, 29 Nov 2026: "Yes, add YAML", kept "as contained as possible"). JSON is
   preferred. A document whose name, or URL's path, ends in `.yaml` or `.yml`, or that is served as YAML, is read as YAML, and so
   is a document its `$ref`s reach, which is part of it; the config file, schema files and `unlisted` stay JSON only. One type
