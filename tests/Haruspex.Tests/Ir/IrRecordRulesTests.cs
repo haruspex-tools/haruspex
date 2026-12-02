@@ -8,7 +8,8 @@ namespace Haruspex.Tests.Ir;
 /// The IR's records refuse, as they are built, a list of reasons the IR's schema refuses: by the constructor and by <c>with</c>
 /// alike, so such a record can't reach the writer (docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md).
 /// A flag that disagrees with its reasons needs no check: each flag is read from its reasons (<see cref="IrResult.MayBeAbsent"/>,
-/// <see cref="IrParameter.RefusesNull"/>).
+/// <see cref="IrParameter.RefusesNull"/>). A parameter's NULL argument is one value whose cases can't disagree
+/// (<c>NullArgumentTypeTests</c>).
 /// </summary>
 public class IrRecordRulesTests
 {
@@ -46,12 +47,10 @@ public class IrRecordRulesTests
     [Fact]
     public void A_parameter_accepted_for_a_reason_other_than_null_accepted_is_refused()
     {
-        var parameter = new IrParameter("@id", new IrScalar(IrScalarKind.Number, null, "int"), HasDefault: false, IsOutput: false);
+        var thrown = Assert.Throws<ArgumentException>(() => new IrNullAccepted([Reason(IrNullRule.NoRows)]));
 
-        var thrown = Assert.Throws<ArgumentException>(() => parameter with { AcceptedBecause = [Reason(IrNullRule.NoRows)] });
-
-        Assert.StartsWith("IrParameter.AcceptedBecause can't hold a reason of the rule no-rows (at db/p.sql:1:1): its reasons are of the rule null-accepted only", thrown.Message, StringComparison.Ordinal);
-        Assert.Single((parameter with { AcceptedBecause = [Reason(IrNullRule.NullAccepted)] }).AcceptedBecause);
+        Assert.StartsWith("IrNullAccepted.Because can't hold a reason of the rule no-rows (at db/p.sql:1:1): its reasons are of the rule null-accepted only", thrown.Message, StringComparison.Ordinal);
+        Assert.Single(new IrNullAccepted([Reason(IrNullRule.NullAccepted)]).Because);
     }
 
     /// <summary>
@@ -61,7 +60,7 @@ public class IrRecordRulesTests
     /// </summary>
     private static readonly Dictionary<string, Func<string>> Refused = new(StringComparer.Ordinal)
     {
-        ["a refused default on a parameter with no default"] = () => WithParameter(p => p with { HasDefault = false, DefaultRefused = true }),
+        ["a refused default on a parameter with no default"] = () => WithParameter(p => p with { HasDefault = false, Null = new IrNullRefused(p.RefusedBy, defaultRefused: true) }),
         ["a fold given with a match that isn't canonical"] = () => WithValueSet(set => set["match"] = "exact"),
         ["a canonical match without its fold"] = () => WithValueSet(set => set.Remove("fold")),
         ["a combined field with neither side"] = () =>
@@ -85,27 +84,6 @@ public class IrRecordRulesTests
     [MemberData(nameof(RefusedByTheSchema))]
     public void A_state_across_properties_the_records_can_hold_is_refused_by_the_writers_schema_check(string name) =>
         Assert.IsType<RuleBroken>(HaruspexSchema.Ir.Check(Refused[name]()));
-
-    /// <summary>
-    /// Two states a parameter can hold that the file has no place for, since the other field makes one moot: <c>acceptedBecause</c>
-    /// beside <c>refusedBy</c>, and <c>defaultRefused</c> without it. The writer refuses each, naming the parameter and the rule,
-    /// rather than leave the moot field out and drop what the record held without a word.
-    /// </summary>
-    [Fact]
-    public void A_refused_parameter_that_says_why_null_is_accepted_is_refused_by_the_writer()
-    {
-        var thrown = Assert.Throws<ArgumentException>(() => WithParameter(p => p with { AcceptedBecause = [Reason(IrNullRule.NullAccepted)] }));
-
-        Assert.StartsWith("The parameter @order_id of sales.get_order refuses NULL (IrParameter.RefusedBy) and says why NULL is accepted (IrParameter.AcceptedBecause), so it can't be written", thrown.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void A_refused_default_on_a_parameter_that_isn_t_refused_is_refused_by_the_writer()
-    {
-        var thrown = Assert.Throws<ArgumentException>(() => WithParameter(p => p with { RefusedBy = [], HasDefault = true, DefaultRefused = true }));
-
-        Assert.StartsWith("The parameter @order_id of sales.get_order has a refused default (IrParameter.DefaultRefused) but doesn't refuse NULL (IrParameter.RefusedBy is empty), so it can't be written", thrown.Message, StringComparison.Ordinal);
-    }
 
     /// <summary><see cref="IrSamples.Refusing"/>, written, with its refused parameter changed by <paramref name="change"/>.</summary>
     private static string WithParameter(Func<IrParameter, IrParameter> change)

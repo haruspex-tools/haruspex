@@ -234,18 +234,21 @@ public static partial class IrCombination
                 // Sent as OUTPUT, a parameter not declared so fails the call (error 8162); sent plain, an OUTPUT one takes the value. A
                 // NULL either database refuses (0.43) fails the call there, so it is refused, with the errors of the database that refuses
                 // it, the candidate's where both do; a reason for accepting it is kept only where both accept it.
+                // Left out only where both may be (0.45): an application that leaves it out fails against a database whose default is
+                // a NULL it refuses, so either such database makes it required, as either refusing NULL makes it refused.
+                var defaultRefused = old.HasDefault && parameter.HasDefault && (old.DefaultRefused || parameter.DefaultRefused);
                 combined.Add(parameter with
                 {
                     Type = type,
                     HasDefault = old.HasDefault && parameter.HasDefault,
                     IsOutput = old.IsOutput && parameter.IsOutput,
                     Description = Same(old.Description, parameter.Description),
-                    RefusedBy = parameter.RefusesNull ? parameter.RefusedBy : old.RefusedBy,
-                    AcceptedBecause = !parameter.RefusesNull && !old.RefusesNull ? parameter.AcceptedBecause : [],
-
-                    // Left out only where both may be (0.45): an application that leaves it out fails against a database whose default
-                    // is a NULL it refuses, so either such database makes it required, as either refusing NULL makes it refused.
-                    DefaultRefused = old.HasDefault && parameter.HasDefault && (old.DefaultRefused || parameter.DefaultRefused),
+                    Null = (parameter.Null, old.Null) switch
+                    {
+                        (IrNullRefused candidate, _) => new IrNullRefused(candidate.By, defaultRefused),
+                        (_, IrNullRefused baseline) => new IrNullRefused(baseline.By, defaultRefused),
+                        (var candidate, _) => candidate,
+                    },
                 });
             }
 

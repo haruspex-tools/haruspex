@@ -1,21 +1,18 @@
-using Haruspex.Collections;
-
 namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
 /// What a NULL argument for one input parameter does to a call of its procedure (<see cref="Walker.NullArguments"/>): it is
 /// refused when every path the NULL takes ends in an error before any statement with an effect outside the procedure, so a client
-/// that refuses the NULL itself changes nothing the procedure would have done. Otherwise it is accepted, with the first reason the
-/// walk met. Why: docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md.
+/// that refuses the NULL itself changes nothing the procedure would have done (<see cref="NullRefused"/>). Otherwise it is
+/// accepted, with the first reason the walk met where the body tests the parameter for NULL (<see cref="NullAccepted"/>), or it
+/// is untested and nothing is said (<see cref="NullUntested"/>). The IR's <c>IrNullArgument</c> has the same three cases, and the
+/// IR's builder maps one to the other, so a refusal beside a reason for accepting can't be built here either
+/// (docs/decisions/0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md). Why:
+/// docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md.
 /// </summary>
-/// <param name="RefusedBy">When refused, each statement that ends a path the NULL takes, in the order of the body.</param>
-/// <param name="Accepted">When accepted, why; null when refused.</param>
-/// <param name="Tested">
-/// Whether the body tests the parameter with a condition TRUE when it is NULL (<c>@x IS NULL</c>, <c>ISNULL(@x, '') = ''</c>): a
-/// test that looks like a guard. Only then is a reason for accepting the NULL worth recording.
-/// </param>
-internal sealed record NullArgument(EquatableArray<NullError> RefusedBy, NullAccepted? Accepted, bool Tested)
+internal abstract record NullArgument
 {
-    /// <summary>Whether a NULL argument fails every call: no path it takes succeeds, and at least one error ends one.</summary>
-    public bool Refused => Accepted is null && RefusedBy.Count > 0;
+    private protected NullArgument()
+    {
+    }
 }

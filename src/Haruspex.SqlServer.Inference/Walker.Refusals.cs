@@ -62,7 +62,7 @@ internal sealed partial class Walker
     {
         private readonly List<NullError> errors = [];
         private readonly Stack<List<NullPath>> catches = new();
-        private NullAccepted? accepted;
+        private (SourceLocation At, string Detail)? accepted;
         private bool tested;
 
         public NullArgument Of(StatementList statements)
@@ -75,10 +75,10 @@ internal sealed partial class Walker
             var end = Walk(statements.Statements, NullPath.Start);
             if (end is not null)
                 Succeeds(end, walker.source.At(walker.source.EndLine, walker.source.EndColumn), "the end of the procedure");
-            return new NullArgument(
-                accepted is null ? [.. errors.Distinct().OrderBy(e => e.At.Line).ThenBy(e => e.At.Column)] : [],
-                accepted,
-                tested);
+            // A reason for accepting the NULL is kept only where the body tests for it; the errors, only where nothing accepts it.
+            return accepted is { } why ? (tested ? new NullAccepted(why.At, why.Detail) : new NullUntested())
+                : errors.Count > 0 ? new NullRefused([.. errors.Distinct().OrderBy(e => e.At.Line).ThenBy(e => e.At.Column)])
+                : new NullUntested();
         }
 
         private NullPath? Walk(IEnumerable<TSqlStatement> statements, NullPath? path)
@@ -250,7 +250,7 @@ internal sealed partial class Walker
 
         private NullPath? Accept(SourceLocation at, string detail)
         {
-            accepted ??= new NullAccepted(at, detail);
+            accepted ??= (at, detail);
             return null;
         }
 
