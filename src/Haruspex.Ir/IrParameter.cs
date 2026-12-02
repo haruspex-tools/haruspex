@@ -42,7 +42,16 @@ public sealed record IrParameter(string Name, IrType Type, bool HasDefault, bool
     /// the rule <see cref="IrNullRule.NullAccepted"/>. Empty for a refused parameter, and for one the body never tests for NULL. It
     /// explains, and claims nothing an empty list doesn't: either way a caller may send NULL.
     /// </summary>
-    public EquatableArray<IrNullReason> AcceptedBecause { get; init; } = [];
+    /// <remarks>Each reason must be of that rule, which the schema requires: any other throws.</remarks>
+    public EquatableArray<IrNullReason> AcceptedBecause
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = IrReasonRules.Only(value, "IrParameter.AcceptedBecause", IrNullRule.NullAccepted);
+        }
+    } = [];
 
     /// <summary>
     /// Whether a NULL argument fails every call (<see cref="RefusedBy"/>), so a caller may not send one. False claims nothing: a

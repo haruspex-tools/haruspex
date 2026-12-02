@@ -73,6 +73,40 @@ it for input the tests never saw. Refusing the file is the soundness principle a
 shown to conform isn't claimed to. The check is cheap enough to be always on, and one place holding the schemas keeps the files
 checked against exactly what is published.
 
+## What the IR's records refuse as they are built
+
+A file is checked when it is written; a record that can't hold a bad state needs no check at all, and the earlier a bad state is
+refused, the nearer the message is to the code that made it. The IR's records go part of that way.
+
+- **A flag can't disagree with its reasons.** Each flag is read from its list of reasons, never stored beside it: a parameter
+  refuses NULL exactly when `IrParameter.RefusedBy` holds a refusal (`IrParameter.RefusesNull`), and a field is nullable, a result absent or
+  missing, an array's items or a record's values nullable, exactly when the list says why. So "`refusesNull` without `refusedBy`",
+  and its reverse, can't be built, and need no check.
+- **A list of reasons holds only the rules the schema allows it.** A result's `absentBecause` holds `no-rows` only; its
+  `missingBecause`, `not-run`, `not-in-both` or `declared`; a parameter's `acceptedBecause`, `null-accepted`. Each is checked when
+  it is set, by the constructor or by `with`, and any other rule throws, naming the record, the list and the rule
+  (`IrReasonRules`, `IrRecordRulesTests`).
+- **A rule across two properties isn't checked as a record is built.** A `with` sets properties one at a time, and the code that
+  combines two databases or applies an override sets two that must agree in one `with` (`IrParameter.HasDefault` and `IrParameter.DefaultRefused`, a
+  value set's `IrValueSet.Match` and `IrValueSet.Fold`), so a check in either setter would refuse a state on its way to a correct one. These are left to the
+  check when the file is written, which the table below says covers each, but for two that a record can hold and the writer leaves
+  out. A record that can't hold any of them is a matter for types generated from the schemas, below.
+
+| A record holding | The 0.46 schema | So |
+|---|---|---|
+| a parameter's `acceptedBecause` beside `refusedBy` | refuses it (`not` both `refusesNull` and `acceptedBecause`) | never written: the writer leaves `acceptedBecause` out of a refused parameter, so what the record held is lost without a word (a gap) |
+| `defaultRefused` without `refusedBy` | refuses it (`dependentRequired`) | never written: the writer writes `defaultRefused` only beside `refusedBy` (a gap, as above) |
+| `defaultRefused` without `hasDefault` | refuses it (`dependentSchemas`: `hasDefault` true) | refused when written (HAR6045) |
+| a value set's `fold` with a match that isn't `canonical` | refuses it (the match's branches) | refused when written |
+| a `canonical` match without a `fold` | refuses it | refused when written |
+| a fold that names no fold in `folds` | can't say it | refused by the reader only: one of the IR README's rules only the reader checks (a gap) |
+| a combined field with neither side | refuses it (`sides`: at least one property) | refused when written |
+| an object that names some of its result sets and not others | refuses it (named all or none) | refused when written |
+| a field that is `unnamed` outside a rowset's row | can't say it | refused by the reader only (a gap) |
+
+`IrRecordRulesTests` builds each state the schema refuses and sees the check refuse it, and shows the writer leaving out the two
+it drops.
+
 ## What this leaves for later
 
 Types generated from the schemas, so that an invalid value can't be built at all, are a design not yet made. Holding every

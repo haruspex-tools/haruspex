@@ -13,6 +13,9 @@ namespace Haruspex.Ir;
 /// </param>
 public sealed record IrResult(IrEncoding Encoding, IrType Type, EquatableArray<IrNullReason> AbsentBecause)
 {
+    /// <summary>The reasons given, each of the rule <see cref="IrNullRule.NoRows"/>, which the schema requires: any other throws.</summary>
+    public EquatableArray<IrNullReason> AbsentBecause { get; init => field = Absence(value); } = Absence(AbsentBecause);
+
     /// <summary>Whether the result can arrive with no value at all, which <see cref="AbsentBecause"/> explains.</summary>
     public bool MayBeAbsent => AbsentBecause.Count > 0;
 
@@ -23,7 +26,16 @@ public sealed record IrResult(IrEncoding Encoding, IrType Type, EquatableArray<I
     /// (<see cref="IrNullRule.Declared"/>). Readers follow one convention, stated in README.md: a missing set reads as <c>[]</c> for a
     /// rowset and <c>null</c> for a JSON result. Empty when the set is returned by every call that returns the sets before it.
     /// </summary>
-    public EquatableArray<IrNullReason> MissingBecause { get; init; } = [];
+    /// <remarks>Each reason must be of one of those three rules, which the schema requires: any other throws.</remarks>
+    public EquatableArray<IrNullReason> MissingBecause
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = IrReasonRules.Only(value, "IrResult.MissingBecause", IrNullRule.NotRun, IrNullRule.NotInBoth, IrNullRule.Declared);
+        }
+    } = [];
 
     /// <summary>Whether the result set may be missing from what arrives, which <see cref="MissingBecause"/> explains.</summary>
     public bool MayBeMissing => MissingBecause.Count > 0;
@@ -70,4 +82,6 @@ public sealed record IrResult(IrEncoding Encoding, IrType Type, EquatableArray<I
 
     private static int? Tighter(int? own, int? fromRows, Func<int, int, int> pick) =>
         own is { } a && fromRows is { } b ? pick(a, b) : own ?? fromRows;
+
+    private static EquatableArray<IrNullReason> Absence(EquatableArray<IrNullReason> reasons) => IrReasonRules.Only(reasons, "IrResult.AbsentBecause", IrNullRule.NoRows);
 }
