@@ -11,7 +11,8 @@ namespace Haruspex.Analysers;
 /// <see cref="ExhaustiveSwitchSuppressor"/> lets the compiler's own check stand for a switch expression. And a switch that
 /// handles every case may not also have a discard arm, or a <c>default</c> that only throws (HX0002): that arm stands for
 /// "can't happen", or quietly takes a case added later, and either way keeps it from failing the build at the switch that
-/// forgot it. And a case of a closed hierarchy that other assemblies can name must be one they can name (HX0003).
+/// forgot it. And a case of a closed hierarchy that other assemblies can name must be one they can name (HX0003), and no other
+/// assembly may derive a case at all (HX0004).
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ExhaustiveSwitchAnalyser : DiagnosticAnalyzer
@@ -46,8 +47,18 @@ public sealed class ExhaustiveSwitchAnalyser : DiagnosticAnalyzer
         isEnabledByDefault: true,
         description: "Every case of a closed hierarchy that other assemblies can name can be named by them too.");
 
+    /// <summary>A type derived from a closed hierarchy outside the hierarchy's own assembly.</summary>
+    public static readonly DiagnosticDescriptor ForeignCase = new(
+        "HX0004",
+        "A type outside a closed hierarchy's assembly derives from it",
+        "{0} derives from {1}, a closed hierarchy of {2}, which alone may add its cases: a switch over {1} knows only the cases {2} declares, and would take {0} into another case's arm, or skip it, without a word",
+        "Correctness",
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        description: "Only a closed hierarchy's own assembly derives from it, whatever the derived type's accessibility.");
+
     /// <inheritdoc/>
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [MissesCases, ThrowsForNoCase, HiddenCase];
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [MissesCases, ThrowsForNoCase, HiddenCase, ForeignCase];
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -62,17 +73,28 @@ public sealed class ExhaustiveSwitchAnalyser : DiagnosticAnalyzer
     }
 
     /// <summary>
-    /// In the assembly that declares a closed hierarchy, a case of it less visible than it (HX0003): another assembly compiles
-    /// against what it can see, so a switch there over the hierarchy would be taken to cover every case without that one.
+    /// A type derived from a closed hierarchy in another assembly (HX0004), and, in the assembly that declares the hierarchy, a
+    /// case of it less visible than it (HX0003). An abstract record's copy constructor is protected, and C# allows nothing
+    /// narrower (CS8878), so another assembly can derive a case through it however the hierarchy's other constructors are
+    /// written. A switch over the hierarchy knows only its own assembly's cases: an arm for a type the new case derives from
+    /// would take it, and a switch statement with no <c>default</c> would skip it, without a word. And another assembly compiles
+    /// against what it can see, so a case it can't name is one its switches over a hierarchy it can name would be taken to
+    /// cover without.
     /// </summary>
     private static void CheckCase(SymbolAnalysisContext context)
     {
         var type = (INamedTypeSymbol)context.Symbol;
-        if (ClosedHierarchies.IsVisibleOutside(type))
-            return;
         for (var root = type.BaseType; root is not null; root = root.BaseType)
         {
-            if (ClosedHierarchies.IsRoot(root) && ClosedHierarchies.IsVisibleOutside(root))
+            if (!ClosedHierarchies.IsRoot(root))
+                continue;
+            if (!SymbolEqualityComparer.Default.Equals(root.ContainingAssembly, type.ContainingAssembly))
+            {
+                context.ReportDiagnostic(Diagnostic.Create(ForeignCase, type.Locations[0], type.Name, root.Name, root.ContainingAssembly.Name));
+                return;
+            }
+
+            if (!ClosedHierarchies.IsVisibleOutside(type) && ClosedHierarchies.IsVisibleOutside(root))
             {
                 context.ReportDiagnostic(Diagnostic.Create(HiddenCase, type.Locations[0], type.Name, root.Name));
                 return;

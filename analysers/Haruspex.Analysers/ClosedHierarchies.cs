@@ -7,7 +7,8 @@ namespace Haruspex.Analysers;
 /// What a closed hierarchy is, as haruspex writes one (docs/decisions/0031-the-model-is-closed-hierarchies-of-records.md): an
 /// abstract class (a record, usually) of haruspex whose every constructor is <c>private</c>, <c>private protected</c> or
 /// <c>internal</c>, so that only its own assembly can derive from it. Its cases are the types that do and are not abstract
-/// themselves.
+/// themselves. A record's copy constructor, and a friend assembly's access to the others, are ways round that the language
+/// leaves, which <see cref="ExhaustiveSwitchAnalyser.ForeignCase"/> (HX0004) refuses.
 /// </summary>
 internal static class ClosedHierarchies
 {

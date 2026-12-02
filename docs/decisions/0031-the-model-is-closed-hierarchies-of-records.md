@@ -60,4 +60,30 @@ check's fact by which it is, and a message about a body's column names its table
 kind added later failed only at run time. Decision [0032](0032-a-switch-over-a-closed-hierarchy-is-exhaustive.md) closes the
 gap with an analyser, and the discard arms are gone.
 
+**Amended 2 Dec 2026.** "A constructor only its own assembly can call" was not the whole of it. An abstract record also has a
+copy constructor, which the compiler makes `protected` and C# allows no narrower for a record that isn't sealed (CS8878), so
+another assembly could derive a case through it whatever the record's own constructors say. And an assembly given another's
+internals (`InternalsVisibleTo`, as `Haruspex.Tests` is given Inference's, Config's and the emitters') can call a `private
+protected` constructor too, of a class root as of a record. A switch over the hierarchy knows only its assembly's cases: an arm
+for a type the new case derives from would take it, and a switch statement with no `default` would skip it, without a word. So a
+closed hierarchy is now also one that no type outside its assembly derives from, public or not, which the analyser rule HX0004
+holds (`analysers/README.md`; `ExhaustiveSwitchTests`, for a record root, a class root, a nested root, an internal root seen
+through `InternalsVisibleTo`, a generic root, an abstract case and a nested case). It runs on every project in the repository,
+the tests included, and every one builds under it: 37 closed hierarchies in nine assemblies, 33 roots and four abstract cases
+closed in turn (`Module`, `Function`, `UserType`, `Unresolved`), one generic (`Outcome<T>`) and two nested (`DmlTriggers.Visit`,
+`JsonPath.Step`), all records, none derived from outside its assembly. The command's own three (`EarlierIr`, `EarlierList` and
+`SinceLastRun`, a class) are written closed, but the analysers don't take its assembly, `haruspex`, as one of haruspex's
+(`ClosedHierarchies.IsClosed`), so no rule checks them.
+
+What HX0004 can't hold is an assembly built elsewhere, where haruspex's analysers don't run, against one of the packages:
+`Haruspex.Collections`, `Haruspex.Diagnostics`, `Haruspex.SqlServer.Model`, `Haruspex.SqlServer.Syntax` and
+`Haruspex.SqlServer.Sources` (the IR and the other layers are not packed). Such an assembly can derive a case of a package's
+hierarchy, and the package's own code may then meet it. Collections declares no closed hierarchy; Model switches over none of
+its own; Syntax and Sources switch over the model's hierarchies only on models their own readers build. Diagnostics takes
+outcomes and diagnostics from its caller, and none of its code takes a foreign case without a word (`ForeignCaseTests`):
+`Outcome<T>.Then`, `Outcome<T>.Select` and the formatter switch with no discard arm, so a foreign case throws
+`SwitchExpressionException`; `Outcome.Combine` and `Outcome.All` take anything but a `Succeeded<T>` as a failure, and a
+`Failed<T>` can't be built without an error, so a foreign case that holds none throws `ArgumentException` and one that holds an
+error fails, as it should. So no run-time guard is added, and HX0002 is unchanged.
+
 **See also:** [the guide, "The inputs and the model"](../internals/02-the-inputs-and-the-model.md); `docs/architecture.md`, on the Syntax layer.
