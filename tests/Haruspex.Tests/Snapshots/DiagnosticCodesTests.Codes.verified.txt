@@ -53,7 +53,7 @@ HAR2103 W The callers' UNMASK isn't applied [Haruspex.SqlServer.Inference.Infere
 HAR2104 W A declared result column narrower than the callee's [Haruspex.SqlServer.Inference.InferenceCodes.NarrowerDeclaredColumn]
 HAR2105 W Declared result sets the callee never returns [Haruspex.SqlServer.Inference.InferenceCodes.DeclaredSetsNeverMatch]
 HAR2106 W A result column the mssql driver keys by an empty name [Haruspex.SqlServer.Inference.InferenceCodes.UnnamedColumns]
-HAR3001 E A config file can't be read [Haruspex.Config.ConfigCodes.Unreadable]
+HAR3001 E A config file, or a file it names, can't be read [Haruspex.Config.ConfigCodes.Unreadable]
 HAR3002 E The config file isn't JSON [Haruspex.Config.ConfigCodes.NotJson]
 HAR3003 E A key is written twice in one object [Haruspex.Config.ConfigCodes.KeyTwice]
 HAR3004 E An unknown setting [Haruspex.Config.ConfigCodes.UnknownSetting]

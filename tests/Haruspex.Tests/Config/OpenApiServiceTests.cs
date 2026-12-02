@@ -657,6 +657,84 @@ public class OpenApiServiceTests
         Assert.IsType<Failed<HaruspexConfig>>(read);
     }
 
+    [Fact]
+    public void A_server_that_resets_the_connection_fails_the_fetch_naming_the_url_and_never_throws()
+    {
+        // A firewall or a service that crashes resets the connection. The reset races the client's connect: when it arrives before the
+        // client asks the socket for its remote end, HttpClient.Send throws a bare SocketException, not wrapped in an
+        // HttpRequestException; otherwise it throws an HttpRequestException. Which comes first depends on the machine, from about one
+        // fetch in two to one in a thousand, so the test makes many fetches at once, and each of them must fail the same way.
+        const int Fetches = 200;
+        using var dir = new TempDirectory();
+        using var server = LocalServer.Resetting();
+        var url = $"{server.Url}openapi.json";
+
+        var reads = new Outcome<HaruspexConfig>[Fetches];
+        Parallel.For(0, Fetches, new ParallelOptions { MaxDegreeOfParallelism = 20 }, i =>
+            reads[i] = Read(dir, $$"""{ "services": [{ "url": "https://billing.example/api", "openapi": "{{url}}" }] }"""));
+
+        Assert.All(reads, read =>
+        {
+            var problem = Assert.Single(read.Diagnostics);
+            Assert.Equal("HAR3001", problem.Code.ToString());
+            Assert.StartsWith($"cannot fetch the OpenAPI document {url}: ", problem.Message, StringComparison.Ordinal);
+            Assert.EndsWith(". A run never falls back to an earlier copy: keep a copy beside the config file and name that to work without the network.", problem.Message, StringComparison.Ordinal);
+            Assert.IsType<Failed<HaruspexConfig>>(read);
+        });
+    }
+
+    [Theory]
+    [InlineData("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100\r\nConnection: close\r\n\r\n{ \"openapi\"", "ended prematurely")]
+    [InlineData("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\nzz\r\n", "chunk")]
+    [InlineData("not an answer\r\n\r\n", "invalid status line")]
+    public void A_reply_that_isn_t_http_or_ends_early_fails_the_fetch_naming_the_url_and_what_went_wrong(string reply, string why)
+    {
+        // HttpClient reports each as an HttpRequestException whose own message is general ("Error while copying content to a stream.");
+        // what went wrong is in the innermost exception, which the message names after it.
+        using var dir = new TempDirectory();
+        using var server = LocalServer.Replying(reply);
+        var url = $"{server.Url}openapi.json";
+
+        var read = Read(dir, $$"""{ "services": [{ "url": "https://billing.example/api", "openapi": "{{url}}" }] }""");
+
+        var problem = Assert.Single(read.Diagnostics);
+        Assert.Equal("HAR3001", problem.Code.ToString());
+        Assert.StartsWith($"cannot fetch the OpenAPI document {url}: ", problem.Message, StringComparison.Ordinal);
+        Assert.Contains(why, problem.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.EndsWith(". A run never falls back to an earlier copy: keep a copy beside the config file and name that to work without the network.", problem.Message, StringComparison.Ordinal);
+        Assert.IsType<Failed<HaruspexConfig>>(read);
+    }
+
+    [Fact]
+    public void A_fetch_s_message_names_the_cause_after_a_general_one()
+    {
+        var failed = new HttpRequestException("An error occurred while sending the request.", new IOException("Unable to read data.", new IOException("Connection reset by peer")));
+
+        Assert.Equal("An error occurred while sending the request: Connection reset by peer.", OpenApiDocuments.WhatWentWrong(failed));
+    }
+
+    [Fact]
+    public void A_fetch_s_message_does_not_name_the_cause_twice()
+    {
+        // HttpClient writes a refused connection's or an unknown host's cause into its own message, with the host and port after it.
+        var refused = new SocketException((int)SocketError.ConnectionRefused);
+        var failed = new HttpRequestException($"{refused.Message} (127.0.0.1:9)", refused);
+
+        Assert.Equal($"{refused.Message} (127.0.0.1:9).", OpenApiDocuments.WhatWentWrong(failed));
+    }
+
+    [Fact]
+    public void A_content_type_that_can_t_be_parsed_is_no_media_type_and_the_document_is_read_as_json()
+    {
+        using var dir = new TempDirectory();
+        using var server = new LocalServer(_ => (200, Billing), ";;;/\"");
+
+        var read = Read(dir, $$"""{ "services": [{ "url": "https://billing.example/api", "openapi": "{{server.Url}}openapi.json" }] }""");
+
+        Assert.DoesNotContain(read.Diagnostics, d => d.IsError);
+        Assert.Single(read.Expected().Endpoints);
+    }
+
     [Theory]
     [InlineData("http://billing.example/openapi.json")]
     [InlineData("ftp://billing.example/openapi.json")]
@@ -670,7 +748,8 @@ public class OpenApiServiceTests
     }
 
     /// <summary>
-    /// A server on this machine that answers each request with what <c>answer</c> gives for its path; no test reaches the network.
+    /// A server on this machine that answers each request with what <c>answer</c> gives for its path, or misbehaves as a test needs
+    /// (<see cref="HangingUp"/>, <see cref="Resetting"/>, <see cref="Replying"/>); no test reaches the network.
     /// </summary>
     /// <remarks>
     /// It listens on port 0, so the system gives it a free port and it keeps that port from the start. Choosing a free port first
@@ -685,20 +764,24 @@ public class OpenApiServiceTests
         private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
         private readonly TcpListener listener = new(IPAddress.Loopback, 0);
-        private readonly Func<string, (int Status, string Body)>? answer;
-        private readonly string contentType;
+
+        /// <summary>The whole reply, status line to body, for a request's path; null to hang up without one.</summary>
+        private readonly Func<string, string>? reply;
+
+        /// <summary>Whether each connection is reset as soon as it is accepted, before the request is read.</summary>
+        private readonly bool resets;
+
         private readonly Thread thread;
 
         public LocalServer(Func<string, (int Status, string Body)> answer, string contentType = "application/json")
+            : this(path => Reply(answer(path), contentType), resets: false)
         {
-            this.answer = answer;
-            this.contentType = contentType;
-            thread = Start();
         }
 
-        private LocalServer()
+        private LocalServer(Func<string, string>? reply, bool resets)
         {
-            contentType = "";
+            this.reply = reply;
+            this.resets = resets;
             thread = Start();
         }
 
@@ -706,7 +789,16 @@ public class OpenApiServiceTests
         /// A server that reads each request and closes the connection without answering, so a request to it gets no answer at all.
         /// It reads the request first because closing with unread bytes would reset the connection rather than close it.
         /// </summary>
-        public static LocalServer HangingUp() => new();
+        public static LocalServer HangingUp() => new(null, resets: false);
+
+        /// <summary>
+        /// A server that resets each connection as soon as it accepts it, as a firewall or a crashing service may: it closes the socket
+        /// with a linger of zero, which sends a reset rather than closing in order.
+        /// </summary>
+        public static LocalServer Resetting() => new(null, resets: true);
+
+        /// <summary>A server that reads each request and writes <paramref name="text"/> as the reply, whether or not it is HTTP.</summary>
+        public static LocalServer Replying(string text) => new(_ => text, resets: false);
 
         public string Url => $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/";
 
@@ -744,6 +836,12 @@ public class OpenApiServiceTests
 
                 using (socket)
                 {
+                    if (resets)
+                    {
+                        socket.LingerState = new LingerOption(enable: true, seconds: 0);
+                        continue;
+                    }
+
                     try
                     {
                         Answer(socket);
@@ -773,20 +871,27 @@ public class OpenApiServiceTests
 
             lock (Paths)
                 Paths.Add(path);
-            if (answer is null)
-                return;
+            if (reply is not null)
+                stream.Write(Encoding.UTF8.GetBytes(reply(path)));
+        }
 
-            var (status, body) = answer(path);
+        /// <summary>
+        /// An HTTP/1.1 reply of <paramref name="answer"/>'s status and body, served as <paramref name="contentType"/>; for a redirect, the
+        /// body is where it points, sent as <c>Location</c>, and the reply has no body.
+        /// </summary>
+        private static string Reply((int Status, string Body) answer, string contentType)
+        {
+            var (status, body) = answer;
             var redirect = status is >= 300 and < 400;
-            var bytes = Encoding.UTF8.GetBytes(redirect ? "" : body);
-            var head = new StringBuilder()
+            var content = redirect ? "" : body;
+            return new StringBuilder()
                 .Append(CultureInfo.InvariantCulture, $"HTTP/1.1 {status} {Reason(status)}\r\n")
                 .Append(CultureInfo.InvariantCulture, $"Content-Type: {contentType}\r\n")
-                .Append(CultureInfo.InvariantCulture, $"Content-Length: {bytes.Length}\r\n")
+                .Append(CultureInfo.InvariantCulture, $"Content-Length: {Encoding.UTF8.GetByteCount(content)}\r\n")
                 .Append(redirect ? $"Location: {body}\r\n" : "")
-                .Append("Connection: close\r\n\r\n");
-            stream.Write(Encoding.ASCII.GetBytes(head.ToString()));
-            stream.Write(bytes);
+                .Append("Connection: close\r\n\r\n")
+                .Append(content)
+                .ToString();
         }
 
         /// <summary>

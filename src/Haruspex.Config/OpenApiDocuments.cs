@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using Haruspex.Diagnostics;
 using Haruspex.Yaml;
@@ -147,11 +148,34 @@ internal sealed class OpenApiDocuments(string directory, List<Diagnostic> proble
             body.CopyTo(copy);
             return (copy.ToArray(), response.Content.Headers.ContentType?.MediaType);
         }
-        // A fetch that takes too long ends with an exception whose inner one is a TimeoutException.
-        catch (Exception e) when (e is HttpRequestException or IOException or InvalidOperationException || e.InnerException is TimeoutException)
+        // What a fetch can throw: an HttpRequestException for most failures, a reply that isn't HTTP and a body cut short included; an
+        // IOException reading the body; a bare SocketException when the server resets the connection before the client has asked the
+        // socket for its remote end, which HttpClient doesn't wrap; and, for a fetch that takes too long, an exception whose inner one
+        // is a TimeoutException. Each is a fetch that failed, never an exception out of the config reader
+        // (docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md).
+        catch (Exception e) when (e is HttpRequestException or IOException or SocketException or InvalidOperationException || e.InnerException is TimeoutException)
         {
-            problems.Add(ConfigCodes.Unreadable.At(at, $"cannot fetch the OpenAPI document {uri}: {e.Message} A run never falls back to an earlier copy: keep a copy beside the config file and name that to work without the network."));
+            problems.Add(ConfigCodes.Unreadable.At(at, $"cannot fetch the OpenAPI document {uri}: {WhatWentWrong(e)} A run never falls back to an earlier copy: keep a copy beside the config file and name that to work without the network."));
             return (null, null);
         }
+    }
+
+    /// <summary>
+    /// What went wrong in a fetch, as one sentence: the exception's message, and, after an <see cref="HttpRequestException"/>'s, its
+    /// innermost cause's. An <see cref="HttpRequestException"/> often says only that sending or reading failed ("An error occurred
+    /// while sending the request."), and what failed is in the exception it wraps ("Connection reset by peer"). When its own message
+    /// already names the cause, as for a refused connection or an unknown host ("Connection refused (127.0.0.1:9)"), the cause is
+    /// not said twice.
+    /// </summary>
+    internal static string WhatWentWrong(Exception e)
+    {
+        var cause = e;
+        while (cause.InnerException is { } inner)
+            cause = inner;
+        var said = e.Message.TrimEnd('.');
+        var why = cause.Message.TrimEnd('.');
+        if (e is HttpRequestException && cause != e && !said.Contains(why, StringComparison.Ordinal))
+            said += $": {why}";
+        return said + ".";
     }
 }
