@@ -309,6 +309,44 @@ public class ExplainTests
     }
 
     [Fact]
+    public void A_baseline_side_standing_for_types_of_different_SQL_types_says_no_one_is_recorded_not_that_it_isn_t_a_scalar()
+    {
+        // The baseline returns ref as an int from one branch and a decimal(9,2) from the other: its side has no one SQL type.
+        const string Now = "CREATE PROCEDURE shop.order_ref @order_id int AS\nSELECT o.order_id AS ref FROM shop.customer_order AS o;";
+        using var folder = Generated(Now);
+        folder.File("release/db/tables.sql", Tables);
+        folder.File("release/db/procedures.sql", """
+            CREATE PROCEDURE shop.order_ref @order_id int AS
+            IF @order_id = 1 SELECT o.order_id AS ref FROM shop.customer_order AS o
+            ELSE SELECT l.price AS ref FROM shop.order_line AS l;
+            """);
+        Assert.Equal(0, Run(folder, "generate", "--baseline", "release/db").ExitCode);
+
+        var output = Run(folder, "explain", "shop.order_ref", "ref").Output;
+
+        Assert.Contains("  baseline (release/db): no one SQL type recorded, always, never null\n", output, StringComparison.Ordinal);
+        Assert.Contains("    from shop.customer_order.order_id (int), declared at tables.sql:2:5\n", output, StringComparison.Ordinal);
+        Assert.Contains("    from shop.order_line.price (decimal(9,2)), declared at tables.sql:9:5\n", output, StringComparison.Ordinal);
+        Assert.Contains("  candidate (db): int, always, never null\n", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_side_of_a_value_that_isn_t_a_scalar_says_no_one_SQL_type_is_recorded()
+    {
+        // JSON text built by FOR JSON is typed by its content, not as a scalar, so the IR records no SQL type for it.
+        const string Lines = "(SELECT l.line_id FROM shop.order_line AS l WHERE l.order_id = o.order_id FOR JSON PATH) AS lines";
+        using var folder = Generated($"CREATE PROCEDURE shop.order_lines AS\nSELECT o.order_id, {Lines} FROM shop.customer_order AS o;");
+        folder.File("release/db/tables.sql", Tables);
+        folder.File("release/db/procedures.sql", "CREATE PROCEDURE shop.order_lines AS\nSELECT o.order_id FROM shop.customer_order AS o;");
+        Assert.Equal(0, Run(folder, "generate", "--baseline", "release/db").ExitCode);
+
+        var output = Run(folder, "explain", "shop.order_lines", "lines").Output;
+
+        Assert.Contains("  baseline (release/db): doesn't return the key\n", output, StringComparison.Ordinal);
+        Assert.Contains("  candidate (db): no one SQL type recorded, always, may be null\n", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_baseline_read_from_an_ir_that_records_no_source_columns_is_said_to_have_no_derivations()
     {
         using var folder = Generated();

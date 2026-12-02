@@ -126,7 +126,7 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
             return;
         }
 
-        Say(output, $"  {name} ({source}): {side.Sql ?? "not a scalar"}, {IrWireNames.Of(side.Presence)}, {(side.NullableBecause.Count == 0 ? "never null" : "may be null")}");
+        Say(output, $"  {name} ({source}): {side.Sql ?? "no one SQL type recorded"}, {IrWireNames.Of(side.Presence)}, {(side.NullableBecause.Count == 0 ? "never null" : "may be null")}");
         if (baseline && BaselineSaysNoSources)
             Say(output, "    the baseline was read from an IR that doesn't say where its fields came from");
         Steps(output, side.From, side.NullableBecause, baseline, "    ");
