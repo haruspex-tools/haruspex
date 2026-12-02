@@ -21,8 +21,8 @@ internal static class Generate
             // Read before it is written over: what the folder held is what this run is compared with.
             progress.Step($"writing {DisplayPath.From(request.WorkingDirectory, module.Out)}");
             var earlier = EarlierOutput.Read(module);
-            return Write(module)
-                .Select(paths => Tidied(module, paths, earlier.List, narrowed: request.Include.Count > 0))
+            return Write(module, request.Schemas)
+                .Select(paths => Tidied(module, paths, earlier.List, narrowed: request.Include.Count > 0, request.Schemas))
                 .Select(written => (Written: written, Since: SinceLastRun.Of(earlier, module, written.Unknowns)));
         });
         return run switch
@@ -91,7 +91,7 @@ internal static class Generate
     /// file's backup. The folder is created here, after every other step has succeeded, so a run that fails before writing creates
     /// nothing.
     /// </summary>
-    private static Outcome<EquatableArray<string>> Write(EmittedModule module)
+    private static Outcome<EquatableArray<string>> Write(EmittedModule module, OwnSchemas schemas)
     {
         var folder = module.Out;
         var run = Guid.NewGuid().ToString("N");
@@ -99,6 +99,10 @@ internal static class Generate
             .Concat(module.Files.Select(f => (Path: module.PathOf(f), f.Text)))
             .Select(o => new Staged(o.Path, o.Text, Path.Join(folder, $".{Path.GetFileName(o.Path)}.{run}.tmp"), Path.Join(folder, $".{Path.GetFileName(o.Path)}.{run}.old")))
             .ToList();
+        // Checked before anything is written, the folder included: an IR that breaks its schema leaves the folder as it was.
+        if (OwnSchemas.Refusal(schemas.Ir, module.IrPath, staged[0].Text, "Nothing is written.") is { } refusal)
+            return new Failed<EquatableArray<string>>([refusal]);
+
         var kept = new HashSet<string>(StringComparer.Ordinal);
         try
         {
@@ -156,7 +160,7 @@ internal static class Generate
     /// <c>--include</c> is a one-off look at part of the module, so it removes nothing: what it doesn't write is carried onto the
     /// new list, for the next full run to remove or write again.
     /// </summary>
-    private static Written Tidied(EmittedModule module, EquatableArray<string> paths, EarlierList earlier, bool narrowed)
+    private static Written Tidied(EmittedModule module, EquatableArray<string> paths, EarlierList earlier, bool narrowed, OwnSchemas schemas)
     {
         var list = Path.Join(module.Out, OutputList.FileName);
         var at = new FileLocation(list);
@@ -202,12 +206,19 @@ internal static class Generate
                 break;
         }
 
+        var text = OutputList.Text([.. names, .. kept]);
+        if (OwnSchemas.Refusal(schemas.FileList, list, text, "The module is written, but the list isn't: the next run goes by the list that is there, if any, which may not name every file this run wrote.") is { } refusal)
+        {
+            warnings.Add(refusal);
+            return new Written(module, paths, [.. removed], [.. warnings]);
+        }
+
         var run = Guid.NewGuid().ToString("N");
         var temporary = Path.Join(module.Out, $".{OutputList.FileName}.{run}.tmp");
         var backup = Path.Join(module.Out, $".{OutputList.FileName}.{run}.old");
         try
         {
-            File.WriteAllText(temporary, OutputList.Text([.. names, .. kept]));
+            File.WriteAllText(temporary, text);
             PutInPlace(temporary, list, backup);
             Remove(backup);
         }

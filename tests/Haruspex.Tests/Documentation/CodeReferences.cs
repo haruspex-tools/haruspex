@@ -78,6 +78,12 @@ internal sealed partial class CodeReferences
         // The YAML library, named where its layer and its one use are listed.
         "YamlDotNet",
 
+        // A library the JSON Schema validator brings, named where the dependencies are listed.
+        "NodaTime",
+
+        // The property of Haruspex.Schemas' project file that names the IR version whose schema it holds.
+        "HaruspexIrVersion",
+
         // A layer planned but not yet built, in the layer table.
         "Haruspex.Emit.JsonSchema",
 
@@ -88,10 +94,11 @@ internal sealed partial class CodeReferences
 
     /// <summary>
     /// The first part of a dotted name that is .NET's or a package's namespace (<c>System.CommandLine</c>,
-    /// <c>Microsoft.Data.SqlClient</c>, <c>Testcontainers.MsSql</c>, <c>MSBuild.Sdk.SqlProj</c>, an SDK named where it isn't read),
+    /// <c>Microsoft.Data.SqlClient</c>, <c>Testcontainers.MsSql</c>, <c>MSBuild.Sdk.SqlProj</c>, an SDK named where it isn't read,
+    /// <c>Corvus.Text.Json</c>),
     /// named where a dependency is listed. Not checked.
     /// </summary>
-    public static readonly IReadOnlySet<string> OutsideNamespaces = new HashSet<string>(StringComparer.Ordinal) { "System", "Microsoft", "Testcontainers", "MSBuild" };
+    public static readonly IReadOnlySet<string> OutsideNamespaces = new HashSet<string>(StringComparer.Ordinal) { "System", "Microsoft", "Testcontainers", "MSBuild", "Corvus" };
 
     private static readonly Assembly[] Assemblies =
     [
@@ -105,6 +112,7 @@ internal sealed partial class CodeReferences
         typeof(IrDocument).Assembly,
         typeof(HaruspexConfig).Assembly,
         typeof(Haruspex.Yaml.YamlDocumentReader).Assembly,
+        typeof(Haruspex.Schemas.HaruspexSchema).Assembly,
         typeof(ZodEmitter).Assembly,
         typeof(JsonSchemaEmitter).Assembly,
         typeof(Haruspex.Emit.Mssql.MssqlEmitter).Assembly,

@@ -254,7 +254,10 @@ the last run's list names that this run doesn't write: a module taken out of `sp
 procedures, loses its files, and so does an emitter taken off `emit`. Taking the module `admin` out of the split removes
 `admin.zod.ts`, `admin.jsonschema.json` and `admin.mssql.ts` on the next run, and nothing else; the run says which files it
 removed. Commit the list with the other files: it is generated, and `check` compares it as it compares them
-([decision 0091](decisions/0091-generate-removes-only-the-files-its-list-names.md)).
+([decision 0091](decisions/0091-generate-removes-only-the-files-its-list-names.md)). Its shape is
+[`schemas/haruspex.files.schema.json`](../schemas/haruspex.files.schema.json), which each list is checked against before it is
+written, as every file haruspex writes is checked against its own
+([decision 0164](decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md)).
 
 ```json
 {

@@ -33,6 +33,12 @@ internal sealed class Terminal
     /// <summary>The environment's variables, by name.</summary>
     public IReadOnlyDictionary<string, string> Environment { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>
+    /// The schemas the files haruspex writes are checked against before they are written: its own, unless a test plants one that a
+    /// correct file breaks, to see the file refused.
+    /// </summary>
+    public OwnSchemas Schemas { get; init; } = OwnSchemas.Published;
+
     /// <summary>The clock a progress line waits on.</summary>
     public TimeProvider Clock { get; init; } = TimeProvider.System;
 

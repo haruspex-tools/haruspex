@@ -24,6 +24,9 @@ internal sealed record ModulesRequest(
     /// <summary>The build of haruspex that runs, which each module's request carries (<see cref="RunRequest.Build"/>).</summary>
     public required IrBuild Build { get; init; }
 
+    /// <summary>The schemas the files a run writes are checked against, which each module's request carries (<see cref="RunRequest.Schemas"/>).</summary>
+    public OwnSchemas Schemas { get; init; } = OwnSchemas.Published;
+
     /// <summary>Whether <c>--fit-only</c> asks <c>check</c> for the fit with the baseline alone, without the output folder.</summary>
     public bool FitOnly { get; init; }
 

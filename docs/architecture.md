@@ -26,6 +26,7 @@ others, published alone as a NuGet package from this repository. Each project un
 | `Haruspex.SqlServer.Inference` | shapes, nullability, presence and JSON structure, from bound bodies into the IR | files, zips, XML; the emitters; the config file | Collections, Diagnostics, Model, Syntax, Semantics, Ir; `Microsoft.SqlServer.TransactSql.ScriptDom` | never |
 | `Haruspex.Ir` | the IR model and its deterministic JSON | SQL of any dialect | Collections | may |
 | `Haruspex.Yaml` | reading a YAML document into JSON text, by YAML 1.2's core schema, for a service's OpenAPI document | anything else: the JSON it is read as, what the document means | nothing; `YamlDotNet` | never |
+| `Haruspex.Schemas` | the JSON Schemas of the files haruspex writes (the IR's, the config file's, the JSON report's and the files list's), as committed in `schemas/`, and whether a document conforms to one | what a document means, how it is written, the IR model | nothing; `Corvus.Text.Json`, `Corvus.Text.Json.Validator` | never |
 | `Haruspex.Config` | the config file: selection patterns, overrides as transformations of the IR, naming rules, emitter settings | SQL syntax | Collections, Diagnostics, Model, Ir, Yaml | may |
 | `Haruspex.Emit.Zod` | the IR and its own target | SQL, the model, the config file | Collections, Diagnostics, Ir | may |
 | `Haruspex.Emit.JsonSchema` | the IR and its own target | SQL, the model, the config file | Collections, Diagnostics, Ir | may |

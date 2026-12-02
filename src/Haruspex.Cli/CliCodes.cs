@@ -169,6 +169,12 @@ internal static class CliCodes
     public static DiagnosticCode BaselineOtherBuild { get; } = new(6043, DiagnosticSeverity.Warning, "A baseline whose claims are another build's");
 
     /// <summary>
+    /// A file haruspex was about to write doesn't conform to its own schema, or the check couldn't finish, so it isn't written: a
+    /// fault in haruspex, whose exit code is 3 (docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md).
+    /// </summary>
+    public static DiagnosticCode NotConformant { get; } = new(6045, DiagnosticSeverity.Error, "A file haruspex would write breaks its schema");
+
+    /// <summary>
     /// The codes with which a run fails though the command line and the config file may be right, so the exit code is 1, not 2:
     /// what <c>check</c> found differs from the files in the output folder, or can't be compared with it, or is incomplete; the
     /// application already running would fail on it; a change can't be bridged; or the baseline can't be read or is combined.

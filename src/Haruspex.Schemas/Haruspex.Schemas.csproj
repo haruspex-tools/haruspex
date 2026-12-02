@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>The JSON Schemas of the files haruspex writes, as committed in schemas/, and whether a document conforms to one.</Description>
+    <!-- The IR's version whose schema is held: the current one, IrDocument.CurrentVersion. Only the current version's is held, since
+         haruspex writes no other; SchemasTests fails until this names the version the model writes, when the IR's version moves. -->
+    <HaruspexIrVersion>0.46</HaruspexIrVersion>
+  </PropertyGroup>
+  <!-- The only project that refers to Corvus.Text.Json (ArchitectureTests): its run-time validator, which compiles a schema into an
+       evaluator in memory, with no code generation, so the Native AOT build stays free of warnings
+       (docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md). Corvus.Text.Json, which the validator
+       brings, is referred to directly as well, since this code uses its types (the parsed document, the results). -->
+  <ItemGroup>
+    <PackageReference Include="Corvus.Text.Json" />
+    <PackageReference Include="Corvus.Text.Json.Validator" />
+  </ItemGroup>
+  <!-- The committed files themselves, so that what is checked is what is published: never a copy that could differ. -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../schemas/haruspex.schema.json" LogicalName="haruspex.schema.json" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../schemas/haruspex.output.schema.json" LogicalName="haruspex.output.schema.json" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../schemas/haruspex.files.schema.json" LogicalName="haruspex.files.schema.json" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../schemas/ir/$(HaruspexIrVersion).schema.json" LogicalName="ir/$(HaruspexIrVersion).schema.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Haruspex.Tests" />
+  </ItemGroup>
+</Project>

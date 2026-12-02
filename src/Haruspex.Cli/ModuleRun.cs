@@ -423,14 +423,19 @@ internal static class ModuleRun
     ];
 
     /// <summary>
-    /// The exit code of a failed run, by what failed (the contract in the CLI's README): the input itself (SQL that doesn't read,
-    /// a DACPAC that can't be), output that can't be written, or a check that finds the module changed or can't compare it, is
-    /// 1; the command line or the config file, 2.
+    /// The exit code of a failed run, by what failed (the contract in the CLI's README): a file haruspex would write that breaks
+    /// its own schema, a fault in haruspex, is 3; the input itself (SQL that doesn't read, a DACPAC that can't be), output that
+    /// can't be written, or a check that finds the module changed or can't compare it, is 1; the command line or the config file, 2.
     /// </summary>
-    public static int ExitCode(IEnumerable<Diagnostic> found) =>
-        found.Any(d => d.IsError && (d.At is SourceLocation || d.Code == SourceCodes.UnreadablePackage || d.Code == SourceCodes.UnreadableScript || d.Code == CliCodes.CannotWrite || CliCodes.CheckFailures.Contains(d.Code)))
+    public static int ExitCode(IEnumerable<Diagnostic> found)
+    {
+        var errors = found.Where(d => d.IsError).ToList();
+        if (errors.Any(d => d.Code == CliCodes.NotConformant))
+            return HaruspexCli.ExitCodes.Internal;
+        return errors.Any(d => d.At is SourceLocation || d.Code == SourceCodes.UnreadablePackage || d.Code == SourceCodes.UnreadableScript || d.Code == CliCodes.CannotWrite || CliCodes.CheckFailures.Contains(d.Code))
             ? HaruspexCli.ExitCodes.Failed
             : HaruspexCli.ExitCodes.Usage;
+    }
 
     /// <summary>A failure of the command line's own (<see cref="CliCodes"/>), with no place.</summary>
     public static Failed<T> Refused<T>(DiagnosticCode code, string message) => new([code.At(null, message)]);

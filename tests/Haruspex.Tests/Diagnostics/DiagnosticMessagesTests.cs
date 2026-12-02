@@ -5,6 +5,7 @@ using Haruspex.Emit.JsonSchema;
 using Haruspex.Emit.Mssql;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
+using Haruspex.Schemas;
 using Haruspex.Tests.Cli;
 using Haruspex.Tests.Snapshotting;
 
@@ -40,7 +41,8 @@ public class DiagnosticMessagesTests
     /// <param name="args">The arguments, when not the standard ones.</param>
     /// <param name="arrange">What else the folder holds.</param>
     /// <param name="held">A file of the folder another process holds open, unshared, while the CLI runs.</param>
-    private static string[] Cli(string[] sql, string? config = null, string[]? args = null, Action<TempDirectory>? arrange = null, string? held = null)
+    /// <param name="terminal">The terminal it runs in, when not <see cref="FixedBuild.Terminal"/>.</param>
+    private static string[] Cli(string[] sql, string? config = null, string[]? args = null, Action<TempDirectory>? arrange = null, string? held = null, Terminal? terminal = null)
     {
         using var folder = new TempDirectory();
         folder.File("db/tables.sql", Tables);
@@ -53,7 +55,7 @@ public class DiagnosticMessagesTests
         using var output = new StringWriter();
         using var error = new StringWriter();
         // --verbose, so that every note is said: the notes are among the messages this test holds.
-        HaruspexCli.Run(["generate", "--verbose", .. args ?? (config is null ? ["db", "--include", "*.*", "--out", "out"] : [])], output, error, folder.Path, FixedBuild.Terminal);
+        HaruspexCli.Run(["generate", "--verbose", .. args ?? (config is null ? ["db", "--include", "*.*", "--out", "out"] : [])], output, error, folder.Path, terminal ?? FixedBuild.Terminal);
         return CliOutput.Shown(error.ToString(), folder.Path).TrimEnd('\n').Split('\n');
     }
 
@@ -450,6 +452,12 @@ public class DiagnosticMessagesTests
         (6028, () => AgainstBaseline(GetBook, GetBook + "\nSELECT count(*) AS books FROM lib.book;", "\"emit\": [\"zod\", \"mssql\"]")),
         (6029, () => AgainstBaseline(GetBook, GetBook, baseline: "release/Library.dacpac")),
         (6030, () => AgainstBaseline(GetBook, GetBook, baseline: "release.ir.json", arrange: f => f.File("release.ir.json", "{ \"irVersion\": \"0.9\" }"))),
+        (6045, () => Cli([GetBook], terminal: new Terminal
+        {
+            // A fault in haruspex, planted: the IR's schema with the version the IR names refused, as a writer that broke the schema would be.
+            Version = FixedBuild.Version,
+            Schemas = new OwnSchemas { Ir = HaruspexSchema.Planted(HaruspexSchema.Ir.Path, HaruspexSchema.Ir.Text.Replace($"\"const\": \"{IrDocument.CurrentVersion}\"", "\"const\": \"planted\"", StringComparison.Ordinal)) },
+        })),
         (6044, () => Cli([GetBook], args: ["db", "release.dacpac", "--include", "*.*", "--out", "out"], arrange: f => f.File("release.dacpac", ""))),
         (6043, () => AgainstBaseline(GetBook, GetBook, baseline: "release.ir.json", arrange: f =>
         {

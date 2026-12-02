@@ -55,12 +55,19 @@ internal static class Init
         var shown = EnglishList.Of(written);
         var (schemas, errors) = listed.Count > 0 ? Schemas(workingDirectory, written) : Schemas(chosen);
         var @out = Directory.Exists(Path.Join(workingDirectory, "src")) ? "src/db" : "generated";
+        var text = Text(written, @out, schemas, SchemaAddress.Of(SchemaAddress.ConfigFile, terminal));
+        if (OwnSchemas.Refusal(terminal.Schemas.Config, HaruspexConfig.FileName, text, "It isn't written.") is { } refusal)
+        {
+            error.WriteLine(refusal);
+            return HaruspexCli.ExitCodes.Internal;
+        }
+
         try
         {
             // CreateNew, so a file that appeared since the check above is left as it is.
             using var file = new FileStream(config, FileMode.CreateNew, FileAccess.Write);
             using var writer = new StreamWriter(file, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-            writer.Write(Text(written, @out, schemas, SchemaAddress.Of(SchemaAddress.ConfigFile, terminal)));
+            writer.Write(text);
         }
         catch (IOException e) when (File.Exists(config))
         {

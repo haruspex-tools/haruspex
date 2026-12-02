@@ -556,3 +556,6 @@ haruspex: warning HAR6043: the baseline release.ir.json holds the claims of the 
 HAR6044
 haruspex: error HAR6044: release.dacpac is a .dacpac, a whole database, so it can't be read with other sources: give it alone, or give only folders of .sql files.
 
+HAR6045
+out/haruspex.ir.json: error HAR6045: it would break its schema, schemas/ir/0.46.schema.json, at /irVersion (the rule at /properties/irVersion/const): Expected the value to be the string 'planted'. Nothing is written. This is a fault in haruspex, not in its input: please report it, with the command that was run.
+

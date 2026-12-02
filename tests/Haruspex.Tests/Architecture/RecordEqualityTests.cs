@@ -37,6 +37,7 @@ public class RecordEqualityTests
         [typeof(BuiltInFunction)] = "An entry of the catalogue of built-in functions, made once: the one object for its function.",
         [typeof(DatabaseModel)] = "The model a run reads, made once: the records that hold it are about that one model.",
         [typeof(QueryScope)] = "A scope binding made for one place in a body: two places with the same names are two scopes.",
+        [typeof(Haruspex.Cli.OwnSchemas)] = "The schemas a run checks what it writes against, made once (OwnSchemas.Published) or planted by a test: two requests holding the same set check against the same schemas.",
         [typeof(Delegate)] = "A rule given as a function, written once where it is declared: equal when it is the same method on the same target.",
     };
 

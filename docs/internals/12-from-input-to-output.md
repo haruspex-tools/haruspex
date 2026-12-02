@@ -110,14 +110,19 @@ var run = emitted.Then(module =>
     // Read before it is written over: what the folder held is what this run is compared with.
     progress.Step($"writing {DisplayPath.From(request.WorkingDirectory, module.Out)}");
     var earlier = EarlierOutput.Read(module);
-    return Write(module)
-        .Select(paths => Tidied(module, paths, earlier.List, narrowed: request.Include.Count > 0))
+    return Write(module, request.Schemas)
+        .Select(paths => Tidied(module, paths, earlier.List, narrowed: request.Include.Count > 0, request.Schemas))
         .Select(written => (Written: written, Since: SinceLastRun.Of(earlier, module, written.Unknowns)));
 });
 ```
 
+`Generate.Write` checks the IR's text against the IR's schema before it writes anything, and `Generate.Tidied` the list of files against its own,
+since a file that breaks the schema its readers trust would mislead them; one that does is refused, and nothing of it is written
+([decision 0164](../decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md)).
+
 At the end, `Generate.Run` turns the outcome into a `ModuleReport`: everything found, in the order it was found, and the exit
-code from what failed (the input itself or the write, 1; the command line or the config file, 2). It prints nothing. Keeping
+code from what failed (the input itself or the write, 1; the command line or the config file, 2; a file that would break its
+own schema, which isn't written, 3). It prints nothing. Keeping
 what a run found apart from how it is printed lets one run be printed for a person, as JSON for a tool or as SARIF for a code
 scanner, each from the same report.
 

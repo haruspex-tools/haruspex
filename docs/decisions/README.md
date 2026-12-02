@@ -137,6 +137,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0161](0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md) | 1 Dec 2026 | A parameter whose NULL default a guard refuses is required, and a condition that can't raise fails no call |
 | [0162](0162-the-ir-is-reset-at-0-46-and-read-alone.md) | 1 Dec 2026 | The IR is reset at 0.46 and read alone |
 | [0163](0163-what-no-release-has-carried-changes-without-compatibility.md) | 2 Dec 2026 | What no release has carried changes without compatibility: `jsonSchema`, and a code removed |
+| [0164](0164-every-file-haruspex-writes-is-checked-against-its-schema.md) | 2 Dec 2026 | Every file haruspex writes is checked against its schema before it is written, with Corvus.Text.Json's validator |
 
 ## Writing a record
 

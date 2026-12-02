@@ -5,7 +5,7 @@ haruspex reports it and what to do. A code's number, severity and meaning never 
 page and its number ([decision 0036](../decisions/0036-diagnostics-have-stable-codes.md)). The first digit is the step
 the code was born in.
 
-An **error** fails the run (exit code 1 or 2), and its page says what is still written: most stop the run before anything is
+An **error** fails the run (exit code 1 or 2, or 3 for [HAR6045](HAR6045.md), a fault in haruspex), and its page says what is still written: most stop the run before anything is
 written, some leave the output standing, and a run over several modules still writes each module that doesn't fail. A
 **warning** doesn't fail the run, and says what the output rests on that
 couldn't be checked, or what in the config file can go; a **note** says what the output is, such as an unknown with its
@@ -255,3 +255,4 @@ far.
 | [HAR6042](HAR6042.md) | error | A file generate would remove |
 | [HAR6043](HAR6043.md) | warning | A baseline whose claims are another build's |
 | [HAR6044](HAR6044.md) | error | Several sources name a project or a package |
+| [HAR6045](HAR6045.md) | error | A file haruspex would write breaks its schema |

@@ -200,7 +200,7 @@ Fixed, so scripts and CI can rely on them. A run over several modules exits with
 | 0 | Success, with or without warnings and notes; `init` wrote its file |
 | 1 | The input has errors (SQL that doesn't parse, an object defined twice, a file that isn't a DACPAC), the output couldn't be written, or a check failed (a baseline's included); or `init` wrote its file, but reading the source found errors |
 | 2 | The command line or the config file is wrong; or `init` wrote nothing: a config file is already there, or it found no database or more than one |
-| 3 | A fault in haruspex itself |
+| 3 | A fault in haruspex itself: an internal error, or a file it would write that breaks its own schema ([HAR6045](diagnostics/HAR6045.md)), which it doesn't write |
 
 ## Environment variables
 

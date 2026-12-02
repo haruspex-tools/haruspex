@@ -187,6 +187,10 @@ and the JSON's shape, are in [the command line's page](../../docs/command-line.m
   this run didn't write is removed, then the list is written anew; a file the list doesn't name is never removed, nor anything
   the list names outside the folder, with a character no name it writes has, or through a symbolic link, nor a folder. A run
   that fails before writing removes nothing, and so does one narrowed by `--include`.
+- **No file that breaks its schema.** The IR, the list of files, the config file `init` writes and the JSON report are each
+  checked against their schema in `schemas/` before they are written, and one that breaks it is not written at all: the run
+  reports [HAR6045](../../docs/diagnostics/HAR6045.md) and exits with 3, a fault in haruspex
+  ([decision 0164](../../docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md)).
 - **The same input gives the same bytes**, on every platform, so a CI check can compare the output with what is committed and checked out.
 - **`check` writes nothing, and fails on any change of claim**, said as the change: a field added or removed, a value that
   became nullable, a type that changed, a value set that grew. What only says where a claim came from (a location, a reason,

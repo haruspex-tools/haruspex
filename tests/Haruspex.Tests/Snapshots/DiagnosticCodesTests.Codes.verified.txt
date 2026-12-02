@@ -194,3 +194,4 @@ HAR6041 W A file no longer written can't be removed [Haruspex.Cli.CliCodes.Canno
 HAR6042 E A file generate would remove [Haruspex.Cli.CliCodes.NoLongerWritten]
 HAR6043 W A baseline whose claims are another build's [Haruspex.Cli.CliCodes.BaselineOtherBuild]
 HAR6044 E Several sources name a project or a package [Haruspex.Cli.CliCodes.SourcesNotFolders]
+HAR6045 E A file haruspex would write breaks its schema [Haruspex.Cli.CliCodes.NotConformant]

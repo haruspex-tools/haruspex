@@ -16,13 +16,18 @@ namespace Haruspex.Cli.Output;
 /// </summary>
 /// <param name="workingDirectory">The folder paths are shown from.</param>
 /// <param name="schema">The address of the schema each document names, the build's (<see cref="SchemaAddress"/>).</param>
-internal sealed class JsonReport(string workingDirectory, string schema)
+/// <param name="schemas">The schemas a report is checked against before it is written (<see cref="OwnSchemas"/>).</param>
+internal sealed class JsonReport(string workingDirectory, string schema, OwnSchemas schemas)
 {
     /// <summary>The format's version, which a tool checks.</summary>
     public const int Version = 1;
 
-    /// <summary>Writes the report of <paramref name="run"/> to <paramref name="output"/>, ending with a line break.</summary>
-    public void Write(RunReport run, TextWriter output)
+    /// <summary>
+    /// Writes the report of <paramref name="run"/> to <paramref name="output"/>, ending with a line break, once it is shown to conform
+    /// to its schema; when it isn't, writes nothing there and gives why (<see cref="CliCodes.NotConformant"/>), for standard error.
+    /// </summary>
+    /// <returns>Null when the report is written; otherwise why it isn't.</returns>
+    public Diagnostic? Write(RunReport run, TextWriter output)
     {
         using var buffer = new MemoryStream();
         using (var json = new Utf8JsonWriter(buffer, Options))
@@ -43,8 +48,11 @@ internal sealed class JsonReport(string workingDirectory, string schema)
             json.WriteEndObject();
         }
 
-        output.Write(Encoding.UTF8.GetString(buffer.ToArray()));
-        output.Write('\n');
+        var text = Encoding.UTF8.GetString(buffer.ToArray()) + "\n";
+        if (OwnSchemas.Refusal(schemas.Report, "the JSON report", text, "Nothing is written to standard output.") is { } refusal)
+            return refusal;
+        output.Write(text);
+        return null;
     }
 
     /// <summary>

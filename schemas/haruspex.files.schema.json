@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://haruspex.tools/schemas/main/haruspex.files.schema.json",
+  "title": "haruspex.files.json",
+  "description": "The files haruspex generate wrote to its output folder, kept beside them so that a later run removes a file of its own that it no longer writes and never one it didn't write. Generated and committed with the module; docs/configuration.md describes it under \"The files generate removes\".",
+  "type": "object",
+  "required": ["about", "files"],
+  "additionalProperties": false,
+  "properties": {
+    "about": { "description": "What the list is for, since JSON has no comments.", "type": "string", "minLength": 1 },
+    "files": {
+      "description": "Each file's path relative to the output folder, with / between names, sorted ordinally, each once.",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    }
+  }
+}

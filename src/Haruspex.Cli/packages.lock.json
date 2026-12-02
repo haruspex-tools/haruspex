@@ -8,6 +8,16 @@
         "resolved": "2.0.14",
         "contentHash": "15fyVO4aG6poR6IKmhM74zf7PUzaU6FZAGm2d3SQSO9yIyGAeo44e6t9qeKjjaqyMEqYdqcb2G1B0gpLoDU2cA=="
       },
+      "Corvus.Regex.Ecma262": {
+        "type": "Transitive",
+        "resolved": "1.0.15",
+        "contentHash": "wDC21MqsPI9L8PBs3dst8kebfY0rxE9KFiacCuk2Zwju6q3+DO49JFnQ61SwBBJgVUh2xSx2L6NQ4C6LXL6Vrg=="
+      },
+      "NodaTime": {
+        "type": "Transitive",
+        "resolved": "3.3.1",
+        "contentHash": "7zkTEqmakybTTuDuifpnzl5s8MkmpAdyvoqIPIO2+M2ThF8ixavPcPt1afPfFyCI+A6t3ySujgpGq/5iWc4/RQ=="
+      },
       "haruspex.collections": {
         "type": "Project"
       },
@@ -52,6 +62,13 @@
         "type": "Project",
         "dependencies": {
           "Haruspex.Collections": "[0.0.0-preview, )"
+        }
+      },
+      "haruspex.schemas": {
+        "type": "Project",
+        "dependencies": {
+          "Corvus.Text.Json": "[5.8.12, )",
+          "Corvus.Text.Json.Validator": "[5.8.12, )"
         }
       },
       "haruspex.sqlserver.inference": {
@@ -103,6 +120,25 @@
         "type": "Project",
         "dependencies": {
           "YamlDotNet": "[18.1.0, )"
+        }
+      },
+      "Corvus.Text.Json": {
+        "type": "CentralTransitive",
+        "requested": "[5.8.12, )",
+        "resolved": "5.8.12",
+        "contentHash": "B5aJHueyITHTh85+zy61ceTRXPm9PqZSAm+h5OiY5BvSXIzUY2Vj/StOnta2a20neaVcJumfQtmEXeEcA4ED+g==",
+        "dependencies": {
+          "Corvus.Regex.Ecma262": "1.0.15",
+          "NodaTime": "3.3.1"
+        }
+      },
+      "Corvus.Text.Json.Validator": {
+        "type": "CentralTransitive",
+        "requested": "[5.8.12, )",
+        "resolved": "5.8.12",
+        "contentHash": "yXDiNmAw+6ycu0ss7xu7/xL5NUbyd2y0HnnHVBwSXzrxWkQkNq5asUH+FPmAgDAESHA7XXxV0zn6Htv4r8tcXQ==",
+        "dependencies": {
+          "Corvus.Text.Json": "5.8.12"
         }
       },
       "Microsoft.SqlServer.TransactSql.ScriptDom": {

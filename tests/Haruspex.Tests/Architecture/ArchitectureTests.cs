@@ -90,6 +90,27 @@ public class ArchitectureTests
         Assert.Contains("YamlDotNet", Projects()["Haruspex.Yaml"].PackageReferences);
     }
 
+    /// <summary>
+    /// JSON Schema is checked in one place: only Haruspex.Schemas refers to Corvus.Text.Json, by its project file or its compiled
+    /// assembly, so the writers check their files through it and nothing else in haruspex takes the validator's dependencies on
+    /// (docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md).
+    /// </summary>
+    [Fact]
+    public void Only_haruspex_schemas_refers_to_the_json_schema_validator()
+    {
+        string[] corvus = ["Corvus.Text.Json", "Corvus.Text.Json.Validator"];
+        var others = Projects()
+            .Where(p => p.Key != "Haruspex.Schemas")
+            .Where(p => corvus.Any(p.Value.PackageReferences.Contains)
+                || (File.Exists(Path.Combine(AppContext.BaseDirectory, p.Value.AssemblyName + ".dll"))
+                    && AssemblyReferences(Path.Combine(AppContext.BaseDirectory, p.Value.AssemblyName + ".dll")).Any(r => r.StartsWith("Corvus.", StringComparison.Ordinal))))
+            .Select(p => p.Key)
+            .ToList();
+
+        Assert.Empty(others);
+        Assert.All(corvus, package => Assert.Contains(package, Projects()["Haruspex.Schemas"].PackageReferences));
+    }
+
     [Fact]
     public void Each_assembly_refers_only_to_what_its_layer_may_know()
     {

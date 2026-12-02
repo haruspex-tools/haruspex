@@ -196,7 +196,11 @@ internal static class HaruspexCli
     }
 
     /// <summary>Writes the run's report in <paramref name="format"/>.</summary>
-    private static void Report(RunReport report, OutputFormat format, OutputSettings settings, Streams streams)
+    /// <returns>
+    /// The run's exit code; 3 instead when the report can't be written because it would break its own schema, which standard error
+    /// then says.
+    /// </returns>
+    private static int Report(RunReport report, OutputFormat format, OutputSettings settings, Streams streams)
     {
         // In GitHub Actions, files are named from the repository's root, which is how GitHub finds them; the run may be in a
         // folder below it.
@@ -204,7 +208,12 @@ internal static class HaruspexCli
         switch (format)
         {
             case OutputFormat.Json:
-                new JsonReport(streams.WorkingDirectory, SchemaAddress.Of(SchemaAddress.Report, streams.Terminal)).Write(report, streams.Output);
+                if (new JsonReport(streams.WorkingDirectory, SchemaAddress.Of(SchemaAddress.Report, streams.Terminal), streams.Terminal.Schemas).Write(report, streams.Output) is { } refused)
+                {
+                    streams.Error.WriteLine(refused);
+                    return ExitCodes.Internal;
+                }
+
                 break;
             case OutputFormat.Sarif:
                 new SarifReport(root, streams.Terminal.Version).Write(report, streams.Output);
@@ -217,6 +226,8 @@ internal static class HaruspexCli
                 new TextReport(settings.Detail, settings.Output, settings.Error, streams.WorkingDirectory).Write(report, streams.Output, streams.Error);
                 break;
         }
+
+        return report.ExitCode;
     }
 
     /// <summary>What <c>--format</c> names; when it names none, annotations in GitHub Actions and text anywhere else.</summary>
@@ -359,6 +370,7 @@ internal static class HaruspexCli
             {
                 Baseline = parsed.GetValue(baseline),
                 Build = streams.Terminal.Build,
+                Schemas = streams.Terminal.Schemas,
                 FitOnly = command == CommandName.Check && parsed.GetValue(fitOnly),
             };
             var detail = parsed.GetValue(quiet) ? OutputDetail.Quiet : parsed.GetValue(verbose) ? OutputDetail.Verbose : OutputDetail.Normal;
@@ -366,8 +378,7 @@ internal static class HaruspexCli
             RunReport report;
             using (var progress = Progress.On(streams.Error, settings, streams.Terminal))
                 report = ModuleSet.Run(command, request, module => run(module, progress));
-            Report(report, Format(parsed.GetValue(format), streams.Terminal), settings, streams);
-            return report.ExitCode;
+            return Report(report, Format(parsed.GetValue(format), streams.Terminal), settings, streams);
         });
         return made;
     }

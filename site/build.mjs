@@ -59,7 +59,7 @@ function escape(text) {
  * sorted. The layout (each address with the file that answers it):
  *
  * - `/` (`index.html`): leads to the repository.
- * - `/schemas/main/<file>.json`: the config file's and the report's schemas, `schemas/*.json` in the working tree.
+ * - `/schemas/main/<file>.json`: the config file's, the report's and the files list's schemas, `schemas/*.json` in the working tree.
  * - `/schemas/v1.2.3/<file>.json`: the same schemas as each release's tag holds them.
  * - `/schemas/ir/<version>.schema.json`: every IR schema main or any tag holds; main's where both do, else the newest tag's.
  * - `/diagnostics/`, `/diagnostics/HAR2009`: lead to `docs/diagnostics/README.md` and `docs/diagnostics/HAR2009.md` on main.
