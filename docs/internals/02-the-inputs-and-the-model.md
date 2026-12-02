@@ -157,15 +157,17 @@ syntax into those values is one layer, Syntax (`SyntaxReader`, `ModuleReader`), 
 inference reads a body's own `CREATE TABLE #t` and `DECLARE @t TABLE` with, so a table declared in a body means what the
 same declaration means in the schema.
 
-What is one of several kinds is a *sum type*, the idea functional languages call an algebraic data type: a value is exactly
-one of a closed set of cases, each with its own fields. A function is a `ScalarFunction`, an `InlineFunction` or a
-`TableFunction`; what a module runs, its `ModuleBody`, is a `SqlBody`, a `ClrBody`, a `NoBody` or an `EncryptedBody`; a user type is an
-`AliasType` or a `ClrType`. C# has no sum types as such, so each is a *closed hierarchy*: an abstract record whose
-constructor only its own assembly can call, with a sealed record for each case. A reader matches on the case and gets
-exactly its fields; there is no field that is null for every case but one, and no case can be added from outside, so a
-`switch` over the cases is known to be complete. The alternative, one record with a kind and a field for each kind's data,
-makes every reader check the kind and then trust that the right field is set
-([decision 0031](../decisions/0031-the-model-is-closed-hierarchies-of-records.md)).
+What is one of several kinds is a *sum type*, the idea functional languages call an algebraic data type: a value is exactly one
+of a closed set of cases, each with its own fields. A function is a `ScalarFunction`, an `InlineFunction` or a `TableFunction`;
+what a module runs, its `ModuleBody`, is a `SqlBody`, a `ClrBody`, a `NoBody` or an `EncryptedBody`; a user type is an
+`AliasType` or a `ClrType`. C# has no sum types as such, so each is a *closed hierarchy*: an abstract record whose constructor
+only its own assembly can call, with a sealed record for each case. A reader matches on the case and gets exactly its fields;
+there is no field that is null for every case but one, and no case can be added from another of haruspex's assemblies, so a
+`switch` over the cases is known to be complete. A record's copy constructor is a way round the closed constructor that C#
+leaves open, which a build-time rule refuses in haruspex's own projects but not in an assembly built elsewhere (decision 0031's
+amendment of 2 Dec 2026). The alternative, one record with a kind and a field for each kind's data, makes every reader check the
+kind and then trust that the right field is set ([decision
+0031](../decisions/0031-the-model-is-closed-hierarchies-of-records.md)).
 
 ```mermaid
 flowchart TB

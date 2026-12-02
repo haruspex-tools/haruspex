@@ -7,15 +7,16 @@ as an analyser, never as a reference, so no package depends on them and nothing 
 
 A closed hierarchy is an abstract class of haruspex whose constructors no other assembly can call (`private protected`, as
 [decision 0031](../docs/decisions/0031-the-model-is-closed-hierarchies-of-records.md) writes them), so its cases are the types
-its own assembly derives from it. A record's copy constructor, which the compiler makes `protected`, is the one way in the
-language leaves, and HX0004 closes it wherever these analysers run. C# checks a switch over an enum for completeness but not one
-over such a class, so these do ([decision 0032](../docs/decisions/0032-a-switch-over-a-closed-hierarchy-is-exhaustive.md) argues
-why, and why not a package). A generic hierarchy is closed in the same way, and a switch over it with type arguments has as its
-cases the cases with the same arguments, which are what its patterns name. That holds when each case passes the root its own
-type parameters, each once, and has no others. A hierarchy with a case of another shape (a parameter the root doesn't fix, an
-argument built from one, a case closed over one argument while the switch's arguments are still parameters) is not taken as
-closed for that switch: the compiler's own check stands, and the switch needs its discard arm. A case closed over arguments
-other than a switch's concrete ones is not a case of it:
+its own assembly derives from it. The language leaves two ways round that: a record's copy constructor, which the compiler makes
+`protected`, and a friend assembly, one given the hierarchy's internals, which can call a `private protected` constructor.
+HX0004 closes both wherever these analysers run. C# checks a switch over an enum for completeness but not one over such a class,
+so these do ([decision 0032](../docs/decisions/0032-a-switch-over-a-closed-hierarchy-is-exhaustive.md) argues why, and why not a
+package). A generic hierarchy is closed in the same way, and a switch over it with type arguments has as its cases the cases
+with the same arguments, which are what its patterns name. That holds when each case passes the root its own type parameters,
+each once, and has no others. A hierarchy with a case of another shape (a parameter the root doesn't fix, an argument built from
+one, a case closed over one argument while the switch's arguments are still parameters) is not taken as closed for that switch:
+the compiler's own check stands, and the switch needs its discard arm. A case closed over arguments other than a switch's
+concrete ones is not a case of it:
 
 | Rule | What it says |
 |---|---|
