@@ -3,17 +3,19 @@
 **Date:** 21 Nov 2026
 
 **Decision.** The config file may declare that a table's column holds JSON of a JSON Schema
-(`"columns": { "shop.orders.settings": { "jsonSchema": "schemas/order-settings.schema.json" } }`, the key named so by [decision 0163](0163-what-no-release-has-carried-changes-without-compatibility.md)). The declaration is part of the column's
-type: inference reads it at every read of the column, as it reads the column's SQL type and its `CHECK` constraints, so it reaches
-every result the column's value reaches, through `json_query`, `FOR JSON`, variables, temporary tables, table variables, views,
-functions, `INSERT … EXEC` and `OUTPUT … INTO`. Read plainly, the column is JSON text of the schema's type; through `json_query`, live JSON of it.
-The IR records each declaration with the hash of every schema file it read (`columns`, IR 0.28), so that a changed schema is a
-change `haruspex check` reports, and lists, under `overrides`, a `column-json` claim on each object that reads a declared column.
-An object of a column's JSON may hold keys its schema doesn't list (it is `open`) unless the schema closes it, since its writer
-is an application, not `FOR JSON`; no emitter refuses such a key. A key its writer may have spelled with an escape may be missing
-from a path ([decision 0147](0147-a-key-a-writer-may-escape-may-be-missing-from-a-path.md)).
-It completes [decision 0017](0017-stored-json-is-typed-only-by-declaration.md): stored JSON is typed only by declaration, and this is
-the declaration.
+(`"columns": { "shop.orders.settings": { "jsonSchema": "schemas/order-settings.schema.json" } }`, the key named so by
+[decision 0163](0163-what-no-release-has-carried-changes-without-compatibility.md)). The declaration is part of the column's
+type: inference reads it at every read of the column, as it reads the column's SQL type and its `CHECK` constraints, so it
+reaches every result the column's value reaches, through `json_query`, `FOR JSON`, variables, temporary tables, table variables,
+views, functions, `INSERT … EXEC` and `OUTPUT … INTO`. Read plainly, the column is JSON text of the schema's type; through
+`json_query`, live JSON of it. The IR records each declaration with the hash of every schema file it read (`columns`, IR 0.28),
+so that a changed schema is a change `haruspex check` reports, and lists, under `overrides`, a `column-json` claim on each
+object that reads a declared column. An object of a column's JSON may hold keys its schema doesn't list (it is `open`) unless
+the schema closes it, since its writer is an application, not `FOR JSON`; no emitter refuses such a key. A key its writer may
+have spelled with an escape may be missing from a path
+([decision 0147](0147-a-key-a-writer-may-escape-may-be-missing-from-a-path.md)). It completes
+[decision 0017](0017-stored-json-is-typed-only-by-declaration.md): stored JSON is typed only by declaration, and this is the
+declaration.
 
 **Context.** A procedure that reads a JSON column through `json_query` returns JSON whose shape is in the data, so its result is
 unknown. Only the team that owns the column can say what every writer there ever was wrote, and it can say it once, for the column,

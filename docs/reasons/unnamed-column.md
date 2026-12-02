@@ -28,7 +28,8 @@ To change it, give the column a name.
 ## What it rests on
 
 SQL Server's refusals and the driver's rule are observed in `UnnamedColumnObservationTests`,
-`MssqlDriverObservationTests.UnnamedColumns.cs` and, for two columns of one name in `SELECT … INTO`, `SelectStarObservationTests`. `An_unnamed_column_makes_a_for_json_result_unknown` (`ConstructTests`) and
+`MssqlDriverObservationTests.UnnamedColumns.cs` and, for two columns of one name in `SELECT … INTO`,
+`SelectStarObservationTests`. `An_unnamed_column_makes_a_for_json_result_unknown` (`ConstructTests`) and
 `Several_whose_first_may_be_null_are_unknown_since_the_driver_drops_a_leading_null` (`IrUnnamedColumnTests`) show haruspex
 giving it.
 

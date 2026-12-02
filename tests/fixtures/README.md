@@ -20,7 +20,7 @@ this way is in [the guide's chapter *Observing the engine*](../../docs/internals
 | `expected/` | What haruspex must produce: the reviewed snapshots. | the snapshot tests |
 | `seed.sql` | The rows inserted after the schema is deployed, chosen to reach every case the IR allows. | the differential tests |
 | `runs.json` | The calls the differential tests make, with their arguments. | the differential tests |
-| `schemas/` | JSON Schemas the config file names for JSON a column holds (`parcels`: `"json": "schemas/options.schema.json"`). | `haruspex generate`, through the config file |
+| `schemas/` | JSON Schemas the config file names for JSON a column holds (`parcels`: `"jsonSchema": "schemas/options.schema.json"`). | `haruspex generate`, through the config file |
 | `queries/` | A project's query files, in the folder its config file's `"queries"` names (`shop`, `market`): typed and emitted as the command does, so they are checked by the project's snapshots. | `haruspex generate` |
 | `sql/` | Query files, when the fixture has any: the application's own SQL, typed against `database/` as `"queries": "sql"` in a config file in the fixture's folder would type it, so each query's id is its path from there (`sql/getOrderLines.sql`). Only a deployed fixture may have them, and each must be run. | the differential tests, which call each through its generated function |
 

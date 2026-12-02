@@ -1333,10 +1333,10 @@ so a setting and what it leaves in the document don't always share a name. Setti
 | Setting | What the IR records |
 |---|---|
 | `source` | `source.path`, or `source.paths` for several folders, with `package` and its `sha256` for a DACPAC |
-| `baseline` | `source.baseline`, in a document `generate --baseline` writes |
+| `baseline` | `source.baseline`, in the document `generate` writes with a baseline, from this setting or `--baseline` |
 | `references` | `source.references`, each package read with its `sha256` |
 | `builds` | `source.builds` |
-| `collation` | no field of its own: its effects, a value set kept or left a comment and a `varchar`'s reads |
+| `collation` | no field of its own, but what it decides: a string value set's `match` (`canonical`, with its `fold` in `folds`, or `collation`), a table type's string column's `collation`, and the lengths of `char` and `varchar` |
 | `descriptions` | `description` on objects, parameters and fields |
 | `queries` | objects of kind `query`, with their `text` |
 | `schemas`, `naming`, `schemas.*.prefix` and `schemas.*.naming` | which objects there are, and each `name`; a type's `nameDeclared` when `paths.*.name` named it |
@@ -1350,7 +1350,7 @@ so a setting and what it leaves in the document don't always share a name. Setti
 | `parameters.*.jsonSchema` | `declarations.parameters`, the parameter's `content`, and an override `parameter-json` |
 | `functions.*.jsonSchema` | `declarations.functions`, and an override `function-json` |
 | `endpoints` | `declarations.endpoints`, and an override `endpoint-json` |
-| `services` | `declarations.endpoints`, one for each operation read, with `document` naming the service's `url` and its `openapi` document |
+| `services` | an override `endpoint-json` on each object that reads an operation's response, and `declarations.endpoints`, one for each operation such a claim rests on, with `document` naming the service's `url` and its `openapi` document |
 | `session` | `source.session` |
 
 The IR's own list of what rests on a person's word, rather than on the source, is in

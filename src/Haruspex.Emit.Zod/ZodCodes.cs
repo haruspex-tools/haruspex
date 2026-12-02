@@ -3,8 +3,9 @@ using Haruspex.Diagnostics;
 namespace Haruspex.Emit.Zod;
 
 /// <summary>
-/// The codes of what the Zod emitter refuses (HAR50xx; the JSON Schema emitter has HAR51xx and the mssql emitter HAR52xx), each explained on its page in <c>docs/diagnostics</c>: a document it
-/// can't write as TypeScript, refused before anything is built.
+/// The codes of what the Zod emitter refuses (HAR50xx; the JSON Schema emitter has HAR51xx and the mssql emitter HAR52xx),
+/// each explained on its page in <c>docs/diagnostics</c>: a document it can't write as TypeScript, refused before anything is
+/// built.
 /// </summary>
 public static class ZodCodes
 {
