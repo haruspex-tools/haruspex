@@ -162,17 +162,20 @@ internal sealed class OpenApiDocuments(string directory, List<Diagnostic> proble
 
     /// <summary>
     /// What went wrong in a fetch, as one sentence: the exception's message, and, after an <see cref="HttpRequestException"/>'s, its
-    /// innermost cause's. An <see cref="HttpRequestException"/> says only that sending or reading failed ("An error occurred while
-    /// sending the request."); what failed is in the exception it wraps ("Connection reset by peer").
+    /// innermost cause's. An <see cref="HttpRequestException"/> often says only that sending or reading failed ("An error occurred
+    /// while sending the request."), and what failed is in the exception it wraps ("Connection reset by peer"). When its own message
+    /// already names the cause, as for a refused connection or an unknown host ("Connection refused (127.0.0.1:9)"), the cause is
+    /// not said twice.
     /// </summary>
-    private static string WhatWentWrong(Exception e)
+    internal static string WhatWentWrong(Exception e)
     {
         var cause = e;
         while (cause.InnerException is { } inner)
             cause = inner;
         var said = e.Message.TrimEnd('.');
-        if (e is HttpRequestException && cause != e)
-            said += $": {cause.Message.TrimEnd('.')}";
+        var why = cause.Message.TrimEnd('.');
+        if (e is HttpRequestException && cause != e && !said.Contains(why, StringComparison.Ordinal))
+            said += $": {why}";
         return said + ".";
     }
 }

@@ -706,6 +706,24 @@ public class OpenApiServiceTests
     }
 
     [Fact]
+    public void A_fetch_s_message_names_the_cause_after_a_general_one()
+    {
+        var failed = new HttpRequestException("An error occurred while sending the request.", new IOException("Unable to read data.", new IOException("Connection reset by peer")));
+
+        Assert.Equal("An error occurred while sending the request: Connection reset by peer.", OpenApiDocuments.WhatWentWrong(failed));
+    }
+
+    [Fact]
+    public void A_fetch_s_message_does_not_name_the_cause_twice()
+    {
+        // HttpClient writes a refused connection's or an unknown host's cause into its own message, with the host and port after it.
+        var refused = new SocketException((int)SocketError.ConnectionRefused);
+        var failed = new HttpRequestException($"{refused.Message} (127.0.0.1:9)", refused);
+
+        Assert.Equal($"{refused.Message} (127.0.0.1:9).", OpenApiDocuments.WhatWentWrong(failed));
+    }
+
+    [Fact]
     public void A_content_type_that_can_t_be_parsed_is_no_media_type_and_the_document_is_read_as_json()
     {
         using var dir = new TempDirectory();
