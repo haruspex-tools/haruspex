@@ -41,7 +41,7 @@ internal sealed class OwnSchemas
         {
             Conformant => null,
             RuleBroken broken => $"it would break its schema, {schema.Path}, at {Pointer(broken.At)} (the rule at {Pointer(broken.Rule)}): {broken.Message}",
-            CheckUnfinished unfinished => $"the check against its schema, {schema.Path}, couldn't finish ({unfinished.Why}), and a file not shown to conform isn't written",
+            CheckUnfinished unfinished => $"the check against its schema, {schema.Path}, couldn't finish ({unfinished.Why})",
         };
         return problem is null
             ? null

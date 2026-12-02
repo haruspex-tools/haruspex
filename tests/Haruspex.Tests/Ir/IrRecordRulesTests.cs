@@ -87,25 +87,25 @@ public class IrRecordRulesTests
         Assert.IsType<RuleBroken>(HaruspexSchema.Ir.Check(Refused[name]()));
 
     /// <summary>
-    /// Two states a parameter can hold that never reach a file, since the writer leaves out what the other property makes moot:
-    /// <c>acceptedBecause</c> beside <c>refusedBy</c>, and <c>defaultRefused</c> without it. The file conforms, and what the record
-    /// held is lost without a word: a gap the schema can't close, which a parameter built so that it can't hold either would.
+    /// Two states a parameter can hold that the file has no place for, since the other field makes one moot: <c>acceptedBecause</c>
+    /// beside <c>refusedBy</c>, and <c>defaultRefused</c> without it. The writer refuses each, naming the parameter and the rule,
+    /// rather than leave the moot field out and drop what the record held without a word.
     /// </summary>
     [Fact]
-    public void A_parameter_s_moot_reasons_are_left_out_by_the_writer_not_refused()
+    public void A_refused_parameter_that_says_why_null_is_accepted_is_refused_by_the_writer()
     {
-        var accepted = WithParameter(p => p with { AcceptedBecause = [Reason(IrNullRule.NullAccepted)] });
-        var defaulted = WithParameter(p => p with { RefusedBy = [], HasDefault = true, DefaultRefused = true });
+        var thrown = Assert.Throws<ArgumentException>(() => WithParameter(p => p with { AcceptedBecause = [Reason(IrNullRule.NullAccepted)] }));
 
-        Assert.IsType<Conformant>(HaruspexSchema.Ir.Check(accepted));
-        Assert.IsType<Conformant>(HaruspexSchema.Ir.Check(defaulted));
-        Assert.DoesNotContain("acceptedBecause", Parameter(accepted).ToJsonString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("defaultRefused", Parameter(defaulted).ToJsonString(), StringComparison.Ordinal);
+        Assert.StartsWith("The parameter @order_id of sales.get_order refuses NULL (IrParameter.RefusedBy) and says why NULL is accepted (IrParameter.AcceptedBecause), so it can't be written", thrown.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>The first parameter of sales.get_order in <paramref name="text"/>, as written.</summary>
-    private static JsonNode Parameter(string text) =>
-        First(JsonNode.Parse(text)!, "parameters", o => o["id"]?.GetValue<string>() == "sales.get_order")["parameters"]![0]!;
+    [Fact]
+    public void A_refused_default_on_a_parameter_that_isn_t_refused_is_refused_by_the_writer()
+    {
+        var thrown = Assert.Throws<ArgumentException>(() => WithParameter(p => p with { RefusedBy = [], HasDefault = true, DefaultRefused = true }));
+
+        Assert.StartsWith("The parameter @order_id of sales.get_order has a refused default (IrParameter.DefaultRefused) but doesn't refuse NULL (IrParameter.RefusedBy is empty), so it can't be written", thrown.Message, StringComparison.Ordinal);
+    }
 
     /// <summary><see cref="IrSamples.Refusing"/>, written, with its refused parameter changed by <paramref name="change"/>.</summary>
     private static string WithParameter(Func<IrParameter, IrParameter> change)

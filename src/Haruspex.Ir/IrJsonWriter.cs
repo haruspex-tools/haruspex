@@ -42,6 +42,8 @@ public static class IrJsonWriter
             RequireFolders(other, nameof(document));
         }
 
+        RequireNullArgumentsAgree(document, nameof(document));
+
         using var buffer = new MemoryStream();
         using (var json = new Utf8JsonWriter(buffer, Options))
         {
@@ -282,6 +284,27 @@ public static class IrJsonWriter
             json.WriteStringValue(check);
         json.WriteEndArray();
         json.WriteEndObject();
+    }
+
+    /// <summary>
+    /// Refuses a parameter whose NULL fields disagree in a way the file has no place for, rather than leave one out: a refused
+    /// parameter that also says why NULL is accepted, and a refused default on one that isn't refused. The schema refuses both,
+    /// but the file would lose the field the other makes moot and pass, so what the record held would be dropped without a word;
+    /// it is a fault in whatever built the record. A record can hold them because a <c>with</c> sets the fields one at a time
+    /// (docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md).
+    /// </summary>
+    private static void RequireNullArgumentsAgree(IrDocument document, string parameter)
+    {
+        foreach (var obj in document.Objects)
+        {
+            foreach (var argument in obj.Parameters)
+            {
+                if (argument.RefusesNull && argument.AcceptedBecause.Count > 0)
+                    throw new ArgumentException($"The parameter {argument.Name} of {obj.Id} refuses NULL (IrParameter.RefusedBy) and says why NULL is accepted (IrParameter.AcceptedBecause), so it can't be written: a parameter that refuses NULL isn't accepted.", parameter);
+                if (!argument.RefusesNull && argument.DefaultRefused)
+                    throw new ArgumentException($"The parameter {argument.Name} of {obj.Id} has a refused default (IrParameter.DefaultRefused) but doesn't refuse NULL (IrParameter.RefusedBy is empty), so it can't be written: a refused default is said only of a refused parameter.", parameter);
+            }
+        }
     }
 
     /// <summary>

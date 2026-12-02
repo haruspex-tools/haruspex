@@ -93,13 +93,14 @@ refused, the nearer the message is to the code that made it. The IR's records go
 - **A rule across two properties isn't checked as a record is built.** A `with` sets properties one at a time, and the code that
   combines two databases or applies an override sets two that must agree in one `with` (`IrParameter.HasDefault` and `IrParameter.DefaultRefused`, a
   value set's `IrValueSet.Match` and `IrValueSet.Fold`), so a check in either setter would refuse a state on its way to a correct one. These are left to the
-  check when the file is written, which the table below says covers each, but for two that a record can hold and the writer leaves
-  out. A record that can't hold any of them is a matter for types generated from the schemas, below.
+  check when the file is written, which the table below says covers each. Two of them the file has no place for, since the
+  other field makes one moot; the IR's writer refuses those itself (`IrJsonWriter.Write` throws, naming the parameter and the
+  rule) rather than leave the moot field out and drop what the record held without a word. A record that can't hold any of them is a matter for types generated from the schemas, below.
 
 | A record holding | The 0.46 schema | So |
 |---|---|---|
-| a parameter's `acceptedBecause` beside `refusedBy` | refuses it (`not` both `refusesNull` and `acceptedBecause`) | never written: the writer leaves `acceptedBecause` out of a refused parameter, so what the record held is lost without a word (a gap) |
-| `defaultRefused` without `refusedBy` | refuses it (`dependentRequired`) | never written: the writer writes `defaultRefused` only beside `refusedBy` (a gap, as above) |
+| a parameter's `acceptedBecause` beside `refusedBy` | refuses it (`not` both `refusesNull` and `acceptedBecause`) | refused by the IR's writer, which has no place for both |
+| `defaultRefused` without `refusedBy` | refuses it (`dependentRequired`) | refused by the IR's writer, which writes `defaultRefused` only beside `refusedBy` |
 | `defaultRefused` without `hasDefault` | refuses it (`dependentSchemas`: `hasDefault` true) | refused when written (HAR6045) |
 | a value set's `fold` with a match that isn't `canonical` | refuses it (the match's branches) | refused when written |
 | a `canonical` match without a `fold` | refuses it | refused when written |
@@ -108,8 +109,7 @@ refused, the nearer the message is to the code that made it. The IR's records go
 | an object that names some of its result sets and not others | refuses it (named all or none) | refused when written |
 | a field that is `unnamed` outside a rowset's row | can't say it | refused by the reader only (a gap) |
 
-`IrRecordRulesTests` builds each state the schema refuses and sees the check refuse it, and shows the writer leaving out the two
-it drops.
+`IrRecordRulesTests` builds each state and sees it refused: by the check when the file is written, or by the writer.
 
 ## What this leaves for later
 
