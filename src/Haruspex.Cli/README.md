@@ -186,11 +186,15 @@ and the JSON's shape, are in [the command line's page](../../docs/command-line.m
 - **It removes only what it wrote.** Once the module is in place, each file the last run's `haruspex.files.json` names that
   this run didn't write is removed, then the list is written anew; a file the list doesn't name is never removed, nor anything
   the list names outside the folder, with a character no name it writes has, or through a symbolic link, nor a folder. A run
-  that fails before writing removes nothing, and so does one narrowed by `--include`.
+  that fails before writing removes nothing, and so does one narrowed by `--include`. The rule for a path the list may name is
+  one, `OutputPath.Refusal`: the reader holds the last run's entries to it, and the list is built only from paths that meet it.
 - **No file that breaks its schema.** The IR, the list of files, the config file `init` writes and the JSON report are each
   checked against their schema in `schemas/` before they are written, and one that breaks it is not written at all: the run
   reports [HAR6045](../../docs/diagnostics/HAR6045.md) and exits with 3, a fault in haruspex
-  ([decision 0164](../../docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md)).
+  ([decision 0164](../../docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md)). The list of files
+  goes further: it is built from types that can't hold a list its schema refuses (`OutputPath`, a path `generate` writes, and
+  `FilesList`, sorted and each path once), so for it the check is a backstop
+  ([decision 0165](../../docs/decisions/0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md)).
 - **The same input gives the same bytes**, on every platform, so a CI check can compare the output with what is committed and checked out.
 - **`check` writes nothing, and fails on any change of claim**, said as the change: a field added or removed, a value that
   became nullable, a type that changed, a value set that grew. What only says where a claim came from (a location, a reason,

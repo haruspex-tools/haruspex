@@ -17,7 +17,9 @@ stays as the backstop for whatever a type misses. Six choices make this up:
    files `generate` wrote (this record, below); an analyser rule that stops an assembly outside a closed hierarchy's own from
    adding a case to it; a parameter's NULL argument as one of three cases (untested, accepted with why, refused with what refuses
    it); a combined field's sides as one of three cases (the baseline's alone, the candidate's alone, both); a value set's match
-   carrying its own fold; the JSON report's three `oneOf`. None changes a file's text.
+   carrying its own fold; the JSON report's three `oneOf`. None changes a file's text. The config file's types are never
+   reshaped so: `init` writes it from a template with comments, which no JSON builder writes, and its reader must hold whatever
+   the user wrote, wrong values included, to report them.
 4. **A refused default on a parameter with no default stays a write-time check.** Holding it by type would make `IrParameter` a
    class built by a checked constructor, and lose the `with` that combining two databases and the reader use on it.
 5. **Inference's own records are reshaped with the IR's** where they hold the same state, a NULL argument's refusals beside its
@@ -58,8 +60,9 @@ What the branch showed:
 - **The schemas are flat where the rules cross properties.** A schema says "not both" with `not` and `dependentSchemas`, which a
   generator turns into side-by-side properties and a check: Corvus's IR parameter holds a refusal beside an acceptance, the state
   0164's writer refuses. A union in C# needs the union in what it is generated from, and the IR's model is that already.
-- **Reshaping the model is cheap.** A parameter's NULL argument as three cases changed five files of the model, four that build
-  or write a parameter and none that only read one, with no change to the IR's text; the two states the IR's writer refused no
+- **Reshaping the model is cheap.** A parameter's NULL argument as three cases added four files of the model, one for the root and
+  one for each case, and changed `IrParameter` and the four files that build or write a parameter, but none of the files that
+  only read one, with no change to the IR's text; the two states the IR's writer refused no
   longer compiled in haruspex's code.
 - **D works, and adds no guarantee.** What can't be built is decided by the hand-written types on one side; the generated ones
   hold any JSON, so reading through them repeats every rule the reader checks. The branch's translation of a parameter checked
@@ -87,5 +90,6 @@ is one the write-time check no longer has to find, reported where it is made rat
 stays for every rule a type doesn't hold yet, and for the rules no type can (the reader's gaps in 0164's table, a path's place on
 the disk at the time of a run).
 
-**In the code:** `OutputPath`, `FilesList` and `OutputList` in `src/Haruspex.Cli`; `schemas/haruspex.files.schema.json`;
-`FilesListTypeTests`, `OutputSchemasTests`.
+**In the code:** `OutputPath`, `FilesList`, `OutputList`, `StaleFiles` (which holds the last run's entries to
+`OutputPath.Refusal`), `OwnSchemas.Fault`, `Generate.Tidied` and `Check.Differences` in `src/Haruspex.Cli`;
+`schemas/haruspex.files.schema.json`; `FilesListTypeTests`, `OutputSchemasTests` and `ModuleAssignmentTests`.

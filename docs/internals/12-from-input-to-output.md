@@ -120,6 +120,14 @@ var run = emitted.Then(module =>
 since a file that breaks the schema its readers trust would mislead them; one that does is refused, and nothing of it is written
 ([decision 0164](../decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md)).
 
+A check when a file is written finds a bad value late, far from the code that made it. The earlier remedy is to make illegal
+states unrepresentable: give the value a type whose only way in is a *smart constructor*, a factory that refuses what the rules
+refuse, so code that would build a bad value doesn't compile, or fails where the value is made. The list of files is built so.
+`OutputPath` is a path `generate` writes, made only by `OutputPath.Of`, and `FilesList`, made only by `FilesList.Of`, holds
+those paths sorted and each once; `OutputList.Text` takes nothing else, so for the list the check is a backstop. A path that
+fails `OutputPath`'s rule, which no input can give today, is reported as the check's refusal is, a fault in haruspex
+([decision 0165](../decisions/0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md)).
+
 At the end, `Generate.Run` turns the outcome into a `ModuleReport`: everything found, in the order it was found, and the exit
 code from what failed (the input itself or the write, 1; the command line or the config file, 2; a file that would break its
 own schema, which isn't written, 3). It prints nothing. Keeping
@@ -263,7 +271,9 @@ of the split. It goes only by the list the last run left, `haruspex.files.json` 
 a tool may remove only what it can prove it made, and the folder may hold the application's own files. `StaleFiles` sorts the
 list's entries: those this run writes again, compared as the file system compares names (a module renamed only by case on macOS
 is the same file), those that could reach outside the folder or name a file this run wrote (absolute, with `..`, with a character
-no name it writes has, or through a symbolic link), which are never removed, and the plain files left, which are. The new list is written last, so a run stopped before then leaves the old list,
+no name it writes has, or through a symbolic link), which are never removed, and the plain files left, which are. Which
+entries could name such a file is `OutputPath.Refusal`'s rule, the one the new list's paths are built by, so the list is read by
+the rule it is written by. The new list is written last, so a run stopped before then leaves the old list,
 which still names every file to remove
 ([decision 0091](../decisions/0091-generate-removes-only-the-files-its-list-names.md)). A run narrowed by `--include` is a
 look at part of the module, so it removes nothing: what it didn't write is carried onto the new list, for the next full run
