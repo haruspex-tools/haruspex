@@ -139,6 +139,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0163](0163-what-no-release-has-carried-changes-without-compatibility.md) | 2 Dec 2026 | What no release has carried changes without compatibility: `jsonSchema`, and a code removed |
 | [0164](0164-every-file-haruspex-writes-is-checked-against-its-schema.md) | 2 Dec 2026 | Every file haruspex writes is checked against its schema before it is written, with Corvus.Text.Json's validator |
 | [0165](0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md) | 2 Dec 2026 | Types that hold only what a schema allows are written by hand, not generated; the list of files is the first |
+| [0166](0166-a-side-may-say-optional.md) | 3 Dec 2026 | A side may say optional, IR 0.47, labelled by content |
 
 ## Writing a record
 

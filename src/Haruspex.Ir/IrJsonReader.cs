@@ -20,9 +20,10 @@ namespace Haruspex.Ir;
 /// </para>
 /// <para>
 /// A version it doesn't read is refused before anything else, rather than read with its differences guessed at: a file from
-/// another version is written again from its source, not migrated. It reads <see cref="IrDocument.CurrentVersion"/> alone
-/// (<see cref="IrDocument.ReadableVersions"/>), so every rule here holds of every document it reads, whatever the document holds.
-/// Why: docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md.
+/// another version is written again from its source, not migrated. It reads <see cref="IrDocument.ResetVersion"/> and
+/// <see cref="IrDocument.CurrentVersion"/> (<see cref="IrDocument.ReadableVersions"/>), and holds a document's label to what it
+/// holds (<see cref="IrDocument.Version"/>); every other rule here holds of every document it reads, whatever its label.
+/// Why: docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md, docs/decisions/0166-a-side-may-say-optional.md.
 /// </para>
 /// </remarks>
 public static class IrJsonReader
@@ -186,7 +187,7 @@ public static class IrJsonReader
         {
             throw new IrFormatException(
                 json.PathOf("irVersion"),
-                $"is \"{version}\", and this reader reads IR {IrDocument.CurrentVersion} only. Write the file again from its source with haruspex generate, which writes IR {IrDocument.CurrentVersion}.");
+                $"is \"{version}\", and this reader reads IR {IrDocument.ResetVersion} and {IrDocument.CurrentVersion} only. Write the file again from its source with haruspex generate, which writes one of them.");
         }
 
         var source = json.Object("source");
@@ -216,7 +217,24 @@ public static class IrJsonReader
             throw new IrFormatException("$.source.writtenBy", "is missing, but the baseline names the build that wrote it: a document that names its baseline's writer names its own.");
         if (IrDocumentReasons.Of(document).FirstOrDefault(r => r.Reason.Rule == IrNullRule.NullAccepted) is { Path: { } elsewhere })
             throw new IrFormatException(elsewhere + ".rule", $"is \"{IrWireNames.Of(IrNullRule.NullAccepted)}\", a reason only a parameter is given.");
+        AsLabelled(document, version);
         return document;
+    }
+
+    /// <summary>
+    /// Refuses a label that says more or less than the document (decisions 0024 and 0162: labelled by content): a side that says
+    /// <c>optional</c> in a document labelled 0.46, by the side's path, and a document labelled 0.47 in which no side does, by its
+    /// label's. Why: docs/decisions/0166-a-side-may-say-optional.md.
+    /// </summary>
+    private static void AsLabelled(IrDocument document, string version)
+    {
+        if (version == document.Version)
+            return;
+        if (IrDocument.FirstOptionalSide(document) is { } side)
+            throw new IrFormatException(side, $"is \"optional\", which a side says only in a document labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
+        throw new IrFormatException(
+            "$.irVersion",
+            $"is \"{version}\", which labels a document in which a field's side says \"optional\", and in this one none does. One in which none does is labelled {IrDocument.ResetVersion}.");
     }
 
     /// <summary>
@@ -837,12 +855,8 @@ public static class IrJsonReader
 
     private static IrFieldSide Side(IrJsonObject json)
     {
-        // A side refuses "optional" as it is built, as the schema does at this version, so it is read first, to be reported where
-        // it is in the file.
-        var presence = json.Name<IrPresence>("presence", IrWireNames.TryParse, "a presence");
-        if (presence == IrPresence.Optional)
-            throw new IrFormatException(json.PathOf("presence"), "is \"optional\", which a side can't say at this version of the IR.");
-        var side = new IrFieldSide(presence, Reasons(json, "nullable", "nullableBecause"), json.OptionalString("sql"))
+        // "optional" is read here whatever the label; the document's label is held to it once the document is read (AsLabelled).
+        var side = new IrFieldSide(json.Name<IrPresence>("presence", IrWireNames.TryParse, "a presence"), Reasons(json, "nullable", "nullableBecause"), json.OptionalString("sql"))
         {
             From = From(json),
         };

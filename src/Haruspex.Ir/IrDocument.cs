@@ -19,19 +19,65 @@ public sealed record IrDocument(
     EquatableArray<IrUnknown> Unknowns)
 {
     /// <summary>
-    /// The IR format's version, the one every document is written in and the only one a reader reads. The IR is versioned
-    /// separately from the tool, because it is a file that other programs read: a change a reader would notice changes this.
-    /// 0.46 is the format reset before haruspex's first release, read alone; a later version is labelled by content, so that a
-    /// released reader goes on reading every document that uses nothing newer.
-    /// Why: docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md.
+    /// The IR format's newest version, which labels a document holding what it added: a field's side that says
+    /// <see cref="IrPresence.Optional"/> (<see cref="HoldsOptionalSide"/>). The IR is versioned separately from the tool, because it
+    /// is a file that other programs read: a change a reader would notice changes this. 0.46 is the format reset before haruspex's
+    /// first release (<see cref="ResetVersion"/>); a later version is labelled by content, so that a reader of an earlier one goes on
+    /// reading every document that uses nothing newer (<see cref="Version"/>).
+    /// Why: docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md, docs/decisions/0166-a-side-may-say-optional.md.
     /// </summary>
-    public const string CurrentVersion = "0.46";
+    public const string CurrentVersion = "0.47";
 
     /// <summary>
-    /// The versions a reader reads: <see cref="CurrentVersion"/> alone. A document of any other is refused, with a message that says to
-    /// write it again from its source. Why: docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md.
+    /// The version of the reset before haruspex's first release, which labels every document that holds nothing a later version
+    /// added. Why: docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md.
     /// </summary>
-    public static IReadOnlyList<string> ReadableVersions { get; } = [CurrentVersion];
+    public const string ResetVersion = "0.46";
+
+    /// <summary>
+    /// The versions a reader reads, oldest first: <see cref="ResetVersion"/> and <see cref="CurrentVersion"/>, since every 0.46
+    /// document is a 0.47 document that holds no side saying optional, and means the same. A document of any other is refused, with
+    /// a message that says to write it again from its source. Why: docs/decisions/0024-an-ir-reader-reads-only-versions-whose-documents-mean-what-its-own-do.md.
+    /// </summary>
+    public static IReadOnlyList<string> ReadableVersions { get; } = [ResetVersion, CurrentVersion];
+
+    /// <summary>
+    /// The version the document is labelled with: the oldest that says all it says. <see cref="CurrentVersion"/> when a field's side
+    /// says <see cref="IrPresence.Optional"/>, else <see cref="ResetVersion"/>, so that a document holding none is written byte for
+    /// byte as before 0.47. Why: docs/decisions/0166-a-side-may-say-optional.md.
+    /// </summary>
+    public string Version => HoldsOptionalSide ? CurrentVersion : ResetVersion;
+
+    /// <summary>Whether a field's side, one database's field in a combined document, says <see cref="IrPresence.Optional"/> (0.47).</summary>
+    internal bool HoldsOptionalSide => FirstOptionalSide(this) is not null;
+
+    /// <summary>
+    /// The first side that says <see cref="IrPresence.Optional"/>, in the order the file holds them (types by name, then fields, then
+    /// the baseline's side before the candidate's), as the JSON path of its <c>presence</c>; null when none does.
+    /// </summary>
+    internal static string? FirstOptionalSide(IrDocument document)
+    {
+        foreach (var (name, type) in IrDocumentOrder.Types(document))
+        {
+            foreach (var (field, i) in type.Fields.Select((f, i) => (f, i)))
+            {
+                var (baseline, candidate) = field.Sides switch
+                {
+                    IrBothSides both => (both.Baseline, both.Candidate),
+                    IrBaselineOnly only => (only.Baseline, null),
+                    IrCandidateOnly only => (null, only.Candidate),
+                    null => (null, null),
+                };
+                var at = $"$.types{IrPath.Key(name)}.fields[{i}].sides";
+                if (baseline?.Presence == IrPresence.Optional)
+                    return at + ".baseline.presence";
+                if (candidate?.Presence == IrPresence.Optional)
+                    return at + ".candidate.presence";
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// Whether it declares the response of an external REST endpoint: a declaration in <see cref="IrDeclarations.Endpoints"/>, or a claim that an

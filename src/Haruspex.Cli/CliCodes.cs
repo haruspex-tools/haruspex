@@ -175,22 +175,13 @@ internal static class CliCodes
     public static DiagnosticCode NotConformant { get; } = new(6045, DiagnosticSeverity.Error, "A file haruspex would write breaks its schema");
 
     /// <summary>
-    /// A combined field whose sides the IR can't say: the baseline sends the key as null from one of its types and leaves it out when
-    /// null from another, both met by one combined type, or a database's own field may be left out whatever its value (a key its
-    /// declared JSON schema doesn't require), which a side can't say at this version of the IR. The module leaves the procedure out,
-    /// is written for the rest, and the run fails. A function could work against both databases, so it isn't a change to ship in
-    /// two releases.
-    /// </summary>
-    public static DiagnosticCode SidesUnsaid { get; } = new(6046, DiagnosticSeverity.Error, "A field whose sides the IR can't say");
-
-    /// <summary>
     /// The codes with which a run fails though the command line and the config file may be right, so the exit code is 1, not 2:
     /// what <c>check</c> found differs from the files in the output folder, or can't be compared with it, or is incomplete; the
-    /// application already running would fail on it; a change can't be bridged, or a field's sides can't be said; or the baseline can't be read or is combined.
+    /// application already running would fail on it; a change can't be bridged; or the baseline can't be read or is combined.
     /// </summary>
     public static IReadOnlySet<DiagnosticCode> CheckFailures { get; } = new HashSet<DiagnosticCode>
     {
         NothingCommitted, CommittedOtherVersion, CommittedUnreadable, ClaimChanged, ModuleDiffers, NoLongerWritten, ResultsUnknown, UnknownsFail, BaselineRefused, BaselineUnreadable,
-        Unbridgeable, BaselineCombined, SidesUnsaid,
+        Unbridgeable, BaselineCombined,
     };
 }

@@ -110,6 +110,29 @@ public partial class CombinedTypesTests(SqlServerFixture server)
             "CREATE PROCEDURE blend.get_card AS SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH;",
             "CREATE PROCEDURE blend.get_card AS SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH, INCLUDE_NULL_VALUES;",
             []),
+        // A key one of the baseline's branches sends as null and the other leaves out when null: the combined type's baseline side
+        // says optional (IR 0.47). Each branch is called against both databases, in a procedure of its own.
+        new("a JSON key one branch sends as null and the other leaves out, each branch with a key more, the first branch",
+            "CREATE PROCEDURE blend.get_slip @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH ELSE SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH, INCLUDE_NULL_VALUES;",
+            "CREATE PROCEDURE blend.get_slip @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note, CAST(2 AS int) AS qty FOR JSON PATH ELSE SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note, CAST(2 AS int) AS qty FOR JSON PATH, INCLUDE_NULL_VALUES;",
+            [])
+        {
+            Params = new() { ["mode"] = 1 },
+        },
+        new("a JSON key one branch sends as null and the other leaves out, each branch with a key more, the second branch",
+            "CREATE PROCEDURE blend.get_stub @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH ELSE SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH, INCLUDE_NULL_VALUES;",
+            "CREATE PROCEDURE blend.get_stub @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note, CAST(2 AS int) AS qty FOR JSON PATH ELSE SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note, CAST(2 AS int) AS qty FOR JSON PATH, INCLUDE_NULL_VALUES;",
+            [])
+        {
+            Params = new() { ["mode"] = 2 },
+        },
+        new("a JSON key one branch sends as null and the other leaves out, unchanged",
+            "CREATE PROCEDURE blend.get_memo @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH ELSE SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH, INCLUDE_NULL_VALUES;",
+            "CREATE PROCEDURE blend.get_memo @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH ELSE SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH, INCLUDE_NULL_VALUES;",
+            [])
+        {
+            Params = new() { ["mode"] = 2 },
+        },
         new("a key renamed",
             "CREATE PROCEDURE blend.get_person AS SELECT CAST(1 AS int) AS id, CAST(N'Ann' AS nvarchar(10)) AS customerName;",
             "CREATE PROCEDURE blend.get_person AS SELECT CAST(1 AS int) AS id, CAST(N'Ann' AS nvarchar(10)) AS customer_name;",
@@ -236,6 +259,9 @@ public partial class CombinedTypesTests(SqlServerFixture server)
     public void Each_pair_has_the_findings_it_is_written_with_and_is_combined_exactly_when_it_is_bridged()
     {
         var combined = Combined();
+
+        // The pairs whose branches send a key two ways have a baseline side that says optional, so the document is labelled 0.47.
+        Assert.Equal("0.47", combined.Document.Version);
 
         Assert.All(Pairs, p =>
         {

@@ -1,10 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Description>The JSON Schemas of the files haruspex writes, as committed in schemas/, and whether a document conforms to one.</Description>
-    <!-- The IR's version whose schema is held: the current one, IrDocument.CurrentVersion. Only the current version's is held, since
-         haruspex writes no other; SchemasTests fails until this names the version the model writes, when the IR's version moves. -->
-    <HaruspexIrVersion>0.46</HaruspexIrVersion>
+    <!-- The IR's versions whose schemas are held: each one IrDocument.ReadableVersions lists, since a document is written with the
+         oldest label that says all it says and is checked against that label's schema. HaruspexSchemaTests fails until this
+         names the versions the reader reads, when the IR's version moves. -->
+    <HaruspexIrVersions>0.46;0.47</HaruspexIrVersions>
   </PropertyGroup>
+  <ItemGroup>
+    <HaruspexIrVersion Include="$(HaruspexIrVersions)" />
+  </ItemGroup>
   <!-- The only project that refers to Corvus.Text.Json (ArchitectureTests): its run-time validator, which compiles a schema into an
        evaluator in memory, with no code generation, so the Native AOT build stays free of warnings
        (docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md). Corvus.Text.Json, which the validator
@@ -18,7 +22,7 @@
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../schemas/haruspex.schema.json" LogicalName="haruspex.schema.json" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../schemas/haruspex.output.schema.json" LogicalName="haruspex.output.schema.json" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../schemas/haruspex.files.schema.json" LogicalName="haruspex.files.schema.json" />
-    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../schemas/ir/$(HaruspexIrVersion).schema.json" LogicalName="ir/$(HaruspexIrVersion).schema.json" />
+    <EmbeddedResource Include="@(HaruspexIrVersion->'$(MSBuildThisFileDirectory)../../schemas/ir/%(Identity).schema.json')" LogicalName="ir/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Haruspex.Tests" />

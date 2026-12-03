@@ -1,10 +1,11 @@
 # IR files, one per version
 
 One IR file from each version of the format, kept so that the reader is tested against what each version really wrote. The
-current version's file must be read, and round trip to the same bytes; every other must be refused, naming its version and the
-version the reader reads, and saying to write the file again from its source (`IrVersionTests`). 0.46 is the format reset before
-haruspex's first release, read alone, so the files of 0.1 to 0.45 are kept as history that the reader refuses
-([decision 0162](../../docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md)). The reader refuses rather than migrates;
+files of the versions the reader reads, 0.46 and 0.47, must be read, and round trip to the same bytes; every other must be
+refused, naming its version and the versions the reader reads, and saying to write the file again from its source
+(`IrVersionTests`). 0.46 is the format reset before haruspex's first release, so the files of 0.1 to 0.45 are kept as history
+that the reader refuses ([decision 0162](../../docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md)); 0.47 labels only
+a document in which a side says `optional` ([decision 0166](../../docs/decisions/0166-a-side-may-say-optional.md)). The reader refuses rather than migrates;
 the guide's chapter [The IR as a contract](../../docs/internals/10-the-ir-as-a-contract.md) says why.
 
 Each file is named for its version (`0.15.ir.json`) and holds the IR of the invented procedure `sales.get_order` from the
@@ -58,6 +59,7 @@ Each file is named for its version (`0.15.ir.json`) and holds the IR of the inve
 | 0.44 | the commit that set it; a document that holds no result column without a name is still written as before, so this file is `tallies.sale_notes` from the `tallies` fixture, whose second column has no name, written by `haruspex generate database --include tallies.sale_notes` in a copy of the fixture with the build of that change before it was committed, so its `source.writtenBy` names `5c9773e5`, the commit it was made on (merged with `main` at `265c7760`, whose 0.43 it follows) |
 | 0.45 | the commit that set it; a document that holds no refused parameter whose default is NULL is still written as before, so this file is `wicket.admit_at` from the `wicket` fixture, whose `@gate_id int = NULL` a guard refuses NULL, written by `haruspex generate database --include wicket.admit_at` in a copy of the fixture with the build of that change before it was committed, so its `source.writtenBy` names `b7af1d78`, the commit it was made on |
 | 0.46 | the commit that set it; every document is 0.46, so this file is `wicket.admit_at` from the `wicket` fixture again, written by `haruspex generate database --include wicket.admit_at` in a copy of the fixture with the build of that change before it was committed, so its `source.writtenBy` names `33719b7f`, the commit it was made on. Where it differs from 0.45's file is the format's reset alone |
+| 0.47 | the commit that set it; a document in which no side says `optional` is still written as 0.46, so this file is `billing.get_plan_v2` from the `tariffs` fixture combined with itself, whose body's plan type meets the problem type too, so `status`, which the problem's schema doesn't require, has a baseline side that says `optional`, written by `haruspex generate --include billing.get_plan_v2 --baseline database` in a copy of the fixture with the build of that change before it was committed, so its `source.writtenBy` names `11871a11`, the commit it was made on |
 
 **When the version changes**, add the new version's file here, written by the new version, and a row for it. The test fails
 until there is one, so that every version the format has ever had is kept. After 0.46 a version is labelled by content, so the

@@ -57,7 +57,7 @@ internal static class ZodSplit
                 imports.Add(new ZodImport(sharedModule, [.. elsewhere]));
             var folds = expressions.OfType<ZodExpression.Canonical>().Select(c => c.Fold).ToHashSet(StringComparer.Ordinal);
             var leavesOutNullKeys = ZodLowering.LeavesOutNullKeys(plan.Document, placed.Where(p => p.Home == file).SelectMany(p => p.Types));
-            var header = ZodLowering.Header(plan.Document.Source, IrDocument.CurrentVersion, declarations, leavesOutNullKeys).ToList();
+            var header = ZodLowering.Header(plan.Document.Source, plan.Document.Version, declarations, leavesOutNullKeys).ToList();
             if (isShared)
                 header.Insert(1, SharedHeader);
             return new ZodModule(

@@ -625,6 +625,22 @@ internal static class IrSamples
             : o)],
     };
 
+    /// <summary>
+    /// <see cref="NullDefault"/> with what 0.47 added: a side that says <c>optional</c>, the candidate's <c>channel</c>, a key its
+    /// database may leave out whatever its value, so that it holds every property and value the format has. It is labelled 0.47,
+    /// and every sample before it 0.46.
+    /// </summary>
+    public static IrDocument OptionalSide { get; } = NullDefault with
+    {
+        Types = NullDefault.Types.ToDictionary(
+            t => t.Key,
+            t => t.Key != "FindOrdersRow" ? t.Value : t.Value with
+            {
+                Fields = [.. t.Value.Fields.Select(f => f is { Name: "channel", Sides: IrCandidateOnly only } ? f with { Sides = new IrCandidateOnly(only.Candidate with { Presence = IrPresence.Optional }) } : f)],
+            },
+            StringComparer.Ordinal),
+    };
+
     /// <summary>A SHA-256 as the IR writes one, made of one digit: a sample needs its form, not a real file's.</summary>
     private static string Hash(char digit) => new(digit, 64);
 }

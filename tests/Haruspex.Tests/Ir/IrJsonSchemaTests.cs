@@ -30,6 +30,7 @@ public class IrJsonSchemaTests
         (typeof(IrDocument), nameof(IrDocument.Folds), "", "folds"),
         (typeof(IrDocument), nameof(IrDocument.TableTypes), "", "tableTypes"),
         (typeof(IrDocument), nameof(IrDocument.Declarations), "", "declarations"),
+        (typeof(IrDocument), nameof(IrDocument.Version), "", "irVersion"), // derived from what the document holds, its label
         (typeof(IrDeclarations), nameof(IrDeclarations.Columns), "declarations", "columns"),
         (typeof(IrDeclarations), nameof(IrDeclarations.IsEmpty), "declarations", null), // derived: left out when empty
         (typeof(IrColumnDeclaration), nameof(IrColumnDeclaration.Column), "columnDeclaration", "column"),
@@ -261,14 +262,35 @@ public class IrJsonSchemaTests
     }
 
     [Fact]
-    public void The_schema_is_a_2020_12_schema_with_its_id_and_the_one_version_a_reader_reads()
+    public void The_schema_is_a_2020_12_schema_with_its_id_and_the_versions_a_reader_reads()
     {
         using var schema = JsonDocument.Parse(IrJsonSchema.Write());
 
         Assert.Equal("https://json-schema.org/draft/2020-12/schema", schema.RootElement.GetProperty("$schema").GetString());
         Assert.Equal(IrJsonSchema.Id, schema.RootElement.GetProperty("$id").GetString());
-        Assert.Equal([IrDocument.CurrentVersion], IrDocument.ReadableVersions);
-        Assert.Equal(IrDocument.CurrentVersion, schema.RootElement.GetProperty("properties").GetProperty("irVersion").GetProperty("const").GetString());
+        Assert.Equal(
+            IrDocument.ReadableVersions,
+            schema.RootElement.GetProperty("properties").GetProperty("irVersion").GetProperty("enum").EnumerateArray().Select(v => v.GetString()));
+    }
+
+    /// <summary>
+    /// The schema holds a label to what the document holds, as the reader does (decision 0166): 0.47's schema refuses a side that
+    /// says optional under 0.46 and a 0.47 label on a document with none, and 0.46's own schema, which the write-time check uses
+    /// for a document labelled 0.46, refuses a document labelled 0.47.
+    /// </summary>
+    [Fact]
+    public void A_document_with_a_side_that_says_optional_passes_0_47_s_schema_and_not_0_46_s()
+    {
+        var optional = IrJsonWriter.Write(IrSamples.OptionalSide);
+        var plain = IrJsonWriter.Write(IrSamples.NullDefault);
+        var resetSchema = HaruspexSchema.FromText("schemas/ir/0.46.schema.json", File.ReadAllText(Path.Combine(RepositoryPaths.Root, "schemas", "ir", "0.46.schema.json")));
+
+        AssertValid(optional);
+        AssertValid(plain);
+        Assert.NotEmpty(SchemaErrors.Of(resetSchema, optional));
+        Assert.Empty(SchemaErrors.Of(resetSchema, plain));
+        Assert.NotEmpty(SchemaErrors.Of(HaruspexSchema.Ir, optional.Replace("\"irVersion\": \"0.47\"", "\"irVersion\": \"0.46\"", StringComparison.Ordinal)));
+        Assert.NotEmpty(SchemaErrors.Of(HaruspexSchema.Ir, plain.Replace("\"irVersion\": \"0.46\"", "\"irVersion\": \"0.47\"", StringComparison.Ordinal)));
     }
 
     /// <summary>
@@ -341,11 +363,11 @@ public class IrJsonSchemaTests
         Assert.All(Corpus.Corpus.Runs, r => AssertValid(IrJsonWriter.Write(r.Document)));
 
     [Fact]
-    public void The_sample_with_every_node_passes_the_schema() => AssertValid(IrJsonWriter.Write(IrSamples.NullDefault));
+    public void The_sample_with_every_node_passes_the_schema() => AssertValid(IrJsonWriter.Write(IrSamples.OptionalSide));
 
     [Fact]
     public void The_samples_of_each_version_the_reader_reads_pass_the_schema() =>
-        Assert.All([IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.Built, IrSamples.Folders, IrSamples.Described, IrSamples.Xml, IrSamples.SchemaFacts, IrSamples.Endpoints, IrSamples.Parameters, IrSamples.Functions, IrSamples.Filtered, IrSamples.Documented, IrSamples.Refusing, IrSamples.Unnamed, IrSamples.NullDefault], d => AssertValid(IrJsonWriter.Write(d)));
+        Assert.All([IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.Built, IrSamples.Folders, IrSamples.Described, IrSamples.Xml, IrSamples.SchemaFacts, IrSamples.Endpoints, IrSamples.Parameters, IrSamples.Functions, IrSamples.Filtered, IrSamples.Documented, IrSamples.Refusing, IrSamples.Unnamed, IrSamples.NullDefault, IrSamples.OptionalSide], d => AssertValid(IrJsonWriter.Write(d)));
 
     /// <summary>
     /// Every file haruspex writes passes the schema in Ajv too, a validator a consumer would use, compiled strictly: what the tests
@@ -362,7 +384,7 @@ public class IrJsonSchemaTests
             documents[$"{fixture.Name}, inferred"] = IrJsonWriter.Write(fixture.Ir);
         foreach (var run in Corpus.Corpus.Runs)
             documents[$"{run.Corpus.Name}, inferred"] = IrJsonWriter.Write(run.Document);
-        foreach (var (sample, i) in ((IrDocument[])[IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.Built, IrSamples.Folders, IrSamples.Described, IrSamples.Xml, IrSamples.SchemaFacts, IrSamples.Endpoints, IrSamples.Parameters, IrSamples.Functions, IrSamples.Filtered, IrSamples.Documented, IrSamples.Refusing, IrSamples.Unnamed, IrSamples.NullDefault]).Select((d, i) => (d, i)))
+        foreach (var (sample, i) in ((IrDocument[])[IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.Built, IrSamples.Folders, IrSamples.Described, IrSamples.Xml, IrSamples.SchemaFacts, IrSamples.Endpoints, IrSamples.Parameters, IrSamples.Functions, IrSamples.Filtered, IrSamples.Documented, IrSamples.Refusing, IrSamples.Unnamed, IrSamples.NullDefault, IrSamples.OptionalSide]).Select((d, i) => (d, i)))
             documents[$"sample {i}"] = IrJsonWriter.Write(sample);
 
         var verdicts = AjvVerdicts.Of(SchemaPath, documents);

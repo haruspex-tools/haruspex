@@ -14,8 +14,11 @@ internal sealed class OwnSchemas
     /// <summary>The schemas haruspex publishes, in <c>schemas/</c>.</summary>
     public static OwnSchemas Published { get; } = new();
 
-    /// <summary>The IR's, <c>haruspex.ir.json</c>.</summary>
-    public HaruspexSchema Ir { get; init; } = HaruspexSchema.Ir;
+    /// <summary>
+    /// The IR's, <c>haruspex.ir.json</c>, by version: a document is checked against the schema of the label it is written with
+    /// (<c>IrDocument.Version</c>).
+    /// </summary>
+    public IReadOnlyDictionary<string, HaruspexSchema> Ir { get; init; } = HaruspexSchema.IrByVersion;
 
     /// <summary>The config file's, which <c>init</c> writes.</summary>
     public HaruspexSchema Config { get; init; } = HaruspexSchema.Config;

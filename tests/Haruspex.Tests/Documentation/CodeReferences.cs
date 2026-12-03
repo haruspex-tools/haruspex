@@ -81,7 +81,8 @@ internal sealed partial class CodeReferences
         // A library the JSON Schema validator brings, named where the dependencies are listed.
         "NodaTime",
 
-        // The property of Haruspex.Schemas' project file that names the IR version whose schema it holds.
+        // The property of Haruspex.Schemas' project file that names the IR versions whose schemas it holds, and its items.
+        "HaruspexIrVersions",
         "HaruspexIrVersion",
 
         // A layer planned but not yet built, in the layer table.

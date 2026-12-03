@@ -27,8 +27,9 @@ The first digit is the step, and the hundreds group a step's codes by what they 
 | HAR60xx | the command line and files | `CliCodes` |
 
 A gap in the numbers is a code no release carried, removed rather than retired, whose number is never given out again
-([decision 0163](../decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)). HAR1006 is the one so
-far.
+([decision 0163](../decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)): HAR1006, and HAR6046, a
+field whose sides the IR couldn't say, removed when a side could say `optional`
+([decision 0166](../decisions/0166-a-side-may-say-optional.md)).
 
 ## Reading the SQL
 
@@ -256,4 +257,3 @@ far.
 | [HAR6043](HAR6043.md) | warning | A baseline whose claims are another build's |
 | [HAR6044](HAR6044.md) | error | Several sources name a project or a package |
 | [HAR6045](HAR6045.md) | error | A file haruspex would write breaks its schema |
-| [HAR6046](HAR6046.md) | error | A field whose sides the IR can't say |

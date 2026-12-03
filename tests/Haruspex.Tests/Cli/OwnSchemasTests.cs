@@ -36,12 +36,14 @@ public class OwnSchemasTests
     {
         using var folder = new TempDirectory();
         folder.File("db/orders.sql", Procedure);
-        var schemas = new OwnSchemas { Ir = Planted(HaruspexSchema.Ir, $"\"const\": \"{IrDocument.CurrentVersion}\"", "\"const\": \"planted\"") };
+        // The procedure's IR holds no side that says optional, so it is labelled 0.46 and checked against 0.46's schema.
+        var reset = HaruspexSchema.IrByVersion[IrDocument.ResetVersion];
+        var schemas = new OwnSchemas { Ir = new Dictionary<string, HaruspexSchema> { [IrDocument.ResetVersion] = Planted(reset, $"\"const\": \"{IrDocument.ResetVersion}\"", "\"const\": \"planted\"") } };
 
         var (exitCode, _, error) = Run(folder, With(schemas), "generate", "db", "--include", "sales.*", "--out", "generated");
 
         Assert.Equal(HaruspexCli.ExitCodes.Internal, exitCode);
-        Assert.Contains($"error HAR6045: it would break its schema, {IrJsonSchema.PublishedPath}, at /irVersion (the rule at /properties/irVersion/const)", error, StringComparison.Ordinal);
+        Assert.Contains("error HAR6045: it would break its schema, schemas/ir/0.46.schema.json, at /irVersion (the rule at /properties/irVersion/const)", error, StringComparison.Ordinal);
         Assert.Contains("Nothing is written. This is a fault in haruspex, not in its input: please report it", error, StringComparison.Ordinal);
         Assert.False(Directory.Exists(Path.Combine(folder.Path, "generated")));
     }
@@ -53,13 +55,16 @@ public class OwnSchemasTests
         folder.File("db/orders.sql", Procedure);
         var schemas = new OwnSchemas
         {
-            Ir = HaruspexSchema.FromText(HaruspexSchema.Ir.Path, """{"$id": "https://example.invalid/refers.json", "$ref": "https://example.invalid/elsewhere.json"}"""),
+            Ir = new Dictionary<string, HaruspexSchema>
+            {
+                [IrDocument.ResetVersion] = HaruspexSchema.FromText("schemas/ir/0.46.schema.json", """{"$id": "https://example.invalid/refers.json", "$ref": "https://example.invalid/elsewhere.json"}"""),
+            },
         };
 
         var (exitCode, _, error) = Run(folder, With(schemas), "generate", "db", "--include", "sales.*", "--out", "generated");
 
         Assert.Equal(HaruspexCli.ExitCodes.Internal, exitCode);
-        Assert.Contains($"error HAR6045: the check against its schema, {IrJsonSchema.PublishedPath}, couldn't finish (JsonSchemaCompilationException:", error, StringComparison.Ordinal);
+        Assert.Contains("error HAR6045: the check against its schema, schemas/ir/0.46.schema.json, couldn't finish (JsonSchemaCompilationException:", error, StringComparison.Ordinal);
         Assert.False(Directory.Exists(Path.Combine(folder.Path, "generated")));
     }
 

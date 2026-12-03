@@ -166,7 +166,7 @@ The version is read first, before anything else in the file. A file of a version
 a message that names the file's version, the versions the reader reads and where:
 
 ```text
-$.irVersion is "0.15", and this reader reads IR 0.46 only. Write the file again from its source with haruspex generate, which writes IR 0.46.
+$.irVersion is "0.15", and this reader reads IR 0.46 and 0.47 only. Write the file again from its source with haruspex generate, which writes one of them.
 ```
 
 The alternative was to migrate: to read an older file by mapping its differences onto the current version. It was rejected
@@ -184,7 +184,7 @@ The alternative was to migrate: to read an older file by mapping its differences
 
 A newer version than the reader's is refused for the same reason and more plainly: the reader can't know what it would be
 ignoring. One file from every version is kept in [`tests/ir-versions`](../../tests/ir-versions/README.md), and
-`IrVersionTests` checks that the one the reader reads round trips and every older one is refused with that message.
+`IrVersionTests` checks that each one the reader reads round trips and every older one is refused with that message.
 
 Which older versions it reads follows from what a version is for. The test is whether a document of the older version, read as
 the current one, claims exactly what it claimed when it was written
@@ -200,7 +200,9 @@ Under that test the 0.45 reader read every label from 0.23 to 0.45. Before the f
 the changes an audit of the IR recommended, and 0.46 is read alone: no released reader had to go on reading the older files,
 which are build outputs, and one label lets every rule of the reader hold of every document
 ([decision 0162](../decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md)). The test decides which versions after 0.46 a
-reader reads.
+reader reads: 0.47 added a side that says `optional`, which a document either holds or lacks, so every 0.46 document is a 0.47
+document without one, and the 0.47 reader reads both
+([decision 0166](../decisions/0166-a-side-may-say-optional.md)).
 
 0.20 is history: a change to a rule moved the version then, and in the safe direction, since the older file claimed less than the
 newer reader would. A correction can go the other way, as

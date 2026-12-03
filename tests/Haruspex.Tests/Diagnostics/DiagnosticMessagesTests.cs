@@ -222,6 +222,13 @@ public class DiagnosticMessagesTests
         Config($"\"procedures\": {{ \"lib.get_book\": {{ \"paths\": {{ \"{path}\": {setting} }} }} }}", sql.Length == 0 ? [GetBook] : sql);
 
     /// <summary>What the Zod emitter refuses in an IR written by hand, as the CLI would write it.</summary>
+    /// <summary>The IR's schemas, each with the label it describes refused, as a writer that broke the schema would be.</summary>
+    private static Dictionary<string, HaruspexSchema> PlantedIrSchemas =>
+        HaruspexSchema.IrByVersion.ToDictionary(
+            v => v.Key,
+            v => HaruspexSchema.FromText(v.Value.Path, v.Value.Text.Replace($"\"const\": \"{v.Key}\"", "\"const\": \"planted\"", StringComparison.Ordinal)),
+            StringComparer.Ordinal);
+
     private static IEnumerable<string> Emitted(IrDocument document) => ZodEmitter.Emit(document).Diagnostics.Select(d => d.ToString());
 
     private static IrDocument Document(Dictionary<string, IrObjectType> types, params IrObject[] objects) => new(new IrSource("tsql"), [.. objects], types, []);
@@ -456,14 +463,8 @@ public class DiagnosticMessagesTests
         {
             // A fault in haruspex, planted: the IR's schema with the version the IR names refused, as a writer that broke the schema would be.
             Version = FixedBuild.Version,
-            Schemas = new OwnSchemas { Ir = HaruspexSchema.FromText(HaruspexSchema.Ir.Path, HaruspexSchema.Ir.Text.Replace($"\"const\": \"{IrDocument.CurrentVersion}\"", "\"const\": \"planted\"", StringComparison.Ordinal)) },
+            Schemas = new OwnSchemas { Ir = PlantedIrSchemas },
         })),
-        (6046, () =>
-        {
-            // The same procedure in both: one branch sends a null note, the other leaves it out, so no one baseline side says both.
-            const string TwoWays = "CREATE PROCEDURE lib.get_book @all bit AS IF @all = 1 SELECT b.id, b.note FROM lib.book AS b FOR JSON PATH ELSE SELECT b.id, b.note FROM lib.book AS b FOR JSON PATH, INCLUDE_NULL_VALUES;";
-            return Combined(TwoWays, TwoWays);
-        }),
         (6044, () => Cli([GetBook], args: ["db", "release.dacpac", "--include", "*.*", "--out", "out"], arrange: f => f.File("release.dacpac", ""))),
         (6043, () => AgainstBaseline(GetBook, GetBook, baseline: "release.ir.json", arrange: f =>
         {

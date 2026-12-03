@@ -44,8 +44,16 @@ public sealed class HaruspexSchema
         compiled = new Lazy<Validator>(compile);
     }
 
-    /// <summary>The IR's file, <c>haruspex.ir.json</c>, at the version haruspex writes: <c>schemas/ir/&lt;version&gt;.schema.json</c>.</summary>
-    public static HaruspexSchema Ir { get; } = Embedded(IrResource(), comments: false);
+    /// <summary>
+    /// The IR's file, <c>haruspex.ir.json</c>, at each version the IR's reader reads, by version: <c>schemas/ir/&lt;version&gt;.schema.json</c>.
+    /// A document is labelled by what it holds, so it is checked against the schema of its own label, never another's
+    /// (docs/decisions/0166-a-side-may-say-optional.md).
+    /// </summary>
+    public static IReadOnlyDictionary<string, HaruspexSchema> IrByVersion { get; } = IrResources()
+        .ToDictionary(r => r["ir/".Length..^".schema.json".Length], r => Embedded(r, comments: false), StringComparer.Ordinal);
+
+    /// <summary>The IR's file at its newest version, <c>schemas/ir/&lt;version&gt;.schema.json</c>, which also reads every older label it lists.</summary>
+    public static HaruspexSchema Ir { get; } = IrByVersion.MaxBy(v => Version.Parse(v.Key)).Value;
 
     /// <summary>The config file, <c>haruspex.json</c>, which <c>init</c> writes: <c>schemas/haruspex.schema.json</c>. It may hold comments.</summary>
     public static HaruspexSchema Config { get; } = Embedded("haruspex.schema.json", comments: true);
@@ -72,7 +80,7 @@ public sealed class HaruspexSchema
     /// <summary>
     /// A schema the writers don't use, from its <paramref name="text"/> under the name <paramref name="path"/>: an older IR version's,
     /// which the tests hold to its version's file, or one a test plants in a writer's place, which a correct file breaks, to see the
-    /// file refused. The writers use only <see cref="Ir"/>, <see cref="Config"/>, <see cref="Report"/> and <see cref="FileList"/>.
+    /// file refused. The writers use only <see cref="IrByVersion"/>, <see cref="Config"/>, <see cref="Report"/> and <see cref="FileList"/>.
     /// </summary>
     internal static HaruspexSchema FromText(string path, string text, bool comments = false) =>
         new(path, comments, () => Validator.FromText(text, null, Options(PatternTimeout), refreshCache: true));
@@ -139,9 +147,9 @@ public sealed class HaruspexSchema
         codeGeneration: JsonSchemaCodeGeneration.Disabled,
         regexMatchTimeout: timeout);
 
-    /// <summary>The name of the one IR schema embedded, the version the project file names.</summary>
-    private static string IrResource() =>
-        typeof(HaruspexSchema).Assembly.GetManifestResourceNames().Single(n => n.StartsWith("ir/", StringComparison.Ordinal));
+    /// <summary>The names of the IR schemas embedded, one for each version the project file names.</summary>
+    private static IEnumerable<string> IrResources() =>
+        typeof(HaruspexSchema).Assembly.GetManifestResourceNames().Where(n => n.StartsWith("ir/", StringComparison.Ordinal));
 
     private static string Resource(string name)
     {

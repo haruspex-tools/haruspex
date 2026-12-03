@@ -62,15 +62,43 @@ public class IrFieldSidesTypeTests
     }
 
     [Fact]
-    public void A_side_that_says_optional_is_refused_as_it_is_built()
+    public void A_side_may_say_optional_as_a_database_s_own_field_may()
     {
-        // The IR's schema refuses "optional" in a side at this version, so a side taken from a combined field, as combining two
-        // databases once did with a type that met two of the baseline's, is refused where it is made.
+        // Since 0.28 a database's own field is optional for a key its declared JSON schema doesn't require, and since 0.47 a side,
+        // that database's field, may say so (docs/decisions/0166-a-side-may-say-optional.md).
         var optional = new IrField("code", new IrScalar(IrScalarKind.String, null, "char(3)"), IrPresence.Optional, []);
-        Assert.Throws<ArgumentException>(() => IrFieldSide.Of(optional));
-        Assert.Throws<ArgumentException>(() => new IrFieldSide(IrPresence.Optional, [], "int"));
-        Assert.Throws<ArgumentException>(() => Side with { Presence = IrPresence.Optional });
-        Assert.Equal(IrPresence.OmittedWhenNull, (Side with { Presence = IrPresence.OmittedWhenNull }).Presence);
+        Assert.Equal(IrPresence.Optional, IrFieldSide.Of(optional).Presence);
+        Assert.Equal(IrPresence.Optional, new IrFieldSide(IrPresence.Optional, [], "int").Presence);
+        Assert.Equal(IrPresence.Optional, (Side with { Presence = IrPresence.Optional }).Presence);
+    }
+
+    [Theory]
+    [InlineData("always, always", "always")]
+    [InlineData("always null, always", "always")]
+    [InlineData("omitted-when-null, always", "omitted-when-null")]
+    [InlineData("omitted-when-null, omitted-when-null null", "omitted-when-null")]
+    [InlineData("omitted-when-null, always null", "optional")]
+    [InlineData("omitted-when-null null, always null", "optional")]
+    [InlineData("optional, always", "optional")]
+    [InlineData("optional, omitted-when-null", "optional")]
+    [InlineData("optional null, always null", "optional")]
+    public void A_side_that_stands_for_several_fields_of_one_database_says_what_each_does(string fields, string joined)
+    {
+        // Each field as "presence" or "presence null" (a nullable column). Never null and always sent is also never left out when
+        // null, so it joins omitted-when-null as that; one sent as null beside one left out when null, or one that may be left out
+        // whatever its value, is only optional (0.47).
+        var each = fields.Split(", ").Select((f, i) =>
+        {
+            var words = f.Split(' ');
+            IrNullReason[] because = words.Length > 1 ? [new IrNullReason(IrNullRule.NullableColumn, $"shop.orders.c{i}")] : [];
+            return new IrField("note", new IrScalar(IrScalarKind.String, null, "nvarchar(20)"), IrWireNames.TryParse(words[0], out IrPresence p) ? p : throw new ArgumentException(f), [.. because]);
+        }).ToList();
+
+        var side = IrFieldSide.Joined(each);
+
+        Assert.Equal(joined, IrWireNames.Of(side.Presence));
+        Assert.Equal(each.Sum(f => f.NullableBecause.Count), side.NullableBecause.Count);
+        Assert.Equal("nvarchar(20)", side.Sql);
     }
 
     /// <summary>The errors compiling <paramref name="statements"/> gives, warnings included as errors, beside a method that makes a side.</summary>

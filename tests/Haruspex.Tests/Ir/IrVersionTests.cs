@@ -4,8 +4,8 @@ using Haruspex.Ir;
 namespace Haruspex.Tests.Ir;
 
 /// <summary>
-/// The IR file kept from each version of the format (<c>tests/ir-versions</c>): the current version's is read and round trips, and
-/// every older one is refused with a message that names its version, the version read, where in the file, and what to run.
+/// The IR file kept from each version of the format (<c>tests/ir-versions</c>): each version the reader reads is read and round
+/// trips, and every older one is refused with a message that names its version, the versions read, where in the file, and what to run.
 /// </summary>
 public class IrVersionTests
 {
@@ -32,7 +32,7 @@ public class IrVersionTests
             Assert.Equal(version, json.RootElement.GetProperty("irVersion").GetString());
         });
 
-    /// <summary>The one version the reader reads, the current one (decision 0162).</summary>
+    /// <summary>The versions the reader reads: 0.46, the reset (decision 0162), and 0.47, a side that says optional (decision 0166).</summary>
     public static TheoryData<string> Readable { get; } = [.. IrDocument.ReadableVersions];
 
     [Theory]
@@ -45,19 +45,23 @@ public class IrVersionTests
     }
 
     [Fact]
-    public void The_reader_reads_the_current_version_alone_a_label_never_used_before_the_reset()
+    public void The_reader_reads_the_reset_and_the_one_label_after_it()
     {
-        Assert.Equal([IrDocument.CurrentVersion], IrDocument.ReadableVersions);
+        Assert.Equal(["0.46", "0.47"], IrDocument.ReadableVersions);
 
-        // 0.1 was a label of 9 Nov 2026, with other claims: the reset takes one no file of an earlier format holds.
-        Assert.Equal("0.46", IrDocument.CurrentVersion);
+        // 0.1 was a label of 9 Nov 2026, with other claims: the reset took one no file of an earlier format holds.
+        Assert.Equal("0.46", IrDocument.ResetVersion);
+        Assert.Equal("0.47", IrDocument.CurrentVersion);
     }
 
     [Fact]
-    public void Every_document_is_written_in_the_current_version_whatever_it_holds() =>
+    public void A_document_is_labelled_by_what_it_holds_0_47_only_with_a_side_that_says_optional() =>
         Assert.All(
-            [IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.NullDefault],
-            document => Assert.StartsWith($"{{\n  \"irVersion\": \"{IrDocument.CurrentVersion}\",\n", IrJsonWriter.Write(document), StringComparison.Ordinal));
+            [IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.NullDefault, IrSamples.OptionalSide],
+            document => Assert.StartsWith(
+                $"{{\n  \"irVersion\": \"{(document == IrSamples.OptionalSide ? "0.47" : "0.46")}\",\n",
+                IrJsonWriter.Write(document),
+                StringComparison.Ordinal));
 
     [Theory]
     [MemberData(nameof(Older))]
@@ -67,7 +71,7 @@ public class IrVersionTests
 
         Assert.Equal("$.irVersion", e.Path);
         Assert.Equal(
-            $"$.irVersion is \"{version}\", and this reader reads IR 0.46 only. Write the file again from its source with haruspex generate, which writes IR 0.46.",
+            $"$.irVersion is \"{version}\", and this reader reads IR 0.46 and 0.47 only. Write the file again from its source with haruspex generate, which writes one of them.",
             e.Message);
     }
 

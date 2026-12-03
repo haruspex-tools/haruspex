@@ -58,16 +58,13 @@ always sends the key, left out when null where each leaves it out when null or n
 read from each column any reads, and of a SQL type only where each gives the same. Combining folded each type of the baseline's in
 turn into the combined type, and so read a side from a field it had already combined, which the IR's schema refuses
 (`IrCombinationTests.A_type_that_meets_two_of_the_baseline_s_keeps_the_candidate_s_own_side_and_the_baseline_s_of_each_key`). The
-schema refuses `optional` in a side, on the ground that a side is one database's field and only a combined field is optional. That
-has been false since 0.28, where a database's own field is optional for a key its declared JSON schema doesn't require. At this
-version `IrFieldSide` still refuses `optional`, as the schema does, so two cases can't be said, and the object is left out and
-said as HAR6046 rather than written with a side false of one database: one of the baseline's types sends the key as null and
-another leaves it out when null, and a field that needs a side is `optional` in its own database. Each can happen though the
-procedure didn't change: combined with itself, a procedure whose branches return rows of two shapes meets both of the baseline's
-with one type. `generate` wrote such a procedure before either with a baseline side from one branch alone or with an `optional`
-side that broke the schema, which stopped the run (HAR6045). A later version of the IR is to allow `optional` in a side, which
-removes both cases; pairing each of the baseline's variants with the candidate's of the same shape, rather than with the first
-alike, removes the unchanged procedure's first case, but not a changed one's.
+0.46 schema refused `optional` in a side, on the ground that a side is one database's field and only a combined field is
+optional. That had been false since 0.28, where a database's own field is optional for a key its declared JSON schema doesn't
+require, and a baseline side that stands for one type that sends the key as null and another that leaves it out when null can
+only be `optional` too. Until 0.47 such an object was left out (HAR6046, never released); `generate` before that wrote it either
+with a baseline side from one branch alone or with an `optional` side that broke the schema, which stopped the run (HAR6045).
+**Amended again** (3 Dec 2026): a side may say `optional` (0.47), and a document holding one is labelled 0.47, so neither case
+is left out ([decision 0166](0166-a-side-may-say-optional.md)).
 
 **In the code:** `IrField.From`, `IrSourceColumn`, `IrField.Sides`, `IrFieldSides`, `IrFieldSide`,
 `IrJsonReader`; `Typer.Reads.cs` in the SQL Server front end; `IrCombination`; `IrVersionTests`.

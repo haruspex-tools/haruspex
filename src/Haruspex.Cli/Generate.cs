@@ -99,8 +99,12 @@ internal static class Generate
             .Concat(module.Files.Select(f => (Path: module.PathOf(f), f.Text)))
             .Select(o => new Staged(o.Path, o.Text, Path.Join(folder, $".{Path.GetFileName(o.Path)}.{run}.tmp"), Path.Join(folder, $".{Path.GetFileName(o.Path)}.{run}.old")))
             .ToList();
-        // Checked before anything is written, the folder included: an IR that breaks its schema leaves the folder as it was.
-        if (OwnSchemas.Refusal(schemas.Ir, module.IrPath, staged[0].Text, "Nothing is written.") is { } refusal)
+        // Checked before anything is written, the folder included: an IR that breaks its schema leaves the folder as it was. It is
+        // checked against its own label's schema, as a reader of that label would check it.
+        var version = module.Document.Version;
+        if (!schemas.Ir.TryGetValue(version, out var schema))
+            return new Failed<EquatableArray<string>>([OwnSchemas.Fault(module.IrPath, $"no schema of IR {version}, its label, is held to check it against", "Nothing is written.")]);
+        if (OwnSchemas.Refusal(schema, module.IrPath, staged[0].Text, "Nothing is written.") is { } refusal)
             return new Failed<EquatableArray<string>>([refusal]);
 
         var kept = new HashSet<string>(StringComparer.Ordinal);

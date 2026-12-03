@@ -26,7 +26,7 @@ namespace Haruspex.Ir;
 /// <c>enum</c>, and a flag and its reasons must agree. It uses a small part of JSON Schema 2020-12 (<c>type</c>, <c>enum</c>,
 /// <c>const</c>, <c>properties</c>, <c>required</c>, <c>dependentRequired</c>, <c>additionalProperties</c>, <c>items</c>,
 /// <c>minItems</c>, <c>minProperties</c>, <c>maxProperties</c>, <c>minimum</c>, <c>maximum</c>, <c>minLength</c>, <c>pattern</c>,
-/// <c>dependentSchemas</c>, <c>anyOf</c>, <c>not</c> and <c>$ref</c>), written so that Ajv's strict mode compiles it: every <c>properties</c>,
+/// <c>dependentSchemas</c>, <c>anyOf</c>, <c>not</c>, <c>if</c>, <c>then</c>, <c>else</c> and <c>$ref</c>), written so that Ajv's strict mode compiles it: every <c>properties</c>,
 /// <c>required</c> and <c>items</c> beside the <c>type</c> it applies to, and every property required named in
 /// <c>properties</c> too. <c>IrJsonSchemaTests</c> compiles it so, with the Ajv <c>tests/emit-check</c> pins.
 /// What JSON Schema can't say (a number's form, a key given
@@ -69,10 +69,10 @@ public static class IrJsonSchema
         ("$schema", "https://json-schema.org/draft/2020-12/schema"),
         ("$id", Id),
         ("title", "haruspex.ir.json"),
-        ("description", $"An IR file of version {IrDocument.CurrentVersion}: the shapes haruspex inferred for a set of database objects, of one database or combining two. The format is described in src/Haruspex.Ir/README.md."),
+        ("description", $"An IR file of version {IrDocument.CurrentVersion} or {IrDocument.ResetVersion}: the shapes haruspex inferred for a set of database objects, of one database or combining two, and (0.47) a combined field's side that says optional. The format is described in src/Haruspex.Ir/README.md."),
         ("type", "object"),
         ("properties", Node(
-            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else; {IrDocument.CurrentVersion} is the only one this schema describes."), ("const", IrDocument.CurrentVersion))),
+            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document in which a field's side says optional, else {IrDocument.ResetVersion}."), ("enum", Names(IrDocument.ResetVersion, IrDocument.CurrentVersion)))),
             ("source", Source(
                 "Where the shapes were inferred from.",
                 ("baseline", Source("For a document combining two databases (0.24), where the other, the baseline, was read from.")))),
@@ -98,7 +98,26 @@ public static class IrJsonSchema
 
         // A document of one database says nothing only a combined one says; one combining two names its baseline (Shapes).
         ("anyOf", new JsonArray(Shape(combined: false), Shape(combined: true))),
+
+        // Labelled by content (0.47): a side says optional exactly in a document labelled 0.47 (Labelled).
+        ("if", Node(("type", "object"), ("properties", Node(("irVersion", Node(("const", IrDocument.ResetVersion))))), ("required", Names("irVersion")))),
+        ("then", NoOptionalSide()),
+        ("else", Node(("not", NoOptionalSide()))),
         ("$defs", Definitions()));
+
+    /// <summary>
+    /// A document in which no field's side says <c>optional</c>: what a document labelled 0.46 is, and one labelled 0.47 isn't
+    /// (docs/decisions/0166-a-side-may-say-optional.md). Fields are only in the named object types, so every side is under them.
+    /// </summary>
+    private static JsonObject NoOptionalSide()
+    {
+        var optional = Node(("const", IrWireNames.Of(IrPresence.Optional)));
+        var side = Node(("type", "object"), ("properties", Node(("presence", Node(("not", optional))))));
+        var sides = Node(("type", "object"), ("additionalProperties", side));
+        var field = Node(("type", "object"), ("properties", Node(("sides", sides))));
+        var type = Node(("type", "object"), ("properties", Node(("fields", Node(("type", "array"), ("items", field))))));
+        return Node(("type", "object"), ("properties", Node(("types", Node(("type", "object"), ("additionalProperties", type))))));
+    }
 
     /// <summary>
     /// A document of one database, or one combining two. One combining two names its baseline's source. One of one database says
@@ -342,9 +361,9 @@ public static class IrJsonSchema
             ("at", Text("Where the column is declared, as path:line:column.")))),
         ("side", Agreeing(
             Closed(
-                "A field as one of the two combined databases gives it (0.25).",
+                "A field as one of the two combined databases gives it (0.25). Optional (0.47) where that database may leave the key out whatever its value.",
                 ["presence", "nullable"],
-                ("presence", Vocabulary(IrWireNames.Of, IrPresence.Optional)),
+                ("presence", Vocabulary<IrPresence>(IrWireNames.Of)),
                 ("nullable", Flag("Whether that database's value can be null.")),
                 ("nullableBecause", Ref("reasons")),
                 ("sql", Text("The value's SQL type there, when it is a scalar.")),

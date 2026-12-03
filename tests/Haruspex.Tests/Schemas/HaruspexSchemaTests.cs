@@ -37,9 +37,21 @@ public class HaruspexSchemaTests
     [Fact]
     public void The_ir_schema_checked_is_the_one_the_model_generates_at_the_version_it_writes()
     {
-        // When the IR's version moves, the project file's HaruspexIrVersion names the new one (src/Haruspex.Schemas).
+        // When the IR's version moves, the project file's HaruspexIrVersions names the new one (src/Haruspex.Schemas).
         Assert.Equal(IrJsonSchema.PublishedPath, HaruspexSchema.Ir.Path);
         Assert.Equal(IrJsonSchema.Write(), HaruspexSchema.Ir.Text);
+    }
+
+    [Fact]
+    public void An_ir_schema_is_held_for_each_version_the_reader_reads_each_the_committed_file()
+    {
+        // A document is checked against its own label's schema, so each label the reader reads has its schema held, and no other.
+        Assert.Equal(IrDocument.ReadableVersions.Order(StringComparer.Ordinal), HaruspexSchema.IrByVersion.Keys.Order(StringComparer.Ordinal));
+        Assert.All(HaruspexSchema.IrByVersion, v =>
+        {
+            Assert.Equal($"schemas/ir/{v.Key}.schema.json", v.Value.Path);
+            Assert.Equal(File.ReadAllText(Path.Combine(RepositoryPaths.Root, v.Value.Path)).ReplaceLineEndings("\n"), v.Value.Text);
+        });
     }
 
     [Fact]

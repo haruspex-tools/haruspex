@@ -217,7 +217,7 @@ internal static class Check
         {
             EarlierIr.Readable { Document: var document } => new Succeeded<CommittedOutput>(new CommittedOutput(document, [.. earlier.Files.OfType<string>()], (EarlierList.Readable)earlier.List)),
             EarlierIr.OtherVersion { Version: var version } => new Failed<CommittedOutput>([CliCodes.CommittedOtherVersion.At(at,
-                $"this file is IR {version}, and this haruspex writes IR {IrDocument.CurrentVersion}, so the two can't be compared claim by claim. Run haruspex generate with this version, read the change to {emitted} before committing it, and commit {(module.Files.Count == 1 ? "both" : "them all")}.")]),
+                $"this file is IR {version}, and this haruspex reads IR {EnglishList.Of([.. IrDocument.ReadableVersions])}, so the two can't be compared claim by claim. Run haruspex generate with this version, read the change to {emitted} before committing it, and commit {(module.Files.Count == 1 ? "both" : "them all")}.")]),
             EarlierIr.Unreadable unreadable => new Failed<CommittedOutput>([CliCodes.CommittedUnreadable.At(at, unreadable.AsIr
                 ? $"this file can't be read as IR: {unreadable.Problem} Run haruspex generate to write it again."
                 : $"this file can't be read: {unreadable.Problem}")]),

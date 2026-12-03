@@ -159,11 +159,41 @@ public partial class IrCombinationTests
     }
 
     [Fact]
-    public void A_key_one_baseline_type_sends_as_null_and_another_leaves_out_when_null_leaves_its_procedure_out_and_says_so()
+    public void A_key_one_baseline_type_sends_as_null_and_another_leaves_out_when_null_has_a_baseline_side_that_may_leave_it_out()
     {
-        // FOR JSON leaves a null key out, unless INCLUDE_NULL_VALUES sends it as null: the IR's one baseline side can't say both.
-        // The procedure changed: the candidate returns one array where the baseline returns two, so both of the baseline's meet
-        // the candidate's one type however variants are paired.
+        // FOR JSON leaves a null key out, unless INCLUDE_NULL_VALUES sends it as null: together the baseline's two types may leave
+        // note out, or send it as null, so its side says optional (0.47). The procedure changed: each branch returns a key more, so
+        // the candidate's first type meets both of the baseline's. On main the procedure was left out (HAR6046).
+        var baseline = Infer("""
+            CREATE PROCEDURE shop.get_order @mode int AS
+            IF @mode = 1 SELECT o.order_id, o.note FROM shop.orders AS o FOR JSON PATH
+            ELSE SELECT o.order_id, o.note FROM shop.orders AS o FOR JSON PATH, INCLUDE_NULL_VALUES;
+            """);
+        var candidate = Infer("""
+            CREATE PROCEDURE shop.get_order @mode int AS
+            IF @mode = 1 SELECT o.order_id, o.note, o.qty FROM shop.orders AS o FOR JSON PATH
+            ELSE SELECT o.order_id, o.note, o.qty FROM shop.orders AS o FOR JSON PATH, INCLUDE_NULL_VALUES;
+            """);
+
+        var combined = Combine(baseline, candidate);
+
+        Assert.Empty(combined.Findings);
+        var note = JsonField(combined.Document, "note");
+        Assert.Equal((IrPresence.Optional, "NullableColumn", "nvarchar(200)"), Claims(note));
+        Assert.Equal(
+            ((IrPresence.Optional, "NullableColumn", "nvarchar(200)", "shop.orders.note"), (IrPresence.OmittedWhenNull, "NullableColumn", "nvarchar(200)", "shop.orders.note")),
+            Sides(note));
+        Assert.Equal("0.47", combined.Document.Version);
+        FitsBoth(combined, baseline, candidate);
+        WritesAndReadsBack(combined);
+    }
+
+    [Fact]
+    public void A_procedure_whose_one_array_meets_a_baseline_that_returns_one_of_two_is_still_left_out_by_the_fit_not_its_sides()
+    {
+        // The candidate returns one array where the baseline returns one of two. Its sides can be said (0.47), so it isn't left
+        // out for them, as it was on main (HAR6046); but the fit can't show that the combined array accepts the baseline's union of
+        // two, so it is left out as unbridgeable (HAR6033, the safety net), claiming nothing.
         const string Other = "CREATE PROCEDURE shop.list_orders AS SELECT o.order_id FROM shop.orders AS o;";
         var baseline = Infer($"""
             CREATE PROCEDURE shop.get_order @mode int AS
@@ -181,19 +211,18 @@ public partial class IrCombinationTests
         var combined = Combine(baseline, candidate);
 
         var finding = Assert.Single(combined.Findings);
-        Assert.Equal(IrCombinationKind.SidesUnsaid, finding.Kind);
-        Assert.Equal("shop.get_order", finding.Object);
-        Assert.StartsWith("note is sent as null by the baseline's GetOrderRow2 and left out when null by its GetOrderRow, and the IR", finding.What, StringComparison.Ordinal);
+        Assert.Equal(IrCombinationKind.Unbridgeable, finding.Kind);
+        Assert.StartsWith("its combined types can't be shown to work against the baseline's database", finding.What, StringComparison.Ordinal);
         Assert.Equal(["shop.list_orders"], combined.Document.Objects.Select(o => o.Id));
-        Assert.DoesNotContain(combined.Document.Types.Keys, k => k.StartsWith("GetOrder", StringComparison.Ordinal));
         FitsBoth(combined, baseline, candidate);
         WritesAndReadsBack(combined);
     }
 
     [Fact]
-    public void A_procedure_unchanged_whose_own_branches_send_a_key_two_ways_is_said_with_advice_that_needs_no_change_to_deploy()
+    public void A_procedure_unchanged_whose_own_branches_send_a_key_two_ways_combines_with_itself()
     {
-        // Nothing changed, so no order of releases helps: the advice is to make the branches agree, or to go without a baseline.
+        // Combined with itself, the first branch's row meets both of the baseline's, so note's baseline side stands for both: it may
+        // be left out (the first branch) or sent as null (the second). On main the procedure was left out (HAR6046), for every release.
         var document = Infer("""
             CREATE PROCEDURE shop.get_order @mode int AS
             IF @mode = 1 SELECT o.order_id, o.note FROM shop.orders AS o FOR JSON PATH
@@ -202,11 +231,12 @@ public partial class IrCombinationTests
 
         var combined = Combine(document, document);
 
-        var finding = Assert.Single(combined.Findings);
-        Assert.Equal(IrCombinationKind.SidesUnsaid, finding.Kind);
-        Assert.Contains("make the baseline's branches send it alike", finding.What, StringComparison.Ordinal);
-        Assert.DoesNotContain("deploy the database's change first", finding.What, StringComparison.Ordinal);
-        Assert.Empty(combined.Document.Objects);
+        Assert.Empty(combined.Findings);
+        Assert.Equal(["shop.get_order"], combined.Document.Objects.Select(o => o.Id));
+        var note = JsonField(combined.Document, "note");
+        Assert.Equal(IrPresence.Optional, Sides(note).Baseline?.Item1);
+        FitsBoth(combined, document, document);
+        WritesAndReadsBack(combined);
     }
 
     [Fact]
@@ -226,21 +256,36 @@ public partial class IrCombinationTests
     [Theory]
     [InlineData("tariffs", new[] { "billing.get_plan_v2" })]
     [InlineData("parcels", new[] { "parcels.get_parcel", "parcels.modified_options", "parcels.parcel_feed", "parcels.routes", "parcels.staged_routes" })]
-    public void A_key_optional_in_its_own_database_that_needs_a_side_leaves_its_procedure_out_and_says_so(string fixture, string[] left)
+    public void A_key_optional_in_its_own_database_that_needs_a_side_has_a_side_that_says_so(string fixture, string[] optional)
     {
         // Combined with itself, a type of rows of two shapes meets both of the baseline's, so a key only the second returns, optional
-        // there, has a baseline side alone, which can't say optional at this version of the IR. On main the side was written and
-        // broke the IR's schema (HAR6045), so nothing was written; now those procedures are left out and said, and the rest kept.
+        // there, has a baseline side alone, which says optional (0.47). On main the side broke the IR's schema (HAR6045), so nothing
+        // was written; CM8 left these procedures out (HAR6046); now every procedure is written.
         var document = Fixture.Named(fixture).Ir;
 
         var combined = Combine(document, document);
 
-        Assert.All(combined.Findings, f => Assert.Equal(IrCombinationKind.SidesUnsaid, f.Kind));
-        Assert.All(combined.Findings, f => Assert.Contains("a key its declared JSON schema doesn't require, and a side of the IR can't yet say so: generate this procedure without a baseline until it can", f.What, StringComparison.Ordinal));
-        Assert.Equal(left, combined.Findings.Select(f => f.Object).Distinct().Order(StringComparer.Ordinal));
-        Assert.Equal(document.Objects.Select(o => o.Id).Except(left).Order(StringComparer.Ordinal), combined.Document.Objects.Select(o => o.Id).Order(StringComparer.Ordinal));
+        // The possible renames that pairing each of the baseline's variants with the first alike gives are warnings, and leave
+        // nothing out.
+        Assert.All(combined.Findings, f => Assert.Equal(IrCombinationKind.PossibleRename, f.Kind));
+        Assert.Equal(document.Objects.Select(o => o.Id).Order(StringComparer.Ordinal), combined.Document.Objects.Select(o => o.Id).Order(StringComparer.Ordinal));
+        var graph = IrTypeGraph.Of(combined.Document);
+        var withOptionalSide = combined.Document.Objects
+            .Where(o => graph.ReachableFrom([.. o.Results?.Select(r => r.Type) ?? []]).Any(t => combined.Document.Types[t].Fields.Any(SaysOptional)))
+            .Select(o => o.Id);
+        Assert.Equal(optional, withOptionalSide.Order(StringComparer.Ordinal));
+        Assert.Equal("0.47", combined.Document.Version);
         FitsBoth(combined, document, document);
         WritesAndReadsBack(combined);
+
+        // Whether either of a field's sides says optional.
+        static bool SaysOptional(IrField field) => field.Sides switch
+        {
+            IrBothSides both => both.Baseline.Presence == IrPresence.Optional || both.Candidate.Presence == IrPresence.Optional,
+            IrBaselineOnly only => only.Baseline.Presence == IrPresence.Optional,
+            IrCandidateOnly only => only.Candidate.Presence == IrPresence.Optional,
+            _ => false,
+        };
     }
 
     private static IrObjectType RowType(IrDocument document)
@@ -250,4 +295,13 @@ public partial class IrCombinationTests
     }
 
     private static string?[] RowFields(IrDocument document) => [.. RowType(document).Fields.Select(f => f.Name)];
+
+    /// <summary>The field of <c>shop.get_order</c>'s first JSON array's object type, by name.</summary>
+    private static IrField JsonField(IrDocument document, string name)
+    {
+        // One array, or one of two where the procedure's branches return two (its first).
+        var result = document.Objects.Single(o => o.Id == "shop.get_order").Results![0];
+        var array = result.Type as IrArray ?? (IrArray)((IrUnion)result.Type).Variants[0];
+        return document.Types[((IrRef)array.Items).Name].Fields.Single(f => f.Name == name);
+    }
 }

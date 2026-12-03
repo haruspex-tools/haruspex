@@ -46,7 +46,7 @@ public static class IrJsonWriter
         using (var json = new Utf8JsonWriter(buffer, Options))
         {
             json.WriteStartObject();
-            json.WriteString("irVersion", IrDocument.CurrentVersion);
+            json.WriteString("irVersion", document.Version);
 
             json.WriteStartObject("source");
             WriteSource(json, document.Source);

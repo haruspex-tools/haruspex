@@ -81,7 +81,7 @@ public class GenerateBaselineTests
 
         Assert.Equal(0, Run(folder, "generate").ExitCode);
 
-        Assert.StartsWith($"{{\n  \"irVersion\": \"{IrDocument.CurrentVersion}\",\n", Written(folder, HaruspexCli.IrFileName), StringComparison.Ordinal);
+        Assert.StartsWith($"{{\n  \"irVersion\": \"{IrDocument.ResetVersion}\",\n", Written(folder, HaruspexCli.IrFileName), StringComparison.Ordinal);
         Assert.DoesNotContain("baseline", Written(folder, HaruspexCli.IrFileName), StringComparison.Ordinal);
         Assert.DoesNotContain("Combined", Written(folder, HaruspexCli.ZodFileName), StringComparison.Ordinal);
     }
@@ -106,33 +106,70 @@ public class GenerateBaselineTests
     }
 
     [Fact]
-    public void A_field_whose_baseline_side_can_t_be_said_fails_the_run_at_its_procedure_and_the_module_is_written_for_the_rest()
+    public void A_key_one_baseline_branch_sends_as_null_and_another_leaves_out_has_a_baseline_side_that_may_leave_it_out()
     {
-        // One branch of the baseline sends a null channel, the other leaves the key out: no one baseline side says both.
-        const string Json = "CREATE PROCEDURE shop.get_order @mode int AS\nSELECT o.order_id, o.channel FROM shop.orders AS o FOR JSON PATH;";
+        // One branch of the baseline sends a null channel, the other leaves the key out: the baseline side says optional, and the
+        // IR is labelled 0.47. Each branch now returns status too. On main the procedure was left out (HAR6046).
         const string Released = """
             CREATE PROCEDURE shop.get_order @mode int AS
             IF @mode = 1 SELECT o.order_id, o.channel FROM shop.orders AS o FOR JSON PATH
             ELSE SELECT o.order_id, o.channel FROM shop.orders AS o FOR JSON PATH, INCLUDE_NULL_VALUES;
             """;
-        using var folder = Project(Released + "\nGO\n" + ListOrders, Json + "\nGO\n" + ListOrders);
+        var now = Released.Replace("o.channel FROM", "o.channel, o.status FROM", StringComparison.Ordinal);
+        using var folder = Project(Released + "\nGO\n" + ListOrders, now + "\nGO\n" + ListOrders);
 
         var (exitCode, _, error) = Run(folder, "generate", "--baseline", "release/db");
 
-        Assert.Equal(1, exitCode);
-        Assert.StartsWith(
-            "db/procedures.sql:1:1: error HAR6046: shop.get_order results[0][]: channel is sent as null by the baseline's GetOrderRow2 and left out when null by its GetOrderRow,",
-            error,
-            StringComparison.Ordinal);
-        Assert.EndsWith(
-            "or generate this procedure without a baseline. Until then the module leaves out its function and types.\n"
-            + "haruspex: 1 field whose sides the IR can't say, each procedure left out of the module written. Each error says what to do.\n",
-            error,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain("HAR6033", error, StringComparison.Ordinal);
-        var functions = Written(folder, HaruspexCli.MssqlFileName);
-        Assert.Contains("export async function listOrders(", functions, StringComparison.Ordinal);
-        Assert.DoesNotContain("getOrder", functions, StringComparison.Ordinal);
+        Assert.Equal("", error);
+        Assert.Equal(0, exitCode);
+        var ir = IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName));
+        Assert.Equal("0.47", ir.Version);
+        var channel = ir.Types["GetOrderRow"].Fields.Single(f => f.Name == "channel");
+        var both = Assert.IsType<IrBothSides>(channel.Sides);
+        Assert.Equal((IrPresence.Optional, IrPresence.OmittedWhenNull), (both.Baseline.Presence, both.Candidate.Presence));
+        Assert.Contains("export async function getOrder(", Written(folder, HaruspexCli.MssqlFileName), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_key_one_database_s_declared_json_requires_and_the_other_s_leaves_optional_has_a_side_that_may_leave_it_out()
+    {
+        // The column's JSON is declared in each database's own SQL (decision 0141): the baseline's schema requires gift, and the
+        // candidate's doesn't, so the candidate's own field is optional (0.28) and its side says so (0.47). On main the procedure
+        // was left out (HAR6046), and before that the run stopped (HAR6045).
+        const string Table = """
+            CREATE TABLE shop.orders (order_id int NOT NULL PRIMARY KEY, options nvarchar(max) NULL);
+            GO
+            EXECUTE sp_addextendedproperty @name = N'haruspex.jsonSchema', @value = N'schemas/{0}.schema.json', @level0type = N'SCHEMA', @level0name = N'shop', @level1type = N'TABLE', @level1name = N'orders', @level2type = N'COLUMN', @level2name = N'options';
+            """;
+        const string Schema = """
+            { "type": "object", "properties": { "speed": { "enum": ["standard", "express"] }, "gift": { "type": "boolean" } }, "required": [{0}], "additionalProperties": false }
+            """;
+        const string Feed = "CREATE PROCEDURE shop.order_feed AS\nSELECT o.order_id, json_query(o.options) AS options FROM shop.orders AS o FOR JSON PATH;";
+        using var folder = new TempDirectory();
+        folder.File("haruspex.json", Config);
+        folder.File("schemas/before.schema.json", Schema.Replace("{0}", "\"speed\", \"gift\"", StringComparison.Ordinal));
+        folder.File("schemas/after.schema.json", Schema.Replace("{0}", "\"speed\"", StringComparison.Ordinal));
+        folder.File("release/db/tables.sql", Table.Replace("{0}", "before", StringComparison.Ordinal));
+        folder.File("release/db/procedures.sql", Feed);
+        folder.File("db/tables.sql", Table.Replace("{0}", "after", StringComparison.Ordinal));
+        folder.File("db/procedures.sql", Feed);
+
+        var (exitCode, _, error) = Run(folder, "generate", "--baseline", "release/db");
+
+        Assert.Equal("", error);
+        Assert.Equal(0, exitCode);
+        var ir = IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName));
+        Assert.Equal("0.47", ir.Version);
+        var gift = ir.Types.Values.SelectMany(t => t.Fields).Single(f => f.Name == "gift");
+        Assert.Equal(IrPresence.Optional, gift.Presence);
+        Assert.False(gift.Nullable);
+        var both = Assert.IsType<IrBothSides>(gift.Sides);
+        Assert.Equal((IrPresence.Always, IrPresence.Optional), (both.Baseline.Presence, both.Candidate.Presence));
+        Assert.Equal((0, 0), (both.Baseline.NullableBecause.Count, both.Candidate.NullableBecause.Count));
+        var speed = ir.Types.Values.SelectMany(t => t.Fields).Single(f => f.Name == "speed");
+        Assert.Equal(IrPresence.Always, speed.Presence);
+        Assert.Null(speed.Sides);
+        Assert.Contains("export async function orderFeed(", Written(folder, HaruspexCli.MssqlFileName), StringComparison.Ordinal);
     }
 
     [Fact]

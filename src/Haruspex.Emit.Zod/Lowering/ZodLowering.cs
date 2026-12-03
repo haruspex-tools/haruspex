@@ -23,7 +23,7 @@ internal static class ZodLowering
         ArgumentNullException.ThrowIfNull(plan);
         var placed = Placed(plan);
         List<ZodDeclaration> declarations = [.. placed.Select(p => p.Declaration)];
-        var header = Header(plan.Document.Source, IrDocument.CurrentVersion, declarations, LeavesOutNullKeys(plan.Document, placed.SelectMany(p => p.Types)));
+        var header = Header(plan.Document.Source, plan.Document.Version, declarations, LeavesOutNullKeys(plan.Document, placed.SelectMany(p => p.Types)));
         return new ZodModule([.. header], plan.Imports, plan.UsesJsonText, [.. declarations], plan.Document.Folds);
     }
 
