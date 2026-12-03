@@ -26,9 +26,17 @@ A side says `optional` in two cases:
 all held that a side is one database's field and only a combined field is optional, which had been false since 0.28. So a field
 whose side was one of the cases above couldn't be written. Before 2 Dec 2026 `generate` wrote such a side anyway, from one branch
 alone, or wrote `optional` and was stopped by the write-time check (HAR6045). From 2 Dec 2026 the object was left out and said as
-HAR6046. That left out procedures that hadn't changed: combined with itself, a procedure whose branches return rows of two shapes
-meets both of the baseline's with one type, and the `parcels` and `tariffs` fixtures left out six procedures so. HAR6046 was never
-released, so it is removed, not retired ([decision 0163](0163-what-no-release-has-carried-changes-without-compatibility.md)).
+HAR6046. That left out procedures that hadn't changed, for either cause:
+- **A value of two shapes.** Combined with itself, the type of one shape meets the baseline's types of both, and a key that
+  only the other shape's declared schema has and doesn't require needs an `optional` side. The `parcels` and `tariffs` fixtures
+  left out six procedures so: a route's stop is a depot or an address, whose schema doesn't require `line`, and a REST response's
+  body is a plan or a problem, whose OpenAPI schema doesn't require `status`.
+- **A procedure's branches that send a key two ways.** Combined with itself, an `IF`/`ELSE` whose branches return the same rows
+  by `FOR JSON PATH`, one with `INCLUDE_NULL_VALUES` and one without, meets both of the baseline's with one type. No fixture or
+  corpus reaches it; the tests invent one.
+
+HAR6046 was never released, so it is removed, not retired
+([decision 0163](0163-what-no-release-has-carried-changes-without-compatibility.md)).
 
 **Alternatives.**
 - *Keep leaving the object out.* It is sound, since it claims nothing, but it drops procedures whose combined function works
@@ -44,7 +52,7 @@ released, so it is removed, not retired ([decision 0163](0163-what-no-release-ha
 **Reason.** A side says what its database does, and `optional` is what each case's database does. Labelling by content keeps
 every document that holds no such side exactly as it was, so a reader of 0.46 loses nothing.
 
-**In the code:** `IrDocument.Version`, `IrDocument.ResetVersion`, `IrDocument.ReadableVersions`, `IrFieldSide.Joined`, `IrJsonWriter`,
-`IrJsonReader`, `IrJsonSchema` and `IrCombination` in `src/Haruspex.Ir`; `HaruspexSchema.IrByVersion` in `src/Haruspex.Schemas`;
-`OwnSchemas` and `Generate` in `src/Haruspex.Cli`; `IrJsonReaderTests`, `IrVersionTests`, `IrCombinationTests`,
-`GenerateBaselineTests`, `HaruspexSchemaTests` and `IrReaderSchemaAgreementTests`.
+**In the code:** `IrDocument.Version`, `IrDocument.ResetVersion`, `IrDocument.ReadableVersions`, `IrFieldSide.Joined`,
+`IrJsonWriter`, `IrJsonReader`, `IrJsonSchema` and `IrCombination` in `src/Haruspex.Ir`; `HaruspexSchema.IrByVersion` in
+`src/Haruspex.Schemas`; `OwnSchemas` and `Generate` in `src/Haruspex.Cli`; `IrJsonReaderTests`, `IrVersionTests`,
+`IrCombinationTests`, `GenerateBaselineTests`, `HaruspexSchemaTests` and `IrReaderSchemaAgreementTests`.

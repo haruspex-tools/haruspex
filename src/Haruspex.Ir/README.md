@@ -995,9 +995,9 @@ before 0.30 names none, and its label says only which properties it uses.
 [decision 0166](../../docs/decisions/0166-a-side-may-say-optional.md)): a database's own field optional since 0.28, or a baseline
 side that stands for types of which one sends the key as null and another leaves it out when null. Only a document in which a side
 says `optional` is labelled 0.47: every 0.46 document is a 0.47 document in which none does, meaning the same, so a document that
-holds none is still written as 0.46, byte for byte, and this reader reads both. A reader refuses a side that says `optional` in a
-document labelled 0.46, and the label 0.47 on a document in which none does. Before 0.47 such a procedure was left out of a combined
-document (HAR6046, never released, now removed).
+holds none is still written as 0.46, byte for byte, and this reader reads both. A reader refuses a side that says `optional` in
+a document labelled 0.46, and the label 0.47 on a document in which none does. Before 0.47 such a procedure was left out of a
+combined document (HAR6046, never released, now removed).
 
 **0.46** (1 Dec 2026, the reset before the first release). The format is read alone: a reader reads 0.46 and refuses every
 other version, saying to write the file again from its source, and every document is written as 0.46 whatever it holds

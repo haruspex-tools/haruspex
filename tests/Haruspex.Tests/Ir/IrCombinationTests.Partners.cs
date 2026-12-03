@@ -258,8 +258,8 @@ public partial class IrCombinationTests
     [InlineData("parcels", new[] { "parcels.get_parcel", "parcels.modified_options", "parcels.parcel_feed", "parcels.routes", "parcels.staged_routes" })]
     public void A_key_optional_in_its_own_database_that_needs_a_side_has_a_side_that_says_so(string fixture, string[] optional)
     {
-        // Combined with itself, a type of rows of two shapes meets both of the baseline's, so a key only the second returns, optional
-        // there, has a baseline side alone, which says optional (0.47). On main the side broke the IR's schema (HAR6045), so nothing
+        // Combined with itself, the type of a value of two shapes meets the baseline's of both, so a key only the second has, which
+        // its declared schema doesn't require, has a baseline side alone, which says optional (0.47). On main the side broke the IR's schema (HAR6045), so nothing
         // was written; CM8 left these procedures out (HAR6046); now every procedure is written.
         var document = Fixture.Named(fixture).Ir;
 

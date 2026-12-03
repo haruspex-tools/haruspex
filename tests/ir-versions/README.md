@@ -5,8 +5,9 @@ files of the versions the reader reads, 0.46 and 0.47, must be read, and round t
 refused, naming its version and the versions the reader reads, and saying to write the file again from its source
 (`IrVersionTests`). 0.46 is the format reset before haruspex's first release, so the files of 0.1 to 0.45 are kept as history
 that the reader refuses ([decision 0162](../../docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md)); 0.47 labels only
-a document in which a side says `optional` ([decision 0166](../../docs/decisions/0166-a-side-may-say-optional.md)). The reader refuses rather than migrates;
-the guide's chapter [The IR as a contract](../../docs/internals/10-the-ir-as-a-contract.md) says why.
+a document in which a side says `optional` ([decision 0166](../../docs/decisions/0166-a-side-may-say-optional.md)). The reader
+refuses rather than migrates; the guide's chapter [The IR as a contract](../../docs/internals/10-the-ir-as-a-contract.md) says
+why.
 
 Each file is named for its version (`0.15.ir.json`) and holds the IR of the invented procedure `sales.get_order` from the
 `orders` fixture, exactly as haruspex wrote it at the commit that set that version, but where the table says otherwise:
