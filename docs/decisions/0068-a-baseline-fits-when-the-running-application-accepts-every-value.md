@@ -96,7 +96,8 @@ returns: the combined key may be left out and is never null, which is true of bo
 findings are the same: a key the application requires (`always`, or left out when null and never null, which is always there)
 is refused one that may be missing, and a key left out when null in the application is refused one sent as null. One case was
 let through, and is now refused: a key left out when null and never null in the application, which the schemas require, met by
-one that may be left out whatever its value ("presence changed from omitted-when-null to optional"). A value inside the key, an
+one that may be left out whatever its value and is never null ("presence changed from omitted-when-null to optional"). Met by one
+that may also be null, it was refused already, with the same presence change, and still is, once. A value inside the key, an
 array's items, a tuple's element or a record's values, has no presence, and a null there is refused as before.
 `IrFitTests.LeftOutKeys.cs` holds the rules and the exact findings, `BaselineCheckTests` an application built with such a key,
 and `CombinedTypesTests` calls such keys, in a row, a nested object and a nested array, against both databases.

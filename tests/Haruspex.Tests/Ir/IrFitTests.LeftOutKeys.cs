@@ -121,6 +121,7 @@ public partial class IrFitTests
     [InlineData(IrPresence.OmittedWhenNull, false, IrPresence.Always, false, "")]
     [InlineData(IrPresence.OmittedWhenNull, false, IrPresence.OmittedWhenNull, true, "became nullable")]
     [InlineData(IrPresence.OmittedWhenNull, false, IrPresence.Optional, false, "presence changed from omitted-when-null to optional")]
+    [InlineData(IrPresence.OmittedWhenNull, false, IrPresence.Optional, true, "became nullable|presence changed from omitted-when-null to optional")]
     [InlineData(IrPresence.OmittedWhenNull, true, IrPresence.Always, true, "presence changed from omitted-when-null to always")]
     [InlineData(IrPresence.OmittedWhenNull, true, IrPresence.OmittedWhenNull, true, "")]
     // Optional and never null takes a key left out when null, never a null.

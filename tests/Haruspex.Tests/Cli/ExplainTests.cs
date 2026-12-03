@@ -347,6 +347,38 @@ public class ExplainTests
     }
 
     [Fact]
+    public void A_combined_key_left_out_when_null_says_why_it_is_never_null_though_its_side_may_be_null()
+    {
+        // The column may be null, but FOR JSON leaves the key out then, so neither database sends the key as null.
+        using var folder = Generated("CREATE PROCEDURE shop.line_dates AS\nSELECT l.line_id, l.shipped_at FROM shop.order_line AS l FOR JSON PATH;");
+        folder.File("release/db/tables.sql", Tables);
+        folder.File("release/db/procedures.sql", "CREATE PROCEDURE shop.line_dates AS\nSELECT l.line_id FROM shop.order_line AS l FOR JSON PATH;");
+        Assert.Equal(0, Run(folder, "generate", "--baseline", "release/db").ExitCode);
+
+        var output = Run(folder, "explain", "shop.line_dates", "shipped_at").Output;
+
+        Assert.Contains("  candidate (db): datetime2(0), omitted-when-null, may be null\n", output, StringComparison.Ordinal);
+        Assert.Contains(
+            "  combined: datetime2(0), optional, never null in either, since SQL Server leaves the key out where its value is null: as wide as both, so the application accepts what either database returns\n",
+            output,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_combined_key_that_may_be_null_on_one_side_and_is_sent_as_null_says_null_where_either_may_be()
+    {
+        // With INCLUDE_NULL_VALUES the key arrives as null, so the combined key may be null and no reason for never null is given.
+        using var folder = Generated("CREATE PROCEDURE shop.line_dates AS\nSELECT l.line_id, l.shipped_at FROM shop.order_line AS l FOR JSON PATH, INCLUDE_NULL_VALUES;");
+        folder.File("release/db/tables.sql", Tables);
+        folder.File("release/db/procedures.sql", "CREATE PROCEDURE shop.line_dates AS\nSELECT l.line_id FROM shop.order_line AS l FOR JSON PATH, INCLUDE_NULL_VALUES;");
+        Assert.Equal(0, Run(folder, "generate", "--baseline", "release/db").ExitCode);
+
+        var output = Run(folder, "explain", "shop.line_dates", "shipped_at").Output;
+
+        Assert.Contains("  combined: datetime2(0), optional, null where either may be: as wide as both,", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_baseline_read_from_an_ir_that_records_no_source_columns_is_said_to_have_no_derivations()
     {
         using var folder = Generated();

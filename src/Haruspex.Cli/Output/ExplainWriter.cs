@@ -503,11 +503,21 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
         _ => "",
     };
 
-    /// <summary>How a combined field was made from the two: as wide as both, so the application accepts what either returns.</summary>
+    /// <summary>
+    /// How a combined field was made from the two: as wide as both, so the application accepts what either returns. A side left
+    /// out when null may be null and the combined key never is: the reading says why, or the two lines would seem to disagree.
+    /// </summary>
     private static string Combined(IrField field) =>
         $"{field.Type switch { IrScalar { Sql: { } sql } => sql, var other => IrClaimText.Type(other) }}, {IrWireNames.Of(field.Presence)}, "
         + (field.Nullable ? "null where either may be" : "never null in either")
+        + (!field.Nullable && LeftOutWhenNull(field.Sides) ? ", since SQL Server leaves the key out where its value is null" : "")
         + ": as wide as both, so the application accepts what either database returns";
+
+    /// <summary>Whether a side's key may be null and is left out when it is, so that side never sends it as null.</summary>
+    private static bool LeftOutWhenNull(IrFieldSides? sides) =>
+        sides is not null
+        && Each(sides) is var (baseline, candidate)
+        && new[] { baseline, candidate }.Any(s => s is { Presence: IrPresence.OmittedWhenNull, NullableBecause.Count: > 0 });
 
     private static IEnumerable<string> WaysOut(IrField field) =>
         field.NullableBecause.Select(r => IrReasons.WayOut(r.Rule))

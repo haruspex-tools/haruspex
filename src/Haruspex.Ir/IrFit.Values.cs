@@ -301,8 +301,9 @@ public static partial class IrFit
                         Refuse(IrChangeKind.PresenceChanged, at, "the application's schema requires the key", IrWireNames.Of(field.Presence), IrWireNames.Of(arrives.Presence));
 
                     // A key left out when null that is never null is always there, so the schemas require it too. One that may now be
-                    // left out when null is refused above, as nullable; one that may be left out whatever its value, here.
-                    if (field.Presence == IrPresence.OmittedWhenNull && !field.Nullable && arrives.Presence == IrPresence.Optional)
+                    // left out when null is refused above, as nullable; one that may be left out whatever its value, here, unless it may
+                    // also be null, which the null-sent rule below refuses as the same presence change.
+                    if (field.Presence == IrPresence.OmittedWhenNull && !field.Nullable && arrives.Presence == IrPresence.Optional && !arrives.Nullable)
                         Refuse(IrChangeKind.PresenceChanged, at, "the application's schema requires the key", IrWireNames.Of(field.Presence), IrWireNames.Of(arrives.Presence));
 
                     // A key left out when null is written as optional and never null: it may now come as null.
