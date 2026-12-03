@@ -161,6 +161,7 @@ public partial class CombinedTypesTests(SqlServerFixture server)
             "CREATE PROCEDURE blend.list_shelves AS SELECT CAST(1 AS int) AS rack_id, (SELECT v.box_id, v.size FROM (VALUES (1, CAST(NULL AS int)), (2, 5)) AS v(box_id, size) FOR JSON PATH) AS boxes FOR JSON PATH;",
             "CREATE PROCEDURE blend.list_shelves AS SELECT CAST(1 AS int) AS rack_id, (SELECT v.box_id FROM (VALUES (1, CAST(NULL AS int)), (2, 5)) AS v(box_id, size) FOR JSON PATH) AS boxes FOR JSON PATH;",
             []),
+        .. BranchPairs,
         new("a key renamed",
             "CREATE PROCEDURE blend.get_person AS SELECT CAST(1 AS int) AS id, CAST(N'Ann' AS nvarchar(10)) AS customerName;",
             "CREATE PROCEDURE blend.get_person AS SELECT CAST(1 AS int) AS id, CAST(N'Ann' AS nvarchar(10)) AS customer_name;",

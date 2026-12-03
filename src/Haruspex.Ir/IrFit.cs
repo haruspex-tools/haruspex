@@ -258,10 +258,17 @@ public static partial class IrFit
             else if (counted && !AlwaysSent(met))
                 Add(findings, IrChangeKind.BecameMayBeMissing, path, IrFitVerdict.Refused, "the application's function counts on it arriving on every call");
 
-            // How many rows a result has is its array's bounds and its cardinality together, which is how the schemas bound it.
-            new Values(this, Flow.Results, findings).Type(path, Bounded(known), Bounded(met));
+            // How many rows a result has is its array's bounds and its cardinality together, which is how the schemas bound it. The
+            // application's union of arrays is read as its schemas write it, with no bound of the result's. The database's is bounded
+            // in each array, since the result's bounds hold whichever branch runs (a FOR JSON query over no rows returns no row in
+            // any): an application that counts on a row then meets branches that each return one.
+            new Values(this, Flow.Results, findings).Type(path, Bounded(known, known.Type), Sent(met));
 
-            static IrType Bounded(IrResult result) => result.Type is IrArray array ? array with { MinItems = result.FewestItems, MaxItems = result.MostItems } : result.Type;
+            static IrType Bounded(IrResult result, IrType type) => type is IrArray array ? array with { MinItems = result.Fewest(array), MaxItems = result.Most(array) } : type;
+
+            static IrType Sent(IrResult result) => result.Type is IrUnion union
+                ? union with { Variants = [.. union.Variants.Select(v => Bounded(result, v))] }
+                : Bounded(result, result.Type);
         }
 
         /// <summary>A finding at <paramref name="path"/> in this object, the application's claim before and the database's after.</summary>

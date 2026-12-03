@@ -155,6 +155,47 @@ public partial class BaselineFitTests(SqlServerFixture server)
                 "refused: drift.get_card results[0][].note: presence changed from always to omitted-when-null",
             ],
             Ending.ResultRefused),
+        // A procedure that now returns one of two branches' results. The result's bounds hold whichever branch runs, so each
+        // branch's array is bounded by them: a FOR JSON array that arrives has an item, and a query of one row returns one. Mode 2
+        // runs the branch with a key more, which "objects": "strict" refuses.
+        new("one JSON array that becomes two branches' arrays",
+            "CREATE PROCEDURE drift.list_lots @mode int AS SELECT v.id FROM (VALUES (1), (2)) AS v(id) FOR JSON PATH;",
+            "CREATE PROCEDURE drift.list_lots @mode int AS IF @mode = 1 SELECT v.id FROM (VALUES (1), (2)) AS v(id) FOR JSON PATH ELSE SELECT v.id, v.id AS extra FROM (VALUES (1), (2)) AS v(id) FOR JSON PATH;",
+            ["ignored: drift.list_lots results[0][].extra: added (number (int32), int)"],
+            Ending.Returns)
+        {
+            Params = new() { ["mode"] = 2 },
+            StrictFindings = ["refused: drift.list_lots results[0][].extra: added (number (int32), int)"],
+            StrictEnds = Ending.ResultRefused,
+        },
+        new("one row that becomes two branches' one row",
+            "CREATE PROCEDURE drift.get_tally @mode int AS SELECT CAST(1 AS int) AS n;",
+            "CREATE PROCEDURE drift.get_tally @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS n ELSE SELECT CAST(2 AS int) AS n, CAST(3 AS int) AS extra;",
+            ["ignored: drift.get_tally results[0][].extra: added (number (int32), int)"],
+            Ending.Returns)
+        {
+            Params = new() { ["mode"] = 2 },
+            StrictFindings = ["refused: drift.get_tally results[0][].extra: added (number (int32), int)"],
+            StrictEnds = Ending.ResultRefused,
+        },
+        new("one row that becomes two branches', one of which may return none",
+            "CREATE PROCEDURE drift.get_tote @mode int AS SELECT CAST(1 AS int) AS n;",
+            "CREATE PROCEDURE drift.get_tote @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS n ELSE SELECT v.n, v.n AS extra FROM (VALUES (2)) AS v(n) WHERE @mode = 1;",
+            [
+                "refused: drift.get_tote results[0]: number of items changed from exactly 1 to at most 1",
+                "refused: drift.get_tote results[0]: number of items changed from exactly 1 to at most 1",
+                "ignored: drift.get_tote results[0][].extra: added (number (int32), int)",
+            ],
+            Ending.ResultRefused)
+        {
+            Params = new() { ["mode"] = 2 },
+            StrictFindings =
+            [
+                "refused: drift.get_tote results[0]: number of items changed from exactly 1 to at most 1",
+                "refused: drift.get_tote results[0]: number of items changed from exactly 1 to at most 1",
+                "refused: drift.get_tote results[0][].extra: added (number (int32), int)",
+            ],
+        },
         new("a new parameter without a default",
             "CREATE PROCEDURE drift.find_order @id int AS SELECT @id AS id;",
             "CREATE PROCEDURE drift.find_order @id int, @channel varchar(10) AS SELECT @id AS id;",

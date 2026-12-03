@@ -191,11 +191,13 @@ public partial class IrCombinationTests
     }
 
     [Fact]
-    public void A_procedure_whose_one_array_meets_a_baseline_that_returns_one_of_two_is_still_left_out_by_the_fit_not_its_sides()
+    public void A_procedure_whose_one_array_meets_a_baseline_that_returns_one_of_two_combines_into_one_array_that_fits_both()
     {
-        // The candidate returns one array where the baseline returns one of two. Its sides can be said (0.47), so it isn't left
-        // out for them, as it was on main (HAR6046); but the fit can't show that the combined array accepts the baseline's union of
-        // two, so it is left out as unbridgeable (HAR6033, the safety net), claiming nothing.
+        // The candidate returns one array where the baseline returns one of two. Its sides can be said (0.47), and both of the
+        // baseline's arrays join the candidate's, so the combined result is one array, read as null or at least one item. Each of
+        // the baseline's branches is a FOR JSON query, which over no rows returns no row, so that holds of both databases. The fit
+        // once bounded only a result that is one array, so it refused the baseline's union ("number of items changed from at least
+        // 1 to any") and left the procedure out (HAR6033); decision 0068's amendment of 3 Dec 2026 bounds each of its arrays.
         const string Other = "CREATE PROCEDURE shop.list_orders AS SELECT o.order_id FROM shop.orders AS o;";
         var baseline = Infer($"""
             CREATE PROCEDURE shop.get_order @mode int AS
@@ -212,11 +214,18 @@ public partial class IrCombinationTests
 
         var combined = Combine(baseline, candidate);
 
-        var finding = Assert.Single(combined.Findings);
-        Assert.Equal(IrCombinationKind.Unbridgeable, finding.Kind);
-        Assert.StartsWith("its combined types can't be shown to work against the baseline's database", finding.What, StringComparison.Ordinal);
-        Assert.Equal(["shop.list_orders"], combined.Document.Objects.Select(o => o.Id));
+        Assert.Empty(combined.Findings);
+        Assert.Equal(["shop.get_order", "shop.list_orders"], combined.Document.Objects.Select(o => o.Id));
+        var result = combined.Document.Objects.Single(o => o.Id == "shop.get_order").Results![0];
+        Assert.IsType<IrArray>(result.Type);
+        Assert.Equal((1, null), (result.FewestItems, result.MostItems));
+        var note = JsonField(combined.Document, "note");
+        Assert.Equal((IrPresence.Optional, "NullableColumn", "nvarchar(200)"), Claims(note));
+        Assert.Equal(
+            ((IrPresence.Optional, "NullableColumn", "nvarchar(200)", "shop.orders.note"), (IrPresence.OmittedWhenNull, "NullableColumn", "nvarchar(200)", "shop.orders.note")),
+            Sides(note));
         FitsBoth(combined, baseline, candidate);
+        FitsBoth(combined, baseline, candidate, strict: true);
         WritesAndReadsBack(combined);
     }
 

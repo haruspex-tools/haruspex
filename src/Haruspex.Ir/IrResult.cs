@@ -68,17 +68,25 @@ public sealed record IrResult(IrEncoding Encoding, IrType Type, EquatableArray<I
     /// rowset reads as <c>[]</c>; and never fewer than the array's own <see cref="IrArray.MinItems"/>. A union of arrays is not
     /// bounded, which only claims less.
     /// </summary>
-    public int? FewestItems => Type is IrArray array
-        ? Tighter(array.MinItems, Encoding == IrEncoding.Json || (Cardinality == IrCardinality.One && !MayBeAbsentOrMissing) ? 1 : null, Math.Max)
-        : null;
+    public int? FewestItems => Type is IrArray array ? Fewest(array) : null;
 
     /// <summary>
     /// The most items an array result has, or null when it is unbounded or the result is not an array: one when the query returns
     /// at most one row, and never more than the array's own <see cref="IrArray.MaxItems"/>.
     /// </summary>
-    public int? MostItems => Type is IrArray array
-        ? Tighter(array.MaxItems, Cardinality is IrCardinality.One or IrCardinality.AtMostOne ? 1 : null, Math.Min)
-        : null;
+    public int? MostItems => Type is IrArray array ? Most(array) : null;
+
+    /// <summary>
+    /// The fewest items <paramref name="array"/> has when it arrives as this result: the result's type, or one variant of a union
+    /// of arrays. The bound from the rows holds whichever branch runs: a <c>FOR JSON</c> query over no rows returns no row in any
+    /// branch, and <see cref="Cardinality"/> is of every call. <see cref="IrFit"/> reads a database's union so; the emitters
+    /// write no such bound on a union's variants, so <see cref="FewestItems"/> claims it only of one array.
+    /// </summary>
+    internal int? Fewest(IrArray array) =>
+        Tighter(array.MinItems, Encoding == IrEncoding.Json || (Cardinality == IrCardinality.One && !MayBeAbsentOrMissing) ? 1 : null, Math.Max);
+
+    /// <summary>The most items <paramref name="array"/> has when it arrives as this result, as <see cref="Fewest"/> is for the fewest.</summary>
+    internal int? Most(IrArray array) => Tighter(array.MaxItems, Cardinality is IrCardinality.One or IrCardinality.AtMostOne ? 1 : null, Math.Min);
 
     private static int? Tighter(int? own, int? fromRows, Func<int, int, int> pick) =>
         own is { } a && fromRows is { } b ? pick(a, b) : own ?? fromRows;

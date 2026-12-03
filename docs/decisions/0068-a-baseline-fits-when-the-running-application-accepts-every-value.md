@@ -101,3 +101,17 @@ that may also be null, it was refused already, with the same presence change, an
 array's items, a tuple's element or a record's values, has no presence, and a null there is refused as before.
 `IrFitTests.LeftOutKeys.cs` holds the rules and the exact findings, `BaselineCheckTests` an application built with such a key,
 and `CombinedTypesTests` calls such keys, in a row, a nested object and a nested array, against both databases.
+
+**Amended again** (3 Dec 2026). A result's number of rows is judged in each array the database may send, where its result is a
+union of arrays, one branch's rows or another's. The result's bounds are facts of every call, whichever branch runs: a `FOR JSON`
+query over no rows returns no row, so any array that arrives has an item, and a query the IR proves returns one row, or at most
+one, does so in every branch. The fit bounded only a result that is one array, so an application that counts on at least one
+item, as every one built against a `FOR JSON` array does, was refused a procedure that now returns one of two branches' arrays
+("number of items changed from at least 1 to any"), though both always send one. That left out of a combined document (decision
+0073) one array against a baseline whose branches join it. The application's union of arrays is read as before, with no bound of
+the result's, since its schemas write none on a union's arrays and so accept any number of rows there. A real narrowing is still
+refused, for a union as for one array: a branch that may return no rows met by an application that counts on one, a set that may
+now be missing (a missing rowset reads as no rows), a branch that may return more than one met by one that takes at most one.
+A union whose arrays differ in shape is still judged array by array, and an object beside an array is still another kind.
+`IrFitTests.UnionBounds.cs` holds the rules, and `BaselineFitTests` calls one array that becomes two branches' arrays, one row
+that becomes two branches' one row, and one that becomes two branches' where one may return none, through the old function.
