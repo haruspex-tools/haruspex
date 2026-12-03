@@ -76,6 +76,43 @@ public partial class IrFitTests
             Refusals(application, Infer(TwoArrays)));
     }
 
+    [Fact]
+    public void A_union_of_a_JSON_branch_of_one_row_and_one_of_many_is_bounded_as_many_in_each_array()
+    {
+        // The result's cardinality is joined over every branch, so one branch's TOP (1) bounds neither array: the application
+        // that takes exactly one item is refused both, as at least one.
+        var database = Infer("""
+            CREATE PROCEDURE shop.list_cards @mode int AS
+            IF @mode = 1 SELECT TOP (1) o.order_id, o.customer FROM shop.orders AS o FOR JSON PATH;
+            ELSE SELECT o.order_id, o.customer, o.qty FROM shop.orders AS o FOR JSON PATH;
+            """);
+        var result = database.Objects.Single().Results![0];
+        Assert.Equal((IrCardinality.Many, null, null), (result.Cardinality, result.FewestItems, result.MostItems));
+        Assert.Equal(2, Variants(database).Count);
+
+        Assert.Equal(
+            [
+                "refused: shop.list_cards results[0]: number of items changed from exactly 1 to at least 1",
+                "refused: shop.list_cards results[0]: number of items changed from exactly 1 to at least 1",
+            ],
+            Refusals(Infer(Edit(OneArray, "SELECT o.order_id", "SELECT TOP (1) o.order_id")), database));
+    }
+
+    [Fact]
+    public void A_union_of_JSON_arrays_that_may_be_missing_keeps_an_item_in_each_array_and_is_refused_as_missing()
+    {
+        // With no ELSE the set may not be sent, which reads as null, not as an array: any array that does arrive still has an
+        // item, so the only refusal is the set's own.
+        var database = Infer("""
+            CREATE PROCEDURE shop.list_cards @mode int AS
+            IF @mode = 1 SELECT o.order_id, o.customer FROM shop.orders AS o FOR JSON PATH;
+            ELSE IF @mode = 2 SELECT o.order_id, o.customer, o.qty FROM shop.orders AS o FOR JSON PATH;
+            """);
+        Assert.True(database.Objects.Single().Results![0].MayBeMissing);
+
+        Assert.Equal(["refused: shop.list_cards results[0]: may now be missing"], Refusals(Infer(OneArray), database));
+    }
+
     /// <summary>One row, from an aggregate with no <c>GROUP BY</c>: the application's schema takes exactly one.</summary>
     private const string OneRow = "CREATE PROCEDURE shop.count_orders @mode int AS SELECT COUNT(*) AS n FROM shop.orders AS o;";
 

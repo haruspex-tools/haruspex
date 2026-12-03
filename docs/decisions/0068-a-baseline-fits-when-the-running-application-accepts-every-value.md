@@ -108,8 +108,12 @@ query over no rows returns no row, so any array that arrives has an item, and a 
 one, does so in every branch. The fit bounded only a result that is one array, so an application that counts on at least one
 item, as every one built against a `FOR JSON` array does, was refused a procedure that now returns one of two branches' arrays
 ("number of items changed from at least 1 to any"), though both always send one. That left out of a combined document (decision
-0073) one array against a baseline whose branches join it. The application's union of arrays is read as before, with no bound of
-the result's, since its schemas write none on a union's arrays and so accept any number of rows there. A real narrowing is still
+0073) one array against a baseline whose branches join it. Only the side that gives is bounded so,
+the database's for a result. The application's union of arrays is read as before, with no bound of the result's, since its
+schemas write none on a union's arrays and so accept any number of rows there: bounded, it would refuse what the running
+application accepts. A database's bound only tightens what it gives, which can remove a finding and never add one, and only a
+bound that holds on every call is used: the result's cardinality is joined over every branch, so one branch of one row and
+another of many bound neither array, and a rowset that may be missing gets no minimum. A real narrowing is still
 refused, for a union as for one array: a branch that may return no rows met by an application that counts on one, a set that may
 now be missing (a missing rowset reads as no rows), a branch that may return more than one met by one that takes at most one.
 A union whose arrays differ in shape is still judged array by array, and an object beside an array is still another kind.
