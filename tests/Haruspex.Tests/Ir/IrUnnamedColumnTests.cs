@@ -248,6 +248,35 @@ public class IrUnnamedColumnTests
     }
 
     [Fact]
+    public void A_branch_without_unnamed_columns_added_before_branches_of_one_and_two_leaves_each_its_own()
+    {
+        // The check that refuses rows of different numbers replays the pairing, so the two must agree: here each of the
+        // baseline's branches pairs with its own, and the new first branch, which has none, meets neither. Paired by first alike,
+        // as on main, the new branch would take both, 1 and 2, and the procedure would be refused.
+        var one = Totals(Named("customer_id"), Unnamed());
+        var two = Totals(Named("customer_id"), Unnamed(), Unnamed());
+        var none = Totals(Named("order_id"));
+        var baseline = Branched(("OneRow", one), ("TwoRow", two));
+        var candidate = Branched(("NoneRow", none), ("OneRow", one), ("TwoRow", two));
+
+        var combined = IrCombination.Of(baseline, candidate, new IrFitOptions());
+
+        Assert.Empty(combined.Findings);
+        Assert.Equal(candidate.Types, combined.Document.Types);
+    }
+
+    /// <summary>A procedure whose one rowset is a union of the rows of each of <paramref name="branches"/>, by type name.</summary>
+    private static IrDocument Branched(params (string Name, IrDocument Rows)[] branches)
+    {
+        var first = branches[0].Rows;
+        return first with
+        {
+            Objects = [first.Objects[0] with { Results = [new IrResult(IrEncoding.Rowset, new IrUnion([.. branches.Select(b => new IrArray(new IrRef(b.Name)))]), [])] }],
+            Types = branches.ToDictionary(b => b.Name, b => Row(b.Rows), StringComparer.Ordinal),
+        };
+    }
+
+    [Fact]
     public void Branches_of_different_numbers_of_unnamed_columns_that_would_meet_one_row_without_any_cant_be_read_by_one_function()
     {
         // The candidate's one row, with no unnamed column, would take both of the baseline's branches, and so 1 and 2 of them.

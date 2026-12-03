@@ -498,7 +498,8 @@ neither can't be built, and the reader refuses them; `sides` is left out where b
 which it would only repeat.
 A side's `presence` (0.47) may be `optional`, as a database's own field may be since 0.28: a key a column's declared JSON schema
 doesn't require, which that database may leave out whatever its value. One combined type may accept several of the baseline's
-types, as a candidate's row accepts the rows of each branch of the baseline's procedure; its candidate side is then still the
+types, as a candidate's row accepts the rows of a branch the candidate removed beside its own (a union's variants pair one to
+one, [decision 0167](../../docs/decisions/0167-a-union-s-variants-pair-one-to-one.md)); its candidate side is then still the
 candidate's own field, and its baseline side stands for each of those types that returns the key. It is that one's field where
 they give it alike, and otherwise `always` where each always sends the key, `omitted-when-null` where each leaves it out when null
 or always sends it and never null, and `optional` otherwise: where one may leave the key out whatever its value, or where one

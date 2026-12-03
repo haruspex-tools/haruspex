@@ -110,18 +110,19 @@ public partial class CombinedTypesTests(SqlServerFixture server)
             "CREATE PROCEDURE blend.get_card AS SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH;",
             "CREATE PROCEDURE blend.get_card AS SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH, INCLUDE_NULL_VALUES;",
             []),
-        // A key one of the baseline's branches sends as null and the other leaves out when null: the combined type's baseline side
-        // says optional (IR 0.47). Each branch is called against both databases, in a procedure of its own.
-        new("a JSON key one branch sends as null and the other leaves out, each branch with a key more, the first branch",
-            "CREATE PROCEDURE blend.get_slip @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH ELSE SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH, INCLUDE_NULL_VALUES;",
-            "CREATE PROCEDURE blend.get_slip @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note, CAST(2 AS int) AS qty FOR JSON PATH ELSE SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note, CAST(2 AS int) AS qty FOR JSON PATH, INCLUDE_NULL_VALUES;",
+        // A key one of the baseline's branches sends as null and another leaves out when null, and the one that sent it as null is
+        // gone: the candidate's branch of the same keys takes both, so the combined type's baseline side says optional (IR 0.47).
+        // Each branch is called against both databases, in a procedure of its own.
+        new("a JSON key one branch sends as null and another leaves out, the branch that sent null removed, mode 1",
+            "CREATE PROCEDURE blend.get_slip @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH ELSE IF @mode = 2 SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH, INCLUDE_NULL_VALUES ELSE SELECT CAST(3 AS int) AS qty FOR JSON PATH;",
+            "CREATE PROCEDURE blend.get_slip @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH ELSE SELECT CAST(3 AS int) AS qty FOR JSON PATH;",
             [])
         {
             Params = new() { ["mode"] = 1 },
         },
-        new("a JSON key one branch sends as null and the other leaves out, each branch with a key more, the second branch",
-            "CREATE PROCEDURE blend.get_stub @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH ELSE SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH, INCLUDE_NULL_VALUES;",
-            "CREATE PROCEDURE blend.get_stub @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note, CAST(2 AS int) AS qty FOR JSON PATH ELSE SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note, CAST(2 AS int) AS qty FOR JSON PATH, INCLUDE_NULL_VALUES;",
+        new("a JSON key one branch sends as null and another leaves out, the branch that sent null removed, mode 2",
+            "CREATE PROCEDURE blend.get_stub @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH ELSE IF @mode = 2 SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH, INCLUDE_NULL_VALUES ELSE SELECT CAST(3 AS int) AS qty FOR JSON PATH;",
+            "CREATE PROCEDURE blend.get_stub @mode int AS IF @mode = 1 SELECT CAST(1 AS int) AS id, CAST(NULL AS nvarchar(10)) AS note FOR JSON PATH ELSE SELECT CAST(3 AS int) AS qty FOR JSON PATH;",
             [])
         {
             Params = new() { ["mode"] = 2 },
@@ -260,7 +261,8 @@ public partial class CombinedTypesTests(SqlServerFixture server)
     {
         var combined = Combined();
 
-        // The pairs whose branches send a key two ways have a baseline side that says optional, so the document is labelled 0.47.
+        // The pairs whose removed branch sent a key as null that another leaves out have a baseline side that says optional, so the
+        // document is labelled 0.47.
         Assert.Equal("0.47", combined.Document.Version);
 
         Assert.All(Pairs, p =>

@@ -64,7 +64,9 @@ require, and a baseline side that stands for one type that sends the key as null
 only be `optional` too. Until 0.47 such an object was left out (HAR6046, never released); `generate` before that wrote it either
 with a baseline side from one branch alone or with an `optional` side that broke the schema, which stopped the run (HAR6045).
 **Amended again** (3 Dec 2026): a side may say `optional` (0.47), and a document holding one is labelled 0.47, so neither case
-is left out ([decision 0166](0166-a-side-may-say-optional.md)).
+is left out ([decision 0166](0166-a-side-may-say-optional.md)). **And** (3 Dec 2026): a union's variants pair one to one
+([decision 0167](0167-a-union-s-variants-pair-one-to-one.md)), so a type of the candidate's accepts several of the baseline's only
+where the baseline has more of them than the candidate, such as a branch the candidate removed, never for an unchanged procedure.
 
 **In the code:** `IrField.From`, `IrSourceColumn`, `IrField.Sides`, `IrFieldSides`, `IrFieldSide`,
 `IrJsonReader`; `Typer.Reads.cs` in the SQL Server front end; `IrCombination`; `IrVersionTests`.

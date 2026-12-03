@@ -108,15 +108,20 @@ public class GenerateBaselineTests
     [Fact]
     public void A_key_one_baseline_branch_sends_as_null_and_another_leaves_out_has_a_baseline_side_that_may_leave_it_out()
     {
-        // One branch of the baseline sends a null channel, the other leaves the key out: the baseline side says optional, and the
-        // IR is labelled 0.47. Each branch now returns status too. On main the procedure was left out (HAR6046).
+        // One branch of the baseline sends a null channel, the other leaves the key out. The second is gone, so the first's type
+        // takes both: the baseline side says optional, and the IR is labelled 0.47. Before 0.47 the procedure was left out (HAR6046).
         const string Released = """
             CREATE PROCEDURE shop.get_order @mode int AS
             IF @mode = 1 SELECT o.order_id, o.channel FROM shop.orders AS o FOR JSON PATH
-            ELSE SELECT o.order_id, o.channel FROM shop.orders AS o FOR JSON PATH, INCLUDE_NULL_VALUES;
+            ELSE IF @mode = 2 SELECT o.order_id, o.channel FROM shop.orders AS o FOR JSON PATH, INCLUDE_NULL_VALUES
+            ELSE SELECT o.status FROM shop.orders AS o FOR JSON PATH;
             """;
-        var now = Released.Replace("o.channel FROM", "o.channel, o.status FROM", StringComparison.Ordinal);
-        using var folder = Project(Released + "\nGO\n" + ListOrders, now + "\nGO\n" + ListOrders);
+        const string Now = """
+            CREATE PROCEDURE shop.get_order @mode int AS
+            IF @mode = 1 SELECT o.order_id, o.channel FROM shop.orders AS o FOR JSON PATH
+            ELSE SELECT o.status FROM shop.orders AS o FOR JSON PATH;
+            """;
+        using var folder = Project(Released + "\nGO\n" + ListOrders, Now + "\nGO\n" + ListOrders);
 
         var (exitCode, _, error) = Run(folder, "generate", "--baseline", "release/db");
 

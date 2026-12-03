@@ -64,6 +64,10 @@ it also changed the fit in two places: a trailing set that the application's fun
 is ignored when it goes, not refused; and an `OUTPUT` parameter's value, which comes back, is judged as a result as well as a
 parameter, so one widened is refused.
 
+**Amended** (3 Dec 2026). Where a result is a union, each of the baseline's variants joins the candidate's that corresponds to
+it, one to one, rather than the first alike, so a procedure combined with itself is itself, with no possible rename
+([decision 0167](0167-a-union-s-variants-pair-one-to-one.md)).
+
 **In the code:** `IrCombination`, `IrCombined`, `IrCombinationFinding`; `CombinedTypes`, `Baseline` and `ModuleRun` in the CLI;
 `IrCombinationTests`, `GenerateBaselineTests` and, on the server, `CombinedTypesTests`; [HAR6033](../diagnostics/HAR6033.md) to
 [HAR6036](../diagnostics/HAR6036.md).

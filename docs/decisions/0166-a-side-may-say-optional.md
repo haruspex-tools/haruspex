@@ -16,7 +16,7 @@ A side says `optional` in two cases:
 - **A database's own field is optional.** Since 0.28 a key that a column's declared JSON schema doesn't require is `optional` in
   that database's own document: the application that wrote the JSON may have left it out. Its side is that field, as it is.
 - **The baseline's side stands for types that send the key in two ways.** One combined type may accept several of the baseline's
-  types, as a candidate's row accepts the rows of each branch of the baseline's procedure
+  types, as a candidate's row accepts the rows of a branch the candidate removed beside its own
   ([decision 0078](0078-the-ir-says-where-each-field-came-from.md), amended). Where one of them sends the key as null
   (`FOR JSON PATH, INCLUDE_NULL_VALUES`) and another leaves it out when null (`FOR JSON PATH`), the baseline may do either, and
   only `optional` is true of both. The joined side is `always` where each always sends the key, `omitted-when-null` where each
@@ -51,6 +51,12 @@ HAR6046 was never released, so it is removed, not retired
 
 **Reason.** A side says what its database does, and `optional` is what each case's database does. Labelling by content keeps
 every document that holds no such side exactly as it was, so a reader of 0.46 loses nothing.
+
+**Amended** (3 Dec 2026). A union's variants now pair one to one
+([decision 0167](0167-a-union-s-variants-pair-one-to-one.md)), so neither procedure of the context, combined with itself, needs
+an `optional` side any more: each branch meets its own. A side still says `optional` where a database's own field is optional
+and the field needs a side, and where the baseline's types behind one side send a key both ways, as when the candidate removed
+the branch that sent it as null.
 
 **In the code:** `IrDocument.Version`, `IrDocument.ResetVersion`, `IrDocument.ReadableVersions`, `IrFieldSide.Joined`,
 `IrJsonWriter`, `IrJsonReader`, `IrJsonSchema` and `IrCombination` in `src/Haruspex.Ir`; `HaruspexSchema.IrByVersion` in

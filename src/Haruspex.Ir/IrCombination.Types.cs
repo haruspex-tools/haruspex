@@ -72,24 +72,91 @@ public static partial class IrCombination
         }
 
         /// <summary>
-        /// A union of both's variants, where a variant of the baseline's of the same kind as one of the other's is joined with it,
-        /// so that two object types are still merged into one, and any other is added.
+        /// A union of both's variants, where each variant of the baseline's is joined with the other's that corresponds to it
+        /// (<see cref="Pairs"/>), so that two object types are still merged into one, and one alike to none of the other's is
+        /// added as it is.
         /// </summary>
         private IrType Union(string id, IrPathSegment[] path, IrType was, IrType now)
         {
             var variants = now is IrUnion union ? union.Variants.ToList() : [now];
-            foreach (var variant in was is IrUnion old ? old.Variants : [was])
+            var old = (was as IrUnion)?.Variants ?? [was];
+            var pairs = Pairs(old, variants);
+            for (var i = 0; i < old.Count; i++)
             {
-                var alike = variants.FindIndex(v => Alike(variant, v));
-                if (alike >= 0)
-                    variants[alike] = Join(id, path, variant, variants[alike]);
+                if (pairs[i] >= 0)
+                    variants[pairs[i]] = Join(id, path, old[i], variants[pairs[i]]);
                 else
-                    variants.Add(Adopt(variant));
+                    variants.Add(Adopt(old[i]));
             }
 
             var distinct = variants.Distinct().ToList();
             return distinct.Count == 1 ? distinct[0] : new IrUnion([.. distinct]);
         }
+
+        /// <summary>
+        /// For each of the baseline's variants, the index of the other's it joins, or -1 where none is alike: one to one, so that
+        /// a procedure combined with itself pairs each branch with its own, and only a real change widens a variant by another.
+        /// Each pass takes only a variant of the other's not yet taken, and goes through every one of the baseline's, in order,
+        /// before the next pass begins, so that none takes by a weaker pass a variant a later one would take by a stronger: one
+        /// alike that names the same type with the same keys (an unchanged branch); then one with the same keys under another name
+        /// (a branch whose number moved, since a union's types are numbered in the order its branches are written); then one of
+        /// the same name; then any. Only where every alike one is taken does one take a second, the first alike, as before. Every
+        /// variant of both is in the union either way, so the pairing decides how exact the union is, never whether it accepts
+        /// both.
+        /// <see cref="UnnamedCounts"/> replays it, so both pair alike.
+        /// Why: docs/decisions/0167-a-union-s-variants-pair-one-to-one.md.
+        /// </summary>
+        /// <param name="was">The baseline's variants, whose references name the baseline's types.</param>
+        /// <param name="now">The other's, whose references name the combined document's.</param>
+        private int[] Pairs(EquatableArray<IrType> was, IReadOnlyList<IrType> now)
+        {
+            var pairs = Enumerable.Repeat(-1, was.Count).ToArray();
+            var taken = new bool[now.Count];
+            Func<IrType, IrType, bool>[] passes = [(b, c) => SameName(b, c) && SameKeys(b, c), SameKeys, SameName, (_, _) => true];
+            foreach (var pass in passes)
+            {
+                for (var i = 0; i < was.Count; i++)
+                {
+                    if (pairs[i] >= 0)
+                        continue;
+                    var free = Enumerable.Range(0, now.Count).FirstOrDefault(j => !taken[j] && Alike(was[i], now[j]) && pass(was[i], now[j]), -1);
+                    if (free >= 0)
+                        (pairs[i], taken[free]) = (free, true);
+                }
+            }
+
+            for (var i = 0; i < was.Count; i++)
+            {
+                if (pairs[i] < 0)
+                    pairs[i] = Enumerable.Range(0, now.Count).FirstOrDefault(j => Alike(was[i], now[j]), -1);
+            }
+
+            return pairs;
+
+            static bool SameName(IrType before, IrType after) => Named(before) is { } name && name == Named(after);
+        }
+
+        /// <summary>
+        /// Whether two variants are values of object types with the same keys: the same names, and as many columns without a
+        /// name.
+        /// </summary>
+        /// <param name="was">The baseline's, whose references name the baseline's types.</param>
+        /// <param name="now">The other's, whose references name the combined document's.</param>
+        private bool SameKeys(IrType was, IrType now) =>
+            Named(was) is { } before && baseline.Types.GetValueOrDefault(before) is { } old
+            && Named(now) is { } after && Combined(after) is { } type
+            && old.Fields.Count(f => f.Unnamed) == type.Fields.Count(f => f.Unnamed)
+            && old.Fields.Select(f => f.Name).OfType<string>().ToHashSet(StringComparer.Ordinal).SetEquals(type.Fields.Select(f => f.Name).OfType<string>());
+
+        /// <summary>The object type a variant's values are, or hold as items, JSON or a record's values; null where it isn't one.</summary>
+        private static string? Named(IrType variant) => variant switch
+        {
+            IrRef reference => reference.Name,
+            IrArray array => Named(array.Items),
+            IrJsonText { Content: { } content } => Named(content),
+            IrRecord record => Named(record.Values),
+            _ => null,
+        };
 
         /// <summary>Whether two variants join into one rather than standing side by side in a union.</summary>
         private bool Alike(IrType was, IrType now) => (was, now) switch
@@ -127,10 +194,10 @@ public static partial class IrCombination
 
         /// <summary>
         /// Where a rowset result's rows of the baseline would have to meet rows of another number of columns without a name, each
-        /// some: the result's position, or null when none would. It replays how <see cref="Union"/> joins each of the baseline's
-        /// variants to the first of the candidate's it is alike to (<see cref="UnnamedApart"/>), so a variant of the baseline's that
+        /// some: the result's position, or null when none would. It pairs the variants as <see cref="Union"/> does
+        /// (<see cref="Pairs"/>, whose test of alike is <see cref="UnnamedApart"/>'s for rows), so a variant of the baseline's that
         /// meets none is refused, and so is a variant of the candidate's that would meet two numbers of them, its own included: one
-        /// without any meets every baseline variant, and would take both 1 and 2.
+        /// without any that every other is taken from meets every baseline variant, and would take both 1 and 2.
         /// </summary>
         private string? UnnamedCounts(EquatableArray<IrResult> before, EquatableArray<IrResult> after)
         {
@@ -139,18 +206,21 @@ public static partial class IrCombination
                 if (before[i].Encoding != IrEncoding.Rowset)
                     continue;
 
-                // Each of the candidate's variants: its own number, which decides what it is alike to, and every number it meets.
-                var variants = Variants(after[i].Type).Select(t => (Own: Unnamed(t, candidate.Types), Met: new HashSet<int>())).ToList();
-                foreach (var count in Variants(before[i].Type).Select(t => Unnamed(t, baseline.Types)))
+                // Each of the candidate's variants: every number it meets, its own included.
+                var was = Variants(before[i].Type);
+                var now = Variants(after[i].Type);
+                var met = now.Select(t => new HashSet<int> { Unnamed(t, candidate.Types) }).ToList();
+                var pairs = Pairs(was, now);
+                for (var j = 0; j < was.Count; j++)
                 {
-                    var joined = variants.FindIndex(v => v.Own == 0 || count == 0 || v.Own == count);
-                    if (joined < 0 && count > 0)
+                    var count = Unnamed(was[j], baseline.Types);
+                    if (pairs[j] < 0 && count > 0)
                         return Position(i);
-                    if (joined >= 0 && count > 0)
-                        variants[joined].Met.Add(count);
+                    if (pairs[j] >= 0)
+                        met[pairs[j]].Add(count);
                 }
 
-                if (variants.Any(v => v.Met.Append(v.Own).Where(c => c > 0).Distinct().Count() > 1))
+                if (met.Any(m => m.Count(c => c > 0) > 1))
                     return Position(i);
             }
 
@@ -158,7 +228,7 @@ public static partial class IrCombination
 
             static string Position(int i) => IrPath.Render([new IrPathKey("results"), new IrPathIndex(i)]);
 
-            static IEnumerable<IrType> Variants(IrType type) => type is IrUnion union ? union.Variants : [type];
+            static EquatableArray<IrType> Variants(IrType type) => type is IrUnion union ? union.Variants : [type];
         }
 
         /// <summary>Records that the combined type <paramref name="combined"/> must also accept the baseline's <paramref name="was"/>.</summary>

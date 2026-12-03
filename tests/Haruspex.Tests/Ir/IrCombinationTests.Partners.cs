@@ -161,18 +161,20 @@ public partial class IrCombinationTests
     [Fact]
     public void A_key_one_baseline_type_sends_as_null_and_another_leaves_out_when_null_has_a_baseline_side_that_may_leave_it_out()
     {
-        // FOR JSON leaves a null key out, unless INCLUDE_NULL_VALUES sends it as null: together the baseline's two types may leave
-        // note out, or send it as null, so its side says optional (0.47). The procedure changed: each branch returns a key more, so
-        // the candidate's first type meets both of the baseline's. On main the procedure was left out (HAR6046).
+        // FOR JSON leaves a null key out, unless INCLUDE_NULL_VALUES sends it as null. The procedure changed: its second branch, the
+        // one that sent note as null, is gone, so the first branch's type of the candidate's, the only one of the same keys, takes
+        // both of the baseline's that return them. Together they may leave note out, or send it as null, so its baseline side says
+        // optional (0.47). Before 0.47 the procedure was left out (HAR6046).
         var baseline = Infer("""
             CREATE PROCEDURE shop.get_order @mode int AS
             IF @mode = 1 SELECT o.order_id, o.note FROM shop.orders AS o FOR JSON PATH
-            ELSE SELECT o.order_id, o.note FROM shop.orders AS o FOR JSON PATH, INCLUDE_NULL_VALUES;
+            ELSE IF @mode = 2 SELECT o.order_id, o.note FROM shop.orders AS o FOR JSON PATH, INCLUDE_NULL_VALUES
+            ELSE SELECT o.customer FROM shop.orders AS o FOR JSON PATH;
             """);
         var candidate = Infer("""
             CREATE PROCEDURE shop.get_order @mode int AS
-            IF @mode = 1 SELECT o.order_id, o.note, o.qty FROM shop.orders AS o FOR JSON PATH
-            ELSE SELECT o.order_id, o.note, o.qty FROM shop.orders AS o FOR JSON PATH, INCLUDE_NULL_VALUES;
+            IF @mode = 1 SELECT o.order_id, o.note FROM shop.orders AS o FOR JSON PATH
+            ELSE SELECT o.customer FROM shop.orders AS o FOR JSON PATH;
             """);
 
         var combined = Combine(baseline, candidate);
@@ -219,10 +221,10 @@ public partial class IrCombinationTests
     }
 
     [Fact]
-    public void A_procedure_unchanged_whose_own_branches_send_a_key_two_ways_combines_with_itself()
+    public void A_procedure_unchanged_whose_own_branches_send_a_key_two_ways_combines_with_itself_into_itself()
     {
-        // Combined with itself, the first branch's row meets both of the baseline's, so note's baseline side stands for both: it may
-        // be left out (the first branch) or sent as null (the second). On main the procedure was left out (HAR6046), for every release.
+        // Each branch pairs with its own (0167), so no type stands for both ways. On main the first branch's type met both of the
+        // baseline's, so note's baseline side said optional (0.47); before that the procedure was left out (HAR6046).
         var document = Infer("""
             CREATE PROCEDURE shop.get_order @mode int AS
             IF @mode = 1 SELECT o.order_id, o.note FROM shop.orders AS o FOR JSON PATH
@@ -232,11 +234,8 @@ public partial class IrCombinationTests
         var combined = Combine(document, document);
 
         Assert.Empty(combined.Findings);
-        Assert.Equal(["shop.get_order"], combined.Document.Objects.Select(o => o.Id));
-        var note = JsonField(combined.Document, "note");
-        Assert.Equal(IrPresence.Optional, Sides(note).Baseline?.Item1);
-        FitsBoth(combined, document, document);
-        WritesAndReadsBack(combined);
+        Assert.Equal(document with { Source = document.Source with { Baseline = document.Source } }, combined.Document);
+        Assert.Equal("0.46", combined.Document.Version);
     }
 
     [Fact]
@@ -251,41 +250,6 @@ public partial class IrCombinationTests
 
         Assert.Empty(combined.Findings);
         Assert.Equal(document with { Source = document.Source with { Baseline = document.Source } }, combined.Document);
-    }
-
-    [Theory]
-    [InlineData("tariffs", new[] { "billing.get_plan_v2" })]
-    [InlineData("parcels", new[] { "parcels.get_parcel", "parcels.modified_options", "parcels.parcel_feed", "parcels.routes", "parcels.staged_routes" })]
-    public void A_key_optional_in_its_own_database_that_needs_a_side_has_a_side_that_says_so(string fixture, string[] optional)
-    {
-        // Combined with itself, the type of a value of two shapes meets the baseline's of both, so a key only the second has, which
-        // its declared schema doesn't require, has a baseline side alone, which says optional (0.47). On main the side broke the IR's schema (HAR6045), so nothing
-        // was written; CM8 left these procedures out (HAR6046); now every procedure is written.
-        var document = Fixture.Named(fixture).Ir;
-
-        var combined = Combine(document, document);
-
-        // The possible renames that pairing each of the baseline's variants with the first alike gives are warnings, and leave
-        // nothing out.
-        Assert.All(combined.Findings, f => Assert.Equal(IrCombinationKind.PossibleRename, f.Kind));
-        Assert.Equal(document.Objects.Select(o => o.Id).Order(StringComparer.Ordinal), combined.Document.Objects.Select(o => o.Id).Order(StringComparer.Ordinal));
-        var graph = IrTypeGraph.Of(combined.Document);
-        var withOptionalSide = combined.Document.Objects
-            .Where(o => graph.ReachableFrom([.. o.Results?.Select(r => r.Type) ?? []]).Any(t => combined.Document.Types[t].Fields.Any(SaysOptional)))
-            .Select(o => o.Id);
-        Assert.Equal(optional, withOptionalSide.Order(StringComparer.Ordinal));
-        Assert.Equal("0.47", combined.Document.Version);
-        FitsBoth(combined, document, document);
-        WritesAndReadsBack(combined);
-
-        // Whether either of a field's sides says optional.
-        static bool SaysOptional(IrField field) => field.Sides switch
-        {
-            IrBothSides both => both.Baseline.Presence == IrPresence.Optional || both.Candidate.Presence == IrPresence.Optional,
-            IrBaselineOnly only => only.Baseline.Presence == IrPresence.Optional,
-            IrCandidateOnly only => only.Candidate.Presence == IrPresence.Optional,
-            _ => false,
-        };
     }
 
     private static IrObjectType RowType(IrDocument document)
