@@ -73,10 +73,11 @@ amendment of the same date). It changed the fit in a third place, and the combin
 it, one to one, rather than the first alike, so a procedure combined with itself is itself, with no possible rename
 ([decision 0167](0167-a-union-s-variants-pair-one-to-one.md)).
 
-**Amended** (3 Dec 2026). One `FOR JSON` array against a baseline whose branches each return one, where the branches' arrays join
-the candidate's, is combined as it was, one array read as null or at least one item, and is now written. That is true of both
-databases, since a `FOR JSON` query over no rows returns no row in every branch, and the fit now bounds each array of the
-baseline's union by the result's bounds, as it bounded one array ([decision
+**Amended** (3 Dec 2026). One `FOR JSON` array, or one rowset of exactly one row, against a baseline whose branches each return
+one, where the branches' arrays join the candidate's, is combined as it was and is now written: one array read as null or at least
+one item, or one rowset of exactly one row. That is true of both databases. A `FOR JSON` query over no rows returns no row in every
+branch, and a result's cardinality is joined over every branch, so it is one only where each branch returns one row. The fit now
+bounds each array of the baseline's union by the result's bounds, as it bounded one array ([decision
 0068](0068-a-baseline-fits-when-the-running-application-accepts-every-value.md)'s second amendment of the same date). It changed
 the fit, and the combining rules not at all.
 

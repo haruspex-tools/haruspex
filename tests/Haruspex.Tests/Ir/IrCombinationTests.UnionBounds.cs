@@ -3,9 +3,10 @@ using Haruspex.Ir;
 namespace Haruspex.Tests.Ir;
 
 /// <summary>
-/// One <c>FOR JSON</c> array against a procedure whose branches each return one: the combined result may be one array, which is
-/// read as null or at least one item. That is true of both databases, since a <c>FOR JSON</c> query over no rows returns no row
-/// in every branch, and the combined document fits both (decision 0068). <c>CombinedTypesTests</c> calls pairs like these on a
+/// One <c>FOR JSON</c> array, or one row, against a procedure whose branches each return one: the combined result may be one
+/// array, read as null or at least one item, or one rowset of exactly one row. That is true of both databases, since a
+/// <c>FOR JSON</c> query over no rows returns no row in every branch and a result's cardinality is joined over every branch, and
+/// the combined document fits both (decision 0068). <c>CombinedTypesTests</c> calls pairs like these on a
 /// server.
 /// </summary>
 public partial class IrCombinationTests
@@ -74,5 +75,31 @@ public partial class IrCombinationTests
         var result = Assert.Single(Assert.Single(combined.Document.Objects).Results!);
         Assert.IsType<IrArray>(result.Type);
         Assert.Equal((1, null), (result.FewestItems, result.MostItems));
+    }
+
+    [Fact]
+    public void One_row_against_branches_that_each_return_one_row_combines_and_fits_both_either_way_round()
+    {
+        // An aggregate without GROUP BY returns one row, and a result's cardinality is joined over every branch, so the baseline's
+        // IF/ELSE returns exactly one row whichever branch runs. Where its two arrays join the candidate's, the combined result is
+        // one rowset of exactly one row, which is true of both; the other way round it is a union, which no schema bounds.
+        var one = Infer("CREATE PROCEDURE shop.count_notes @mode int AS SELECT COUNT(*) AS n FROM shop.orders AS o;");
+        var branched = Infer("""
+            CREATE PROCEDURE shop.count_notes @mode int AS
+            IF @mode = 1 SELECT COUNT(*) AS n FROM shop.orders AS o;
+            ELSE SELECT COUNT(*) AS n, MAX(o.qty) AS most FROM shop.orders AS o;
+            """);
+
+        foreach (var (baseline, candidate, bounds) in new[] { (branched, one, (1, 1)), (one, branched, ((int?)null, (int?)null)) })
+        {
+            var combined = Combine(baseline, candidate);
+
+            Assert.Empty(combined.Findings);
+            var result = Assert.Single(Assert.Single(combined.Document.Objects).Results!);
+            Assert.Equal((IrEncoding.Rowset, IrCardinality.One), (result.Encoding, result.Cardinality));
+            Assert.Equal(bounds, (result.FewestItems, result.MostItems));
+            FitsBoth(combined, baseline, candidate);
+            FitsBoth(combined, baseline, candidate, strict: true);
+        }
     }
 }
