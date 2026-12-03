@@ -87,3 +87,16 @@ is a scalar of its own kind now, so `binary` and `varbinary` of a length are jud
 its: a result that became longer, or lost its fixed length, is refused, and a parameter that became longer fits. A pair of
 documents written before IR 0.27, both of which leave one unknown, still fits by its name. `IrFitTests.Binary.cs` holds the rules,
 and `BaselineFitTests` calls a binary parameter and field through the old function.
+
+**Amended** (3 Dec 2026). A key's presence is read before its nullability. A key the database leaves out when null never
+arrives as null: SQL Server leaves the key out instead. So it fits an application whose key may be left out whatever its value
+(`optional`), which accepts the key absent, even where that schema refuses null. The fit refused it as "became nullable" until
+then, which left out of a combined document (decision 0073) every `FOR JSON` key from a nullable column that only one database
+returns: the combined key may be left out and is never null, which is true of both. Every other key is judged as before, and its
+findings are the same: a key the application requires (`always`, or left out when null and never null, which is always there)
+is refused one that may be missing, and a key left out when null in the application is refused one sent as null. One case was
+let through, and is now refused: a key left out when null and never null in the application, which the schemas require, met by
+one that may be left out whatever its value ("presence changed from omitted-when-null to optional"). A value inside the key, an
+array's items, a tuple's element or a record's values, has no presence, and a null there is refused as before.
+`IrFitTests.LeftOutKeys.cs` holds the rules and the exact findings, `BaselineCheckTests` an application built with such a key,
+and `CombinedTypesTests` calls such keys, in a row, a nested object and a nested array, against both databases.

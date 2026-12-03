@@ -64,6 +64,11 @@ it also changed the fit in two places: a trailing set that the application's fun
 is ignored when it goes, not refused; and an `OUTPUT` parameter's value, which comes back, is judged as a result as well as a
 parameter, so one widened is refused.
 
+**Amended** (3 Dec 2026). A `FOR JSON` key from a nullable column that only one database returns is combined as it was, optional
+and never null, and is now written: the fit no longer refuses a key the database leaves out when null against one that may be left
+out, since it never arrives as null ([decision 0068](0068-a-baseline-fits-when-the-running-application-accepts-every-value.md)'s
+amendment of the same date). It changed the fit in a third place, and the combining rules not at all.
+
 **Amended** (3 Dec 2026). Where a result is a union, each of the baseline's variants joins the candidate's that corresponds to
 it, one to one, rather than the first alike, so a procedure combined with itself is itself, with no possible rename
 ([decision 0167](0167-a-union-s-variants-pair-one-to-one.md)).

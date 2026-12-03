@@ -157,6 +157,28 @@ public class BaselineCheckTests
     }
 
     [Fact]
+    public void An_application_built_with_a_key_only_one_database_returns_fits_both_and_is_refused_a_null()
+    {
+        // Generated with the release as its baseline, the module has the note optional and never null: the release doesn't return
+        // it, and the change leaves it out when null. An application built with it meets either database, and refuses a null.
+        const string Cards = "CREATE PROCEDURE shop.list_cards AS\nSELECT o.order_id FROM shop.orders AS o FOR JSON PATH;";
+        var noted = Edit(Cards, "o.order_id FROM", "o.order_id, o.note FROM");
+        using var folder = Released(Cards, noted);
+
+        foreach (var database in new[] { Cards, noted })
+        {
+            folder.File("db/procedures.sql", database);
+            Assert.Equal(0, Run(folder, "check", "--baseline", "generated/haruspex.ir.json", "--fit-only").ExitCode);
+        }
+
+        folder.File("db/procedures.sql", Edit(noted, "FOR JSON PATH", "FOR JSON PATH, INCLUDE_NULL_VALUES"));
+        var (exitCode, _, error) = Run(folder, "check", "--baseline", "generated/haruspex.ir.json", "--fit-only");
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains("error HAR6026: shop.list_cards results[0][].note: became nullable, and the application's schema refuses null.", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Fit_only_without_a_baseline_is_a_usage_error()
     {
         using var folder = Released(ListOrders, ListOrders);

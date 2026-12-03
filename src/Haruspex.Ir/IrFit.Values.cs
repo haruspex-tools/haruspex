@@ -292,8 +292,17 @@ public static partial class IrFit
                         continue;
                     }
 
-                    Nullability(at, field.NullableBecause, arrives.NullableBecause);
+                    // A key left out when null never arrives as null: its null reasons are why it may be left out, which a schema that
+                    // lets the key be left out whatever its value accepts. A schema that requires the key is still refused it here:
+                    // the key may be missing, which the IR says as nullable.
+                    if (!(arrives.Presence == IrPresence.OmittedWhenNull && field.Presence == IrPresence.Optional))
+                        Nullability(at, field.NullableBecause, arrives.NullableBecause);
                     if (field.Presence == IrPresence.Always && arrives.Presence != IrPresence.Always)
+                        Refuse(IrChangeKind.PresenceChanged, at, "the application's schema requires the key", IrWireNames.Of(field.Presence), IrWireNames.Of(arrives.Presence));
+
+                    // A key left out when null that is never null is always there, so the schemas require it too. One that may now be
+                    // left out when null is refused above, as nullable; one that may be left out whatever its value, here.
+                    if (field.Presence == IrPresence.OmittedWhenNull && !field.Nullable && arrives.Presence == IrPresence.Optional)
                         Refuse(IrChangeKind.PresenceChanged, at, "the application's schema requires the key", IrWireNames.Of(field.Presence), IrWireNames.Of(arrives.Presence));
 
                     // A key left out when null is written as optional and never null: it may now come as null.
