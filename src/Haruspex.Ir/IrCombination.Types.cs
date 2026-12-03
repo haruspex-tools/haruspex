@@ -100,9 +100,9 @@ public static partial class IrCombination
         /// before the next pass begins, so that none takes by a weaker pass a variant a later one would take by a stronger: one
         /// alike that names the same type with the same keys (an unchanged branch); then one with the same keys under another name
         /// (a branch whose number moved, since a union's types are numbered in the order its branches are written); then one of
-        /// the same name; then any. Only where every alike one is taken does one take a second, the first alike, as before. Every
-        /// variant of both is in the union either way, so the pairing decides how exact the union is, never whether it accepts
-        /// both.
+        /// the same name; then any. Only where every alike one is taken does one take a second: the one that shares most of its
+        /// keys, the first of those that share as many. Every variant of both is in the union either way, so the pairing decides
+        /// how exact the union is, never whether it accepts both.
         /// <see cref="UnnamedCounts"/> replays it, so both pair alike.
         /// Why: docs/decisions/0167-a-union-s-variants-pair-one-to-one.md.
         /// </summary>
@@ -127,8 +127,9 @@ public static partial class IrCombination
 
             for (var i = 0; i < was.Count; i++)
             {
+                // Every alike one is taken: the one that shares most of its keys, the first of those that share as many.
                 if (pairs[i] < 0)
-                    pairs[i] = Enumerable.Range(0, now.Count).FirstOrDefault(j => Alike(was[i], now[j]), -1);
+                    pairs[i] = Enumerable.Range(0, now.Count).Where(j => Alike(was[i], now[j])).DefaultIfEmpty(-1).MaxBy(j => j < 0 ? 0 : Shared(was[i], now[j]));
             }
 
             return pairs;
@@ -147,6 +148,14 @@ public static partial class IrCombination
             && Named(now) is { } after && Combined(after) is { } type
             && old.Fields.Count(f => f.Unnamed) == type.Fields.Count(f => f.Unnamed)
             && old.Fields.Select(f => f.Name).OfType<string>().ToHashSet(StringComparer.Ordinal).SetEquals(type.Fields.Select(f => f.Name).OfType<string>());
+
+        /// <summary>How many keys of the baseline's variant's object type the other's has too; 0 where either isn't one.</summary>
+        /// <param name="was">The baseline's, whose references name the baseline's types.</param>
+        /// <param name="now">The other's, whose references name the combined document's.</param>
+        private int Shared(IrType was, IrType now) =>
+            Named(was) is { } before && baseline.Types.GetValueOrDefault(before) is { } old && Named(now) is { } after && Combined(after) is { } type
+                ? old.Fields.Select(f => f.Name).OfType<string>().Intersect(type.Fields.Select(f => f.Name).OfType<string>(), StringComparer.Ordinal).Count()
+                : 0;
 
         /// <summary>The object type a variant's values are, or hold as items, JSON or a record's values; null where it isn't one.</summary>
         private static string? Named(IrType variant) => variant switch

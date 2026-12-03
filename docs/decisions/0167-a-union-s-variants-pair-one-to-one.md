@@ -14,7 +14,8 @@ taken:
 4. any.
 
 Only where every variant of the candidate's alike to it is taken does one of the baseline's join a variant that already has a
-partner, the first alike, as before. Keys are the names of the type's fields and how many columns have no name; a variant names
+partner: the one that shares most of its keys, the first of those that share as many. A branch removed then widens, and is said
+against, the type that has most of what it returned, not one it shares nothing with. Keys are the names of the type's fields and how many columns have no name; a variant names
 the object type it is, or holds as an array's items, as JSON or as a record's values. A variant of the baseline's alike to none of
 the candidate's is added to the union as it is. The check that refuses rows of different numbers of columns without a name
 ([decision 0159](0159-an-unnamed-column-is-typed-in-its-place.md)) pairs the variants with the same function, so the two can't
@@ -57,8 +58,9 @@ and 0166) was reached the same way, by procedures that hadn't changed.
 
 **Alternatives.**
 - *By name alone*, as above: an added or removed branch pairs each unchanged one after it with its neighbour.
-- *By the most keys in common.* It would pair a changed branch better where its keys mostly survive, but it needs a measure
-  and a way to break ties, and step 3 already pairs a branch whose keys changed and whose place didn't.
+- *By the most keys in common, in place of steps 2 to 4.* It would pair a changed branch better where its keys mostly survive,
+  but it needs a measure and a way to break ties, and step 3 already pairs a branch whose keys changed and whose place didn't.
+  Where every alike variant is taken, a choice by keys can't take a variant from another, so the last step uses it.
 - *Add a variant of the baseline's whose alike ones are all taken as a variant of its own*, rather than joining it to one. It
   would be more exact, but it would name a type of the baseline's beside the candidate's, and a union's types share a name space
   numbered by branch, so the two could meet under one name.

@@ -145,6 +145,28 @@ public partial class IrCombinationTests
     }
 
     [Fact]
+    public void A_branch_removed_joins_the_taken_branch_that_shares_most_of_its_keys()
+    {
+        // The third branch is gone, and every branch of the candidate's is taken, so it joins one that already has a partner: the
+        // one that shares most of its keys, the second, of which only qty is missing. Joined to the first, as the first alike, it
+        // would widen a type it shares nothing with, and say all its keys as renamed.
+        var baseline = Infer(Branches("o.order_id, o.status", "o.customer, o.note", "o.customer, o.note, o.qty"));
+        var candidate = Infer(Branches("o.order_id, o.status", "o.customer, o.note"));
+
+        var combined = Combine(baseline, candidate);
+
+        Assert.Empty(combined.Findings);
+        var (first, second) = RowTypes(combined.Document);
+        Assert.Equal(RowTypes(candidate).First, first);
+        Assert.Equal(["customer", "note", "qty"], second.Fields.Select(f => f.Name));
+        var qty = second.Fields.Single(f => f.Name == "qty");
+        Assert.Equal((IrPresence.Optional, "", "tinyint"), Claims(qty));
+        Assert.Equal(((IrPresence.Always, "", "tinyint", "shop.orders.qty"), null), Sides(qty));
+        FitsBoth(combined, baseline, candidate);
+        WritesAndReadsBack(combined);
+    }
+
+    [Fact]
     public void A_changed_branch_joins_the_candidate_s_branch_of_its_name_not_one_another_has_taken()
     {
         // The first branch is unchanged and pairs with its own; the second's keys changed, so it pairs by name with the
