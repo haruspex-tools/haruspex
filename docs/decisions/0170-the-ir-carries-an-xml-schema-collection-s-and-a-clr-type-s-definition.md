@@ -41,11 +41,11 @@ only what XML gives no meaning, so no change it hides can change what a schema v
 | Comments and processing instructions | XML Schema builds a schema's components from its elements and attributes alone. |
 | Text of white space alone between elements | A schema's elements hold elements only, except `xs:documentation` and `xs:appinfo`, which validation doesn't read. |
 | The order of an element's attributes, namespace declarations included | XML gives an element's attributes no order. |
-| How a character is escaped: a character reference, a predefined entity, a CDATA section, single or double quotes | The parser reads the same characters. |
+| How a character is escaped: a character reference, a predefined entity, a CDATA section, single or double quotes | The parser reads the same characters. A line break or tab written in an attribute's value is read as a space, and one given by a character reference as itself, so the two digest apart, as the server holds them apart (observed, 6926). |
 | An empty element written as one tag or two | The parser reads the same element. |
 
 Everything else is kept: every prefix and namespace declaration where it is made, every element in order, every attribute's value
-as written, and the text of documentation. A schema that differs in any of these digests apart even where it validates the same,
+as XML reads it, and the text of documentation. A schema that differs in any of these digests apart even where it validates the same,
 such as one whose `xs` prefix is spelt `xsd`, since the prefixes are bound in attribute values (`type="xs:int"`) that a form would
 have to rewrite to treat them as equal. Two collections whose documents digest alike, in the same order, are held equal, and
 nothing else is. A collection created with two schemas in one literal and one created with the first and given the second by
@@ -68,7 +68,7 @@ is to it; otherwise it is refused as unproven. A typed `xml` column was already 
 the procedure's was, and is now judged as a parameter is.
 
 A combination keeps a definition only where both databases hold the same one; otherwise the combined value names its type without
-it, and the fit decides as before (a typed `xml` parameter's procedure is left out, HAR6033). A comparison says a definition
+it, and the fit decides as before (a typed `xml` parameter's procedure is left out, HAR6033, which names what changed where both databases hold a definition). A comparison says a definition
 changed only where both documents hold it: one that holds none makes no claim to compare, as a document before 0.48 doesn't.
 
 A package extracted from a database holds a collection's schemas as the server writes them back, which may differ from the

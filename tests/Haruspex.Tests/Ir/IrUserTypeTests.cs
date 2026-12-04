@@ -157,4 +157,20 @@ public class IrUserTypeTests
         Assert.Equal(Sample.XmlSchemaCollections, combined.XmlSchemaCollections);
         Assert.All(combined.Objects.SelectMany(o => o.Parameters), p => Assert.Null(p.ClrType));
     }
+
+    [Fact]
+    public void A_combination_keeps_no_collection_the_two_databases_define_otherwise_and_names_the_change()
+    {
+        var candidate = WithCollection(new IrXmlSchema("urn:spec", new string('1', 64)), new IrXmlSchema("", new string('5', 64)));
+
+        var combined = IrCombination.Of(Combinable(Sample), Combinable(candidate), new IrFitOptions());
+
+        Assert.Empty(combined.Document.XmlSchemaCollections);
+        var finding = Assert.Single(combined.Findings, f => f.Object == "sales.get_order");
+        Assert.Equal((IrCombinationKind.Unbridgeable, "parameters[\"@shape\"]"), (finding.Kind, finding.Path));
+        Assert.StartsWith(
+            "its type is defined otherwise in the two databases (xml schema collection changed from [sales].[spec_schema] (urn:spec 111111111111, no namespace 222222222222) to [sales].[spec_schema] (urn:spec 111111111111, no namespace 555555555555), and the procedure's collection holds other schema documents",
+            finding.What,
+            StringComparison.Ordinal);
+    }
 }

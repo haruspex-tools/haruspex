@@ -75,6 +75,28 @@ public class XmlSchemaCanonicalFormTests
         Assert.NotEqual(Of(Order), Of(spelt));
     }
 
+    /// <summary>The order schema with a default for its attribute, spelt as given.</summary>
+    private static string Defaulted(string value) =>
+        Order.Replace("""<xs:attribute name="channel" type="xs:string"/>""", $"""<xs:attribute name="channel" type="xs:string" default="{value}"/>""", StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("a\nb")]
+    [InlineData("a\tb")]
+    [InlineData("a\r\nb")]
+    public void A_line_break_or_tab_written_in_an_attribute_s_value_digests_as_the_space_xml_reads(string value) =>
+        // XML reads each as a space (attribute-value normalisation); observed for a line feed and a tab: the server takes the same
+        // documents for both.
+        Assert.Equal(Of(Defaulted("a b")), Of(Defaulted(value)));
+
+    [Theory]
+    [InlineData("a&#xA;b")]
+    [InlineData("a&#x9;b")]
+    [InlineData("a&#xD;b")]
+    public void A_line_break_or_tab_given_by_a_character_reference_digests_apart_from_a_space(string value) =>
+        // A character reference survives normalisation, so the value holds the character itself; observed: the server holds a
+        // default of "a&#xA;b" apart from "a b", each refusing the other's document (6926).
+        Assert.NotEqual(Of(Defaulted("a b")), Of(Defaulted(value)));
+
     [Fact]
     public void Schemas_in_another_order_digest_apart() =>
         Assert.NotEqual(Of(Order, Notes), Of(Notes, Order));

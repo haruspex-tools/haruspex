@@ -151,6 +151,8 @@ public class UserTypeBaselineTests
         Assert.Contains("shop.save_orders parameters[\"@docs\"][].doc: xml schema collection changed", output, StringComparison.Ordinal);
         Assert.NotEqual(0, generateExit);
         Assert.Contains("HAR6033", generateOutput, StringComparison.Ordinal);
+        Assert.Contains("its type is defined otherwise in the two databases (xml schema collection changed from [shop].[order_schema] (no namespace ", generateOutput, StringComparison.Ordinal);
+        Assert.DoesNotContain("doesn't hold its definition", generateOutput, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -221,9 +223,13 @@ public class UserTypeBaselineTests
         using var folder = Released(Types(), Types(geo: TestClrAssembly.Bytes("GeoClr", "1.0.0.1", "mscorlib", "System.Data", "GeoCore")), procedures: Points, config: Only("geo"));
 
         var (exitCode, output) = Check(folder);
+        var (generateExit, generateOutput) = Generate(folder);
 
         Assert.Equal(1, exitCode);
         Assert.Contains("geo.save_points parameters[\"@ps\"][].p: CLR type changed", output, StringComparison.Ordinal);
+        Assert.NotEqual(0, generateExit);
+        Assert.Contains("its type is defined otherwise in the two databases (CLR type changed from [geo].[point] (Geo.Point in GeoClr 1.0.0.0 ", generateOutput, StringComparison.Ordinal);
+        Assert.DoesNotContain("doesn't hold its definition", generateOutput, StringComparison.Ordinal);
     }
 
     [Theory]
