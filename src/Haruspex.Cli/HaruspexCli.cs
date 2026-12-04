@@ -135,7 +135,7 @@ internal static class HaruspexCli
         Build(new Streams(output, error, workingDirectory, terminal));
 
     private static RootCommand Build(Streams streams) =>
-        new($$"""
+        WithoutDirectives(new($$"""
             haruspex types the results of SQL Server procedures and query files for TypeScript, from the database's own files.
 
             Examples:
@@ -165,7 +165,17 @@ internal static class HaruspexCli
                 Check.Run,
                 streams),
             ExplainCommand(streams),
-        };
+        });
+
+    /// <summary>
+    /// <paramref name="root"/> without System.CommandLine's directives (<c>[suggest]</c>): a shell's completion script would depend on
+    /// one, and haruspex promises none. Without them, <c>[suggest]</c> is an argument like any other.
+    /// </summary>
+    private static RootCommand WithoutDirectives(RootCommand root)
+    {
+        root.Directives.Clear();
+        return root;
+    }
 
     /// <summary><c>haruspex explain</c>, which says why a field is what it is, from the committed IR.</summary>
     private static Command ExplainCommand(Streams streams)

@@ -139,7 +139,8 @@ said (`2 warnings acknowledged (--verbose lists them).`); `--verbose` lists each
 | `--format` | `text`, the default; `json`, `sarif` or `github` (below). |
 
 `init` takes one argument, the `.sqlproj`, `.dacpac` or folder of `.sql` files to read, when it shouldn't look for one.
-`haruspex --help` and `haruspex <command> --help` list the same, and `haruspex --version` prints the version.
+`haruspex --help` and `haruspex <command> --help` list the same (`-h`, `-?`, `/h` and `/?` are other names for `--help`), and
+`haruspex --version` prints the version.
 
 ## `init`
 
@@ -213,6 +214,7 @@ Fixed, so scripts and CI can rely on them. A run over several modules exits with
 | `TERM` | `dumb`: no colour and no progress. |
 | `GITHUB_ACTIONS` | `true`: `--format github` by default. |
 | `GITHUB_WORKSPACE` | The folder SARIF and annotations name files from. |
+| `NUGET_PACKAGES` | The folder NuGet restores packages to, one of the places a project's package DACPAC is looked for ([configuration](configuration.md)). |
 | `WT_SESSION`, `TERM_PROGRAM`, `KITTY_WINDOW_ID`, `KONSOLE_VERSION`, `DOMTERM`, `VTE_VERSION` | Read to tell whether the terminal shows links. |
 
 ## Names that are renamed

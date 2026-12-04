@@ -194,11 +194,14 @@ internal static partial class PublicSurface
 
     /// <summary>
     /// The command line's names, from its tree: each command, each name of each option (its aliases each on a line of their own, so
-    /// that one can be deprecated alone), each word an option takes from a fixed list, and each argument.
+    /// that one can be deprecated alone), each word an option takes from a fixed list, each argument, and each directive the root
+    /// takes (<c>[suggest]</c>, were it on).
     /// </summary>
     private static SortedSet<string> CommandLine(RootCommand root)
     {
         var lines = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var directive in root.Directives)
+            lines.Add($"directive [{directive.Name}]");
         Command(root, "", lines);
         return lines;
     }
@@ -234,6 +237,8 @@ internal static partial class PublicSurface
     /// The environment variables haruspex reads, found in its source: every <c>Variable("…")</c> (the terminal's, which every
     /// command reads through) and every <c>GetEnvironmentVariable("…")</c>, so that a variable read can't be left off. Those that
     /// aren't haruspex's own (<c>HARUSPEX_</c>) are other programs' conventions, which haruspex can't rename, and are marked so.
+    /// Only a name written in the call is found: a variable read through a constant, or through <c>GetEnvironmentVariables()</c>,
+    /// would be missed without a word, so read each by its name written out. None is read otherwise today.
     /// </summary>
     public static IEnumerable<string> Variables() =>
         Directory.EnumerateFiles(Path.Combine(RepositoryPaths.Root, "src"), "*.cs", SearchOption.AllDirectories)

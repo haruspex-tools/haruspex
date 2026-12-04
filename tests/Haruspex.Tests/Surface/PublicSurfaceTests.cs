@@ -1,3 +1,5 @@
+using Haruspex.Cli;
+using Haruspex.Tests.Cli;
 using Haruspex.Tests.Snapshotting;
 
 namespace Haruspex.Tests.Surface;
@@ -89,5 +91,20 @@ public class PublicSurfaceTests
 
         Assert.All(lines.Where(l => l.StartsWith("exit code ", StringComparison.Ordinal) || l.StartsWith("variable ", StringComparison.Ordinal)), line =>
             Assert.Single(PublicSurface.Gone(current, current.Replace(line + "\n", "", StringComparison.Ordinal), "9.0.0")));
+    }
+
+    /// <summary>
+    /// System.CommandLine's <c>[suggest]</c> directive is off: a shell's completion script would depend on it, and haruspex promises
+    /// no such thing. A directive the root takes is listed in the surface, so one added shows.
+    /// </summary>
+    [Fact]
+    public void The_command_line_takes_no_directive()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        Assert.Equal(2, HaruspexCli.Run(["[suggest]", "gen"], output, error, ".", FixedBuild.Terminal));
+        Assert.DoesNotContain("generate", output.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("directive ", PublicSurface.Of(Deprecations.Shipped), StringComparison.Ordinal);
     }
 }
