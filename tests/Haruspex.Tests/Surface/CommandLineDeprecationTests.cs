@@ -91,6 +91,25 @@ public class CommandLineDeprecationTests
         Assert.DoesNotContain(run.Files.Keys, f => f.StartsWith("a/", StringComparison.Ordinal) || f.StartsWith("b/", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData]
+    [InlineData("--json")]
+    public void Explain_reads_an_old_key_of_the_config_file_and_warns_of_it_first(params string[] format)
+    {
+        using var folder = new TempDirectory();
+        folder.File("db/tables.sql", Tables);
+        folder.File("db/get_book.sql", GetBook);
+        folder.File("haruspex.json", Config.Replace("\"out\": ", "\"outFolder\": ", StringComparison.Ordinal));
+        Assert.Equal(0, HaruspexCli.Run(["generate"], TextWriter.Null, TextWriter.Null, folder.Path, Invented()));
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        // The IR is found through the old key, as through the new.
+        Assert.Equal(0, HaruspexCli.Run(["explain", "lib.get_book", .. format], output, error, folder.Path, Invented()));
+        Assert.StartsWith("haruspex.json:1:19: warning HAR3026: outFolder: \"outFolder\" is deprecated: write \"out\" instead. haruspex 0.2.0 removes it.\n", CliOutput.Shown(error.ToString(), folder.Path), StringComparison.Ordinal);
+        Assert.NotEqual("", output.ToString());
+    }
+
     [Fact]
     public void An_old_name_after_a_double_dash_is_an_argument_not_an_old_name()
     {

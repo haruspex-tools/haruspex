@@ -17,7 +17,7 @@
       "items": { "$ref": "#/$defs/diagnostic" }
     },
     "warnings": {
-      "description": "The warnings about the command line and the environment, which are the whole run's rather than a module's: a deprecated command, option or environment variable used (HAR6046). Present only when there is one. They never change the exit code.",
+      "description": "The warnings about the command line and the environment, which are the whole run's rather than a module's: a deprecated command, option or environment variable used (HAR6047). Present only when there is one. They never change the exit code.",
       "type": "array",
       "minItems": 1,
       "items": { "$ref": "#/$defs/diagnostic" }

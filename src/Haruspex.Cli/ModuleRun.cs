@@ -404,6 +404,13 @@ internal static class ModuleRun
             : null;
 
     /// <summary>
+    /// The warnings of a deprecated setting (HAR3026) in the config file <paramref name="request"/> reads: what <c>explain</c>,
+    /// which writes no report, writes first, so that every run that uses an old name warns of it.
+    /// </summary>
+    public static IEnumerable<Diagnostic> DeprecatedSettings(RunRequest request) =>
+        ReadConfig(request).Diagnostics.Where(d => d.Code == ConfigCodes.DeprecatedSetting);
+
+    /// <summary>
     /// The config file <paramref name="request"/> reads, as a run would find it, or null when there is none or it can't be read,
     /// which a run itself reports: what <c>explain</c> finds the IR and the SQL by.
     /// </summary>
