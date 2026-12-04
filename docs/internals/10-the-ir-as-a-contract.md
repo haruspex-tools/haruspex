@@ -51,10 +51,12 @@ the IR's moves when a change would break a program that reads the file: a node, 
 renamed, or a claim that now means something else. A release can fix the CLI without touching the format, and a change
 to the format may come with no visible change to the tool at all.
 
-While the version is 0.x, every change to the format moves it, and nothing is promised between two versions. That is the
-usual meaning of 0.x in semantic versioning, and it is honest: the format is still being found, and a reader that trusted
-two versions to agree would be trusting something nobody checked. From 1.0 a minor version only adds, and anything else is 2.0
-([decision 0168](../decisions/0168-from-1-0-a-minor-version-of-the-ir-only-adds.md)); what the tool's own version promises is
+Before the reset at 0.46 every change to the format moved the version, and nothing was promised between two versions. That is
+the usual meaning of 0.x in semantic versioning, and it was honest: the format was still being found. Since the reset a version
+is labelled by content, and a reader reads an older label wherever its documents mean the same in its own
+([decision 0162](../decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md)). At 1.0 that carries on: the 1.0 reader still
+reads every label from 0.46 on, and after 1.0 a minor version only adds, and anything else is 2.0
+([decision 0168](../decisions/0168-from-1-0-a-minor-version-of-the-ir-only-adds.md)). What the tool's own version promises is
 [decision 0169](../decisions/0169-a-major-version-is-for-haruspex-s-own-choices-and-a-minor-one-for-the-claims.md).
 
 ## The schema is generated
@@ -181,12 +183,13 @@ The alternative was to migrate: to read an older file by mapping its differences
   construct that was unknown and is now typed, a reason that was too wide. A migrated file would present an old engine's
   claims with a new version's label, and a reader would trust them as the new version's.
 - **Each migration is another reader to test.** The format has had a new version for nearly every change to it. A chain of
-  migrations is a reader per version, each needing fixtures of its own, for a format that promises no compatibility while it is
-  0.x.
+  migrations is a reader per version, each needing fixtures of its own, kept for as long as the format is read, for files
+  that one command writes again.
 
 A newer version than the reader's is refused for the same reason and more plainly: the reader can't know what it would be
 ignoring. One file from every version is kept in [`tests/ir-versions`](../../tests/ir-versions/README.md), and
-`IrVersionTests` checks that each one the reader reads round trips and every older one is refused with that message.
+`IrVersionTests` checks that each one the reader reads round trips and passes the current version's schema, that every other is
+refused with that message, and that a newer label is refused by its path before anything else is read.
 
 Which older versions it reads follows from what a version is for. The test is whether a document of the older version, read as
 the current one, claims exactly what it claimed when it was written

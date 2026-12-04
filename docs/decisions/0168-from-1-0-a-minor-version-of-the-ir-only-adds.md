@@ -11,15 +11,17 @@
   something labels only the documents that hold it.
 - **A minor version only adds.** A minor version (1.1, 1.2) may add an optional property, or a new value or case of an existing
   one, which a document may lack. A document that holds nothing it added keeps the older label, so an older reader still reads it.
-  A minor version never removes or renames anything, makes an optional property required, or changes what an existing property
-  or value means. Each of those is 2.0.
+  A minor version never removes or renames anything, makes an optional property required, changes what an existing property
+  or value means, or lets an existing property hold a value it couldn't before in a way an older reader would misread. Each of
+  those is 2.0.
 - **An older reader refuses a newer label.** A reader refuses a document whose label is newer than every version it reads, by the
-  label's path (`$.irVersion`), before it reads anything else in the document, and never skips what it doesn't know.
-- **A released schema file changes only to refuse what every released reader of its version refuses.** A fix to a released
-  schema is otherwise a new label. A file's `$id` may change, as every file's did for
-  [decision 0121](0121-every-address-haruspex-writes-is-served-from-haruspex-tools.md), since it says where the file is found and
-  states no rule. A file may also be tightened in place, so that it refuses a document every released reader of its version
-  already refuses: then no document that any of those readers reads changes its verdict.
+  label's path (`$.irVersion`), before it reads anything else in the document, and never skips what it doesn't know. Its message
+  names the document's label, which is the version the document needs, and the versions the reader reads.
+- **A released schema file changes only in its `$id`, or to refuse what every released reader of its version refuses.** A fix to
+  a released schema is otherwise a new label. A file's `$id` may change, as every file's did for [decision
+  0121](0121-every-address-haruspex-writes-is-served-from-haruspex-tools.md), since it says where the file is found and states
+  no rule. A file may also be tightened in place, so that it refuses a document every released reader of its version already
+  refuses: then no document that any of those readers reads changes its verdict.
 - **A correction to an inference rule doesn't move the IR's version.** The version is the format's, and the build that wrote a
   document says whose rules made its claims ([decision 0117](0117-an-ir-document-names-the-build-that-made-its-claims.md)), as
   since 0.30. [Decision 0169](0169-a-major-version-is-for-haruspex-s-own-choices-and-a-minor-one-for-the-claims.md) says how a

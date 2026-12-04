@@ -85,7 +85,8 @@ public class IrVersionTests
     /// in the file it is: a newer version may add a case that weakens a claim, so a reader that read past what it doesn't know would
     /// claim more than the document does. The document here is the sample with every node, its label put last and a property no
     /// version has put before it, so a reader that skipped what it doesn't know would read it, and one that read in order would stop
-    /// at the property. The current version's schema refuses the label too.
+    /// at the property. The current version's schema refuses the label too, at the label, in the same document without that
+    /// property (which the schema would refuse whatever the label).
     /// </summary>
     [Theory]
     [InlineData("0.48")]
@@ -105,7 +106,8 @@ public class IrVersionTests
         Assert.Equal(
             $"$.irVersion is \"{version}\", and this reader reads IR 0.46 and 0.47 only. Write the file again from its source with haruspex generate, which writes one of them.",
             e.Message);
-        Assert.NotEmpty(SchemaErrors.Of(HaruspexSchema.Ir, text));
+        json.Remove("addedByANewerVersion");
+        Assert.StartsWith("/irVersion: ", Assert.Single(SchemaErrors.Of(HaruspexSchema.Ir, json.ToJsonString())), StringComparison.Ordinal);
     }
 
     [Theory]

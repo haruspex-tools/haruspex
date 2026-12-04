@@ -16,7 +16,7 @@ The version number covers the first. The second follows your database and the ru
 
 | Version | What may change |
 |---|---|
-| Major (2.0) | Any of haruspex's own choices: a name or the module layout, what an emitter writes for the same claim, a removed option, exit code or diagnostic (after a warning first), or the IR in a way a minor version may not. |
+| Major (2.0) | Any of haruspex's own choices: a name or the module layout, what an emitter writes for the same claim, a removed option, exit code or diagnostic (after a warning), or the IR in a way a minor version may not. |
 | Minor (1.1) | The claims, in either direction. A correction may make a claim weaker because the old one was false: a field becomes nullable. A new rule may prove more: a field becomes never null, or a value set appears. A correction is never held back for a major version. |
 | Patch (1.0.1) | Nothing that haruspex generates, for any database, but the build the IR file names as the one that wrote it. |
 
@@ -37,14 +37,13 @@ corrected: a document names the build that wrote it, which says whose rules made
 
 - **At 1.0 every document is written as `1.0`**, and haruspex 1.0 still reads an IR written by a 0.x release from 0.46 on. So an
   IR you keep as a baseline before 1.0 goes on working.
-- **A minor version of the IR only adds**: an optional property, or a new value a document may lack. It ships in a minor
-  version of haruspex. A document that holds
-  nothing new keeps the older label, so an older haruspex still reads it. Removing or renaming anything, or changing what
-  something means, is a major version.
+- **A minor version of the IR only adds**: an optional property, or a new value a document may lack. It ships in a minor version
+  of haruspex. A document that holds nothing new keeps the older label, so an older haruspex still reads it. Removing or
+  renaming anything, or changing what something means, is a major version.
 - **An older haruspex refuses a newer label**, and says so, rather than read past what it doesn't know: a new value can weaken a
   claim, and skipping it would claim more than the file does. Write the file again with the version of haruspex that will read it.
 - **Each version's JSON Schema stays at its address** ([`schemas/ir`](../schemas/ir/README.md)), and a released one changes only
-  to refuse what every released haruspex of that version refuses already.
+  to refuse what every released haruspex that reads that version refuses already.
 
 The rules and the reasons behind them are in decisions [0168](decisions/0168-from-1-0-a-minor-version-of-the-ir-only-adds.md)
 and [0169](decisions/0169-a-major-version-is-for-haruspex-s-own-choices-and-a-minor-one-for-the-claims.md).

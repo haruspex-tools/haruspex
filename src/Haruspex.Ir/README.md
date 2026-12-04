@@ -153,8 +153,8 @@ of program handle one.
 
 **A reader**:
 - must read `irVersion` first and must refuse a document of any version but 0.46 and 0.47, older or newer, without reading
-  further. So a reader refuses a document whose label is newer than every version it reads, by the label's path (`$.irVersion`),
-  before it reads anything else in the document, and never skips what it doesn't know
+  further. It must refuse a document whose label is newer than every version it reads, by the label's path (`$.irVersion`),
+  before it reads anything else in the document, and must not skip what it doesn't know
   ([decision 0168](../../docs/decisions/0168-from-1-0-a-minor-version-of-the-ir-only-adds.md));
 - must refuse a side that says `optional` in a document labelled 0.46, and a document labelled 0.47 in which no side
   does;

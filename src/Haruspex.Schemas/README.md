@@ -10,14 +10,15 @@ It holds the committed files in [`schemas/`](../../schemas), embedded as they ar
 
 | Schema | The file it describes | Written by |
 |---|---|---|
-| `schemas/ir/<version>.schema.json` | `haruspex.ir.json`, at the version haruspex writes | `generate` |
+| `schemas/ir/<version>.schema.json` | `haruspex.ir.json`, at each version the reader reads, each of which haruspex writes | `generate` |
 | `schemas/haruspex.schema.json` | the config file, `haruspex.json`, which may hold comments | `init` |
 | `schemas/haruspex.output.schema.json` | the report `--format json` writes | `generate`, `check` |
 | `schemas/haruspex.files.schema.json` | `haruspex.files.json`, the files `generate` wrote | `generate` |
 | `schemas/haruspex.explain.schema.json` | what `explain --json` writes to standard output | `explain` |
 
-Only the current IR version's schema is held, since haruspex writes no other. The project file names that version, and
-`HaruspexSchemaTests` fails until it names the one the model writes, and until the file is the one `IrJsonSchema` generates.
+The schema of each IR version the reader reads is held, since haruspex writes each of them and checks a document against the
+schema of its own label. The project file names those versions, and `HaruspexSchemaTests` fails until they are the ones the
+reader reads, and until the current version's file is the one `IrJsonSchema` generates.
 
 ## How data flows through it
 
