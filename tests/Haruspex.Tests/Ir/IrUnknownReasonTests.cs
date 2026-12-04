@@ -4,10 +4,11 @@ using Haruspex.Tests.Corpus;
 namespace Haruspex.Tests.Ir;
 
 /// <summary>
-/// Every unknown carries its reason (<c>docs/decisions/0002-unknown-with-a-reason-never-a-guess.md</c>). An unknown value's reason
-/// is part of its type, so it can't be left out; a procedure whose results can't be listed is unknown as a whole, and says why in
-/// the document's <c>unknowns</c>, at the path <c>results</c>. Held here on every document haruspex writes for the fixtures and
-/// the corpora, as it is and combined with itself, as <c>generate</c> combines a document with its baseline.
+/// Every unknown carries its reason, a sentence saying why and where in the source it arose
+/// (<c>docs/decisions/0002-unknown-with-a-reason-never-a-guess.md</c>). An unknown value's reason is part of its type; the sentence
+/// and the place are its entry in the document's <c>unknowns</c>, for its object, with that reason. A procedure whose results can't
+/// be listed is unknown as a whole, and its entry is at the path <c>results</c>. Held here on every document haruspex writes for the
+/// fixtures and the corpora, as it is and in the combinations <c>generate</c> makes of it with a baseline.
 /// </summary>
 public class IrUnknownReasonTests
 {
@@ -18,50 +19,51 @@ public class IrUnknownReasonTests
 
     [Theory]
     [MemberData(nameof(Snapshots))]
-    public void Every_committed_ir_file_says_why_each_object_s_results_can_t_be_listed(string snapshot) =>
-        AssertEveryUnlistedResultHasAReason(IrJsonReader.Read(File.ReadAllText(Path.Combine(RepositoryPaths.Fixtures, snapshot))));
+    public void Every_committed_ir_file_says_why_each_thing_in_it_is_unknown(string snapshot) =>
+        AssertEveryUnknownHasItsEntry(IrJsonReader.Read(File.ReadAllText(Path.Combine(RepositoryPaths.Fixtures, snapshot))));
 
     [Fact]
-    public void Every_fixture_s_ir_says_why_each_object_s_results_can_t_be_listed()
+    public void Every_fixture_s_ir_says_why_each_thing_in_it_is_unknown()
     {
         foreach (var fixture in Fixture.All)
-            AssertEveryUnlistedResultHasAReason(fixture.Ir);
+            AssertEveryUnknownHasItsEntry(fixture.Ir);
     }
 
     [Fact]
-    public void Both_vendored_corpora_say_why_each_procedure_s_results_can_t_be_listed()
+    public void Both_vendored_corpora_say_why_each_thing_in_them_is_unknown()
     {
         foreach (var run in Corpus.Corpus.Runs)
-            AssertEveryUnlistedResultHasAReason(run.Document);
+            AssertEveryUnknownHasItsEntry(run.Document);
     }
 
     [Theory]
     [MemberData(nameof(FetchedIds))]
-    public void Every_fetched_corpus_says_why_each_procedure_s_results_can_t_be_listed(string id)
+    public void Every_fetched_corpus_says_why_each_thing_in_it_is_unknown(string id)
     {
         var corpus = FetchedCorpus.All.Single(c => c.Id == id);
         corpus.Require();
         foreach (var document in corpus.Run().Documents)
-            AssertEveryUnlistedResultHasAReason(document);
+            AssertEveryUnknownHasItsEntry(document);
     }
 
     [Fact]
-    public void The_combined_samples_say_why_each_object_s_results_can_t_be_listed()
+    public void The_combined_samples_say_why_each_thing_in_them_is_unknown()
     {
         foreach (var sample in new[] { IrSamples.Combined, IrSamples.Derived })
-            AssertEveryUnlistedResultHasAReason(sample, combine: false);
+            AssertEveryUnknownHasItsEntry(sample, combine: false);
     }
 
     /// <summary>
-    /// The document gives each object whose results can't be listed at least one unknown at <c>results</c>, and so does every
-    /// combination <c>generate</c> may make of it with a baseline: with itself, and as the baseline of a candidate that lists
-    /// those results (the change a later database, or a later haruspex, makes), where only the baseline can say why.
+    /// The document says why each thing in it is unknown, and so does every combination <c>generate</c> may make of it with a
+    /// baseline: with itself; as the baseline of a candidate that lists the results it can't (the change a later database, or a
+    /// later haruspex, makes), and the other way round; and as the baseline of a candidate that types every field it leaves
+    /// unknown. In the last two only the baseline can say why.
     /// </summary>
-    private static void AssertEveryUnlistedResultHasAReason(IrDocument document) => AssertEveryUnlistedResultHasAReason(document, combine: true);
+    private static void AssertEveryUnknownHasItsEntry(IrDocument document) => AssertEveryUnknownHasItsEntry(document, combine: true);
 
-    private static void AssertEveryUnlistedResultHasAReason(IrDocument document, bool combine)
+    private static void AssertEveryUnknownHasItsEntry(IrDocument document, bool combine)
     {
-        Assert.Empty(Reasonless(document));
+        Assert.Empty(WithoutEntry(document));
         if (!combine || document.Source.Baseline is not null)
             return;
 
@@ -70,12 +72,73 @@ public class IrUnknownReasonTests
             Objects = [.. document.Objects.Select(o => o.Results is null ? o with { Results = [] } : o)],
             Unknowns = [.. document.Unknowns.Where(u => !(u.Path == "results" && document.Objects.Any(o => o.Id == u.Object && o.Results is null)))],
         };
-        foreach (var (baseline, candidate) in new[] { (document, document), (document, listed), (listed, document) })
-            Assert.Empty(Reasonless(IrCombination.Of(baseline, candidate, new IrFitOptions()).Document));
+        var typed = document with
+        {
+            Types = document.Types.ToDictionary(t => t.Key, t => t.Value with { Fields = [.. t.Value.Fields.Select(f => f with { Type = Typed(f.Type) })] }, StringComparer.Ordinal),
+            Objects = [.. document.Objects.Select(o => o.Results is { } results ? o with { Results = [.. results.Select(r => r with { Type = Typed(r.Type) })] } : o)],
+            Unknowns = [.. document.Unknowns.Where(u => !u.Path.StartsWith("results[", StringComparison.Ordinal))],
+        };
+        foreach (var (baseline, candidate) in new[] { (document, document), (document, listed), (listed, document), (document, typed) })
+            Assert.Empty(WithoutEntry(IrCombination.Of(baseline, candidate, new IrFitOptions()).Document));
     }
 
-    private static List<string> Reasonless(IrDocument document) =>
-        [.. document.Objects
-            .Where(o => o.Results is null && !document.Unknowns.Any(u => u.Object == o.Id && u.Path == "results"))
-            .Select(o => o.Id)];
+    /// <summary>A value of the same shape with every unknown in it a string, as a later haruspex that typed it would give.</summary>
+    private static IrType Typed(IrType type) => type switch
+    {
+        IrUnknownType => new IrScalar(IrScalarKind.String, null, "nvarchar(max)"),
+        IrRef or IrScalar or IrImport or IrAnyJson => type,
+        IrArray array => array with { Items = Typed(array.Items) },
+        IrTuple tuple => new IrTuple([.. tuple.Items.Select(e => e with { Type = Typed(e.Type) })]),
+        IrRecord record => record with { Values = Typed(record.Values) },
+        IrUnion union => new IrUnion([.. union.Variants.Select(Typed)]),
+        IrJsonText text => text.Content is { } content ? new IrJsonText(Typed(content)) : type,
+    };
+
+    /// <summary>
+    /// What is unknown in the document with no entry in <c>unknowns</c> to say why: an object whose results can't be listed with
+    /// none at <c>results</c>, and each reason of an unknown value its parameters or results reach, through named types, with no
+    /// entry for that object and reason.
+    /// </summary>
+    private static List<string> WithoutEntry(IrDocument document)
+    {
+        var missing = new List<string>();
+        foreach (var obj in document.Objects)
+        {
+            var entries = document.Unknowns.Where(u => u.Object == obj.Id).ToList();
+            if (obj.Results is null && !entries.Any(u => u.Path == "results"))
+                missing.Add($"{obj.Id} results");
+
+            var roots = obj.Parameters.Select(p => p.Type)
+                .Concat(obj.Parameters.Select(p => p.Content).OfType<IrType>())
+                .Concat((obj.Results ?? []).Select(r => r.Type));
+            foreach (var reason in Reached(document, roots).Except(entries.Select(u => u.Reason)))
+                missing.Add($"{obj.Id} {IrWireNames.Of(reason)}");
+        }
+
+        return missing;
+    }
+
+    private static HashSet<IrUnknownReason> Reached(IrDocument document, IEnumerable<IrType> roots)
+    {
+        var reasons = new HashSet<IrUnknownReason>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<IrType>(roots);
+        while (pending.TryPop(out var type))
+        {
+            foreach (var inner in IrTypeTree.Within(type))
+            {
+                if (inner is IrUnknownType unknown)
+                {
+                    reasons.Add(unknown.Reason);
+                }
+                else if (inner is IrRef reference && document.Types.TryGetValue(reference.Name, out var named) && seen.Add(reference.Name))
+                {
+                    foreach (var field in named.Fields)
+                        pending.Push(field.Type);
+                }
+            }
+        }
+
+        return reasons;
+    }
 }

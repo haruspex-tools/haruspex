@@ -512,4 +512,18 @@ public partial class IrCombinationTests
         Assert.Equal([said], combined.Unknowns.Where(u => u.Path == "results"));
         Assert.Equal(IrUnknownReason.DynamicSql, said.Reason);
     }
+
+    [Fact]
+    public void A_field_only_the_baseline_leaves_unknown_is_unknown_and_keeps_the_baseline_s_reason()
+    {
+        var baseline = Infer(Edit(GetOrder, "o.status FROM", "o.state AS status FROM"));
+        var candidate = Infer(GetOrder);
+
+        var combined = Combine(baseline, candidate).Document;
+
+        Assert.Contains(IrTypeTree.Within(Field(combined, "shop.get_order", "status").Type), t => t is IrUnknownType { Reason: IrUnknownReason.UnresolvedColumn });
+        var said = baseline.Unknowns.Single();
+        Assert.Equal(IrUnknownReason.UnresolvedColumn, said.Reason);
+        Assert.Equal([said], combined.Unknowns);
+    }
 }
