@@ -1,0 +1,46 @@
+{
+  "promise": [
+    { "date": "2026-12-04", "fieldsTyped": 99.5, "proceduresDescribed": 95, "decision": "0172" }
+  ],
+  "corpora": {
+    "AdventureWorks": [
+      { "date": "2026-12-04", "commit": "8fe3fd0c9a825fef3ae6d601e97537b612d7b214", "fieldsNotTyped": 2, "proceduresNotDescribed": 0, "proceduresNotFullyTyped": 2 }
+    ],
+    "WideWorldImporters": [
+      { "date": "2026-12-04", "commit": "8fe3fd0c9a825fef3ae6d601e97537b612d7b214", "fieldsNotTyped": 1, "proceduresNotDescribed": 22, "proceduresNotFullyTyped": 1 }
+    ],
+    "WideWorldImportersDW": [
+      { "date": "2026-12-04", "commit": "8fe3fd0c9a825fef3ae6d601e97537b612d7b214", "fieldsNotTyped": 0, "proceduresNotDescribed": 4, "proceduresNotFullyTyped": 0 }
+    ],
+    "Northwind": [
+      { "date": "2026-12-04", "commit": "8fe3fd0c9a825fef3ae6d601e97537b612d7b214", "fieldsNotTyped": 0, "proceduresNotDescribed": 0, "proceduresNotFullyTyped": 0 }
+    ],
+    "pubs": [
+      { "date": "2026-12-04", "commit": "8fe3fd0c9a825fef3ae6d601e97537b612d7b214", "fieldsNotTyped": 0, "proceduresNotDescribed": 0, "proceduresNotFullyTyped": 0 }
+    ],
+    "JSON demos": [
+      { "date": "2026-12-04", "commit": "8fe3fd0c9a825fef3ae6d601e97537b612d7b214", "fieldsNotTyped": 0, "proceduresNotDescribed": 0, "proceduresNotFullyTyped": 0 }
+    ],
+    "ProfilesRNS": [
+      { "date": "2026-12-04", "commit": "5f6a46e4af905ba2073d7e913ea38847a0b3ca12", "fieldsNotTyped": 11, "proceduresNotDescribed": 37, "proceduresNotFullyTyped": 4 }
+    ],
+    "Chinook": [
+      { "date": "2026-12-04", "commit": "8065767da634391889b31be1593d2b814e92c371", "fieldsNotTyped": 0, "proceduresNotDescribed": 0, "proceduresNotFullyTyped": 0 }
+    ],
+    "Ed-Fi OneRoster": [
+      { "date": "2026-12-04", "commit": "29b0737716202c7e7fdb9f9d52aca834bc52dd1d", "fieldsNotTyped": 0, "proceduresNotDescribed": 2, "proceduresNotFullyTyped": 0 }
+    ],
+    "Bitwarden": [
+      { "date": "2026-12-04", "commit": "341acc9d3d8988cec8fe05debfa6d557cf5ab749", "fieldsNotTyped": 4, "proceduresNotDescribed": 1, "proceduresNotFullyTyped": 1 }
+    ],
+    "tSQLt": [
+      { "date": "2026-12-04", "commit": "4a921d0dacfb1d66b3db124c58158c80e5e910e6", "fieldsNotTyped": 0, "proceduresNotDescribed": 78, "proceduresNotFullyTyped": 0 }
+    ],
+    "First Responder Kit": [
+      { "date": "2026-12-04", "commit": "700b0063e35a75f9de3cab1c575995ec6ecd8019", "fieldsNotTyped": 0, "proceduresNotDescribed": 11, "proceduresNotFullyTyped": 0 }
+    ],
+    "Ola Hallengren's Maintenance Solution": [
+      { "date": "2026-12-04", "commit": "41617578643e722b790ea4d57ef80f8de38ae747", "fieldsNotTyped": 0, "proceduresNotDescribed": 4, "proceduresNotFullyTyped": 0 }
+    ]
+  }
+}

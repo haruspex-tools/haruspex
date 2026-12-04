@@ -134,3 +134,32 @@ node tests/corpus/fetch.mjs pin <id> <ref>
 
 It fetches that commit, rewrites the entry, and puts the files in the cache. Then rewrite the harvest, read both diffs, and
 commit them together.
+
+## The coverage bar
+
+`coverage-bar.json` holds what 1.0 promises haruspex types across the corpora, and a floor for each corpus
+([decision 0172](../../docs/decisions/0172-a-coverage-bar-that-can-t-fall-unnoticed.md)). `CoverageBarTests` reads it and
+the corpora, never the pages, and fails:
+
+- when a corpus's figures fall below its floor, or the corpora written as applications' databases, summed, fall below the
+  promise, naming the measure, the corpus, the figure and the bar;
+- when a corpus's figures are better than its floor, until the floor is raised to them;
+- when a floor rises, or the promise falls, in an entry with no reason, or the promise falls without a decision of its own;
+- when a corpus has no entry, or its last entry was set at another commit than the corpus is pinned to.
+
+The file has two parts, each a history, oldest first, whose last entry holds:
+
+| Field | What it is |
+|---|---|
+| `promise` | The promise's entries: `date`, `fieldsTyped` and `proceduresDescribed` (the least shares, in per cent), `decision` (the number of the record that set it) and, for a lower one, `reason`. |
+| `corpora` | Each corpus's entries, by its name on the pages: `date`, `commit` (the corpus's, in full), the most `fieldsNotTyped`, `proceduresNotDescribed` and `proceduresNotFullyTyped` (procedures that return fields), and, for an entry with any of them higher than the one before, `reason`. |
+
+Entries are appended, never edited: CI checks out one commit, so the history in the file is how the test tells a lowered bar
+from a raised one. Where git's history is there, a test also compares the file with `main`'s where the branch left it, and
+fails if an entry was changed rather than appended.
+
+- **Raising a floor**: append an entry with today's counts, which the failing test names. No reason is needed.
+- **Lowering a floor**: append an entry with the new counts and a `reason`, a sentence naming the slice or decision.
+- **Refreshing a corpus** (`refresh.mjs`, or `fetch.mjs pin`): append an entry at the new commit, with today's counts, and a
+  `reason` saying the corpus moved where any count is higher. Commit it with the refresh and the pages.
+- **Adding a corpus**: its first entry, today's counts at its pinned commit.

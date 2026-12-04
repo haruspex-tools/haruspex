@@ -16,7 +16,7 @@ public class CorpusFiguresTests
     public void The_committed_figures_are_what_haruspex_gives_today()
     {
         var path = Path.Combine(RepositoryPaths.Root, CorpusFiguresPage.Path);
-        var actual = CorpusFiguresPage.Render(CorpusManifest.Current, Corpus.Runs);
+        var actual = CorpusFiguresPage.Render(CorpusManifest.Current, Corpus.Runs, CoverageBar.Current, Corpus.All.Count + FetchedCorpus.All.Count(c => c.Kind == FetchedCorpusKind.Coverage));
         var committed = File.Exists(path) ? File.ReadAllText(path).ReplaceLineEndings("\n") : null;
         if (committed == actual)
             return;

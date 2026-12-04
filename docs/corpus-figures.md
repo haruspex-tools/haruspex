@@ -13,6 +13,19 @@ Every procedure in every schema is inferred, with no config file, into IR versio
 corpora are fetched rather than vendored; [the harvest](corpus-harvest.md) gives their figures, and ranks what every
 corpus shows haruspex missing.
 
+## The bar
+
+1.0 promises that haruspex types at least 99.5% of fields and describes at least 95% of procedures across the 10 corpora written as applications' databases:
+these two, and the others [the harvest](corpus-harvest.md#the-bar) lists with today's figures across them all
+([decision 0172](decisions/0172-a-coverage-bar-that-can-t-fall-unnoticed.md)). Each corpus also has a floor, counts its figures may not fall below. A fall below a
+floor or the promise fails a test that reads [the bar](../tests/corpus/coverage-bar.json) and the corpora, never this
+page, so rewriting the page can't hide it. A floor is lowered only by an entry in the bar that says why. Here, at most:
+
+| Corpus | Fields not typed | Procedures not described | Procedures that return fields, not fully typed |
+|---|---:|---:|---:|
+| AdventureWorks | 2 | 0 | 2 |
+| WideWorldImporters | 1 | 22 | 1 |
+
 ## How the figures are counted
 
 - **A field** is a leaf field of the IR's type table (`types`): a field whose value is not an object, that is, whose type, looking through arrays, records, JSON text, tuples and unions, reaches no reference to another type. The fields of the types it would reach are counted in those types. A field that holds an object and also something unknown (a union of a reference and an unknown, say) is counted as one unknown field, so that no unknown goes uncounted. Each named type is counted once, however many results share it.

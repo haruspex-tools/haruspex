@@ -45,8 +45,9 @@ internal static class CorpusFiguresPage
     }
 
     /// <summary>The page for these runs.</summary>
-    public static string Render(CorpusManifest manifest, IReadOnlyList<CorpusRun> runs)
+    public static string Render(CorpusManifest manifest, IReadOnlyList<CorpusRun> runs, CoverageBar bar, int applications)
     {
+        ArgumentNullException.ThrowIfNull(bar);
         var page = new StringBuilder();
         page.Append(CultureInfo.InvariantCulture, $"""
             # Coverage on Microsoft's sample databases
@@ -64,6 +65,15 @@ internal static class CorpusFiguresPage
             corpora are fetched rather than vendored; [the harvest](corpus-harvest.md) gives their figures, and ranks what every
             corpus shows haruspex missing.
 
+            ## The bar
+
+            {CoverageBarPage.Promise(bar, applications)}:
+            these two, and the others [the harvest](corpus-harvest.md#the-bar) lists with today's figures across them all
+            ({CoverageBarPage.Decision}). Each corpus also has a floor, counts its figures may not fall below. A fall below a
+            floor or the promise fails a test that reads [the bar](../tests/corpus/coverage-bar.json) and the corpora, never this
+            page, so rewriting the page can't hide it. A floor is lowered only by an entry in the bar that says why. Here, at most:
+
+            {CoverageBarPage.Floors(bar, runs.Select(r => r.Corpus.Name))}
             ## How the figures are counted
 
             {CorpusFigures.Definition}

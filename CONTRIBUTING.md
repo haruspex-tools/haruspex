@@ -163,6 +163,13 @@ figures moved. A figure in any other public text is copied from these pages, nev
 ([decision 0020](docs/decisions/0020-public-figures-come-from-public-corpora.md)). How the corpora are kept, fetched and
 refreshed is in [tests/corpus/README.md](tests/corpus/README.md).
 
+**A change that lowers a figure below the coverage bar says why, or doesn't merge.** `CoverageBarTests` holds every corpus to
+its floor in `tests/corpus/coverage-bar.json`, and the corpora written as applications' databases to 1.0's promise, whatever
+the pages say. To lower a floor, append an entry with the new counts and a reason naming the slice or decision; lowering the
+promise needs a decision of its own. When a change types more, raise the floors it passes in the same commit
+([decision 0172](docs/decisions/0172-a-coverage-bar-that-can-t-fall-unnoticed.md);
+[how](tests/corpus/README.md#the-coverage-bar)).
+
 ### Adding a corpus
 
 A corpus is added by fetching it, not by copying it into the repository: one entry in `tests/corpus/fetched.json` and the

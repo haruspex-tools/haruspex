@@ -12,7 +12,7 @@ namespace Haruspex.Tests.Corpus;
 /// </summary>
 public class CorpusHarvestTests
 {
-    private static readonly Dictionary<string, Lazy<FetchedCorpusRun>> Runs =
+    internal static readonly Dictionary<string, Lazy<FetchedCorpusRun>> Runs =
         FetchedCorpus.All.ToDictionary(c => c.Id, c => new Lazy<FetchedCorpusRun>(c.Run), StringComparer.Ordinal);
 
     public static TheoryData<string> Ids { get; } = [.. FetchedCorpus.All.Select(c => c.Id)];
@@ -22,7 +22,7 @@ public class CorpusHarvestTests
     {
         FetchedCorpus.RequireAll(FetchedCorpus.All);
         var path = Path.Combine(RepositoryPaths.Root, CorpusHarvestPage.Path);
-        var actual = CorpusHarvestPage.Render(Corpus.Runs, [.. FetchedCorpus.All.Select(c => Runs[c.Id].Value)]);
+        var actual = CorpusHarvestPage.Render(Corpus.Runs, [.. FetchedCorpus.All.Select(c => Runs[c.Id].Value)], CoverageBar.Current);
         var committed = File.Exists(path) ? File.ReadAllText(path).ReplaceLineEndings("\n") : null;
         if (committed == actual)
             return;

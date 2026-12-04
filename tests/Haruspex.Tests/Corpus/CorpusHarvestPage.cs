@@ -17,10 +17,13 @@ internal static class CorpusHarvestPage
     public const string Path = "docs/corpus-harvest.md";
 
     /// <summary>The page for these runs: the vendored corpora's, for the harvest, and every fetched corpus's.</summary>
-    public static string Render(IReadOnlyList<CorpusRun> vendored, IReadOnlyList<FetchedCorpusRun> fetched)
+    public static string Render(IReadOnlyList<CorpusRun> vendored, IReadOnlyList<FetchedCorpusRun> fetched, CoverageBar bar)
     {
         ArgumentNullException.ThrowIfNull(vendored);
         ArgumentNullException.ThrowIfNull(fetched);
+        ArgumentNullException.ThrowIfNull(bar);
+        var applications = vendored.Select(r => CorpusFigures.Count(r.Document))
+            .Concat(fetched.Where(r => r.Corpus.Kind == FetchedCorpusKind.Coverage).Select(r => r.Figures)).ToList();
         var all = vendored.Select(r => CorpusFigures.Count(r.Document)).Concat(fetched.Select(r => r.Figures)).ToList();
         var page = new StringBuilder();
         page.Append(CultureInfo.InvariantCulture, $"""
@@ -37,6 +40,20 @@ internal static class CorpusHarvestPage
             with no config file, into IR version {IrDocument.ResetVersion}, and counted as
             [the corpus figures define](corpus-figures.md#how-the-figures-are-counted).
 
+            ## The bar
+
+            {CoverageBarPage.Promise(bar, applications.Count)}:
+            Microsoft's two samples on [the corpus figures](corpus-figures.md) and the corpora under "Coverage" below
+            ({CoverageBarPage.Decision}).
+            {CoverageBarPage.Today(CorpusFigures.Sum(applications))}
+
+            Each corpus, the tools included, also has a floor at its pinned commit: counts its figures may not fall below, so a fall
+            in one corpus fails even when the sum keeps the promise. Procedures fully typed have a floor and no promise. The floors
+            are a ratchet: when a corpus's figures improve, its floor is raised to them. A test reads
+            [the bar](../tests/corpus/coverage-bar.json) and the corpora, never this page, so rewriting the page can't hide a fall,
+            and a floor or the promise is lowered only by an entry in the bar that says why. At most:
+
+            {CoverageBarPage.Floors(bar, [.. vendored.Select(r => r.Corpus.Name), .. fetched.Select(r => r.Corpus.Name)])}
             ## The harvest
 
             Every reason something is unknown, summed over the corpora, most first: each row is a gap in what haruspex models, and

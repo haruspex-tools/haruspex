@@ -11,6 +11,35 @@ fetched corpus this page keeps counts only: no name, IR or generated code. Every
 with no config file, into IR version 0.46, and counted as
 [the corpus figures define](corpus-figures.md#how-the-figures-are-counted).
 
+## The bar
+
+1.0 promises that haruspex types at least 99.5% of fields and describes at least 95% of procedures across the 10 corpora written as applications' databases:
+Microsoft's two samples on [the corpus figures](corpus-figures.md) and the corpora under "Coverage" below
+([decision 0172](decisions/0172-a-coverage-bar-that-can-t-fall-unnoticed.md)).
+Today it types 7,066 of 7,084 fields (99.7%) and describes 1,286 of 1,352 procedures (95.1%).
+
+Each corpus, the tools included, also has a floor at its pinned commit: counts its figures may not fall below, so a fall
+in one corpus fails even when the sum keeps the promise. Procedures fully typed have a floor and no promise. The floors
+are a ratchet: when a corpus's figures improve, its floor is raised to them. A test reads
+[the bar](../tests/corpus/coverage-bar.json) and the corpora, never this page, so rewriting the page can't hide a fall,
+and a floor or the promise is lowered only by an entry in the bar that says why. At most:
+
+| Corpus | Fields not typed | Procedures not described | Procedures that return fields, not fully typed |
+|---|---:|---:|---:|
+| AdventureWorks | 2 | 0 | 2 |
+| WideWorldImporters | 1 | 22 | 1 |
+| WideWorldImportersDW | 0 | 4 | 0 |
+| Northwind | 0 | 0 | 0 |
+| pubs | 0 | 0 | 0 |
+| JSON demos | 0 | 0 | 0 |
+| ProfilesRNS | 11 | 37 | 4 |
+| Chinook | 0 | 0 | 0 |
+| Ed-Fi OneRoster | 0 | 2 | 0 |
+| Bitwarden | 4 | 1 | 1 |
+| tSQLt | 0 | 78 | 0 |
+| First Responder Kit | 0 | 11 | 0 |
+| Ola Hallengren's Maintenance Solution | 0 | 4 | 0 |
+
 ## The harvest
 
 Every reason something is unknown, summed over the corpora, most first: each row is a gap in what haruspex models, and
