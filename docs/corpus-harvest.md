@@ -18,27 +18,28 @@ Microsoft's two samples on [the corpus figures](corpus-figures.md) and the corpo
 ([decision 0172](decisions/0172-a-coverage-bar-that-can-t-fall-unnoticed.md)).
 Today it types 7,066 of 7,084 fields (99.7%) and describes 1,286 of 1,352 procedures (95.1%).
 
-Each corpus, the tools included, also has a floor at its pinned commit: counts its figures may not fall below, so a fall
-in one corpus fails even when the sum keeps the promise. Procedures fully typed have a floor and no promise. The floors
-are a ratchet: when a corpus's figures improve, its floor is raised to them. A test reads
-[the bar](../tests/corpus/coverage-bar.json) and the corpora, never this page, so rewriting the page can't hide a fall,
-and a floor or the promise is lowered only by an entry in the bar that says why. At most:
+Each corpus, the tools included, also has a floor at its pinned commit: the counts below, none of which may fall, nor
+what they leave unknown rise. So a fall in one corpus fails even when the sum keeps the promise, and so does one that
+takes procedures or fields away. Procedures fully typed have a floor and no promise. The floors are a ratchet: when a
+corpus's figures improve, its floor is raised to them. A test reads [the bar](../tests/corpus/coverage-bar.json) and
+the corpora, never this page, so rewriting the page can't hide a fall, and a floor or the promise is lowered only by an
+entry in the bar that says why.
 
-| Corpus | Fields not typed | Procedures not described | Procedures that return fields, not fully typed |
+| Corpus | Fields typed | Procedures described | Procedures fully typed, of those that return fields |
 |---|---:|---:|---:|
-| AdventureWorks | 2 | 0 | 2 |
-| WideWorldImporters | 1 | 22 | 1 |
-| WideWorldImportersDW | 0 | 4 | 0 |
-| Northwind | 0 | 0 | 0 |
-| pubs | 0 | 0 | 0 |
-| JSON demos | 0 | 0 | 0 |
-| ProfilesRNS | 11 | 37 | 4 |
-| Chinook | 0 | 0 | 0 |
-| Ed-Fi OneRoster | 0 | 2 | 0 |
-| Bitwarden | 4 | 1 | 1 |
-| tSQLt | 0 | 78 | 0 |
-| First Responder Kit | 0 | 11 | 0 |
-| Ola Hallengren's Maintenance Solution | 0 | 4 | 0 |
+| AdventureWorks | 32 of 34 | 10 of 10 | 3 of 5 |
+| WideWorldImporters | 197 of 198 | 107 of 129 | 34 of 35 |
+| WideWorldImportersDW | 2 of 2 | 17 of 21 | 2 of 2 |
+| Northwind | 25 of 25 | 7 of 7 | 7 of 7 |
+| pubs | 9 of 9 | 4 of 4 | 4 of 4 |
+| JSON demos | 3 of 3 | 7 of 7 | 3 of 3 |
+| ProfilesRNS | 1,550 of 1,561 | 423 of 460 | 173 of 177 |
+| Chinook | 47 of 47 | 80 of 80 | 47 of 47 |
+| Ed-Fi OneRoster | 0 of 0 | 7 of 9 | 0 of 0 |
+| Bitwarden | 5,201 of 5,205 | 624 of 625 | 359 of 360 |
+| tSQLt | 2 of 2 | 36 of 114 | 2 of 2 |
+| First Responder Kit | 0 of 0 | 0 of 11 | 0 of 0 |
+| Ola Hallengren's Maintenance Solution | 0 of 0 | 0 of 4 | 0 of 0 |
 
 ## The harvest
 

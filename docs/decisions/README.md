@@ -144,7 +144,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0168](0168-from-1-0-a-minor-version-of-the-ir-only-adds.md) | 4 Dec 2026 | From 1.0 a minor version of the IR only adds |
 | [0169](0169-a-major-version-is-for-haruspex-s-own-choices-and-a-minor-one-for-the-claims.md) | 4 Dec 2026 | A major version is for haruspex's own choices, and a minor one for the claims |
 | [0170](0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md) | 4 Dec 2026 | The IR carries an xml schema collection's and a CLR type's definition |
-| [0172](0172-a-coverage-bar-that-can-t-fall-unnoticed.md) | 4 Dec 2026 | A coverage bar that can't fall unnoticed: a promise over the application corpora, a floor for each corpus, lowered only with a reason |
+| [0172](0172-a-coverage-bar-that-can-t-fall-unnoticed.md) | 4 Dec 2026 | A coverage bar that can't fall unnoticed |
 
 ## Writing a record
 

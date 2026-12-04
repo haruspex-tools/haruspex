@@ -34,27 +34,62 @@ internal sealed record CoverageBar(IReadOnlyList<CoverageBar.Promise> Promises, 
     internal sealed record Promise(string Date, decimal FieldsTyped, decimal ProceduresDescribed, string Decision, string? Reason);
 
     /// <summary>
-    /// One corpus's floors at its pinned commit, as counts that may not rise: the fields in it haruspex doesn't type, the
-    /// procedures it doesn't describe, and those that return fields not fully typed.
+    /// One corpus's floor at its pinned commit: its counts of fields and procedures, and of those typed, described and fully typed.
+    /// None of the counts may fall, nor what they leave (fields not typed, procedures not described, procedures that return fields
+    /// not fully typed) rise, so a fall that takes procedures or fields away is seen as one that leaves them unknown is.
     /// </summary>
     /// <param name="Date">When it was set, as <c>yyyy-mm-dd</c>.</param>
     /// <param name="Commit">The corpus's commit it was measured at, in full.</param>
-    /// <param name="FieldsNotTyped">The most fields not typed.</param>
-    /// <param name="ProceduresNotDescribed">The most procedures not described.</param>
-    /// <param name="ProceduresNotFullyTyped">The most procedures that return fields and are not fully typed.</param>
-    /// <param name="Reason">Why any of the three is higher than the entry before it, when one is.</param>
-    internal sealed record Floor(string Date, string Commit, int FieldsNotTyped, int ProceduresNotDescribed, int ProceduresNotFullyTyped, string? Reason)
+    /// <param name="Fields">The fields counted.</param>
+    /// <param name="FieldsTyped">Of those, the ones typed.</param>
+    /// <param name="Procedures">The procedures.</param>
+    /// <param name="ProceduresDescribed">Of those, the ones described.</param>
+    /// <param name="ProceduresReturningFields">Of those, the ones that return fields.</param>
+    /// <param name="ProceduresFullyTyped">Of those, the ones fully typed.</param>
+    /// <param name="Reason">Why any measure is worse than in the entry before it, when one is.</param>
+    internal sealed record Floor(
+        string Date,
+        string Commit,
+        int Fields,
+        int FieldsTyped,
+        int Procedures,
+        int ProceduresDescribed,
+        int ProceduresReturningFields,
+        int ProceduresFullyTyped,
+        string? Reason)
     {
-        /// <summary>What a corpus's figures give for each floor.</summary>
+        /// <summary>What a corpus's figures give for each count.</summary>
         public static Floor Of(string date, string commit, CorpusFigures figures)
         {
             ArgumentNullException.ThrowIfNull(figures);
-            return new(date, commit, figures.Fields - figures.FieldsTyped, figures.ProceduresNotDescribed, figures.ProceduresReturningFields - figures.ProceduresFullyTyped, null);
+            return new(date, commit, figures.Fields, figures.FieldsTyped, figures.Procedures, figures.Procedures - figures.ProceduresNotDescribed, figures.ProceduresReturningFields, figures.ProceduresFullyTyped, null);
         }
 
-        /// <summary>The three measures, by the name the file and the messages give each, with their counts.</summary>
-        public IEnumerable<(string Measure, int Count)> Measures =>
-            [("fields not typed", FieldsNotTyped), ("procedures not described", ProceduresNotDescribed), ("procedures that return fields not fully typed", ProceduresNotFullyTyped)];
+        /// <summary>
+        /// Every measure, by the name the messages give it, with its count, and whether a higher count is worse (it counts what
+        /// isn't typed) rather than better.
+        /// </summary>
+        public IEnumerable<(string Measure, int Count, bool HigherIsWorse)> Measures =>
+        [
+            ("fields", Fields, false),
+            ("fields typed", FieldsTyped, false),
+            ("fields not typed", Fields - FieldsTyped, true),
+            ("procedures", Procedures, false),
+            ("procedures described", ProceduresDescribed, false),
+            ("procedures not described", Procedures - ProceduresDescribed, true),
+            ("procedures that return fields", ProceduresReturningFields, false),
+            ("procedures fully typed", ProceduresFullyTyped, false),
+            ("procedures that return fields not fully typed", ProceduresReturningFields - ProceduresFullyTyped, true),
+        ];
+
+        /// <summary>The measures worse in this entry than in <paramref name="before"/>, each with both counts.</summary>
+        public IReadOnlyList<string> WorseThan(Floor before)
+        {
+            ArgumentNullException.ThrowIfNull(before);
+            return [.. Measures.Zip(before.Measures)
+                .Where(m => m.First.HigherIsWorse ? m.First.Count > m.Second.Count : m.First.Count < m.Second.Count)
+                .Select(m => $"{m.First.Measure} from {N(m.Second.Count)} to {N(m.First.Count)}")];
+        }
     }
 
     /// <summary>What the corpora give today, for the bar: a corpus's name, its pinned commit, whether the promise covers it, and its figures.</summary>
@@ -76,8 +111,17 @@ internal sealed record CoverageBar(IReadOnlyList<CoverageBar.Promise> Promises, 
         {
             corpora[corpus.Name] = [.. corpus.Value.EnumerateArray().Select((f, i) =>
             {
-                Only(f, $"$.corpora[\"{corpus.Name}\"][{i}]", "date", "commit", "fieldsNotTyped", "proceduresNotDescribed", "proceduresNotFullyTyped", "reason");
-                return new Floor(Text(f, "date"), Text(f, "commit"), f.GetProperty("fieldsNotTyped").GetInt32(), f.GetProperty("proceduresNotDescribed").GetInt32(), f.GetProperty("proceduresNotFullyTyped").GetInt32(), Optional(f, "reason"));
+                Only(f, $"$.corpora[\"{corpus.Name}\"][{i}]", "date", "commit", "fields", "fieldsTyped", "procedures", "proceduresDescribed", "proceduresReturningFields", "proceduresFullyTyped", "reason");
+                return new Floor(
+                    Text(f, "date"),
+                    Text(f, "commit"),
+                    f.GetProperty("fields").GetInt32(),
+                    f.GetProperty("fieldsTyped").GetInt32(),
+                    f.GetProperty("procedures").GetInt32(),
+                    f.GetProperty("proceduresDescribed").GetInt32(),
+                    f.GetProperty("proceduresReturningFields").GetInt32(),
+                    f.GetProperty("proceduresFullyTyped").GetInt32(),
+                    Optional(f, "reason"));
             })];
         }
 
@@ -107,8 +151,8 @@ internal sealed record CoverageBar(IReadOnlyList<CoverageBar.Promise> Promises, 
                 continue;
             if (string.IsNullOrWhiteSpace(now.Reason))
                 problems.Add($"The promise of {now.Date} is lower than the promise of {was.Date} and gives no reason: a lower promise says why.");
-            if (now.Decision == was.Decision)
-                problems.Add($"The promise of {now.Date} is lower than the promise of {was.Date} and names the same decision, {now.Decision}: a lower promise needs a decision of its own.");
+            if (string.CompareOrdinal(now.Decision, was.Decision) <= 0)
+                problems.Add($"The promise of {now.Date} is lower than the promise of {was.Date} and names decision {now.Decision}, no newer than {was.Decision}: a lower promise needs a decision of its own, made after the one it lowers.");
         }
 
         foreach (var (name, floors) in Corpora)
@@ -119,9 +163,9 @@ internal sealed record CoverageBar(IReadOnlyList<CoverageBar.Promise> Promises, 
             {
                 var (was, now) = (floors[i - 1], floors[i]);
                 Dated(problems, name, was.Date, now.Date);
-                var risen = now.Measures.Zip(was.Measures).Where(m => m.First.Count > m.Second.Count).Select(m => $"{m.First.Measure} from {m.Second.Count} to {m.First.Count}").ToList();
-                if (risen.Count > 0 && string.IsNullOrWhiteSpace(now.Reason))
-                    problems.Add($"{name}'s entry of {now.Date} lowers its bar ({string.Join(", ", risen)}) and gives no reason: a lowered bar says why, with the slice or decision.");
+                var worse = now.WorseThan(was);
+                if (worse.Count > 0 && string.IsNullOrWhiteSpace(now.Reason))
+                    problems.Add($"{name}'s entry of {now.Date} lowers its bar ({string.Join(", ", worse)}) and gives no reason: a lowered bar says why, with the slice or decision.");
             }
         }
 
@@ -150,8 +194,8 @@ internal sealed record CoverageBar(IReadOnlyList<CoverageBar.Promise> Promises, 
     }
 
     /// <summary>
-    /// Each corpus's figures against its floors: a count above its floor is a fall, and one below it is a rise the bar doesn't
-    /// yet hold, so the floor is raised to it. Corpora without a bar are <see cref="Pinned"/>'s to report.
+    /// Each corpus's figures against its floor: a measure worse than the floor's is a fall, and one better is a rise the bar
+    /// doesn't yet hold, so the floor is raised to it. Corpora without a bar are <see cref="Pinned"/>'s to report.
     /// </summary>
     public IReadOnlyList<string> Floors(IReadOnlyList<Today> today)
     {
@@ -163,12 +207,14 @@ internal sealed record CoverageBar(IReadOnlyList<CoverageBar.Promise> Promises, 
                 continue;
             var bar = floors[^1];
             var now = Floor.Of(bar.Date, corpus.Commit, corpus.Figures);
-            foreach (var ((measure, count), (_, floor)) in now.Measures.Zip(bar.Measures))
+            foreach (var ((measure, count, higherIsWorse), (_, floor, _)) in now.Measures.Zip(bar.Measures))
             {
-                if (count > floor)
-                    problems.Add($"{corpus.Name}, {measure}: {N(count)}, more than its bar of {N(floor)} (set {bar.Date}). The corpus is typed less than the bar allows: find what changed, or lower the bar with an entry that says why.");
-                else if (count < floor)
-                    problems.Add($"{corpus.Name}, {measure}: {N(count)}, fewer than its bar of {N(floor)} (set {bar.Date}). Raise the bar to today's figures with a new entry, so a later fall back can't go unnoticed.");
+                if (count == floor)
+                    continue;
+                if (higherIsWorse == (count > floor))
+                    problems.Add($"{corpus.Name}, {measure}: {N(count)}, where its bar holds {N(floor)} (set {bar.Date}). That is a fall: find what changed, or lower the bar with an entry that says why.");
+                else
+                    problems.Add($"{corpus.Name}, {measure}: {N(count)}, where its bar holds {N(floor)} (set {bar.Date}). That is a rise: raise the bar to today's figures with a new entry, so a later fall back can't go unnoticed.");
             }
         }
 

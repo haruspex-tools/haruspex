@@ -17,14 +17,15 @@ corpus shows haruspex missing.
 
 1.0 promises that haruspex types at least 99.5% of fields and describes at least 95% of procedures across the 10 corpora written as applications' databases:
 these two, and the others [the harvest](corpus-harvest.md#the-bar) lists with today's figures across them all
-([decision 0172](decisions/0172-a-coverage-bar-that-can-t-fall-unnoticed.md)). Each corpus also has a floor, counts its figures may not fall below. A fall below a
-floor or the promise fails a test that reads [the bar](../tests/corpus/coverage-bar.json) and the corpora, never this
-page, so rewriting the page can't hide it. A floor is lowered only by an entry in the bar that says why. Here, at most:
+([decision 0172](decisions/0172-a-coverage-bar-that-can-t-fall-unnoticed.md)). Each corpus also has a floor: the counts below, none of which may fall, nor what they
+leave unknown rise. A fall below a floor or the promise fails a test that reads
+[the bar](../tests/corpus/coverage-bar.json) and the corpora, never this page, so rewriting the page can't hide it. A
+floor is lowered only by an entry in the bar that says why. Here:
 
-| Corpus | Fields not typed | Procedures not described | Procedures that return fields, not fully typed |
+| Corpus | Fields typed | Procedures described | Procedures fully typed, of those that return fields |
 |---|---:|---:|---:|
-| AdventureWorks | 2 | 0 | 2 |
-| WideWorldImporters | 1 | 22 | 1 |
+| AdventureWorks | 32 of 34 | 10 of 10 | 3 of 5 |
+| WideWorldImporters | 197 of 198 | 107 of 129 | 34 of 35 |
 
 ## How the figures are counted
 

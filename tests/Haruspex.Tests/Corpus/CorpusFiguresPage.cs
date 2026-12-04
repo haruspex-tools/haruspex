@@ -69,9 +69,10 @@ internal static class CorpusFiguresPage
 
             {CoverageBarPage.Promise(bar, applications)}:
             these two, and the others [the harvest](corpus-harvest.md#the-bar) lists with today's figures across them all
-            ({CoverageBarPage.Decision}). Each corpus also has a floor, counts its figures may not fall below. A fall below a
-            floor or the promise fails a test that reads [the bar](../tests/corpus/coverage-bar.json) and the corpora, never this
-            page, so rewriting the page can't hide it. A floor is lowered only by an entry in the bar that says why. Here, at most:
+            ({CoverageBarPage.Decision}). Each corpus also has a floor: the counts below, none of which may fall, nor what they
+            leave unknown rise. A fall below a floor or the promise fails a test that reads
+            [the bar](../tests/corpus/coverage-bar.json) and the corpora, never this page, so rewriting the page can't hide it. A
+            floor is lowered only by an entry in the bar that says why. Here:
 
             {CoverageBarPage.Floors(bar, runs.Select(r => r.Corpus.Name))}
             ## How the figures are counted

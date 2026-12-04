@@ -47,11 +47,12 @@ internal static class CorpusHarvestPage
             ({CoverageBarPage.Decision}).
             {CoverageBarPage.Today(CorpusFigures.Sum(applications))}
 
-            Each corpus, the tools included, also has a floor at its pinned commit: counts its figures may not fall below, so a fall
-            in one corpus fails even when the sum keeps the promise. Procedures fully typed have a floor and no promise. The floors
-            are a ratchet: when a corpus's figures improve, its floor is raised to them. A test reads
-            [the bar](../tests/corpus/coverage-bar.json) and the corpora, never this page, so rewriting the page can't hide a fall,
-            and a floor or the promise is lowered only by an entry in the bar that says why. At most:
+            Each corpus, the tools included, also has a floor at its pinned commit: the counts below, none of which may fall, nor
+            what they leave unknown rise. So a fall in one corpus fails even when the sum keeps the promise, and so does one that
+            takes procedures or fields away. Procedures fully typed have a floor and no promise. The floors are a ratchet: when a
+            corpus's figures improve, its floor is raised to them. A test reads [the bar](../tests/corpus/coverage-bar.json) and
+            the corpora, never this page, so rewriting the page can't hide a fall, and a floor or the promise is lowered only by an
+            entry in the bar that says why.
 
             {CoverageBarPage.Floors(bar, [.. vendored.Select(r => r.Corpus.Name), .. fetched.Select(r => r.Corpus.Name)])}
             ## The harvest

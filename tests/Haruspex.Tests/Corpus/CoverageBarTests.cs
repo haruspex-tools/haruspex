@@ -95,8 +95,9 @@ public class CoverageBarTests
     private static CoverageBar Bar(params (string Name, CoverageBar.Floor[] Floors)[] corpora) =>
         new([Promise], corpora.ToDictionary(c => c.Name, c => (IReadOnlyList<CoverageBar.Floor>)c.Floors, StringComparer.Ordinal));
 
-    private static CoverageBar.Floor Floor(int untyped, int notDescribed, int notFullyTyped, string? reason = null, string commit = Pin, string date = "2026-12-04") =>
-        new(date, commit, untyped, notDescribed, notFullyTyped, reason);
+    /// <summary>A floor of these counts: fields and how many are typed, procedures and how many are described.</summary>
+    private static CoverageBar.Floor Floor(int fields, int typed, int procedures, int described, int returningFields = 1, int fullyTyped = 1, string? reason = null, string commit = Pin, string date = "2026-12-04") =>
+        new(date, commit, fields, typed, procedures, described, returningFields, fullyTyped, reason);
 
     /// <summary>Figures with these counts: fields and how many are typed, procedures and how many can't be described.</summary>
     private static CorpusFigures Figures(int fields, int typed, int procedures, int notDescribed, int returningFields = 1, int fullyTyped = 1) =>
@@ -104,32 +105,58 @@ public class CoverageBarTests
 
     private static CoverageBar.Today Today(string name, CorpusFigures figures, bool application = true, string commit = Pin) => new(name, commit, application, figures);
 
+    private const string Fall = "That is a fall: find what changed, or lower the bar with an entry that says why.";
+
     [Fact]
     public void A_fall_in_a_small_corpus_fails_its_floor_while_the_sum_keeps_the_promise()
     {
-        var bar = Bar(("Small", [Floor(2, 0, 0)]), ("Large", [Floor(4, 1, 0)]));
+        var bar = Bar(("Small", [Floor(34, 32, 10, 10)]), ("Large", [Floor(5205, 5201, 625, 624)]));
         var today = new[] { Today("Small", Figures(34, 31, 10, 0)), Today("Large", Figures(5205, 5201, 625, 1)) };
 
         Assert.Empty(bar.Kept(today));
         Assert.Equal(
-            ["Small, fields not typed: 3, more than its bar of 2 (set 2026-12-04). The corpus is typed less than the bar allows: find what changed, or lower the bar with an entry that says why."],
+            [
+                $"Small, fields typed: 31, where its bar holds 32 (set 2026-12-04). {Fall}",
+                $"Small, fields not typed: 3, where its bar holds 2 (set 2026-12-04). {Fall}",
+            ],
             bar.Floors(today));
+    }
+
+    [Fact]
+    public void A_fall_that_takes_procedures_and_fields_away_fails_though_nothing_more_is_unknown()
+    {
+        // Procedures no longer read, with their typed fields: nothing more is unknown, and the sum may well keep the promise.
+        var bar = Bar(("Large", [Floor(5205, 5201, 625, 624, 360, 359)]));
+
+        Assert.Equal(
+            [
+                $"Large, fields: 4,693, where its bar holds 5,205 (set 2026-12-04). {Fall}",
+                $"Large, fields typed: 4,689, where its bar holds 5,201 (set 2026-12-04). {Fall}",
+                $"Large, procedures: 596, where its bar holds 625 (set 2026-12-04). {Fall}",
+                $"Large, procedures described: 595, where its bar holds 624 (set 2026-12-04). {Fall}",
+                $"Large, procedures that return fields: 331, where its bar holds 360 (set 2026-12-04). {Fall}",
+                $"Large, procedures fully typed: 330, where its bar holds 359 (set 2026-12-04). {Fall}",
+            ],
+            bar.Floors([Today("Large", Figures(4693, 4689, 596, 1, 331, 330))]));
     }
 
     [Fact]
     public void A_figure_better_than_its_floor_asks_for_the_bar_to_be_raised()
     {
-        var bar = Bar(("Small", [Floor(2, 0, 0)]));
+        var bar = Bar(("Small", [Floor(34, 32, 10, 10)]));
 
         Assert.Equal(
-            ["Small, fields not typed: 1, fewer than its bar of 2 (set 2026-12-04). Raise the bar to today's figures with a new entry, so a later fall back can't go unnoticed."],
+            [
+                "Small, fields typed: 33, where its bar holds 32 (set 2026-12-04). That is a rise: raise the bar to today's figures with a new entry, so a later fall back can't go unnoticed.",
+                "Small, fields not typed: 1, where its bar holds 2 (set 2026-12-04). That is a rise: raise the bar to today's figures with a new entry, so a later fall back can't go unnoticed.",
+            ],
             bar.Floors([Today("Small", Figures(34, 33, 10, 0))]));
     }
 
     [Fact]
     public void The_sum_below_the_promise_fails_even_when_every_floor_was_lowered_with_a_reason()
     {
-        var bar = Bar(("A", [Floor(0, 0, 0), Floor(10, 10, 0, "Planted.")]));
+        var bar = Bar(("A", [Floor(100, 100, 100, 100), Floor(100, 90, 100, 90, reason: "Planted.")]));
         var today = new[] { Today("A", Figures(100, 90, 100, 10)), Today("Tool", Figures(1000, 1000, 1000, 0), application: false) };
 
         Assert.Empty(bar.Floors(today));
@@ -157,25 +184,35 @@ public class CoverageBarTests
     [Fact]
     public void A_floor_lowered_with_no_reason_fails_and_with_one_passes()
     {
-        var lowered = Bar(("A", [Floor(2, 0, 0), Floor(3, 0, 0, date: "2026-12-05")]));
-        var said = Bar(("A", [Floor(2, 0, 0), Floor(3, 0, 0, "COV9 makes FORMAT unknown where its culture is a parameter.", date: "2026-12-05")]));
+        var lowered = Bar(("A", [Floor(34, 32, 10, 10), Floor(34, 31, 10, 10, date: "2026-12-05")]));
+        var said = Bar(("A", [Floor(34, 32, 10, 10), Floor(34, 31, 10, 10, reason: "COV9 makes FORMAT unknown where its culture is a parameter.", date: "2026-12-05")]));
 
         Assert.Equal(
-            ["A's entry of 2026-12-05 lowers its bar (fields not typed from 2 to 3) and gives no reason: a lowered bar says why, with the slice or decision."],
+            ["A's entry of 2026-12-05 lowers its bar (fields typed from 32 to 31, fields not typed from 2 to 3) and gives no reason: a lowered bar says why, with the slice or decision."],
             lowered.History(_ => true));
         Assert.Empty(said.History(_ => true));
     }
 
     [Fact]
+    public void A_floor_with_fewer_procedures_is_lower_even_when_those_it_lost_were_not_described()
+    {
+        var lowered = Bar(("A", [Floor(34, 32, 10, 8), Floor(34, 32, 9, 8, date: "2026-12-05")]));
+
+        Assert.Equal(
+            ["A's entry of 2026-12-05 lowers its bar (procedures from 10 to 9) and gives no reason: a lowered bar says why, with the slice or decision."],
+            lowered.History(_ => true));
+    }
+
+    [Fact]
     public void A_floor_raised_needs_no_reason()
     {
-        var raised = Bar(("A", [Floor(2, 3, 1), Floor(1, 3, 0, date: "2026-12-05")]));
+        var raised = Bar(("A", [Floor(34, 32, 10, 7, 5, 3), Floor(36, 36, 11, 8, 6, 6, date: "2026-12-05")]));
 
         Assert.Empty(raised.History(_ => true));
     }
 
     [Fact]
-    public void A_lower_promise_needs_a_reason_and_a_decision_of_its_own()
+    public void A_lower_promise_needs_a_reason_and_a_newer_decision_of_its_own()
     {
         var lower = Promise with { Date = "2027-01-04", FieldsTyped = 99m };
         static CoverageBar With(CoverageBar.Promise promise) => Bar() with { Promises = [Promise, promise] };
@@ -183,9 +220,12 @@ public class CoverageBarTests
         Assert.Equal(
             [
                 "The promise of 2027-01-04 is lower than the promise of 2026-12-04 and gives no reason: a lower promise says why.",
-                "The promise of 2027-01-04 is lower than the promise of 2026-12-04 and names the same decision, 0172: a lower promise needs a decision of its own.",
+                "The promise of 2027-01-04 is lower than the promise of 2026-12-04 and names decision 0172, no newer than 0172: a lower promise needs a decision of its own, made after the one it lowers.",
             ],
             With(lower).History(_ => true));
+        Assert.Equal(
+            ["The promise of 2027-01-04 is lower than the promise of 2026-12-04 and names decision 0020, no newer than 0172: a lower promise needs a decision of its own, made after the one it lowers."],
+            With(lower with { Reason = "Planted.", Decision = "0020" }).History(_ => true));
         Assert.Empty(With(lower with { Reason = "Planted.", Decision = "0180" }).History(_ => true));
         Assert.Equal(
             ["The promise of 2027-01-04 names decision 0180, which has no record in docs/decisions."],
@@ -195,8 +235,8 @@ public class CoverageBarTests
     [Fact]
     public void A_refreshed_corpus_fails_until_its_bar_names_the_new_commit()
     {
-        var bar = Bar(("A", [Floor(2, 0, 0)]));
-        var restated = Bar(("A", [Floor(2, 0, 0), Floor(3, 1, 0, "Refreshed to 2222222: the new commit adds a procedure built on dynamic SQL.", Moved)]));
+        var bar = Bar(("A", [Floor(34, 32, 10, 10)]));
+        var restated = Bar(("A", [Floor(34, 32, 10, 10), Floor(34, 32, 11, 10, reason: "Refreshed to 2222222: the new commit adds a procedure built on dynamic SQL.", commit: Moved)]));
         var pinned = new Dictionary<string, string> { ["A"] = Moved };
 
         Assert.Equal(
@@ -209,7 +249,7 @@ public class CoverageBarTests
     [Fact]
     public void A_new_corpus_fails_until_it_has_a_bar_and_a_bar_names_only_corpora_read()
     {
-        var bar = Bar(("Gone", [Floor(0, 0, 0)]));
+        var bar = Bar(("Gone", [Floor(0, 0, 0, 0)]));
 
         Assert.Equal(
             ["New has no bar: a corpus is added with its first entry, its figures today.", "Gone has a bar but no corpus of that name is read."],
@@ -219,10 +259,10 @@ public class CoverageBarTests
     [Fact]
     public void A_history_edited_in_place_is_not_kept()
     {
-        var before = Bar(("A", [Floor(2, 0, 0)]));
+        var before = Bar(("A", [Floor(34, 32, 10, 10)]));
 
-        Assert.Empty(Bar(("A", [Floor(2, 0, 0), Floor(1, 0, 0, date: "2026-12-05")])).Keeps(before));
-        Assert.Equal(["A's history was changed rather than appended to."], Bar(("A", [Floor(3, 0, 0)])).Keeps(before));
+        Assert.Empty(Bar(("A", [Floor(34, 32, 10, 10), Floor(34, 33, 10, 10, date: "2026-12-05")])).Keeps(before));
+        Assert.Equal(["A's history was changed rather than appended to."], Bar(("A", [Floor(34, 31, 10, 10)])).Keeps(before));
         Assert.Equal(["The promise's history was changed rather than appended to."], (before with { Promises = [Promise with { FieldsTyped = 99m }] }).Keeps(before));
     }
 
@@ -232,7 +272,7 @@ public class CoverageBarTests
         const string Json = """
             {
               "promise": [{ "date": "2026-12-04", "fieldsTyped": 99.5, "proceduresDescribed": 95, "decision": "0172" }],
-              "corpora": { "A": [{ "date": "2026-12-04", "commit": "1111111111111111111111111111111111111111", "fieldsNotTyped": 3, "proceduresNotDescribed": 0, "proceduresNotFullyTyped": 0, "reasons": "Planted." }] }
+              "corpora": { "A": [{ "date": "2026-12-04", "commit": "1111111111111111111111111111111111111111", "fields": 3, "fieldsTyped": 3, "procedures": 1, "proceduresDescribed": 1, "proceduresReturningFields": 1, "proceduresFullyTyped": 1, "reasons": "Planted." }] }
             }
             """;
 

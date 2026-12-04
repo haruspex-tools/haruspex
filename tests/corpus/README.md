@@ -141,10 +141,11 @@ commit them together.
 ([decision 0172](../../docs/decisions/0172-a-coverage-bar-that-can-t-fall-unnoticed.md)). `CoverageBarTests` reads it and
 the corpora, never the pages, and fails:
 
-- when a corpus's figures fall below its floor, or the corpora written as applications' databases, summed, fall below the
+- when a corpus's figures are worse than its floor, or the corpora written as applications' databases, summed, fall below the
   promise, naming the measure, the corpus, the figure and the bar;
 - when a corpus's figures are better than its floor, until the floor is raised to them;
-- when a floor rises, or the promise falls, in an entry with no reason, or the promise falls without a decision of its own;
+- when a floor is lowered, or the promise is, in an entry with no reason, or the promise is lowered without a newer decision of
+  its own;
 - when a corpus has no entry, or its last entry was set at another commit than the corpus is pinned to.
 
 The file has two parts, each a history, oldest first, whose last entry holds:
@@ -152,7 +153,7 @@ The file has two parts, each a history, oldest first, whose last entry holds:
 | Field | What it is |
 |---|---|
 | `promise` | The promise's entries: `date`, `fieldsTyped` and `proceduresDescribed` (the least shares, in per cent), `decision` (the number of the record that set it) and, for a lower one, `reason`. |
-| `corpora` | Each corpus's entries, by its name on the pages: `date`, `commit` (the corpus's, in full), the most `fieldsNotTyped`, `proceduresNotDescribed` and `proceduresNotFullyTyped` (procedures that return fields), and, for an entry with any of them higher than the one before, `reason`. |
+| `corpora` | Each corpus's entries, by its name on the pages: `date`, `commit` (the corpus's, in full), the counts `fields`, `fieldsTyped`, `procedures`, `proceduresDescribed`, `proceduresReturningFields` and `proceduresFullyTyped`, and, for an entry worse than the one before, `reason`. An entry is worse when any count is lower, or when what the counts leave (fields not typed, procedures not described, procedures that return fields not fully typed) is higher. |
 
 Entries are appended, never edited: CI checks out one commit, so the history in the file is how the test tells a lowered bar
 from a raised one. Where git's history is there, a test also compares the file with `main`'s where the branch left it, and

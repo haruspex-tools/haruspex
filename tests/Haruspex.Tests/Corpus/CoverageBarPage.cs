@@ -30,11 +30,11 @@ internal static class CoverageBarPage
     {
         ArgumentNullException.ThrowIfNull(bar);
         ArgumentNullException.ThrowIfNull(corpora);
-        var table = new System.Text.StringBuilder("| Corpus | Fields not typed | Procedures not described | Procedures that return fields, not fully typed |\n|---|---:|---:|---:|\n");
+        var table = new System.Text.StringBuilder("| Corpus | Fields typed | Procedures described | Procedures fully typed, of those that return fields |\n|---|---:|---:|---:|\n");
         foreach (var name in corpora)
         {
             var f = bar.Corpora[name][^1];
-            table.Append(CultureInfo.InvariantCulture, $"| {name} | {N(f.FieldsNotTyped)} | {N(f.ProceduresNotDescribed)} | {N(f.ProceduresNotFullyTyped)} |\n");
+            table.Append(CultureInfo.InvariantCulture, $"| {name} | {N(f.FieldsTyped)} of {N(f.Fields)} | {N(f.ProceduresDescribed)} of {N(f.Procedures)} | {N(f.ProceduresFullyTyped)} of {N(f.ProceduresReturningFields)} |\n");
         }
 
         return table.ToString();
