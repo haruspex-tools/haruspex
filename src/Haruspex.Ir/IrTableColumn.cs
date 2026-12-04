@@ -12,6 +12,15 @@ public sealed record IrTableColumn(string Name, string? Sql, bool Nullable)
     /// </summary>
     public IrScalar? Type { get; init; }
 
+    /// <summary>
+    /// For a column of <c>xml</c> typed by a schema collection whose definition the document holds (0.48), the key of that definition
+    /// in <see cref="IrDocument.XmlSchemaCollections"/>; null otherwise.
+    /// </summary>
+    public string? XmlSchemaCollection { get; init; }
+
+    /// <summary>For a column of a CLR user-defined type whose definition the document holds (0.48), the key of that definition in <see cref="IrDocument.ClrTypes"/>; null otherwise.</summary>
+    public string? ClrType { get; init; }
+
     /// <summary>How the server fills it, when a row can't: an identity, computed or <c>rowversion</c> column; null for one a row gives.</summary>
     public IrColumnGeneration? Generated { get; init; }
 

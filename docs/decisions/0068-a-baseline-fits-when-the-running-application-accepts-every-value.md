@@ -119,3 +119,8 @@ now be missing (a missing rowset reads as no rows), a branch that may return mor
 A union whose arrays differ in shape is still judged array by array, and an object beside an array is still another kind.
 `IrFitTests.UnionBounds.cs` holds the rules, and `BaselineFitTests` calls one array that becomes two branches' arrays, one row
 that becomes two branches' one row, and one that becomes two branches' where one may return none, through the old function.
+
+**Amended** (4 Dec 2026, [decision 0170](0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md)). The IR
+now holds an `xml` schema collection's and a CLR type's definition where the source proves it, so a typed `xml` or CLR value fits
+where both documents hold its definition alike, and is refused, naming what changed, where they differ. Where either holds none,
+it is refused as before. A table type's CLR column, which fitted on its name alone, is now held to the same rule.

@@ -196,7 +196,7 @@ public class CheckTests
         var (exitCode, _, error) = Run(folder, "check");
 
         Assert.Equal(1, exitCode);
-        Assert.Contains($"generated/{HaruspexCli.IrFileName}: error HAR6012: this file is IR 0.9, and this haruspex reads IR 0.46 and 0.47, so", error, StringComparison.Ordinal);
+        Assert.Contains($"generated/{HaruspexCli.IrFileName}: error HAR6012: this file is IR 0.9, and this haruspex reads IR 0.46, 0.47 and 0.48, so", error, StringComparison.Ordinal);
     }
 
     [Fact]

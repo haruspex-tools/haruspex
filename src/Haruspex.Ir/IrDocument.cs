@@ -19,14 +19,21 @@ public sealed record IrDocument(
     EquatableArray<IrUnknown> Unknowns)
 {
     /// <summary>
-    /// The IR format's newest version, which labels a document holding what it added: a field's side that says
-    /// <see cref="IrPresence.Optional"/> (<see cref="HoldsOptionalSide"/>). The IR is versioned separately from the tool, because it
-    /// is a file that other programs read: a change a reader would notice changes this. 0.46 is the format reset before haruspex's
-    /// first release (<see cref="ResetVersion"/>); a later version is labelled by content, so that a reader of an earlier one goes on
-    /// reading every document that uses nothing newer (<see cref="Version"/>).
-    /// Why: docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md, docs/decisions/0166-a-side-may-say-optional.md.
+    /// The IR format's newest version, which labels a document holding what it added: the definition of an <c>xml</c> schema
+    /// collection, a CLR type or an assembly (<see cref="HoldsUserTypeDefinitions"/>). The IR is versioned separately from the tool,
+    /// because it is a file that other programs read: a change a reader would notice changes this. 0.46 is the format reset before
+    /// haruspex's first release (<see cref="ResetVersion"/>); a later version is labelled by content, so that a reader of an earlier
+    /// one goes on reading every document that uses nothing newer (<see cref="Version"/>).
+    /// Why: docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md, docs/decisions/0166-a-side-may-say-optional.md and
+    /// docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md.
     /// </summary>
-    public const string CurrentVersion = "0.47";
+    public const string CurrentVersion = "0.48";
+
+    /// <summary>
+    /// The version that added a field's side saying <see cref="IrPresence.Optional"/>, which labels a document holding one and no
+    /// definition of a user's type. Why: docs/decisions/0166-a-side-may-say-optional.md.
+    /// </summary>
+    public const string OptionalSideVersion = "0.47";
 
     /// <summary>
     /// The version of the reset before haruspex's first release, which labels every document that holds nothing a later version
@@ -35,18 +42,24 @@ public sealed record IrDocument(
     public const string ResetVersion = "0.46";
 
     /// <summary>
-    /// The versions a reader reads, oldest first: <see cref="ResetVersion"/> and <see cref="CurrentVersion"/>, since every 0.46
-    /// document is a 0.47 document that holds no side saying optional, and means the same. A document of any other is refused, with
-    /// a message that says to write it again from its source. Why: docs/decisions/0024-an-ir-reader-reads-only-versions-whose-documents-mean-what-its-own-do.md.
+    /// The versions a reader reads, oldest first: <see cref="ResetVersion"/>, <see cref="OptionalSideVersion"/> and
+    /// <see cref="CurrentVersion"/>, since a document of each is a document of the next that holds nothing the next added, and means
+    /// the same. A document of any other is refused, with a message that says to write it again from its source. Why:
+    /// docs/decisions/0024-an-ir-reader-reads-only-versions-whose-documents-mean-what-its-own-do.md.
     /// </summary>
-    public static IReadOnlyList<string> ReadableVersions { get; } = [ResetVersion, CurrentVersion];
+    public static IReadOnlyList<string> ReadableVersions { get; } = [ResetVersion, OptionalSideVersion, CurrentVersion];
 
     /// <summary>
-    /// The version the document is labelled with: the oldest that says all it says. <see cref="CurrentVersion"/> when a field's side
-    /// says <see cref="IrPresence.Optional"/>, else <see cref="ResetVersion"/>, so that a document holding none is written byte for
-    /// byte as before 0.47. Why: docs/decisions/0166-a-side-may-say-optional.md.
+    /// The version the document is labelled with: the oldest that says all it says. <see cref="CurrentVersion"/> when it holds the
+    /// definition of a user's type, else <see cref="OptionalSideVersion"/> when a field's side says <see cref="IrPresence.Optional"/>,
+    /// else <see cref="ResetVersion"/>, so that a document holding neither is written byte for byte as before 0.47. Why:
+    /// docs/decisions/0166-a-side-may-say-optional.md and
+    /// docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md.
     /// </summary>
-    public string Version => HoldsOptionalSide ? CurrentVersion : ResetVersion;
+    public string Version => HoldsUserTypeDefinitions ? CurrentVersion : HoldsOptionalSide ? OptionalSideVersion : ResetVersion;
+
+    /// <summary>Whether it holds the definition of an <c>xml</c> schema collection, a CLR type or an assembly (0.48).</summary>
+    internal bool HoldsUserTypeDefinitions => XmlSchemaCollections.Count > 0 || ClrTypes.Count > 0 || Assemblies.Count > 0;
 
     /// <summary>Whether a field's side, one database's field in a combined document, says <see cref="IrPresence.Optional"/> (0.47).</summary>
     internal bool HoldsOptionalSide => FirstOptionalSide(this) is not null;
@@ -105,6 +118,26 @@ public sealed record IrDocument(
     public EquatableMap<string, IrTableType> TableTypes { get; init; } = [];
 
     /// <summary>
+    /// The <c>xml</c> schema collections its parameters and table types' columns are typed by, where the source gives their schemas,
+    /// by the key each names (<see cref="IrParameter.XmlSchemaCollection"/>), the collection's name as the database writes it
+    /// (<c>shop.order_schema</c>) (0.48). Empty when nothing is typed by one.
+    /// </summary>
+    public EquatableMap<string, IrXmlSchemaCollection> XmlSchemaCollections { get; init; } = [];
+
+    /// <summary>
+    /// The CLR user-defined types its parameters and table types' columns are of, by the key each names
+    /// (<see cref="IrParameter.ClrType"/>), the type's name as the database writes it (<c>geo.point</c>) (0.48). Empty when nothing
+    /// is of one.
+    /// </summary>
+    public EquatableMap<string, IrClrType> ClrTypes { get; init; } = [];
+
+    /// <summary>
+    /// The assemblies those CLR types' classes are in, and every assembly one of them references that the database must hold, by
+    /// name, where the source has the assembly's bytes (0.48). Empty when there are none.
+    /// </summary>
+    public EquatableMap<string, IrAssembly> Assemblies { get; init; } = [];
+
+    /// <summary>
     /// The columns, endpoints, parameters and CLR functions a person declared to hold JSON of a schema, each with the files it read;
     /// empty when nothing is declared.
     /// </summary>
@@ -134,6 +167,9 @@ public sealed record IrDocument(
         && IrDocumentOrder.Overrides(this).SequenceEqual(IrDocumentOrder.Overrides(other))
         && Folds == other.Folds
         && TableTypes == other.TableTypes
+        && XmlSchemaCollections == other.XmlSchemaCollections
+        && ClrTypes == other.ClrTypes
+        && Assemblies == other.Assemblies
         && Declarations == other.Declarations;
 
     /// <summary>A hash that ignores order, as equality does: from what the document holds, not where.</summary>

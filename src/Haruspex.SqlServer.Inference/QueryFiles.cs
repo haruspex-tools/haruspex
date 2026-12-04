@@ -26,11 +26,9 @@ internal sealed class QueryFiles(DatabaseModel model, Summaries summaries)
     {
         ArgumentNullException.ThrowIfNull(file);
         var (parameters, undecided) = Parameters(file);
-        var shapes = parameters.Select(p => new ParameterShape(
-            p.Name,
-            undecided.TryGetValue(new LocalName(p.Name), out var why) ? why : SqlTypes.ToParameterShape(model, p.Type, p.At),
-            HasDefault: false,
-            IsOutput: false)).ToList();
+        var shapes = parameters.Select(p => undecided.TryGetValue(new LocalName(p.Name), out var why)
+            ? new ParameterShape(p.Name, why, HasDefault: false, IsOutput: false)
+            : Typer.WithUserType(model, p.Type, new ParameterShape(p.Name, SqlTypes.ToParameterShape(model, p.Type, p.At), HasDefault: false, IsOutput: false))).ToList();
 
         var walked = new Walker(model, file.Span, SchemaSearch.Caller, summaries, context: CallContext.Top).Walk(parameters, file.Statements, undecided: undecided);
         if (walked.Blocker is { } blocker)

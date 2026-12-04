@@ -69,10 +69,10 @@ public static class IrJsonSchema
         ("$schema", "https://json-schema.org/draft/2020-12/schema"),
         ("$id", Id),
         ("title", "haruspex.ir.json"),
-        ("description", $"An IR file of version {IrDocument.CurrentVersion} or {IrDocument.ResetVersion}: the shapes haruspex inferred for a set of database objects, of one database or combining two, and (0.47) a combined field's side that says optional. The format is described in src/Haruspex.Ir/README.md."),
+        ("description", $"An IR file of version {IrDocument.CurrentVersion}, {IrDocument.OptionalSideVersion} or {IrDocument.ResetVersion}: the shapes haruspex inferred for a set of database objects, of one database or combining two, (0.47) a combined field's side that says optional, and (0.48) the definitions of the xml schema collections, CLR types and assemblies its parameters take. The format is described in src/Haruspex.Ir/README.md."),
         ("type", "object"),
         ("properties", Node(
-            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document in which a field's side says optional, else {IrDocument.ResetVersion}."), ("enum", Names(IrDocument.ResetVersion, IrDocument.CurrentVersion)))),
+            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document holding the definition of an xml schema collection, a CLR type or an assembly, else {IrDocument.OptionalSideVersion} for one in which a field's side says optional, else {IrDocument.ResetVersion}."), ("enum", Names(IrDocument.ResetVersion, IrDocument.OptionalSideVersion, IrDocument.CurrentVersion)))),
             ("source", Source(
                 "Where the shapes were inferred from.",
                 ("baseline", Source("For a document combining two databases (0.24), where the other, the baseline, was read from.")))),
@@ -86,6 +86,21 @@ public static class IrJsonSchema
                 ("type", "object"),
                 ("minProperties", 1),
                 ("additionalProperties", Ref("tableType")))),
+            ("xmlSchemaCollections", Node(
+                ("description", "The xml schema collections the parameters and table types' columns are typed by, where the source gives their schemas, by the key an xmlSchemaCollection names (0.48). Given exactly when something names one."),
+                ("type", "object"),
+                ("minProperties", 1),
+                ("additionalProperties", Ref("xmlSchemaCollection")))),
+            ("clrTypes", Node(
+                ("description", "The CLR user-defined types the parameters and table types' columns are of, by the key a clrType names (0.48). Given exactly when something names one."),
+                ("type", "object"),
+                ("minProperties", 1),
+                ("additionalProperties", Ref("clrType")))),
+            ("assemblies", Node(
+                ("description", "The assemblies the CLR types' classes are in, and those they reference, by name, where the source has their bytes (0.48)."),
+                ("type", "object"),
+                ("minProperties", 1),
+                ("additionalProperties", Ref("assembly")))),
             ("declarations", Ref("declarations")),
             ("unknowns", ArrayOf(Ref("unknown"))),
             ("overrides", ArrayOf(Ref("override"))),
@@ -99,11 +114,24 @@ public static class IrJsonSchema
         // A document of one database says nothing only a combined one says; one combining two names its baseline (Shapes).
         ("anyOf", new JsonArray(Shape(combined: false), Shape(combined: true))),
 
-        // Labelled by content (0.47): a side says optional exactly in a document labelled 0.47 (Labelled).
-        ("if", Node(("type", "object"), ("properties", Node(("irVersion", Node(("const", IrDocument.ResetVersion))))), ("required", Names("irVersion")))),
-        ("then", NoOptionalSide()),
-        ("else", Node(("not", NoOptionalSide()))),
+        // Labelled by content: a definition of a user's type exactly in a document labelled 0.48, and a side that says optional in
+        // one labelled 0.47 or 0.48 and in every one labelled 0.47 (Labelled).
+        ("allOf", new JsonArray(
+            Labelled(IrDocument.ResetVersion, Node(("allOf", new JsonArray(NoOptionalSide(), NoDefinitions())))),
+            Labelled(IrDocument.OptionalSideVersion, Node(("allOf", new JsonArray(Node(("not", NoOptionalSide())), NoDefinitions())))),
+            Labelled(IrDocument.CurrentVersion, Node(("not", NoDefinitions()))))),
         ("$defs", Definitions()));
+
+    /// <summary>What a document labelled <paramref name="version"/> must be.</summary>
+    private static JsonObject Labelled(string version, JsonObject then) => Node(
+        ("if", Node(("type", "object"), ("properties", Node(("irVersion", Node(("const", version))))), ("required", Names("irVersion")))),
+        ("then", then));
+
+    /// <summary>
+    /// A document that holds no definition of an xml schema collection, a CLR type or an assembly: what one labelled 0.46 or 0.47
+    /// is, and one labelled 0.48 isn't (docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md).
+    /// </summary>
+    private static JsonObject NoDefinitions() => Lacking("xmlSchemaCollections", "clrTypes", "assemblies");
 
     /// <summary>
     /// A document in which no field's side says <c>optional</c>: what a document labelled 0.46 is, and one labelled 0.47 isn't
@@ -227,6 +255,8 @@ public static class IrJsonSchema
             ("description", Description("The database's description of the parameter (0.33), from an extended property; left out when it has none.")),
             ("type", Ref("type")),
             ("tableType", Text("For a table-valued parameter (0.26), the key of its type's definition in tableTypes; left out for any other.")),
+            ("xmlSchemaCollection", Text("For a parameter of xml typed by a collection whose definition the document holds (0.48), the key of that definition in xmlSchemaCollections; left out for any other.")),
+            ("clrType", Text("For a parameter of a CLR user-defined type whose definition the document holds (0.48), the key of that definition in clrTypes; left out for any other.")),
             ("content", Node(
                 ("description", "For a parameter declared to hold JSON of a schema (0.37), what a non-null value of it parses to, as declared; left out for any other."),
                 ("$ref", "#/$defs/type"))),
@@ -328,6 +358,41 @@ public static class IrJsonSchema
                 ("type", "array"),
                 ("items", Node(("type", "string"))))))),
         ("tableColumn", TableColumn()),
+        ("xmlSchemaCollection", Closed(
+            "An xml schema collection's definition (0.48): each of its schema documents, as the digest of a canonical form.",
+            ["schema", "name", "at", "schemas"],
+            ("schema", Text("The schema it is defined in.")),
+            ("name", Text("Its name within its schema.")),
+            ("at", Text("Where it is created, as path:line:column.")),
+            ("schemas", Node(
+                ("description", "Its schema documents in the order given: those it was created with, then those each ALTER XML SCHEMA COLLECTION ... ADD gave it."),
+                ("type", "array"),
+                ("minItems", 1),
+                ("items", Ref("xmlSchema")))))),
+        ("xmlSchema", Closed(
+            "One schema document of a collection (0.48).",
+            ["targetNamespace", "sha256"],
+            ("targetNamespace", Text("Its targetNamespace, empty when it has none.")),
+            ("sha256", Sha256("The SHA-256 of its canonical form, in lower-case hexadecimal.")))),
+        ("clrType", Closed(
+            "A CLR user-defined type's definition (0.48): the assembly and class its values come from.",
+            ["schema", "name", "at", "assembly", "class"],
+            ("schema", Text("The schema it is defined in.")),
+            ("name", Text("Its name within its schema.")),
+            ("at", Text("Where it is created, as path:line:column.")),
+            ("assembly", Text("The name of the assembly its class is in, a key of assemblies where the source has its bytes.")),
+            ("class", Text("Its class, with its namespace.")))),
+        ("assembly", Closed(
+            "An assembly a CLR type's class is in, or one such an assembly references (0.48), held where the source has its bytes.",
+            ["at", "version", "sha256", "permissionSet", "references"],
+            ("at", Text("Where it is created, as path:line:column.")),
+            ("version", Text("Its version, as its own metadata gives it.")),
+            ("sha256", Sha256("The SHA-256 of its bytes, in lower-case hexadecimal.")),
+            ("permissionSet", Vocabulary<IrPermissionSet>(IrWireNames.Of)),
+            ("references", Node(
+                ("description", "The assemblies it references that SQL Server doesn't provide itself, by name, sorted ignoring case: each one the database must hold, a key of assemblies where the source has its bytes."),
+                ("type", "array"),
+                ("items", Node(("type", "string"))))))),
         ("tableKey", Closed(
             "A key of a table type: columns whose values no two rows may share.",
             ["columns"],
@@ -596,6 +661,15 @@ public static class IrJsonSchema
         return scalar;
     }
 
+    /// <summary>A parameter or column whose type is xml typed by a collection, which alone names its collection's definition.</summary>
+    private static JsonObject TypedXml() => Node(
+        ("type", "object"),
+        ("properties", Node(("type", Node(
+            ("type", "object"),
+            ("properties", Node(("kind", Node(("const", IrWireNames.Of(IrScalarKind.Xml)))), ("sql", Node(("type", "string"), ("pattern", "^xml\\(.+\\)$"))))),
+            ("required", Names("kind", "sql")))))),
+        ("required", Names("type")));
+
     /// <summary>A table type's column, whose type a computed column alone may leave out.</summary>
     private static JsonObject TableColumn()
     {
@@ -607,7 +681,12 @@ public static class IrJsonSchema
             ("type", Ref("scalar")),
             ("nullable", Flag("Whether a row may hold NULL in it.")),
             ("generated", Vocabulary<IrColumnGeneration>(IrWireNames.Of)),
-            ("collation", Text("The collation its strings compare under, when known; left out otherwise.")));
+            ("collation", Text("The collation its strings compare under, when known; left out otherwise.")),
+            ("xmlSchemaCollection", Text("For a column of xml typed by a collection whose definition the document holds (0.48), the key of that definition in xmlSchemaCollections; left out otherwise.")),
+            ("clrType", Text("For a column of a CLR user-defined type whose definition the document holds (0.48), the key of that definition in clrTypes; left out otherwise.")));
+        column.Add("dependentSchemas", Node(
+            ("xmlSchemaCollection", TypedXml()),
+            ("clrType", Node(("type", "object"), ("properties", Node(("sql", Node(("type", "string"))))), ("required", Names("sql")), ("not", AnyHaving(["type", "xmlSchemaCollection"]))))));
         column.Add("anyOf", new JsonArray(
             Having("sql"),
             Node(("properties", Node(("generated", Node(("const", IrWireNames.Of(IrColumnGeneration.Computed)))))), ("required", Names("generated")))));
@@ -726,7 +805,12 @@ public static class IrJsonSchema
             ("tableType", Node(
                 ("type", "object"),
                 ("properties", Node(("output", Node(("const", false))))),
-                ("not", AnyHaving(["refusesNull", "acceptedBecause"]))))));
+                ("not", AnyHaving(["refusesNull", "acceptedBecause", "clrType"])))),
+            ("xmlSchemaCollection", TypedXml()),
+            ("clrType", Node(
+                ("type", "object"),
+                ("properties", Node(("type", Ref("unknownType")))),
+                ("not", AnyHaving(["xmlSchemaCollection"]))))));
 
         // So is an OUTPUT parameter's: inference never walks one, since the body reads its caller's value only where it reads it.
         parameter.Add("if", Node(("type", "object"), ("properties", Node(("output", Node(("const", true))))), ("required", Names("output"))));

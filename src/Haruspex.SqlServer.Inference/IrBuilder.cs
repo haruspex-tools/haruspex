@@ -28,6 +28,9 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
     private readonly Dictionary<string, IrTableType> tableTypes = new(StringComparer.Ordinal);
     private readonly Dictionary<ObjectName, string> rowNames = [];
 
+    /// <summary>The definitions of the <c>xml</c> schema collections and CLR types the parameters and their table types take (0.48).</summary>
+    private UserTypeDefinitions userTypes = UserTypeDefinitions.None;
+
     /// <summary>The key given to each recursive function's node, once its type is written.</summary>
     private readonly Dictionary<ObjectName, string> nodeNames = [];
 
@@ -58,10 +61,14 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
                 {
                     Description = name is { } procedure ? descriptions.Of(procedure, p.Name) : null,
                     Content = p.Content is { } content ? Convert(content, owner, id, $"parameters.{p.Name}<json>") : null,
+                    XmlSchemaCollection = p.XmlSchemaCollection,
+                    ClrType = p.ClrType,
                 })
                 .ToList();
             foreach (var (key, definition) in analysis.Parameters.Select(p => p.TableType).OfType<(string, IrTableType)>())
                 tableTypes.TryAdd(key, definition);
+            foreach (var parameter in analysis.Parameters)
+                userTypes = userTypes.With(parameter.UserTypes);
 
             List<IrResult>? results = null;
             if (analysis.Results is { } shapes)
@@ -88,6 +95,9 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
         return MarkRecursive(new IrDocument(new IrSource("tsql") { Session = Session(session) }, [.. objects], types, [.. unknowns])
         {
             TableTypes = tableTypes.ToEquatableMap(t => t.Key, t => t.Value),
+            XmlSchemaCollections = userTypes.XmlSchemaCollections,
+            ClrTypes = userTypes.ClrTypes,
+            Assemblies = userTypes.Assemblies,
         });
     }
 

@@ -34,11 +34,27 @@ public static partial class IrFit
                 return;
             }
 
-            // A type no row can be sent in is unknown in both, and fits only unchanged: the application can then only leave it out.
+            // A type whose rows aren't typed is unknown in both, and fits only unchanged. Where no column is one the server fills, the
+            // application may still send rows, which it builds itself (the value is unknown, not absent), so each column the IR doesn't
+            // model must be shown the same type, as a parameter of it would be: a CLR type by its definition (0.48), and any other only
+            // when its name is all there is to it. Before 0.48 such a column fitted on its name, whatever its class or assembly became.
             if (known.Type is IrUnknownType || met.Type is IrUnknownType)
             {
                 if (!(known.Type is IrUnknownType && met.Type is IrUnknownType && was.Defines(now)))
+                {
                     Add(findings, IrChangeKind.TableTypeChanged, path, IrFitVerdict.Refused, "the procedure's type of it can't be shown to take what the application may send", IrClaimText.TableType(was), IrClaimText.TableType(now));
+                    return;
+                }
+
+                if (now.Columns.Any(c => c.Generated is not null))
+                    return;
+                for (var i = 0; i < was.Columns.Count; i++)
+                {
+                    var (sent, taken) = (was.Columns[i], now.Columns[i]);
+                    if (sent.Type is null)
+                        Unmodelled([.. path, new IrPathItems(), new IrPathKey(sent.Name)], sent, taken);
+                }
+
                 return;
             }
 
@@ -56,9 +72,31 @@ public static partial class IrFit
                 if (sent.Nullable && !taken.Nullable)
                     Add(findings, IrChangeKind.BecameNonNull, at, IrFitVerdict.Refused, "the application may send NULL, which the column no longer takes (error 515)");
                 if (sent.Type is { } given && taken.Type is { } accepting)
-                    new Values(this, Flow.Parameters, findings).Type(at, accepting, given);
+                {
+                    if (!TypedXml(at, accepting, taken.XmlSchemaCollection, given, sent.XmlSchemaCollection))
+                        new Values(this, Flow.Parameters, findings).Type(at, accepting, given);
+                }
                 else if (sent.Sql != taken.Sql)
+                {
                     Add(findings, IrChangeKind.SqlTypeChanged, at, IrFitVerdict.Refused, "the column's type isn't modelled, so it can't be shown to take what the application may send", sent.Sql, taken.Sql);
+                }
+                else if (sent.Generated is null)
+                {
+                    Unmodelled(at, sent, taken);
+                }
+            }
+        }
+
+        /// <summary>
+        /// A column of the same SQL type in both, which the IR doesn't model: it fits when it is a CLR type both documents define
+        /// alike (<see cref="ClrTyped"/>, which otherwise refuses it), or a built-in type whose name is all there is to it.
+        /// </summary>
+        private void Unmodelled(IrPathSegment[] at, IrTableColumn sent, IrTableColumn taken)
+        {
+            if (!ClrTyped(at, sent.ClrType, taken.ClrType) && !(sent.Sql is { } sql && WholeByName(sql)))
+            {
+                Add(findings, IrChangeKind.TypeUnproven, at, IrFitVerdict.Refused,
+                    "the IR doesn't hold its definition (a CLR type's class and assembly), which may have changed under its name", sent.Sql, taken.Sql);
             }
         }
 

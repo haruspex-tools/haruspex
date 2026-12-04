@@ -153,7 +153,7 @@ public class OutputTests
     }
 
     [Theory]
-    [InlineData("""{ "irVersion": "0.21" }""", "Nothing to compare with: the earlier haruspex.ir.json is IR 0.21, and this haruspex reads IR 0.46 and 0.47")]
+    [InlineData("""{ "irVersion": "0.21" }""", "Nothing to compare with: the earlier haruspex.ir.json is IR 0.21, and this haruspex reads IR 0.46, 0.47 and 0.48")]
     [InlineData("not JSON", "Nothing to compare with: the earlier haruspex.ir.json can't be read as IR (")]
     [InlineData("""{ "irVersion": "0.2\ud8009" }""", "Nothing to compare with: the earlier haruspex.ir.json can't be read as IR ($.irVersion is a string that is not text")]
     [InlineData("""{ "\udc00": 1 }""", "Nothing to compare with: the earlier haruspex.ir.json can't be read as IR ($ has a key that is not text")]

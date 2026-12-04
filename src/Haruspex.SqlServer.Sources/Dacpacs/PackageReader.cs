@@ -88,6 +88,9 @@ internal static class PackageReader
                     var collection = XmlSchemaCollection(element, package.Name);
                     into.Define(into.XmlSchemaCollections, collection.Name, collection, collection.Span.Start);
                     break;
+                case ModelXml.SqlAssembly:
+                    into.Define(Assembly(element, package.Name));
+                    break;
                 case ModelXml.SqlSequence:
                     var sequence = Sequence(element, package.Name);
                     into.Define(into.Sequences, sequence.Name, sequence, sequence.Span.Start);
@@ -220,7 +223,13 @@ internal static class PackageReader
         var name = ElementName.Object(ModelXml.Named(element));
         var span = PackageLocation.Whole(PackageLocation.File(package, name), 1);
         if (ModelXml.TypeOf(element) == ModelXml.SqlUserDefinedType || TypeSpecifier.Read(element) is not { } baseType)
-            return new ClrType(name, span);
+        {
+            return new ClrType(name, span)
+            {
+                Assembly = ModelXml.References(element, ModelXml.Assembly).Select(a => ElementName.Last(ModelXml.Named(a))).FirstOrDefault(),
+                Class = ModelXml.Property(element, ModelXml.ClassName),
+            };
+        }
         var nullability = ModelXml.Property(element, ModelXml.IsNullable) switch
         {
             "False" => DeclaredNullability.NotNull,
@@ -228,6 +237,30 @@ internal static class PackageReader
             _ => DeclaredNullability.NotDeclared,
         };
         return new AliasType(name, span, baseType, nullability);
+    }
+
+    /// <summary>
+    /// An assembly, with its definition when the package holds its bytes in one source (a build or an extract writes them as a
+    /// binary literal) and a permission set this reader knows. DacFx writes the permission set as its <c>AssemblyPermissionSet</c>
+    /// enumeration's number (1 safe, 2 external access, 3 unsafe, read from DacFx's own metadata), and leaves it out for safe, the
+    /// default, as it leaves out every property at its default (observed in <c>versions/kiln-clr-extract.dacpac</c>).
+    /// </summary>
+    private static ClrAssembly Assembly(XElement element, string package)
+    {
+        var name = ElementName.Last(ModelXml.Named(element));
+        var span = PackageLocation.Whole(package + "/" + ModelXml.Named(element), 1);
+        ClrPermissionSet? permissionSet = ModelXml.Property(element, ModelXml.PermissionSet) switch
+        {
+            null or "1" => ClrPermissionSet.Safe,
+            "2" => ClrPermissionSet.ExternalAccess,
+            "3" => ClrPermissionSet.Unsafe,
+            _ => null,
+        };
+        var sources = ModelXml.Elements(element, ModelXml.AssemblySources).Where(s => ModelXml.TypeOf(s) == ModelXml.SqlAssemblySource).ToList();
+        var definition = permissionSet is { } set && sources is [var source] && ModelXml.Property(source, ModelXml.Source) is { } literal && ClrAssemblyImage.Bytes(literal) is { } bytes
+            ? ClrAssemblyImage.Read(name, bytes, set)
+            : null;
+        return new ClrAssembly(name, span, definition);
     }
 
     /// <summary>

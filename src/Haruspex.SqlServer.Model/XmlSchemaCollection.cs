@@ -23,5 +23,11 @@ public sealed record XmlSchemaCollection(ObjectName Name, SourceSpan Span, Equat
     /// nothing is proved from it.
     /// </summary>
     public XmlSchemas.XmlSchemaDeclarations? Declarations { get; init; }
+
+    /// <summary>
+    /// Each of its schema documents, a top-level <c>xs:schema</c> of its texts in order, as the digest of a canonical form; null when
+    /// a schema's text isn't known or isn't XML schema documents alone, so that nothing says it is unchanged.
+    /// </summary>
+    public EquatableArray<XmlSchemaDocument>? Documents { get; init; }
 }
 #pragma warning restore CA1711

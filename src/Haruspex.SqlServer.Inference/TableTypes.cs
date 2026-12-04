@@ -32,27 +32,42 @@ internal static class TableTypes
     {
         if (!parameter.IsReadOnly || SchemaRules.ResolveTableType(model, parameter.Type) is not { } type)
             return null;
-        var definition = Definition(model, type);
+        var (definition, userTypes) = Definition(model, type);
         return new ParameterShape(parameter.Name, Rows(type, definition, parameter.At), HasDefault: true, IsOutput: false)
         {
             TableType = (type.Name.ToString(), definition),
+            UserTypes = userTypes,
         };
     }
 
-    /// <summary>The type's definition as the IR carries it.</summary>
-    public static IrTableType Definition(DatabaseModel model, TableType type)
+    /// <summary>
+    /// The type's definition as the IR carries it, and the definitions of the <c>xml</c> schema collections and CLR types its columns
+    /// are declared with, where the IR can define them (<see cref="UserTypeDefinitions"/>).
+    /// </summary>
+    public static (IrTableType Definition, UserTypeDefinitions UserTypes) Definition(DatabaseModel model, TableType type)
     {
-        var columns = type.Columns.Select(c => new IrTableColumn(c.Name, Spelt(model, c), !SchemaRules.IsNeverNull(model, type, c))
+        var userTypes = UserTypeDefinitions.None;
+        var columns = new List<IrTableColumn>();
+        foreach (var c in type.Columns)
         {
-            Type = c.IsComputed ? null : SqlTypes.ToShape(SchemaRules.ColumnFacts(model, type, c), c.Type, c.At) is ScalarShape scalar ? scalar.Type : null,
-            Generated = Generation(c),
-            Collation = SchemaRules.ResolveType(model, c.Type)?.Scalar is { IsString: true } ? SchemaRules.EffectiveCollation(model, type, c) : null,
-        });
-        return new IrTableType(type.Name.Schema, type.Name.Name, [.. columns], type.Span.Start.ToString())
+            var xml = c.IsComputed ? null : UserTypeDefinitions.XmlSchemaCollection(model, c.Type);
+            var clr = c.IsComputed ? null : UserTypeDefinitions.ClrType(model, c.Type);
+            userTypes = userTypes.With(xml?.Held ?? UserTypeDefinitions.None).With(clr?.Held ?? UserTypeDefinitions.None);
+            columns.Add(new IrTableColumn(c.Name, Spelt(model, c), !SchemaRules.IsNeverNull(model, type, c))
+            {
+                Type = c.IsComputed ? null : SqlTypes.ToShape(SchemaRules.ColumnFacts(model, type, c), c.Type, c.At) is ScalarShape scalar ? scalar.Type : null,
+                XmlSchemaCollection = xml?.Key,
+                ClrType = clr?.Key,
+                Generated = Generation(c),
+                Collation = SchemaRules.ResolveType(model, c.Type)?.Scalar is { IsString: true } ? SchemaRules.EffectiveCollation(model, type, c) : null,
+            });
+        }
+
+        return (new IrTableType(type.Name.Schema, type.Name.Name, [.. columns], type.Span.Start.ToString())
         {
             Keys = [.. SchemaRules.EnforcedKeys(type).Select(k => new IrTableKey(k.Columns) { IgnoresDuplicates = k.IgnoresDuplicates })],
             Checks = [.. type.Checks.Select(c => FragmentText.Normalised(c.Expression))],
-        };
+        }, userTypes);
     }
 
     /// <summary>

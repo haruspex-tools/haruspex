@@ -8,7 +8,7 @@ HAR1003
 crane.dacpac: warning HAR1003: crane.dacpac refers to quay.dacpac, a package of the same database, which isn't found: looked for at quay.dacpac, /tmp/tmp.m6Q5SKYaDN/projects/quay/bin/Debug/quay.dacpac. Put it beside crane.dacpac, or name its folder in "references" in the config file.
 
 HAR1004
-kiln-clr-extract.dacpac: note HAR1004: kiln-clr-extract.dacpac holds elements haruspex doesn't model, which are passed over: 1 SqlAssembly.
+post.dacpac: note HAR1004: post.dacpac holds elements haruspex doesn't model, which are passed over: 1 SqlQueue.
 
 HAR1005
 broken.dacpac: error HAR1005: broken.dacpac can't be read as a DACPAC: Central Directory corrupt.
@@ -458,7 +458,7 @@ HAR6011
 haruspex: error HAR6011: nothing to compare with: out/haruspex.ir.json, out/haruspex.zod.ts and out/haruspex.files.json aren't there. Run haruspex generate, read what it writes, and commit it.
 
 HAR6012
-out/haruspex.ir.json: error HAR6012: this file is IR 0.9, and this haruspex reads IR 0.46 and 0.47, so the two can't be compared claim by claim. Run haruspex generate with this version, read the change to out/haruspex.zod.ts before committing it, and commit both.
+out/haruspex.ir.json: error HAR6012: this file is IR 0.9, and this haruspex reads IR 0.46, 0.47 and 0.48, so the two can't be compared claim by claim. Run haruspex generate with this version, read the change to out/haruspex.zod.ts before committing it, and commit both.
 
 HAR6013
 out/haruspex.ir.json: error HAR6013: this file can't be read as IR: $.source is missing. Run haruspex generate to write it again.
@@ -512,7 +512,7 @@ HAR6029
 haruspex: error HAR6029: the baseline release/Library.dacpac isn't there. haruspex never fetches it: put it there first (in CI, a step before this one), or correct --baseline or "baseline".
 
 HAR6030
-haruspex: error HAR6030: the baseline release.ir.json is IR 0.9, and this haruspex reads IR 0.46 and 0.47, so the two can't be compared claim by claim. Give the baseline as the source it was inferred from (a .dacpac, a .sqlproj or a folder), which this version reads.
+haruspex: error HAR6030: the baseline release.ir.json is IR 0.9, and this haruspex reads IR 0.46, 0.47 and 0.48, so the two can't be compared claim by claim. Give the baseline as the source it was inferred from (a .dacpac, a .sqlproj or a folder), which this version reads.
 
 HAR6031
 sql/titles.sql:1:1: warning HAR6031: sql/titles.sql: the baseline is a source, so this query file is checked with its text as it is now; the application already running sends the text it was built with, which may differ. Give the baseline as the IR file it was built with to check that text.

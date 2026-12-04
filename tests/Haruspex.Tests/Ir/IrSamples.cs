@@ -641,6 +641,47 @@ internal static class IrSamples
             StringComparer.Ordinal),
     };
 
+    /// <summary>
+    /// <see cref="OptionalSide"/> with what 0.48 added: an xml parameter typed by a schema collection and a parameter of a CLR type,
+    /// each naming its definition, a table type's column of each, the collection's schemas, the CLR type's class, and its assembly
+    /// with the one that assembly references, so that it holds every property and value the format has. It is labelled 0.48.
+    /// </summary>
+    public static IrDocument UserTypes { get; } = OptionalSide with
+    {
+        Objects = [.. OptionalSide.Objects.Select(o => o.Id != "sales.get_order" ? o : o with
+        {
+            Parameters =
+            [
+                .. o.Parameters,
+                new IrParameter("@shape", new IrScalar(IrScalarKind.Xml, null, "xml(DOCUMENT sales.spec_schema)"), HasDefault: false, Passing: new IrPassedIn()) { XmlSchemaCollection = "sales.spec_schema" },
+                new IrParameter("@spot", new IrUnknownType(IrUnknownReason.UnsupportedSqlType), HasDefault: true, Passing: new IrPassedIn()) { ClrType = "geo.point" },
+            ],
+        })],
+        Unknowns = [.. OptionalSide.Unknowns, new IrUnknown("sales.get_order", "parameters.@spot", IrUnknownReason.UnsupportedSqlType, "The type geo.point is not modelled yet.", "procedures/get_order.sql:1:60")],
+        TableTypes = OptionalSide.TableTypes.ToEquatableMap(t => t.Key, t => t.Value with
+        {
+            Columns =
+            [
+                .. t.Value.Columns,
+                new IrTableColumn("spec", "xml(sales.spec_schema)", Nullable: true) { Type = new IrScalar(IrScalarKind.Xml, null, "xml(sales.spec_schema)"), XmlSchemaCollection = "sales.spec_schema" },
+                new IrTableColumn("spot", "geo.point", Nullable: true) { ClrType = "geo.point" },
+            ],
+        }),
+        XmlSchemaCollections = new Dictionary<string, IrXmlSchemaCollection>
+        {
+            ["sales.spec_schema"] = new("sales", "spec_schema", [new IrXmlSchema("urn:spec", Hash('1')), new IrXmlSchema("", Hash('2'))], "types/spec_schema.sql:1:1"),
+        }.ToEquatableMap(t => t.Key, t => t.Value),
+        ClrTypes = new Dictionary<string, IrClrType>
+        {
+            ["geo.point"] = new("geo", "point", "GeoClr", "Geo.Point", "types/point.sql:3:1"),
+        }.ToEquatableMap(t => t.Key, t => t.Value),
+        Assemblies = new Dictionary<string, IrAssembly>
+        {
+            ["GeoClr"] = new("1.0.0.0", Hash('3'), IrPermissionSet.Safe, ["GeoCore"], "types/point.sql:1:1"),
+            ["GeoCore"] = new("2.1.0.0", Hash('4'), IrPermissionSet.ExternalAccess, [], "types/core.sql:1:1"),
+        }.ToEquatableMap(t => t.Key, t => t.Value),
+    };
+
     /// <summary>A SHA-256 as the IR writes one, made of one digit: a sample needs its form, not a real file's.</summary>
     private static string Hash(char digit) => new(digit, 64);
 }

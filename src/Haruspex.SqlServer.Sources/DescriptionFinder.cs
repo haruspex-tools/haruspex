@@ -115,6 +115,7 @@ public static class DescriptionFinder
             ExtendedProperties = model.ExtendedProperties,
             XmlSchemaCollections = model.XmlSchemaCollections,
             Sequences = model.Sequences,
+            Assemblies = model.Assemblies,
             Descriptions = descriptions,
         };
 

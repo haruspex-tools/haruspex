@@ -24,7 +24,7 @@ public class IrReaderSchemaAgreementTests
     /// <summary>A key no object of the format has.</summary>
     private const string Stranger = "notInTheFormat";
 
-    private static readonly string File = IrJsonWriter.Write(IrSamples.NullDefault);
+    private static readonly string File = IrJsonWriter.Write(IrSamples.UserTypes);
 
     /// <summary>Every property of every object in the sample's file, as the JSON Pointer of the object and the key.</summary>
     public static TheoryData<string, string> Properties { get; } = [.. PropertyLocations()];
@@ -82,6 +82,26 @@ public class IrReaderSchemaAgreementTests
         {
             Assert.DoesNotContain(schemaErrors, e => !e.Contains("tableTypes", StringComparison.Ordinal));
             Assert.NotNull(refusal);
+            return;
+        }
+
+        // What ties a parameter or a table type's column to the definition of its xml schema collection or CLR type, and an assembly
+        // to a CLR type that needs it (0.48), which the schema can't follow from one place to another: a definition something names,
+        // the maps as a whole, and an xml type's own SQL type, which must name the collection its definition is of. The reader
+        // refuses each by the name that no longer resolves, or the definition no longer reached: an assembly that only another
+        // references, once that other is gone. An assembly a CLR type names may be left out, which says the source lacks its bytes.
+        var parent = location.Length == 0 ? null : At(JsonNode.Parse(File)!, location[..location.LastIndexOf('/')]);
+        if ((location.Length == 0 && key is "xmlSchemaCollections" or "clrTypes")
+            || (location is "/xmlSchemaCollections" or "/clrTypes")
+            || (location == "/assemblies" && refusal?.Path.StartsWith("$.assemblies", StringComparison.Ordinal) == true)
+            || (location.EndsWith("/type", StringComparison.Ordinal) && key == "sql" && parent?["xmlSchemaCollection"] is not null)
+            || (location.StartsWith("/tableTypes/", StringComparison.Ordinal) && key == "type" && target["xmlSchemaCollection"] is not null))
+        {
+            Assert.NotNull(refusal);
+            Assert.True(
+                refusal.Path.EndsWith(".xmlSchemaCollection", StringComparison.Ordinal) || refusal.Path.EndsWith(".clrType", StringComparison.Ordinal)
+                || refusal.Path.StartsWith("$.assemblies", StringComparison.Ordinal),
+                $"Without {location}/{key}, the reader refuses {refusal.Path}, not a name of a definition.");
             return;
         }
 
@@ -280,6 +300,25 @@ public class IrReaderSchemaAgreementTests
         ["a parameter's content with no parameter declared"] = (Endpoints, json => json["objects"]![0]!["parameters"]![0]!["content"] = JsonNode.Parse("""{ "kind": "string" }"""), NamesNothing),
         ["a claim on a declared column the document doesn't declare"] = (Everything, json => json["overrides"]![0]!["setting"] = "column-json", NamesNothing),
 
+        // The definitions of a user's types (0.48): only under 0.48, and 0.48 only with one; each named where its type says so.
+        ["a definition in a document labelled 0.47"] = (UserTypes, json => json["irVersion"] = "0.47", null),
+        ["a document labelled 0.48 that holds no definition"] = (NullDefault, json => json["irVersion"] = "0.48", null),
+        ["a CLR type on a table-valued parameter"] = (UserTypes, json => TableValuedParameter(json)["clrType"] = "geo.point", null),
+        ["a CLR type on a parameter of a modelled type"] = (UserTypes, json => UserTypeParameter(json, "@shape")["clrType"] = "geo.point", null),
+        ["a CLR type on a column of a modelled type"] = (UserTypes, json => json["tableTypes"]!["sales.line_list"]!["columns"]![0]!["clrType"] = "geo.point", null),
+        ["a collection on a parameter of untyped xml"] = (UserTypes, json => UserTypeParameter(json, "@shape")["type"]!["sql"] = "xml", null),
+        ["a collection on a parameter that isn't xml"] = (UserTypes, json => json["objects"]![0]!["parameters"]![0]!["xmlSchemaCollection"] = "sales.spec_schema", null),
+        ["a collection with no schema"] = (UserTypes, json => json["xmlSchemaCollections"]!["sales.spec_schema"]!["schemas"] = new JsonArray(), null),
+        ["a schema's digest in capitals"] = (UserTypes, json => json["xmlSchemaCollections"]!["sales.spec_schema"]!["schemas"]![0]!["sha256"] = new string('A', 64), null),
+        ["an assembly's digest cut short"] = (UserTypes, json => json["assemblies"]!["GeoClr"]!["sha256"] = "0123abcd", null),
+        ["an unknown permission set"] = (UserTypes, json => json["assemblies"]!["GeoClr"]!["permissionSet"] = "trusted", null),
+        ["a parameter's collection that names none"] = (UserTypes, json => UserTypeParameter(json, "@shape")["xmlSchemaCollection"] = "sales.nowhere", NamesNothing),
+        ["a parameter's CLR type that names none"] = (UserTypes, json => UserTypeParameter(json, "@spot")["clrType"] = "geo.nowhere", NamesNothing),
+        ["a collection on an xml type of another collection"] = (UserTypes, json => UserTypeParameter(json, "@shape")["type"]!["sql"] = "xml(sales.other_schema)", NamesNothing),
+        ["a collection nothing is typed by"] = (UserTypes, json => json["xmlSchemaCollections"]!["sales.unused"] = json["xmlSchemaCollections"]!["sales.spec_schema"]!.DeepClone(), NamesNothing),
+        ["an assembly no CLR type needs"] = (UserTypes, json => json["assemblies"]!["GeoClr"]!["references"] = new JsonArray(), NamesNothing),
+        ["an assembly referenced twice"] = (UserTypes, json => json["assemblies"]!["GeoClr"]!["references"] = new JsonArray("GeoCore", "GeoCore".ToLowerInvariant()), NamedTwice),
+
         // A column without a name (0.44) says so in its name's place, and only in a rowset's row.
         ["a field both named and unnamed"] = (Unnamed, json => UnnamedField(json)["name"] = "extra", null),
         ["a field neither named nor unnamed"] = (Unnamed, json => UnnamedField(json).Remove("unnamed"), null),
@@ -460,6 +499,12 @@ public class IrReaderSchemaAgreementTests
     private static string Unnamed() => IrJsonWriter.Write(IrSamples.Unnamed);
 
     private static string NullDefault() => IrJsonWriter.Write(IrSamples.NullDefault);
+
+    private static string UserTypes() => IrJsonWriter.Write(IrSamples.UserTypes);
+
+    /// <summary>A parameter of the 0.48 sample's <c>sales.get_order</c>, by name.</summary>
+    private static JsonObject UserTypeParameter(JsonNode json, string name) =>
+        json["objects"]!.AsArray().Single(o => (string?)o!["id"] == "sales.get_order")!["parameters"]!.AsArray().Single(p => (string?)p!["name"] == name)!.AsObject();
 
     /// <summary>The sample's one parameter whose default is a NULL it refuses.</summary>
     private static JsonObject DefaultRefusedParameter(JsonObject json) =>

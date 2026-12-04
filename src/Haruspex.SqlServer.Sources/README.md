@@ -115,7 +115,12 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   `ALTER TABLE … NOCHECK CONSTRAINT` may disable says so), their primary key, unique constraints and unfiltered unique
   indexes (a key whose index a later `ALTER INDEX … DISABLE` may disable says so), and alias, CLR and table types from
   `CREATE TYPE`, a table type with its columns, keys (whether each ignores duplicates), CHECK constraints, and which columns
-  have a default. XML schema collections are read from `CREATE XML SCHEMA COLLECTION`, each schema `ALTER XML SCHEMA COLLECTION
+  have a default. A CLR type names its assembly and class from `EXTERNAL NAME`, or a package's `Assembly` and `ClassName`. An
+  assembly is read from `CREATE ASSEMBLY … FROM` a binary literal, or a package's `SqlAssembly` with one assembly source, and
+  holds its version, digest, permission set and references, read from its bytes with System.Reflection.Metadata
+  (`ClrAssemblyImage`), leaving out the libraries the server loads itself (`ClrServerLibraries`); one created otherwise, altered
+  by `ALTER ASSEMBLY`, created twice or whose bytes don't name it has no definition
+  ([decision 0170](../../docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md)). XML schema collections are read from `CREATE XML SCHEMA COLLECTION`, each schema `ALTER XML SCHEMA COLLECTION
   … ADD` adds joined to its own in the order read, and from a package's `SqlXmlSchemaCollection`, whose one literal holds them all;
   a typed `xml` names its collection, in a package through its specifier's `XmlSchemaCollection`, `XmlStyle` 2 for `DOCUMENT`
   ([decision 0133](../../docs/decisions/0133-an-xml-value-is-a-kind-of-its-own-a-branded-string.md)). Each collection's schemas,

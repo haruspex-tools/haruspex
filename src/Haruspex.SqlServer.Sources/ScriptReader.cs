@@ -116,6 +116,12 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
             case CreateTypeUdtStatement clr:
                 ReadClrType(clr);
                 break;
+            case CreateAssemblyStatement assembly:
+                ReadAssembly(assembly);
+                break;
+            case AlterAssemblyStatement alterAssembly:
+                into.AlteredAssemblies.Add(alterAssembly.Name.Value);
+                break;
             case CreateXmlSchemaCollectionStatement collection:
                 var collectionName = SyntaxReader.Name(collection.Name);
                 into.Define(
@@ -267,7 +273,31 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
     private void ReadClrType(CreateTypeUdtStatement clr)
     {
         var name = SyntaxReader.Name(clr.Name);
-        into.Define(into.UserTypes, name, new ClrType(name, SyntaxReader.Span(file, clr)), At(clr));
+        into.Define(
+            into.UserTypes,
+            name,
+            new ClrType(name, SyntaxReader.Span(file, clr)) { Assembly = clr.AssemblyName?.Name?.Value, Class = clr.AssemblyName?.ClassName?.Value },
+            At(clr));
+    }
+
+    /// <summary>
+    /// A <c>CREATE ASSEMBLY</c>, with its definition when it is created from one binary literal: from a file, or from more than one
+    /// literal (an assembly and the ones it needs, which the server creates too), what it is isn't in the script.
+    /// </summary>
+    private void ReadAssembly(CreateAssemblyStatement assembly)
+    {
+        var name = assembly.Name.Value;
+        var permissionSet = assembly.Options.OfType<PermissionSetAssemblyOption>().LastOrDefault()?.PermissionSetOption switch
+        {
+            null or PermissionSetOption.Safe => ClrPermissionSet.Safe,
+            PermissionSetOption.ExternalAccess => ClrPermissionSet.ExternalAccess,
+            PermissionSetOption.Unsafe => ClrPermissionSet.Unsafe,
+            _ => (ClrPermissionSet?)null,
+        };
+        var definition = assembly.Parameters is [BinaryLiteral { Value: var literal }] && permissionSet is { } set && ClrAssemblyImage.Bytes(literal) is { } bytes
+            ? ClrAssemblyImage.Read(name, bytes, set)
+            : null;
+        into.Define(new ClrAssembly(name, SyntaxReader.Span(file, assembly), definition));
     }
 
     /// <summary>

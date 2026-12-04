@@ -446,8 +446,9 @@ public partial class IrFitTests
     }
 
     /// <summary>
-    /// Types a procedure's parameter may have that the IR names but doesn't model: a schema collection, a table type's columns and
-    /// a CLR type are defined in the database, so the same name in both documents may be another type.
+    /// Types a procedure's parameter may have that the IR names but doesn't model as a scalar: a schema collection, a table type's
+    /// columns and a CLR type are defined in the database, so the same name in both documents may be another type, unless the IR
+    /// holds the definition (0.26 for a table type, 0.48 for the others).
     /// </summary>
     private const string Types = """
         GO
@@ -464,11 +465,12 @@ public partial class IrFitTests
     [InlineData("geometry", null)]
     [InlineData("sql_variant", null)]
     [InlineData("xml", null)] // untyped xml takes any well-formed XML
-    [InlineData("xml(shop.sc)", "xml(shop.sc)")] // the IR names the collection but doesn't hold it
+    [InlineData("xml(shop.sc)", null)] // the IR holds the collection's definition (0.48), the same in both
     public void A_parameter_of_the_same_unknown_type_both_sides_fits_only_when_its_name_is_all_of_its_definition(string type, string? named)
     {
-        // Observed: an xml collection that narrows an element fails the old call (6926) under the same name; a built-in type's
-        // name is all there is to it. A table type's definition is in the IR, and judged by it (IrFitTests.TableTypes.cs).
+        // Observed: an xml collection that narrows an element fails the old call (6926) under the same name, so a collection is
+        // judged by its definition (IrUserTypeTests); a built-in type's name is all there is to it. A table type's definition is in
+        // the IR, and judged by it (IrFitTests.TableTypes.cs).
         var document = Infer($"CREATE PROCEDURE shop.find_orders @at {type} AS SELECT o.order_id FROM shop.orders AS o;", Orders + "\n" + Types);
 
         Assert.Equal(named is null ? [] : [$"refused: shop.find_orders parameters[\"@at\"]: type {named} can't be shown unchanged"], Fit(document, document));

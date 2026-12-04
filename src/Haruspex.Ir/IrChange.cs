@@ -66,6 +66,8 @@ public readonly record struct IrChange(IrChangeKind Kind, string Object, string 
             (_, null) => $"no longer a table type ({Before})",
             _ => $"table type changed from {Before} to {After}",
         },
+        IrChangeKind.XmlSchemaCollectionChanged => $"xml schema collection changed from {Before} to {After}",
+        IrChangeKind.ClrTypeChanged => $"CLR type changed from {Before} to {After}",
         IrChangeKind.LengthChanged => $"length changed from {Before} to {After}",
         IrChangeKind.MinLengthChanged => $"minimum length changed from {Before} to {After}",
         IrChangeKind.DigitsChanged => $"digits changed from {Before} to {After}",

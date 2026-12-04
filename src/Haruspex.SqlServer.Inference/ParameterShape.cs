@@ -12,6 +12,18 @@ internal sealed record ParameterShape(string Name, Shape Type, bool HasDefault, 
     /// <summary>For a table-valued parameter of a table type the model defines, the type's name and definition; null otherwise.</summary>
     public (string Key, IrTableType Definition)? TableType { get; init; }
 
+    /// <summary>For a parameter of <c>xml(collection)</c> whose collection the IR can define, the collection's key; null otherwise.</summary>
+    public string? XmlSchemaCollection { get; init; }
+
+    /// <summary>For a parameter of a CLR type the IR can define, the type's key; null otherwise.</summary>
+    public string? ClrType { get; init; }
+
+    /// <summary>
+    /// The definitions of the collection and CLR type the parameter or its table type's columns are declared with, where the IR can
+    /// define them (0.48).
+    /// </summary>
+    public UserTypeDefinitions UserTypes { get; init; } = UserTypeDefinitions.None;
+
     /// <summary>
     /// For a parameter declared to hold JSON of a schema, what a non-null value of it parses to, which a caller is to send; null
     /// otherwise (docs/decisions/0143-a-parameter-s-json-may-be-declared.md).

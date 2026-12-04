@@ -417,8 +417,8 @@ public partial class BaselineFitTests(SqlServerFixture server)
     }
 
     /// <summary>
-    /// An <c>xml</c> schema collection changed under its name: the IR names it but doesn't hold its definition, so the operation
-    /// can't show it unchanged, and the call the application already makes fails against the new definition. Run in a database of
+    /// An <c>xml</c> schema collection changed under its name: the IR holds both definitions (0.48), which differ, so the operation
+    /// refuses it, and the call the application already makes fails against the new definition. Run in a database of
     /// its own, whose writes are committed, and called through SqlClient as the generated function's driver sends the value: a
     /// schema collection created in the shared database's open transaction deadlocks the call that uses it (observed, 1205).
     /// </summary>
@@ -430,7 +430,8 @@ public partial class BaselineFitTests(SqlServerFixture server)
         const string Procedure = "CREATE PROCEDURE drift.take @v xml(drift.sc) AS SELECT CAST(1 AS int) AS id;";
 
         var findings = IrFit.Of(Take(before, Procedure), Take(after, Procedure), new IrFitOptions());
-        Assert.Equal(["refused: drift.take parameters[\"@v\"]: type xml(drift.sc) can't be shown unchanged"], findings.Select(f => f.ToString()));
+        var finding = Assert.Single(findings);
+        Assert.Equal((IrChangeKind.XmlSchemaCollectionChanged, "parameters[\"@v\"]", IrFitVerdict.Refused), (finding.Change.Kind, finding.Change.Path, finding.Verdict));
 
         await using var database = await server.ScratchAsync();
         await database.ExecuteAsync("CREATE SCHEMA drift;", token);

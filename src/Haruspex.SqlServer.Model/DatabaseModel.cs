@@ -108,6 +108,7 @@ public sealed class DatabaseModel
             Descriptions = Descriptions,
             XmlSchemaCollections = XmlSchemaCollections,
             Sequences = Sequences,
+            Assemblies = Assemblies,
         };
 
     /// <summary>The XML schema collections, in source order: what a typed <c>xml</c> column, variable or parameter is bound to.</summary>
@@ -143,6 +144,23 @@ public sealed class DatabaseModel
 
     /// <summary>The sequence with this name, or null.</summary>
     public Sequence? FindSequence(ObjectName name) => sequences.GetValueOrDefault(name);
+
+    /// <summary>The assemblies, in source order: what a CLR type's values come from.</summary>
+    public IReadOnlyList<ClrAssembly> Assemblies
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = [.. value.OrderBy(a => a.Span, SourceSpan.InSourceOrder)];
+            assemblies = field.ToDictionary(a => a.Name, StringComparer.OrdinalIgnoreCase);
+        }
+    } = [];
+
+    private Dictionary<string, ClrAssembly> assemblies = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The assembly with this name, matched without case as the server matches an assembly's name; or null.</summary>
+    public ClrAssembly? FindAssembly(string name) => assemblies.GetValueOrDefault(name);
 
     /// <summary>
     /// Every extended property the source sets, in the order read: what the descriptions are found in, once the config file

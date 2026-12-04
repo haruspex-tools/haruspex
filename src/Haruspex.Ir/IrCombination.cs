@@ -134,7 +134,7 @@ public static partial class IrCombination
                 // Both documents are read with one config file, so the candidate's declarations are the application's.
                 Declarations = candidate.Declarations,
             };
-            document = document with { Folds = Folds(document) };
+            document = UserTypes(document) with { Folds = Folds(document) };
             return new IrCombined(document, [.. findings.Distinct().OrderBy(f => f.Object, StringComparer.Ordinal)]);
         }
 
@@ -242,6 +242,8 @@ public static partial class IrCombination
                 combined.Add(parameter with
                 {
                     Type = type,
+                    XmlSchemaCollection = KeptCollection(old.XmlSchemaCollection, parameter.XmlSchemaCollection, type),
+                    ClrType = type is IrUnknownType ? KeptClrType(old.ClrType, parameter.ClrType) : null,
                     HasDefault = old.HasDefault && parameter.HasDefault,
                     Description = Same(old.Description, parameter.Description),
                     Passing = old.IsOutput && parameter.IsOutput

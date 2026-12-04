@@ -39,6 +39,19 @@ public sealed record IrParameter(string Name, IrType Type, bool HasDefault, IrPa
     public string? TableType => Passing is IrPassedTable table ? table.TableType : null;
 
     /// <summary>
+    /// For a parameter of <c>xml</c> typed by a schema collection whose definition the document holds (0.48), the key of that
+    /// definition in <see cref="IrDocument.XmlSchemaCollections"/>; null for every other parameter, and for one whose collection's
+    /// schemas the source doesn't give.
+    /// </summary>
+    public string? XmlSchemaCollection { get; init; }
+
+    /// <summary>
+    /// For a parameter of a CLR user-defined type whose definition the document holds (0.48), the key of that definition in
+    /// <see cref="IrDocument.ClrTypes"/>; null for every other parameter.
+    /// </summary>
+    public string? ClrType { get; init; }
+
+    /// <summary>
     /// The database's description of the parameter (0.33), from an extended property the config file names; null when it has none. Documentation, not a claim, so
     /// <see cref="IrComparison"/> reports no change in it. Why: docs/decisions/0128-a-column-s-description-reaches-the-fields-that-are-that-column.md.
     /// </summary>

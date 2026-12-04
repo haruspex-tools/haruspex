@@ -253,6 +253,19 @@ public static class IrWireNames
     /// <summary>The member of how a table type's column is filled that <paramref name="name"/> names, or false when it names none.</summary>
     public static bool TryParse(string name, out IrColumnGeneration value) => ColumnGenerations.TryGetValue(name, out value);
 
+    /// <summary>An assembly's permission set (<c>permissionSet</c>, 0.48).</summary>
+    public static string Of(IrPermissionSet value) => value switch
+    {
+        IrPermissionSet.Safe => "safe",
+        IrPermissionSet.ExternalAccess => "external-access",
+        IrPermissionSet.Unsafe => "unsafe",
+    };
+
+    /// <summary>The permission set a name stands for.</summary>
+    public static bool TryParse(string name, out IrPermissionSet value) => PermissionSets.TryGetValue(name, out value);
+
+    private static readonly FrozenDictionary<string, IrPermissionSet> PermissionSets = Inverse<IrPermissionSet>(Of);
+
     private static readonly FrozenDictionary<string, IrColumnGeneration> ColumnGenerations = Inverse<IrColumnGeneration>(Of);
 
     private static readonly FrozenDictionary<string, IrScalarKind> ScalarKinds = Inverse<IrScalarKind>(Of);

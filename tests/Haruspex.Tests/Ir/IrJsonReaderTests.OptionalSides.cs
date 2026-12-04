@@ -45,7 +45,7 @@ public partial class IrJsonReaderTests
 
         Assert.Equal(OptionalPresencePath(), e.Path);
         Assert.Equal(
-            $"{OptionalPresencePath()} is \"optional\", which a side says only in a document labelled 0.47, and this one is labelled 0.46.",
+            $"{OptionalPresencePath()} is \"optional\", which a side says only in a document labelled 0.47 or later, and this one is labelled 0.46.",
             e.Message);
     }
 

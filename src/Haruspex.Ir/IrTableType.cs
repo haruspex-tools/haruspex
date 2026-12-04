@@ -33,7 +33,9 @@ public sealed record IrTableType(string Schema, string Name, EquatableArray<IrTa
 
     /// <summary>
     /// Whether it defines what <paramref name="other"/> does: the same name, columns, keys and conditions, wherever each is
-    /// defined; a fact of a column's type is compared by what it says, not by where it came from.
+    /// defined; a fact of a column's type is compared by what it says, not by where it came from. A column's <c>xml</c> schema
+    /// collection or CLR type is compared apart, by its own definition (0.48), so a document that holds it and one that doesn't define
+    /// the table type alike.
     /// </summary>
     /// <param name="other">The other definition.</param>
     public bool Defines(IrTableType other) =>
@@ -41,7 +43,16 @@ public sealed record IrTableType(string Schema, string Name, EquatableArray<IrTa
 
     /// <summary>The definition with every fact's source set aside.</summary>
     private static IrTableType Unplaced(IrTableType type) =>
-        type with { Columns = [.. type.Columns.Select(c => c with { Type = c.Type is { Facets: { } facets } scalar ? scalar with { Facets = Unplaced(facets) } : c.Type })] };
+        type with
+        {
+            // A column's collection or CLR type is defined apart (0.48), and compared apart: here, that the type's column is of it.
+            Columns = [.. type.Columns.Select(c => c with
+            {
+                Type = c.Type is { Facets: { } facets } scalar ? scalar with { Facets = Unplaced(facets) } : c.Type,
+                XmlSchemaCollection = null,
+                ClrType = null,
+            })],
+        };
 
     private static IrFacets Unplaced(IrFacets facets)
     {
