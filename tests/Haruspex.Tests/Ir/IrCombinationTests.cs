@@ -491,4 +491,25 @@ public partial class IrCombinationTests
             ["unbridgeable: queries/find.sql results[0][].channel: its text doesn't run against the baseline's database (The column o.channel is not found): ship the change to the database first, or the query in a later release"],
             Combine(baseline, candidate).Findings.Select(f => f.ToString()));
     }
+
+    private const string GetOrderDynamically = "CREATE PROCEDURE shop.get_order @order_id int AS EXEC (N'SELECT 1;');";
+
+    [Theory]
+    [InlineData(GetOrderDynamically, GetOrder, "baseline")]
+    [InlineData(GetOrder, GetOrderDynamically, "candidate")]
+    [InlineData(GetOrderDynamically, GetOrderDynamically, "candidate")]
+    public void Results_that_can_t_be_listed_in_either_keep_the_reason_of_the_one_that_says_so(string before, string after, string whose)
+    {
+        // An unknown always carries its reason (decision 0002), and a procedure whose results can't be listed is unknown as a
+        // whole, so the combined document says why, even when only the baseline's results can't be listed.
+        var baseline = Infer(before);
+        var candidate = Infer(after);
+
+        var combined = Combine(baseline, candidate).Document;
+
+        Assert.Null(combined.Objects.Single().Results);
+        var said = (whose == "baseline" ? baseline : candidate).Unknowns.Single(u => u.Path == "results");
+        Assert.Equal([said], combined.Unknowns.Where(u => u.Path == "results"));
+        Assert.Equal(IrUnknownReason.DynamicSql, said.Reason);
+    }
 }

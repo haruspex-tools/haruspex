@@ -362,16 +362,20 @@ public static partial class IrCombination
         /// <summary>
         /// The unknowns of the objects kept: the candidate's, and the baseline's in results at a place the candidate has none,
         /// since a value unknown in either is unknown in the combined result. A parameter unknown in one only can't be bridged, and
-        /// results that can't be listed in either are the candidate's or the baseline's whole unknown, which the candidate's
-        /// then says. An unknown only the baseline has places it in the baseline's source.
+        /// results that can't be listed in either are the combined object's whole unknown, which the candidate's says when
+        /// its results can't be listed and the baseline's otherwise. An unknown only the baseline has places it in the baseline's source.
         /// </summary>
         private EquatableArray<IrUnknown> Unknowns(List<IrObject> objects)
         {
             var kept = objects.ToDictionary(o => o.Id, StringComparer.Ordinal);
             var own = candidate.Unknowns.Where(u => kept.ContainsKey(u.Object)).ToList();
             var at = own.Select(u => (u.Object, u.Path)).ToHashSet();
-            var theirs = baseline.Unknowns.Where(u => kept.TryGetValue(u.Object, out var obj) && obj.Results is not null
-                && u.Path.StartsWith("results", StringComparison.Ordinal) && !at.Contains((u.Object, u.Path)));
+            // Results that can't be listed are unknown as a whole, and an unknown always says why (decision 0002): where only the
+            // baseline's can't be listed, the combined object's can't either, and only the baseline's unknown says why. Its unknowns
+            // inside a result have no result to sit in then, so only the whole one is taken.
+            var theirs = baseline.Unknowns.Where(u => kept.TryGetValue(u.Object, out var obj)
+                && (obj.Results is not null ? u.Path.StartsWith("results", StringComparison.Ordinal) : u.Path == "results")
+                && !at.Contains((u.Object, u.Path)));
             return [.. own, .. theirs];
         }
     }
