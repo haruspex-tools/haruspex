@@ -49,7 +49,7 @@ public partial class IrFieldTextTests
     [Fact]
     public void A_key_only_the_candidate_returns_is_said_to_be_missing_from_the_baseline() =>
         Assert.Equal(
-            "May be left out: the baseline doesn't return the key.",
+            "May be left out: the baseline's types this one accepts don't return the key.",
             LeftOut(
                 Combined(
                     "CREATE PROCEDURE shop.order_note AS SELECT o.order_id FROM shop.customer_order AS o;",
@@ -60,13 +60,38 @@ public partial class IrFieldTextTests
     [Fact]
     public void A_key_only_the_baseline_returns_is_said_to_be_missing_from_the_candidate() =>
         Assert.Equal(
-            "May be left out: the candidate doesn't return the key.",
+            "May be left out: the candidate's type here doesn't return the key.",
             LeftOut(
                 Combined(
                     "CREATE PROCEDURE shop.order_note AS SELECT o.order_id, o.note FROM shop.customer_order AS o;",
                     "CREATE PROCEDURE shop.order_note AS SELECT o.order_id FROM shop.customer_order AS o;"),
                 "note",
                 "shop.order_note"));
+
+    [Fact]
+    public void A_key_only_the_candidate_s_type_returns_claims_nothing_of_another_baseline_type_that_returns_it()
+    {
+        // Each branch pairs with its own: the candidate's first type has note, the baseline's first doesn't, so note has only the
+        // candidate's side there; but the baseline's second branch returns note at the same place, so "the baseline doesn't
+        // return the key" would be false.
+        var document = Combined(
+            """
+            CREATE PROCEDURE shop.order_note @order_id int AS
+            IF @order_id = 1 SELECT o.order_id, o.placed_at FROM shop.customer_order AS o
+            ELSE SELECT o.order_id, o.note FROM shop.customer_order AS o;
+            """,
+            """
+            CREATE PROCEDURE shop.order_note @order_id int AS
+            IF @order_id = 1 SELECT o.order_id, o.placed_at, o.note FROM shop.customer_order AS o
+            ELSE SELECT o.order_id, o.note FROM shop.customer_order AS o;
+            """);
+        var (type, note) = document.Types.SelectMany(t => t.Value.Fields.Select(f => (t.Key, Field: f))).Single(p => p.Field.Name == "note" && p.Field.Sides is IrCandidateOnly);
+        Assert.Contains(document.Types.Values, t => t.Fields.Any(f => f.Name == "note" && f.Presence != IrPresence.Optional));
+
+        Assert.Equal(
+            "May be left out: the baseline's types this one accepts don't return the key.",
+            Assert.Single(IrFieldText.Of(document, type, note, IrComments.All), l => l.StartsWith("May be left out", StringComparison.Ordinal)));
+    }
 
     [Theory]
     [InlineData(" FOR JSON PATH", " FOR JSON PATH, INCLUDE_NULL_VALUES", "the baseline leaves the key out when null where the candidate sends null")]

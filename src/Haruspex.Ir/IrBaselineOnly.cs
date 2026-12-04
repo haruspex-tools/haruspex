@@ -1,6 +1,6 @@
 namespace Haruspex.Ir;
 
-/// <summary>A combined field only the baseline returns: the candidate doesn't return the key.</summary>
+/// <summary>A combined field only the baseline returns: the candidate's type it is doesn't return the key.</summary>
 public sealed record IrBaselineOnly : IrFieldSides
 {
     /// <param name="baseline">The field as the baseline gives it.</param>

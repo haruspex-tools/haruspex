@@ -36,7 +36,8 @@ public static class IrFieldText
     }
 
     /// <summary>
-    /// Why a combined field may be left out, from its sides: a database whose side is missing doesn't return the key; a side that
+    /// Why a combined field may be left out, from its sides: where a side is missing, that database's types joined into this one
+    /// don't return the key; a side that
     /// says optional may leave it out; a side that leaves it out when null beside one that sends null can only be combined as
     /// optional. Where none of these holds, the sides alone combine to a key always there or left out only when null, so the
     /// combined key is optional because a type of one database at this place doesn't return the key. The candidate's side is
@@ -46,8 +47,10 @@ public static class IrFieldText
     /// </summary>
     private static string Combined(IrDocument document, IrFieldSides sides) => sides switch
     {
-        IrBaselineOnly => "the candidate doesn't return the key",
-        IrCandidateOnly => "the baseline doesn't return the key",
+        // Only the types joined at this place are shown: another of the same database's, paired with another type of a union,
+        // may return the key there, so neither cause claims the whole database.
+        IrBaselineOnly => "the candidate's type here doesn't return the key",
+        IrCandidateOnly => "the baseline's types this one accepts don't return the key",
         IrBothSides both => Both(document, both.Baseline, both.Candidate),
     };
 

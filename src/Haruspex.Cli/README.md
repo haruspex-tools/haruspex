@@ -189,8 +189,8 @@ and the JSON's shape, are in [the command line's page](../../docs/command-line.m
   that fails before writing removes nothing, and so does one narrowed by `--include`. The rule for a path the list may name is
   one, `OutputPath.Refusal`: the reader holds the last run's entries to it, and the list is built only from paths that meet it.
 - **No file that breaks its schema.** The IR, the list of files, the config file `init` writes, the JSON report and what
-  `explain --json` writes are each checked against their schema in `schemas/` before they are written, and one that breaks it is not written at all: the run
-  reports [HAR6045](../../docs/diagnostics/HAR6045.md) and exits with 3, a fault in haruspex
+  `explain --json` writes are each checked against their schema in `schemas/` before they are written, and one that breaks it
+  is not written at all: the run reports [HAR6045](../../docs/diagnostics/HAR6045.md) and exits with 3, a fault in haruspex
   ([decision 0164](../../docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md)). The list of files
   goes further: it is built from types that can't hold a list its schema refuses (`OutputPath`, a path `generate` writes, and
   `FilesList`, sorted and each path once), so for it the check is a backstop

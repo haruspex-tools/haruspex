@@ -551,8 +551,8 @@ public class ExplainTests
         using var placed = JsonDocument.Parse(Run(folder, "explain", "shop.order_summary", "placed_at", "--json").Output);
         using var count = JsonDocument.Parse(Run(folder, "explain", "shop.order_summary", "line_count", "--json").Output);
 
-        Assert.Contains("  absent: the baseline doesn't return the key\n", output, StringComparison.Ordinal);
-        Assert.Equal("the baseline doesn't return the key", placed.RootElement.GetProperty("fields")[0].GetProperty("absent").GetString());
+        Assert.Contains("  absent: the baseline's types this one accepts don't return the key\n", output, StringComparison.Ordinal);
+        Assert.Equal("the baseline's types this one accepts don't return the key", placed.RootElement.GetProperty("fields")[0].GetProperty("absent").GetString());
         Assert.False(count.RootElement.GetProperty("fields")[0].TryGetProperty("absent", out _));
     }
 

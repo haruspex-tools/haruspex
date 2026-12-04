@@ -10,7 +10,8 @@ namespace Haruspex.Tests.Ir;
 /// this place doesn't return the key" isn't recorded, but deduced from how combining makes a key optional, so it is checked here
 /// against the baseline's own types. A key made optional some other way would have no cause in this list, and fails here first.
 /// The pairs are those the review runs: each fixture with itself; with a baseline whose every <c>NOT NULL</c> is <c>NULL</c>
-/// (<c>IS NOT NULL</c> kept), each way round; and with one whose every type lacks its last key, each way round.
+/// (<c>IS NOT NULL</c> kept), each way round; with one whose every type lacks its last key, each way round; and with one that sends
+/// as null each key it leaves out when null, each way round.
 /// </summary>
 public class IrLeftOutCauseTests
 {
@@ -28,11 +29,19 @@ public class IrLeftOutCauseTests
             Types = document.Types.ToDictionary(t => t.Key, t => t.Value.Fields.Count > 1 ? t.Value with { Fields = [.. t.Value.Fields.SkipLast(1)] } : t.Value, StringComparer.Ordinal),
         };
         var nullable = Nullable(fixture);
+
+        // As if INCLUDE_NULL_VALUES were added to every FOR JSON: each key left out when null is sent as null instead.
+        var sent = document with
+        {
+            Types = document.Types.ToDictionary(t => t.Key, t => t.Value with { Fields = [.. t.Value.Fields.Select(f => f.Presence == IrPresence.OmittedWhenNull ? f with { Presence = IrPresence.Always } : f)] }, StringComparer.Ordinal),
+        };
         yield return ("with itself", document, document);
         yield return ("with a baseline lacking a key", lacking, document);
         yield return ("with a candidate lacking a key", document, lacking);
         yield return ("with a baseline whose NOT NULL is NULL", nullable, document);
         yield return ("with a candidate whose NOT NULL is NULL", document, nullable);
+        yield return ("with a baseline that sends null where it left the key out", sent, document);
+        yield return ("with a candidate that sends null where it left the key out", document, sent);
     }
 
     /// <summary>The fixture's document inferred again with every <c>NOT NULL</c> of its SQL but <c>IS NOT NULL</c> made <c>NULL</c>.</summary>
