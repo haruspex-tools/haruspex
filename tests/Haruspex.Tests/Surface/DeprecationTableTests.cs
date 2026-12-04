@@ -4,6 +4,7 @@ using Haruspex.Cli;
 using Haruspex.Diagnostics;
 using Haruspex.Schemas;
 using Haruspex.Tests.Cli;
+using Haruspex.Tests.Schemas;
 using JsonValue = Haruspex.Config.JsonValue;
 
 namespace Haruspex.Tests.Surface;
@@ -21,15 +22,21 @@ public partial class DeprecationTableTests
 
     private static Deprecations Table(string name) => name == "shipped" ? Deprecations.Shipped : InventedDeprecations.Table;
 
+    /// <summary>
+    /// Only an old name can leak: an invented one shipped would be read and warned of. A new name is a real one, which a real
+    /// entry may well share (<c>out</c>, <c>generate</c>).
+    /// </summary>
     [Fact]
     public void The_shipped_table_holds_none_of_the_tests_invented_names() =>
-        Assert.DoesNotContain(Deprecations.Shipped.Entries, s => InventedDeprecations.Table.Entries.Any(i => i.Kind == s.Kind && i.Where == s.Where && (i.Old == s.Old || i.New == s.New)));
+        Assert.DoesNotContain(Deprecations.Shipped.Entries, s => InventedDeprecations.Own.Any(i => i.Kind == s.Kind && i.Where == s.Where && i.Old == s.Old));
 
     [Theory]
     [MemberData(nameof(Tables))]
     public void Each_new_name_is_in_the_surface_and_each_old_one_only_as_deprecated(string table)
     {
-        var keys = PublicSurface.Of(Table(table)).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(PublicSurface.Key).ToHashSet(StringComparer.Ordinal);
+        // The invented keys are in a schema only as the rule for a key deprecation puts them there (Marked).
+        var schema = table == "shipped" ? ConfigSchema() : Marked(ConfigSchema());
+        var keys = PublicSurface.Of(Table(table), schema).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(PublicSurface.Name).ToHashSet(StringComparer.Ordinal);
 
         Assert.All(Table(table).Entries, e =>
         {
@@ -59,8 +66,9 @@ public partial class DeprecationTableTests
     [Fact]
     public void A_name_still_there_at_its_removal_version_is_found()
     {
-        Assert.Empty(Forgotten(InventedDeprecations.Table, "0.1.0"));
-        Assert.Equal(InventedDeprecations.Table.Entries.Count, Forgotten(InventedDeprecations.Table, "0.2.0").Count);
+        var invented = new Deprecations([.. InventedDeprecations.Own]);
+        Assert.Empty(Forgotten(invented, "0.1.0"));
+        Assert.Equal(InventedDeprecations.Own.Count, Forgotten(invented, "0.2.0").Count);
     }
 
     [Theory]
@@ -192,7 +200,7 @@ public partial class DeprecationTableTests
                     problems.Add($"{entry.OldShown}: the schema has no \"{entry.New}\" beside it");
                 if (properties?[entry.Old] is not JsonObject old || old["deprecated"]?.GetValue<bool>() != true)
                     problems.Add($"{entry.OldShown}: the schema doesn't mark \"{entry.Old}\" deprecated");
-                if (holder["dependentSchemas"]?[entry.Old]?.ToJsonString() != new JsonObject { ["not"] = new JsonObject { ["required"] = new JsonArray(entry.New) } }.ToJsonString())
+                if (holder["dependentSchemas"]?[entry.Old]?.ToJsonString() != Refusal(entry.New).ToJsonString())
                     problems.Add($"{entry.OldShown}: the schema doesn't refuse \"{entry.Old}\" beside \"{entry.New}\" (dependentSchemas)");
             }
         }
@@ -205,6 +213,13 @@ public partial class DeprecationTableTests
 
         return problems;
     }
+
+    /// <summary>
+    /// What a schema says beside an old key, under <c>dependentSchemas</c>, to refuse its new one with it: the new key may not be
+    /// there at all. Not <c>{ "not": { "required": [new] } }</c>, which Ajv's strict mode refuses (<c>strictRequired</c>), since the
+    /// <c>not</c> declares no property it requires.
+    /// </summary>
+    internal static JsonObject Refusal(string newKey) => new() { ["properties"] = new JsonObject { [newKey] = false } };
 
     /// <summary>The object schemas at <paramref name="segments"/>, through each <c>$ref</c> and each branch of an <c>anyOf</c> or <c>oneOf</c>.</summary>
     private static IEnumerable<JsonObject> Holders(JsonObject root, JsonNode? node, IReadOnlyList<string> segments)
@@ -281,12 +296,12 @@ public partial class DeprecationTableTests
         Assert.Empty(SchemaDisagreements(ConfigSchema(), Deprecations.Shipped));
 
     /// <summary>
-    /// The real schema with the invented keys added as the rule asks: each old key beside its new one, a copy of it marked
-    /// <c>deprecated</c>, the two refused together.
+    /// The real schema with the invented keys added as the rule asks (CONTRIBUTING.md): each old key beside its new one, a copy of
+    /// it marked <c>deprecated</c>, the two refused together (<see cref="Refusal"/>).
     /// </summary>
     private static JsonObject Marked(JsonObject schema)
     {
-        foreach (var entry in InventedDeprecations.Table.Of(DeprecatedKind.ConfigKey))
+        foreach (var entry in InventedDeprecations.Own.Where(e => e.Kind == DeprecatedKind.ConfigKey))
         {
             foreach (var holder in Holders(schema, schema, ConfigRenames.Segments(entry.Where)).ToList())
             {
@@ -296,7 +311,7 @@ public partial class DeprecationTableTests
                 properties[entry.Old] = old;
                 if (holder["dependentSchemas"] is not JsonObject dependent)
                     holder["dependentSchemas"] = dependent = [];
-                dependent[entry.Old] = new JsonObject { ["not"] = new JsonObject { ["required"] = new JsonArray(entry.New) } };
+                dependent[entry.Old] = Refusal(entry.New);
             }
         }
 
@@ -310,9 +325,31 @@ public partial class DeprecationTableTests
         var compiled = HaruspexSchema.FromText("haruspex.schema.json", schema.ToJsonString(), comments: true);
 
         Assert.Empty(SchemaDisagreements(schema, InventedDeprecations.Table));
-        Assert.Empty(Schemas.SchemaErrors.Of(compiled, """{ "outFolder": "out", "procedures": { "sales.get_order": { "typeName": "Order" } } }"""));
-        Assert.NotEmpty(Schemas.SchemaErrors.Of(compiled, """{ "outFolder": "out", "out": "out" }"""));
+        Assert.Empty(SchemaErrors.Of(compiled, """{ "outFolder": "out", "procedures": { "sales.get_order": { "typeName": "Order" } } }"""));
+        Assert.NotEmpty(SchemaErrors.Of(compiled, """{ "outFolder": "out", "out": "out" }"""));
         Assert.NotEmpty(SchemaDisagreements(ConfigSchema(), InventedDeprecations.Table));
+    }
+
+    /// <summary>
+    /// A key deprecated as the rule asks keeps the schema one that Ajv compiles in strict mode, as an editor or a consumer would,
+    /// and Ajv takes the old key and refuses both: so the first real rename isn't the first time the rule is tried.
+    /// </summary>
+    [Fact]
+    public void A_schema_that_marks_a_key_as_the_rule_asks_compiles_in_ajv_s_strict_mode_and_takes_the_old_key()
+    {
+        using var folder = new TempDirectory();
+        var path = folder.File("haruspex.schema.json", Marked(ConfigSchema()).ToJsonString());
+
+        var verdicts = AjvVerdicts.Of(path, new Dictionary<string, string>
+        {
+            ["old"] = """{ "outFolder": "out", "procedures": { "sales.get_order": { "typeName": "Order" } } }""",
+            ["both"] = """{ "outFolder": "out", "out": "out" }""",
+            ["both in a procedure"] = """{ "procedures": { "sales.get_order": { "typeName": "Order", "name": "Order" } } }""",
+        });
+
+        Assert.Empty(verdicts["old"]);
+        Assert.NotEmpty(verdicts["both"]);
+        Assert.NotEmpty(verdicts["both in a procedure"]);
     }
 
     [Fact]

@@ -2,9 +2,9 @@ namespace Haruspex.Tests.Surface;
 
 /// <summary>
 /// A table of deprecations of invented names, each an old spelling of a real one, which only the tests hold: the mechanism is
-/// proved on them, since the table haruspex ships (<see cref="Deprecations.Shipped"/>) is empty. Each new name is real, so a run
-/// that uses the old one can be compared with a run of the new. A test fails if the shipped table ever shares a name with this one
-/// (<c>DeprecationTableTests</c>).
+/// proved on them, whatever the table haruspex ships (<see cref="Deprecations.Shipped"/>) holds. Each new name is real, so a run
+/// that uses the old one can be compared with a run of the new. A test fails if the shipped table ever shares an old name with this
+/// one (<c>DeprecationTableTests</c>).
 /// </summary>
 internal static class InventedDeprecations
 {
@@ -30,5 +30,11 @@ internal static class InventedDeprecations
     public static Deprecation Actions { get; } = new(DeprecatedKind.EnvironmentVariable, "", "HARUSPEX_GITHUB_ACTIONS", "GITHUB_ACTIONS", Since);
 
     /// <summary>Every invented deprecation.</summary>
-    public static Deprecations Table { get; } = new([OutFolder, TypeName, Loose, JsonSchemaEmitter, Build, Output, CheckOutput, ShortD, Actions]);
+    public static IReadOnlyList<Deprecation> Own { get; } = [OutFolder, TypeName, Loose, JsonSchemaEmitter, Build, Output, CheckOutput, ShortD, Actions];
+
+    /// <summary>
+    /// The shipped table with the invented deprecations added, as a build that shipped them would hold them: so a check proved on
+    /// it holds beside every real entry, and a real entry doesn't fail the checks of the invented ones.
+    /// </summary>
+    public static Deprecations Table { get; } = new([.. Deprecations.Shipped.Entries, .. Own]);
 }

@@ -14,7 +14,8 @@ namespace Haruspex.Tests.Surface;
 /// deprecated name (from the table). Why: docs/decisions/0171-a-name-is-deprecated-before-it-is-removed.md.
 /// </summary>
 /// <remarks>
-/// A line is a name, the key, then sometimes a note in parentheses that isn't part of it: <c>exit code 2 (a usage error)</c>. A
+/// A line is a name, then sometimes a note in parentheses: <c>exit code 2 (a usage error)</c>. The note is what the name means (what
+/// an alias stands for, what an exit code says, how many values an argument takes), so a released line may not change it. A
 /// deprecated name's line starts <c>deprecated </c> and then the key the name had: <c>deprecated option generate --output -&gt;
 /// --out (since 0.1.0, removed in 0.2.0)</c>. So a name renamed shows as its line turning into a deprecated one, and a name
 /// removed as a line gone.
@@ -22,11 +23,14 @@ namespace Haruspex.Tests.Surface;
 internal static partial class PublicSurface
 {
     /// <summary>The surface of this build, with <paramref name="table"/>'s deprecations: each line, ending in a line break.</summary>
-    public static string Of(Deprecations table)
+    public static string Of(Deprecations table) =>
+        Of(table, JsonNode.Parse(File.ReadAllText(Path.Combine(RepositoryPaths.Root, "schemas", "haruspex.schema.json")))!.AsObject());
+
+    /// <summary>The surface of this build, with <paramref name="table"/>'s deprecations and the config file's keys from <paramref name="schema"/>.</summary>
+    public static string Of(Deprecations table, JsonObject schema)
     {
-        using var schema = File.OpenRead(Path.Combine(RepositoryPaths.Root, "schemas", "haruspex.schema.json"));
         var lines = new List<string>();
-        lines.AddRange(Config(JsonNode.Parse(schema)!.AsObject()));
+        lines.AddRange(Config(schema));
         lines.AddRange(CommandLine(HaruspexCli.Build(TextWriter.Null, TextWriter.Null, ".", Terminal.Plain)));
         lines.AddRange(Variables());
         lines.AddRange(HaruspexCli.ExitCodes.Meanings.Select(m => $"exit code {m.Code} ({m.Meaning})"));
@@ -34,8 +38,8 @@ internal static partial class PublicSurface
         return string.Concat(lines.Select(l => l + "\n"));
     }
 
-    /// <summary>A line's key: the name, without the note in parentheses that may follow it.</summary>
-    public static string Key(string line) => line.IndexOf(" (", StringComparison.Ordinal) is var at and >= 0 ? line[..at] : line;
+    /// <summary>A line's name, without the note in parentheses that may follow it.</summary>
+    public static string Name(string line) => line.IndexOf(" (", StringComparison.Ordinal) is var at and >= 0 ? line[..at] : line;
 
     /// <summary>The key an entry's old name had before it was deprecated, as the surface wrote it.</summary>
     public static string OldKey(Deprecation entry) => entry.Kind switch
@@ -70,16 +74,22 @@ internal static partial class PublicSurface
     /// </summary>
     public static List<string> Gone(string released, string current, string upcoming)
     {
-        var now = current.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(Key).ToHashSet(StringComparer.Ordinal);
+        var now = current.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToDictionary(Name, StringComparer.Ordinal);
         var problems = new List<string>();
         foreach (var line in released.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
-            var key = Key(line);
-            if (now.Contains(key))
+            var key = Name(line);
+            if (now.TryGetValue(key, out var kept))
+            {
+                // The note is the meaning: what an alias stands for, what an exit code means, how many values an argument takes.
+                if (kept != line)
+                    problems.Add($"{line}: a released name whose meaning changed, to \"{kept}\". A name never changes meaning: give the new meaning a name of its own.");
                 continue;
+            }
+
             if (!key.StartsWith("deprecated ", StringComparison.Ordinal))
             {
-                if (!now.Any(k => k.StartsWith($"deprecated {key} -> ", StringComparison.Ordinal)))
+                if (!now.Keys.Any(k => k.StartsWith($"deprecated {key} -> ", StringComparison.Ordinal)))
                     problems.Add($"{key}: a released name, gone without a release that warned of it. Put it in the table of deprecations (Deprecations.Shipped) instead.");
             }
             else
@@ -95,6 +105,15 @@ internal static partial class PublicSurface
 
     [GeneratedRegex(@"removed in (?<version>\d+\.\d+\.\d+)\)$")]
     private static partial Regex Removal();
+
+    /// <summary>The first version haruspex is released as: before it is made, no surface has been released.</summary>
+    public const string FirstRelease = "0.1.0";
+
+    /// <summary>
+    /// Whether a release has been made before <paramref name="upcoming"/>, so that its surface must have been frozen (packaging/npm/README.md):
+    /// every version after the first follows one.
+    /// </summary>
+    public static bool Released(string upcoming) => Deprecation.Parse(upcoming) > Deprecation.Parse(FirstRelease);
 
     /// <summary>
     /// The version the next release from this branch will carry, as <c>HaruspexUpcomingVersion</c> in Directory.Build.props says,
@@ -115,7 +134,8 @@ internal static partial class PublicSurface
     /// <summary>
     /// The config file's keys and values, from its schema: each property is a key, each word an <c>enum</c> or <c>const</c> allows a
     /// value. A key a person chooses (a procedure's name) is <c>*</c>, an array's items <c>[]</c>. The schema's <c>not</c> and
-    /// <c>dependentSchemas</c> say what isn't allowed, so they are not read.
+    /// <c>dependentSchemas</c> say what isn't allowed, so they are not read. A key marked <c>deprecated</c> is an old name the table
+    /// renames, and is listed from the table, as a deprecated line.
     /// </summary>
     private static SortedSet<string> Config(JsonObject schema)
     {
@@ -144,6 +164,8 @@ internal static partial class PublicSurface
 
         foreach (var (name, property) in schema["properties"]?.AsObject() ?? [])
         {
+            if (property is JsonObject marked && marked["deprecated"]?.GetValue<bool>() == true)
+                continue;
             lines.Add($"config key {Joined(path, name)}");
             Walk(root, property, Joined(path, name), lines, refs);
         }

@@ -21,10 +21,40 @@ public class PublicSurfaceTests
     public void No_name_the_last_release_had_is_gone_except_at_its_removal_version()
     {
         // Before the first release no name has been carried by one, and every name may still change (decision 0163).
-        if (!File.Exists(ReleasedPath))
+        if (!PublicSurface.Released(PublicSurface.Upcoming))
             return;
 
+        Assert.True(File.Exists(ReleasedPath), $"{PublicSurface.Upcoming} follows a release, and {ReleasedPath} doesn't hold that release's surface: freeze it as packaging/npm/README.md says.");
         Assert.Empty(PublicSurface.Gone(File.ReadAllText(ReleasedPath), PublicSurface.Of(Deprecations.Shipped), PublicSurface.Upcoming));
+    }
+
+    [Theory]
+    [InlineData("0.1.0", false)]
+    [InlineData("0.1.1", true)]
+    [InlineData("0.2.0", true)]
+    [InlineData("1.0.0", true)]
+    public void A_released_surface_is_required_from_the_version_after_the_first_release(string upcoming, bool required) =>
+        Assert.Equal(required, PublicSurface.Released(upcoming));
+
+    [Fact]
+    public void A_released_name_that_keeps_its_name_and_changes_its_meaning_is_found()
+    {
+        var released = PublicSurface.Of(Deprecations.Shipped);
+        string[] changed =
+        [
+            released.Replace("option generate -o (alias of --out)\n", "option generate -o (alias of --config)\n", StringComparison.Ordinal),
+            released.Replace("exit code 2 (", "exit code 2 (not ", StringComparison.Ordinal),
+            released.Replace("argument explain <object> (1 to 1)\n", "argument explain <object> (0 to 1)\n", StringComparison.Ordinal),
+        ];
+
+        Assert.All(changed, current =>
+        {
+            Assert.NotEqual(released, current);
+            Assert.Single(PublicSurface.Gone(released, current, "0.2.0"));
+        });
+        Assert.Equal(
+            ["option generate -o (alias of --out): a released name whose meaning changed, to \"option generate -o (alias of --config)\". A name never changes meaning: give the new meaning a name of its own."],
+            PublicSurface.Gone(released, changed[0], "0.2.0"));
     }
 
     [Fact]

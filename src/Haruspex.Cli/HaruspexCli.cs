@@ -99,8 +99,9 @@ internal static class HaruspexCli
         if (unknown.Count > 0 || parsed.Errors.Count > 0 || both.Count > 0)
         {
             // An option haruspex doesn't know is named alone: what follows it is most likely its value, which the parser reports
-            // as an argument too many, so naming that as well would point at the wrong token.
-            foreach (var message in unknown.Count > 0 ? unknown : parsed.Errors.Select(e => e.Message))
+            // as an argument too many, so naming that as well would point at the wrong token. So is an option under both its names:
+            // the parser takes the two as one option given twice, and its error would point at the wrong fault.
+            foreach (var message in unknown.Count > 0 ? unknown : both.Count > 0 ? [] : parsed.Errors.Select(e => e.Message))
                 error.WriteLine(CliCodes.BadCommandLine.At(null, message));
             foreach (var twice in both)
                 error.WriteLine(twice);

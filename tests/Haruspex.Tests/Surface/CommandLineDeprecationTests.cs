@@ -86,7 +86,8 @@ public class CommandLineDeprecationTests
         var run = In(["generate", "--output", "a", "--out", "b"]);
 
         Assert.Equal(2, run.ExitCode);
-        Assert.Contains("haruspex: error HAR6019: --output and --out are one option, --output its old name, so one of the two would be dropped: give --out alone.\n", run.Error, StringComparison.Ordinal);
+        // The parser, given both as one option, counts two values where one is taken: that error would point at the wrong fault.
+        Assert.Equal("haruspex: error HAR6019: --output and --out are one option, --output its old name, so one of the two would be dropped: give --out alone.\nRun 'haruspex --help' for usage.\n", run.Error);
         Assert.DoesNotContain(run.Files.Keys, f => f.StartsWith("a/", StringComparison.Ordinal) || f.StartsWith("b/", StringComparison.Ordinal));
     }
 
