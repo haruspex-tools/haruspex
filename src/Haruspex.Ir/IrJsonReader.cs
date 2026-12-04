@@ -617,30 +617,36 @@ public static class IrJsonReader
 
     private static IrParameter Parameter(IrJsonObject json)
     {
-        var parameter = new IrParameter(json.String("name"), Type(json.Object("type")), json.Boolean("hasDefault"), json.Boolean("output"))
-        {
-            TableType = json.OptionalString("tableType"),
-            Description = Description(json),
-            Content = json.Optional("content") is null ? null : Type(json.Object("content")),
-        };
-        parameter = NullArgument(json, parameter);
+        var name = json.String("name");
+        var type = Type(json.Object("type"));
+        var hasDefault = json.Boolean("hasDefault");
+        var output = json.Boolean("output");
+        var tableType = json.OptionalString("tableType");
+        if (output && tableType is not null)
+            throw new IrFormatException(json.PathOf("output"), "is true for a table-valued parameter, which SQL Server can't declare OUTPUT (error 352: it must be READONLY, and READONLY OUTPUT is a syntax error).");
+        var description = Description(json);
+        var content = json.Optional("content") is null ? null : Type(json.Object("content"));
+        var untestedAs = output ? "an OUTPUT" : tableType is not null ? "a table-valued" : null;
+        var nullArgument = NullArgument(json, hasDefault, untestedAs);
+        IrPassing passing = output ? new IrPassedOut() : tableType is not null ? new IrPassedTable(tableType) : new IrPassedIn(nullArgument);
         json.End();
-        return parameter;
+        return new IrParameter(name, type, hasDefault, passing) { Description = description, Content = content };
     }
 
     /// <summary>
     /// What a NULL argument does to a parameter (0.43): <c>refusesNull</c> true with <c>refusedBy</c>, each error that ends a path
     /// the NULL takes; or <c>acceptedBecause</c> alone, reasons of the rule <c>null-accepted</c>; or neither, a parameter that may be
-    /// NULL with nothing said. Each flag is written only true, and each list only beside what it explains and never empty. An
-    /// <c>OUTPUT</c> or table-valued parameter is never refused. A refused one with a default may say that default is refused too
-    /// (0.45, <c>defaultRefused</c>), and no other.
+    /// NULL with nothing said. Each flag is written only true, and each list only beside what it explains and never empty. A refused
+    /// parameter with a default may say that default is refused too (0.45, <c>defaultRefused</c>), and no other. Only an input
+    /// parameter that isn't table-valued holds either: <paramref name="untestedAs"/> names an <c>OUTPUT</c> or table-valued one, whose
+    /// NULL argument is untested, and null for any other.
     /// </summary>
-    private static IrParameter NullArgument(IrJsonObject json, IrParameter parameter)
+    private static IrNullArgument NullArgument(IrJsonObject json, bool hasDefault, string? untestedAs)
     {
         var defaultRefused = json.OptionalBoolean("defaultRefused");
         if (defaultRefused is false)
             throw new IrFormatException(json.PathOf("defaultRefused"), "is false, which is never written: a parameter whose default isn't a NULL it refuses leaves it out.");
-        if (defaultRefused is true && !parameter.HasDefault)
+        if (defaultRefused is true && !hasDefault)
             throw new IrFormatException(json.PathOf("defaultRefused"), "is true, but hasDefault is false: only a parameter with a default has a refused one.");
         var refusesNull = json.OptionalBoolean("refusesNull");
         if (refusesNull is false)
@@ -652,22 +658,24 @@ public static class IrJsonReader
             if (defaultRefused is true)
                 throw NotRefused(json);
             if (!json.Has("acceptedBecause"))
-                return parameter;
+                return new IrNullUntested();
             EquatableArray<IrNullReason> reasons = [.. json.Array("acceptedBecause").Select(r => Reason(IrJsonObject.At(r.Item, r.Path)))];
             if (reasons.Count == 0)
                 throw new IrFormatException(json.PathOf("acceptedBecause"), "is empty: a parameter accepted for no reason given leaves it out.");
             if (reasons.Select((r, k) => (r, k)).FirstOrDefault(p => p.r.Rule != IrNullRule.NullAccepted) is ({ } other, var k))
                 throw new IrFormatException($"{json.PathOf("acceptedBecause")}[{k}].rule", $"is \"{IrWireNames.Of(other.Rule)}\": a parameter's reason is {IrWireNames.Of(IrNullRule.NullAccepted)}.");
-            return parameter with { Null = new IrNullAccepted(reasons) };
+            return untestedAs is null
+                ? new IrNullAccepted(reasons)
+                : throw new IrFormatException(json.PathOf("acceptedBecause"), $"is given for {untestedAs} parameter, whose NULL argument is never tested.");
         }
 
-        if (parameter.IsOutput || parameter.TableType is not null)
-            throw new IrFormatException(json.PathOf("refusesNull"), $"is true for {(parameter.IsOutput ? "an OUTPUT" : "a table-valued")} parameter, which is never refused NULL.");
+        if (untestedAs is not null)
+            throw new IrFormatException(json.PathOf("refusesNull"), $"is true for {untestedAs} parameter, which is never refused NULL.");
         if (json.Has("acceptedBecause"))
             throw new IrFormatException(json.PathOf("acceptedBecause"), "is given, but refusesNull is true: a parameter that refuses NULL isn't accepted.");
         EquatableArray<IrRefusal> refusals = [.. json.Array("refusedBy").Select(r => Refusal(IrJsonObject.At(r.Item, r.Path)))];
         return refusals.Count > 0
-            ? parameter with { Null = new IrNullRefused(refusals, defaultRefused is true) }
+            ? new IrNullRefused(refusals, defaultRefused is true)
             : throw new IrFormatException(json.PathOf("refusedBy"), "is empty, but refusesNull is true: a refused parameter names what refuses it.");
     }
 

@@ -23,13 +23,13 @@ public class IrDocumentFoldsTests
     /// <summary>A document whose one canonical set stands in <paramref name="place"/>, nested in an array where it can be.</summary>
     private static IrDocument WithSetIn(string place) => place switch
     {
-        "parameter" => Empty with { Objects = [Procedure([new IrParameter("@states", new IrArray(State), HasDefault: false, IsOutput: false)], [])] },
+        "parameter" => Empty with { Objects = [Procedure([new IrParameter("@states", new IrArray(State), HasDefault: false, Passing: new IrPassedIn())], [])] },
         "result" => Empty with { Objects = [Procedure([], [new IrResult(IrEncoding.Json, new IrArray(State), [])])] },
         "named type's field" => Empty with { Types = new Dictionary<string, IrObjectType> { ["Row"] = new([new IrField("state", State, IrPresence.Always, [])]) } },
         "table type's column" => Empty with
         {
             // A type with an identity column has no row type, so the parameter that takes it is unknown.
-            Objects = [Procedure([new IrParameter("@crates", new IrUnknownType(IrUnknownReason.UnsupportedSqlType), HasDefault: false, IsOutput: false) { TableType = "depot.crate_list" }], [])],
+            Objects = [Procedure([new IrParameter("@crates", new IrUnknownType(IrUnknownReason.UnsupportedSqlType), HasDefault: false, Passing: new IrPassedTable("depot.crate_list"))], [])],
             Unknowns = [new IrUnknown("depot.p", "parameters.@crates", IrUnknownReason.UnsupportedSqlType, "The table type depot.crate_list has an identity column.", "procedures/p.sql:2:5")],
             TableTypes = new Dictionary<string, IrTableType>
             {

@@ -8,14 +8,35 @@ namespace Haruspex.Ir;
 /// value against before sending it (a longer string is cut short, a decimal of more places rounded).
 /// </param>
 /// <param name="HasDefault">Whether the caller may omit it.</param>
-/// <param name="IsOutput">Whether it is an output parameter.</param>
-public sealed record IrParameter(string Name, IrType Type, bool HasDefault, bool IsOutput)
+/// <param name="Passing">How it is passed: input, with what a NULL argument does; <c>OUTPUT</c>; or table-valued.</param>
+public sealed record IrParameter(string Name, IrType Type, bool HasDefault, IrPassing Passing)
 {
     /// <summary>
-    /// For a table-valued parameter whose type the document defines (0.26), the key of its definition in
-    /// <see cref="IrDocument.TableTypes"/>; null for every other parameter.
+    /// How it is passed (<see cref="IrPassing"/>): input, with what a NULL argument does; <c>OUTPUT</c>; or table-valued, with the
+    /// key of its type. One value, so an <c>OUTPUT</c> or table-valued parameter can't hold a NULL argument the body was never
+    /// tested for, and a table-valued one can't be <c>OUTPUT</c>.
     /// </summary>
-    public string? TableType { get; init; }
+    public IrPassing Passing
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = value;
+        }
+    } = Passing ?? throw new ArgumentNullException(nameof(Passing));
+
+    // IsOutput, TableType and Null are read from Passing, as the four below them are from Null, never stored, and can't be set: they
+    // stay for the code that only reads a parameter. Code that builds or writes a parameter uses Passing.
+
+    /// <summary>Whether it is an <c>OUTPUT</c> parameter (<see cref="IrPassedOut"/>).</summary>
+    public bool IsOutput => Passing is IrPassedOut;
+
+    /// <summary>
+    /// For a table-valued parameter (0.26), the key of its type's definition in <see cref="IrDocument.TableTypes"/>
+    /// (<see cref="IrPassedTable.TableType"/>); null for every other parameter.
+    /// </summary>
+    public string? TableType => Passing is IrPassedTable table ? table.TableType : null;
 
     /// <summary>
     /// The database's description of the parameter (0.33), from an extended property the config file names; null when it has none. Documentation, not a claim, so
@@ -31,23 +52,14 @@ public sealed record IrParameter(string Name, IrType Type, bool HasDefault, bool
     public IrType? Content { get; init; }
 
     /// <summary>
-    /// What a NULL argument does (0.43): untested, accepted with why, or refused with what refuses it, one value so the three can't
-    /// disagree (<see cref="IrNullArgument"/>). Untested unless a walk of the body said otherwise. Inference walks no OUTPUT or
-    /// table-valued parameter, and the reader refuses one that is refused; nothing here holds either.
+    /// What a NULL argument does (0.43): an input parameter's (<see cref="IrPassedIn.Null"/>), and untested for an <c>OUTPUT</c> or
+    /// table-valued one, which holds none.
     /// </summary>
-    public IrNullArgument Null
-    {
-        get;
-        init
-        {
-            ArgumentNullException.ThrowIfNull(value);
-            field = value;
-        }
-    } = new IrNullUntested();
+    public IrNullArgument Null => Passing is IrPassedIn input ? input.Null : Untested;
 
     // The four below are read from Null, never stored, and can't be set: they stay for the code that only reads a parameter (the
     // comparison, the fit, the Zod emitter, explain and the tests), which would otherwise each switch over the cases to ask one
-    // question. Code that builds or writes a parameter uses Null.
+    // question.
 
     /// <summary>For a refused parameter, each statement that ends a path the NULL takes (<see cref="IrNullRefused.By"/>); empty for every other.</summary>
     public EquatableArray<IrRefusal> RefusedBy => Null is IrNullRefused refused ? refused.By : [];
@@ -69,4 +81,7 @@ public sealed record IrParameter(string Name, IrType Type, bool HasDefault, bool
 
     /// <summary>Whether a caller may leave it out: it has a default, and that default is not a NULL the procedure refuses.</summary>
     public bool MayBeLeftOut => HasDefault && !DefaultRefused;
+
+    /// <summary>The NULL argument of every parameter that holds none.</summary>
+    private static readonly IrNullUntested Untested = new();
 }

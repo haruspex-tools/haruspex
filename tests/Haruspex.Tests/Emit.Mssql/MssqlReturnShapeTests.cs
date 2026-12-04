@@ -16,7 +16,7 @@ public class MssqlReturnShapeTests
     private static IrObject Procedure(IrParameter[] parameters, bool returnsCode, params IrResult[] results) =>
         new("shop.get_order", "GetOrder", IrObjectKind.Procedure, "p.sql:1:1", [.. parameters], [.. results]) { ReturnsCode = returnsCode };
 
-    private static readonly IrParameter Output = new("@lines", Int, true, true);
+    private static readonly IrParameter Output = new("@lines", Int, true, new IrPassedOut());
 
     [Fact]
     public void Each_shape_is_named_as_the_module_writes_it()

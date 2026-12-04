@@ -396,7 +396,7 @@ public class DiagnosticMessagesTests
         (5006, () => Emitted(Document(
             new() { ["GetOrderParams"] = Row(Number) },
             Rows("shop.list_orders", "GetOrderParams"),
-            new IrObject("shop.get_order", "GetOrder", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@order_id", Number, false, false)], [])))),
+            new IrObject("shop.get_order", "GetOrder", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@order_id", Number, false, new IrPassedIn())], [])))),
         (5101, () => JsonSchemaEmitter.Emit(Document(
             new() { ["GetBasket"] = Row(Number) },
             new IrObject("shop.get_basket", "GetBasket", IrObjectKind.Procedure, "p.sql:1:1", [], [new IrResult(IrEncoding.Json, new IrRef("GetBasket"), [])]))).Diagnostics.Select(d => d.ToString())),
@@ -405,10 +405,10 @@ public class DiagnosticMessagesTests
         (5008, () => Emitted(Document(new() { ["Row"] = new([new IrField("__proto__", Number, IrPresence.Always, [])]) }, Rows("s.p", "Row")))),
         (5009, () => Emitted(Document(new() { ["Row"] = new([new IrField("constructor", Number, IrPresence.Always, [])]) }, Rows("s.p", "Row")))),
         (5205, () => MssqlEmitter.Emit(
-            Document([], new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@__proto__", Number, false, false)], [])),
+            Document([], new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@__proto__", Number, false, new IrPassedIn())], [])),
             new MssqlOptions()).Diagnostics.Select(d => d.ToString())),
         (5206, () => MssqlEmitter.Emit(
-            Document([], new IrObject("shop.describe_product", "DescribeProduct", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@spec", new IrScalar(IrScalarKind.Xml, null, "xml"), false, true)], [])),
+            Document([], new IrObject("shop.describe_product", "DescribeProduct", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@spec", new IrScalar(IrScalarKind.Xml, null, "xml"), false, new IrPassedOut())], [])),
             new MssqlOptions()).Diagnostics.Select(d => d.ToString())),
         (5203, () => MssqlEmitter.Emit(
             Document([], new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [], [new IrResult(IrEncoding.Rowset, new IrArray(new IrScalar(IrScalarKind.Number, IrFormat.Int32, "int")), []) { Name = "__proto__" }])),
@@ -416,7 +416,7 @@ public class DiagnosticMessagesTests
         (5204, () => MssqlEmitter.Emit(
             Document(
                 new() { ["LinesRow"] = new([new IrField("qty", new IrScalar(IrScalarKind.Number, null, "numeric"), IrPresence.Always, [])]) { Identity = new IrTypeIdentity(IrTypeOwner.TableType, "s.lines", "<s.lines>") } },
-                new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@t", new IrArray(new IrRef("LinesRow")), true, false) { TableType = "s.lines" }], [])) with
+                new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@t", new IrArray(new IrRef("LinesRow")), true, new IrPassedTable("s.lines"))], [])) with
             {
                 TableTypes = new Dictionary<string, IrTableType> { ["s.lines"] = new("s", "lines", [new IrTableColumn("qty", "numeric", false)], "t.sql:1:1") }.ToEquatableMap(t => t.Key, t => t.Value),
             },

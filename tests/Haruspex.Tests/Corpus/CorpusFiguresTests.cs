@@ -241,7 +241,7 @@ public class CorpusFiguresTests
     [Fact]
     public void A_parameter_of_unknown_type_is_counted_by_reason_and_not_as_a_field()
     {
-        var parameter = new IrParameter("@rows", new IrUnknownType(IrUnknownReason.UnsupportedSqlType), HasDefault: false, IsOutput: false);
+        var parameter = new IrParameter("@rows", new IrUnknownType(IrUnknownReason.UnsupportedSqlType), HasDefault: false, Passing: new IrPassedIn());
         var document = new IrDocument(
             new IrSource("tsql"),
             [Procedure("s.load", []) with { Parameters = [parameter] }],

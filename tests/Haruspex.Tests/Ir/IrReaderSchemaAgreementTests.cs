@@ -291,6 +291,17 @@ public class IrReaderSchemaAgreementTests
         ["refused by errors without refusing NULL"] = (NullDefault, json => DefaultRefusedParameter(json).Remove("refusesNull"), null),
         ["refusing NULL with reasons it is accepted"] = (NullDefault, json => DefaultRefusedParameter(json)["acceptedBecause"] = AcceptingParameter(json)["acceptedBecause"]!.DeepClone(), null),
 
+        // An OUTPUT or a table-valued parameter's NULL argument is untested: inference walks neither, so neither is refused nor says
+        // why NULL is accepted, a refused default included.
+        ["refusing NULL on an OUTPUT parameter"] = (NullDefault, json => Refused(OutputParameter(json), json, defaultRefused: false), null),
+        ["refusing an OUTPUT parameter's NULL default"] = (NullDefault, json => Refused(OutputParameter(json), json, defaultRefused: true), null),
+        ["reasons an OUTPUT parameter's NULL is accepted"] = (NullDefault, json => Accepted(OutputParameter(json), json), null),
+        ["refusing NULL on a table-valued parameter"] = (NullDefault, json => Refused(TableValuedParameter(json), json, defaultRefused: false), null),
+        ["refusing a table-valued parameter's NULL default"] = (NullDefault, json => Refused(TableValuedParameter(json), json, defaultRefused: true), null),
+        ["reasons a table-valued parameter's NULL is accepted"] = (NullDefault, json => Accepted(TableValuedParameter(json), json), null),
+        // A table-valued parameter is never OUTPUT, which SQL Server can't declare (error 352).
+        ["an OUTPUT table-valued parameter"] = (NullDefault, json => TableValuedParameter(json)["output"] = true, null),
+
         ["a field unnamed false"] = (Unnamed, json => UnnamedField(json)["unnamed"] = false, null),
         ["a column without a name in an object of JSON"] = (Unnamed, json => json["types"]!["OrderRow"]!["fields"]!.AsArray().Add(JsonNode.Parse("""{ "unnamed": true, "type": { "kind": "number", "format": "int32", "sql": "int" }, "presence": "always", "nullable": false }""")), RowsOnly),
 
@@ -345,6 +356,32 @@ public class IrReaderSchemaAgreementTests
         {
             var ours = SchemaErrors(d.Value);
             Assert.True(ours.Count == 0 == (verdicts[d.Key].Count == 0), $"{d.Key}: Ajv says {Verdict(verdicts[d.Key])}, the writers' validator {Verdict(ours)}.");
+        });
+    }
+
+    /// <summary>
+    /// 0.46's own schema, which the write-time check uses for a document labelled 0.46 (decision 0166), gives every broken file
+    /// the verdict the current schema gives, in the writers' validator and in Ajv: a rule corrected in place in the current schema,
+    /// refusing only what the reader already refused, is corrected in 0.46's too (schemas/ir/README.md), so the check holds it for
+    /// the documents most runs write. The breakages of the label itself, which make a document of another version, are left out.
+    /// </summary>
+    [Fact]
+    public void The_0_46_schema_gives_every_broken_file_the_verdict_the_current_schema_gives()
+    {
+        var path = Path.Combine(RepositoryPaths.Root, "schemas", "ir", IrDocument.ResetVersion + ".schema.json");
+        var reset = HaruspexSchema.FromText("schemas/ir/0.46.schema.json", System.IO.File.ReadAllText(path));
+        var documents = Breakages.Keys.Select(name => (Name: name, Text: Broken(name)))
+            .Where(d => JsonNode.Parse(d.Text)!["irVersion"]!.GetValue<string>() == IrDocument.ResetVersion)
+            .ToDictionary(d => d.Name, d => d.Text, StringComparer.Ordinal);
+        Assert.Contains("an OUTPUT table-valued parameter", documents.Keys);
+
+        var verdicts = AjvVerdicts.Of(path, documents);
+
+        Assert.All(documents, d =>
+        {
+            var current = SchemaErrors(d.Value).Count == 0;
+            Assert.True(Schemas.SchemaErrors.Of(reset, d.Value).Count == 0 == current, $"{d.Key}: the current schema says {(current ? "valid" : "invalid")}, 0.46's the opposite.");
+            Assert.True(verdicts[d.Key].Count == 0 == current, $"{d.Key}: the current schema says {(current ? "valid" : "invalid")}, Ajv with 0.46's {Verdict(verdicts[d.Key])}.");
         });
     }
 
@@ -427,6 +464,27 @@ public class IrReaderSchemaAgreementTests
     /// <summary>The sample's one parameter whose default is a NULL it refuses.</summary>
     private static JsonObject DefaultRefusedParameter(JsonObject json) =>
         json["objects"]!.AsArray().SelectMany(o => o!["parameters"]!.AsArray()).Single(p => p!["defaultRefused"] is not null)!.AsObject();
+
+    /// <summary>The sample's OUTPUT parameter, which has a default.</summary>
+    private static JsonObject OutputParameter(JsonObject json) =>
+        json["objects"]!.AsArray().SelectMany(o => o!["parameters"]!.AsArray()).Single(p => p!["output"]!.GetValue<bool>())!.AsObject();
+
+    /// <summary>The sample's table-valued parameter, which has a default.</summary>
+    private static JsonObject TableValuedParameter(JsonObject json) =>
+        json["objects"]!.AsArray().SelectMany(o => o!["parameters"]!.AsArray()).Single(p => p!["tableType"] is not null)!.AsObject();
+
+    /// <summary><paramref name="parameter"/> refused NULL by the refused parameter's errors, and its NULL default too where asked.</summary>
+    private static void Refused(JsonObject parameter, JsonObject json, bool defaultRefused)
+    {
+        parameter["refusesNull"] = true;
+        parameter["refusedBy"] = DefaultRefusedParameter(json)["refusedBy"]!.DeepClone();
+        if (defaultRefused)
+            parameter["defaultRefused"] = true;
+    }
+
+    /// <summary><paramref name="parameter"/> given the accepting parameter's reasons NULL is accepted.</summary>
+    private static void Accepted(JsonObject parameter, JsonObject json) =>
+        parameter["acceptedBecause"] = AcceptingParameter(json)["acceptedBecause"]!.DeepClone();
 
     /// <summary>The sample's first parameter that accepts NULL with a reason, which has a default given for the case.</summary>
     private static JsonObject AcceptingParameter(JsonObject json)

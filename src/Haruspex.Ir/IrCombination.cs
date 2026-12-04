@@ -231,24 +231,27 @@ public static partial class IrCombination
                     continue;
                 }
 
-                // Sent as OUTPUT, a parameter not declared so fails the call (error 8162); sent plain, an OUTPUT one takes the value. A
-                // NULL either database refuses (0.43) fails the call there, so it is refused, with the errors of the database that refuses
-                // it, the candidate's where both do; a reason for accepting it is kept only where both accept it.
-                // Left out only where both may be (0.45): an application that leaves it out fails against a database whose default is
-                // a NULL it refuses, so either such database makes it required, as either refusing NULL makes it refused.
+                // Sent as OUTPUT, a parameter not declared so fails the call (error 8162); sent plain, an OUTPUT one takes the value. So
+                // it is OUTPUT only where both are, and otherwise sent plain, as input. A NULL either database refuses (0.43) fails the
+                // call there, so it is refused, with the errors of the database that refuses it, the candidate's where both do; otherwise
+                // it is the candidate's NULL argument. An OUTPUT parameter's is untested, since inference never walks one, so where one
+                // database's is OUTPUT and the other's input, the input one's refusal is kept, and nothing else of the OUTPUT one claims
+                // anything. Left out only where both may be (0.45): an application that leaves it out fails against a database whose
+                // default is a NULL it refuses, so either such database makes it required, as either refusing NULL makes it refused.
                 var defaultRefused = old.HasDefault && parameter.HasDefault && (old.DefaultRefused || parameter.DefaultRefused);
                 combined.Add(parameter with
                 {
                     Type = type,
                     HasDefault = old.HasDefault && parameter.HasDefault,
-                    IsOutput = old.IsOutput && parameter.IsOutput,
                     Description = Same(old.Description, parameter.Description),
-                    Null = (parameter.Null, old.Null) switch
-                    {
-                        (IrNullRefused candidate, _) => new IrNullRefused(candidate.By, defaultRefused),
-                        (_, IrNullRefused baseline) => new IrNullRefused(baseline.By, defaultRefused),
-                        (var candidate, _) => candidate,
-                    },
+                    Passing = old.IsOutput && parameter.IsOutput
+                        ? new IrPassedOut()
+                        : new IrPassedIn((parameter.Null, old.Null) switch
+                        {
+                            (IrNullRefused candidate, _) => new IrNullRefused(candidate.By, defaultRefused),
+                            (_, IrNullRefused baseline) => new IrNullRefused(baseline.By, defaultRefused),
+                            (var candidate, _) => candidate,
+                        }),
                 });
             }
 

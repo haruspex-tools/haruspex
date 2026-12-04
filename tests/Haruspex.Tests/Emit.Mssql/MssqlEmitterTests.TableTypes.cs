@@ -22,7 +22,7 @@ public partial class MssqlEmitterTests
             Identity = new IrTypeIdentity(IrTypeOwner.TableType, "shop.line list", "<shop.line list>"),
         };
         var definition = new IrTableType("shop", "line list", [.. columns.Select(c => new IrTableColumn(c.Name, (c.Type as IrScalar)?.Sql, false) { Type = c.Type as IrScalar })], "t.sql:1:1");
-        var addLines = Procedure("AddLines", [new IrParameter("@lines", new IrArray(new IrRef("LineListRow")), HasDefault: true, IsOutput: false) { TableType = "shop.line list" }], Rows);
+        var addLines = Procedure("AddLines", [new IrParameter("@lines", new IrArray(new IrRef("LineListRow")), HasDefault: true, Passing: new IrPassedTable("shop.line list"))], Rows);
         return document with
         {
             Objects = [.. document.Objects, addLines],

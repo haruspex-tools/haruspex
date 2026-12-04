@@ -81,6 +81,40 @@ public partial class IrJsonReaderTests
         Assert.Contains("an OUTPUT parameter, which is never refused NULL", e.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// An OUTPUT or table-valued parameter's NULL argument is never tested, so one that says why NULL is accepted is refused, as one
+    /// that refuses NULL is: the reasons would be a claim no inference made.
+    /// </summary>
+    [Theory]
+    [InlineData("output", "an OUTPUT")]
+    [InlineData("tableType", "a table-valued")]
+    public void An_output_or_table_valued_parameter_with_reasons_null_is_accepted_is_refused(string key, string kind)
+    {
+        var (json, _, accepted) = NullArguments();
+        if (key == "output")
+            accepted["output"] = true;
+        else
+            accepted["tableType"] = "sales.line_list";
+
+        var e = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
+
+        Assert.EndsWith(".acceptedBecause", e.Path, StringComparison.Ordinal);
+        Assert.Contains($"is given for {kind} parameter, whose NULL argument is never tested", e.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A table-valued parameter is never OUTPUT: SQL Server can't declare one (error 352), so the reader refuses it, saying why.</summary>
+    [Fact]
+    public void An_output_table_valued_parameter_is_refused_with_the_server_s_error()
+    {
+        var json = JsonNode.Parse(IrJsonWriter.Write(IrSamples.NullDefault))!.AsObject(); // Never null: the writer writes an object.
+        json["objects"]!.AsArray().SelectMany(o => o!["parameters"]!.AsArray()).Single(p => p!["tableType"] is not null)!["output"] = true;
+
+        var e = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json.ToJsonString()));
+
+        Assert.EndsWith(".output", e.Path, StringComparison.Ordinal);
+        Assert.Contains("which SQL Server can't declare OUTPUT (error 352", e.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_parameter_s_reason_of_another_rule_is_refused()
     {

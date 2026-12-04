@@ -54,21 +54,10 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
             var owner = new Owner(ownerKind, id);
 
             var parameters = analysis.Parameters
-                .Select(p => new IrParameter(p.Name, Convert(p.Type, owner, id, $"parameters.{p.Name}"), p.HasDefault, p.IsOutput)
+                .Select(p => new IrParameter(p.Name, Convert(p.Type, owner, id, $"parameters.{p.Name}"), p.HasDefault, Passing(p))
                 {
-                    TableType = p.TableType?.Key,
                     Description = name is { } procedure ? descriptions.Of(procedure, p.Name) : null,
                     Content = p.Content is { } content ? Convert(content, owner, id, $"parameters.{p.Name}<json>") : null,
-
-                    // What a NULL argument does (decision 0158), case for case: the errors that refuse it, or why it isn't refused
-                    // where the body tests it. A refused default is said only where it decides a claim (decision 0161): a refused
-                    // parameter whose NULL default fails the call that leaves it out, so it may not be.
-                    Null = p.Null switch
-                    {
-                        NullRefused refused => new IrNullRefused([.. refused.By.Select(e => new IrRefusal(e.At.ToString(), e.Error))], p.HasDefault && p.DefaultIsNull),
-                        NullAccepted accepted => new IrNullAccepted([new IrNullReason(IrNullRule.NullAccepted, accepted.At.ToString()) { Detail = accepted.Detail }]),
-                        NullUntested or null => new IrNullUntested(),
-                    },
                 })
                 .ToList();
             foreach (var (key, definition) in analysis.Parameters.Select(p => p.TableType).OfType<(string, IrTableType)>())
@@ -101,6 +90,25 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
             TableTypes = tableTypes.ToEquatableMap(t => t.Key, t => t.Value),
         });
     }
+
+    /// <summary>
+    /// How a parameter is passed, and for an input one what a NULL argument does (decision 0158), case for case: the errors that
+    /// refuse it, or why it isn't refused where the body tests it. A refused default is said only where it decides a claim (decision
+    /// 0161): a refused parameter whose NULL default fails the call that leaves it out, so it may not be. An OUTPUT or table-valued
+    /// parameter has no NULL argument to keep: the walk takes neither (<see cref="Walker.NullArguments"/>), and a table type is
+    /// given only to a READONLY parameter, which can't be OUTPUT.
+    /// </summary>
+    private static IrPassing Passing(ParameterShape p) => p switch
+    {
+        { IsOutput: true } => new IrPassedOut(),
+        { TableType: { } table } => new IrPassedTable(table.Key),
+        _ => new IrPassedIn(p.Null switch
+        {
+            NullRefused refused => new IrNullRefused([.. refused.By.Select(e => new IrRefusal(e.At.ToString(), e.Error))], p.HasDefault && p.DefaultIsNull),
+            NullAccepted accepted => new IrNullAccepted([new IrNullReason(IrNullRule.NullAccepted, accepted.At.ToString()) { Detail = accepted.Detail }]),
+            NullUntested or null => new IrNullUntested(),
+        }),
+    };
 
     /// <summary>
     /// The options declared, as the IR records them: by the names the config file gives them, sorted, each left out when it is

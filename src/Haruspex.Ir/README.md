@@ -76,7 +76,9 @@ shows one whole, with an unknown.
   as they are built, a list of reasons of a rule the schema refuses there (a result absent for a reason other than no rows). A
   parameter's NULL argument is one value of three cases (`IrNullArgument`: untested, accepted with why, refused with what refuses
   it), so a parameter that refuses NULL and says why it is accepted, or has a refused default without refusing NULL, can't be
-  built ([decision 0165](../../docs/decisions/0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md)).
+  built ([decision 0165](../../docs/decisions/0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md)). Only an
+  input parameter holds one (`IrPassing`: input, `OUTPUT` or table-valued), so an `OUTPUT` or table-valued parameter that refuses
+  NULL or says why it is accepted can't be built, nor can an `OUTPUT` table-valued one.
 - **Types compare by value.** Two type nodes, fields or results describing the same thing are equal, lists included
   (`EquatableArray`), and two documents are equal when their files say the same, so code that asks whether two are the
   same asks the records, never their JSON.
@@ -941,7 +943,10 @@ never written false: **its absence says nothing of what a default is**, only tha
 `acceptedBecause`, with one reason of the rule `null-accepted`, says that the body tests the parameter for NULL, as a guard would,
 but that a NULL may still not fail the call; its `at` is where the NULL's path is let through, and its `detail` says how. It
 explains, and claims nothing its absence doesn't: either way a caller may send NULL. A parameter with neither `refusesNull` nor
-`acceptedBecause` says nothing: it may be NULL. An `OUTPUT` or table-valued parameter is never refused.
+`acceptedBecause` says nothing: it may be NULL. An `OUTPUT` or table-valued parameter has neither: its NULL argument is never
+tested, since the body reads an `OUTPUT` parameter's caller's value only where it reads it, and SQL Server refuses a NULL for a
+table-valued one before the body runs (error 206). Nor is a table-valued parameter ever `OUTPUT`, which SQL Server can't declare
+(error 352). The reader and the schema refuse each.
 
 ## Parameter declarations
 
@@ -1001,6 +1006,12 @@ says `optional` is labelled 0.47: every 0.46 document is a 0.47 document in whic
 holds none is still written as 0.46, byte for byte, and this reader reads both. A reader refuses a side that says `optional` in
 a document labelled 0.46, and the label 0.47 on a document in which none does. Before 0.47 such a procedure was left out of a
 combined document (HAR6046, never released, now removed).
+
+*Corrected in place* (4 Dec 2026, in 0.46 and 0.47). An `OUTPUT` or table-valued parameter that refuses NULL or says why NULL is
+accepted, and an `OUTPUT` table-valued parameter, are refused by the reader and by both versions' schemas ("A parameter a NULL argument fails", above). The
+reader already refused the first; it read the second as a claim no inference made, and the third, which SQL Server can't declare.
+No document haruspex wrote held any of the three, and no release has carried a reader that read them
+([decision 0163](../../docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)).
 
 **0.46** (1 Dec 2026, the reset before the first release). The format is read alone: a reader reads 0.46 and refuses every
 other version, saying to write the file again from its source, and every document is written as 0.46 whatever it holds

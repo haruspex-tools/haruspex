@@ -21,7 +21,7 @@ public partial class MssqlEmitterTests
     private static IrDocument Document(params IrObject[] objects) =>
         new(new IrSource("tsql"), [.. objects], new Dictionary<string, IrObjectType>(), []);
 
-    private static IrParameter Parameter(string name, IrType type, bool hasDefault = false, bool output = false) => new(name, type, hasDefault, output);
+    private static IrParameter Parameter(string name, IrType type, bool hasDefault = false, bool output = false) => new(name, type, hasDefault, output ? new IrPassedOut() : new IrPassedIn());
 
     private static readonly IrScalar Int = new(IrScalarKind.Number, IrFormat.Int32, "int");
 
@@ -105,7 +105,7 @@ public partial class MssqlEmitterTests
     public void A_parameter_whose_default_is_a_null_it_refuses_is_bound_always_and_must_be_given()
     {
         // Decision 0161: left out, it would be sent a NULL that fails the call, so it is bound as one without a default is.
-        var required = Parameter("@note", Int, hasDefault: true) with { Null = new IrNullRefused([new("p.sql:2:1", "THROW 50001")], defaultRefused: true) };
+        var required = Parameter("@note", Int, hasDefault: true) with { Passing = new IrPassedIn(new IrNullRefused([new("p.sql:2:1", "THROW 50001")], defaultRefused: true)) };
         var ts = Emitted(Procedure("P", [required], Rows));
 
         Assert.Contains("  request.input('note', sql.Int, p.note)\n", ts, StringComparison.Ordinal);

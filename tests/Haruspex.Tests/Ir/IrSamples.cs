@@ -43,8 +43,8 @@ internal static class IrSamples
                 IrObjectKind.Procedure,
                 "procedures/get_order.sql:1:1",
                 [
-                    new IrParameter("@order_id", Int, HasDefault: false, IsOutput: false),
-                    new IrParameter("@total", new IrScalar(IrScalarKind.Number, IrFormat.Decimal, "decimal(7,2)"), HasDefault: true, IsOutput: true),
+                    new IrParameter("@order_id", Int, HasDefault: false, Passing: new IrPassedIn()),
+                    new IrParameter("@total", new IrScalar(IrScalarKind.Number, IrFormat.Decimal, "decimal(7,2)"), HasDefault: true, Passing: new IrPassedOut()),
                 ],
                 [
                     new IrResult(IrEncoding.Json, new IrRef("OrderRow"), [new IrNullReason(IrNullRule.NoRows, "procedures/get_order.sql:4:5")])
@@ -64,8 +64,8 @@ internal static class IrSamples
                 IrObjectKind.Query,
                 "sql/find_orders.sql:1:1",
                 [
-                    new IrParameter("@customer_id", Int, HasDefault: false, IsOutput: false),
-                    new IrParameter("@since", new IrUnknownType(IrUnknownReason.UndecidedParameter), HasDefault: false, IsOutput: false),
+                    new IrParameter("@customer_id", Int, HasDefault: false, Passing: new IrPassedIn()),
+                    new IrParameter("@since", new IrUnknownType(IrUnknownReason.UndecidedParameter), HasDefault: false, Passing: new IrPassedIn()),
                 ],
                 [new IrResult(IrEncoding.Rowset, new IrArray(new IrRef("FindOrdersRow")), [])])
             {
@@ -216,7 +216,7 @@ internal static class IrSamples
         [
             .. Derived.Objects.Select(o => o.Id != "sales.get_order" ? o : o with
             {
-                Parameters = [.. o.Parameters, new IrParameter("@lines", new IrArray(new IrRef("LineListRow")), HasDefault: true, IsOutput: false) { TableType = "sales.line_list" }],
+                Parameters = [.. o.Parameters, new IrParameter("@lines", new IrArray(new IrRef("LineListRow")), HasDefault: true, Passing: new IrPassedTable("sales.line_list"))],
             }),
         ],
         Types = new Dictionary<string, IrObjectType>(Derived.Types)
@@ -255,7 +255,7 @@ internal static class IrSamples
         [
             .. Whole.Objects.Select(o => o.Id != "sales.get_order" ? o : o with
             {
-                Parameters = [.. o.Parameters, new IrParameter("@photo", new IrScalar(IrScalarKind.Bytes, null, "varbinary(max)"), HasDefault: true, IsOutput: false)],
+                Parameters = [.. o.Parameters, new IrParameter("@photo", new IrScalar(IrScalarKind.Bytes, null, "varbinary(max)"), HasDefault: true, Passing: new IrPassedIn())],
             }),
         ],
         Types = Whole.Types.ToDictionary(t => t.Key, t => t.Key switch
@@ -367,7 +367,7 @@ internal static class IrSamples
     /// </summary>
     public static IrDocument Xml { get; } = Described with
     {
-        Objects = [Described.Objects[0] with { Parameters = [.. Described.Objects[0].Parameters, new IrParameter("@spec", new IrScalar(IrScalarKind.Xml, null, "xml"), true, false)] }, .. Described.Objects.Skip(1)],
+        Objects = [Described.Objects[0] with { Parameters = [.. Described.Objects[0].Parameters, new IrParameter("@spec", new IrScalar(IrScalarKind.Xml, null, "xml"), true, new IrPassedIn())] }, .. Described.Objects.Skip(1)],
         Types = Described.Types.ToDictionary(
             t => t.Key,
             t => t.Key == "FindOrdersRow"
@@ -588,7 +588,7 @@ internal static class IrSamples
             {
                 Parameters =
                 [
-                    o.Parameters[0] with { Null = new IrNullRefused([new IrRefusal("procedures/get_order.sql:4:24", "THROW 50001"), new IrRefusal("procedures/get_order.sql:6:5", "RAISERROR severity 16")], defaultRefused: false) },
+                    o.Parameters[0] with { Passing = new IrPassedIn(new IrNullRefused([new IrRefusal("procedures/get_order.sql:4:24", "THROW 50001"), new IrRefusal("procedures/get_order.sql:6:5", "RAISERROR severity 16")], defaultRefused: false)) },
                     .. o.Parameters.Skip(1),
                 ],
             }
@@ -596,7 +596,7 @@ internal static class IrSamples
             ? o with
             {
                 Parameters = [.. o.Parameters.Select((q, k) => k == o.Parameters.Select((r, n) => (r, n)).First(p => !p.r.IsOutput && p.r.TableType is null).n
-                    ? q with { Null = new IrNullAccepted([new IrNullReason(IrNullRule.NullAccepted, "procedures/list_orders.sql:5:1") { Detail = "a NULL reaches the RETURN at procedures/list_orders.sql:5:1 with no error" }]) }
+                    ? q with { Passing = new IrPassedIn(new IrNullAccepted([new IrNullReason(IrNullRule.NullAccepted, "procedures/list_orders.sql:5:1") { Detail = "a NULL reaches the RETURN at procedures/list_orders.sql:5:1 with no error" }])) }
                     : q)],
             }
             : o)],
@@ -621,7 +621,7 @@ internal static class IrSamples
     public static IrDocument NullDefault { get; } = Unnamed with
     {
         Objects = [.. Unnamed.Objects.Select(o => o.Id == "sales.get_order"
-            ? o with { Parameters = [o.Parameters[0] with { HasDefault = true, Null = new IrNullRefused(o.Parameters[0].RefusedBy, defaultRefused: true) }, .. o.Parameters.Skip(1)] }
+            ? o with { Parameters = [o.Parameters[0] with { HasDefault = true, Passing = new IrPassedIn(new IrNullRefused(o.Parameters[0].RefusedBy, defaultRefused: true)) }, .. o.Parameters.Skip(1)] }
             : o)],
     };
 

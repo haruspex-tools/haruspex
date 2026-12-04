@@ -210,6 +210,6 @@ public partial class QueryFileTests
         var query = InferQuery.Infer(Shop, text, "sql/orders/by_customer.sql").Query();
 
         Assert.Equal(("sql/orders/by_customer.sql", "sql/orders/by_customer.sql", "sql/orders/by_customer.sql:1:1", text), (query.Id, query.Name, query.At, query.Text));
-        Assert.Equal([new IrParameter("@customer_id", query.Parameters[0].Type, HasDefault: false, IsOutput: false)], query.Parameters);
+        Assert.Equal([new IrParameter("@customer_id", query.Parameters[0].Type, HasDefault: false, Passing: new IrPassedIn())], query.Parameters);
     }
 }

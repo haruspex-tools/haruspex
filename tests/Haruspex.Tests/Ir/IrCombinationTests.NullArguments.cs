@@ -53,7 +53,7 @@ public partial class IrCombinationTests
                 _ => new IrNullUntested(),
             };
             var document = Infer(GetOrder);
-            return document with { Objects = [.. document.Objects.Select(o => o with { Parameters = [.. o.Parameters.Select(p => p with { Null = value })] })] };
+            return document with { Objects = [.. document.Objects.Select(o => o with { Parameters = [.. o.Parameters.Select(p => p with { Passing = new IrPassedIn(value) })] })] };
         }
 
         var parameter = Assert.Single(Assert.Single(Combine(With(baseline, "THROW 50001"), With(candidate, "THROW 50002")).Document.Objects).Parameters);

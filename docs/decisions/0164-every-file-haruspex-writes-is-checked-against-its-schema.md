@@ -111,10 +111,18 @@ refused, the nearer the message is to the code that made it. The IR's records go
 | a combined field with neither side | refuses it (`sides`: at least one property) | can't be built: `IrFieldSides` is the baseline's side alone, the candidate's alone or both ([decision 0165](0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md)) |
 | an object that names some of its result sets and not others | refuses it (named all or none) | refused when written |
 | a field that is `unnamed` outside a rowset's row | can't say it | refused by the reader only (a gap) |
+| an `OUTPUT` or table-valued parameter's `refusesNull` or `acceptedBecause` | refuses it (`output` true, or `tableType` given, with neither), since 4 Dec 2026 | can't be built: only an input parameter holds a NULL argument (`IrPassing`: `IrPassedIn`, `IrPassedOut`, `IrPassedTable`) |
+| an `OUTPUT` table-valued parameter, which SQL Server can't declare (error 352) | refuses it (`tableType` given with `output` true), since 4 Dec 2026 | can't be built: `IrPassing` is one of the three |
 
 `IrRecordRulesTests` builds each state that can still be built and sees it refused by the check when the file is written. A
-state that can't be built is shown not compiling: a parameter's NULL argument's by `NullArgumentTypeTests`, a combined field's
-sides' by `IrFieldSidesTypeTests`.
+state that can't be built is shown not compiling: a parameter's NULL argument's and how it is passed by `NullArgumentTypeTests`,
+a combined field's sides' by `IrFieldSidesTypeTests`.
+
+The last two rows were the reader's alone until 4 Dec 2026: the schema allowed both, so the check would have passed a document
+built so, which the reader then refused, or, for `acceptedBecause`, read as a claim no inference made. Each was corrected in
+place, in the current version's schema and in 0.46's, which the check uses for a document labelled 0.46: a schema may be tightened
+in place to refuse what its version's reader already refuses, which changes no document that version's reader reads
+([`schemas/ir/README.md`](../../schemas/ir/README.md)). `IrReaderSchemaAgreementTests` holds the reader and both schemas to each.
 
 ## What this leaves for later
 
@@ -131,7 +139,9 @@ A parameter's NULL argument is the second: `IrNullArgument` is untested, accepte
 table's first two rows can't be built, and `IrJsonWriter.Write` no longer checks them. The table's third row, a refused default
 on a parameter with no default, crosses the parameter and its NULL argument and stays with this check (0165, choice 4). A
 combined field's sides are the third: `IrFieldSides` is the baseline's side alone, the candidate's alone or both, so a combined
-field with neither side can't be built.
+field with neither side can't be built. How a parameter is passed is the fourth: `IrPassing` is input with its NULL argument,
+`OUTPUT` or table-valued, so neither an `OUTPUT` nor a table-valued parameter holds a NULL argument, which inference never
+tests for either, and no parameter is both, which SQL Server can't declare. The reader refuses each, the server's error named.
 
 **Amended** (4 Dec 2026). A fifth file is checked: what `haruspex explain --json` writes to standard output, against
 `schemas/haruspex.explain.schema.json`, new with this amendment, which each document names in `$schema` as the report names its

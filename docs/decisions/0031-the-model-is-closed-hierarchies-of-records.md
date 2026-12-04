@@ -70,10 +70,10 @@ would skip it, without a word. So a closed hierarchy is now also one that no typ
 not, which the analyser rule HX0004 holds (`analysers/README.md`; `ExhaustiveSwitchTests`, for a record root, a class root, a
 nested root, an internal root seen through `System.Runtime.CompilerServices.InternalsVisibleToAttribute`, a generic root, an
 abstract case and a nested case). It runs on every project in the repository, the tests included, and every one builds under it:
-41 closed hierarchies in ten assemblies, none derived from outside its assembly. 40 are records in nine of the product's
-assemblies: 36 roots and four abstract cases closed in turn (`Module`, `Function`, `UserType`, `Unresolved`), one generic
-(`Outcome<T>`) and two nested (`DmlTriggers.Visit`, `JsonPath.Step`); the IR's `IrNullArgument` and `IrFieldSides` and
-inference's `NullArgument` are the three added since the rule came in (decision 0165). The 41st is a class in the differential
+42 closed hierarchies in ten assemblies, none derived from outside its assembly. 41 are records in nine of the product's
+assemblies: 37 roots and four abstract cases closed in turn (`Module`, `Function`, `UserType`, `Unresolved`), one generic
+(`Outcome<T>`) and two nested (`DmlTriggers.Visit`, `JsonPath.Step`); the IR's `IrNullArgument`, `IrFieldSides` and `IrPassing`
+and inference's `NullArgument` are the four added since the rule came in (decision 0165). The 42nd is a class in the differential
 tests, `DatabaseSession`. The command's own three (`EarlierIr`, `EarlierList` and `SinceLastRun`, a class) are written closed, but
 the analysers don't take its assembly, `haruspex`, as one of haruspex's (`ClosedHierarchies.IsClosed`), so no rule checks them.
 

@@ -157,7 +157,7 @@ public class ZodPlannerTests
     [Fact]
     public void A_parameter_whose_key_would_set_the_prototype_is_refused()
     {
-        var document = Document([], new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@__proto__", Number, false, false)], []));
+        var document = Document([], new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@__proto__", Number, false, new IrPassedIn())], []));
 
         Assert.Equal(
             "haruspex: error HAR5008: s.p has a parameter named @__proto__, which as a key of its parameters' object Zod never checks and an object literal can't hold; rename the parameter.",
@@ -170,7 +170,7 @@ public class ZodPlannerTests
         var row = new IrObjectType([new IrField("__proto__", Number, IrPresence.Always, [])]) { Identity = new IrTypeIdentity(IrTypeOwner.TableType, "s.lines", "<s.lines>") };
         var document = Document(
             new() { ["LinesRow"] = row },
-            new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@t", new IrArray(new IrRef("LinesRow")), true, false) { TableType = "s.lines" }], []));
+            new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@t", new IrArray(new IrRef("LinesRow")), true, new IrPassedTable("s.lines"))], []));
 
         Assert.Equal(
             "haruspex: error HAR5008: The type LinesRow, which s.p takes, has a key named __proto__, which Zod never checks and an object literal can't hold; name it otherwise in the SQL.",

@@ -706,18 +706,31 @@ public static class IrJsonSchema
 
     /// <summary>
     /// A parameter's NULL fields agreeing (0.43): <c>refusesNull</c> exactly with <c>refusedBy</c>, and <c>acceptedBecause</c> never
-    /// beside them; and <c>defaultRefused</c> (0.45) only with <c>refusesNull</c> and <c>hasDefault</c> true.
+    /// beside them; <c>defaultRefused</c> (0.45) only with <c>refusesNull</c> and <c>hasDefault</c> true; neither <c>refusesNull</c>
+    /// nor <c>acceptedBecause</c> on an <c>OUTPUT</c> or table-valued parameter, whose NULL argument is untested; and no table-valued
+    /// parameter <c>OUTPUT</c>.
     /// </summary>
     private static JsonObject NullArgument(JsonObject parameter)
     {
         parameter.Add("dependentRequired", Node(("refusesNull", Names("refusedBy")), ("refusedBy", Names("refusesNull")), ("defaultRefused", Names("refusesNull"))));
         parameter.Add("not", Having("refusesNull", "acceptedBecause"));
 
-        // A refused default is said only of a refused parameter with a default (0.45).
-        parameter.Add("dependentSchemas", Node(("defaultRefused", Node(
-            ("type", "object"),
-            ("properties", Node(("hasDefault", Node(("const", true))))),
-            ("required", Names("hasDefault"))))));
+        // A refused default is said only of a refused parameter with a default (0.45). A table-valued parameter is never OUTPUT, which
+        // SQL Server can't declare (error 352), and its NULL argument is untested: SQL Server refuses a NULL for it before the body
+        // runs (error 206), so inference never walks one.
+        parameter.Add("dependentSchemas", Node(
+            ("defaultRefused", Node(
+                ("type", "object"),
+                ("properties", Node(("hasDefault", Node(("const", true))))),
+                ("required", Names("hasDefault")))),
+            ("tableType", Node(
+                ("type", "object"),
+                ("properties", Node(("output", Node(("const", false))))),
+                ("not", AnyHaving(["refusesNull", "acceptedBecause"]))))));
+
+        // So is an OUTPUT parameter's: inference never walks one, since the body reads its caller's value only where it reads it.
+        parameter.Add("if", Node(("type", "object"), ("properties", Node(("output", Node(("const", true))))), ("required", Names("output"))));
+        parameter.Add("then", Lacking("refusesNull", "acceptedBecause"));
         return parameter;
     }
 

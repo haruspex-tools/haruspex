@@ -18,7 +18,7 @@ stays as the backstop for whatever a type misses. Six choices make this up:
    case to it (HX0004, in place: [decision 0031](0031-the-model-is-closed-hierarchies-of-records.md)); a parameter's NULL argument
    as one of three cases (untested, accepted with why, refused with what refuses it; in place, below); a combined field's sides
    as one of three cases (the baseline's alone, the candidate's alone, both; in place: `IrFieldSides`, `IrFieldSidesTypeTests`);
-   a value set's match carrying its own fold; the JSON report's three `oneOf`. None changes a file's text. The config file's
+   how a parameter is passed, so that only an input one holds a NULL argument (in place: `IrPassing`, below); a value set's match carrying its own fold; the JSON report's three `oneOf`. None changes a file's text. The config file's
    types are never reshaped so: `init` writes it from a template with comments, which no JSON builder writes, and its reader
    must hold whatever the user wrote, wrong values included, to report them.
 4. **A refused default on a parameter with no default stays a write-time check.** Holding it by type would make `IrParameter` a
@@ -59,6 +59,20 @@ both have one and either refuses it, and otherwise the candidate's. Inference's 
 tested the parameter, and `IrBuilder` maps case to case (choice 5). `NullArgumentTypeTests` shows each state that can't be built
 refused by the compiler, and `IrRecordRulesTests` the one left refused when the file is written. The IR's text is unchanged: no
 snapshot changed.
+
+**How a parameter is passed.** `IrParameter.Passing` is an `IrPassing`: `IrPassedIn`, an input parameter, which holds its
+`IrNullArgument`; `IrPassedOut`, an `OUTPUT` one; or `IrPassedTable`, a table-valued one, with the key of its type. It replaces
+`IrParameter.IsOutput`, `IrParameter.TableType` and `IrParameter.Null` as things set, which stay as read-only properties read from
+it, the last untested for an `OUTPUT` or table-valued parameter. Inference never tests the NULL argument of either (the body reads
+an `OUTPUT` parameter's caller's value only where it reads it, and SQL Server refuses a NULL table before the body runs, error 206),
+so an `OUTPUT` or table-valued parameter that refuses NULL or says why NULL is accepted can't be built, nor can an `OUTPUT`
+table-valued one, which SQL Server can't declare (error 352, and `READONLY OUTPUT` is a syntax error). Until then the reader
+refused a refused one and read an accepted one, the schema allowed all three, and the write-time check would have passed
+them; now the reader refuses each, naming why, and the schema says the same. Combining two databases sends a parameter as
+`OUTPUT` only where both do (sent as `OUTPUT`, one not declared so fails the call, 8162), and otherwise as input, its NULL
+argument by the rule above with an `OUTPUT` one's untested; a table-valued parameter stays one only where both take the one
+table type, and any other pairing is reported and its procedure left out, as before (`IrCombinationTests`). The IR's text is
+unchanged for every document haruspex writes.
 
 **Context.** Richard, 2 Dec 2026, asking for the write-time check: "In the end I'd really like to generate C# types from the JSON
 Schema to make invalid values impossible to represent." A design the same day tried four approaches on a branch never merged:
@@ -112,5 +126,6 @@ the disk at the time of a run).
 `schemas/haruspex.files.schema.json`; `FilesListTypeTests`, `OutputSchemasTests` and `ModuleAssignmentTests`. `IrNullArgument`
 and its cases, `IrParameter`, `IrJsonWriter`, `IrJsonReader` and `IrCombination` in `src/Haruspex.Ir`; `NullArgument` and its
 cases, `Walker.NullArguments` and `IrBuilder` in `src/Haruspex.SqlServer.Inference`; `NullArgumentTypeTests` and
-`IrRecordRulesTests`. `IrFieldSides` and its three cases, `IrBaselineOnly`, `IrCandidateOnly` and `IrBothSides`, in
+`IrRecordRulesTests`. `IrPassing` and its three cases, `IrPassedIn`, `IrPassedOut` and `IrPassedTable`, in `src/Haruspex.Ir`.
+`IrFieldSides` and its three cases, `IrBaselineOnly`, `IrCandidateOnly` and `IrBothSides`, in
 `src/Haruspex.Ir`; `IrFieldSidesTypeTests`.

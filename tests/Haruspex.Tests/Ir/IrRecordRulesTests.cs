@@ -60,7 +60,7 @@ public class IrRecordRulesTests
     /// </summary>
     private static readonly Dictionary<string, Func<string>> Refused = new(StringComparer.Ordinal)
     {
-        ["a refused default on a parameter with no default"] = () => WithParameter(p => p with { HasDefault = false, Null = new IrNullRefused(p.RefusedBy, defaultRefused: true) }),
+        ["a refused default on a parameter with no default"] = () => WithParameter(p => p with { HasDefault = false, Passing = new IrPassedIn(new IrNullRefused(p.RefusedBy, defaultRefused: true)) }),
         ["a fold given with a match that isn't canonical"] = () => WithValueSet(set => set["match"] = "exact"),
         ["a canonical match without its fold"] = () => WithValueSet(set => set.Remove("fold")),
         ["an object that names one of its result sets and not another"] = () =>

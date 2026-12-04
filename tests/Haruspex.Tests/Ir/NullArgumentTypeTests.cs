@@ -11,8 +11,9 @@ namespace Haruspex.Tests.Ir;
 /// refused default on a parameter that isn't refused. A refusal or an acceptance with nothing to say is refused as it is built.
 /// The one state left, a refused default on a parameter with no default, crosses the parameter and its NULL argument, which a
 /// <c>with</c> sets one at a time, so it can still be built and is refused when the file is written (decision 0165, choice 4;
-/// <c>IrRecordRulesTests</c>). A case added to the hierarchy from another assembly is HX0004's to refuse
-/// (<c>ExhaustiveSwitchTests</c>).
+/// <c>IrRecordRulesTests</c>). Only an input parameter holds a NULL argument (<see cref="IrPassedIn"/>), so an OUTPUT or
+/// table-valued one that refuses NULL or says why it is accepted doesn't compile, nor does an OUTPUT table-valued one, which SQL
+/// Server can't declare. A case added to either hierarchy from another assembly is HX0004's to refuse (<c>ExhaustiveSwitchTests</c>).
 /// </summary>
 public class NullArgumentTypeTests
 {
@@ -33,22 +34,38 @@ public class NullArgumentTypeTests
     public static TheoryData<string, string, string> RefusedByTheCompiler() => new()
     {
         // A refused parameter that says why NULL is accepted: the reasons and the refusals are each read from the one value.
-        { "a refused parameter given reasons NULL is accepted", """p = p with { Null = new IrNullRefused([r], false), AcceptedBecause = [why] };""", "CS0200" },
-        { "an accepted parameter given refusals", """p = p with { Null = new IrNullAccepted([why]), RefusedBy = [r] };""", "CS0200" },
+        { "a refused parameter given reasons NULL is accepted", """p = p with { Passing = new IrPassedIn(new IrNullRefused([r], false)), AcceptedBecause = [why] };""", "CS0200" },
+        { "an accepted parameter given refusals", """p = p with { Passing = new IrPassedIn(new IrNullAccepted([why])), RefusedBy = [r] };""", "CS0200" },
         { "a refusal that also says why NULL is accepted", """var n = new IrNullRefused([r], false) { Because = [why] };""", "CS0117" },
 
         // A refused default on a parameter that isn't refused: only a refusal has a default to refuse.
         { "a refused default set on the parameter", """p = p with { DefaultRefused = true };""", "CS0200" },
         { "a refused default on an accepted parameter", """var n = new IrNullAccepted([why]) { DefaultRefused = true };""", "CS0117" },
         { "a refused default on an untested parameter", """var n = new IrNullUntested { DefaultRefused = true };""", "CS0117" },
+
+        // An OUTPUT or table-valued parameter's NULL argument, which inference never tests: only an input parameter holds one.
+        { "an OUTPUT parameter that refuses NULL", """var n = new IrPassedOut { Null = new IrNullRefused([r], false) };""", "CS0117" },
+        { "an OUTPUT parameter that says why NULL is accepted", """var n = new IrPassedOut { Null = new IrNullAccepted([why]) };""", "CS0117" },
+        { "a table-valued parameter that refuses NULL", """var n = new IrPassedTable("s.lines") { Null = new IrNullRefused([r], false) };""", "CS0117" },
+        { "a table-valued parameter that says why NULL is accepted", """var n = new IrPassedTable("s.lines") { Null = new IrNullAccepted([why]) };""", "CS0117" },
+        { "a NULL argument set on an OUTPUT parameter", """p = p with { Passing = new IrPassedOut(), Null = new IrNullRefused([r], false) };""", "CS0200" },
+        { "a NULL argument set on a table-valued parameter", """p = p with { Passing = new IrPassedTable("s.lines"), Null = new IrNullAccepted([why]) };""", "CS0200" },
+
+        // An OUTPUT table-valued parameter, which SQL Server can't declare (error 352).
+        { "a table-valued parameter made OUTPUT", """var n = new IrPassedTable("s.lines") { IsOutput = true };""", "CS0117" },
+        { "an OUTPUT parameter given a table type", """var n = new IrPassedOut { TableType = "s.lines" };""", "CS0117" },
+        { "a parameter made OUTPUT and given a table type", """p = p with { Passing = new IrPassedOut(), TableType = "s.lines" };""", "CS0200" },
     };
 
     [Fact]
     public void Each_case_built_from_its_parts_compiles() =>
         Assert.Empty(Errors("""
-            p = p with { Null = new IrNullRefused([r], defaultRefused: true) };
-            p = p with { Null = new IrNullAccepted([why]) };
-            p = p with { Null = new IrNullUntested() };
+            p = p with { Passing = new IrPassedIn(new IrNullRefused([r], defaultRefused: true)) };
+            p = p with { Passing = new IrPassedIn(new IrNullAccepted([why])) };
+            p = p with { Passing = new IrPassedIn(new IrNullUntested()) };
+            p = p with { Passing = new IrPassedIn() };
+            p = p with { Passing = new IrPassedOut() };
+            p = p with { Passing = new IrPassedTable("s.lines") };
             """));
 
     [Theory]
@@ -82,10 +99,13 @@ public class NullArgumentTypeTests
     [Fact]
     public void A_parameter_is_untested_until_it_is_told_otherwise()
     {
-        var parameter = new IrParameter("@id", new IrScalar(IrScalarKind.Number, null, "int"), HasDefault: true, IsOutput: false);
+        var parameter = new IrParameter("@id", new IrScalar(IrScalarKind.Number, null, "int"), HasDefault: true, Passing: new IrPassedIn());
 
         Assert.IsType<IrNullUntested>(parameter.Null);
-        Assert.Throws<ArgumentNullException>(() => parameter with { Null = null! });
+        Assert.Throws<ArgumentNullException>(() => parameter with { Passing = new IrPassedIn(null!) });
+        Assert.Throws<ArgumentNullException>(() => parameter with { Passing = null! });
+        Assert.Throws<ArgumentNullException>(() => new IrParameter("@id", parameter.Type, HasDefault: false, Passing: null!));
+        Assert.Throws<ArgumentNullException>(() => new IrPassedTable(null!));
         Assert.True(parameter.MayBeLeftOut);
     }
 
@@ -93,26 +113,44 @@ public class NullArgumentTypeTests
     [Fact]
     public void A_parameter_reads_each_case_as_its_flags_and_lists_say()
     {
-        var parameter = new IrParameter("@id", new IrScalar(IrScalarKind.Number, null, "int"), HasDefault: true, IsOutput: false);
+        var parameter = new IrParameter("@id", new IrScalar(IrScalarKind.Number, null, "int"), HasDefault: true, Passing: new IrPassedIn());
         IrRefusal refusal = new("p.sql:2:1", "THROW 50001");
         IrNullReason reason = new(IrNullRule.NullAccepted, "p.sql:3:1");
 
-        var refused = parameter with { Null = new IrNullRefused([refusal], defaultRefused: true) };
-        var accepted = parameter with { Null = new IrNullAccepted([reason]) };
+        var refused = parameter with { Passing = new IrPassedIn(new IrNullRefused([refusal], defaultRefused: true)) };
+        var accepted = parameter with { Passing = new IrPassedIn(new IrNullAccepted([reason])) };
 
         Assert.Equal(
             [(true, true, false, 1, 0), (false, false, true, 0, 1), (false, false, true, 0, 0)],
             new[] { refused, accepted, parameter }.Select(p => (p.RefusesNull, p.DefaultRefused, p.MayBeLeftOut, p.RefusedBy.Count, p.AcceptedBecause.Count)));
     }
 
+    /// <summary>
+    /// How a parameter is passed, as code that only reads it asks: an OUTPUT or table-valued parameter is untested, holding no NULL
+    /// argument, and only a table-valued one names a table type.
+    /// </summary>
+    [Fact]
+    public void A_parameter_reads_how_it_is_passed_as_its_flags_say()
+    {
+        var parameter = new IrParameter("@id", new IrScalar(IrScalarKind.Number, null, "int"), HasDefault: true, Passing: new IrPassedIn());
+
+        var output = parameter with { Passing = new IrPassedOut() };
+        var table = parameter with { Passing = new IrPassedTable("s.lines") };
+
+        Assert.Equal(
+            [(false, null, true), (true, null, true), (false, "s.lines", true)],
+            new[] { parameter, output, table }.Select(p => (p.IsOutput, p.TableType, p.Null is IrNullUntested)));
+    }
+
     [Fact]
     public void A_refused_default_on_a_parameter_with_no_default_can_still_be_built()
     {
         // Across the parameter and its NULL argument: left to the check when the file is written (IrRecordRulesTests).
-        var parameter = new IrParameter("@id", new IrScalar(IrScalarKind.Number, null, "int"), HasDefault: false, IsOutput: false)
-        {
-            Null = new IrNullRefused([new IrRefusal("p.sql:1:1", "THROW 50001")], defaultRefused: true),
-        };
+        var parameter = new IrParameter(
+            "@id",
+            new IrScalar(IrScalarKind.Number, null, "int"),
+            HasDefault: false,
+            Passing: new IrPassedIn(new IrNullRefused([new IrRefusal("p.sql:1:1", "THROW 50001")], defaultRefused: true)));
 
         Assert.True(parameter.DefaultRefused && !parameter.HasDefault);
     }

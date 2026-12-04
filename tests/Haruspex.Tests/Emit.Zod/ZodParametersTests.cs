@@ -21,7 +21,7 @@ public class ZodParametersTests
         []);
 
     private static IrParameter Parameter(IrType type, bool hasDefault = false, bool output = false, string name = "@v") =>
-        new(name, type, hasDefault, output);
+        new(name, type, hasDefault, output ? new IrPassedOut() : new IrPassedIn());
 
     private static string Emitted(params IrParameter[] parameters) => ZodEmitter.Emit(Procedure(parameters)).Expected();
 
@@ -56,8 +56,8 @@ public class ZodParametersTests
         // The server still accepts a call that leaves it out, which then fails, so a default keeps .optional().
         EquatableArray<IrRefusal> refused = [new("p.sql:2:24", "THROW 50001")];
         var ts = Emitted(
-            Parameter(new IrScalar(IrScalarKind.Boolean, null, "bit")) with { Null = new IrNullRefused(refused, defaultRefused: false) },
-            Parameter(new IrScalar(IrScalarKind.Boolean, null, "bit"), hasDefault: true, name: "@w") with { Null = new IrNullRefused(refused, defaultRefused: false) });
+            Parameter(new IrScalar(IrScalarKind.Boolean, null, "bit")) with { Passing = new IrPassedIn(new IrNullRefused(refused, defaultRefused: false)) },
+            Parameter(new IrScalar(IrScalarKind.Boolean, null, "bit"), hasDefault: true, name: "@w") with { Passing = new IrPassedIn(new IrNullRefused(refused, defaultRefused: false)) });
 
         Assert.Contains("\n  v: z.boolean(),\n  w: z.boolean().optional(),\n", ts, StringComparison.Ordinal);
     }
@@ -67,7 +67,7 @@ public class ZodParametersTests
     {
         // Decision 0161: left out, it is sent its default, a NULL that fails the call, so neither null nor leaving it out is allowed.
         EquatableArray<IrRefusal> refused = [new("p.sql:2:24", "THROW 50001")];
-        var ts = Emitted(Parameter(new IrScalar(IrScalarKind.Boolean, null, "bit"), hasDefault: true) with { Null = new IrNullRefused(refused, defaultRefused: true) });
+        var ts = Emitted(Parameter(new IrScalar(IrScalarKind.Boolean, null, "bit"), hasDefault: true) with { Passing = new IrPassedIn(new IrNullRefused(refused, defaultRefused: true)) });
 
         Assert.Contains("\n  v: z.boolean(),\n", ts, StringComparison.Ordinal);
     }
@@ -75,7 +75,7 @@ public class ZodParametersTests
     [Fact]
     public void A_parameter_accepted_null_with_a_reason_still_accepts_null()
     {
-        var ts = Emitted(Parameter(new IrScalar(IrScalarKind.Boolean, null, "bit")) with { Null = new IrNullAccepted([new IrNullReason(IrNullRule.NullAccepted, "p.sql:2:1")]) });
+        var ts = Emitted(Parameter(new IrScalar(IrScalarKind.Boolean, null, "bit")) with { Passing = new IrPassedIn(new IrNullAccepted([new IrNullReason(IrNullRule.NullAccepted, "p.sql:2:1")])) });
 
         Assert.Contains("\n  v: z.boolean().nullable(),\n", ts, StringComparison.Ordinal);
     }

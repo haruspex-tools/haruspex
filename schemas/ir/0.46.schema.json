@@ -684,6 +684,74 @@
           "required": [
             "hasDefault"
           ]
+        },
+        "tableType": {
+          "type": "object",
+          "properties": {
+            "output": {
+              "const": false
+            }
+          },
+          "not": {
+            "type": "object",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "refusesNull": true
+                },
+                "required": [
+                  "refusesNull"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "acceptedBecause": true
+                },
+                "required": [
+                  "acceptedBecause"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "if": {
+        "type": "object",
+        "properties": {
+          "output": {
+            "const": true
+          }
+        },
+        "required": [
+          "output"
+        ]
+      },
+      "then": {
+        "type": "object",
+        "not": {
+          "type": "object",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "refusesNull": true
+              },
+              "required": [
+                "refusesNull"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "acceptedBecause": true
+              },
+              "required": [
+                "acceptedBecause"
+              ]
+            }
+          ]
         }
       }
     },

@@ -110,14 +110,17 @@ public class IrJsonSchemaTests
         (typeof(IrParameter), nameof(IrParameter.Name), "parameter", "name"),
         (typeof(IrParameter), nameof(IrParameter.Type), "parameter", "type"),
         (typeof(IrParameter), nameof(IrParameter.HasDefault), "parameter", "hasDefault"),
+        (typeof(IrParameter), nameof(IrParameter.Passing), "parameter", null), // written as its case's keys: output, and tableType for a table-valued one
         (typeof(IrParameter), nameof(IrParameter.IsOutput), "parameter", "output"),
         (typeof(IrParameter), nameof(IrParameter.TableType), "parameter", "tableType"),
+        (typeof(IrPassedTable), nameof(IrPassedTable.TableType), "parameter", "tableType"),
         (typeof(IrParameter), nameof(IrParameter.Description), "parameter", "description"),
         (typeof(IrParameter), nameof(IrParameter.RefusesNull), "parameter", "refusesNull"),
         (typeof(IrParameter), nameof(IrParameter.RefusedBy), "parameter", "refusedBy"),
         (typeof(IrParameter), nameof(IrParameter.AcceptedBecause), "parameter", "acceptedBecause"),
         (typeof(IrParameter), nameof(IrParameter.DefaultRefused), "parameter", "defaultRefused"),
         (typeof(IrParameter), nameof(IrParameter.Null), "parameter", null), // written as its case's keys: refusesNull, refusedBy, defaultRefused or acceptedBecause
+        (typeof(IrPassedIn), nameof(IrPassedIn.Null), "parameter", null), // written as its case's keys, as IrParameter.Null is
         (typeof(IrNullAccepted), nameof(IrNullAccepted.Because), "parameter", "acceptedBecause"),
         (typeof(IrNullRefused), nameof(IrNullRefused.By), "parameter", "refusedBy"),
         (typeof(IrNullRefused), nameof(IrNullRefused.DefaultRefused), "parameter", "defaultRefused"),
