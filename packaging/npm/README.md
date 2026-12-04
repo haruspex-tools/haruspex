@@ -81,11 +81,15 @@ dotnet publish src/Haruspex.Cli -c Release -r <rid> -p:HaruspexNativeAot=true -p
 `-p:HaruspexRelease=true` drops the preview's suffix, so the version is `0.1.0` and, with the SDK's commit, the binary says
 `0.1.0+<the whole commit>`; and it marks the binary a release, in the assembly's metadata, so that it names the
 schemas of the config file and of the JSON report at the tag's address, `https://haruspex.tools/schemas/v0.1.0/...`, rather than `main`'s
-([the configuration](../../docs/configuration.md)). The build refuses a release without its own version. Every IR file a release
-writes names that version and commit as its writer (`source.writtenBy`). So the tag must exist, and point at the commit built,
+([the configuration](../../docs/configuration.md)). The build refuses a release without its own version, and one whose version
+isn't `<HaruspexUpcomingVersion>` in [`Directory.Build.props`](../../Directory.Build.props), the version the next release
+carries. Every IR file a release writes names that version and commit as its writer (`source.writtenBy`). So the tag must exist, and point at the commit built,
 before a file the release wrote is opened in an editor: push the tag with the release, which also publishes the tag's schemas
 there (the site is built from `main` and every tag; [site/README.md](../../site/README.md)). The IR's schemas name their version in
 their file names (`schemas/ir/<version>.schema.json`), on `main`, and need no tag.
+
+After the release, the first commit on `main` moves `<HaruspexUpcomingVersion>` on, to the version the next release will carry
+(`0.2.0`, or `1.0.0`).
 
 ## Making the tarballs
 
