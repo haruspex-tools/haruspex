@@ -31,7 +31,7 @@ public static partial class IrCombination
             {
                 if (!(old.Type is IrUnknownType && parameter.Type is IrUnknownType && was.Defines(now)))
                     return NotSent(id, path, $"changed its table type from {IrClaimText.TableType(was)} to {IrClaimText.TableType(now)}, of which no row can be sent to one of the two");
-                tableTypes[key] = now;
+                tableTypes[key] = now with { Columns = [.. was.Columns.Zip(now.Columns, (before, after) => Kept(before, after, after.Type))] };
                 return parameter;
             }
 
@@ -48,7 +48,7 @@ public static partial class IrCombination
                 var (type, why) = before.Type is { } x && after.Type is { } y ? Narrower(x, y) : (null, "which haruspex doesn't model");
                 if (type is not IrScalar scalar)
                     return NotSent(id, path, $"changed the column {after.Name} of its table type from {before.Sql} to {after.Sql}, {why}");
-                columns.Add((after with { Type = scalar, Nullable = before.Nullable && after.Nullable, Sql = scalar.Sql ?? after.Sql }, scalar));
+                columns.Add((Kept(before, after, scalar) with { Type = scalar, Nullable = before.Nullable && after.Nullable, Sql = scalar.Sql ?? after.Sql }, scalar));
             }
 
             var meet = now with

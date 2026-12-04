@@ -62,6 +62,19 @@ internal sealed partial class PackageLocationMap
                 AddTable(table, elements, package);
             foreach (var type in folder.UserTypes.OfType<TableType>())
                 AddTableType(type, elements, package);
+
+            // An object the package holds in one element, which its place names (IR 0.48's definitions).
+            foreach (var whole in folder.XmlSchemaCollections.Cast<SchemaObject>().Concat(folder.UserTypes.OfType<ClrType>()))
+            {
+                if (elements.Any(e => (string?)e.Attribute("Type") is "SqlXmlSchemaCollection" or "SqlUserDefinedType" && SameObject(Name(e)!, whole.Name)))
+                    points[whole.Span.Start] = new SourceLocation(PackageFile(package, whole.Name), 1, 1);
+            }
+
+            foreach (var assembly in folder.Assemblies)
+            {
+                if (elements.Any(e => (string?)e.Attribute("Type") == "SqlAssembly" && string.Equals(Name(e), $"[{assembly.Name}]", StringComparison.OrdinalIgnoreCase)))
+                    points[assembly.Span.Start] = new SourceLocation($"{package}/[{assembly.Name}]", 1, 1);
+            }
         }
     }
 

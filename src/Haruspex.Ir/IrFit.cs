@@ -139,11 +139,13 @@ public static partial class IrFit
 
                 if (parameter.Type is IrUnknownType && now.Type is IrUnknownType)
                 {
-                    BothUnknown(path, $"parameters.{parameter.Name}", parameter.Type, now.Type);
+                    if (!ClrTyped(path, parameter.ClrType, now.ClrType))
+                        BothUnknown(path, $"parameters.{parameter.Name}", parameter.Type, now.Type);
                     continue;
                 }
 
-                new Values(this, Flow.Parameters, findings).Type(path, now.Type, parameter.Type);
+                if (!TypedXml(path, now.Type, now.XmlSchemaCollection, parameter.Type, parameter.XmlSchemaCollection))
+                    new Values(this, Flow.Parameters, findings).Type(path, now.Type, parameter.Type);
 
                 // An OUTPUT parameter's value comes back too, declared as the application's type: the server converts the
                 // procedure's value to it, failing on one past its range (8114) and cutting a longer string short without an error.
@@ -158,7 +160,8 @@ public static partial class IrFit
         /// type may have changed under its name, which the IR can't show.
         /// </summary>
         /// <remarks>
-        /// The IR names such a type only in the detail of its unknown, as <c>SqlTypes</c> in inference writes it ("The type
+        /// A CLR type whose definition both documents hold is judged by it first (<see cref="ClrTyped"/>). Otherwise the IR names such
+        /// a type only in the detail of its unknown, as <c>SqlTypes</c> in inference writes it ("The type
         /// hierarchyid is not modelled yet."), with a user's type qualified by its schema. Observed: a table type that gains a
         /// column fails the old call (error 500), and an <c>xml</c> schema collection that narrows an element fails it (6926), each
         /// under the same name; and the IR spells <c>xml</c> alike with a collection and without.

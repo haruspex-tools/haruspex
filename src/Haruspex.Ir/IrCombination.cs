@@ -60,18 +60,30 @@ public static partial class IrCombination
     /// What the fits-within operation refuses of an application built against the combined document meeting either database:
     /// each said as unbridgeable, so that its object is left out. Empty whenever the combining rules hold, as the tests require.
     /// </summary>
+    /// <remarks>
+    /// A value whose <c>xml</c> schema collection or CLR type the two databases define otherwise is combined without a definition
+    /// (<see cref="Combiner.UserTypes"/>), so the fit can only call it unproven. Where both define it, the finding says instead what
+    /// changed between them, as the fit of the baseline to the candidate words it, so that it names the change as <c>check</c> does.
+    /// Why: docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md.
+    /// </remarks>
     private static List<IrCombinationFinding> Unproven(IrDocument combined, IrDocument baseline, IrDocument candidate, IrFitOptions options)
     {
         var unknownParameters = combined.Objects
             .SelectMany(o => o.Parameters.Where(p => p.Type is IrUnknownType).Select(p => (o.Id, IrPath.Render([new IrPathKey("parameters"), new IrPathKey(p.Name)]))))
             .ToHashSet();
+        var definitionsChanged = IrFit.Of(baseline, candidate, options)
+            .Where(f => f.Change.Kind is IrChangeKind.XmlSchemaCollectionChanged or IrChangeKind.ClrTypeChanged)
+            .GroupBy(f => (f.Change.Object, f.Change.Path))
+            .ToDictionary(g => g.Key, g => g.First());
         return
         [
             .. new[] { (Database: baseline, Which: "the baseline's"), (Database: candidate, Which: "the candidate's") }
                 .SelectMany(side => IrFit.Of(combined, side.Database, options)
                     .Where(f => f.Verdict == IrFitVerdict.Refused && !unknownParameters.Contains((f.Change.Object, f.Change.Path)))
                     .Select(f => new IrCombinationFinding(IrCombinationKind.Unbridgeable, f.Change.Object, f.Change.Path,
-                        $"its combined types can't be shown to work against {side.Which} database ({f.Change.Description}, and {f.Why}): ship the change in two releases"))),
+                        f.Change.Kind == IrChangeKind.TypeUnproven && definitionsChanged.TryGetValue((f.Change.Object, f.Change.Path), out var changed)
+                            ? $"its type is defined otherwise in the two databases ({changed.Change.Description}, and {changed.Why}): ship the change in two releases"
+                            : $"its combined types can't be shown to work against {side.Which} database ({f.Change.Description}, and {f.Why}): ship the change in two releases"))),
         ];
     }
 
@@ -134,7 +146,7 @@ public static partial class IrCombination
                 // Both documents are read with one config file, so the candidate's declarations are the application's.
                 Declarations = candidate.Declarations,
             };
-            document = document with { Folds = Folds(document) };
+            document = UserTypes(document) with { Folds = Folds(document) };
             return new IrCombined(document, [.. findings.Distinct().OrderBy(f => f.Object, StringComparer.Ordinal)]);
         }
 
@@ -242,6 +254,8 @@ public static partial class IrCombination
                 combined.Add(parameter with
                 {
                     Type = type,
+                    XmlSchemaCollection = KeptCollection(old.XmlSchemaCollection, parameter.XmlSchemaCollection, type),
+                    ClrType = type is IrUnknownType ? KeptClrType(old.ClrType, parameter.ClrType) : null,
                     HasDefault = old.HasDefault && parameter.HasDefault,
                     Description = Same(old.Description, parameter.Description),
                     Passing = old.IsOutput && parameter.IsOutput

@@ -7,7 +7,9 @@ in `irVersion` every version its reader reads: up to 0.45, the current one and t
 ([decision 0024](../../docs/decisions/0024-an-ir-reader-reads-only-versions-whose-documents-mean-what-its-own-do.md)); 0.46's,
 0.46 alone, since the format was reset there and its reader reads no other
 ([decision 0162](../../docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md)); 0.47's, 0.46 and 0.47, each held to what
-its document holds ([decision 0166](../../docs/decisions/0166-a-side-may-say-optional.md)). Each IR haruspex writes is checked
+its document holds ([decision 0166](../../docs/decisions/0166-a-side-may-say-optional.md)); 0.48's, 0.46, 0.47 and 0.48, the
+last only for a document that holds a user type's definition
+([decision 0170](../../docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md)). Each IR haruspex writes is checked
 against the schema of the document's own label, so a document labelled 0.46 is checked against `0.46.schema.json`.
 
 - **The current version's file** is generated from the model by `IrJsonSchema` and never edited by hand

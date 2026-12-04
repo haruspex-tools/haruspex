@@ -103,6 +103,15 @@ internal sealed class SchemaDeclarations
     /// <summary>The sequences, each with the type its <c>CREATE SEQUENCE</c> declares.</summary>
     public Dictionary<ObjectName, Sequence> Sequences { get; } = [];
 
+    /// <summary>The assemblies, each as its <c>CREATE ASSEMBLY</c> creates it, by name without case, as the server matches it.</summary>
+    public Dictionary<string, ClrAssembly> Assemblies { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The names of the assemblies an <c>ALTER ASSEMBLY</c> changes, in the order read: what an assembly then is depends on the order
+    /// the scripts run in and on bytes they may not hold, so none of them is said to be unchanged.
+    /// </summary>
+    public List<string> AlteredAssemblies { get; } = [];
+
     /// <summary>
     /// Every <c>ALTER XML SCHEMA COLLECTION … ADD</c>, in the order read: the collection it adds to and the schema's text, null when
     /// it is not a literal. Each must run after the collection is created, so each adds to it whatever order the scripts run in.
@@ -121,7 +130,8 @@ internal sealed class SchemaDeclarations
         && Views.Count == 0 && Synonyms.Count == 0 && ConditionalSynonyms.Count == 0 && Triggers.Count == 0
         && CascadingKeys.Count == 0 && Enforcement.Count == 0 && MaskChanges.Count == 0 && KeyDisables.Count == 0
         && Deployed.Count == 0 && UnreadDeployments.Count == 0 && ExtendedProperties.Count == 0
-        && XmlSchemaCollections.Count == 0 && XmlSchemaAdditions.Count == 0 && Sequences.Count == 0;
+        && XmlSchemaCollections.Count == 0 && XmlSchemaAdditions.Count == 0 && Sequences.Count == 0
+        && Assemblies.Count == 0 && AlteredAssemblies.Count == 0;
 
     /// <summary>Adds a definition, or reports a second one of the same name, keeping the first.</summary>
     public void Define<T>(Dictionary<ObjectName, T> into, ObjectName name, T definition, SourceLocation at)
@@ -129,6 +139,17 @@ internal sealed class SchemaDeclarations
         ArgumentNullException.ThrowIfNull(into);
         if (!into.TryAdd(name, definition))
             Diagnostics.Add(Twice(name, at, into.Keys.First(k => k.Equals(name)), (into[name] as SchemaObject)?.Span.Start));
+    }
+
+    /// <summary>
+    /// Adds an assembly; a second of the same name leaves neither one's definition held, since which the database has depends on
+    /// the order the scripts run in, and a second <c>CREATE ASSEMBLY</c> of it fails on the server.
+    /// </summary>
+    public void Define(ClrAssembly assembly)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        if (!Assemblies.TryAdd(assembly.Name, assembly))
+            Assemblies[assembly.Name] = Assemblies[assembly.Name] with { Definition = null };
     }
 
     /// <summary>
@@ -307,6 +328,7 @@ internal sealed class SchemaDeclarations
             ExtendedProperties = [.. ExtendedProperties.Select(p => Dacpacs.PackageProperties.Settle(p, ColumnOwner, ParameterOwner))],
             XmlSchemaCollections = [.. XmlSchemaCollections.Values.Select(WithAdditions)],
             Sequences = [.. Sequences.Values],
+            Assemblies = [.. Assemblies.Values.Select(a => AlteredAssemblies.Contains(a.Name, StringComparer.OrdinalIgnoreCase) ? a with { Definition = null } : a)],
         };
     }
 
@@ -321,6 +343,6 @@ internal sealed class SchemaDeclarations
         var whole = added.Count == 0 ? collection
             : collection.Schemas.Count == 0 || added.Any(a => a is null) ? collection with { Schemas = [] }
             : collection with { Schemas = [.. collection.Schemas, .. added.OfType<string>()] };
-        return whole with { Declarations = XmlSchemaReader.Read(whole.Schemas) };
+        return whole with { Declarations = XmlSchemaReader.Read(whole.Schemas), Documents = XmlSchemaCanonicalForm.Digests(whole.Schemas) };
     }
 }

@@ -26,6 +26,32 @@ public static class IrClaimText
     }
 
     /// <summary>
+    /// An <c>xml</c> schema collection's definition in one line (0.48): each schema document's target namespace and digest,
+    /// abridged, in order: <c>[shop].[order_schema] (urn:orders 3a31af6d089e, no namespace 9c0e2b7d41aa)</c>.
+    /// </summary>
+    public static string XmlSchemaCollection(IrXmlSchemaCollection collection)
+    {
+        ArgumentNullException.ThrowIfNull(collection);
+        return $"{collection.Bracketed} ({string.Join(", ", collection.Schemas.Select(s => $"{(s.TargetNamespace.Length == 0 ? "no namespace" : s.TargetNamespace)} {s.Sha256[..Math.Min(12, s.Sha256.Length)]}"))})";
+    }
+
+    /// <summary>
+    /// A CLR type's definition in one line (0.48): its class, and each assembly its values come from, its own first, with its
+    /// version, permission set and digest, abridged: <c>[geo].[point] (Geo.Point in GeoClr 1.2.0.0 safe 3a31af6d089e; GeoCore
+    /// 1.0.0.0 safe 9c0e2b7d41aa)</c>.
+    /// </summary>
+    public static string ClrType(IrClrType type, IrDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(document);
+        var assemblies = (IrClrTypes.Closure(document, type.Assembly) ?? [])
+            .OrderBy(a => string.Equals(a.Key, type.Assembly, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(a => a.Key, StringComparer.Ordinal)
+            .Select(a => $"{a.Key} {a.Value.Version} {IrWireNames.Of(a.Value.PermissionSet)} {a.Value.Sha256[..Math.Min(12, a.Value.Sha256.Length)]}");
+        return $"{type.Bracketed} ({type.Class} in {string.Join("; ", assemblies)})";
+    }
+
+    /// <summary>
     /// A column's declared JSON (0.28): its schema, with the pointer, and the hash of each file it read, abridged; or <c>none</c>.
     /// </summary>
     public static string Declaration(IrColumnDeclaration? declaration) => declaration is null

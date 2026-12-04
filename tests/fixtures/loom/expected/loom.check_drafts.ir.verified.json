@@ -1,5 +1,5 @@
 {
-  "irVersion": "0.46",
+  "irVersion": "0.48",
   "source": {
     "dialect": "tsql",
     "files": {
@@ -21,6 +21,7 @@
             "kind": "xml",
             "sql": "xml(DOCUMENT dbo.card_schema)"
           },
+          "xmlSchemaCollection": "dbo.card_schema",
           "hasDefault": true,
           "output": false
         }
@@ -177,6 +178,19 @@
               "at": "procedures/check_drafts.sql:6:9"
             }
           ]
+        }
+      ]
+    }
+  },
+  "xmlSchemaCollections": {
+    "dbo.card_schema": {
+      "schema": "dbo",
+      "name": "card_schema",
+      "at": "tables/card_schema.sql:2:1",
+      "schemas": [
+        {
+          "targetNamespace": "",
+          "sha256": "be24ed60f6c4f4f62cf887cab430e1ce4610fe3f8bf7e38b0defa30fc5fcbcf4"
         }
       ]
     }

@@ -206,6 +206,27 @@ public static class IrComparison
 
         private IrDocument After => after;
 
+        /// <summary>
+        /// An <c>xml</c> schema collection or CLR type that both documents define and that changed (0.48). One that only one document
+        /// defines makes no claim to compare: the other names the type but doesn't say what it is, as a document before 0.48 doesn't.
+        /// </summary>
+        private void UserTypes(IrPathSegment[] path, string? collectionBefore, string? collectionAfter, string? clrBefore, string? clrAfter)
+        {
+            if (collectionBefore is not null && collectionAfter is not null
+                && Before.XmlSchemaCollections.TryGetValue(collectionBefore, out var was) && After.XmlSchemaCollections.TryGetValue(collectionAfter, out var now)
+                && !was.Defines(now))
+            {
+                Add(IrChangeKind.XmlSchemaCollectionChanged, path, IrClaimText.XmlSchemaCollection(was), IrClaimText.XmlSchemaCollection(now));
+            }
+
+            if (clrBefore is not null && clrAfter is not null
+                && Before.ClrTypes.TryGetValue(clrBefore, out var wasType) && After.ClrTypes.TryGetValue(clrAfter, out var nowType)
+                && !IrClrTypes.Same(Before, wasType, After, nowType))
+            {
+                Add(IrChangeKind.ClrTypeChanged, path, IrClaimText.ClrType(wasType, Before), IrClaimText.ClrType(nowType, After));
+            }
+        }
+
         /// <summary>The definition of a table-valued parameter's type in <paramref name="document"/>, or null for any other parameter.</summary>
         private static IrTableType? TableTypeOf(IrDocument document, IrParameter parameter) =>
             parameter.TableType is { } key && document.TableTypes.TryGetValue(key, out var type) ? type : null;
@@ -240,6 +261,14 @@ public static class IrComparison
                 Type(path, before.Type, after.Type);
                 if (TableTypeOf(Before, before) is var was && TableTypeOf(After, after) is var now && !(was is null ? now is null : now is not null && was.Defines(now)))
                     Add(IrChangeKind.TableTypeChanged, path, was is null ? null : IrClaimText.TableType(was), now is null ? null : IrClaimText.TableType(now));
+                UserTypes(path, before.XmlSchemaCollection, after.XmlSchemaCollection, before.ClrType, after.ClrType);
+
+                // A table type defined alike may hold a column whose collection or CLR type changed under its name.
+                if (was is not null && now is not null && was.Defines(now))
+                {
+                    foreach (var (a, b) in was.Columns.Zip(now.Columns))
+                        UserTypes([.. path, new IrPathItems(), new IrPathKey(b.Name)], a.XmlSchemaCollection, b.XmlSchemaCollection, a.ClrType, b.ClrType);
+                }
                 if (before.HasDefault != after.HasDefault)
                     Add(IrChangeKind.ParameterDefaultChanged, path, Flag(before.HasDefault), Flag(after.HasDefault));
                 if (before.IsOutput != after.IsOutput)

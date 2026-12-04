@@ -55,11 +55,8 @@ public partial class IrCombinationTests
     [MemberData(nameof(Fixtures))]
     public void Every_fixture_combines_with_itself_into_itself(string name)
     {
-        // A parameter typed by an XML schema collection is refused on purpose: the IR doesn't hold the collection, which may
-        // have changed under its name, so not even a procedure combined with itself can be shown to fit.
+        // A parameter typed by an XML schema collection fits itself from 0.48, which holds the collection's definition.
         var document = Fixture.Named(name).Ir;
-        document = document with { Objects = [.. document.Objects.Where(o => o.Id != "loom.check_drafts")] };
-        document = document with { Types = Reached(document) };
 
         var combined = Combine(document, document);
 

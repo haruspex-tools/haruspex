@@ -143,6 +143,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0167](0167-a-union-s-variants-pair-one-to-one.md) | 3 Dec 2026 | A union's variants pair one to one |
 | [0168](0168-from-1-0-a-minor-version-of-the-ir-only-adds.md) | 4 Dec 2026 | From 1.0 a minor version of the IR only adds |
 | [0169](0169-a-major-version-is-for-haruspex-s-own-choices-and-a-minor-one-for-the-claims.md) | 4 Dec 2026 | A major version is for haruspex's own choices, and a minor one for the claims |
+| [0170](0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md) | 4 Dec 2026 | The IR carries an xml schema collection's and a CLR type's definition |
 | [0171](0171-a-name-is-deprecated-before-it-is-removed.md) | 4 Dec 2026 | A name is deprecated before it is removed |
 
 ## Writing a record

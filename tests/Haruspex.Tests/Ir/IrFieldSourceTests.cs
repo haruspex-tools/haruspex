@@ -64,10 +64,10 @@ public class IrFieldSourceTests
     [Fact]
     public void A_side_that_may_be_left_out_whatever_its_value_is_refused_under_0_46_s_label()
     {
-        // A side says optional only in a document labelled 0.47 (decision 0166); IrJsonReaderTests reads one there.
+        // A side says optional only in a document labelled 0.47 or later (decision 0166); IrJsonReaderTests reads one there.
         var e = Refused(IrSamples.Derived, json => FindOrdersRowField(json, 0)["sides"]!["baseline"]!["presence"] = "optional");
 
-        Assert.Equal("$.types.FindOrdersRow.fields[0].sides.baseline.presence is \"optional\", which a side says only in a document labelled 0.47, and this one is labelled 0.46.", e.Message);
+        Assert.Equal("$.types.FindOrdersRow.fields[0].sides.baseline.presence is \"optional\", which a side says only in a document labelled 0.47 or later, and this one is labelled 0.46.", e.Message);
     }
 
     [Fact]

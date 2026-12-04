@@ -87,6 +87,43 @@ public static class IrJsonWriter
                 json.WriteEndObject();
             }
 
+            // Each left out when empty, as tableTypes is (0.48).
+            if (document.XmlSchemaCollections.Count > 0)
+            {
+                json.WriteStartObject("xmlSchemaCollections");
+                foreach (var (key, collection) in document.XmlSchemaCollections.OrderBy(t => t.Key, StringComparer.Ordinal))
+                {
+                    json.WritePropertyName(key);
+                    WriteXmlSchemaCollection(json, collection);
+                }
+
+                json.WriteEndObject();
+            }
+
+            if (document.ClrTypes.Count > 0)
+            {
+                json.WriteStartObject("clrTypes");
+                foreach (var (key, type) in document.ClrTypes.OrderBy(t => t.Key, StringComparer.Ordinal))
+                {
+                    json.WritePropertyName(key);
+                    WriteClrType(json, type);
+                }
+
+                json.WriteEndObject();
+            }
+
+            if (document.Assemblies.Count > 0)
+            {
+                json.WriteStartObject("assemblies");
+                foreach (var (name, assembly) in document.Assemblies.OrderBy(t => t.Key, StringComparer.Ordinal))
+                {
+                    json.WritePropertyName(name);
+                    WriteAssembly(json, assembly);
+                }
+
+                json.WriteEndObject();
+            }
+
             // The declarations under one key, so that none is read for a part of the same name; left out when nothing is declared, and
             // each list in it left out when empty: the format says "none" one way.
             if (document.Declarations is { IsEmpty: false } declarations)
@@ -234,6 +271,53 @@ public static class IrJsonWriter
         return Encoding.UTF8.GetString(buffer.ToArray()) + "\n";
     }
 
+    /// <summary>An xml schema collection's definition (0.48): its name, and each schema document's namespace and digest in order.</summary>
+    private static void WriteXmlSchemaCollection(Utf8JsonWriter json, IrXmlSchemaCollection collection)
+    {
+        json.WriteStartObject();
+        json.WriteString("schema", collection.Schema);
+        json.WriteString("name", collection.Name);
+        json.WriteString("at", collection.At);
+        json.WriteStartArray("schemas");
+        foreach (var schema in collection.Schemas)
+        {
+            json.WriteStartObject();
+            json.WriteString("targetNamespace", schema.TargetNamespace);
+            json.WriteString("sha256", schema.Sha256);
+            json.WriteEndObject();
+        }
+
+        json.WriteEndArray();
+        json.WriteEndObject();
+    }
+
+    /// <summary>A CLR type's definition (0.48): its name, and the assembly and class its values come from.</summary>
+    private static void WriteClrType(Utf8JsonWriter json, IrClrType type)
+    {
+        json.WriteStartObject();
+        json.WriteString("schema", type.Schema);
+        json.WriteString("name", type.Name);
+        json.WriteString("at", type.At);
+        json.WriteString("assembly", type.Assembly);
+        json.WriteString("class", type.Class);
+        json.WriteEndObject();
+    }
+
+    /// <summary>An assembly (0.48): its version, the digest of its bytes, its permission set and the assemblies it references.</summary>
+    private static void WriteAssembly(Utf8JsonWriter json, IrAssembly assembly)
+    {
+        json.WriteStartObject();
+        json.WriteString("at", assembly.At);
+        json.WriteString("version", assembly.Version);
+        json.WriteString("sha256", assembly.Sha256);
+        json.WriteString("permissionSet", IrWireNames.Of(assembly.PermissionSet));
+        json.WriteStartArray("references");
+        foreach (var reference in assembly.References)
+            json.WriteStringValue(reference);
+        json.WriteEndArray();
+        json.WriteEndObject();
+    }
+
     /// <summary>A table type's definition (0.26): its name, columns in their order, keys and conditions.</summary>
     private static void WriteTableType(Utf8JsonWriter json, IrTableType type)
     {
@@ -259,6 +343,10 @@ public static class IrJsonWriter
                 json.WriteString("generated", IrWireNames.Of(generated));
             if (column.Collation is not null)
                 json.WriteString("collation", column.Collation);
+            if (column.XmlSchemaCollection is not null)
+                json.WriteString("xmlSchemaCollection", column.XmlSchemaCollection);
+            if (column.ClrType is not null)
+                json.WriteString("clrType", column.ClrType);
             json.WriteEndObject();
         }
 
@@ -421,6 +509,10 @@ public static class IrJsonWriter
             WriteType(json, parameter.Type);
             if (parameter.TableType is { } tableType)
                 json.WriteString("tableType", tableType);
+            if (parameter.XmlSchemaCollection is { } collection)
+                json.WriteString("xmlSchemaCollection", collection);
+            if (parameter.ClrType is { } clrType)
+                json.WriteString("clrType", clrType);
             if (parameter.Content is { } content)
             {
                 json.WritePropertyName("content");

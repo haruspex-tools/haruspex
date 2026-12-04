@@ -74,6 +74,8 @@ public class QueryOnlyScriptsTests
         { "ExtendedProperties", "EXEC sp_addextendedproperty N'MS_Description', N'A plant.', N'SCHEMA', N'garden', N'TABLE', N'plant';" },
         { "XmlSchemaCollections", "CREATE XML SCHEMA COLLECTION garden.plant_schema AS N'<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>';" },
         { "XmlSchemaAdditions", "ALTER XML SCHEMA COLLECTION garden.plant_schema ADD N'<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>';" },
+        { "Assemblies", "CREATE ASSEMBLY garden_clr FROM 0x4D5A;" },
+        { "AlteredAssemblies", "ALTER ASSEMBLY garden_clr WITH PERMISSION_SET = SAFE;" },
     };
 
     /// <summary>The records only a project's pre- or post-deployment script makes, which a folder's script never is.</summary>
@@ -130,7 +132,7 @@ public class QueryOnlyScriptsTests
 
         Assert.Equal(
             [
-                "AddedKeys", "CascadingKeys", "ConditionalSynonyms", "Deployed", "Diagnostics", "Enforcement", "ExtendedProperties", "FullTextKeys", "FunctionChanges", "Functions",
+                "AddedKeys", "AlteredAssemblies", "Assemblies", "CascadingKeys", "ConditionalSynonyms", "Deployed", "Diagnostics", "Enforcement", "ExtendedProperties", "FullTextKeys", "FunctionChanges", "Functions",
                 "KeyDisables", "MaskChanges", "PeriodDrops", "ProcedureChanges", "Procedures", "Sequences", "Synonyms", "TableChanges", "Tables", "Triggers",
                 "UnreadDeployments", "UserTypes", "Views", "XmlSchemaAdditions", "XmlSchemaCollections",
             ],

@@ -95,6 +95,15 @@ public static class SchemaRules
     }
 
     /// <summary>
+    /// The CLR type a parameter or column is declared with, found as a table type is; null when it is no CLR type the model defines.
+    /// </summary>
+    public static ClrType? ResolveClrType(DatabaseModel model, SqlType? type)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        return type is { Kind: SqlTypeKind.Named } ? FindUserType(model, type) as ClrType : null;
+    }
+
+    /// <summary>
     /// The XML schema collection a typed <c>xml</c> names, found as an alias type is: by its schema when it names one, and otherwise
     /// from where it is written, in a module's schema then <c>dbo</c> (observed:
     /// <c>An_unqualified_xml_schema_collection_is_found_as_an_alias_type_is</c>); null for untyped <c>xml</c>, any other type, and

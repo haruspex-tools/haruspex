@@ -53,7 +53,11 @@ internal static class ModelXml
     public const string SqlXmlSchemaCollection = nameof(SqlXmlSchemaCollection);
 
     public const string SqlSequence = nameof(SqlSequence);
+    public const string SqlAssembly = nameof(SqlAssembly);
+    public const string SqlAssemblySource = nameof(SqlAssemblySource);
     public const string SchemaExpression = nameof(SchemaExpression);
+    public const string Source = nameof(Source);
+    public const string PermissionSet = nameof(PermissionSet);
     public const string XmlSchemaCollection = nameof(XmlSchemaCollection);
     public const string XmlStyle = nameof(XmlStyle);
     public const string SqlDatabaseOptions = nameof(SqlDatabaseOptions);
@@ -125,6 +129,7 @@ internal static class ModelXml
     public const string FunctionBody = nameof(FunctionBody);
     public const string Parent = nameof(Parent);
     public const string Assembly = nameof(Assembly);
+    public const string AssemblySources = nameof(AssemblySources);
 
     // Annotations read.
     public const string SysCommentsObjectAnnotation = nameof(SysCommentsObjectAnnotation);

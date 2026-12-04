@@ -143,6 +143,18 @@ public enum IrChangeKind
     /// </summary>
     TableTypeChanged,
 
+    /// <summary>
+    /// An <c>xml</c> schema collection's definition changed (0.48): its schema documents, as the definitions the two documents carry
+    /// say.
+    /// </summary>
+    XmlSchemaCollectionChanged,
+
+    /// <summary>
+    /// A CLR type's definition changed (0.48): its name, its class, or an assembly its values come from, as the definitions the two
+    /// documents carry say.
+    /// </summary>
+    ClrTypeChanged,
+
     /// <summary>A string's maximum or fixed length changed.</summary>
     LengthChanged,
 

@@ -575,10 +575,15 @@ public partial class DacpacReaderTests
     [Fact]
     public void Elements_not_modelled_are_counted_in_one_note()
     {
-        // The CLR extract's assembly is not modelled; WideWorldImporters' table types and sequences are, so it has no note.
-        var note = Assert.Single(Clr.Value.Diagnostics, d => d.Code == SourceCodes.NotModelled);
+        // A Service Broker queue is not modelled. The CLR extract's assembly is, from 0.48, and WideWorldImporters' table types and
+        // sequences are, so neither has a note.
+        using var dir = new TempDirectory();
+        var path = Path.Combine(dir.Path, "post.dacpac");
+        TestPackage.Write(path, """<Element Type="SqlQueue" Name="[post].[outbox]" /><Element Type="SqlQueue" Name="[post].[inbox]" />""");
+        var note = Assert.Single(DacpacReader.Read(path).Diagnostics, d => d.Code == SourceCodes.NotModelled);
 
-        Assert.Contains("1 SqlAssembly", note.Message, StringComparison.Ordinal);
+        Assert.Contains("2 SqlQueue", note.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Clr.Value.Diagnostics, d => d.Code == SourceCodes.NotModelled);
         Assert.DoesNotContain(WideWorldImporters.Value.Diagnostics, d => d.Code == SourceCodes.NotModelled);
     }
 

@@ -29,6 +29,9 @@ public class IrJsonSchemaTests
         (typeof(IrDocument), nameof(IrDocument.Types), "", "types"),
         (typeof(IrDocument), nameof(IrDocument.Folds), "", "folds"),
         (typeof(IrDocument), nameof(IrDocument.TableTypes), "", "tableTypes"),
+        (typeof(IrDocument), nameof(IrDocument.XmlSchemaCollections), "", "xmlSchemaCollections"),
+        (typeof(IrDocument), nameof(IrDocument.ClrTypes), "", "clrTypes"),
+        (typeof(IrDocument), nameof(IrDocument.Assemblies), "", "assemblies"),
         (typeof(IrDocument), nameof(IrDocument.Declarations), "", "declarations"),
         (typeof(IrDocument), nameof(IrDocument.Version), "", "irVersion"), // derived from what the document holds, its label
         (typeof(IrDeclarations), nameof(IrDeclarations.Columns), "declarations", "columns"),
@@ -72,6 +75,26 @@ public class IrJsonSchemaTests
         (typeof(IrTableColumn), nameof(IrTableColumn.Type), "tableColumn", "type"),
         (typeof(IrTableColumn), nameof(IrTableColumn.Generated), "tableColumn", "generated"),
         (typeof(IrTableColumn), nameof(IrTableColumn.Collation), "tableColumn", "collation"),
+        (typeof(IrTableColumn), nameof(IrTableColumn.XmlSchemaCollection), "tableColumn", "xmlSchemaCollection"),
+        (typeof(IrTableColumn), nameof(IrTableColumn.ClrType), "tableColumn", "clrType"),
+        (typeof(IrXmlSchemaCollection), nameof(IrXmlSchemaCollection.Schema), "xmlSchemaCollection", "schema"),
+        (typeof(IrXmlSchemaCollection), nameof(IrXmlSchemaCollection.Name), "xmlSchemaCollection", "name"),
+        (typeof(IrXmlSchemaCollection), nameof(IrXmlSchemaCollection.Schemas), "xmlSchemaCollection", "schemas"),
+        (typeof(IrXmlSchemaCollection), nameof(IrXmlSchemaCollection.At), "xmlSchemaCollection", "at"),
+        (typeof(IrXmlSchemaCollection), nameof(IrXmlSchemaCollection.Bracketed), "xmlSchemaCollection", null), // derived from its schema and name; not written
+        (typeof(IrXmlSchema), nameof(IrXmlSchema.TargetNamespace), "xmlSchema", "targetNamespace"),
+        (typeof(IrXmlSchema), nameof(IrXmlSchema.Sha256), "xmlSchema", "sha256"),
+        (typeof(IrClrType), nameof(IrClrType.Schema), "clrType", "schema"),
+        (typeof(IrClrType), nameof(IrClrType.Name), "clrType", "name"),
+        (typeof(IrClrType), nameof(IrClrType.Assembly), "clrType", "assembly"),
+        (typeof(IrClrType), nameof(IrClrType.Class), "clrType", "class"),
+        (typeof(IrClrType), nameof(IrClrType.At), "clrType", "at"),
+        (typeof(IrClrType), nameof(IrClrType.Bracketed), "clrType", null), // derived from its schema and name; not written
+        (typeof(IrAssembly), nameof(IrAssembly.Version), "assembly", "version"),
+        (typeof(IrAssembly), nameof(IrAssembly.Sha256), "assembly", "sha256"),
+        (typeof(IrAssembly), nameof(IrAssembly.PermissionSet), "assembly", "permissionSet"),
+        (typeof(IrAssembly), nameof(IrAssembly.References), "assembly", "references"),
+        (typeof(IrAssembly), nameof(IrAssembly.At), "assembly", "at"),
         (typeof(IrTableKey), nameof(IrTableKey.Columns), "tableKey", "columns"),
         (typeof(IrTableKey), nameof(IrTableKey.IgnoresDuplicates), "tableKey", "ignoresDuplicates"),
         (typeof(IrFold), nameof(IrFold.Ignored), "fold", "ignored"),
@@ -113,6 +136,8 @@ public class IrJsonSchemaTests
         (typeof(IrParameter), nameof(IrParameter.Passing), "parameter", null), // written as its case's keys: output, and tableType for a table-valued one
         (typeof(IrParameter), nameof(IrParameter.IsOutput), "parameter", "output"),
         (typeof(IrParameter), nameof(IrParameter.TableType), "parameter", "tableType"),
+        (typeof(IrParameter), nameof(IrParameter.XmlSchemaCollection), "parameter", "xmlSchemaCollection"),
+        (typeof(IrParameter), nameof(IrParameter.ClrType), "parameter", "clrType"),
         (typeof(IrPassedTable), nameof(IrPassedTable.TableType), "parameter", "tableType"),
         (typeof(IrParameter), nameof(IrParameter.Description), "parameter", "description"),
         (typeof(IrParameter), nameof(IrParameter.RefusesNull), "parameter", "refusesNull"),
@@ -366,11 +391,11 @@ public class IrJsonSchemaTests
         Assert.All(Corpus.Corpus.Runs, r => AssertValid(IrJsonWriter.Write(r.Document)));
 
     [Fact]
-    public void The_sample_with_every_node_passes_the_schema() => AssertValid(IrJsonWriter.Write(IrSamples.OptionalSide));
+    public void The_sample_with_every_node_passes_the_schema() => AssertValid(IrJsonWriter.Write(IrSamples.UserTypes));
 
     [Fact]
     public void The_samples_of_each_version_the_reader_reads_pass_the_schema() =>
-        Assert.All([IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.Built, IrSamples.Folders, IrSamples.Described, IrSamples.Xml, IrSamples.SchemaFacts, IrSamples.Endpoints, IrSamples.Parameters, IrSamples.Functions, IrSamples.Filtered, IrSamples.Documented, IrSamples.Refusing, IrSamples.Unnamed, IrSamples.NullDefault, IrSamples.OptionalSide], d => AssertValid(IrJsonWriter.Write(d)));
+        Assert.All([IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.Built, IrSamples.Folders, IrSamples.Described, IrSamples.Xml, IrSamples.SchemaFacts, IrSamples.Endpoints, IrSamples.Parameters, IrSamples.Functions, IrSamples.Filtered, IrSamples.Documented, IrSamples.Refusing, IrSamples.Unnamed, IrSamples.NullDefault, IrSamples.OptionalSide, IrSamples.UserTypes], d => AssertValid(IrJsonWriter.Write(d)));
 
     /// <summary>
     /// Every file haruspex writes passes the schema in Ajv too, a validator a consumer would use, compiled strictly: what the tests
@@ -387,7 +412,7 @@ public class IrJsonSchemaTests
             documents[$"{fixture.Name}, inferred"] = IrJsonWriter.Write(fixture.Ir);
         foreach (var run in Corpus.Corpus.Runs)
             documents[$"{run.Corpus.Name}, inferred"] = IrJsonWriter.Write(run.Document);
-        foreach (var (sample, i) in ((IrDocument[])[IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.Built, IrSamples.Folders, IrSamples.Described, IrSamples.Xml, IrSamples.SchemaFacts, IrSamples.Endpoints, IrSamples.Parameters, IrSamples.Functions, IrSamples.Filtered, IrSamples.Documented, IrSamples.Refusing, IrSamples.Unnamed, IrSamples.NullDefault, IrSamples.OptionalSide]).Select((d, i) => (d, i)))
+        foreach (var (sample, i) in ((IrDocument[])[IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.Built, IrSamples.Folders, IrSamples.Described, IrSamples.Xml, IrSamples.SchemaFacts, IrSamples.Endpoints, IrSamples.Parameters, IrSamples.Functions, IrSamples.Filtered, IrSamples.Documented, IrSamples.Refusing, IrSamples.Unnamed, IrSamples.NullDefault, IrSamples.OptionalSide, IrSamples.UserTypes]).Select((d, i) => (d, i)))
             documents[$"sample {i}"] = IrJsonWriter.Write(sample);
 
         var verdicts = AjvVerdicts.Of(SchemaPath, documents);

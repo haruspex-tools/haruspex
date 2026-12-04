@@ -102,7 +102,7 @@ internal sealed partial class Typer(
     /// <summary>A procedure's declared parameters and their types.</summary>
     public static IReadOnlyList<ParameterShape> Parameters(DatabaseModel model, Procedure procedure) =>
     [
-        .. procedure.Parameters.Select(p => TableTypes.Parameter(model, p) ?? new ParameterShape(
+        .. procedure.Parameters.Select(p => TableTypes.Parameter(model, p) ?? WithUserType(model, p.Type, new ParameterShape(
             p.Name,
             SqlTypes.ToParameterShape(model, p.Type, p.At),
             // A table-valued parameter left out is an empty table (ParameterObservationTests), so READONLY is a default.
@@ -112,8 +112,17 @@ internal sealed partial class Typer(
             // Every source reads a procedure's parameters from its text, so the default is as written: only NULL itself counts, not
             // the string 'NULL' or a bare word, which the server reads as a string.
             DefaultIsNull = p.Default is NullLiteral,
-        }),
+        })),
     ];
+
+    /// <summary>
+    /// The parameter with the definition of the <c>xml</c> schema collection or CLR type it is declared with, where the IR can
+    /// define it (<see cref="UserTypeDefinitions"/>).
+    /// </summary>
+    internal static ParameterShape WithUserType(DatabaseModel model, SqlType? type, ParameterShape shape) =>
+        UserTypeDefinitions.XmlSchemaCollection(model, type) is { } xml ? shape with { XmlSchemaCollection = xml.Key, UserTypes = xml.Held }
+        : UserTypeDefinitions.ClrType(model, type) is { } clr ? shape with { ClrType = clr.Key, UserTypes = clr.Held }
+        : shape;
 
     /// <summary>The result set a SELECT returns, or null if it returns none.</summary>
     /// <param name="select">The statement.</param>

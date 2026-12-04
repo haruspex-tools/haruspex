@@ -246,7 +246,9 @@ public class DiagnosticMessagesTests
         (1001, () => Cli(["CREATE PROCEDURE lib.p AS SELECT FROM;"])),
         (1002, () => Cli([GetBook, GetBook])),
         (1003, () => Package("harbour", "crane.dacpac", "dock.*")),
-        (1004, () => Package("versions", "kiln-clr-extract.dacpac", "studio.uses_clr")),
+        (1004, () => Cli([], args: ["post.dacpac", "--include", "post.*", "--out", "out"], arrange: f => Sources.TestPackage.Write(
+            Path.Combine(f.Path, "post.dacpac"),
+            Sources.TestPackage.Procedure("post", "send", "SELECT 1 AS sent;") + """<Element Type="SqlQueue" Name="[post].[outbox]" />"""))),
         (1005, () => Cli([GetBook], args: ["broken.dacpac", "--include", "*.*", "--out", "out"], arrange: f => f.File("broken.dacpac", "not a zip"))),
         (1007, () => Project("<ItemGroup><ProjectReference Include=\"..\\shelf\\shelf.sqlproj\" /></ItemGroup>")),
         (1008, () => Project("<PropertyGroup><DefaultCollation>$(LibraryCollation)</DefaultCollation></PropertyGroup>")),

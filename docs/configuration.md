@@ -1229,14 +1229,22 @@ procedure the baseline doesn't have can't be combined, nor one whose text differ
 sets are read from a source baseline by position, so a procedure whose `sets` name one set more or fewer than the baseline returns
 is combined, not refused.
 
+A parameter typed by an `xml` schema collection or of a CLR type fits only where both sides hold its definition alike
+([decision 0170](decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md)). A collection's
+schemas are compared by a digest of each, which reads past comments, layout and the order of attributes but not prefixes or
+anything else written. A package extracted from a database holds the schemas as the server writes them back, so a folder checked
+against a package extracted from it may be refused as changed where nothing was: compare a folder with a folder, or a package
+with a package built the same way. A CLR type's definition is held only where the source creates every assembly it needs from
+its bytes; otherwise its parameter is refused as before.
+
 **What `check` judges.** Values flow two ways, and each is judged in its own direction
 ([decision 0068](decisions/0068-a-baseline-fits-when-the-running-application-accepts-every-value.md)):
 
 | Change | Results (to the application) | Parameters (to the database) |
 |---|---|---|
-| Fails the check | a key or result set removed; a value that may now be null, a key that may now be left out, a key left out when null that may now arrive as `null`, a result that may now be absent or not be sent; a type of another kind; a length, range, number of digits, number of rows or value set widened; a procedure gone | a parameter added without a default, removed, narrowed (a date or time to a narrower range or a coarser fraction too), of a type now unknown, of a CLR type or `xml` (whose definition the IR doesn't hold) even when unchanged, of a table type whose definition changed so that a row the application sends may be refused or go to another column, no longer `OUTPUT`, or that lost its default; an `OUTPUT` parameter whose value, which comes back, widened, as a result's would |
+| Fails the check | a key or result set removed; a value that may now be null, a key that may now be left out, a key left out when null that may now arrive as `null`, a result that may now be absent or not be sent; a type of another kind; a length, range, number of digits, number of rows or value set widened; a procedure gone | a parameter added without a default, removed, narrowed (a date or time to a narrower range or a coarser fraction too), of a type now unknown, of a CLR type or typed `xml` whose definition changed or isn't held in both documents, of a table type whose definition changed so that a row the application sends may be refused or go to another column, no longer `OUTPUT`, or that lost its default; an `OUTPUT` parameter whose value, which comes back, widened, as a result's would |
 | A warning | a new key; a new trailing result set; both fail under `"objects": "strict"` | a parameter added with a default |
-| Fits | a value that became non-null; a length, range or value set narrowed; keys in another order; a trailing result set the application may find missing (a statement that may not run), gone | a parameter widened, or that gained a default; a table type unchanged, or whose columns widened or became nullable, or that lost a key or CHECK |
+| Fits | a value that became non-null; a length, range or value set narrowed; keys in another order; a trailing result set the application may find missing (a statement that may not run), gone | a parameter widened, or that gained a default; a CLR type or typed `xml` whose definition both documents hold alike; a table type unchanged, or whose columns widened or became nullable, or that lost a key or CHECK |
 
 ## Warnings acknowledged: `acknowledge`
 

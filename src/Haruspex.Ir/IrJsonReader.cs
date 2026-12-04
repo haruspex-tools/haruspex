@@ -60,6 +60,7 @@ public static class IrJsonReader
             RequireUnnamedInRows(document);
             RequireFoldsResolve(document);
             RequireTableTypesResolve(document);
+            RequireUserTypesResolve(document);
             return document;
         }
     }
@@ -187,12 +188,15 @@ public static class IrJsonReader
         {
             throw new IrFormatException(
                 json.PathOf("irVersion"),
-                $"is \"{version}\", and this reader reads IR {IrDocument.ResetVersion} and {IrDocument.CurrentVersion} only. Write the file again from its source with haruspex generate, which writes one of them.");
+                $"is \"{version}\", and this reader reads IR {IrDocument.ResetVersion}, {IrDocument.OptionalSideVersion} and {IrDocument.CurrentVersion} only. Write the file again from its source with haruspex generate, which writes one of them.");
         }
 
         var source = json.Object("source");
         var baseline = source.OptionalObject("baseline");
         var tableTypes = json.OptionalObject("tableTypes");
+        var collections = json.OptionalObject("xmlSchemaCollections");
+        var clrTypes = json.OptionalObject("clrTypes");
+        var assemblies = json.OptionalObject("assemblies");
 
         var document = new IrDocument(
             DocumentSource(source) with { Baseline = baseline is null ? null : Baseline(baseline) },
@@ -203,6 +207,9 @@ public static class IrJsonReader
             Overrides = [.. json.Array("overrides").Select(o => Override(IrJsonObject.At(o.Item, o.Path)))],
             Folds = Folds(json.Object("folds")),
             TableTypes = tableTypes is null ? [] : TableTypes(tableTypes),
+            XmlSchemaCollections = collections is null ? [] : Definitions(collections, XmlSchemaCollection),
+            ClrTypes = clrTypes is null ? [] : Definitions(clrTypes, ClrType),
+            Assemblies = assemblies is null ? [] : Definitions(assemblies, Assembly),
             Declarations = Declarations(json),
         };
         source.End();
@@ -222,16 +229,31 @@ public static class IrJsonReader
     }
 
     /// <summary>
-    /// Refuses a label that says more or less than the document (decisions 0024 and 0162: labelled by content): a side that says
-    /// <c>optional</c> in a document labelled 0.46, by the side's path, and a document labelled 0.47 in which no side does, by its
-    /// label's. Why: docs/decisions/0166-a-side-may-say-optional.md.
+    /// Refuses a label that says more or less than the document (decisions 0024 and 0162: labelled by content): the definition of a
+    /// user's type in a document labelled 0.46 or 0.47, by its map's path, and a document labelled 0.48 that holds none, by its label's;
+    /// a side that says <c>optional</c> in a document labelled 0.46, by the side's path, and a document labelled 0.47 in which no side
+    /// does, by its label's. Why: docs/decisions/0166-a-side-may-say-optional.md and
+    /// docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md.
     /// </summary>
     private static void AsLabelled(IrDocument document, string version)
     {
         if (version == document.Version)
             return;
+        if (document.HoldsUserTypeDefinitions)
+        {
+            var map = document.XmlSchemaCollections.Count > 0 ? "xmlSchemaCollections" : document.ClrTypes.Count > 0 ? "clrTypes" : "assemblies";
+            throw new IrFormatException("$." + map, $"is given, which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
+        }
+
+        if (version == IrDocument.CurrentVersion)
+        {
+            throw new IrFormatException(
+                "$.irVersion",
+                $"is \"{version}\", which labels a document holding the definition of an xml schema collection, a CLR type or an assembly, and this one holds none. One that holds none is labelled {document.Version}.");
+        }
+
         if (IrDocument.FirstOptionalSide(document) is { } side)
-            throw new IrFormatException(side, $"is \"optional\", which a side says only in a document labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
+            throw new IrFormatException(side, $"is \"optional\", which a side says only in a document labelled {IrDocument.OptionalSideVersion} or later, and this one is labelled {version}.");
         throw new IrFormatException(
             "$.irVersion",
             $"is \"{version}\", which labels a document in which a field's side says \"optional\", and in this one none does. One in which none does is labelled {IrDocument.ResetVersion}.");
@@ -440,6 +462,121 @@ public static class IrJsonReader
             throw new IrFormatException("$.tableTypes" + IrPath.Key(unused), "is a table type no parameter takes; a document defines only those its parameters take.");
     }
 
+    /// <summary>
+    /// Every xml schema collection and CLR type a parameter or a table type's column names is defined, each where its type says it
+    /// is (an <c>xml</c> typed by that collection, a type not modelled), and none is defined that nothing names; every assembly held
+    /// is one a CLR type's class is in, or one such an assembly references, followed as far as the document holds them (0.48). As for
+    /// <c>tableTypes</c>: a definition no parameter takes says nothing of the document's objects.
+    /// </summary>
+    private static void RequireUserTypesResolve(IrDocument document)
+    {
+        var collections = new HashSet<string>(StringComparer.Ordinal);
+        var clrTypes = new HashSet<string>(StringComparer.Ordinal);
+        void Names(string at, IrType? type, string? sql, string? collection, string? clrType)
+        {
+            if (collection is not null)
+            {
+                if (!document.XmlSchemaCollections.TryGetValue(collection, out var definition))
+                    throw new IrFormatException(at + ".xmlSchemaCollection", $"is \"{collection}\", which names no collection in $.xmlSchemaCollections.");
+                if (type is not IrScalar { Kind: IrScalarKind.Xml, Sql: { } typed } || !string.Equals(IrXmlTypes.Collection(typed), $"{definition.Schema}.{definition.Name}", StringComparison.OrdinalIgnoreCase))
+                    throw new IrFormatException(at + ".xmlSchemaCollection", $"is \"{collection}\", but the type isn't xml typed by that collection.");
+                collections.Add(collection);
+            }
+
+            if (clrType is not null)
+            {
+                if (!document.ClrTypes.ContainsKey(clrType))
+                    throw new IrFormatException(at + ".clrType", $"is \"{clrType}\", which names no type in $.clrTypes.");
+                if (type is not (null or IrUnknownType) || collection is not null || sql is null)
+                    throw new IrFormatException(at + ".clrType", $"is \"{clrType}\", but the type is one haruspex models, which a CLR type isn't.");
+                clrTypes.Add(clrType);
+            }
+        }
+
+        foreach (var (obj, i) in document.Objects.Select((o, i) => (o, i)))
+        {
+            foreach (var (parameter, j) in obj.Parameters.Select((p, j) => (p, j)))
+            {
+                if (parameter.ClrType is not null && parameter.TableType is not null)
+                    throw new IrFormatException($"$.objects[{i}].parameters[{j}].clrType", "is given for a table-valued parameter, whose type is its table type.");
+                Names($"$.objects[{i}].parameters[{j}]", parameter.Type, "", parameter.XmlSchemaCollection, parameter.ClrType);
+            }
+        }
+
+        foreach (var (key, type) in document.TableTypes)
+        {
+            foreach (var (column, i) in type.Columns.Select((c, i) => (c, i)))
+                Names($"$.tableTypes{IrPath.Key(key)}.columns[{i}]", column.Type, column.Sql, column.XmlSchemaCollection, column.ClrType);
+        }
+
+        if (document.XmlSchemaCollections.Keys.FirstOrDefault(k => !collections.Contains(k)) is { } unusedCollection)
+            throw new IrFormatException("$.xmlSchemaCollections" + IrPath.Key(unusedCollection), "is a collection nothing is typed by; a document defines only those its parameters take.");
+        if (document.ClrTypes.Keys.FirstOrDefault(k => !clrTypes.Contains(k)) is { } unusedType)
+            throw new IrFormatException("$.clrTypes" + IrPath.Key(unusedType), "is a type nothing is of; a document defines only those its parameters take.");
+
+        var reached = new HashSet<string>(StringComparer.Ordinal);
+        var queue = new Queue<string>(document.ClrTypes.Values.Select(t => t.Assembly));
+        while (queue.TryDequeue(out var name))
+        {
+            if (!document.Assemblies.TryGetValue(name, out var assembly) || !reached.Add(name))
+                continue;
+            foreach (var reference in assembly.References)
+                queue.Enqueue(reference);
+        }
+
+        if (document.Assemblies.Keys.FirstOrDefault(k => !reached.Contains(k)) is { } unusedAssembly)
+            throw new IrFormatException("$.assemblies" + IrPath.Key(unusedAssembly), "is an assembly no CLR type's class is in or depends on; a document holds only those.");
+    }
+
+    /// <summary>A map of definitions by key, each read by <paramref name="read"/>.</summary>
+    private static EquatableMap<string, T> Definitions<T>(IrJsonObject json, Func<IrJsonObject, T> read)
+    {
+        var definitions = json.Names.ToList().ToEquatableMap(name => name, name => read(json.Object(name)));
+        json.End();
+        return definitions;
+    }
+
+    private static IrXmlSchemaCollection XmlSchemaCollection(IrJsonObject json)
+    {
+        var collection = new IrXmlSchemaCollection(
+            json.String("schema"),
+            json.String("name"),
+            [.. json.Array("schemas").Select(s => XmlSchema(IrJsonObject.At(s.Item, s.Path)))],
+            json.String("at"));
+        if (collection.Schemas.Count == 0)
+            throw new IrFormatException(json.PathOf("schemas"), "is empty, but a collection holds at least one schema.");
+        json.End();
+        return collection;
+    }
+
+    private static IrXmlSchema XmlSchema(IrJsonObject json)
+    {
+        var schema = new IrXmlSchema(json.String("targetNamespace"), json.Sha256("sha256"));
+        json.End();
+        return schema;
+    }
+
+    private static IrClrType ClrType(IrJsonObject json)
+    {
+        var type = new IrClrType(json.String("schema"), json.String("name"), json.String("assembly"), json.String("class"), json.String("at"));
+        json.End();
+        return type;
+    }
+
+    private static IrAssembly Assembly(IrJsonObject json)
+    {
+        var assembly = new IrAssembly(
+            json.String("version"),
+            json.Sha256("sha256"),
+            json.Name<IrPermissionSet>("permissionSet", IrWireNames.TryParse, "a permission set"),
+            [.. json.Array("references").Select(r => IrJsonObject.AsString(r.Item, r.Path))],
+            json.String("at"));
+        if (assembly.References.Distinct(StringComparer.OrdinalIgnoreCase).Count() != assembly.References.Count)
+            throw new IrFormatException(json.PathOf("references"), "names an assembly twice; an assembly's references are each listed once, its names compared ignoring case as the server compares them.");
+        json.End();
+        return assembly;
+    }
+
     private static EquatableMap<string, IrTableType> TableTypes(IrJsonObject json)
     {
         var types = json.Names.ToList().ToEquatableMap(name => name, name => TableType(json.Object(name)));
@@ -480,6 +617,8 @@ public static class IrJsonReader
             Type = json.OptionalObject("type") is { } type ? Type(type) as IrScalar ?? throw new IrFormatException(type.Path, "is not a scalar; a table type's column is one, or leaves its type out.") : null,
             Generated = json.OptionalName<IrColumnGeneration>("generated", IrWireNames.TryParse, "how a column is filled"),
             Collation = json.OptionalString("collation"),
+            XmlSchemaCollection = json.OptionalString("xmlSchemaCollection"),
+            ClrType = json.OptionalString("clrType"),
         };
         if (column.Sql is null && column.Generated != IrColumnGeneration.Computed)
             throw new IrFormatException(json.PathOf("sql"), "is missing: only a computed column declares no type.");
@@ -629,8 +768,10 @@ public static class IrJsonReader
         var untestedAs = output ? "an OUTPUT" : tableType is not null ? "a table-valued" : null;
         var nullArgument = NullArgument(json, hasDefault, untestedAs);
         IrPassing passing = output ? new IrPassedOut() : tableType is not null ? new IrPassedTable(tableType) : new IrPassedIn(nullArgument);
+        var collection = json.OptionalString("xmlSchemaCollection");
+        var clrType = json.OptionalString("clrType");
         json.End();
-        return new IrParameter(name, type, hasDefault, passing) { Description = description, Content = content };
+        return new IrParameter(name, type, hasDefault, passing) { Description = description, Content = content, XmlSchemaCollection = collection, ClrType = clrType };
     }
 
     /// <summary>
