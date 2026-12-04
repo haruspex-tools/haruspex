@@ -13,7 +13,8 @@ warned of it, and only at the next major version.
   [0169](0169-a-major-version-is-for-haruspex-s-own-choices-and-a-minor-one-for-the-claims.md).
 - **A deprecated name keeps working exactly as before, and warns**, naming the old name, its replacement and the version that
   removes it. A name never changes meaning: a new meaning gets a new name, and the old one is deprecated. The config file's
-  schema marks a deprecated key `deprecated: true`, which still validates; `--help` doesn't show a deprecated command or option,
+  schema marks a deprecated key `deprecated: true`, and takes a deprecated value as a branch of an `anyOf` marked the same way,
+  so both still validate in an editor or in CI, though an editor may strike through only the key; `--help` doesn't show a deprecated command or option,
   which is still accepted. Both names at once are an error for a key ([HAR3003](../diagnostics/HAR3003.md)) or an option
   ([HAR6019](../diagnostics/HAR6019.md)); for an environment variable the new one is read and the warning says the old one is
   ignored, since a CI service may set a variable the person can't unset.

@@ -205,14 +205,116 @@ public partial class DeprecationTableTests
             }
         }
 
-        foreach (var marked in Marked(schema, schema, [], []))
+        var values = table.Of(DeprecatedKind.ConfigValue).ToList();
+        foreach (var entry in values)
         {
-            if (!entries.Any(e => e.Old == marked[^1] && ConfigRenames.Matches(e.Where, marked[..^1])))
-                problems.Add($"{string.Join('.', marked)}: the schema marks it deprecated, and the table has no such entry");
+            var nodes = Values(schema, schema, ConfigRenames.Segments(entry.Where)).ToList();
+            if (nodes.Count == 0)
+                problems.Add($"{entry.OldShown}: the schema has no value at \"{entry.Where}\"");
+            foreach (var node in nodes)
+            {
+                var words = Words(schema, node, []).ToList();
+                if (!words.Contains((entry.New, false)))
+                    problems.Add($"{entry.OldShown}: the schema doesn't take \"{entry.New}\" beside it");
+                if (!words.Contains((entry.Old, true)))
+                {
+                    problems.Add(words.Contains((entry.Old, false))
+                        ? $"{entry.OldShown}: the schema takes \"{entry.Old}\" without marking it deprecated"
+                        : $"{entry.OldShown}: the schema doesn't take \"{entry.Old}\", marked deprecated");
+                }
+            }
+        }
+
+        foreach (var (marked, value) in Marked(schema, schema, [], []))
+        {
+            var where = marked[..^1];
+            var known = value
+                ? values.Any(e => e.Old == marked[^1] && ConfigRenames.Matches(e.Where, where))
+                : entries.Any(e => e.Old == marked[^1] && ConfigRenames.Matches(e.Where, where));
+            if (!known)
+            {
+                problems.Add(value
+                    ? $"{Shown(where)} \"{marked[^1]}\": the schema marks the value deprecated, and the table has no such entry"
+                    : $"{Shown(marked)}: the schema marks it deprecated, and the table has no such entry");
+            }
         }
 
         return problems;
     }
+
+    private static string Shown(List<string> path) => string.Join('.', path).Replace(".[]", "[]", StringComparison.Ordinal);
+
+    /// <summary>
+    /// What a schema takes beside a value, to take the old word too: the value's schema becomes an <c>anyOf</c> of what it was and
+    /// <c>{ "const": old, "deprecated": true }</c>, so the old word validates, marked.
+    /// </summary>
+    internal static void TakeOldValue(JsonObject value, string old)
+    {
+        var current = new JsonObject();
+        foreach (var name in value.Select(p => p.Key).Where(k => k != "description").ToList())
+        {
+            var node = value[name];
+            value.Remove(name);
+            current[name] = node;
+        }
+
+        value["anyOf"] = new JsonArray(current, new JsonObject { ["const"] = old, ["deprecated"] = true });
+    }
+
+    /// <summary>The schemas of the value at <paramref name="segments"/>, each <c>$ref</c> followed.</summary>
+    private static IEnumerable<JsonObject> Values(JsonObject root, JsonNode? node, IReadOnlyList<string> segments)
+    {
+        if (node is not JsonObject schema)
+            yield break;
+        if (schema["$ref"]?.GetValue<string>() is { } reference)
+        {
+            foreach (var found in Values(root, PublicSurface.Resolve(root, reference), segments))
+                yield return found;
+            yield break;
+        }
+
+        if (segments.Count == 0)
+        {
+            yield return schema;
+            yield break;
+        }
+
+        foreach (var found in Values(root, Next(schema, segments[0]), [.. segments.Skip(1)]))
+            yield return found;
+    }
+
+    /// <summary>Each word a value's schema takes from an <c>enum</c> or a <c>const</c>, through <c>$ref</c>, <c>anyOf</c> and <c>oneOf</c>, and whether it is marked deprecated.</summary>
+    private static IEnumerable<(string Word, bool Deprecated)> Words(JsonObject root, JsonNode? node, HashSet<string> refs)
+    {
+        if (node is not JsonObject schema)
+            yield break;
+        if (schema["$ref"]?.GetValue<string>() is { } reference && refs.Add(reference))
+        {
+            foreach (var found in Words(root, PublicSurface.Resolve(root, reference), refs))
+                yield return found;
+            refs.Remove(reference);
+        }
+
+        foreach (var branch in (schema["anyOf"]?.AsArray() ?? []).Concat(schema["oneOf"]?.AsArray() ?? []))
+        {
+            foreach (var found in Words(root, branch, refs))
+                yield return found;
+        }
+
+        var deprecated = schema["deprecated"]?.GetValue<bool>() == true;
+        foreach (var word in (schema["enum"]?.AsArray() ?? []).Append(schema["const"]).OfType<System.Text.Json.Nodes.JsonValue>())
+        {
+            if (word.TryGetValue<string>(out var text))
+                yield return (text, deprecated);
+        }
+    }
+
+    private static JsonNode? Next(JsonObject schema, string segment) => segment switch
+    {
+        "[]" => schema["items"],
+        "*" => schema["additionalProperties"],
+        var name => schema["properties"]?[name],
+    };
 
     /// <summary>
     /// What a schema says beside an old key, under <c>dependentSchemas</c>, to refuse its new one with it: the new key may not be
@@ -245,18 +347,15 @@ public partial class DeprecationTableTests
             yield break;
         }
 
-        var next = segments[0] switch
-        {
-            "[]" => schema["items"],
-            "*" => schema["additionalProperties"],
-            var name => schema["properties"]?[name],
-        };
-        foreach (var found in Holders(root, next, [.. segments.Skip(1)]))
+        foreach (var found in Holders(root, Next(schema, segments[0]), [.. segments.Skip(1)]))
             yield return found;
     }
 
-    /// <summary>Each property the schema marks <c>deprecated</c>, by its place in segments, its own name last.</summary>
-    private static IEnumerable<List<string>> Marked(JsonObject root, JsonNode? node, List<string> path, HashSet<string> refs)
+    /// <summary>
+    /// Each property the schema marks <c>deprecated</c>, by its place in segments, its own name last; and each value it marks, a
+    /// <c>const</c> in a branch of an <c>anyOf</c> or <c>oneOf</c>, by the place of the setting that takes it, the word last.
+    /// </summary>
+    private static IEnumerable<(List<string> Path, bool Value)> Marked(JsonObject root, JsonNode? node, List<string> path, HashSet<string> refs)
     {
         if (node is not JsonObject schema)
             yield break;
@@ -269,6 +368,8 @@ public partial class DeprecationTableTests
 
         foreach (var branch in (schema["anyOf"]?.AsArray() ?? []).Concat(schema["oneOf"]?.AsArray() ?? []).Concat(schema["allOf"]?.AsArray() ?? []))
         {
+            if (branch is JsonObject value && value["deprecated"]?.GetValue<bool>() == true && value["const"]?.GetValueKind() == System.Text.Json.JsonValueKind.String)
+                yield return ([.. path, value["const"]!.GetValue<string>()], true);
             foreach (var found in Marked(root, branch, path, refs))
                 yield return found;
         }
@@ -276,7 +377,7 @@ public partial class DeprecationTableTests
         foreach (var (name, property) in schema["properties"]?.AsObject() ?? [])
         {
             if (property is JsonObject marked && marked["deprecated"]?.GetValue<bool>() == true)
-                yield return [.. path, name];
+                yield return ([.. path, name], false);
             foreach (var found in Marked(root, property, [.. path, name], refs))
                 yield return found;
         }
@@ -296,8 +397,9 @@ public partial class DeprecationTableTests
         Assert.Empty(SchemaDisagreements(ConfigSchema(), Deprecations.Shipped));
 
     /// <summary>
-    /// The real schema with the invented keys added as the rule asks (CONTRIBUTING.md): each old key beside its new one, a copy of
-    /// it marked <c>deprecated</c>, the two refused together (<see cref="Refusal"/>).
+    /// The real schema with the invented keys and values added as the rule asks (CONTRIBUTING.md): each old key beside its new one,
+    /// a copy of it marked <c>deprecated</c>, the two refused together (<see cref="Refusal"/>); each old value taken, marked
+    /// <c>deprecated</c> (<see cref="TakeOldValue"/>).
     /// </summary>
     private static JsonObject Marked(JsonObject schema)
     {
@@ -313,6 +415,12 @@ public partial class DeprecationTableTests
                     holder["dependentSchemas"] = dependent = [];
                 dependent[entry.Old] = Refusal(entry.New);
             }
+        }
+
+        foreach (var entry in InventedDeprecations.Own.Where(e => e.Kind == DeprecatedKind.ConfigValue))
+        {
+            foreach (var value in Values(schema, schema, ConfigRenames.Segments(entry.Where)).ToList())
+                TakeOldValue(value, entry.Old);
         }
 
         return schema;
@@ -345,11 +453,17 @@ public partial class DeprecationTableTests
             ["old"] = """{ "outFolder": "out", "procedures": { "sales.get_order": { "typeName": "Order" } } }""",
             ["both"] = """{ "outFolder": "out", "out": "out" }""",
             ["both in a procedure"] = """{ "procedures": { "sales.get_order": { "typeName": "Order", "name": "Order" } } }""",
+            ["old values"] = """{ "objects": "loose", "emit": ["zod", "jsonschema"] }""",
+            ["new values"] = """{ "objects": "strip", "emit": ["zod", "json-schema"] }""",
+            ["an unknown value"] = """{ "objects": "lax" }""",
         });
 
         Assert.Empty(verdicts["old"]);
         Assert.NotEmpty(verdicts["both"]);
         Assert.NotEmpty(verdicts["both in a procedure"]);
+        Assert.Empty(verdicts["old values"]);
+        Assert.Empty(verdicts["new values"]);
+        Assert.NotEmpty(verdicts["an unknown value"]);
     }
 
     [Fact]
@@ -359,6 +473,33 @@ public partial class DeprecationTableTests
         schema["properties"]!["outFolder"]!.AsObject().Remove("deprecated");
 
         Assert.Equal(["outFolder: the schema doesn't mark \"outFolder\" deprecated"], SchemaDisagreements(schema, InventedDeprecations.Table));
+    }
+
+    [Fact]
+    public void A_schema_that_takes_an_old_value_without_the_mark_disagrees_with_the_table()
+    {
+        var schema = Marked(ConfigSchema());
+        schema["properties"]!["objects"]!["anyOf"]![1]!.AsObject().Remove("deprecated");
+
+        Assert.Equal(["\"loose\": the schema takes \"loose\" without marking it deprecated"], SchemaDisagreements(schema, InventedDeprecations.Table));
+    }
+
+    [Fact]
+    public void A_schema_that_does_not_take_an_old_value_disagrees_with_the_table()
+    {
+        var schema = Marked(ConfigSchema());
+        schema["properties"]!["objects"]!["anyOf"]!.AsArray().RemoveAt(1);
+
+        Assert.Equal(["\"loose\": the schema doesn't take \"loose\", marked deprecated"], SchemaDisagreements(schema, InventedDeprecations.Table));
+    }
+
+    [Fact]
+    public void A_schema_that_marks_a_value_the_table_does_not_rename_disagrees_with_it()
+    {
+        var schema = ConfigSchema();
+        TakeOldValue(schema["properties"]!["objects"]!.AsObject(), "lax");
+
+        Assert.Equal(["objects \"lax\": the schema marks the value deprecated, and the table has no such entry"], SchemaDisagreements(schema, Deprecations.Shipped));
     }
 
     [Fact]

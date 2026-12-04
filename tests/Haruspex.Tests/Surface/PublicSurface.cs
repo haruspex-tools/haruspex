@@ -135,7 +135,7 @@ internal static partial class PublicSurface
     /// The config file's keys and values, from its schema: each property is a key, each word an <c>enum</c> or <c>const</c> allows a
     /// value. A key a person chooses (a procedure's name) is <c>*</c>, an array's items <c>[]</c>. The schema's <c>not</c> and
     /// <c>dependentSchemas</c> say what isn't allowed, so they are not read. A key marked <c>deprecated</c> is an old name the table
-    /// renames, and is listed from the table, as a deprecated line.
+    /// renames, and so is a value marked so: each is listed from the table, as a deprecated line.
     /// </summary>
     private static SortedSet<string> Config(JsonObject schema)
     {
@@ -176,7 +176,8 @@ internal static partial class PublicSurface
             Walk(root, pattern, Joined(path, "*"), lines, refs);
         if (schema["items"] is JsonObject items)
             Walk(root, items, path + "[]", lines, refs);
-        foreach (var word in (schema["enum"]?.AsArray() ?? []).Append(schema["const"]).OfType<System.Text.Json.Nodes.JsonValue>())
+        // A value marked deprecated is an old word the table renames, listed from the table.
+        foreach (var word in schema["deprecated"]?.GetValue<bool>() == true ? [] : (schema["enum"]?.AsArray() ?? []).Append(schema["const"]).OfType<System.Text.Json.Nodes.JsonValue>())
         {
             if (word.TryGetValue<string>(out var text))
                 lines.Add($"config value {path} \"{text}\"");

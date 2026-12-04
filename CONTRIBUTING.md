@@ -306,7 +306,8 @@ a source of rows with its `WITH` columns (`SetJoinTests.OpenJson.cs`), and readi
 one of its aliases, an environment variable. An entry keeps the old name working, with a warning (HAR3026 or HAR6047) that names
 the new name and the version that removes the old one, until that version; then the old name and its entry go together. A
 renamed key also gets its old name in `schemas/haruspex.schema.json`, a copy of the new key's marked `"deprecated": true`, with
-the two refused together: `"dependentSchemas": { "<old>": { "properties": { "<new>": false } } }`. Exit codes and diagnostic codes are never renamed.
+the two refused together: `"dependentSchemas": { "<old>": { "properties": { "<new>": false } } }`. A renamed value is still
+taken: the value's schema becomes `"anyOf": [<what it was>, { "const": "<old>", "deprecated": true }]`. Exit codes and diagnostic codes are never renamed.
 
 `PublicSurfaceTests` keeps every such name in a committed snapshot, so a rename or a removal shows in review, and fails when a
 name the last release had leaves it or changes its meaning except through the table. `DeprecationTableTests` holds the table to the schema, `--help`

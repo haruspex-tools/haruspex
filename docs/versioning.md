@@ -38,7 +38,7 @@ uses it warns, naming its replacement and the version that removes it. A name no
 
 | What | When it is renamed | Warned by |
 |---|---|---|
-| A key or a value of the config file | The old one is still read, and the schema marks the old key `deprecated`, so an editor strikes it through. Both names in one object are an error. | [HAR3026](diagnostics/HAR3026.md) |
+| A key or a value of the config file | The old one is still read, and the schema takes it, marked `deprecated`: an editor strikes an old key through, and may not strike a value. Both names in one object are an error. | [HAR3026](diagnostics/HAR3026.md) |
 | A command, an option or one of its aliases | The old one is still accepted, and `--help` shows only the new one. Both names at once are an error. | [HAR6047](diagnostics/HAR6047.md) |
 | An environment variable haruspex reads | The old one is still read, unless the new one is set too, which is then read instead. | [HAR6047](diagnostics/HAR6047.md) |
 | An exit code | Never: its meaning never changes. | |

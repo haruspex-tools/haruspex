@@ -16,7 +16,8 @@ schema file's own `$id` is its address on `main`.
 otherwise silently do nothing.
 
 **A key or a value is never removed without warning.** Once a release has carried it, a renamed one is still read under its old
-name, with a warning ([HAR3026](diagnostics/HAR3026.md)) and struck through in an editor, until the version the warning names
+name, with a warning ([HAR3026](diagnostics/HAR3026.md)), until the version the warning names. The schema still takes it, marked
+deprecated: an editor strikes an old key through, though it may not strike an old value, and both validate
 ([what can go, and how you're warned](versioning.md#what-can-go-and-how-youre-warned)).
 
 The page is in two parts. The **essentials**, from [reading a folder of scripts](#reading-a-folder-of-scripts-source) to
