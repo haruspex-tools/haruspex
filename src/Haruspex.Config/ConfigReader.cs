@@ -43,8 +43,9 @@ public static class ConfigReader
     /// <summary>Reads and checks the file at <paramref name="path"/>.</summary>
     /// <param name="path">The file.</param>
     /// <param name="reserved">The words the generated code's language keeps, which no name in the file may be; none if null.</param>
+    /// <param name="deprecations">The names the file is still read under, though replaced; <see cref="Deprecations.Shipped"/> if null.</param>
     /// <returns>The config, with any warnings; or, when it has an error, every problem found.</returns>
-    public static Outcome<HaruspexConfig> Read(string path, ReservedWords? reserved = null)
+    public static Outcome<HaruspexConfig> Read(string path, ReservedWords? reserved = null, Deprecations? deprecations = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         byte[] bytes;
@@ -58,7 +59,7 @@ public static class ConfigReader
         }
 
         // Never null: the full path of the file read above, which is never a root.
-        return Read(bytes, path, Path.GetDirectoryName(Path.GetFullPath(path))!, reserved);
+        return Read(bytes, path, Path.GetDirectoryName(Path.GetFullPath(path))!, reserved, deprecations);
     }
 
     /// <summary>Reads and checks config text.</summary>
@@ -66,8 +67,9 @@ public static class ConfigReader
     /// <param name="file">The file's name, for problems.</param>
     /// <param name="directory">The folder its relative paths are relative to.</param>
     /// <param name="reserved">The words the generated code's language keeps, which no name in the file may be; none if null.</param>
+    /// <param name="deprecations">The names the file is still read under, though replaced; <see cref="Deprecations.Shipped"/> if null.</param>
     /// <returns>The config, with any warnings; or, when it has an error, every problem found.</returns>
-    public static Outcome<HaruspexConfig> Read(byte[] utf8, string file, string directory, ReservedWords? reserved = null)
+    public static Outcome<HaruspexConfig> Read(byte[] utf8, string file, string directory, ReservedWords? reserved = null, Deprecations? deprecations = null)
     {
         ArgumentNullException.ThrowIfNull(utf8);
         ArgumentNullException.ThrowIfNull(file);
@@ -75,7 +77,8 @@ public static class ConfigReader
         return ConfigJson.Parse(utf8, file).Then(root =>
         {
             var reader = new Checker(file, directory, reserved ?? ReservedWords.None);
-            var config = reader.Root(root, directory);
+            var renamed = new ConfigRenames(deprecations ?? Deprecations.Shipped, file, reader.Problems).Rename(root, [], "");
+            var config = reader.Root(renamed, directory);
 
             // A warning (a JSON Schema keyword in a declaration that is not checked) leaves the config usable.
             return Outcome.Of(config, reader.Problems);
@@ -93,10 +96,13 @@ public static class ConfigReader
     /// <param name="path">Where <paramref name="value"/> is in the file, as problems write a place; empty for the whole file.</param>
     /// <param name="procedure">The procedure, as the declared types are keyed and a declared null is attributed.</param>
     /// <returns>The declaration, or null when it has an error; and every problem found, reported in the file.</returns>
-    internal static (ResultsDeclaration? Declared, IReadOnlyList<Diagnostic> Problems) ReadResults(string file, JsonValue value, string path, string procedure)
+    /// <param name="deprecations">The names the declaration is still read under, though replaced: those of a <c>procedures</c> entry.</param>
+    internal static (ResultsDeclaration? Declared, IReadOnlyList<Diagnostic> Problems) ReadResults(string file, JsonValue value, string path, string procedure, Deprecations? deprecations = null)
     {
         var reader = new Checker(file, Path.GetDirectoryName(file) ?? ".", ReservedWords.None);
-        return (reader.ResultsFile(value, path, procedure), reader.Problems);
+        // What the file holds is what a procedures entry holds, so the entry's renames apply to it.
+        var renamed = new ConfigRenames(deprecations ?? Deprecations.Shipped, file, reader.Problems).Rename(value, ["procedures", "*"], path);
+        return (reader.ResultsFile(renamed, path, procedure), reader.Problems);
     }
 
     private sealed class Checker(string file, string directory, ReservedWords reserved)
@@ -121,7 +127,7 @@ public static class ConfigReader
 
             foreach (var member in root.Members)
             {
-                var path = Child("", member.Name);
+                var path = Child("", member);
                 switch (member.Name)
                 {
                     case "$schema":
@@ -270,7 +276,7 @@ public static class ConfigReader
             var valid = true;
             foreach (var member in block.Members)
             {
-                var modulePath = Child(path, member.Name);
+                var modulePath = Child(path, member);
                 var moduleAt = new JsonLocation(file, modulePath, member.Line, member.Column);
                 var problem = ModuleNames.Problem(member.Name)
                     ?? (modules.FirstOrDefault(m => string.Equals(m.Name, member.Name, StringComparison.OrdinalIgnoreCase)) is { } same
@@ -330,7 +336,7 @@ public static class ConfigReader
                 return session;
             foreach (var member in block.Members)
             {
-                var memberPath = Child(path, member.Name);
+                var memberPath = Child(path, member);
                 if (!SessionOptions.Names.Contains(member.Name, StringComparer.Ordinal))
                     Unknown(member, memberPath, string.Join(", ", SessionOptions.Names));
                 else if (member.Value is JsonOtherValue { Kind: JsonTokenType.True or JsonTokenType.False } flag)
@@ -428,7 +434,7 @@ public static class ConfigReader
                 string? code = null, subject = null, why = null;
                 foreach (var member in entry.Members)
                 {
-                    var memberPath = Child(itemPath, member.Name);
+                    var memberPath = Child(itemPath, member);
                     switch (member.Name)
                     {
                         case "code":
@@ -482,7 +488,7 @@ public static class ConfigReader
                 return unknowns;
             foreach (var member in block.Members)
             {
-                var memberPath = Child(path, member.Name);
+                var memberPath = Child(path, member);
                 if (member.Name != "unknowns")
                     Unknown(member, memberPath, "unknowns");
                 else if (Choice(member.Value, memberPath, "report", "fail") is { } choice)
@@ -500,7 +506,7 @@ public static class ConfigReader
 
             foreach (var member in members.Members)
             {
-                var schemaPath = Child(path, member.Name);
+                var schemaPath = Child(path, member);
                 var at = new JsonLocation(file, schemaPath, member.Line, member.Column);
                 if (member.Name.Length == 0)
                 {
@@ -522,7 +528,7 @@ public static class ConfigReader
                 JsonMember? exclude = null;
                 foreach (var setting in block.Members)
                 {
-                    var settingPath = Child(schemaPath, setting.Name);
+                    var settingPath = Child(schemaPath, setting);
                     switch (setting.Name)
                     {
                         case "include":
@@ -757,7 +763,7 @@ public static class ConfigReader
 
             foreach (var member in members.Members)
             {
-                var memberPath = Child(path, member.Name);
+                var memberPath = Child(path, member);
                 switch (member.Name)
                 {
                     case "replace":
@@ -806,7 +812,7 @@ public static class ConfigReader
                 string? with = null;
                 foreach (var member in rule.Members)
                 {
-                    var memberPath = Child(itemPath, member.Name);
+                    var memberPath = Child(itemPath, member);
                     switch (member.Name)
                     {
                         case "pattern":
@@ -853,7 +859,7 @@ public static class ConfigReader
 
             foreach (var member in members.Members)
             {
-                if (Procedure(member, Child(path, member.Name)) is { } procedure)
+                if (Procedure(member, Child(path, member)) is { } procedure)
                     procedures.Add(procedure);
             }
 
@@ -915,7 +921,7 @@ public static class ConfigReader
             var settings = new ProcedureSettings(null, null, [], null, null);
             foreach (var setting in body.Members)
             {
-                var settingPath = Child(path, setting.Name);
+                var settingPath = Child(path, setting);
                 switch (setting.Name)
                 {
                     case "results":
@@ -976,7 +982,7 @@ public static class ConfigReader
             {
                 foreach (var entry in overrides.Members)
                 {
-                    if (PathOverride(entry, Child(path, entry.Name)) is { } parsed)
+                    if (PathOverride(entry, Child(path, entry)) is { } parsed)
                         paths.Add(parsed);
                 }
             }
@@ -997,7 +1003,7 @@ public static class ConfigReader
             string? why = null;
             foreach (var member in body.Members)
             {
-                var memberPath = Child(path, member.Name);
+                var memberPath = Child(path, member);
                 switch (member.Name)
                 {
                     case "$schema":
@@ -1090,7 +1096,7 @@ public static class ConfigReader
             var mayBeAbsent = false;
             foreach (var member in result.Members)
             {
-                var memberPath = Child(path, member.Name);
+                var memberPath = Child(path, member);
                 switch (member.Name)
                 {
                     case "rowset" or "json":
@@ -1127,7 +1133,7 @@ public static class ConfigReader
                 return null;
             }
 
-            if (SchemaRoot(schema, Child(path, schema.Name)) is not { } document)
+            if (SchemaRoot(schema, Child(path, schema)) is not { } document)
                 return null;
 
             var translator = DeclaredSchema.ForResults(document, Problems, SchemaFiles, procedure, types);
@@ -1165,7 +1171,7 @@ public static class ConfigReader
                 return columns;
             foreach (var entry in block.Members)
             {
-                var entryPath = Child(path, entry.Name);
+                var entryPath = Child(path, entry);
                 var at = new JsonLocation(file, entryPath, entry.Line, entry.Column);
                 if (!ColumnDeclaration.TryParseKey(entry.Name, out var table, out var column, out var problem))
                 {
@@ -1203,7 +1209,7 @@ public static class ConfigReader
                 return parameters;
             foreach (var entry in block.Members)
             {
-                var entryPath = Child(path, entry.Name);
+                var entryPath = Child(path, entry);
                 var at = new JsonLocation(file, entryPath, entry.Line, entry.Column);
                 if (!ParameterDeclaration.TryParseKey(entry.Name, out var owner, out var parameter, out var problem))
                 {
@@ -1241,7 +1247,7 @@ public static class ConfigReader
                 return functions;
             foreach (var entry in block.Members)
             {
-                var entryPath = Child(path, entry.Name);
+                var entryPath = Child(path, entry);
                 var at = new JsonLocation(file, entryPath, entry.Line, entry.Column);
                 if (!FunctionDeclaration.TryParseKey(entry.Name, out var function, out var problem))
                 {
@@ -1283,7 +1289,7 @@ public static class ConfigReader
             JsonStringValue? named = null;
             foreach (var member in body.Members)
             {
-                var memberPath = Child(entryPath, member.Name);
+                var memberPath = Child(entryPath, member);
                 if (member.Name == "jsonSchema")
                     named = NonEmpty(member.Value, memberPath) is not null ? (JsonStringValue)member.Value : null;
                 else if (member.Name == "json")
@@ -1330,7 +1336,7 @@ public static class ConfigReader
                 JsonLocation? urlAt = null;
                 foreach (var member in entry.Members)
                 {
-                    var memberPath = Child(itemPath, member.Name);
+                    var memberPath = Child(itemPath, member);
                     switch (member.Name)
                     {
                         case "url":
@@ -1399,7 +1405,7 @@ public static class ConfigReader
                 (string File, string Pointer, JsonLocation At)? unlisted = null;
                 foreach (var member in entry.Members)
                 {
-                    var memberPath = Child(itemPath, member.Name);
+                    var memberPath = Child(itemPath, member);
                     switch (member.Name)
                     {
                         case "url":
@@ -1490,7 +1496,7 @@ public static class ConfigReader
             string? importedFrom = null;
             foreach (var member in body.Members)
             {
-                var memberPath = Child(path, member.Name);
+                var memberPath = Child(path, member);
                 switch (member.Name)
                 {
                     case "name":
@@ -1628,6 +1634,9 @@ public static class ConfigReader
         private JsonLocation At(JsonValue value, string path) => new(file, path, value.Line, value.Column);
 
         private static string Child(string path, string key) => ConfigPath.Child(path, key);
+
+        /// <summary>The path of a member's value, by its key as the file writes it, which a key renamed keeps (<see cref="JsonMember.Written"/>).</summary>
+        private static string Child(string path, JsonMember member) => ConfigPath.Child(path, member.Written);
 
         private static string Index(string path, int index) => ConfigPath.Index(path, index);
     }

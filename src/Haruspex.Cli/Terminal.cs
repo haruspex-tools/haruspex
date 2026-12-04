@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Reflection;
+using Haruspex.Config;
 using Haruspex.Ir;
 
 namespace Haruspex.Cli;
@@ -38,6 +39,12 @@ internal sealed class Terminal
     /// correct file breaks, to see the file refused.
     /// </summary>
     public OwnSchemas Schemas { get; init; } = OwnSchemas.Published;
+
+    /// <summary>
+    /// The names the command line, the environment and the config file are still read under, though replaced: the table this
+    /// build ships (<see cref="Deprecations.Shipped"/>), unless a test plants one of invented names.
+    /// </summary>
+    public Deprecations Deprecations { get; init; } = Deprecations.Shipped;
 
     /// <summary>The clock a progress line waits on.</summary>
     public TimeProvider Clock { get; init; } = TimeProvider.System;
@@ -96,6 +103,22 @@ internal sealed class Terminal
     /// that an empty value is as good as none, held for every variable the command reads.
     /// </summary>
     public string? Variable(string name) => Environment.TryGetValue(name, out var value) && value.Length > 0 ? value : null;
+
+    /// <summary>This terminal with <paramref name="environment"/> as its variables, and everything else as it is.</summary>
+    public Terminal WithEnvironment(IReadOnlyDictionary<string, string> environment) => new()
+    {
+        OutputIsTerminal = OutputIsTerminal,
+        ErrorIsTerminal = ErrorIsTerminal,
+        OutputShowsEscapes = OutputShowsEscapes,
+        ErrorShowsEscapes = ErrorShowsEscapes,
+        Width = Width,
+        Environment = environment,
+        Schemas = Schemas,
+        Deprecations = Deprecations,
+        Clock = Clock,
+        Version = Version,
+        IsRelease = IsRelease,
+    };
 
     /// <summary>The process's own console and environment.</summary>
     public static Terminal FromConsole()

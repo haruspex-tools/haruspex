@@ -22,6 +22,8 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
     {
         foreach (var refused in run.Refused)
             error.WriteLine(Line(refused));
+        foreach (var warning in run.Warnings.Where(Shows))
+            error.WriteLine(Line(warning));
 
         foreach (var module in run.Modules)
         {

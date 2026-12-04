@@ -97,6 +97,12 @@ public static class ConfigCodes
     /// </summary>
     public static DiagnosticCode QueriesOutside { get; } = new(3022, Error, "A queries entry outside the config file's folder");
 
+    /// <summary>
+    /// A key or a value the config file still reads under a name it has replaced (<see cref="Deprecations"/>): it works as the new
+    /// name does, and the warning names the new name and the version that removes the old one. It never fails a run.
+    /// </summary>
+    public static DiagnosticCode DeprecatedSetting { get; } = new(3026, Warning, "A deprecated setting");
+
     /// <summary>A rowset declared by something other than the schema of one row, an object with properties.</summary>
     public static DiagnosticCode RowsetShape { get; } = new(3101, Error, "A rowset isn't declared by one row's schema");
 

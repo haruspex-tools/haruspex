@@ -1,6 +1,7 @@
 using System.CommandLine;
 using Haruspex.Cli.Output;
 using Haruspex.Config;
+using Haruspex.Diagnostics;
 using Haruspex.Ir;
 
 namespace Haruspex.Cli;
@@ -24,6 +25,18 @@ internal static class HaruspexCli
 
         /// <summary>A fault in haruspex itself.</summary>
         public const int Internal = 3;
+
+        /// <summary>
+        /// Each exit code with what it means, as <c>--help</c> says it: the one list the help and the surface snapshot read. A code's
+        /// meaning never changes, so none is ever deprecated (docs/decisions/0171-a-name-is-deprecated-before-it-is-removed.md).
+        /// </summary>
+        public static IReadOnlyList<(int Code, string Meaning)> Meanings { get; } =
+        [
+            (Success, "success"),
+            (Failed, "failed (errors in the input, or a check that fails)"),
+            (Usage, "a usage error"),
+            (Internal, "a fault in haruspex"),
+        ];
     }
 
     public const string IrFileName = "haruspex.ir.json";
@@ -64,27 +77,44 @@ internal static class HaruspexCli
         output.NewLine = "\n";
         error.NewLine = "\n";
 
-        var root = Build(output, error, workingDirectory, terminal ?? Terminal.Plain);
+        // An old variable is read under its new name before anything reads the environment (CommandLineDeprecations).
+        var (settled, variables) = CommandLineDeprecations.Environment(terminal ?? Terminal.Plain);
+        var streams = new Streams(output, error, workingDirectory, settled);
+        var root = Build(streams);
 
         // The version is the terminal's, as everything else the command says about where it runs: the binary's own version
         // (Terminal.ToolVersion), which is its npm packages', and not the entry assembly's, which in a test is the test's.
-        var version = terminal ?? Terminal.Plain;
         foreach (var option in root.Options.OfType<VersionOption>())
-            option.Action = new PrintVersion(output, version.Version);
+            option.Action = new PrintVersion(output, settled.Version);
+
+        // An old command or option is parsed as an alias of its new name, then taken off, so --help never shows it.
+        CommandLineDeprecations.Alias(root, settled.Deprecations);
         // No response files: an argument starting with @ is a parameter's name to explain (@order_id), never a file to read.
         var parsed = root.Parse(args, new ParserConfiguration { ResponseFileTokenReplacer = null });
+        var (renamed, both) = CommandLineDeprecations.Found(parsed, settled.Deprecations);
+        CommandLineDeprecations.RemoveAliases(root, settled.Deprecations);
 
         // System.CommandLine exits with 1 on a parse error; usage errors are 2 here, and 1 is kept for failures.
         var unknown = UnknownOptions.In(parsed);
-        if (unknown.Count > 0 || parsed.Errors.Count > 0)
+        if (unknown.Count > 0 || parsed.Errors.Count > 0 || both.Count > 0)
         {
             // An option haruspex doesn't know is named alone: what follows it is most likely its value, which the parser reports
             // as an argument too many, so naming that as well would point at the wrong token.
             foreach (var message in unknown.Count > 0 ? unknown : parsed.Errors.Select(e => e.Message))
                 error.WriteLine(CliCodes.BadCommandLine.At(null, message));
+            foreach (var twice in both)
+                error.WriteLine(twice);
             error.WriteLine("Run 'haruspex --help' for usage.");
             return ExitCodes.Usage;
         }
+
+        streams.Warnings.AddRange(variables);
+        streams.Warnings.AddRange(renamed);
+
+        // generate and check put the warnings in their report, in its format; init and explain write them first, as text. So do
+        // --help and --version, which run no command's own action.
+        if (parsed.Action != parsed.CommandResult.Command.Action || parsed.CommandResult.Command is RootCommand)
+            streams.WriteWarnings();
 
         try
         {
@@ -99,7 +129,11 @@ internal static class HaruspexCli
         }
     }
 
-    private static RootCommand Build(TextWriter output, TextWriter error, string workingDirectory, Terminal terminal) =>
+    /// <summary>The command line's tree: every command, option and argument, with its action.</summary>
+    internal static RootCommand Build(TextWriter output, TextWriter error, string workingDirectory, Terminal terminal) =>
+        Build(new Streams(output, error, workingDirectory, terminal));
+
+    private static RootCommand Build(Streams streams) =>
         new($$"""
             haruspex types the results of SQL Server procedures and query files for TypeScript, from the database's own files.
 
@@ -112,24 +146,24 @@ internal static class HaruspexCli
               haruspex check --baseline release/Shop.dacpac          fail if the application already running would break
               haruspex explain shop.order_summary last_shipped       why a field is what it is, from the committed IR
 
-            Exit codes: 0 success, 1 failed (errors in the input, or a check that fails), 2 a usage error, 3 a fault in haruspex.
+            Exit codes: {{string.Join(", ", ExitCodes.Meanings.Select(m => $"{m.Code} {m.Meaning}"))}}.
             More: {{HaruspexSite.Docs}}command-line
             """)
         {
-            InitCommand(new Streams(output, error, workingDirectory, terminal)),
+            InitCommand(streams),
             Module(
                 "generate",
                 "Infer the shapes, write the module to the output folder, and say what changed since the last run.",
                 CommandName.Generate,
                 Generate.Run,
-                new Streams(output, error, workingDirectory, terminal)),
+                streams),
             Module(
                 "check",
                 "Infer as generate does, write nothing, and fail (exit code 1) if the module in the output folder would change.",
                 CommandName.Check,
                 Check.Run,
-                new Streams(output, error, workingDirectory, terminal)),
-            ExplainCommand(new Streams(output, error, workingDirectory, terminal)),
+                streams),
+            ExplainCommand(streams),
         };
 
     /// <summary><c>haruspex explain</c>, which says why a field is what it is, from the committed IR.</summary>
@@ -166,7 +200,7 @@ internal static class HaruspexCli
             config,
             json,
         };
-        explain.SetAction(parsed => Explain.Run(
+        explain.SetAction(parsed => streams.WriteWarnings(() => Explain.Run(
             parsed.GetRequiredValue(target),
             parsed.GetValue(field),
             parsed.GetValue(ir),
@@ -175,7 +209,7 @@ internal static class HaruspexCli
             streams.Output,
             streams.Error,
             streams.WorkingDirectory,
-            streams.Terminal));
+            streams.Terminal)));
         return explain;
     }
 
@@ -191,7 +225,7 @@ internal static class HaruspexCli
         {
             source,
         };
-        init.SetAction(parsed => Init.Run(parsed.GetValue(source), streams.Output, streams.Error, streams.WorkingDirectory, streams.Terminal));
+        init.SetAction(parsed => streams.WriteWarnings(() => Init.Run(parsed.GetValue(source), streams.Output, streams.Error, streams.WorkingDirectory, streams.Terminal)));
         return init;
     }
 
@@ -268,6 +302,23 @@ internal static class HaruspexCli
         public string WorkingDirectory { get; } = workingDirectory;
 
         public Terminal Terminal { get; } = terminal;
+
+        /// <summary>The warnings about the command line and the environment (HAR6047), found once it is parsed.</summary>
+        public List<Diagnostic> Warnings { get; } = [];
+
+        /// <summary>Writes the warnings to standard error, as text: for a command whose output has no report to hold them.</summary>
+        public void WriteWarnings()
+        {
+            foreach (var warning in Warnings)
+                Error.WriteLine(warning);
+        }
+
+        /// <summary>Writes the warnings, then runs <paramref name="run"/>.</summary>
+        public int WriteWarnings(Func<int> run)
+        {
+            WriteWarnings();
+            return run();
+        }
     }
 
     /// <summary>A command that makes a module from a project: <c>generate</c> and <c>check</c> take the same arguments.</summary>
@@ -371,7 +422,9 @@ internal static class HaruspexCli
                 Baseline = parsed.GetValue(baseline),
                 Build = streams.Terminal.Build,
                 Schemas = streams.Terminal.Schemas,
+                Deprecations = streams.Terminal.Deprecations,
                 FitOnly = command == CommandName.Check && parsed.GetValue(fitOnly),
+                Warnings = [.. streams.Warnings],
             };
             var detail = parsed.GetValue(quiet) ? OutputDetail.Quiet : parsed.GetValue(verbose) ? OutputDetail.Verbose : OutputDetail.Normal;
             var settings = OutputSettings.Settle(detail, Colour(parsed.GetValue(colour)), streams.Terminal);

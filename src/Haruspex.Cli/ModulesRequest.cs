@@ -1,4 +1,6 @@
 using Haruspex.Collections;
+using Haruspex.Config;
+using Haruspex.Diagnostics;
 using Haruspex.Ir;
 
 namespace Haruspex.Cli;
@@ -27,8 +29,14 @@ internal sealed record ModulesRequest(
     /// <summary>The schemas the files a run writes are checked against, which each module's request carries (<see cref="RunRequest.Schemas"/>).</summary>
     public OwnSchemas Schemas { get; init; } = OwnSchemas.Published;
 
+    /// <summary>The names each config file is still read under, though replaced, which each module's request carries (<see cref="RunRequest.Deprecations"/>).</summary>
+    public Deprecations Deprecations { get; init; } = Deprecations.Shipped;
+
     /// <summary>Whether <c>--fit-only</c> asks <c>check</c> for the fit with the baseline alone, without the output folder.</summary>
     public bool FitOnly { get; init; }
+
+    /// <summary>The warnings about the command line and the environment, which the run's report carries (<see cref="RunReport.Warnings"/>).</summary>
+    public EquatableArray<Diagnostic> Warnings { get; init; } = [];
 
     /// <summary>A path given on the command line, made full against the working directory.</summary>
     public string Resolve(string path) => Path.GetFullPath(Path.Combine(WorkingDirectory, path));

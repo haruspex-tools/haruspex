@@ -1,4 +1,5 @@
 using Haruspex.Collections;
+using Haruspex.Config;
 using Haruspex.Ir;
 
 namespace Haruspex.Cli;
@@ -25,6 +26,9 @@ internal sealed record RunRequest(EquatableArray<string> Sources, string? Config
 
     /// <summary>The schemas the files a run writes are checked against before they are written: the terminal's (<see cref="Terminal.Schemas"/>).</summary>
     public OwnSchemas Schemas { get; init; } = OwnSchemas.Published;
+
+    /// <summary>The names the config file is still read under, though replaced: the terminal's (<see cref="Terminal.Deprecations"/>).</summary>
+    public Deprecations Deprecations { get; init; } = Deprecations.Shipped;
 
     /// <summary>Whether <c>--fit-only</c> asks <c>check</c> for the fit with the baseline alone, without the output folder.</summary>
     public bool FitOnly { get; init; }

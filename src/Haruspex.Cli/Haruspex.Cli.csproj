@@ -30,7 +30,8 @@
   <Target Name="HaruspexReleaseVersion" BeforeTargets="CoreCompile" Condition="'$(HaruspexRelease)' == 'true'">
     <Error Condition="'$(VersionPrefix)' == '0.0.0' or '$(VersionSuffix)' != ''"
            Text="A release build names its own version, with no suffix (-p:HaruspexRelease=true -p:VersionPrefix=&lt;its version&gt;), and this one's is $(Version)." />
-    <!-- The tests take HaruspexUpcomingVersion (Directory.Build.props) as the version being made, so a release is that version. -->
+    <!-- The table of deprecations dates each entry, and its tests measure the dates, against HaruspexUpcomingVersion, so a release
+         is the version that property names (Directory.Build.props). -->
     <Error Condition="'$(VersionPrefix)' != '$(HaruspexUpcomingVersion)'"
            Text="A release is the version HaruspexUpcomingVersion names in Directory.Build.props, $(HaruspexUpcomingVersion), and this one is $(VersionPrefix): release that version, or change the property in a commit of its own first." />
   </Target>

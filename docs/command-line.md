@@ -215,6 +215,13 @@ Fixed, so scripts and CI can rely on them. A run over several modules exits with
 | `GITHUB_WORKSPACE` | The folder SARIF and annotations name files from. |
 | `WT_SESSION`, `TERM_PROGRAM`, `KITTY_WINDOW_ID`, `KONSOLE_VERSION`, `DOMTERM`, `VTE_VERSION` | Read to tell whether the terminal shows links. |
 
+## Names that are renamed
+
+A command, an option or an environment variable is never removed without warning. Once a release has carried it, a renamed one
+still works under its old name, with a warning ([HAR6047](diagnostics/HAR6047.md)) that never changes the exit code, until the
+version the warning names. `--help` shows only the new name. An exit code never changes its meaning. The rule, and the list of
+everything it covers, are in [what can go, and how you're warned](versioning.md#what-can-go-and-how-youre-warned).
+
 ## Colour, links and progress
 
 Only on a terminal, and only where the terminal is known to show them; output to a file, a pipe or a CI log is plain text,
@@ -253,7 +260,9 @@ options shape the text alone: the machine formats hold everything.
 it names in `$schema`: a release at its own tag (`https://haruspex.tools/schemas/v<its version>/...`), any other build on `main`, as
 [the configuration](configuration.md) says of the config file's schema. Its `version` is 1: a field may be added without a new version, but one is removed, renamed or given
 another meaning only with a new one, so a tool checks it. At the top are the `command`, the run's `exitCode`, `refused` (why
-no module ran, when none did) and `modules`, one for each module in the order they ran. Each module has:
+no module ran, when none did), `warnings` (about the command line and the environment, such as a deprecated name,
+[HAR6047](diagnostics/HAR6047.md); present only when there is one) and `modules`, one for each module in the order they ran. Each
+module has:
 
 | Field | What it is |
 |---|---|

@@ -16,6 +16,12 @@
       "type": "array",
       "items": { "$ref": "#/$defs/diagnostic" }
     },
+    "warnings": {
+      "description": "The warnings about the command line and the environment, which are the whole run's rather than a module's: a deprecated command, option or environment variable used (HAR6046). Present only when there is one. They never change the exit code.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/diagnostic" }
+    },
     "modules": {
       "description": "Each module's report, in the order they ran: one, or one for each config file --config names or --all finds.",
       "type": "array",

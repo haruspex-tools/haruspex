@@ -17,7 +17,7 @@ internal sealed class GitHubAnnotations(string root, OutputDetail detail)
     /// <summary>Writes an annotation for each error and warning of <paramref name="run"/>, and for each note when verbose.</summary>
     public void Write(RunReport run, TextWriter output)
     {
-        foreach (var diagnostic in run.Refused.Concat(run.Modules.SelectMany(m => m.Diagnostics)))
+        foreach (var diagnostic in run.Refused.Concat(run.Warnings).Concat(run.Modules.SelectMany(m => m.Diagnostics)))
         {
             if (Command(diagnostic.Severity) is { } command)
                 output.WriteLine(Annotation(command, diagnostic));

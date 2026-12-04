@@ -36,8 +36,8 @@ internal static class ModuleSet
     public static RunReport Run(CommandName name, ModulesRequest request, Func<RunRequest, ModuleReport> command) =>
         Requests(request) switch
         {
-            Failed<EquatableArray<RunRequest>> failed => new RunReport(name, [], request.Several, failed.Diagnostics),
-            Succeeded<EquatableArray<RunRequest>> { Value: var requests } => new RunReport(name, [.. requests.Select(command)], request.Several, []),
+            Failed<EquatableArray<RunRequest>> failed => new RunReport(name, [], request.Several, failed.Diagnostics) { Warnings = request.Warnings },
+            Succeeded<EquatableArray<RunRequest>> { Value: var requests } => new RunReport(name, [.. requests.Select(command)], request.Several, []) { Warnings = request.Warnings },
         };
 
     /// <summary>
@@ -60,7 +60,7 @@ internal static class ModuleSet
             : new Succeeded<EquatableArray<string?>>(request.Configs.Count > 0 ? [.. request.Configs] : [null]);
         return configs
             .Select(found => (EquatableArray<RunRequest>)[.. found.Select(config =>
-                new RunRequest(request.Sources, config, request.Include, request.Out, request.WorkingDirectory) { Baseline = request.Baseline, FitOnly = request.FitOnly, Build = request.Build, Schemas = request.Schemas })])
+                new RunRequest(request.Sources, config, request.Include, request.Out, request.WorkingDirectory) { Baseline = request.Baseline, FitOnly = request.FitOnly, Build = request.Build, Schemas = request.Schemas, Deprecations = request.Deprecations })])
             .Then(Apart);
     }
 

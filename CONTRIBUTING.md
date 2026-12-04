@@ -299,6 +299,20 @@ a source of rows with its `WITH` columns (`SetJoinTests.OpenJson.cs`), and readi
 ([decision 0048](docs/decisions/0048-an-absent-json-result-reads-as-null.md)). `CodeReferenceTests` checks that every name in these tables exists, and
 `ConstructFamilyTests` that every Inference test class and every observation or grid class is named here.
 
+## Renaming or removing a name users write
+
+**Never rename or remove a name a user writes or a tool reads without the table of deprecations**
+([`Deprecations.Shipped`](src/Haruspex.Config/Deprecations.cs)): a key or a value of the config file, a command, an option or
+one of its aliases, an environment variable. An entry keeps the old name working, with a warning (HAR3026 or HAR6047) that names
+the new name and the version that removes the old one, until that version; then the old name and its entry go together. A
+renamed key also gets its old name in `schemas/haruspex.schema.json`, a copy of the new key's marked `"deprecated": true`, with
+the two refused together under `dependentSchemas`. Exit codes and diagnostic codes are never renamed.
+
+`PublicSurfaceTests` keeps every such name in a committed snapshot, so a rename or a removal shows in review, and fails when a
+name the last release had leaves it except through the table. `DeprecationTableTests` holds the table to the schema, `--help`
+and the two codes' pages, and fails when a name reaches its removal version. A name no release has carried still changes freely.
+The rule and why are [decision 0171](docs/decisions/0171-a-name-is-deprecated-before-it-is-removed.md).
+
 ## Layers
 
 The code is split into layers, one project each, and **a layer refers only to the layers and packages its row
