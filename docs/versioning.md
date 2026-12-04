@@ -30,6 +30,25 @@ was, and that is the point: the old type claimed something your database doesn't
   and whether the running application still fits ([checking against a baseline](command-line.md#checking-against-a-baseline)).
   Run it before you take the new types.
 
+## What can go, and how you're warned
+
+From the first release, a name you write or a tool reads is removed only after a release has warned of it, and only at the next
+major version (before 1.0, the next minor one). A renamed name keeps working, exactly as the new one does, and every run that
+uses it warns, naming its replacement and the version that removes it. A name no release has carried may still change.
+
+| What | When it is renamed | Warned by |
+|---|---|---|
+| A key or a value of the config file | The old one is still read, and the schema takes it, marked `deprecated`: an editor strikes an old key through, and may not strike a value. Both names in one object are an error. | [HAR3026](diagnostics/HAR3026.md) |
+| A command, an option or one of its aliases | The old one is still accepted, and `--help` shows only the new one. Both names at once are an error. | [HAR6047](diagnostics/HAR6047.md) |
+| An environment variable haruspex reads | The old one is still read, unless the new one is set too, which is then read instead. | [HAR6047](diagnostics/HAR6047.md) |
+| An exit code | Never: its meaning never changes. | |
+| A diagnostic code | Never: one no longer reported is retired, keeping its page and its number ([decision 0036](decisions/0036-diagnostics-have-stable-codes.md)). | |
+| The JSON report, `explain --json`, `haruspex.files.json`, SARIF | Each has its own schema and version: a property may be added, and anything else needs a new version. | |
+| The IR, and the names haruspex generates | As the rest of this page says. | |
+
+The warnings never change a run's exit code. Each code's page lists the names it warns of. The rule and why are
+[decision 0171](decisions/0171-a-name-is-deprecated-before-it-is-removed.md).
+
 ## The IR file
 
 The IR has its own version, written first in every file as `irVersion`. It moves when the format does, not when a rule is

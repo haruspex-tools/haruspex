@@ -137,7 +137,7 @@ internal static class ModuleRun
             return new Succeeded<Settings>(new Settings(HaruspexConfig.None(request.WorkingDirectory, reserved), null));
         if (!File.Exists(path))
             return Refused<Settings>(CliCodes.ConfigNotFound, $"config file not found: {request.Config}");
-        return ConfigReader.Read(path, reserved).Then<Settings>(config => Acknowledgements.Refused(config).ToList() is { Count: > 0 } refused
+        return ConfigReader.Read(path, reserved, request.Deprecations).Then<Settings>(config => Acknowledgements.Refused(config).ToList() is { Count: > 0 } refused
             ? new Failed<Settings>([.. refused])
             : new Succeeded<Settings>(new Settings(config, path)));
     }
@@ -402,6 +402,13 @@ internal static class ModuleRun
         ReadConfig(request) is Succeeded<Settings> { Value: var settings } && Out(request, settings) is Succeeded<string> { Value: var folder }
             ? folder
             : null;
+
+    /// <summary>
+    /// The warnings of a deprecated setting (HAR3026) in the config file <paramref name="request"/> reads: what <c>explain</c>,
+    /// which writes no report, writes first, so that every run that uses an old name warns of it.
+    /// </summary>
+    public static IEnumerable<Diagnostic> DeprecatedSettings(RunRequest request) =>
+        ReadConfig(request).Diagnostics.Where(d => d.Code == ConfigCodes.DeprecatedSetting);
 
     /// <summary>
     /// The config file <paramref name="request"/> reads, as a run would find it, or null when there is none or it can't be read,

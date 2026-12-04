@@ -139,7 +139,8 @@ said (`2 warnings acknowledged (--verbose lists them).`); `--verbose` lists each
 | `--format` | `text`, the default; `json`, `sarif` or `github` (below). |
 
 `init` takes one argument, the `.sqlproj`, `.dacpac` or folder of `.sql` files to read, when it shouldn't look for one.
-`haruspex --help` and `haruspex <command> --help` list the same, and `haruspex --version` prints the version.
+`haruspex --help` and `haruspex <command> --help` list the same (`-h`, `-?`, `/h` and `/?` are other names for `--help`), and
+`haruspex --version` prints the version.
 
 ## `init`
 
@@ -213,7 +214,15 @@ Fixed, so scripts and CI can rely on them. A run over several modules exits with
 | `TERM` | `dumb`: no colour and no progress. |
 | `GITHUB_ACTIONS` | `true`: `--format github` by default. |
 | `GITHUB_WORKSPACE` | The folder SARIF and annotations name files from. |
+| `NUGET_PACKAGES` | The folder NuGet restores packages to, one of the places a project's package DACPAC is looked for ([configuration](configuration.md)). |
 | `WT_SESSION`, `TERM_PROGRAM`, `KITTY_WINDOW_ID`, `KONSOLE_VERSION`, `DOMTERM`, `VTE_VERSION` | Read to tell whether the terminal shows links. |
+
+## Names that are renamed
+
+A command, an option or an environment variable is never removed without warning. Once a release has carried it, a renamed one
+still works under its old name, with a warning ([HAR6047](diagnostics/HAR6047.md)) that never changes the exit code, until the
+version the warning names. `--help` shows only the new name. An exit code never changes its meaning. The rule, and the list of
+everything it covers, are in [what can go, and how you're warned](versioning.md#what-can-go-and-how-youre-warned).
 
 ## Colour, links and progress
 
@@ -253,7 +262,9 @@ options shape the text alone: the machine formats hold everything.
 it names in `$schema`: a release at its own tag (`https://haruspex.tools/schemas/v<its version>/...`), any other build on `main`, as
 [the configuration](configuration.md) says of the config file's schema. Its `version` is 1: a field may be added without a new version, but one is removed, renamed or given
 another meaning only with a new one, so a tool checks it. At the top are the `command`, the run's `exitCode`, `refused` (why
-no module ran, when none did) and `modules`, one for each module in the order they ran. Each module has:
+no module ran, when none did), `warnings` (about the command line and the environment, such as a deprecated name,
+[HAR6047](diagnostics/HAR6047.md); present only when there is one) and `modules`, one for each module in the order they ran. Each
+module has:
 
 | Field | What it is |
 |---|---|

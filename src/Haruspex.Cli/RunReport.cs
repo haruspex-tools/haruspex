@@ -26,6 +26,12 @@ internal sealed class RunReport(CommandName command, IReadOnlyList<ModuleReport>
     /// <summary>Why no module ran; empty when they did.</summary>
     public EquatableArray<Diagnostic> Refused { get; } = refused;
 
+    /// <summary>
+    /// The warnings about the command line and the environment, which are the whole run's rather than a module's: a deprecated name
+    /// used (HAR6047). They never change the exit code.
+    /// </summary>
+    public EquatableArray<Diagnostic> Warnings { get; init; } = [];
+
     /// <summary>The run's exit code: a usage error when it was refused, otherwise the worst of its modules'.</summary>
     public int ExitCode => Refused.Count > 0
         ? HaruspexCli.ExitCodes.Usage

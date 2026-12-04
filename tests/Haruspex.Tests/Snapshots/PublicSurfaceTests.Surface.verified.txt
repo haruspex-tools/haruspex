@@ -1,0 +1,181 @@
+config key $schema
+config key acknowledge
+config key acknowledge[].code
+config key acknowledge[].subject
+config key acknowledge[].why
+config key baseline
+config key builds
+config key check
+config key check.unknowns
+config key collation
+config key columns
+config key columns.*.jsonSchema
+config key comments
+config key descriptions
+config key emit
+config key endpoints
+config key endpoints[].method
+config key endpoints[].response
+config key endpoints[].url
+config key functions
+config key functions.*.jsonSchema
+config key naming
+config key naming.case
+config key naming.replace
+config key naming.replace[].pattern
+config key naming.replace[].with
+config key objects
+config key out
+config key parameters
+config key parameters.*.jsonSchema
+config key procedures
+config key procedures.*.name
+config key procedures.*.paths
+config key procedures.*.paths.*.import
+config key procedures.*.paths.*.name
+config key procedures.*.paths.*.nullable
+config key procedures.*.paths.*.type
+config key procedures.*.paths.*.values
+config key procedures.*.paths.*.why
+config key procedures.*.results
+config key procedures.*.results.json
+config key procedures.*.results.mayBeAbsent
+config key procedures.*.results.rowset
+config key procedures.*.results[].json
+config key procedures.*.results[].mayBeAbsent
+config key procedures.*.results[].rowset
+config key procedures.*.sets
+config key procedures.*.why
+config key queries
+config key references
+config key schemas
+config key schemas.*.exclude
+config key schemas.*.include
+config key schemas.*.naming
+config key schemas.*.naming.case
+config key schemas.*.naming.replace
+config key schemas.*.naming.replace[].pattern
+config key schemas.*.naming.replace[].with
+config key schemas.*.prefix
+config key serverOnly
+config key services
+config key services[].openapi
+config key services[].unlisted
+config key services[].url
+config key session
+config key session.ansiWarnings
+config key session.arithAbort
+config key session.concatNullYieldsNull
+config key session.numericRoundAbort
+config key session.unmask
+config key source
+config key split
+config value check.unknowns "fail"
+config value check.unknowns "report"
+config value comments "all"
+config value comments "none"
+config value comments "surprises"
+config value emit[] "json-schema"
+config value emit[] "mapping"
+config value emit[] "mssql"
+config value emit[] "zod"
+config value endpoints[].method "DELETE"
+config value endpoints[].method "GET"
+config value endpoints[].method "PATCH"
+config value endpoints[].method "POST"
+config value endpoints[].method "PUT"
+config value naming.case "camel"
+config value naming.case "pascal"
+config value naming.case "preserve"
+config value objects "strict"
+config value objects "strip"
+config value procedures.*.paths.*.values "exact"
+config value procedures.*.results "none"
+config value schemas.*.naming.case "camel"
+config value schemas.*.naming.case "pascal"
+config value schemas.*.naming.case "preserve"
+config value split "schema"
+argument check <source> (0 or more)
+argument explain <field> (0 to 1)
+argument explain <object> (1 to 1)
+argument generate <source> (0 or more)
+argument init <source> (0 to 1)
+command check
+command explain
+command generate
+command init
+option --help
+option --version
+option -? (alias of --help)
+option -h (alias of --help)
+option /? (alias of --help)
+option /h (alias of --help)
+option check --all
+option check --baseline
+option check --color
+option check --config
+option check --fit-only
+option check --format
+option check --include
+option check --out
+option check --quiet
+option check --verbose
+option check -a (alias of --all)
+option check -b (alias of --baseline)
+option check -c (alias of --config)
+option check -i (alias of --include)
+option check -o (alias of --out)
+option check -q (alias of --quiet)
+option check -v (alias of --verbose)
+option explain --config
+option explain --ir
+option explain --json
+option explain -c (alias of --config)
+option generate --all
+option generate --baseline
+option generate --color
+option generate --config
+option generate --format
+option generate --include
+option generate --out
+option generate --quiet
+option generate --verbose
+option generate -a (alias of --all)
+option generate -b (alias of --baseline)
+option generate -c (alias of --config)
+option generate -i (alias of --include)
+option generate -o (alias of --out)
+option generate -q (alias of --quiet)
+option generate -v (alias of --verbose)
+option value check --color "always"
+option value check --color "auto"
+option value check --color "never"
+option value check --format "github"
+option value check --format "json"
+option value check --format "sarif"
+option value check --format "text"
+option value generate --color "always"
+option value generate --color "auto"
+option value generate --color "never"
+option value generate --format "github"
+option value generate --format "json"
+option value generate --format "sarif"
+option value generate --format "text"
+variable CI (third party)
+variable DOMTERM (third party)
+variable FORCE_COLOR (third party)
+variable FORCE_HYPERLINK (third party)
+variable GITHUB_ACTIONS (third party)
+variable GITHUB_WORKSPACE (third party)
+variable KITTY_WINDOW_ID (third party)
+variable KONSOLE_VERSION (third party)
+variable NO_COLOR (third party)
+variable NUGET_PACKAGES (third party)
+variable TERM (third party)
+variable TERM_PROGRAM (third party)
+variable VTE_VERSION (third party)
+variable WT_SESSION (third party)
+exit code 0 (success)
+exit code 1 (failed (errors in the input, or a check that fails))
+exit code 2 (a usage error)
+exit code 3 (a fault in haruspex)

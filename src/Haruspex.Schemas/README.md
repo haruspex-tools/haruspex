@@ -12,7 +12,7 @@ It holds the committed files in [`schemas/`](../../schemas), embedded as they ar
 |---|---|---|
 | `schemas/ir/<version>.schema.json` | `haruspex.ir.json`, at each version the reader reads, each of which haruspex writes | `generate` |
 | `schemas/haruspex.schema.json` | the config file, `haruspex.json`, which may hold comments | `init` |
-| `schemas/haruspex.output.schema.json` | the report `--format json` writes | `generate`, `check` |
+| `schemas/haruspex.output.schema.json` | the report `--format json` writes, at version 1, whose rule lets a property be added without a new version: so `warnings`, the run's warnings about the command line, was added, written only when there is one ([decision 0171](../../docs/decisions/0171-a-name-is-deprecated-before-it-is-removed.md)) | `generate`, `check` |
 | `schemas/haruspex.files.schema.json` | `haruspex.files.json`, the files `generate` wrote | `generate` |
 | `schemas/haruspex.explain.schema.json` | what `explain --json` writes to standard output | `explain` |
 

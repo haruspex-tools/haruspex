@@ -217,6 +217,9 @@ haruspex.json:1:88: error HAR3024: split["lending desk"]: 'lending desk' can't n
 HAR3025
 haruspex.json:1:116: error HAR3025: split.stock[0]: the schema LIB is in the module loans already, at line 1; a schema's procedures are in one module. Schema names are compared ignoring case, as SQL Server compares them.
 
+HAR3026
+haruspex.json:1:19: warning HAR3026: outFolder: "outFolder" is deprecated: write "out" instead. haruspex 0.2.0 removes it.
+
 HAR3101
 haruspex.json:1:127: error HAR3101: procedures["lib.p"].results.rowset: a rowset is declared by the schema of one row: an object with "properties", one for each column.
 
@@ -558,4 +561,7 @@ haruspex: error HAR6044: release.dacpac is a .dacpac, a whole database, so it ca
 
 HAR6045
 out/haruspex.ir.json: error HAR6045: it would break its schema, schemas/ir/0.46.schema.json, at /irVersion (the rule at /properties/irVersion/const): Expected the value to be the string 'planted'. Nothing is written. This is a fault in haruspex, not in its input: please report it, with the command that was run.
+
+HAR6047
+haruspex: warning HAR6047: --output is deprecated: write --out instead. haruspex 0.2.0 removes it.
 

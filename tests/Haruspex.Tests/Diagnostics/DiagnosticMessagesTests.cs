@@ -511,7 +511,14 @@ public class DiagnosticMessagesTests
             f.File("Audit/Audit.sqlproj", "<Project />");
         })),
         (6017, () => Checked(["CREATE PROCEDURE lib.p AS SELECT json_query(b.extra) AS extra FROM lib.book AS b FOR JSON PATH;"], _ => { }, "\"check\": { \"unknowns\": \"fail\" }")),
+
+        // A deprecated name, of the tests' invented table: the table haruspex ships is empty.
+        (3026, () => Cli([GetBook], $"{{ {Plain.Replace("\"out\": ", "\"outFolder\": ", StringComparison.Ordinal)} }}", terminal: Invented)),
+        (6047, () => Cli([GetBook], args: ["db", "--include", "*.*", "--output", "out"], terminal: Invented)),
     ];
+
+    /// <summary>The fixed build, reading the tests' invented deprecations (<see cref="Surface.InventedDeprecations"/>).</summary>
+    private static Terminal Invented => new() { Version = FixedBuild.Version, Deprecations = Surface.InventedDeprecations.Table };
 
     /// <summary>
     /// Where a message ends with the operating system's own words, which differ between Windows, macOS and Linux: the line is

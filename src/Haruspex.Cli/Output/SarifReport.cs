@@ -24,7 +24,7 @@ internal sealed class SarifReport(string root, string version)
     /// <summary>Writes the log of <paramref name="run"/> to <paramref name="output"/>, ending with a line break.</summary>
     public void Write(RunReport run, TextWriter output)
     {
-        var found = run.Refused.Select(d => (Module: (string?)null, Diagnostic: d, Why: (string?)null))
+        var found = run.Refused.Concat(run.Warnings).Select(d => (Module: (string?)null, Diagnostic: d, Why: (string?)null))
             .Concat(run.Modules.SelectMany(m => m.Diagnostics.Select(d => (Module: run.Several ? m.Config : null, Diagnostic: d, Why: (string?)null))))
             .Concat(run.Modules.SelectMany(m => m.Acknowledged.Select(a => (Module: run.Several ? m.Config : null, Diagnostic: a.Warning, Why: (string?)a.By.Why))))
             .ToList();

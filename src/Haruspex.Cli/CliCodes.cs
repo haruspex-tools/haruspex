@@ -175,6 +175,13 @@ internal static class CliCodes
     public static DiagnosticCode NotConformant { get; } = new(6045, DiagnosticSeverity.Error, "A file haruspex would write breaks its schema");
 
     /// <summary>
+    /// A command, an option or an environment variable still read under a name it has replaced (<see cref="Config.Deprecations"/>):
+    /// it works as the new name does, and the warning names the new name and the version that removes the old one. It never fails
+    /// a run.
+    /// </summary>
+    public static DiagnosticCode DeprecatedName { get; } = new(6047, DiagnosticSeverity.Warning, "A deprecated name on the command line");
+
+    /// <summary>
     /// The codes with which a run fails though the command line and the config file may be right, so the exit code is 1, not 2:
     /// what <c>check</c> found differs from the files in the output folder, or can't be compared with it, or is incomplete; the
     /// application already running would fail on it; a change can't be bridged; or the baseline can't be read or is combined.

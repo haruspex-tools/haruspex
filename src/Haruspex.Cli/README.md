@@ -217,6 +217,12 @@ and the JSON's shape, are in [the command line's page](../../docs/command-line.m
   still made, unless `--fit-only` asks for the fit alone, as a database's pipeline does against an application's committed
   contract
   ([decision 0069](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0069-check-with-a-baseline-judges-the-deploy-window.md)).
+- **A renamed command, option or variable keeps working, and warns** (`CommandLineDeprecations`): each name the table of
+  deprecations replaces ([`Deprecations`](../Haruspex.Config/Deprecations.cs)) is an alias of its new name while the command line
+  is parsed, found among the parser's own tokens, and taken off before `--help` reads the tree; an old variable is read under
+  its new name. Each use is a warning, [HAR6047](../../docs/diagnostics/HAR6047.md), of the whole run (`RunReport.Warnings`),
+  which every format writes and which never changes the exit code. An option under both its names is an error (HAR6019)
+  ([decision 0171](../../docs/decisions/0171-a-name-is-deprecated-before-it-is-removed.md)).
 - **The exit codes are fixed**, so scripts and CI can rely on them (`ExitCodeTests` holds each row). A run over several
   modules exits with the highest of theirs (`ModuleSetTests`):
 

@@ -41,6 +41,16 @@ internal sealed class JsonReport(string workingDirectory, string schema, OwnSche
             foreach (var refused in run.Refused)
                 Diagnostic(json, refused);
             json.WriteEndArray();
+
+            // Written only when there is one, a property version 1 adds: a run that uses no deprecated name writes what it always has.
+            if (run.Warnings.Count > 0)
+            {
+                json.WriteStartArray("warnings");
+                foreach (var warning in run.Warnings)
+                    Diagnostic(json, warning);
+                json.WriteEndArray();
+            }
+
             json.WriteStartArray("modules");
             foreach (var module in run.Modules)
                 Module(json, module);

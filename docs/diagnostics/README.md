@@ -125,6 +125,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR3023](HAR3023.md) | error | Set names that can't be used |
 | [HAR3024](HAR3024.md) | error | A module that can't be named so |
 | [HAR3025](HAR3025.md) | error | A schema in two modules |
+| [HAR3026](HAR3026.md) | warning | A deprecated setting |
 | [HAR3101](HAR3101.md) | error | A rowset isn't declared by one row's schema |
 | [HAR3102](HAR3102.md) | error | A rowset's required leaves a column out |
 | [HAR3103](HAR3103.md) | error | A rowset's column isn't a scalar |
@@ -257,3 +258,4 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR6043](HAR6043.md) | warning | A baseline whose claims are another build's |
 | [HAR6044](HAR6044.md) | error | Several sources name a project or a package |
 | [HAR6045](HAR6045.md) | error | A file haruspex would write breaks its schema |
+| [HAR6047](HAR6047.md) | warning | A deprecated name on the command line |

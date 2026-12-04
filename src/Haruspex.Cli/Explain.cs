@@ -45,7 +45,9 @@ internal static class Explain
     private static int Run(string target, string? field, string? ir, string? config, bool json, TextWriter output, TextWriter error, string workingDirectory, Terminal terminal, out Diagnostic? refusal)
     {
         refusal = null;
-        var request = new RunRequest([], config, [], null, workingDirectory) { Build = terminal.Build };
+        var request = new RunRequest([], config, [], null, workingDirectory) { Build = terminal.Build, Deprecations = terminal.Deprecations };
+        foreach (var warning in ModuleRun.DeprecatedSettings(request))
+            error.WriteLine(Visible.Of(warning.ToString()));
         var path = ir is not null
             ? Path.GetFullPath(Path.Combine(workingDirectory, ir))
             : ModuleRun.OutOf(request) is { } folder ? Path.Join(folder, HaruspexCli.IrFileName) : null;
