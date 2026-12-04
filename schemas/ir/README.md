@@ -15,14 +15,18 @@ against the schema of the document's own label, so a document labelled 0.46 is c
   is not what the generator writes; rewrite it with `HARUSPEX_ACCEPT=1 dotnet test --filter IrJsonSchemaTests`.
 - **A correction within a version** (a rule the schema could state and didn't) changes in place the file of every version whose
   reader reads documents the rule is about, the current version's through the generator and an older one's by hand, and only
-  ever refuses what that version's reader already refused. So it changes no document that version's reader reads, and a program
-  that checks against the file loses nothing it could read. The write-time check uses the schema of a document's own label, so a
+  ever refuses what that version's reader already refused. Once a version is released, its file changes only to refuse what
+  every released reader of its version refuses
+  ([decision 0168](../../docs/decisions/0168-from-1-0-a-minor-version-of-the-ir-only-adds.md)); any other fix to it is a new
+  label. So a correction changes no document any of those readers reads, and a program that checks against the file loses
+  nothing it could read. The write-time check uses the schema of a document's own label, so a
   correction left out of an older version's file would leave the rule unchecked for that version's documents. A file is never
   loosened in place, and no rule a reader doesn't hold is added to one. The one exception is a version that no release has
   carried. Its reader and its schema may be tightened together, to refuse a document that reader read, when haruspex has written
-  no such document ([decision 0163](../../docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)). That
-  was done for 0.46 and 0.47 on 4 Dec 2026: `acceptedBecause` on an `OUTPUT` or table-valued parameter, and an `OUTPUT`
+  no such document ([decision 0163](../../docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)).
+  That was done for 0.46 and 0.47 on 4 Dec 2026: `acceptedBecause` on an `OUTPUT` or table-valued parameter, and an `OUTPUT`
   table-valued parameter ([decision 0164](../../docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md)).
+  It rests on 0163 alone, and can't be done to a released version's file.
   `IrReaderSchemaAgreementTests` holds 0.46's file to give every broken 0.46 document the current schema's verdict.
 - **An older version's file** stays as it was when its version was current, but for such corrections. The generator writes only the current version's,
   so when the version moves on, the file of the version left is kept and a new one is written beside it, as

@@ -25,6 +25,10 @@ every document means the same in its own. That is decision 0024's rule, which th
 it settles, for 0.x, what that decision's last paragraph left open for 1.0. A released reader then goes on reading every document
 that uses nothing newer than it knows.
 
+**Amended 4 Dec 2026.** [Decision 0168](0168-from-1-0-a-minor-version-of-the-ir-only-adds.md) settles the rest for 1.0: every
+document is written `1.0`, the 1.0 reader still reads every 0.x label from 0.46 on, and labelling by content resumes after 1.0,
+a minor version only adding.
+
 **Never `0.1`.** `tests/ir-versions/0.1.ir.json` is a document of 9 Nov 2026, which means something else: a reader that took it for a
 document of the reset would read old claims under a new label, the one thing decision 0024 forbids. 0.46 has never labelled a
 document before.

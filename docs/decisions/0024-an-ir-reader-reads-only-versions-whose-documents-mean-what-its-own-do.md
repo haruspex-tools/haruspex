@@ -1,10 +1,11 @@
 # An IR reader reads only versions whose documents mean what its own do
 
-**Date:** 12 Nov 2026; restated 23 Nov 2026 as the rule stands at IR 0.30, 25 Nov 2026 for 0.31, and 26 Nov 2026 for 0.32, 0.33 and 0.34, and 27 Nov 2026 for 0.35, 0.36 and 0.37, and 28 Nov 2026 for 0.38 and 0.39, and 29 Nov 2026 for 0.40 and 0.41, and 1 Dec 2026 for 0.42, 0.43, 0.44 and 0.45, and for the reset at 0.46.
+**Date:** 12 Nov 2026; restated 23 Nov 2026 as the rule stands at IR 0.30, 25 Nov 2026 for 0.31, and 26 Nov 2026 for 0.32, 0.33 and 0.34, and 27 Nov 2026 for 0.35, 0.36 and 0.37, and 28 Nov 2026 for 0.38 and 0.39, and 29 Nov 2026 for 0.40 and 0.41, and 1 Dec 2026 for 0.42, 0.43, 0.44 and 0.45, and for the reset at 0.46; amended 4 Dec 2026 for 1.0.
 
 **Since 0.46** the format is reset and its reader reads 0.46 alone
 ([decision 0162](0162-the-ir-is-reset-at-0-46-and-read-alone.md)): the labels 0.23 to 0.45 below are history, and every older
-file is refused. The rule below holds for every version after 0.46, which is labelled by content as these were.
+file is refused. The rule below holds for every version after 0.46, which is labelled by content as these were, and from 1.0
+with the rules of [decision 0168](0168-from-1-0-a-minor-version-of-the-ir-only-adds.md).
 
 **Decision.** `IrJsonReader` reads a file's `irVersion` before anything else. It reads the current version, and an older one only
 when every document of that version is a document of the current version that means the same (`IrDocument.ReadableVersions`).
@@ -61,8 +62,10 @@ newer reader says so ([decision 0072](0072-a-document-written-with-a-baseline-is
 
 **Reason.** Regenerating is cheap and always right; migrating is costly and can be silently wrong. Reading a version whose
 documents mean the same costs nothing and spares every reader a rewrite. A refusal that says which command to run costs the
-reader one step. The decision is for 0.x; a stable 1.0 will need its own rule for which additions a reader may skip. Decision 0162 settles
-it for 0.x after the reset: labelling by content, as here.
+reader one step. The decision was made for 0.x, and left open which additions a stable 1.0 reader may skip. Decision 0162 settles
+it for 0.x after the reset: labelling by content, as here. [Decision 0168](0168-from-1-0-a-minor-version-of-the-ir-only-adds.md)
+settles it for 1.0 and after: a reader skips none. A minor version only adds what a document may lack, labelled by content, and
+a reader refuses a label newer than every version it reads, by its path, before anything else.
 
 **See also:** [The IR as a contract](../internals/10-the-ir-as-a-contract.md), "A version the reader doesn't read";
 [decision 0038](0038-the-callers-session-is-declared.md), where the exception was first made.

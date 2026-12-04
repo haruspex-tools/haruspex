@@ -1,5 +1,8 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Haruspex.Ir;
+using Haruspex.Schemas;
+using Haruspex.Tests.Schemas;
 
 namespace Haruspex.Tests.Ir;
 
@@ -62,6 +65,48 @@ public class IrVersionTests
                 $"{{\n  \"irVersion\": \"{(document == IrSamples.OptionalSide ? "0.47" : "0.46")}\",\n",
                 IrJsonWriter.Write(document),
                 StringComparison.Ordinal));
+
+    /// <summary>The files of the versions the reader reads that are older than the current one: 0.46, the reset.</summary>
+    public static TheoryData<string> OlderReadable { get; } =
+        [.. IrDocument.ReadableVersions.Where(v => v != IrDocument.CurrentVersion)];
+
+    /// <summary>
+    /// Labelled by content (decision 0168): a version only adds, so a document of an older label the reader reads is a document of
+    /// the current one, and the current label's schema passes it. Every fixture's committed IR, each labelled 0.46, is held to the
+    /// same schema by <c>IrJsonSchemaTests</c> and read back byte for byte by <c>IrRoundTripTests</c>.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(OlderReadable))]
+    public void An_older_readable_version_s_file_passes_the_current_version_s_schema(string version) =>
+        Assert.Empty(SchemaErrors.Of(HaruspexSchema.Ir, File.ReadAllText(FileOf(version))));
+
+    /// <summary>
+    /// A label newer than the reader's is refused by its path before anything else in the document is read (decision 0168), wherever
+    /// in the file it is: a newer version may add a case that weakens a claim, so a reader that read past what it doesn't know would
+    /// claim more than the document does. The document here is the sample with every node, its label put last and a property no
+    /// version has put before it, so a reader that skipped what it doesn't know would read it, and one that read in order would stop
+    /// at the property. The current version's schema refuses the label too.
+    /// </summary>
+    [Theory]
+    [InlineData("0.48")]
+    [InlineData("1.0")]
+    [InlineData("2.0")]
+    public void A_newer_label_is_refused_by_its_path_before_anything_else_is_read(string version)
+    {
+        var json = JsonNode.Parse(IrJsonWriter.Write(IrSamples.Everything))!.AsObject();
+        json.Remove("irVersion");
+        json["addedByANewerVersion"] = true;
+        json["irVersion"] = version;
+        var text = json.ToJsonString();
+
+        var e = Assert.Throws<IrFormatException>(() => IrJsonReader.Read(text));
+
+        Assert.Equal("$.irVersion", e.Path);
+        Assert.Equal(
+            $"$.irVersion is \"{version}\", and this reader reads IR 0.46 and 0.47 only. Write the file again from its source with haruspex generate, which writes one of them.",
+            e.Message);
+        Assert.NotEmpty(SchemaErrors.Of(HaruspexSchema.Ir, text));
+    }
 
     [Theory]
     [MemberData(nameof(Older))]

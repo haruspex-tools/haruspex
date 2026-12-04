@@ -111,8 +111,13 @@ shows one whole, with an unknown.
 - **No target language.** It knows no language's keywords or module system: which names TypeScript reserves, and how an
   import is written, are the Zod emitter's (`TypeScriptNames`).
 - **No JSON Schema.** It maps to JSON Schema without loss, but isn't it ([decision 0003](../../docs/decisions/0003-an-ir-of-its-own.md)).
-- **No migration.** A file of another version is refused, not converted: it is regenerated from its source
-  ([decision 0162](../../docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md)).
+- **No migration.** A file of a version the reader doesn't read is refused, not converted: it is regenerated from its source
+  ([decision 0162](../../docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md)). A reader reads an older version only
+  where every document of it means the same in its own
+  ([decision 0024](../../docs/decisions/0024-an-ir-reader-reads-only-versions-whose-documents-mean-what-its-own-do.md)). A
+  reader refuses a document whose label is newer than every version it reads, by the label's path (`$.irVersion`), before it
+  reads anything else in the document, and never skips what it doesn't know
+  ([decision 0168](../../docs/decisions/0168-from-1-0-a-minor-version-of-the-ir-only-adds.md)).
 
 ## Why not JSON Schema
 
@@ -148,7 +153,10 @@ of program handle one.
 
 **A reader**:
 - must read `irVersion` first and must refuse a document of any version but 0.46 and 0.47, older or newer, without reading
-  further; and must refuse a side that says `optional` in a document labelled 0.46, and a document labelled 0.47 in which no side
+  further. So a reader refuses a document whose label is newer than every version it reads, by the label's path (`$.irVersion`),
+  before it reads anything else in the document, and never skips what it doesn't know
+  ([decision 0168](../../docs/decisions/0168-from-1-0-a-minor-version-of-the-ir-only-adds.md));
+- must refuse a side that says `optional` in a document labelled 0.46, and a document labelled 0.47 in which no side
   does;
 - must refuse, in a document whose `source` names no `baseline`, a reason whose rule is `not-in-both` and a field's `sides`; and a
   document whose source names no `writtenBy` while its baseline names one;
@@ -992,7 +1000,9 @@ The format's versions, newest first. While the version is 0.x, every change a re
 reads only its own version, or one whose every document means the same in it ([decision 0024](../../docs/decisions/0024-an-ir-reader-reads-only-versions-whose-documents-mean-what-its-own-do.md)).
 0.46 reset the format; the versions before it are history, whose files the reader refuses
 ([decision 0162](../../docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md)), and each version after it labels only the
-documents that hold what it added. One file from each version is kept in
+documents that hold what it added. At 1.0 every document is written `1.0` and the 0.x labels from 0.46 on are still read; after it
+a minor version only adds, and anything else is 2.0
+([decision 0168](../../docs/decisions/0168-from-1-0-a-minor-version-of-the-ir-only-adds.md)). One file from each version is kept in
 [`tests/ir-versions`](../../tests/ir-versions/README.md).
 
 A version says which properties a document uses, not whose rules made its claims: a fix to a rule may change a claim without

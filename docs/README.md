@@ -87,7 +87,8 @@ links to is the one place that describes it.
    measured by a test, and what they show it missing.
 5. [The decision log](decisions/README.md), for any choice that looks odd: each record gives the alternatives and why they
    lost.
-6. [Support](../SUPPORT.md) and [security](../SECURITY.md): there is no support commitment, and the tool reads source files
+6. [What an upgrade can change](versioning.md): what each kind of release may change in the generated code and the IR, from 1.0.
+7. [Support](../SUPPORT.md) and [security](../SECURITY.md): there is no support commitment, and the tool reads source files
    only.
 
 ### To contribute
@@ -134,6 +135,7 @@ A few words have a fixed meaning everywhere in the documentation.
 | [The harvest](corpus-harvest.md) | The same figures for more public corpora, and what they show haruspex missing, ranked; written by a test. |
 | [The guide](internals/README.md) | How haruspex works and why a static analyser is built this way, in twelve chapters. |
 | [Architecture](architecture.md) | The layers, one project each, and what each may know; held to the code by a test. |
+| [What an upgrade can change](versioning.md) | What haruspex's version numbers promise from 1.0: its own choices change only in a major version, the claims in a minor one, and the IR's versions follow a rule of their own; and how you find out what changed. |
 | [Decisions](decisions/README.md) | Each design decision, with its context, the alternatives and why they lost. |
 | [The IR's format](../src/Haruspex.Ir/README.md) | `haruspex.ir.json`, the record of what was inferred and why, with its [JSON Schema](../schemas/ir/README.md). |
 | [The example application](../examples/greenhouse/README.md) | A TypeScript application calling its procedures through a generated module, compiled in CI. |

@@ -53,7 +53,9 @@ to the format may come with no visible change to the tool at all.
 
 While the version is 0.x, every change to the format moves it, and nothing is promised between two versions. That is the
 usual meaning of 0.x in semantic versioning, and it is honest: the format is still being found, and a reader that trusted
-two versions to agree would be trusting something nobody checked.
+two versions to agree would be trusting something nobody checked. From 1.0 a minor version only adds, and anything else is 2.0
+([decision 0168](../decisions/0168-from-1-0-a-minor-version-of-the-ir-only-adds.md)); what the tool's own version promises is
+[decision 0169](../decisions/0169-a-major-version-is-for-haruspex-s-own-choices-and-a-minor-one-for-the-claims.md).
 
 ## The schema is generated
 
@@ -229,11 +231,13 @@ file's claims may be ones a fix has since withdrawn. `haruspex generate` and `ch
 steer to its source, which they infer again ([decision 0117](../decisions/0117-an-ir-document-names-the-build-that-made-its-claims.md)).
 A document a program writes through the library may name no build, and then says only which properties it uses.
 
-Decision 0162 settles the rule for 0.x after the reset: labelling by content, as above. Whether it holds after 1.0 is a later
-decision. A stable format usually promises that a reader of version 1.n reads
-every 1.m with m ≤ n, which needs additions to be optional and safe to ignore; the argument above about weakening claims
-says that not every addition can be. Until then, the rule is the simple one: a reader reads its own version, and an older one
-only where every file of it is already a file of its own that means the same.
+Decision 0162 settles the rule for 0.x after the reset: labelling by content, as above. Decision 0168 settles it for 1.0 and
+after. At 1.0 every document is written `1.0`, and the 1.0 reader still reads every 0.x label from 0.46 on, each a subset that
+means the same. After 1.0 a minor version only adds what a document may lack, and labels only the documents that hold it. A
+stable format usually promises that a reader of version 1.n reads every 1.m, a later one too, ignoring what it added; the
+argument above about weakening claims says a reader can't, so a reader refuses a label newer than every version it reads, by its
+path, before anything else ([decision 0168](../decisions/0168-from-1-0-a-minor-version-of-the-ir-only-adds.md)). Labelling by
+content is what keeps that cheap: only a document that holds something new carries the newer label.
 
 ## Names that belong to no dialect
 

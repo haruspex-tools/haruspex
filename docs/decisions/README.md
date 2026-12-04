@@ -141,6 +141,8 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0165](0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md) | 2 Dec 2026 | Types that hold only what a schema allows are written by hand, not generated; the list of files is the first |
 | [0166](0166-a-side-may-say-optional.md) | 3 Dec 2026 | A side may say optional, IR 0.47, labelled by content |
 | [0167](0167-a-union-s-variants-pair-one-to-one.md) | 3 Dec 2026 | A union's variants pair one to one |
+| [0168](0168-from-1-0-a-minor-version-of-the-ir-only-adds.md) | 4 Dec 2026 | From 1.0 a minor version of the IR only adds |
+| [0169](0169-a-major-version-is-for-haruspex-s-own-choices-and-a-minor-one-for-the-claims.md) | 4 Dec 2026 | A major version is for haruspex's own choices, and a minor one for the claims |
 
 ## Writing a record
 

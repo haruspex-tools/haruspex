@@ -480,7 +480,8 @@ On the two samples above, a test writes [the figures](docs/corpus-figures.md):
 ## Status and roadmap
 
 **Pre-release.** The command line, the generated code and the IR (the record of what haruspex inferred) will change without
-notice. Don't depend on it yet.
+notice. Don't depend on it yet. From 1.0, [what an upgrade can change](docs/versioning.md) says what each kind of release may
+change.
 
 Available now, as well as procedures: **query files**, queries kept in the application's own `.sql` files
 ([the configuration](docs/configuration.md#query-files-queries)); and **declared JSON columns**, JSON stored in a column typed by
