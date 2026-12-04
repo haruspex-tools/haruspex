@@ -118,11 +118,14 @@ refused, the nearer the message is to the code that made it. The IR's records go
 state that can't be built is shown not compiling: a parameter's NULL argument's and how it is passed by `NullArgumentTypeTests`,
 a combined field's sides' by `IrFieldSidesTypeTests`.
 
-The last two rows were the reader's alone until 4 Dec 2026: the schema allowed both, so the check would have passed a document
-built so, which the reader then refused, or, for `acceptedBecause`, read as a claim no inference made. Each was corrected in
-place, in the current version's schema and in 0.46's, which the check uses for a document labelled 0.46: a schema may be tightened
-in place to refuse what its version's reader already refuses, which changes no document that version's reader reads
-([`schemas/ir/README.md`](../../schemas/ir/README.md)). `IrReaderSchemaAgreementTests` holds the reader and both schemas to each.
+Until 4 Dec 2026 the schema allowed all of the last two rows, so the check would have passed a document built so. Of them, only
+`refusesNull` on an `OUTPUT` or table-valued parameter was the reader's alone to refuse; the reader read `acceptedBecause` on one,
+as a claim no inference made, and read an `OUTPUT` table-valued parameter. So the schema was tightened in place for the first, to
+refuse what the reader already refused, and the reader and the schema were tightened together for the other two. The schemas are
+the current version's and 0.46's, which the check uses for a document labelled 0.46 ([`schemas/ir/README.md`](../../schemas/ir/README.md)).
+Tightening the reader too is allowed only because no document haruspex wrote holds either and no release has carried a reader
+that read them ([decision 0163](0163-what-no-release-has-carried-changes-without-compatibility.md)).
+`IrReaderSchemaAgreementTests` holds the reader and both schemas to each.
 
 ## What this leaves for later
 

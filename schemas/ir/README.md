@@ -18,13 +18,17 @@ against the schema of the document's own label, so a document labelled 0.46 is c
   ever refuses what that version's reader already refused. So it changes no document that version's reader reads, and a program
   that checks against the file loses nothing it could read. The write-time check uses the schema of a document's own label, so a
   correction left out of an older version's file would leave the rule unchecked for that version's documents. A file is never
-  loosened in place, and no rule a reader doesn't hold is added to one. `IrReaderSchemaAgreementTests` holds 0.46's file to give
-  every broken 0.46 document the current schema's verdict.
+  loosened in place, and no rule a reader doesn't hold is added to one. The one exception is a version that no release has
+  carried. Its reader and its schema may be tightened together, to refuse a document that reader read, when haruspex has written
+  no such document ([decision 0163](../../docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)). That
+  was done for 0.46 and 0.47 on 4 Dec 2026: `acceptedBecause` on an `OUTPUT` or table-valued parameter, and an `OUTPUT`
+  table-valued parameter ([decision 0164](../../docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md)).
+  `IrReaderSchemaAgreementTests` holds 0.46's file to give every broken 0.46 document the current schema's verdict.
 - **An older version's file** stays as it was when its version was current, but for such corrections. The generator writes only the current version's,
   so when the version moves on, the file of the version left is kept and a new one is written beside it, as
   [`tests/ir-versions`](../../tests/ir-versions/README.md) keeps a file of every version. `IrJsonSchemaTests` checks that each
   still validates that version's file there. The first version kept this way is 0.29. The files of versions no reader reads,
-  up to 0.45, aren't corrected, since their reader refuses every document of them: only their `$id` has changed since, every
+  up to 0.45, aren't corrected, since the reader refuses every document of theirs: only their `$id` has changed since, every
   file's moved from GitHub to haruspex.tools together, because the site serves each of them and an `$id` is where a file is
   found, not a rule it states ([decision 0121](../../docs/decisions/0121-every-address-haruspex-writes-is-served-from-haruspex-tools.md)).
 
