@@ -35,8 +35,9 @@ warned of it, and only at the next major version.
   - a committed snapshot of the public surface (`PublicSurfaceTests`), so any rename or removal shows in a diff;
   - the version the next release will carry, `<HaruspexUpcomingVersion>` in `Directory.Build.props`, which a release build is held
     to, as the "now" the table is measured against, since a preview build's own version is `0.0.0-preview`;
-  - the surface of the last release, frozen by the first commit after it, so that a name it had may leave the surface only as a
-    deprecated name, and a deprecated name only at its removal version.
+  - the surface of the last release, frozen by the first commit after it and required from then on, so that a name it had may
+    leave the surface only as a deprecated name, and a deprecated name only at its removal version; and a name it had that
+    stays keeps its meaning (what an alias stands for, what an exit code says, what an argument takes).
 
 **Context.** The promise of 1.0 includes a stable config schema and a stable command line, "with deprecation warnings before
 anything is removed". Diagnostic codes already had a rule (0036), and the IR and the generated names had 0168 and 0169; nothing
