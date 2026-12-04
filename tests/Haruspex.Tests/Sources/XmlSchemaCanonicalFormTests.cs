@@ -93,8 +93,9 @@ public class XmlSchemaCanonicalFormTests
     [InlineData("a&#x9;b")]
     [InlineData("a&#xD;b")]
     public void A_line_break_or_tab_given_by_a_character_reference_digests_apart_from_a_space(string value) =>
-        // A character reference survives normalisation, so the value holds the character itself; observed: the server holds a
-        // default of "a&#xA;b" apart from "a b", each refusing the other's document (6926).
+        // A character reference survives normalisation, so the value holds the character itself. Observed: the server holds a
+        // default of "a&#xA;b" and one of "a b" as two collections (their XML_SCHEMA_NAMESPACE differs), which give an absent
+        // attribute different values; as an enumeration's value, each refuses the other's document (6926).
         Assert.NotEqual(Of(Defaulted("a b")), Of(Defaulted(value)));
 
     [Fact]

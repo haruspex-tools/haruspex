@@ -41,7 +41,7 @@ only what XML gives no meaning, so no change it hides can change what a schema v
 | Comments and processing instructions | XML Schema builds a schema's components from its elements and attributes alone. |
 | Text of white space alone between elements | A schema's elements hold elements only, except `xs:documentation` and `xs:appinfo`, which validation doesn't read. |
 | The order of an element's attributes, namespace declarations included | XML gives an element's attributes no order. |
-| How a character is escaped: a character reference, a predefined entity, a CDATA section, single or double quotes | The parser reads the same characters. A line break or tab written in an attribute's value is read as a space, and one given by a character reference as itself, so the two digest apart, as the server holds them apart (observed, 6926). |
+| How a character is escaped: a character reference, a predefined entity, a CDATA section, single or double quotes | The parser reads the same characters. A line break or tab written in an attribute's value is read as a space, and one given by a character reference as itself, so the two digest apart, as the server holds them apart (observed: as an enumeration's value, each refuses the other's document, 6926; as a default, each gives an absent attribute its own value). |
 | An empty element written as one tag or two | The parser reads the same element. |
 
 Everything else is kept: every prefix and namespace declaration where it is made, every element in order, every attribute's value
