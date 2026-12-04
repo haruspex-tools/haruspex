@@ -6,7 +6,8 @@ namespace Haruspex.Tests.Cli;
 
 /// <summary>
 /// Every file haruspex writes is checked against its schema first, and one that breaks it is never written, not even in part: the
-/// IR, the list of files <c>generate</c> wrote, the config file <c>init</c> writes, and the JSON report. Each test plants a schema
+/// IR, the list of files <c>generate</c> wrote, the config file <c>init</c> writes, the JSON report, and what <c>explain --json</c>
+/// writes. Each test plants a schema
 /// the correct file breaks in the writer's place, as a fault in haruspex would make a file break the real one, and sees the file
 /// refused with HAR6045 and exit code 3 (docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md).
 /// </summary>
@@ -125,6 +126,26 @@ public class OwnSchemasTests
     }
 
     [Fact]
+    public void Explain_s_json_that_breaks_its_schema_is_refused_and_nothing_is_written_to_standard_output()
+    {
+        using var folder = new TempDirectory();
+        folder.File("db/orders.sql", Procedure);
+        Assert.Equal(0, Run(folder, new Terminal(), "generate", "db", "--include", "sales.*", "--out", "generated").ExitCode);
+        var schemas = new OwnSchemas
+        {
+            Explain = Planted(HaruspexSchema.Explain, "\"version\": { \"description\": \"The version of this format.\", \"const\": 1 }", "\"version\": { \"description\": \"The version of this format.\", \"const\": 2 }"),
+        };
+
+        var (exitCode, output, error) = Run(folder, With(schemas), "explain", "sales.list_orders", "one", "--ir", "generated/haruspex.ir.json", "--json");
+        var (textCode, _, _) = Run(folder, With(schemas), "explain", "sales.list_orders", "one", "--ir", "generated/haruspex.ir.json");
+
+        Assert.Equal((HaruspexCli.ExitCodes.Internal, ""), (exitCode, output));
+        Assert.Contains("explain's JSON: error HAR6045: it would break its schema, schemas/haruspex.explain.schema.json, at /version (the rule at /properties/version/const)", error, StringComparison.Ordinal);
+        Assert.Contains("Nothing is written to standard output.", error, StringComparison.Ordinal);
+        Assert.Equal(0, textCode);
+    }
+
+    [Fact]
     public void Each_file_haruspex_writes_conforms_to_its_schema_and_is_written()
     {
         using var folder = new TempDirectory();
@@ -138,5 +159,8 @@ public class OwnSchemasTests
         Assert.IsType<Conformant>(HaruspexSchema.Report.Check(output));
         Assert.IsType<Conformant>(HaruspexSchema.Ir.Check(File.ReadAllText(Path.Combine(folder.Path, "generated", HaruspexCli.IrFileName))));
         Assert.IsType<Conformant>(HaruspexSchema.FileList.Check(File.ReadAllText(Path.Combine(folder.Path, "generated", "haruspex.files.json"))));
+        var (explainCode, explained, explainError) = Run(folder, new Terminal(), "explain", "sales.list_orders", "one", "--json");
+        Assert.Equal((0, ""), (explainCode, explainError));
+        Assert.IsType<Conformant>(HaruspexSchema.Explain.Check(explained));
     }
 }

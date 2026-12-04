@@ -1,0 +1,252 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://haruspex.tools/schemas/main/haruspex.explain.schema.json",
+  "title": "What haruspex explain writes with --json",
+  "description": "One document on standard output: an object's or a type's fields that are surprises, one field in full, or one parameter. Version 1. A field may be added without a new version; one is removed, renamed or given another meaning only with a new version, so a tool checks \"version\". The codes, paths and locations are the IR's own. docs/command-line.md describes each field under explain.",
+  "type": "object",
+  "required": ["$schema", "version", "derived", "object"],
+  "properties": {
+    "$schema": { "description": "This schema's address.", "type": "string" },
+    "version": { "description": "The version of this format.", "const": 1 },
+    "derived": { "description": "Whether the IR says where its fields came from: always true, since every IR this haruspex reads can.", "const": true },
+    "object": { "description": "The object explained, by its id (a procedure's schema.name, a query file's path), or the type, by its name, where the type belongs to no one object.", "type": "string", "minLength": 1 }
+  },
+  "oneOf": [
+    {
+      "description": "An object's or a type's fields that are surprises, and an object's unknowns: haruspex explain with no field named.",
+      "type": "object",
+      "required": ["fields", "unknowns"],
+      "properties": {
+        "$schema": true,
+        "version": true,
+        "derived": true,
+        "object": true,
+        "fields": { "type": "array", "items": { "$ref": "#/$defs/field" } },
+        "unknowns": { "type": "array", "items": { "$ref": "#/$defs/unknown" } }
+      },
+      "additionalProperties": false
+    },
+    {
+      "description": "One field in full: haruspex explain with a field named; or, for the key without a name of a row whose several columns have none, each of those columns in full.",
+      "type": "object",
+      "required": ["fields"],
+      "properties": {
+        "$schema": true,
+        "version": true,
+        "derived": true,
+        "object": true,
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/fullField" },
+          "oneOf": [
+            { "description": "One field.", "maxItems": 1 },
+            { "description": "The columns without a name a row's key without a name stands for.", "minItems": 2, "items": { "type": "object", "properties": { "unnamed": true }, "required": ["unnamed"] } }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "description": "One parameter: haruspex explain with a parameter named, with its @.",
+      "type": "object",
+      "required": ["parameter"],
+      "properties": {
+        "$schema": true,
+        "version": true,
+        "derived": true,
+        "object": true,
+        "parameter": { "$ref": "#/$defs/parameter" }
+      },
+      "additionalProperties": false
+    }
+  ],
+  "$defs": {
+    "presence": {
+      "description": "Whether the key is always there, left out when its value is null, or may be left out whatever its value: the IR's presence.",
+      "enum": ["always", "omitted-when-null", "optional"]
+    },
+    "page": { "description": "The page that says more about the code.", "type": "string", "format": "uri" },
+    "line": { "description": "The line of SQL the location points at, trimmed: given only when that SQL is at hand and is the text the IR was written from.", "type": "string" },
+    "fieldCore": {
+      "type": "object",
+      "required": ["path", "type", "value", "nullable", "presence", "surprise", "typeDiffers", "from", "nullableBecause", "explain"],
+      "properties": {
+        "path": { "description": "The field's path in the object's results, as the config file's paths are written.", "type": "string", "minLength": 1 },
+        "type": { "description": "The named type it is a field of.", "type": "string", "minLength": 1 },
+        "unnamed": { "description": "True for a column SQL Server sends without a name; left out otherwise.", "const": true },
+        "value": { "description": "Its value in words.", "type": "string" },
+        "sql": { "description": "Its SQL type, where it is a scalar that has one.", "type": "string" },
+        "nullable": { "type": "boolean" },
+        "presence": { "$ref": "#/$defs/presence" },
+        "surprise": { "description": "Whether its nullability, presence or type differs from what its columns declare.", "type": "boolean" },
+        "typeDiffers": { "description": "Whether its type differs from its columns'.", "type": "boolean" },
+        "from": { "$ref": "#/$defs/from" },
+        "nullableBecause": { "$ref": "#/$defs/reasons" },
+        "unknown": { "$ref": "#/$defs/code" },
+        "absent": { "description": "Why the key may be left out whatever its value, the sentence the text says after \"absent:\": given where presence is optional, and only then.", "type": "string", "minLength": 1 },
+        "explain": { "description": "The command that explains the field in full.", "type": "string", "minLength": 1 }
+      },
+      "if": { "properties": { "presence": { "const": "optional" } } },
+      "then": { "properties": { "absent": true }, "required": ["absent"] },
+      "else": { "not": { "properties": { "absent": true }, "required": ["absent"] } }
+    },
+    "field": {
+      "description": "A field, as a list of surprises gives it.",
+      "type": "object",
+      "$ref": "#/$defs/fieldCore",
+      "unevaluatedProperties": false
+    },
+    "fullField": {
+      "description": "A field in full: as a surprise is, with the config file's override, how a combined field was made, and the ways out.",
+      "type": "object",
+      "$ref": "#/$defs/fieldCore",
+      "required": ["waysOut"],
+      "properties": {
+        "override": {
+          "description": "The config file's claim on the field, where it makes one.",
+          "type": "object",
+          "required": ["setting"],
+          "properties": {
+            "setting": { "description": "The IR's override setting.", "type": "string", "minLength": 1 },
+            "why": { "description": "The reason the config file gives.", "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "sides": {
+          "description": "In a document combining two databases, the field as each gave it; null for one that doesn't return the key.",
+          "type": "object",
+          "required": ["baseline", "candidate"],
+          "properties": {
+            "baseline": { "oneOf": [{ "$ref": "#/$defs/baselineSide" }, { "type": "null" }] },
+            "candidate": { "oneOf": [{ "$ref": "#/$defs/side" }, { "type": "null" }] }
+          },
+          "additionalProperties": false,
+          "not": { "properties": { "baseline": { "type": "null" }, "candidate": { "type": "null" } } }
+        },
+        "sameInBoth": { "description": "In a document combining two databases, true where both give the field exactly as it is.", "const": true },
+        "waysOut": { "description": "What would change the field, each once.", "type": "array", "items": { "type": "string", "minLength": 1 } }
+      },
+      "not": { "properties": { "sides": true, "sameInBoth": true }, "required": ["sides", "sameInBoth"] },
+      "unevaluatedProperties": false
+    },
+    "sideCore": {
+      "type": "object",
+      "required": ["source", "presence", "nullable", "from", "nullableBecause"],
+      "properties": {
+        "source": { "description": "The database's source as the IR records it, as the config file named it.", "type": "string", "minLength": 1 },
+        "sql": { "description": "The value's SQL type there, where it has one.", "type": "string" },
+        "presence": { "$ref": "#/$defs/presence" },
+        "nullable": { "type": "boolean" },
+        "from": { "$ref": "#/$defs/from" },
+        "nullableBecause": { "$ref": "#/$defs/reasons" }
+      }
+    },
+    "side": {
+      "description": "The candidate's field.",
+      "type": "object",
+      "$ref": "#/$defs/sideCore",
+      "unevaluatedProperties": false
+    },
+    "baselineSide": {
+      "description": "The baseline's field, standing for each of its types the combined type accepts that returns the key.",
+      "type": "object",
+      "$ref": "#/$defs/sideCore",
+      "required": ["derived"],
+      "properties": {
+        "derived": { "description": "Whether the baseline says where its fields came from: false for one read from an IR that records no field's source columns.", "type": "boolean" }
+      },
+      "unevaluatedProperties": false
+    },
+    "from": {
+      "description": "The table columns the value is read from.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["column", "at"],
+        "properties": {
+          "column": { "description": "The column, as schema.table.column.", "type": "string", "minLength": 1 },
+          "sql": { "description": "Its SQL type, where the IR types it as a scalar.", "type": "string" },
+          "at": { "description": "Where it is declared.", "type": "string", "minLength": 1 },
+          "line": { "$ref": "#/$defs/line" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "reasons": {
+      "description": "Each reason the value may be null, or a parameter's NULL argument is accepted, with where it applied.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["rule", "text", "page", "at", "declared"],
+        "properties": {
+          "rule": { "description": "The IR's rule.", "type": "string", "minLength": 1 },
+          "text": { "description": "What the rule means.", "type": "string", "minLength": 1 },
+          "page": { "$ref": "#/$defs/page" },
+          "at": { "description": "Where it applied: a location, or for nullable-column the column.", "type": "string", "minLength": 1 },
+          "detail": { "description": "What made it so there, where the reason says.", "type": "string" },
+          "line": { "$ref": "#/$defs/line" },
+          "declared": { "description": "Whether the rule is one a declaration gives, not one the database proves.", "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "code": {
+      "description": "A code of the IR's, with its text and page.",
+      "type": "object",
+      "required": ["code", "text", "page"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "text": { "type": "string", "minLength": 1 },
+        "page": { "$ref": "#/$defs/page" }
+      },
+      "additionalProperties": false
+    },
+    "unknown": {
+      "description": "An unknown of the object's.",
+      "type": "object",
+      "required": ["path", "reason", "detail", "at"],
+      "properties": {
+        "path": { "description": "Where in the object, in the IR's path syntax.", "type": "string" },
+        "reason": { "$ref": "#/$defs/code" },
+        "detail": { "description": "What was found there; null where the IR says nothing more.", "type": ["string", "null"] },
+        "at": { "description": "Where in the SQL.", "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "parameter": {
+      "type": "object",
+      "required": ["name", "value", "hasDefault", "output", "refusesNull"],
+      "properties": {
+        "name": { "description": "The parameter's name, with its @.", "type": "string", "pattern": "^@" },
+        "value": { "description": "Its declared type in words.", "type": "string" },
+        "sql": { "description": "Its SQL type, where it is a scalar that has one.", "type": "string" },
+        "hasDefault": { "type": "boolean" },
+        "output": { "description": "Whether it is an OUTPUT parameter.", "type": "boolean" },
+        "defaultRefused": { "description": "True where its default is a NULL it refuses, so a caller may not leave it out; left out otherwise.", "const": true },
+        "refusesNull": { "description": "Whether a NULL argument fails every call.", "type": "boolean" },
+        "refusedBy": {
+          "description": "Each error that refuses a NULL argument, where refusesNull is true.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["at", "error"],
+            "properties": {
+              "at": { "type": "string", "minLength": 1 },
+              "error": { "type": "string", "minLength": 1 },
+              "line": { "$ref": "#/$defs/line" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "acceptedBecause": { "description": "Why a NULL argument isn't refused where the body tests for one.", "$ref": "#/$defs/reasons", "type": "array", "minItems": 1 }
+      },
+      "additionalProperties": false,
+      "dependentSchemas": { "defaultRefused": { "properties": { "hasDefault": { "const": true } } } },
+      "if": { "properties": { "refusesNull": { "const": true } } },
+      "then": { "properties": { "refusedBy": true }, "required": ["refusedBy"], "not": { "properties": { "acceptedBecause": true }, "required": ["acceptedBecause"] } },
+      "else": { "not": { "anyOf": [{ "properties": { "refusedBy": true }, "required": ["refusedBy"] }, { "properties": { "defaultRefused": true }, "required": ["defaultRefused"] }] } }
+    }
+  }
+}

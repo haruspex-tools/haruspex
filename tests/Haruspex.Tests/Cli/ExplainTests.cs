@@ -73,6 +73,19 @@ public class ExplainTests
     }
 
     [Fact]
+    public void The_key_empty_as_json_is_one_document_whose_fields_are_each_column_without_a_name()
+    {
+        // It wrote a document for each column, one after another, which is not one JSON text.
+        using var folder = Generated("CREATE PROCEDURE shop.order_counts AS SELECT o.order_id, count(*), max(o.placed_at) FROM shop.customer_order AS o GROUP BY o.order_id;");
+
+        var (exitCode, output, _) = Run(folder, "explain", "shop.order_counts", "[\"\"]", "--json");
+
+        Assert.Equal(0, exitCode);
+        using var json = JsonDocument.Parse(output);
+        Assert.Equal(["[#2]", "[#3]"], json.RootElement.GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("path").GetString()));
+    }
+
+    [Fact]
     public void A_field_s_derivation_is_its_column_and_each_rule_with_the_line_of_sql_it_applied_at()
     {
         using var folder = Generated();
@@ -281,6 +294,7 @@ public class ExplainTests
         Assert.Equal(0, exitCode);
         using var json = JsonDocument.Parse(output);
         var root = json.RootElement;
+        Assert.Equal("https://haruspex.tools/schemas/main/haruspex.explain.schema.json", root.GetProperty("$schema").GetString());
         Assert.Equal(1, root.GetProperty("version").GetInt32());
         var field = Assert.Single(root.GetProperty("fields").EnumerateArray());
         Assert.Equal("line_count", field.GetProperty("path").GetString());
@@ -497,5 +511,70 @@ public class ExplainTests
         var output = Run(folder, "explain", "shop.order_summary", "line_count").Output;
 
         Assert.Contains("  both databases (release/db and db) give it exactly as it is\n", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_key_another_of_the_baseline_s_types_lacks_names_that_cause_beside_sides_that_always_send_it()
+    {
+        // Both sides say the key is always there, never null, so the reason must not be that one leaves it out
+        // when null where the other sends null. The baseline's other branch doesn't return it.
+        using var folder = Generated("CREATE PROCEDURE shop.order_when @order_id int AS\nSELECT o.order_id, o.placed_at FROM shop.customer_order AS o;");
+        folder.File("release/db/tables.sql", Tables);
+        folder.File("release/db/procedures.sql", """
+            CREATE PROCEDURE shop.order_when @order_id int AS
+            IF @order_id = 1 SELECT o.order_id, o.placed_at FROM shop.customer_order AS o
+            ELSE SELECT o.order_id FROM shop.customer_order AS o;
+            """);
+        Assert.Equal(0, Run(folder, "generate", "--baseline", "release/db").ExitCode);
+
+        var output = Run(folder, "explain", "shop.order_when", "placed_at").Output;
+        var json = Run(folder, "explain", "shop.order_when", "placed_at", "--json").Output;
+
+        Assert.Contains("  baseline (release/db): datetime2(0), always, never null\n", output, StringComparison.Ordinal);
+        Assert.Contains("  candidate (db): datetime2(0), always, never null\n", output, StringComparison.Ordinal);
+        Assert.Contains("  absent: another of the baseline's types at this place doesn't return the key\n", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("leaves it out when null", output, StringComparison.Ordinal);
+        using var document = JsonDocument.Parse(json);
+        var field = Assert.Single(document.RootElement.GetProperty("fields").EnumerateArray());
+        Assert.Equal("another of the baseline's types at this place doesn't return the key", field.GetProperty("absent").GetString());
+    }
+
+    [Fact]
+    public void A_key_only_one_database_returns_is_said_so_in_text_and_json_and_a_key_that_is_never_left_out_has_no_absent()
+    {
+        using var folder = Generated();
+        folder.File("release/db/tables.sql", Tables);
+        folder.File("release/db/procedures.sql", OrderSummary.Replace("o.placed_at\n", "o.order_id\n", StringComparison.Ordinal));
+        Assert.Equal(0, Run(folder, "generate", "--baseline", "release/db").ExitCode);
+
+        var output = Run(folder, "explain", "shop.order_summary", "placed_at").Output;
+        using var placed = JsonDocument.Parse(Run(folder, "explain", "shop.order_summary", "placed_at", "--json").Output);
+        using var count = JsonDocument.Parse(Run(folder, "explain", "shop.order_summary", "line_count", "--json").Output);
+
+        Assert.Contains("  absent: the baseline doesn't return the key\n", output, StringComparison.Ordinal);
+        Assert.Equal("the baseline doesn't return the key", placed.RootElement.GetProperty("fields")[0].GetProperty("absent").GetString());
+        Assert.False(count.RootElement.GetProperty("fields")[0].TryGetProperty("absent", out _));
+    }
+
+    [Fact]
+    public void A_declared_key_both_databases_give_alike_names_only_the_declaration_not_a_cause_of_combining()
+    {
+        // Each database's own field may be left out, as the column's declared schema doesn't require the key; combining made
+        // nothing optional, so "one of the two databases doesn't return the key" would contradict "give it exactly as it is".
+        const string Prefs = "CREATE TABLE shop.prefs (pref_id int NOT NULL PRIMARY KEY, options nvarchar(max) NULL);";
+        const string Procedure = "CREATE PROCEDURE shop.pref_options AS\nSELECT p.pref_id, json_query(p.options) AS options FROM shop.prefs AS p FOR JSON PATH;";
+        using var folder = new TempDirectory();
+        folder.File("haruspex.json", """{ "source": "db", "out": "generated", "schemas": { "shop": { "include": ["*"] } }, "columns": { "shop.prefs.options": { "jsonSchema": "options.schema.json" } } }""");
+        folder.File("options.schema.json", """{ "type": "object", "properties": { "note": { "type": "string" } }, "additionalProperties": false }""");
+        folder.File("db/tables.sql", Prefs);
+        folder.File("db/procedures.sql", Procedure);
+        folder.File("release/db/tables.sql", Prefs);
+        folder.File("release/db/procedures.sql", Procedure);
+        Assert.Equal(0, Run(folder, "generate", "--baseline", "release/db").ExitCode);
+
+        var output = Run(folder, "explain", "shop.pref_options", "options.note").Output;
+
+        Assert.Contains("  both databases (release/db and db) give it exactly as it is\n", output, StringComparison.Ordinal);
+        Assert.Contains("  absent: the schema a column is declared to hold doesn't require the key\n", output, StringComparison.Ordinal);
     }
 }

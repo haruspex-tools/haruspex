@@ -331,17 +331,26 @@ Run haruspex explain shop.order_summary <field> for a field in full.
 
 For a field of a combined IR, written with a baseline, it prints each database's side, labelled with its source as the IR
 records it (as the config file named it, relative to its folder: `release/Shop.dacpac`, `database`), with its own derivation, and how the two were combined;
-a field both give exactly as it is says so. A baseline given as an IR file that records no field's source columns (one a program
+a field both give exactly as it is says so. A key that may be left out whatever its value is said with why, from that field's
+own sides, never a cause they contradict: one database doesn't return the key; another of the baseline's types at that place
+doesn't, where the baseline's side stands for several and each that returns it always sends it; one leaves it out when null where
+the other sends null; or a database's own field may be left out, as a schema it is declared with doesn't require the key, or, for
+the baseline, as its types there send the key both ways. Where the IR can't say which of these, it names each it may be. A baseline given as an IR file that records no field's source columns (one a program
 wrote through the library may leave them out) says nothing of where its fields came from, and `explain` says so. The codes are the IR's own, each with a page in
 [the reasons](reasons/README.md). Asking about something the IR doesn't have is HAR6038, which lists what it has; no IR to read is
 HAR6037.
 
-**`--json`** writes one document: `version`, now 1, which a tool checks, and which is provisional until haruspex 1.0;
+**`--json`** writes one document, specified by [`schemas/haruspex.explain.schema.json`](../schemas/haruspex.explain.schema.json),
+which it names in `$schema` and is checked against before it is written (one that breaks it is [HAR6045](diagnostics/HAR6045.md),
+exit code 3, and nothing is written). The key without a name, `[""]`, of a row whose several columns have none, is one document too,
+whose `fields` are each of those columns in full; the schema refuses several fields in any other.
+It holds `version`, 1, which a tool checks: a property may be added without a new version, and one is removed, renamed or given
+another meaning only with a new one;
 `derived`, which is true, since every IR this haruspex reads can say where a field came from; `object`; and `fields`, each with its `path`, the named `type` it is a field of, its `value` in words, its `sql` type when it
 has one, `nullable`, `presence`, whether it is a `surprise`, whether its type differs from its columns' (`typeDiffers`), `from`
 (each `column`, `sql`, `at`, and `line` when the SQL is at hand), `nullableBecause` (each `rule`, its `text` and `page`, `at`,
 `detail` when the reason says what made it so there, such as a JSON path's steps, `line` when at hand, and whether the rule is one a declaration gives, `declared`), `unknown` when its type is one (`code`,
-`text`, `page`), and the `explain` command. A field named in full adds the config file's `override` when there is one, `sides`
+`text`, `page`), `absent` where its `presence` is `optional`, the sentence that says why, and the `explain` command. A field named in full adds the config file's `override` when there is one, `sides`
 for a combined field (`baseline` and `candidate`, each with its `source`, or `null` where that database doesn't return the
 key, and for the baseline whether it says where its fields came from, `derived`) or `sameInBoth` where both give it alike, and
 its `waysOut`. Without a field, `fields`

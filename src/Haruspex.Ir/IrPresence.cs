@@ -14,8 +14,9 @@ public enum IrPresence
 
     /// <summary>
     /// The key may be left out whatever its value, and when it is there its value is null only for a reason (0.24). Only a
-    /// document combining two databases has it (<see cref="IrSource.Baseline"/>): one of the two doesn't return the key, or one
-    /// leaves it out when null where the other sends the null.
+    /// document combining two databases has it (<see cref="IrSource.Baseline"/>): one of the two doesn't return the key, or one of
+    /// its types at that place doesn't, or one leaves it out when null where the other sends the null
+    /// (<see cref="IrFieldText.LeftOutWhateverItsValue"/> says which, from the field's sides).
     /// </summary>
     Optional,
 }

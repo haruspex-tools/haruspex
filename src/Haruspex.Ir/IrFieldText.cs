@@ -17,37 +17,94 @@ public static class IrFieldText
     public const string KeyLeftOutWhenNull = "FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null";
 
     /// <summary>
-    /// Why a key may be left out whatever its value (<see cref="IrPresence.Optional"/>), in <paramref name="document"/>: one of the
-    /// two databases a combined document holds against doesn't return it, or leaves it out when null where the other sends null;
-    /// or (0.28) the schema a column is declared with doesn't require it; or (0.36) a REST endpoint's reply had no body, or the schema its
-    /// response is declared with doesn't require it; or (0.37) the schema a parameter is declared with doesn't require it. In the words every emitter and <c>haruspex explain</c> use.
+    /// Why <paramref name="field"/>, a key that may be left out whatever its value (<see cref="IrPresence.Optional"/>), may be, in
+    /// the words every emitter and <c>haruspex explain</c> use. In a document of one database, or for a combined field both
+    /// databases give exactly as it is, it is a cause of that database's own: (0.28) the schema a column is declared with doesn't
+    /// require it; (0.36) a REST endpoint's reply had no body, or the schema its response is declared with doesn't require it;
+    /// (0.37) the schema a parameter is declared with doesn't require it; (0.40) the schema a CLR function is declared to return
+    /// doesn't; each the document declares, since the IR doesn't say which declaration a key came from. For a combined field it is
+    /// what its sides show (<see cref="Combined"/>), so that a reason is never one the sides beside it contradict, as one reason for the
+    /// whole document did where both sides always send the key. Why: docs/decisions/0166-a-side-may-say-optional.md.
     /// </summary>
-    public static string LeftOutWhateverItsValue(IrDocument document)
+    /// <param name="document">The document the field is in.</param>
+    /// <param name="field">The field, whose presence is optional.</param>
+    public static string LeftOutWhateverItsValue(IrDocument document, IrField field)
     {
         ArgumentNullException.ThrowIfNull(document);
-        const string Combined = "one of the two databases doesn't return the key, or leaves it out when null where the other sends null";
-        const string Declared = "the schema a column is declared to hold doesn't require the key";
+        ArgumentNullException.ThrowIfNull(field);
+        return document.Source.Baseline is not null && field.Sides is { } sides ? Combined(document, sides) : string.Join("; or ", Declared(document, fallback: true));
+    }
 
-        // A REST endpoint's envelope leaves result out when the reply has no body, declared or not (0.36), so a document of one
-        // database that declares no column's JSON may still hold an optional key.
+    /// <summary>
+    /// Why a combined field may be left out, from its sides: a database whose side is missing doesn't return the key; a side that
+    /// says optional may leave it out; a side that leaves it out when null beside one that sends null can only be combined as
+    /// optional. Where none of these holds, the sides alone combine to a key always there or left out only when null, so the
+    /// combined key is optional because a type of one database at this place doesn't return the key. The candidate's side is
+    /// always its own type's one field, so that database is the baseline, whose side stands for each of its types that does
+    /// (docs/decisions/0078-the-ir-says-where-each-field-came-from.md, amended; IrCombination's <c>OneSided</c>). Each cause
+    /// that holds is said.
+    /// </summary>
+    private static string Combined(IrDocument document, IrFieldSides sides) => sides switch
+    {
+        IrBaselineOnly => "the candidate doesn't return the key",
+        IrCandidateOnly => "the baseline doesn't return the key",
+        IrBothSides both => Both(document, both.Baseline, both.Candidate),
+    };
+
+    /// <summary>Why a combined field both databases return may be left out: each cause <see cref="Combined"/> lists that holds.</summary>
+    private static string Both(IrDocument document, IrFieldSide baseline, IrFieldSide candidate)
+    {
+        var causes = new List<string>();
+        if (baseline.Presence == IrPresence.Optional)
+        {
+            // A side that stands for several of the baseline's types says optional where one sends the key as null and another
+            // leaves it out when null; the IR doesn't say whether that, or a declaration, made it so.
+            const string TwoWays = "its types here send it as null in one and leave it out when null in another";
+            causes.Add("the baseline may leave the key out whatever its value, since " + string.Join(", or ", [.. Declared(document, fallback: false), TwoWays]));
+        }
+
+        // The candidate's side is one field of its own, so it says optional only for a cause of its own.
+        if (candidate.Presence == IrPresence.Optional)
+            causes.Add("the candidate may leave the key out whatever its value, since " + string.Join(", or ", Declared(document, fallback: true)));
+        if (SentNull(candidate) && baseline.Presence == IrPresence.OmittedWhenNull)
+            causes.Add("the baseline leaves the key out when null where the candidate sends null");
+        if (SentNull(baseline) && candidate.Presence == IrPresence.OmittedWhenNull)
+            causes.Add("the candidate leaves the key out when null where the baseline sends null");
+        // Deduced, not recorded: combining makes a key optional only by IrCombination's OneSided (a type of one database at
+        // this place lacks the key, as when 0167's last step joins a second of the baseline's types to one of the candidate's) or
+        // by its Field (the presences above). The candidate's side is one field of its own type, so with neither of the above the
+        // type that lacks it is the baseline's. A new way to make a key optional must add its cause here: IrLeftOutCauseTests
+        // fails until it does.
+        if (causes.Count == 0)
+            causes.Add("another of the baseline's types at this place doesn't return the key");
+        return string.Join("; and ", causes);
+
+        static bool SentNull(IrFieldSide side) => side.Presence == IrPresence.Always && side.NullableBecause.Count > 0;
+    }
+
+    /// <summary>
+    /// The causes of a database's own that may leave a key out whatever its value, each that <paramref name="document"/> declares;
+    /// with <paramref name="fallback"/>, a REST endpoint's where it declares none, since its envelope leaves the result out when the
+    /// reply has no body, declared or not (0.36).
+    /// </summary>
+    private static List<string> Declared(IrDocument document, bool fallback)
+    {
+        const string Columns = "the schema a column is declared to hold doesn't require the key";
         const string Rest = "the reply of a REST endpoint had no body, or the schema its response is declared with doesn't require the key";
         // A parameter's declared JSON (0.37) is a value a caller sends, which may leave out a key its schema doesn't require.
-        const string Parameter = "the schema a parameter is declared to hold doesn't require the key";
+        const string Parameters = "the schema a parameter is declared to hold doesn't require the key";
         // A CLR function's declared JSON (0.40) is what its .NET code returns, which may leave out a key its schema doesn't require.
-        const string Function = "the schema a CLR function is declared to return doesn't require the key";
-        var combined = document.Source.Baseline is not null;
-        var columns = document.Declarations.Columns.Count > 0;
-        var parameters = document.Declarations.Parameters.Count > 0;
-        var functions = document.Declarations.Functions.Count > 0;
-        string[] why =
+        const string Functions = "the schema a CLR function is declared to return doesn't require the key";
+        var declarations = document.Declarations;
+        List<string> why =
         [
-            .. combined ? [Combined] : (string[])[],
-            .. columns ? [Declared] : (string[])[],
-            .. parameters ? [Parameter] : (string[])[],
-            .. functions ? [Function] : (string[])[],
-            .. document.Declarations.Endpoints.Count > 0 || (!combined && !columns && !parameters && !functions) ? [Rest] : (string[])[],
+            .. declarations.Columns.Count > 0 ? [Columns] : (string[])[],
+            .. declarations.Parameters.Count > 0 ? [Parameters] : (string[])[],
+            .. declarations.Functions.Count > 0 ? [Functions] : (string[])[],
         ];
-        return string.Join("; or ", why);
+        if (declarations.Endpoints.Count > 0 || (fallback && why.Count == 0))
+            why.Add(Rest);
+        return why;
     }
 
     /// <summary>
@@ -90,7 +147,7 @@ public static class IrFieldText
         }
 
         if (field.Presence == IrPresence.Optional)
-            lines.Add($"May be left out: {LeftOutWhateverItsValue(document)}.");
+            lines.Add($"May be left out: {LeftOutWhateverItsValue(document, field)}.");
         else if (IrSurprises.AbsentWhenNull(field))
             lines.Add($"Left out when null, as {KeyLeftOutWhenNull}.");
 

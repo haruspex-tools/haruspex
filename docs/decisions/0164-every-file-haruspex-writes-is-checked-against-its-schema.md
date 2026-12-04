@@ -133,5 +133,18 @@ on a parameter with no default, crosses the parameter and its NULL argument and 
 combined field's sides are the third: `IrFieldSides` is the baseline's side alone, the candidate's alone or both, so a combined
 field with neither side can't be built.
 
+**Amended** (4 Dec 2026). A fifth file is checked: what `haruspex explain --json` writes to standard output, against
+`schemas/haruspex.explain.schema.json`, new with this amendment, which each document names in `$schema` as the report names its
+own ([decision 0121](0121-every-address-haruspex-writes-is-served-from-haruspex-tools.md)). It had no schema, and its `version`, 1,
+was called provisional until 1.0; it is now versioned as the report is, so a property may be added without a new version, and one
+is removed, renamed or given another meaning only with a new one. It is always one document: the key without a name of a row whose
+several columns have none, which wrote a document for each column, now writes one whose `fields` are those columns, settled now
+since no release has carried the format ([decision 0163](0163-what-no-release-has-carried-changes-without-compatibility.md)). A
+document that breaks its schema is refused as the report is: HAR6045, exit code 3, and nothing written to standard output.
+`CheckedWritesTests` holds `ExplainWriter.Json` to
+the check as it holds `JsonReport.Write`, and `ExplainSchemaTests` checks every document `explain` writes for every fixture, alone
+and combined, in both validators.
+
 **In the code:** `HaruspexSchema` and `Conformance` in `src/Haruspex.Schemas`; `OwnSchemas` in `src/Haruspex.Cli`, and the checks in
-`Generate`, `Init` and `JsonReport`; `HaruspexSchemaTests`, `OwnSchemasTests`, `CheckedWritesTests`, and the fence in `ArchitectureTests`.
+`Generate`, `Init`, `JsonReport` and `ExplainWriter`; `HaruspexSchemaTests`, `OwnSchemasTests`, `CheckedWritesTests`,
+`ExplainSchemaTests`, and the fence in `ArchitectureTests`.

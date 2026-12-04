@@ -20,11 +20,32 @@ internal static class Explain
     /// <param name="ir">The IR file given, or null to take the config file's output folder's.</param>
     /// <param name="config">The config file given, or null to find it as <c>generate</c> does.</param>
     /// <param name="json">Whether to write JSON for tools rather than text.</param>
-    /// <param name="build">The build that runs, which finding the config file and its output folder doesn't use.</param>
-    /// <returns>The exit code: 0; 1 when the IR can't be read; 2 when what is named isn't in it.</returns>
-    public static int Run(string target, string? field, string? ir, string? config, bool json, TextWriter output, TextWriter error, string workingDirectory, IrBuild build)
+    /// <param name="terminal">The terminal it runs in: the build, which finding the config file and its output folder doesn't use, and
+    /// the schema the JSON is checked against before it is written, and named by.</param>
+    /// <returns>
+    /// The exit code: 0; 1 when the IR can't be read; 2 when what is named isn't in it; 3 when the JSON would break its own schema,
+    /// which standard error then says, and nothing is written to standard output.
+    /// </returns>
+    public static int Run(string target, string? field, string? ir, string? config, bool json, TextWriter output, TextWriter error, string workingDirectory, Terminal terminal)
     {
-        var request = new RunRequest([], config, [], null, workingDirectory) { Build = build };
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(terminal);
+        using var written = new StringWriter();
+        var exitCode = Run(target, field, ir, config, json, written, error, workingDirectory, terminal, out var refusal);
+        if (refusal is not null)
+            return Refused(error, refusal, HaruspexCli.ExitCodes.Internal);
+        output.Write(written.ToString());
+        return exitCode;
+    }
+
+    /// <summary>
+    /// Runs the command, writing to <paramref name="output"/>, which the caller passes on only when no JSON document was refused
+    /// (<paramref name="refusal"/>), so that nothing is written in part.
+    /// </summary>
+    private static int Run(string target, string? field, string? ir, string? config, bool json, TextWriter output, TextWriter error, string workingDirectory, Terminal terminal, out Diagnostic? refusal)
+    {
+        refusal = null;
+        var request = new RunRequest([], config, [], null, workingDirectory) { Build = terminal.Build };
         var path = ir is not null
             ? Path.GetFullPath(Path.Combine(workingDirectory, ir))
             : ModuleRun.OutOf(request) is { } folder ? Path.Join(folder, HaruspexCli.IrFileName) : null;
@@ -44,7 +65,15 @@ internal static class Explain
             return Refused(error, CliCodes.ExplainNoIr.At(null, problem), HaruspexCli.ExitCodes.Failed);
         }
 
-        var writer = new ExplainWriter(document, new ExplainSources(document, ModuleRun.ConfigOf(request), workingDirectory), json);
+        var writer = new ExplainWriter(document, new ExplainSources(document, ModuleRun.ConfigOf(request), workingDirectory), json, SchemaAddress.Of(SchemaAddress.Explain, terminal), terminal.Schemas);
+        var exitCode = Explained(writer, document, shown, target, field, output, error);
+        refusal = writer.Refusal;
+        return exitCode;
+    }
+
+    /// <summary>Explains what <paramref name="target"/> and <paramref name="field"/> name in the IR <paramref name="shown"/>, with <paramref name="writer"/>.</summary>
+    private static int Explained(ExplainWriter writer, IrDocument document, string shown, string target, string? field, TextWriter output, TextWriter error)
+    {
         var named = Named(document, target);
         if (named.Count > 1)
             return Refused(error, CliCodes.ExplainNotFound.At(null, $"{target} names {EnglishList.Of([.. named.Select(o => o.Id)])}, which differ only in case. Name one as it is written."), HaruspexCli.ExitCodes.Usage);

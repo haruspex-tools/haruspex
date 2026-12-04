@@ -6,7 +6,7 @@ namespace Haruspex.Tests.Ir;
 /// Which fields are surprises (<see cref="IrSurprises"/>), the lines that explain one in generated code (<see cref="IrFieldText"/>),
 /// and the path a person names a field by (<see cref="IrFieldPlaces"/>), on the invented <c>shop.order_summary</c> and its kin.
 /// </summary>
-public class IrFieldTextTests
+public partial class IrFieldTextTests
 {
     private const string Tables = """
         CREATE TABLE shop.customer_order (order_id int NOT NULL PRIMARY KEY, note nvarchar(40) NULL, placed_at datetime2(0) NOT NULL);

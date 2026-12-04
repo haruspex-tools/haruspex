@@ -94,6 +94,7 @@ public class OutputSchemasTests
     [Theory]
     [InlineData("haruspex.output.schema.json")]
     [InlineData("haruspex.files.schema.json")]
+    [InlineData("haruspex.explain.schema.json")]
     public void The_schema_is_a_valid_2020_12_schema_that_compiles_strictly(string schema)
     {
         EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, $"{schema} was not checked against the meta-schema");

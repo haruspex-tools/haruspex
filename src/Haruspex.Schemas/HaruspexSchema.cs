@@ -64,6 +64,9 @@ public sealed class HaruspexSchema
     /// <summary>The list of the files <c>generate</c> wrote, <c>haruspex.files.json</c>: <c>schemas/haruspex.files.schema.json</c>.</summary>
     public static HaruspexSchema FileList { get; } = Embedded("haruspex.files.schema.json", comments: false);
 
+    /// <summary>What <c>haruspex explain --json</c> writes: <c>schemas/haruspex.explain.schema.json</c>.</summary>
+    public static HaruspexSchema Explain { get; } = Embedded("haruspex.explain.schema.json", comments: false);
+
     /// <summary>The schema's path in the repository (<c>schemas/haruspex.schema.json</c>), which a message names.</summary>
     public string Path { get; }
 
@@ -80,7 +83,8 @@ public sealed class HaruspexSchema
     /// <summary>
     /// A schema the writers don't use, from its <paramref name="text"/> under the name <paramref name="path"/>: an older IR version's,
     /// which the tests hold to its version's file, or one a test plants in a writer's place, which a correct file breaks, to see the
-    /// file refused. The writers use only <see cref="IrByVersion"/>, <see cref="Config"/>, <see cref="Report"/> and <see cref="FileList"/>.
+    /// file refused. The writers use only <see cref="IrByVersion"/>, <see cref="Config"/>, <see cref="Report"/>, <see cref="FileList"/> and
+    /// <see cref="Explain"/>.
     /// </summary>
     internal static HaruspexSchema FromText(string path, string text, bool comments = false) =>
         new(path, comments, () => Validator.FromText(text, null, Options(PatternTimeout), refreshCache: true));

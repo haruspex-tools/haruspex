@@ -61,7 +61,7 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     /// Why a key may be left out whatever its value: the two databases a combined document's types hold against don't agree on
     /// it, or a schema declared for a column's JSON doesn't require it.
     /// </summary>
-    /// <remarks>Why, in this document, is the field's explanation's to say (<see cref="IrFieldText.LeftOutWhateverItsValue"/>).</remarks>
+    /// <remarks>Why, for this field, is its explanation's to say (<see cref="IrFieldText.LeftOutWhateverItsValue"/>).</remarks>
     private static readonly SchemaNote LeftOut = new("May be left out whatever its value.");
 
     /// <summary>The notes of the claims the config file made at <paramref name="place"/>, such as a procedure's declared results.</summary>

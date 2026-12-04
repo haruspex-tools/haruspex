@@ -175,7 +175,7 @@ internal static class HaruspexCli
             streams.Output,
             streams.Error,
             streams.WorkingDirectory,
-            streams.Terminal.Build));
+            streams.Terminal));
         return explain;
     }
 

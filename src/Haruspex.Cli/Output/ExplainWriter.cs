@@ -2,23 +2,34 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Haruspex.Collections;
+using Haruspex.Diagnostics;
 using Haruspex.Ir;
 
 namespace Haruspex.Cli.Output;
 
 /// <summary>
 /// What <c>haruspex explain</c> prints: text for a person, or (<c>--json</c>) one JSON document for tools, an editor's extension
-/// or a review bot. The JSON's shape is in docs/command-line.md, carries its own <c>version</c> and is provisional until 1.0; it
-/// uses the IR's vocabulary, its codes and its path syntax, so a tool that reads the IR reads it too. Written with
+/// or a review bot. The JSON's shape is specified by schemas/haruspex.explain.schema.json, which each document names, and is
+/// versioned there: a field may be added, but one is removed or changes meaning only with a new version. Each document is
+/// checked against it before it is written (docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md).
+/// It uses the IR's vocabulary, its codes and its path syntax, so a tool that reads the IR reads it too. Written with
 /// <see cref="Utf8JsonWriter"/>, which needs no reflection, so Native AOT compiles it as it is.
 /// </summary>
 /// <param name="document">The IR explained.</param>
 /// <param name="sources">The SQL each reference points at, when it is at hand.</param>
 /// <param name="json">Whether to write JSON rather than text.</param>
-internal sealed class ExplainWriter(IrDocument document, ExplainSources sources, bool json)
+/// <param name="schema">The address of the schema each JSON document names, the build's (<see cref="SchemaAddress"/>).</param>
+/// <param name="schemas">The schemas a JSON document is checked against before it is written (<see cref="OwnSchemas"/>).</param>
+internal sealed class ExplainWriter(IrDocument document, ExplainSources sources, bool json, string schema, OwnSchemas schemas)
 {
-    /// <summary>The JSON's version, which a tool checks; provisional until 1.0.</summary>
+    /// <summary>The JSON's version, which a tool checks.</summary>
     public const int Version = 1;
+
+    /// <summary>
+    /// Why a JSON document wasn't written, since it would break its schema (<see cref="CliCodes.NotConformant"/>); null while every
+    /// one has been. Once one is refused, no other is written.
+    /// </summary>
+    public Diagnostic? Refusal { get; private set; }
 
     private static readonly JsonWriterOptions Options = new()
     {
@@ -60,7 +71,7 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
         }
 
         if (field.Presence == IrPresence.Optional)
-            Say(output, "  absent: " + IrFieldText.LeftOutWhateverItsValue(document));
+            Say(output, "  absent: " + IrFieldText.LeftOutWhateverItsValue(document, field));
         else if (IrSurprises.AbsentWhenNull(field))
             Say(output, "  absent when null: " + IrFieldText.KeyLeftOutWhenNull);
 
@@ -169,12 +180,27 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
 
     /// <summary>
     /// The key <c>""</c> of a row, as a reader by name receives it (<see cref="IrKeyedRow"/>): what it holds and why, then each column
-    /// without a name in full.
+    /// without a name in full; as JSON, one document whose fields are those columns.
     /// </summary>
     public void Keyed(string target, string path, IReadOnlyList<IrFieldPlace> columns, TextWriter output)
     {
+        // One document, whose fields are the columns in full, as one field's is: several documents in a row would not be one
+        // JSON text, and a tool reading standard output as one would fail.
+        if (json)
+        {
+            Json(output, w =>
+            {
+                w.WriteString("object", target);
+                w.WriteStartArray("fields");
+                foreach (var column in columns)
+                    FieldJson(w, column, full: true);
+                w.WriteEndArray();
+            });
+            return;
+        }
+
         var keyed = IrKeyedRow.Unnamed(document.Types[columns[0].TypeName]);
-        if (!json && keyed is { } columnsKeyed)
+        if (keyed is { } columnsKeyed)
         {
             var key = IrKeyedRow.Field(columnsKeyed);
             Say(output, $"{target} {path}: {IrClaimText.Value(key.Type, key.Nullable)}");
@@ -361,6 +387,9 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
         Reasons(w, "nullableBecause", field.NullableBecause, field.From, baseline: false);
         if (field.Type is IrUnknownType unknown)
             Code(w, "unknown", IrWireNames.Of(unknown.Reason), IrReasons.Text(unknown.Reason));
+        // Why a key that may be left out whatever its value may be, as the text's "absent" says it.
+        if (field.Presence == IrPresence.Optional)
+            w.WriteString("absent", IrFieldText.LeftOutWhateverItsValue(document, field));
         if (full)
         {
             if (Override(place) is { } claim)
@@ -470,12 +499,19 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
             w.WriteEndObject();
     }
 
-    private static void Json(TextWriter output, Action<Utf8JsonWriter> body)
+    /// <summary>
+    /// One JSON document, written to <paramref name="output"/> once it is shown to conform to its schema; when it isn't, nothing
+    /// is, and <see cref="Refusal"/> says why.
+    /// </summary>
+    private void Json(TextWriter output, Action<Utf8JsonWriter> body)
     {
+        if (Refusal is not null)
+            return;
         using var buffer = new MemoryStream();
         using (var w = new Utf8JsonWriter(buffer, Options))
         {
             w.WriteStartObject();
+            w.WriteString("$schema", schema);
             w.WriteNumber("version", Version);
             // Every IR this haruspex reads can say where a field came from; the key stays for the report's readers.
             w.WriteBoolean("derived", true);
@@ -483,8 +519,10 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
             w.WriteEndObject();
         }
 
-        output.Write(Encoding.UTF8.GetString(buffer.ToArray()));
-        output.Write('\n');
+        var text = Encoding.UTF8.GetString(buffer.ToArray()) + "\n";
+        Refusal = OwnSchemas.Refusal(schemas.Explain, "explain's JSON", text, "Nothing is written to standard output.");
+        if (Refusal is null)
+            output.Write(text);
     }
 
     private IrOverride? Override(IrFieldPlace place)

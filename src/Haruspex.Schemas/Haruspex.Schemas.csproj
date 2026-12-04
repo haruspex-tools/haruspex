@@ -22,6 +22,7 @@
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../schemas/haruspex.schema.json" LogicalName="haruspex.schema.json" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../schemas/haruspex.output.schema.json" LogicalName="haruspex.output.schema.json" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../schemas/haruspex.files.schema.json" LogicalName="haruspex.files.schema.json" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../schemas/haruspex.explain.schema.json" LogicalName="haruspex.explain.schema.json" />
     <EmbeddedResource Include="@(HaruspexIrVersion->'$(MSBuildThisFileDirectory)../../schemas/ir/%(Identity).schema.json')" LogicalName="ir/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>

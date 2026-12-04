@@ -470,7 +470,12 @@ public static partial class IrCombination
             static EquatableArray<IrNullReason> SentNull(IrField field) => field.Presence == IrPresence.OmittedWhenNull ? [] : field.NullableBecause;
         }
 
-        /// <summary>A key one of the two doesn't return, which may be left out; null where the other may send null.</summary>
+        /// <summary>
+        /// A key one of the two doesn't return, which may be left out; null where the other may send null. With <see cref="Field"/>,
+        /// the only way combining makes a key optional: <c>IrFieldText.LeftOutWhateverItsValue</c> deduces from it that a key whose
+        /// sides both send it is optional because another of the baseline's types lacks it, so a new way needs a cause there too
+        /// (<c>IrLeftOutCauseTests</c>).
+        /// </summary>
         private static IrField OneSided(IrField field) => field with
         {
             Presence = IrPresence.Optional,

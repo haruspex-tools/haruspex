@@ -455,7 +455,9 @@ A named object type, in `types`, is `{ "kind": "object", "recursive"?, "nameDecl
 `{ "name", "description"?, "type", "presence", "nullable", "nullableBecause"?, "from"?, "sides"? }`. `presence` is `always` (the key is there, null or not),
 `omitted-when-null` (the key is left out when the value is null), or (0.24) `optional` (the key may be left out whatever its
 value, and when it is there, its value is null only with a reason). A combined document has `optional` where one of its
-databases doesn't return the key, or one leaves it out when null where the other sends the null; and (0.28) a document has it in
+databases doesn't return the key, or one of that database's types at that place doesn't, or one leaves it out when null where
+the other sends the null, or a database's own field may be left out (its side says so); `explain` says which from the field's
+sides ("Where a field came from", below); and (0.28) a document has it in
 JSON a column is declared to hold, for a key the schema doesn't require: the application may leave it out, or write it null where
 the schema allows null. `recursive` may be left out
 when false. `nameDeclared` (0.23) is `true` when the config file gave the type its name rather than
