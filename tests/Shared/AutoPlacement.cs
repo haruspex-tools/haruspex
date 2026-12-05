@@ -125,6 +125,9 @@ internal static class AutoPlacement
         "JSON_PATH_EXISTS(A.mx, N'$[0]')", "JSON_MODIFY(A.mx, N'$[0]', B.n)", "UNISTR(A.s)",
         "EDIT_DISTANCE(A.s COLLATE Latin1_General_100_CI_AS, B.s)", "EDIT_DISTANCE_SIMILARITY(A.s COLLATE Latin1_General_100_CI_AS, B.s)",
         "JARO_WINKLER_DISTANCE(A.s COLLATE Latin1_General_100_CI_AS, B.s)", "JARO_WINKLER_SIMILARITY(A.s COLLATE Latin1_General_100_CI_AS, B.s)",
+        "@@SPID", "@@PROCID", "@@NESTLEVEL", "@@OPTIONS", "@@TEXTSIZE", "@@LOCK_TIMEOUT", "@@MAX_CONNECTIONS", "@@MAX_PRECISION",
+        "@@LANGID", "@@DBTS", "MIN_ACTIVE_ROWVERSION()", "HOST_ID()", "CURRENT_REQUEST_ID()", "CONTEXT_INFO()", "@@REMSERVER",
+        "GETANSINULL()", "GETANSINULL(A.s)", "SESSION_CONTEXT(A.s)", "CONNECTIONPROPERTY('net_transport')", "SESSIONPROPERTY('ANSI_NULLS')",
     ];
 
     /// <summary>

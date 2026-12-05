@@ -5,8 +5,8 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
 
-// The values a call reads from its session or its database that take arguments or a name (IDENT_CURRENT, USER_NAME of an id and
-// NEXT VALUE FOR), and XACT_STATE, whose values the engine fixes. Each has the type the server fixes and is nullable unless it is never NULL in any state (decision 0146).
+// The values a call reads from its session or its database that take arguments or a name (IDENT_CURRENT, USER_NAME of an id,
+// GETANSINULL and NEXT VALUE FOR), XACT_STATE, whose values the engine fixes, and the calls of sql_variant. Each has the type the server fixes and is nullable unless it is never NULL in any state (decision 0146).
 // README.md in this folder ("Session values") gives the rules, observed in FunctionObservationTests.Session.cs.
 internal sealed partial class Typer
 {
@@ -76,10 +76,43 @@ internal sealed partial class Typer
     }
 
     /// <summary>
+    /// <c>GETANSINULL()</c> of the current database, a smallint never null; of a named one, NULL for a name it can't find
+    /// (<c>out-of-range</c>), whatever the name, since the project doesn't say which databases the server holds. A NULL name is
+    /// the current database (observed: 1), so the argument's own reasons are not the call's. An argument that is not a string
+    /// is not modelled: the server takes it, as a name that finds nothing (observed: Getansinull_is_a_smallint_of_0_or_1_and_null_only_for_a_database_it_cannot_find).
+    /// </summary>
+    private Value GetAnsiNull(FunctionCall call, ReadScope scope)
+    {
+        var type = ScalarType.Of(BuiltInType.SmallInt);
+        if (call.Parameters.Count == 0)
+            return Typed(type, [], call);
+        var value = Expression(call.Parameters[0], scope);
+        if (value.Shape is UnknownShape)
+            return value;
+        if (StringOf(value) is null)
+            return NotModelled(call, "GETANSINULL of a value that is not a string is not modelled.");
+        return Typed(type, [OutOfRangeAt(call)], call);
+    }
+
+    /// <summary>
+    /// A call whose result is <c>sql_variant</c> (<c>SESSION_CONTEXT</c>, <c>CONNECTIONPROPERTY</c>, <c>SESSIONPROPERTY</c>): unknown
+    /// for the type's own reason, as a <c>sql_variant</c> column is, whatever its arguments (observed:
+    /// Session_context_connectionproperty_and_sessionproperty_are_sql_variant).
+    /// </summary>
+    private Value Variant(ScalarExpression call) =>
+        Value.Unknown(Unsupported(IrUnknownReason.UnsupportedSqlType, $"{Text(call)}: its result is sql_variant, which is not modelled yet.", At(call)));
+
+    /// <summary>
     /// The reason a value of the session's state may be NULL, at the call, saying in which states (decision 0146): never removed by
     /// where it is read.
     /// </summary>
     private IrNullReason SessionStateAt(TSqlFragment call, string when) => new(IrNullRule.SessionState, At(call).ToString()) { Detail = when };
+
+    /// <summary>
+    /// The type <c>@@DBTS</c> and <c>MIN_ACTIVE_ROWVERSION()</c> give: varbinary(8), not the binary(8) a rowversion column holds, and a
+    /// value, not a column the server stamps (observed: The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_activation_or_at_startup).
+    /// </summary>
+    private static ScalarType RowversionValue => new(BuiltInType.VarBinary, 8);
 
     /// <summary>The type of an identity the server reports, whatever the column's own type: numeric(38,0).</summary>
     private static ScalarType Identity => new(BuiltInType.Numeric, Precision: 38, Scale: 0);

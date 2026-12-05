@@ -15,8 +15,8 @@ type something, it claims nothing about it, and the unknown's reason links to wh
 | What | Count |
 |---|---:|
 | Built-in functions the reference documents | 340 |
-| In the catalogue | 162 |
-| Not in it, and unknown where they are called | 176 |
+| In the catalogue | 182 |
+| Not in it, and unknown where they are called | 156 |
 | Not in it, and read without an unknown, as a condition that proves nothing | 2 |
 | Constructs ScriptDom parses | 567 |
 | Modelled, wholly or in part | 181 |
@@ -117,23 +117,23 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### Configuration functions
 
-0 of 14 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/functions?view=sql-server-ver17#configuration-functions).
+10 of 14 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/functions?view=sql-server-ver17#configuration-functions).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
-| `@@DBTS` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `@@LANGID` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `@@DBTS` | `scalar.@@dbts` | varbinary(8), never null |  | [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_activation_or_at_startup](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
+| `@@LANGID` | `scalar.@@langid` | smallint, never null |  | [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_activation_or_at_startup](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
 | `@@LANGUAGE` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `@@LOCK_TIMEOUT` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `@@MAX_CONNECTIONS` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `@@MAX_PRECISION` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `@@NESTLEVEL` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `@@OPTIONS` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `@@REMSERVER` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `@@LOCK_TIMEOUT` | `scalar.@@lock_timeout` | int, never null |  | [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_activation_or_at_startup](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
+| `@@MAX_CONNECTIONS` | `scalar.@@max_connections` | int, never null |  | [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_activation_or_at_startup](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
+| `@@MAX_PRECISION` | `scalar.@@max_precision` | tinyint, never null |  | [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_activation_or_at_startup](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
+| `@@NESTLEVEL` | `scalar.@@nestlevel` | int, never null |  | [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_activation_or_at_startup](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
+| `@@OPTIONS` | `scalar.@@options` | int, never null |  | [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_activation_or_at_startup](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
+| `@@REMSERVER` | `scalar.@@remserver` | nvarchar(128) | `session-state` | [Remserver_is_nvarchar_128_and_null_without_a_remote_caller](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
 | `@@SERVERNAME` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
 | `@@SERVICENAME` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `@@SPID` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `@@TEXTSIZE` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `@@SPID` | `scalar.@@spid` | smallint, never null |  | [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_activation_or_at_startup](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
+| `@@TEXTSIZE` | `scalar.@@textsize` | int, never null |  | [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_activation_or_at_startup](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
 | `@@VERSION` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
 
 ### Conversion functions
@@ -329,7 +329,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### Metadata functions
 
-4 of 41 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/metadata-functions-transact-sql?view=sql-server-ver17).
+5 of 41 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/metadata-functions-transact-sql?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
@@ -346,7 +346,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 | `SCHEMA_ID` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
 | `SCHEMA_NAME` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
 | `PARSENAME` | `scalar.parsename` | nvarchar(128) | `out-of-range`, `arithmetic-overflow` | [Parsename_is_nvarchar_128_and_null_for_a_part_it_cannot_find_or_a_name_it_cannot_read](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Names.cs) |
-| `@@PROCID` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `@@PROCID` | `scalar.@@procid` | int, never null |  | [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_activation_or_at_startup](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
 | `OBJECT_DEFINITION` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
 | `OBJECTPROPERTY` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
 | `OBJECTPROPERTYEX` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
@@ -425,7 +425,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### Security functions
 
-1 of 29 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/security-functions-transact-sql?view=sql-server-ver17).
+2 of 29 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/security-functions-transact-sql?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
@@ -456,7 +456,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 | `ORIGINAL_LOGIN` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
 | `PERMISSIONS` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
 | `HAS_DBACCESS` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `SESSIONPROPERTY` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `SESSIONPROPERTY` | `scalar.sessionproperty` | not modelled: sql_variant |  | [Session_context_connectionproperty_and_sessionproperty_are_sql_variant](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
 | `USER` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
 
 ### String functions
@@ -501,7 +501,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### System functions
 
-20 of 33 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/system-functions-transact-sql?view=sql-server-ver17).
+28 of 33 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/system-functions-transact-sql?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
@@ -516,25 +516,25 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 | `@@ROWCOUNT` | `scalar.@@rowcount` | int, never null |  | [Rowcount_trancount_and_error_are_int_rowcount_big_a_bigint_and_none_is_ever_null](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Session.cs) |
 | `GET_FILESTREAM_TRANSACTION_CONTEXT` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
 | `@@TRANCOUNT` | `scalar.@@trancount` | int, never null |  | [Rowcount_trancount_and_error_are_int_rowcount_big_a_bigint_and_none_is_ever_null](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Session.cs) |
-| `GETANSINULL` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `GETANSINULL` | `scalar.getansinull` | smallint, 0 or 1, never null without a database's name | `out-of-range` | [Getansinull_is_a_smallint_of_0_or_1_and_null_only_for_a_database_it_cannot_find](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
 | `BINARY_CHECKSUM` | `scalar.binary_checksum` | int, never null |  | [Checksum_and_binary_checksum_are_int_never_null_even_over_only_nulls](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs), [Format_rand_checksum_binary_checksum_and_isnumeric_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs) |
-| `HOST_ID` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `HOST_ID` | `scalar.host_id` | char(10), never null |  | [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_activation_or_at_startup](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
 | `CHECKSUM` | `scalar.checksum` | int, never null |  | [Checksum_and_binary_checksum_are_int_never_null_even_over_only_nulls](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs), [Format_rand_checksum_binary_checksum_and_isnumeric_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs) |
 | `HOST_NAME` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
 | `COMPRESS` | `scalar.compress` | varbinary(max) |  | [Compress_and_decompress_are_varbinary_max_null_only_for_null_and_decompress_of_other_bytes_is_an_error](../tests/Haruspex.DifferentialTests/BinaryObservationTests.cs) |
 | `ISNULL` | `scalar.isnull` | the first argument's type | `arithmetic-overflow`, `precision-loss` | [Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short](../tests/Haruspex.DifferentialTests/ExpressionObservationTests.cs), [Coalesce_takes_the_type_of_highest_precedence_and_isnull_the_first_arguments](../tests/Haruspex.DifferentialTests/ExpressionObservationTests.cs), [Each_function_that_converts_a_decimal_or_averages_one_is_null_when_it_rounds_under_both_others_off](../tests/Haruspex.DifferentialTests/PrecisionLossObservationTests.cs) |
-| `CONNECTIONPROPERTY` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `CONNECTIONPROPERTY` | `scalar.connectionproperty` | not modelled: sql_variant |  | [Session_context_connectionproperty_and_sessionproperty_are_sql_variant](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
 | `ISNUMERIC` | `scalar.isnumeric` | int, 0 or 1, never null |  | [Isnumeric_is_an_int_of_0_or_1_never_null_even_for_null](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs), [Format_rand_checksum_binary_checksum_and_isnumeric_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Formatting.cs) |
-| `CONTEXT_INFO` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `MIN_ACTIVE_ROWVERSION` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `CURRENT_REQUEST_ID` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `CONTEXT_INFO` | `scalar.context_info` | varbinary(128) | `session-state` | [Context_info_is_varbinary_128_and_null_until_set_to_a_value_of_some_bytes](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
+| `MIN_ACTIVE_ROWVERSION` | `scalar.min_active_rowversion` | varbinary(8), never null |  | [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_activation_or_at_startup](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
+| `CURRENT_REQUEST_ID` | `scalar.current_request_id` | int, never null |  | [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_activation_or_at_startup](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
 | `NEWID` | `scalar.newid` | uniqueidentifier, never null |  | [Isjson_is_an_int_null_for_null_and_newid_a_uniqueidentifier_never_null](../tests/Haruspex.DifferentialTests/FunctionObservationTests.MathsAndLogic.cs) |
 | `CURRENT_TRANSACTION_ID` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `NEWSEQUENTIALID` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `NEWSEQUENTIALID` | `scalar.newsequentialid` | not modelled: refused outside a column's default |  | [Newsequentialid_is_refused_outside_a_columns_default](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
 | `DECOMPRESS` | `scalar.decompress` | varbinary(max) |  | [Compress_and_decompress_are_varbinary_max_null_only_for_null_and_decompress_of_other_bytes_is_an_error](../tests/Haruspex.DifferentialTests/BinaryObservationTests.cs) |
 | `ROWCOUNT_BIG` | `scalar.rowcount_big` | bigint, never null |  | [Rowcount_trancount_and_error_are_int_rowcount_big_a_bigint_and_none_is_ever_null](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Session.cs) |
 | `ERROR_LINE` | `scalar.error_line` | int | `session-state` | [Error_functions_are_null_outside_a_catch_and_error_procedure_inside_one_for_an_error_outside_a_module](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Session.cs) |
-| `SESSION_CONTEXT` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `SESSION_CONTEXT` | `scalar.session_context` | not modelled: sql_variant |  | [Session_context_connectionproperty_and_sessionproperty_are_sql_variant](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
 | `ERROR_MESSAGE` | `scalar.error_message` | nvarchar(4000) | `session-state` | [Error_functions_are_null_outside_a_catch_and_error_procedure_inside_one_for_an_error_outside_a_module](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Session.cs) |
 | `ERROR_NUMBER` | `scalar.error_number` | int | `session-state` | [Error_functions_are_null_outside_a_catch_and_error_procedure_inside_one_for_an_error_outside_a_module](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Session.cs) |
 | `XACT_STATE` | `scalar.xact_state` | smallint, -1, 0 or 1, never null |  | [Xact_state_is_a_smallint_of_minus_1_0_or_1_and_never_null_in_any_state](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Session.cs) |
@@ -878,7 +878,7 @@ These 248 statements aren't modelled: each ends what haruspex can list, so the p
 | `LEFT` | `LeftFunctionCall` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#strings) | The string varying, as long as a literal length allows. |
 | `RIGHT` | `RightFunctionCall` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#strings) | As LEFT. |
 | `CURRENT_TIMESTAMP, CURRENT_USER, …` | `ParameterlessCall` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#built-in-functions) in part; otherwise unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | CURRENT_TIMESTAMP is a datetime, never NULL; the others aren't modelled. |
-| `@@ROWCOUNT, …` | `GlobalVariableExpression` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#session-values) in part; otherwise unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | @@ROWCOUNT, @@TRANCOUNT and @@ERROR are int, never NULL; the others aren't modelled. |
+| `@@ROWCOUNT, …` | `GlobalVariableExpression` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#session-values) in part; otherwise unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | Those the built-in functions above list with a code are typed; the others, such as @@CPU_BUSY, aren't modelled. |
 | `AT TIME ZONE` | `AtTimeZoneCall` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#dates) | datetimeoffset of the date's fractional digits; NULL only when the date or the zone is. |
 | `NEXT VALUE FOR` | `NextValueForExpression` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#session-values) in part; otherwise unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | The sequence's type, never NULL; a sequence the project doesn't define, and OVER, aren't modelled. |
 | `IDENTITY( … ) in SELECT INTO` | `IdentityFunctionCall` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | Not modelled yet. |
