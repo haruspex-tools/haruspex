@@ -279,6 +279,51 @@ public partial class GenerateBaselineTests
         Assert.Equal(now < released, checkError.Contains("error HAR6026: shop.get_sheet results[2]: removed", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("release/db")]
+    [InlineData("release/haruspex.ir.json")]
+    public void A_set_the_baseline_returns_that_names_cut_off_takes_nothing_unknown_in_it_into_the_combined_document(string baseline)
+    {
+        // The deployed procedure returns a third set, whose value haruspex can't type; the release returns two, which the config
+        // file names. The baseline's sets are named by position, and its third, which can't be named, is cut off.
+        const string Released = "CREATE PROCEDURE shop.get_sheet AS\nSELECT CAST(1 AS int) AS v1;\nSELECT CAST(2 AS int) AS v2;\nSELECT t.v3 FROM #sheet AS t;";
+        const string Now = "CREATE PROCEDURE shop.get_sheet AS\nSELECT CAST(1 AS int) AS v1;\nSELECT CAST(2 AS int) AS v2;";
+        using var folder = Project(Released, Now);
+        Assert.Equal(0, Run(folder, "generate", "release/db", "--out", "release").ExitCode);
+        folder.File("haruspex.json", Edit(Config, "\"schemas\"", "\"procedures\": { \"shop.get_sheet\": { \"sets\": [\"head\", \"lines\"] } }, \"schemas\""));
+
+        var (exitCode, output, error) = Run(folder, "generate", "--baseline", baseline);
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal(["HAR6028"], error.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split(' ')[2].TrimEnd(':')));
+        var document = IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName));
+        Assert.Equal(2, document.Objects.Single().Results!.Count);
+        Assert.Empty(document.Unknowns);
+        Assert.StartsWith("haruspex: 1 procedure, no unknowns.", output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("release/db")]
+    [InlineData("release/haruspex.ir.json")]
+    public void A_set_the_release_adds_keeps_what_is_unknown_in_it(string baseline)
+    {
+        // The other way round: the release returns a third set, so the combined object returns three, the third missing against
+        // the baseline, and what is unknown in it is still said.
+        const string Released = "CREATE PROCEDURE shop.get_sheet AS\nSELECT CAST(1 AS int) AS v1;\nSELECT CAST(2 AS int) AS v2;";
+        const string Now = "CREATE PROCEDURE shop.get_sheet AS\nSELECT CAST(1 AS int) AS v1;\nSELECT CAST(2 AS int) AS v2;\nSELECT t.v3 FROM #sheet AS t;";
+        using var folder = Project(Released, Now);
+        Assert.Equal(0, Run(folder, "generate", "release/db", "--out", "release").ExitCode);
+        folder.File("haruspex.json", Edit(Config, "\"schemas\"", "\"procedures\": { \"shop.get_sheet\": { \"sets\": [\"head\", \"lines\", \"notes\"] } }, \"schemas\""));
+
+        var (exitCode, output, _) = Run(folder, "generate", "--baseline", baseline);
+
+        Assert.Equal(0, exitCode);
+        var document = IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName));
+        Assert.Equal(3, document.Objects.Single().Results!.Count);
+        Assert.Equal(["results[2][].v3"], document.Unknowns.Select(u => u.Path));
+        Assert.StartsWith("haruspex: 1 procedure, 1 unknown.", output, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_declaration_a_baseline_ir_was_written_without_is_said_to_be_out_of_effect_and_a_source_baseline_takes_it()
     {

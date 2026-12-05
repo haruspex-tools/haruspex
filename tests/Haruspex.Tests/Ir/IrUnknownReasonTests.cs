@@ -58,9 +58,10 @@ public class IrUnknownReasonTests
     /// The document says why each thing in it is unknown, and so does every combination <c>generate</c> may make of it with a
     /// baseline: with itself; as the baseline of a candidate that lists the results it can't (the change a later database, or a
     /// later haruspex, makes), and the other way round; as the baseline of a candidate that types every field it leaves
-    /// unknown; and as the candidate of a baseline whose results can't be listed anywhere (dynamic SQL in every procedure), and
-    /// the other way round. Where only the baseline can say why, its entry is the one there; where the combined results can't be
-    /// listed, nothing of the document's own points into them.
+    /// unknown; as the candidate of a baseline whose results can't be listed anywhere (dynamic SQL in every procedure), and
+    /// the other way round; and as the baseline of a candidate that returns only each procedure's first set, named so that the
+    /// others are cut off, and the other way round. Where only the baseline can say why, its entry is the one there; where the
+    /// combined results can't be listed, nothing of the document's own points into them, nor into a set cut off.
     /// </summary>
     private static void AssertEveryUnknownHasItsEntry(IrDocument document) => AssertEveryUnknownHasItsEntry(document, combine: true);
 
@@ -83,7 +84,8 @@ public class IrUnknownReasonTests
             Unknowns = [.. document.Unknowns.Where(u => !u.Path.StartsWith("results[", StringComparison.Ordinal))],
         };
         var unlisted = Unlisted(document);
-        foreach (var (baseline, candidate) in new[] { (document, document), (document, listed), (listed, document), (document, typed), (unlisted, document), (document, unlisted) })
+        var fewer = Fewer(document);
+        foreach (var (baseline, candidate) in new[] { (document, document), (document, listed), (listed, document), (document, typed), (unlisted, document), (document, unlisted), (document, fewer), (fewer, document) })
         {
             var combined = IrCombination.Of(baseline, candidate, new IrFitOptions()).Document;
             Assert.Empty(WithoutEntry(combined));
@@ -106,22 +108,53 @@ public class IrUnknownReasonTests
         Overrides = [.. document.Overrides.Where(o => !InResults(o.Path))],
     };
 
+    /// <summary>
+    /// The document as a later database whose procedures each return only their first set would give it, where the config file
+    /// names it: as the candidate of the document, that set is named as the document's second is (or <c>set1</c>), so every set
+    /// the baseline returns past the first is cut off (as with a set named <c>["lines"]</c> where they were <c>["head",
+    /// "lines"]</c>). Nothing of it points at the sets it drops.
+    /// </summary>
+    private static IrDocument Fewer(IrDocument document)
+    {
+        var objects = document.Objects.Select(o => o.Results is { Count: > 1 } results
+            ? o with { Results = [results[0] with { Name = o.SetNames is { } names ? names[1] : "set1" }] }
+            : o).ToList();
+        var kept = objects.ToDictionary(o => o.Id, StringComparer.Ordinal);
+        return document with
+        {
+            Objects = [.. objects],
+            Unknowns = [.. document.Unknowns.Where(u => !kept.TryGetValue(u.Object, out var obj) || !PastResults(obj, u.Path))],
+            Overrides = [.. document.Overrides.Where(o => !kept.TryGetValue(o.Object, out var obj) || !PastResults(obj, o.Path))],
+        };
+    }
+
+    /// <summary>
+    /// Whether a path is in a result set the object doesn't return, at <c>results[k]</c> or anywhere inside it, past the sets it
+    /// lists.
+    /// </summary>
+    private static bool PastResults(IrObject obj, string path) =>
+        obj.Results is { } results && IrPath.TryParse(path, out var segments, out _)
+            && segments is [IrPathKey { Key: "results" }, IrPathIndex { Index: var index }, ..] && index >= results.Count;
+
     /// <summary>Whether a path is an object's results or a place in them.</summary>
     private static bool InResults(string path) => path == "results" || path.StartsWith("results[", StringComparison.Ordinal);
 
     /// <summary>
-    /// What points at results that aren't there: on an object whose results can't be listed, an unknown inside them (only the
+    /// What points at results that aren't there. On an object whose results can't be listed: an unknown inside them (only the
     /// whole one, at <c>results</c>, says anything there) and a claim at or inside them, which the plain path never makes (a
     /// declaration lists the results it claims, inference claims nothing on results it can't list, and a path override into
-    /// them is refused, HAR4104).
+    /// them is refused, HAR4104). On an object whose results are listed: an unknown or a claim at or in a set past the ones it
+    /// returns, such as one a combination cut off.
     /// </summary>
     private static List<string> PointingAtNothing(IrDocument document)
     {
-        var unlisted = document.Objects.Where(o => o.Results is null).Select(o => o.Id).ToHashSet(StringComparer.Ordinal);
+        var objects = document.Objects.ToDictionary(o => o.Id, StringComparer.Ordinal);
+        bool Nowhere(string id, string path, bool atResults) =>
+            objects.TryGetValue(id, out var obj) && (obj.Results is null ? InResults(path) && !atResults : PastResults(obj, path));
         return
         [
-            .. document.Unknowns.Where(u => unlisted.Contains(u.Object) && u.Path != "results" && InResults(u.Path)).Select(u => $"unknown {u.Object} {u.Path}"),
-            .. document.Overrides.Where(o => unlisted.Contains(o.Object) && InResults(o.Path)).Select(o => $"override {o.Object} {o.Path}"),
+            .. document.Unknowns.Where(u => Nowhere(u.Object, u.Path, u.Path == "results")).Select(u => $"unknown {u.Object} {u.Path}"),
+            .. document.Overrides.Where(o => Nowhere(o.Object, o.Path, false)).Select(o => $"override {o.Object} {o.Path}"),
         ];
     }
 

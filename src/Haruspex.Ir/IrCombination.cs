@@ -407,6 +407,8 @@ public static partial class IrCombination
         /// since a value unknown in either is unknown in the combined result. A parameter unknown in one only can't be bridged, and
         /// results that can't be listed in either are the combined object's whole unknown, which the candidate's says when
         /// its results can't be listed and the baseline's otherwise. An unknown only the baseline has places it in the baseline's source.
+        /// The baseline's in a set cut off (one only it returns, which the config file's names leave no name for) are left out with
+        /// the set: a value the combined object doesn't return needs no reason (decision 0002).
         /// </summary>
         private EquatableArray<IrUnknown> Unknowns(List<IrObject> objects)
         {
@@ -417,10 +419,17 @@ public static partial class IrCombination
             var own = candidate.Unknowns.Where(u => kept.TryGetValue(u.Object, out var obj) && (obj.Results is not null || u.Path == "results" || !InResults(u.Path))).ToList();
             var at = own.Select(u => (u.Object, u.Path)).ToHashSet();
             var theirs = baseline.Unknowns.Where(u => kept.TryGetValue(u.Object, out var obj)
-                && (obj.Results is not null ? u.Path.StartsWith("results", StringComparison.Ordinal) : u.Path == "results")
+                && (obj.Results is { } results ? u.Path.StartsWith("results", StringComparison.Ordinal) && !Past(results, u.Path) : u.Path == "results")
                 && !at.Contains((u.Object, u.Path)));
             return [.. own, .. theirs];
         }
+
+        /// <summary>
+        /// Whether a path is in a result set past <paramref name="results"/>, at <c>results[k]</c> or inside it. The candidate's never
+        /// are, since the combined object returns every set the candidate does; only the baseline's sets are cut.
+        /// </summary>
+        private static bool Past(EquatableArray<IrResult> results, string path) =>
+            IrPath.TryParse(path, out var segments, out _) && segments is [IrPathKey { Key: "results" }, IrPathIndex { Index: var index }, ..] && index >= results.Count;
 
         /// <summary>Whether a path is an object's results or a place in them, as an unknown's or a claim's path writes it.</summary>
         private static bool InResults(string path) => path == "results" || path.StartsWith("results[", StringComparison.Ordinal);

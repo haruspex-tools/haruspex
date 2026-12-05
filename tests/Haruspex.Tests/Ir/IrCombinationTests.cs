@@ -584,6 +584,45 @@ public partial class IrCombinationTests
         Assert.Empty(combined.Overrides);
     }
 
+    /// <summary>The candidate's one set, named <c>order</c> by the config file.</summary>
+    private static IrDocument NamedOrder(IrDocument document) =>
+        document with { Objects = [.. document.Objects.Select(o => o with { Results = [.. o.Results!.Select(r => r with { Name = "order" })] })] };
+
+    [Fact]
+    public void The_baseline_s_unknowns_in_a_set_cut_off_don_t_come_through()
+    {
+        // The config file names the candidate's one set, so the baseline's second set, which can't be named, is cut off and the
+        // combined object returns one set. A value in a set the combined object doesn't have needs no reason (decision 0002);
+        // an unknown there would point at nothing, at the set itself or anywhere inside it.
+        var two = Infer(Edit(GetOrder, "= @order_id;", "= @order_id; SELECT o.state AS qty FROM shop.orders AS o;"));
+        var baseline = two with { Unknowns = [.. two.Unknowns, new IrUnknown("shop.get_order", "results[1]", IrUnknownReason.UnresolvedColumn, "The set as a whole.", "procedures.sql:1:1")] };
+        Assert.Equal(["results[1][].qty", "results[1]"], baseline.Unknowns.Select(u => u.Path));
+        var candidate = NamedOrder(Infer(GetOrder));
+
+        var combined = Combine(baseline, candidate);
+
+        Assert.Empty(combined.Findings);
+        Assert.Single(combined.Document.Objects.Single().Results!);
+        Assert.Empty(combined.Document.Unknowns);
+    }
+
+    [Fact]
+    public void A_set_only_one_database_returns_that_isn_t_cut_off_keeps_its_unknowns()
+    {
+        // Unnamed sets aren't cut: a trailing set only one database returns is kept, missing against the other, and so is
+        // the reason for what is unknown in it, the baseline's or the candidate's.
+        var two = Infer(Edit(GetOrder, "= @order_id;", "= @order_id; SELECT o.state AS qty FROM shop.orders AS o;"));
+        var one = Infer(GetOrder);
+
+        var fewer = Combine(two, one).Document;
+        var more = Combine(one, two).Document;
+
+        Assert.Equal(2, fewer.Objects.Single().Results!.Count);
+        Assert.Equal(two.Unknowns, fewer.Unknowns);
+        Assert.Equal(2, more.Objects.Single().Results!.Count);
+        Assert.Equal(two.Unknowns, more.Unknowns);
+    }
+
     /// <summary>The candidate with claims the config file makes of its results: one at the results as a whole, and two at a field.</summary>
     private static IrDocument Declared(IrDocument document) => document with
     {

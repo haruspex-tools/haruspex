@@ -29,7 +29,8 @@ Values flow two ways, and each is combined in its own direction, as
   `sets` name the source's sets; where the baseline returns fewer, they take the list's first names, and where it returns more,
   none (`HaruspexConfig.AppliedToBaseline`), rather than stopping the run. A trailing set only the baseline returns, with no name of
   its own, is then set aside, as the function sets aside any set after those it knows, and is unbridgeable under
-  `"objects": "strict"`, where the function refuses it.
+  `"objects": "strict"`, where the function refuses it. What the baseline leaves unknown in it goes with it: the combined object
+  doesn't return it, so a value there needs no reason ([decision 0002](0002-unknown-with-a-reason-never-a-guess.md)).
 - **A procedure only one database has** is left out with a warning (HAR6035): one only the source has can't be called before the
   change is deployed, and one only the baseline has can't be called after.
 - **A function whose return shape changes** under [decision 0060](0060-a-call-returns-its-one-result-itself.md), one result becoming
