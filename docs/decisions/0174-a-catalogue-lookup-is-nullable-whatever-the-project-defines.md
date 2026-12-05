@@ -16,6 +16,8 @@ procedure runs, and what the caller may see of it, are states the project doesn'
   default schema doesn't exist.
 - `STATS_DATE` stays unknown. It is `datetime`, but NULL for statistics never updated, a state of the database that no null
   reason names yet, and `session-state` is not widened again to name it.
+- `APPLOCK_MODE` and `APPLOCK_TEST` are never null: each argument they can't use is an error. The server describes
+  `APPLOCK_MODE` as nullable. It is typed against that, as `XACT_STATE()` was, because it gave a value in every state.
 - `OBJECTPROPERTYEX`, `DATABASEPROPERTYEX`, `SERVERPROPERTY` and `ASSEMBLYPROPERTY` are `sql_variant`, unknown as
   `unsupported-sql-type`.
 - `DATABASE_PRINCIPAL_ID()` names the caller and waits with the login functions for a Windows server
@@ -30,9 +32,9 @@ procedure runs, and what the caller may see of it, are states the project doesn'
 **Context.** Observed on SQL Server 2025 RTM-CU10 (`FunctionObservationTests.Catalogue.cs`), at every compatibility level from
 100. A user granted nothing sees none of the database's objects, columns, indexes, statistics or alias types, nor model and
 msdb, so `OBJECT_ID`, `COL_LENGTH`, `OBJECTPROPERTY` and the rest give NULL to that user for an object that exists, whether it
-is a user without a login or an invented login reached through `EXECUTE AS`. It sees the database's schemas.
-`OBJECT_ID('tempdb..#t')` finds a temporary table, and a name in another database is found. `INDEXKEY_PROPERTY`'s key position
-converts to `smallint`, every other id to `int`.
+is a user without a login or an invented login reached through `EXECUTE AS`. It sees the database's schemas, files and
+filegroups. `OBJECT_ID('tempdb..#t')` finds a temporary table, and a name in another database is found. `FILEGROUP_NAME` and
+`INDEXKEY_PROPERTY`'s key position convert to `smallint`, every other id to `int`.
 
 **Alternatives.**
 - *Type a lookup of an object the project defines as non-null.* The object may be dropped, renamed or moved when the procedure

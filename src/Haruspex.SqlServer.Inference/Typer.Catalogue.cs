@@ -4,8 +4,8 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
 
-// The catalogue functions: the lookups of an object, a schema, a database, a type, a column or an index by name or id,
-// OBJECT_DEFINITION, STATS_DATE and the property functions. Each has the type the server
+// The catalogue functions: the lookups of an object, a schema, a database, a type, a column, an index, a file or a filegroup by
+// name or id, OBJECT_DEFINITION, STATS_DATE, the property functions and the application locks. Each has the type the server
 // fixes and is nullable unless it is never NULL in any state (decision 0146). What a name or id names when the procedure runs, and
 // what the caller may see of it, are states the project doesn't fix, so a lookup is never non-null from the project's own
 // contents. README.md in this folder ("Catalogue functions") gives the rules, observed in FunctionObservationTests.Catalogue.cs.
@@ -61,6 +61,22 @@ internal sealed partial class Typer
         if (overflows)
             because = NullReasons.Join(because, Overflow(call));
         return Typed(type, because, call);
+    }
+
+    /// <summary>
+    /// <c>APPLOCK_MODE</c> (nvarchar(32)) and <c>APPLOCK_TEST</c> (int), of strings: never null, since an argument they can't use (NULL, a
+    /// principal that isn't one or that the caller isn't a member of, a mode or an owner they don't know, a transaction's lock
+    /// outside one) is an error, not NULL. The server describes <c>APPLOCK_MODE</c> as nullable, but it gave a value in every state
+    /// (observed: Applock_mode_and_applock_test_are_never_null_and_an_error_for_an_argument_they_cannot_use).
+    /// </summary>
+    private Value AppLock(FunctionCall call, ReadScope scope, ScalarType type)
+    {
+        var (values, unknown) = Arguments(call.Parameters, scope);
+        if (unknown is not null)
+            return unknown;
+        if (values.Any(v => StringOf(v) is null))
+            return NotModelled(call, "an argument that is not a string is not modelled.");
+        return Typed(type, [], call);
     }
 
     /// <summary>

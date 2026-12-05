@@ -5018,6 +5018,366 @@ STATS_DATE('ab', 1) -> unknown unsupported-expression: STATS_DATE('ab', 1): STAT
 STATS_DATE(N'ab', 1) -> unknown unsupported-expression: STATS_DATE(N'ab', 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
 STATS_DATE(1e0, 1) -> unknown unsupported-expression: STATS_DATE(1e0, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
 STATS_DATE($1, 1) -> unknown unsupported-expression: STATS_DATE($1, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+FILE_ID(bt) -> unknown unsupported-expression: FILE_ID(bt): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(ti) -> unknown unsupported-expression: FILE_ID(ti): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(si) -> unknown unsupported-expression: FILE_ID(si): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(i) -> unknown unsupported-expression: FILE_ID(i): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(bi) -> unknown unsupported-expression: FILE_ID(bi): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(d52) -> unknown unsupported-expression: FILE_ID(d52): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(d380) -> unknown unsupported-expression: FILE_ID(d380): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(d3838) -> unknown unsupported-expression: FILE_ID(d3838): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(n102) -> unknown unsupported-expression: FILE_ID(n102): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(m) -> unknown unsupported-expression: FILE_ID(m): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(sm) -> unknown unsupported-expression: FILE_ID(sm): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(f) -> unknown unsupported-expression: FILE_ID(f): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(r) -> unknown unsupported-expression: FILE_ID(r): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(f24) -> unknown unsupported-expression: FILE_ID(f24): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(f25) -> unknown unsupported-expression: FILE_ID(f25): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(c3) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+FILE_ID(v10) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+FILE_ID(vx) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+FILE_ID(nc3) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+FILE_ID(nv10) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+FILE_ID(nvx) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+FILE_ID(dt) -> unknown unsupported-expression: FILE_ID(dt): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(tm3) -> unknown unsupported-expression: FILE_ID(tm3): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(dtm) -> unknown unsupported-expression: FILE_ID(dtm): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(dt23) -> unknown unsupported-expression: FILE_ID(dt23): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(sdt) -> unknown unsupported-expression: FILE_ID(sdt): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(dto3) -> unknown unsupported-expression: FILE_ID(dto3): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(u) -> unknown unsupported-expression: FILE_ID(u): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(bin4) -> unknown unsupported-expression: FILE_ID(bin4): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(vb10) -> unknown unsupported-expression: FILE_ID(vb10): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(x) -> unknown unsupported-expression: FILE_ID(x): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+FILE_ID(j) -> unknown (no unknown recorded)
+FILE_ID(1) -> unknown unsupported-expression: FILE_ID(1): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(12345) -> unknown unsupported-expression: FILE_ID(12345): a value that is not a string, where a name is read, is not modelled.
+FILE_ID(2.50) -> unknown unsupported-expression: FILE_ID(2.50): a value that is not a string, where a name is read, is not modelled.
+FILE_ID('ab') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+FILE_ID(N'ab') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+FILE_ID(1e0) -> unknown unsupported-expression: FILE_ID(1e0): a value that is not a string, where a name is read, is not modelled.
+FILE_ID($1) -> unknown unsupported-expression: FILE_ID($1): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(bt) -> unknown unsupported-expression: FILE_IDEX(bt): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(ti) -> unknown unsupported-expression: FILE_IDEX(ti): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(si) -> unknown unsupported-expression: FILE_IDEX(si): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(i) -> unknown unsupported-expression: FILE_IDEX(i): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(bi) -> unknown unsupported-expression: FILE_IDEX(bi): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(d52) -> unknown unsupported-expression: FILE_IDEX(d52): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(d380) -> unknown unsupported-expression: FILE_IDEX(d380): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(d3838) -> unknown unsupported-expression: FILE_IDEX(d3838): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(n102) -> unknown unsupported-expression: FILE_IDEX(n102): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(m) -> unknown unsupported-expression: FILE_IDEX(m): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(sm) -> unknown unsupported-expression: FILE_IDEX(sm): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(f) -> unknown unsupported-expression: FILE_IDEX(f): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(r) -> unknown unsupported-expression: FILE_IDEX(r): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(f24) -> unknown unsupported-expression: FILE_IDEX(f24): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(f25) -> unknown unsupported-expression: FILE_IDEX(f25): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(c3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILE_IDEX(v10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILE_IDEX(vx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILE_IDEX(nc3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILE_IDEX(nv10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILE_IDEX(nvx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILE_IDEX(dt) -> unknown unsupported-expression: FILE_IDEX(dt): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(tm3) -> unknown unsupported-expression: FILE_IDEX(tm3): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(dtm) -> unknown unsupported-expression: FILE_IDEX(dtm): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(dt23) -> unknown unsupported-expression: FILE_IDEX(dt23): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(sdt) -> unknown unsupported-expression: FILE_IDEX(sdt): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(dto3) -> unknown unsupported-expression: FILE_IDEX(dto3): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(u) -> unknown unsupported-expression: FILE_IDEX(u): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(bin4) -> unknown unsupported-expression: FILE_IDEX(bin4): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(vb10) -> unknown unsupported-expression: FILE_IDEX(vb10): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(x) -> unknown unsupported-expression: FILE_IDEX(x): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+FILE_IDEX(j) -> unknown (no unknown recorded)
+FILE_IDEX(1) -> unknown unsupported-expression: FILE_IDEX(1): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(12345) -> unknown unsupported-expression: FILE_IDEX(12345): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX(2.50) -> unknown unsupported-expression: FILE_IDEX(2.50): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX('ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILE_IDEX(N'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILE_IDEX(1e0) -> unknown unsupported-expression: FILE_IDEX(1e0): a value that is not a string, where a name is read, is not modelled.
+FILE_IDEX($1) -> unknown unsupported-expression: FILE_IDEX($1): a value that is not a string, where a name is read, is not modelled.
+FILE_NAME(bt) -> unknown unsupported-expression: FILE_NAME(bt): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(ti) -> nvarchar(128) string null:out-of-range {length<=128}
+FILE_NAME(si) -> nvarchar(128) string null:out-of-range {length<=128}
+FILE_NAME(i) -> nvarchar(128) string null:out-of-range {length<=128}
+FILE_NAME(bi) -> nvarchar(128) string null:out-of-range,arithmetic-overflow {length<=128}
+FILE_NAME(d52) -> unknown unsupported-expression: FILE_NAME(d52): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(d380) -> unknown unsupported-expression: FILE_NAME(d380): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(d3838) -> unknown unsupported-expression: FILE_NAME(d3838): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(n102) -> unknown unsupported-expression: FILE_NAME(n102): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(m) -> unknown unsupported-expression: FILE_NAME(m): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(sm) -> unknown unsupported-expression: FILE_NAME(sm): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(f) -> unknown unsupported-expression: FILE_NAME(f): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(r) -> unknown unsupported-expression: FILE_NAME(r): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(f24) -> unknown unsupported-expression: FILE_NAME(f24): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(f25) -> unknown unsupported-expression: FILE_NAME(f25): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(c3) -> unknown unsupported-expression: FILE_NAME(c3): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(v10) -> unknown unsupported-expression: FILE_NAME(v10): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(vx) -> unknown unsupported-expression: FILE_NAME(vx): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(nc3) -> unknown unsupported-expression: FILE_NAME(nc3): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(nv10) -> unknown unsupported-expression: FILE_NAME(nv10): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(nvx) -> unknown unsupported-expression: FILE_NAME(nvx): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(dt) -> unknown unsupported-expression: FILE_NAME(dt): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(tm3) -> unknown unsupported-expression: FILE_NAME(tm3): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(dtm) -> unknown unsupported-expression: FILE_NAME(dtm): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(dt23) -> unknown unsupported-expression: FILE_NAME(dt23): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(sdt) -> unknown unsupported-expression: FILE_NAME(sdt): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(dto3) -> unknown unsupported-expression: FILE_NAME(dto3): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(u) -> unknown unsupported-expression: FILE_NAME(u): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(bin4) -> unknown unsupported-expression: FILE_NAME(bin4): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(vb10) -> unknown unsupported-expression: FILE_NAME(vb10): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(x) -> unknown unsupported-expression: FILE_NAME(x): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+FILE_NAME(j) -> unknown (no unknown recorded)
+FILE_NAME(1) -> nvarchar(128) string null:out-of-range {length<=128}
+FILE_NAME(12345) -> nvarchar(128) string null:out-of-range {length<=128}
+FILE_NAME(2.50) -> unknown unsupported-expression: FILE_NAME(2.50): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME('ab') -> unknown unsupported-expression: FILE_NAME('ab'): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(N'ab') -> unknown unsupported-expression: FILE_NAME(N'ab'): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME(1e0) -> unknown unsupported-expression: FILE_NAME(1e0): a value that is not an integer, where an id is read, is not modelled.
+FILE_NAME($1) -> unknown unsupported-expression: FILE_NAME($1): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_ID(bt) -> unknown unsupported-expression: FILEGROUP_ID(bt): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(ti) -> unknown unsupported-expression: FILEGROUP_ID(ti): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(si) -> unknown unsupported-expression: FILEGROUP_ID(si): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(i) -> unknown unsupported-expression: FILEGROUP_ID(i): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(bi) -> unknown unsupported-expression: FILEGROUP_ID(bi): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(d52) -> unknown unsupported-expression: FILEGROUP_ID(d52): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(d380) -> unknown unsupported-expression: FILEGROUP_ID(d380): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(d3838) -> unknown unsupported-expression: FILEGROUP_ID(d3838): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(n102) -> unknown unsupported-expression: FILEGROUP_ID(n102): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(m) -> unknown unsupported-expression: FILEGROUP_ID(m): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(sm) -> unknown unsupported-expression: FILEGROUP_ID(sm): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(f) -> unknown unsupported-expression: FILEGROUP_ID(f): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(r) -> unknown unsupported-expression: FILEGROUP_ID(r): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(f24) -> unknown unsupported-expression: FILEGROUP_ID(f24): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(f25) -> unknown unsupported-expression: FILEGROUP_ID(f25): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(c3) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+FILEGROUP_ID(v10) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+FILEGROUP_ID(vx) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+FILEGROUP_ID(nc3) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+FILEGROUP_ID(nv10) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+FILEGROUP_ID(nvx) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+FILEGROUP_ID(dt) -> unknown unsupported-expression: FILEGROUP_ID(dt): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(tm3) -> unknown unsupported-expression: FILEGROUP_ID(tm3): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(dtm) -> unknown unsupported-expression: FILEGROUP_ID(dtm): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(dt23) -> unknown unsupported-expression: FILEGROUP_ID(dt23): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(sdt) -> unknown unsupported-expression: FILEGROUP_ID(sdt): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(dto3) -> unknown unsupported-expression: FILEGROUP_ID(dto3): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(u) -> unknown unsupported-expression: FILEGROUP_ID(u): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(bin4) -> unknown unsupported-expression: FILEGROUP_ID(bin4): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(vb10) -> unknown unsupported-expression: FILEGROUP_ID(vb10): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(x) -> unknown unsupported-expression: FILEGROUP_ID(x): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+FILEGROUP_ID(j) -> unknown (no unknown recorded)
+FILEGROUP_ID(1) -> unknown unsupported-expression: FILEGROUP_ID(1): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(12345) -> unknown unsupported-expression: FILEGROUP_ID(12345): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID(2.50) -> unknown unsupported-expression: FILEGROUP_ID(2.50): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID('ab') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+FILEGROUP_ID(N'ab') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+FILEGROUP_ID(1e0) -> unknown unsupported-expression: FILEGROUP_ID(1e0): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_ID($1) -> unknown unsupported-expression: FILEGROUP_ID($1): a value that is not a string, where a name is read, is not modelled.
+FILEGROUP_NAME(bt) -> unknown unsupported-expression: FILEGROUP_NAME(bt): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(ti) -> nvarchar(128) string null:out-of-range {length<=128}
+FILEGROUP_NAME(si) -> nvarchar(128) string null:out-of-range {length<=128}
+FILEGROUP_NAME(i) -> nvarchar(128) string null:out-of-range,arithmetic-overflow {length<=128}
+FILEGROUP_NAME(bi) -> nvarchar(128) string null:out-of-range,arithmetic-overflow {length<=128}
+FILEGROUP_NAME(d52) -> unknown unsupported-expression: FILEGROUP_NAME(d52): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(d380) -> unknown unsupported-expression: FILEGROUP_NAME(d380): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(d3838) -> unknown unsupported-expression: FILEGROUP_NAME(d3838): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(n102) -> unknown unsupported-expression: FILEGROUP_NAME(n102): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(m) -> unknown unsupported-expression: FILEGROUP_NAME(m): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(sm) -> unknown unsupported-expression: FILEGROUP_NAME(sm): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(f) -> unknown unsupported-expression: FILEGROUP_NAME(f): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(r) -> unknown unsupported-expression: FILEGROUP_NAME(r): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(f24) -> unknown unsupported-expression: FILEGROUP_NAME(f24): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(f25) -> unknown unsupported-expression: FILEGROUP_NAME(f25): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(c3) -> unknown unsupported-expression: FILEGROUP_NAME(c3): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(v10) -> unknown unsupported-expression: FILEGROUP_NAME(v10): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(vx) -> unknown unsupported-expression: FILEGROUP_NAME(vx): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(nc3) -> unknown unsupported-expression: FILEGROUP_NAME(nc3): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(nv10) -> unknown unsupported-expression: FILEGROUP_NAME(nv10): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(nvx) -> unknown unsupported-expression: FILEGROUP_NAME(nvx): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(dt) -> unknown unsupported-expression: FILEGROUP_NAME(dt): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(tm3) -> unknown unsupported-expression: FILEGROUP_NAME(tm3): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(dtm) -> unknown unsupported-expression: FILEGROUP_NAME(dtm): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(dt23) -> unknown unsupported-expression: FILEGROUP_NAME(dt23): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(sdt) -> unknown unsupported-expression: FILEGROUP_NAME(sdt): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(dto3) -> unknown unsupported-expression: FILEGROUP_NAME(dto3): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(u) -> unknown unsupported-expression: FILEGROUP_NAME(u): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(bin4) -> unknown unsupported-expression: FILEGROUP_NAME(bin4): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(vb10) -> unknown unsupported-expression: FILEGROUP_NAME(vb10): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(x) -> unknown unsupported-expression: FILEGROUP_NAME(x): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+FILEGROUP_NAME(j) -> unknown (no unknown recorded)
+FILEGROUP_NAME(1) -> nvarchar(128) string null:out-of-range {length<=128}
+FILEGROUP_NAME(12345) -> nvarchar(128) string null:out-of-range {length<=128}
+FILEGROUP_NAME(2.50) -> unknown unsupported-expression: FILEGROUP_NAME(2.50): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME('ab') -> unknown unsupported-expression: FILEGROUP_NAME('ab'): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(N'ab') -> unknown unsupported-expression: FILEGROUP_NAME(N'ab'): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME(1e0) -> unknown unsupported-expression: FILEGROUP_NAME(1e0): a value that is not an integer, where an id is read, is not modelled.
+FILEGROUP_NAME($1) -> unknown unsupported-expression: FILEGROUP_NAME($1): a value that is not an integer, where an id is read, is not modelled.
+FILEPROPERTY(bt, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(bt, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(ti, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(ti, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(si, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(si, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(i, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(i, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(bi, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(bi, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(d52, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(d52, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(d380, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(d380, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(d3838, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(d3838, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(n102, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(n102, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(m, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(m, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(sm, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(sm, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(f, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(f, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(r, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(r, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(f24, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(f24, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(f25, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(f25, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(c3, 'IsLogFile') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILEPROPERTY(v10, 'IsLogFile') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILEPROPERTY(vx, 'IsLogFile') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILEPROPERTY(nc3, 'IsLogFile') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILEPROPERTY(nv10, 'IsLogFile') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILEPROPERTY(nvx, 'IsLogFile') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILEPROPERTY(dt, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(dt, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(tm3, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(tm3, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(dtm, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(dtm, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(dt23, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(dt23, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(sdt, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(sdt, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(dto3, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(dto3, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(u, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(u, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(bin4, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(bin4, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(vb10, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(vb10, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(x, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(x, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(sv, 'IsLogFile') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+FILEPROPERTY(j, 'IsLogFile') -> unknown (no unknown recorded)
+FILEPROPERTY(1, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(1, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(12345, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(12345, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY(2.50, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(2.50, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY('ab', 'IsLogFile') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILEPROPERTY(N'ab', 'IsLogFile') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILEPROPERTY(1e0, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY(1e0, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEPROPERTY($1, 'IsLogFile') -> unknown unsupported-expression: FILEPROPERTY($1, 'IsLogFile'): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', bt) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', bt): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', ti) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', ti): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', si) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', si): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', i) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', i): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', bi) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', bi): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', d52) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', d52): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', d380) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', d380): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', d3838) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', d3838): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', n102) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', n102): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', m) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', m): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', sm) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', sm): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', f) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', f): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', r) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', r): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', f24) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', f24): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', f25) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', f25): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', c3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILEGROUPPROPERTY('PRIMARY', v10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILEGROUPPROPERTY('PRIMARY', vx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILEGROUPPROPERTY('PRIMARY', nc3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILEGROUPPROPERTY('PRIMARY', nv10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILEGROUPPROPERTY('PRIMARY', nvx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILEGROUPPROPERTY('PRIMARY', dt) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', dt): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', tm3) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', tm3): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', dtm) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', dtm): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', dt23) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', dt23): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', sdt) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', sdt): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', dto3) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', dto3): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', u) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', u): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', bin4) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', bin4): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', vb10) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', vb10): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', x) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', x): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+FILEGROUPPROPERTY('PRIMARY', j) -> unknown (no unknown recorded)
+FILEGROUPPROPERTY('PRIMARY', 1) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', 1): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', 12345) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', 12345): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', 2.50) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', 2.50): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', 'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILEGROUPPROPERTY('PRIMARY', N'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+FILEGROUPPROPERTY('PRIMARY', 1e0) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', 1e0): a value that is not a string, where a name is read, is not modelled.
+FILEGROUPPROPERTY('PRIMARY', $1) -> unknown unsupported-expression: FILEGROUPPROPERTY('PRIMARY', $1): a value that is not a string, where a name is read, is not modelled.
+APPLOCK_MODE('public', bt, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', bt, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', ti, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', ti, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', si, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', si, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', i, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', i, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', bi, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', bi, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', d52, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', d52, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', d380, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', d380, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', d3838, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', d3838, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', n102, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', n102, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', m, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', m, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', sm, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', sm, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', f, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', f, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', r, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', r, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', f24, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', f24, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', f25, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', f25, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', c3, 'Session') -> nvarchar(32) string {length<=32}
+APPLOCK_MODE('public', v10, 'Session') -> nvarchar(32) string {length<=32}
+APPLOCK_MODE('public', vx, 'Session') -> nvarchar(32) string {length<=32}
+APPLOCK_MODE('public', nc3, 'Session') -> nvarchar(32) string {length<=32}
+APPLOCK_MODE('public', nv10, 'Session') -> nvarchar(32) string {length<=32}
+APPLOCK_MODE('public', nvx, 'Session') -> nvarchar(32) string {length<=32}
+APPLOCK_MODE('public', dt, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', dt, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', tm3, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', tm3, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', dtm, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', dtm, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', dt23, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', dt23, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', sdt, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', sdt, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', dto3, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', dto3, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', u, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', u, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', bin4, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', bin4, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', vb10, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', vb10, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', x, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', x, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', sv, 'Session') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+APPLOCK_MODE('public', j, 'Session') -> unknown (no unknown recorded)
+APPLOCK_MODE('public', 1, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', 1, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', 12345, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', 12345, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', 2.50, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', 2.50, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', 'ab', 'Session') -> nvarchar(32) string {length<=32}
+APPLOCK_MODE('public', N'ab', 'Session') -> nvarchar(32) string {length<=32}
+APPLOCK_MODE('public', 1e0, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', 1e0, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_MODE('public', $1, 'Session') -> unknown unsupported-expression: APPLOCK_MODE('public', $1, 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', bt, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', bt, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', ti, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', ti, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', si, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', si, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', i, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', i, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', bi, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', bi, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', d52, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', d52, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', d380, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', d380, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', d3838, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', d3838, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', n102, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', n102, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', m, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', m, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', sm, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', sm, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', f, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', f, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', r, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', r, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', f24, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', f24, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', f25, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', f25, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', c3, 'Shared', 'Session') -> int number/int32 {[-2147483648 2147483647]}
+APPLOCK_TEST('public', v10, 'Shared', 'Session') -> int number/int32 {[-2147483648 2147483647]}
+APPLOCK_TEST('public', vx, 'Shared', 'Session') -> int number/int32 {[-2147483648 2147483647]}
+APPLOCK_TEST('public', nc3, 'Shared', 'Session') -> int number/int32 {[-2147483648 2147483647]}
+APPLOCK_TEST('public', nv10, 'Shared', 'Session') -> int number/int32 {[-2147483648 2147483647]}
+APPLOCK_TEST('public', nvx, 'Shared', 'Session') -> int number/int32 {[-2147483648 2147483647]}
+APPLOCK_TEST('public', dt, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', dt, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', tm3, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', tm3, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', dtm, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', dtm, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', dt23, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', dt23, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', sdt, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', sdt, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', dto3, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', dto3, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', u, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', u, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', bin4, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', bin4, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', vb10, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', vb10, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', x, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', x, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', sv, 'Shared', 'Session') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+APPLOCK_TEST('public', j, 'Shared', 'Session') -> unknown (no unknown recorded)
+APPLOCK_TEST('public', 1, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', 1, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', 12345, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', 12345, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', 2.50, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', 2.50, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', 'ab', 'Shared', 'Session') -> int number/int32 {[-2147483648 2147483647]}
+APPLOCK_TEST('public', N'ab', 'Shared', 'Session') -> int number/int32 {[-2147483648 2147483647]}
+APPLOCK_TEST('public', 1e0, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', 1e0, 'Shared', 'Session'): an argument that is not a string is not modelled.
+APPLOCK_TEST('public', $1, 'Shared', 'Session') -> unknown unsupported-expression: APPLOCK_TEST('public', $1, 'Shared', 'Session'): an argument that is not a string is not modelled.
 OBJECTPROPERTY(bt, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(bt, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
 OBJECTPROPERTY(ti, 'IsTable') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
 OBJECTPROPERTY(si, 'IsTable') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}

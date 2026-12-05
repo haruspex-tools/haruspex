@@ -165,6 +165,15 @@ scalar.index_col
 scalar.database_principal_id
 scalar.object_definition
 scalar.stats_date
+scalar.file_id
+scalar.file_idex
+scalar.file_name
+scalar.filegroup_id
+scalar.filegroup_name
+scalar.fileproperty
+scalar.filegroupproperty
+scalar.applock_mode
+scalar.applock_test
 scalar.objectproperty
 scalar.objectpropertyex
 scalar.columnproperty

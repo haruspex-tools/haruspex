@@ -12,7 +12,8 @@ public partial class FunctionTests
             SELECT OBJECT_ID('dbo.t') AS a, OBJECT_ID(N'dbo.t', 'U') AS b, OBJECT_ID(ns) AS c, OBJECT_NAME(OBJECT_ID('dbo.t')) AS d,
                    OBJECT_SCHEMA_NAME(id, ti) AS e, SCHEMA_ID('dbo') AS f, SCHEMA_NAME(id) AS g, DB_ID(s) AS h, TYPE_ID('int') AS i,
                    TYPE_NAME(ti) AS j, COL_NAME(id, 1) AS k, COL_LENGTH('dbo.t', 'id') AS l, INDEX_COL('dbo.t', 1, 1) AS m,
-                   DATABASE_PRINCIPAL_ID('dbo') AS n, OBJECT_DEFINITION(id) AS o
+                   DATABASE_PRINCIPAL_ID('dbo') AS n, OBJECT_DEFINITION(id) AS o, FILE_ID('x') AS p, FILE_IDEX('x') AS q, FILE_NAME(1) AS r,
+                   FILEGROUP_ID('PRIMARY') AS s, FILEGROUP_NAME(1) AS t
             FROM dbo.t;
             """);
         Assert.Equal("int out-of-range", Typed(doc, "a"));
@@ -30,25 +31,33 @@ public partial class FunctionTests
         Assert.Equal("nvarchar(128) out-of-range", Typed(doc, "m"));
         Assert.Equal("int out-of-range", Typed(doc, "n"));
         Assert.Equal("nvarchar(max) out-of-range", Typed(doc, "o"));
+        Assert.Equal("smallint out-of-range", Typed(doc, "p"));
+        Assert.Equal("int out-of-range", Typed(doc, "q"));
+        Assert.Equal("nvarchar(128) out-of-range", Typed(doc, "r"));
+        Assert.Equal("smallint out-of-range", Typed(doc, "s"));
+        Assert.Equal("nvarchar(128) out-of-range", Typed(doc, "t"));
     }
 
     [Fact]
     public void An_id_wider_than_a_lookup_reads_may_overflow_and_an_argument_of_another_kind_is_not_modelled()
     {
         // An_id_given_to_a_lookup_is_converted_to_int_or_smallint_and_may_overflow: a bigint past int, and an int past smallint
-        // where an index key's position is read.
+        // where a filegroup's id or an index key's position is read.
         var doc = Procedure("""
-            SELECT OBJECT_NAME(bi) AS a, OBJECT_NAME(id, bi) AS b,
+            SELECT OBJECT_NAME(bi) AS a, OBJECT_NAME(id, bi) AS b, FILEGROUP_NAME(id) AS c, FILEGROUP_NAME(ti) AS d,
                    INDEXKEY_PROPERTY(id, 1, id, 'ColumnId') AS e, INDEXKEY_PROPERTY(id, 1, 1, 'ColumnId') AS f,
-                   OBJECT_NAME(CAST(2147483648 AS bigint)) AS h,
+                   OBJECT_NAME(CAST(2147483648 AS bigint)) AS h, FILEGROUP_NAME(32767) AS i,
                    OBJECT_ID(id) AS j, OBJECT_NAME(s) AS k, COL_LENGTH('dbo.t', id) AS l, OBJECTPROPERTY(id, 1) AS m, OBJECT_NAME(f) AS n
             FROM dbo.t;
             """);
         Assert.Equal("nvarchar(128) nullable-column out-of-range arithmetic-overflow", Typed(doc, "a"));
         Assert.Equal("nvarchar(128) nullable-column out-of-range arithmetic-overflow", Typed(doc, "b"));
+        Assert.Equal("nvarchar(128) out-of-range arithmetic-overflow", Typed(doc, "c"));
+        Assert.Equal("nvarchar(128) out-of-range", Typed(doc, "d"));
         Assert.Equal("int out-of-range arithmetic-overflow", Typed(doc, "e"));
         Assert.Equal("int out-of-range", Typed(doc, "f"));
         Assert.Equal("nvarchar(128) out-of-range arithmetic-overflow", Typed(doc, "h"));
+        Assert.Equal("nvarchar(128) out-of-range", Typed(doc, "i"));
         Unknown(doc, "j");
         Unknown(doc, "k");
         Unknown(doc, "l");
@@ -63,13 +72,13 @@ public partial class FunctionTests
         // The_catalogue_functions_are_typed_as_the_server_describes_them_and_four_property_functions_are_sql_variant.
         var doc = Procedure("""
             SELECT OBJECTPROPERTY(id, 'IsTable') AS a, COLUMNPROPERTY(id, 'id', 'AllowsNull') AS b, TYPEPROPERTY('int', 'Precision') AS c,
-                   INDEXPROPERTY(id, 'ix', 'IsUnique') AS d,
+                   INDEXPROPERTY(id, 'ix', 'IsUnique') AS d, FILEPROPERTY('x', 'IsLogFile') AS e, FILEGROUPPROPERTY('PRIMARY', 'IsDefault') AS f,
                    FULLTEXTCATALOGPROPERTY('x', 'ItemCount') AS g, FULLTEXTSERVICEPROPERTY('IsFullTextInstalled') AS h,
                    OBJECTPROPERTYEX(id, 'IsTable') AS i, DATABASEPROPERTYEX('master', 'Status') AS j, SERVERPROPERTY('Edition') AS k,
                    ASSEMBLYPROPERTY('x', 'CLRName') AS l, OBJECTPROPERTY(id, ns) AS m
             FROM dbo.t;
             """);
-        foreach (var name in new[] { "a", "b", "c", "d" })
+        foreach (var name in new[] { "a", "b", "c", "d", "e", "f" })
             Assert.Equal("int out-of-range", Typed(doc, name));
 
         // The full-text ones have not been observed on a server with full-text search.
@@ -100,6 +109,20 @@ public partial class FunctionTests
         Assert.Equal("unknown: unsupported-expression", Typed(doc, "a"));
         var reason = Assert.Single(Field(doc, "b").NullableBecause);
         Assert.Equal("NULL for a table, an encrypted module, and a module the caller can't see", reason.Detail);
+    }
+
+    [Fact]
+    public void The_application_locks_are_never_null_whatever_their_arguments()
+    {
+        // Applock_mode_and_applock_test_are_never_null_and_an_error_for_an_argument_they_cannot_use: a NULL argument is an error.
+        var doc = Procedure("""
+            SELECT APPLOCK_MODE('public', s, 'Session') AS a, APPLOCK_TEST('public', ns, 'Shared', 'Session') AS b,
+                   APPLOCK_MODE('public', id, 'Session') AS c
+            FROM dbo.t;
+            """);
+        Assert.Equal("nvarchar(32)", Typed(doc, "a"));
+        Assert.Equal("int", Typed(doc, "b"));
+        Unknown(doc, "c");
     }
 
     [Fact]

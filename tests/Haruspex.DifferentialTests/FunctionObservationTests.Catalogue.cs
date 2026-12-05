@@ -337,13 +337,53 @@ public partial class FunctionObservationTests
     }
 
     [Fact]
+    public async Task Applock_mode_and_applock_test_are_never_null_and_an_error_for_an_argument_they_cannot_use()
+    {
+        // A value with no lock held and with one, owned by the session or by a transaction.
+        Assert.Equal(
+            "a,b: NoLock,1 | c,d: Update,1 | e,f: NoLock,1",
+            (await Run([], """
+                SELECT APPLOCK_MODE(N'public', N'obs_r', N'Session') AS a, APPLOCK_TEST(N'public', N'obs_r', N'Exclusive', N'Session') AS b;
+                DECLARE @r int;
+                EXECUTE @r = sp_getapplock @Resource = N'obs_r', @LockMode = N'Update', @LockOwner = N'Session';
+                SELECT APPLOCK_MODE(N'public', N'obs_r', N'Session') AS c, APPLOCK_TEST(N'public', N'obs_r', N'Exclusive', N'Session') AS d;
+                EXECUTE sp_releaseapplock @Resource = N'obs_r', @LockOwner = N'Session';
+                SELECT APPLOCK_MODE(N'public', N'obs_r', N'Transaction') AS e, APPLOCK_TEST(N'public', N'obs_r', N'Shared', N'Transaction') AS f;
+                """)).ToString());
+
+        // Never NULL: a NULL argument, a principal that isn't one or that the caller isn't a member of, a mode or an owner it
+        // doesn't know, and a transaction's lock outside one, are each an error.
+        Assert.Equal(1230, (await Run([], "DECLARE @n nvarchar(10) = NULL; SELECT APPLOCK_MODE(@n, N'r', N'Session') AS v;")).Error);
+        Assert.Equal(1225, (await Run([], "DECLARE @n nvarchar(10) = NULL; SELECT APPLOCK_MODE(N'public', @n, N'Session') AS v;")).Error);
+        Assert.Equal(1225, (await Run([], "DECLARE @n nvarchar(10) = NULL; SELECT APPLOCK_TEST(N'public', N'r', @n, N'Session') AS v;")).Error);
+        Assert.Equal(1230, (await Run([], "DECLARE @n nvarchar(10) = NULL; SELECT APPLOCK_TEST(@n, N'r', N'Shared', N'Session') AS v;")).Error);
+        Assert.Equal(1202, (await Run([], "SELECT APPLOCK_MODE(N'obs_nothing', N'r', N'Session') AS v;")).Error);
+        Assert.Equal(
+            "v:  | e: 1202",
+            (await Run(Catalogue, """
+                EXECUTE AS USER = 'obs_nobody';
+                BEGIN TRY SELECT APPLOCK_MODE(N'dbo', N'r', N'Session') AS v; END TRY BEGIN CATCH SELECT ERROR_NUMBER() AS e; END CATCH;
+                REVERT;
+                """)).ToString());
+        Assert.Equal(1226, (await Run([], "SELECT APPLOCK_MODE(N'public', N'r', N'obs_nothing') AS v;")).Error);
+        Assert.Equal(1225, (await Run([], "SELECT APPLOCK_TEST(N'public', N'r', N'obs_nothing', N'Session') AS v;")).Error);
+
+        // Outside a transaction, a session's lock is read as within one, and a transaction's is an error.
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        Assert.Equal("ok", await Outcome(scratch, "IF APPLOCK_MODE(N'public', N'r', N'Session') <> N'NoLock' OR APPLOCK_TEST(N'public', N'r', N'Shared', N'Session') <> 1 THROW 50000, N'unexpected', 1;", token));
+        Assert.Equal("3918", await Outcome(scratch, "SELECT APPLOCK_MODE(N'public', N'r', N'Transaction') AS v;", token));
+        Assert.Equal("3918", await Outcome(scratch, "SELECT APPLOCK_TEST(N'public', N'r', N'Shared', N'Transaction') AS v;", token));
+    }
+
+    [Fact]
     public async Task The_property_functions_of_int_are_null_for_a_property_they_do_not_know_or_that_does_not_apply()
     {
         Assert.Equal(
             "a,b,c,d,e,f,g: 1,0,null,null,null,null,null | h,i,j,k,l: 0,null,null,20,null | m,n,o,p,q: 10,null,null,0,8000 | "
-            + "r,s,t,u,v,w: 0,null,null,2,null,null",
+            + "r,s,t,u,v,w: 0,null,null,2,null,null | x,y,z,za,zb,zc: 0,1,0,null,null,null | zd,ze,zf,zg,zh: 0,0,1,null,null",
             (await Run(Catalogue, """
-                DECLARE @n nvarchar(10) = NULL, @t int = OBJECT_ID(N'dbo.obs_cat'), @p int = OBJECT_ID(N'dbo.obs_cat_p');
+                DECLARE @n nvarchar(10) = NULL, @t int = OBJECT_ID(N'dbo.obs_cat'), @p int = OBJECT_ID(N'dbo.obs_cat_p'), @f sysname = FILE_NAME(1);
                 SELECT OBJECTPROPERTY(@t, N'IsTable') AS a, OBJECTPROPERTY(@t, N'IsProcedure') AS b, OBJECTPROPERTY(@t, N'obs_nothing') AS c,
                        OBJECTPROPERTY(@t, N'ExecIsAnsiNullsOn') AS d, OBJECTPROPERTY(-1, N'IsTable') AS e, OBJECTPROPERTY(@p, N'TableHasIdentity') AS f,
                        OBJECTPROPERTY(@t, @n) AS g;
@@ -355,6 +395,11 @@ public partial class FunctionObservationTests
                 SELECT INDEXPROPERTY(@t, N'obs_cat_n', N'IsUnique') AS r, INDEXPROPERTY(@t, N'obs_cat_n', N'obs_nothing') AS s,
                        INDEXPROPERTY(@t, N'obs_nothing', N'IsUnique') AS t, INDEXKEY_PROPERTY(@t, 2, 1, N'ColumnId') AS u,
                        INDEXKEY_PROPERTY(@t, 2, 9, N'ColumnId') AS v, INDEXKEY_PROPERTY(@t, 2, 1, N'obs_nothing') AS w;
+                SELECT FILEPROPERTY(@f, N'IsReadOnly') AS x, FILEPROPERTY(@f, N'IsPrimaryFile') AS y, FILEPROPERTY(@f, N'IsLogFile') AS z,
+                       FILEPROPERTY(@f, N'obs_nothing') AS za, FILEPROPERTY(N'obs_nothing', N'IsLogFile') AS zb, FILEPROPERTY(@f, @n) AS zc;
+                SELECT FILEGROUPPROPERTY(N'PRIMARY', N'IsReadOnly') AS zd, FILEGROUPPROPERTY(N'PRIMARY', N'IsUserDefinedFG') AS ze,
+                       FILEGROUPPROPERTY(N'PRIMARY', N'IsDefault') AS zf, FILEGROUPPROPERTY(N'PRIMARY', N'obs_nothing') AS zg,
+                       FILEGROUPPROPERTY(N'obs_nothing', N'IsDefault') AS zh;
                 """)).ToString());
     }
 
