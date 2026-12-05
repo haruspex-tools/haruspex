@@ -110,7 +110,7 @@ internal sealed partial class Typer
 
     /// <summary>
     /// The type <c>@@DBTS</c> and <c>MIN_ACTIVE_ROWVERSION()</c> give: varbinary(8), not the binary(8) a rowversion column holds, and a
-    /// value, not a column the server stamps (observed: The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_activation_or_at_startup).
+    /// value, not a column the server stamps (observed: The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_a_transaction_or_activation).
     /// </summary>
     private static ScalarType RowversionValue => new(BuiltInType.VarBinary, 8);
 

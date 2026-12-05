@@ -146,6 +146,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0170](0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md) | 4 Dec 2026 | The IR carries an xml schema collection's and a CLR type's definition |
 | [0171](0171-a-name-is-deprecated-before-it-is-removed.md) | 4 Dec 2026 | A name is deprecated before it is removed |
 | [0172](0172-a-coverage-bar-that-can-t-fall-unnoticed.md) | 4 Dec 2026 | A coverage bar that can't fall unnoticed |
+| [0173](0173-a-session-or-server-value-is-typed-as-observed-in-every-state-a-client-can-make.md) | 5 Dec 2026 | A session or server value is typed as observed in every state a client can make |
 
 ## Writing a record
 

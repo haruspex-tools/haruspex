@@ -237,7 +237,7 @@ internal sealed partial class Typer
             // A stored column is never a constant NULL, the one thing COALESCE drops, so with one first it stays a choice.
             CoalesceExpression coalesce => (Binder.Reference(coalesce.Expressions[0]) is { } first && stored(first)) || coalesce.Expressions.All(Kept),
             LeftFunctionCall or RightFunctionCall or AtTimeZoneCall => true,
-            ParameterlessCall { ParameterlessCallType: ParameterlessCallType.CurrentTimestamp } => true,
+            ParameterlessCall { ParameterlessCallType: ParameterlessCallType.CurrentTimestamp or ParameterlessCallType.CurrentUser or ParameterlessCallType.SessionUser or ParameterlessCallType.SystemUser or ParameterlessCallType.User } => true,
             FunctionCall { CallTarget: not null } method => XmlMethods.Named(method.FunctionName.Value) is not null,
             FunctionCall { OverClause: not null } call => BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Window) is not null,
             FunctionCall call => BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) is not null

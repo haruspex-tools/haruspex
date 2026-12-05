@@ -129,7 +129,9 @@ public partial class FunctionTableTests
     /// </summary>
     private static bool Calls(string body, BuiltInFunction function)
     {
-        if (function == ScalarFunctions.CurrentTimestamp || function == ScalarFunctions.AtTimeZone || function == RowsetFunctions.OpenJson)
+        // The forms ScriptDom parses as nodes of their own, without parentheses.
+        BuiltInFunction[] bare = [ScalarFunctions.CurrentTimestamp, ScalarFunctions.AtTimeZone, RowsetFunctions.OpenJson, ScalarFunctions.CurrentUser, ScalarFunctions.SessionUser, ScalarFunctions.SystemUser, ScalarFunctions.User];
+        if (bare.Contains(function))
             return Regex.IsMatch(body, $@"\b{function.Name}\b", RegexOptions.IgnoreCase);
         if (function == ScalarFunctions.NextValueFor)
             return Regex.IsMatch(body, @"\bNEXT\s+VALUE\s+FOR\b", RegexOptions.IgnoreCase);
@@ -169,8 +171,8 @@ public partial class FunctionTableTests
     /// </summary>
     private static BuiltInFunction? CalledIn(string expression)
     {
-        if (expression == "CURRENT_TIMESTAMP")
-            return ScalarFunctions.CurrentTimestamp;
+        if (expression is "CURRENT_TIMESTAMP" or "CURRENT_USER" or "SESSION_USER" or "SYSTEM_USER" or "USER")
+            return BuiltInFunctions.Named(expression, FunctionForm.Scalar);
         if (expression.StartsWith("@@", StringComparison.Ordinal))
             return BuiltInFunctions.Named(expression, FunctionForm.Scalar);
         if (Regex.IsMatch(expression, @"^\w+ AT TIME ZONE [\w']+$"))

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 
 namespace Haruspex.DifferentialTests.Server;
@@ -43,6 +44,27 @@ internal static class ContainerStart
     /// then fills with the crash handler's own complaints (observed with the pinned image: about 200 lines of them).
     /// </summary>
     private const int LogLines = 100;
+
+    /// <summary>
+    /// Skips the test when there is no Docker, or fails it when <c>HARUSPEX_REQUIRE_SQLSERVER=1</c>, as the differential tests do:
+    /// for a test that starts a container of its own, beside the shared server.
+    /// </summary>
+    /// <param name="skipped">What the skip says can't be done, after "Docker isn't available, so".</param>
+    internal static void RequireDocker(string skipped)
+    {
+        try
+        {
+            _ = new ContainerBuilder(SqlServerFixture.Image).Build();
+        }
+#pragma warning disable CA1031 // As the fixture: whatever stops Testcontainers (no Docker; a Docker host over SSH, which throws from a type initialiser) is a reason to skip.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            if (Environment.GetEnvironmentVariable(SqlServerFixture.RequireVariable) == "1")
+                Assert.Fail($"{SqlServerFixture.RequireVariable}=1, but Docker isn't available: {e.Message}");
+            Assert.Skip($"Docker isn't available, so {skipped}: {e.Message}");
+        }
+    }
 
     /// <summary>
     /// Makes a container with <paramref name="build"/> (given the attempt's number, from 1) and starts it, making and starting

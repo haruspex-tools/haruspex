@@ -63,7 +63,7 @@ public partial class FunctionTests
     [Fact]
     public void The_session_and_server_values_never_null_are_their_types_wherever_they_are_read()
     {
-        // The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_activation_or_at_startup: in a
+        // The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_a_transaction_or_activation: in a
         // CATCH and after an INSERT alike, in any case, and a call given an argument it takes none of is not modelled.
         var doc = Procedure("""
             BEGIN TRY
@@ -100,6 +100,50 @@ public partial class FunctionTests
             Assert.NotEqual(IrFactSourceKind.Engine, facets?.Min?.From.Kind);
             Assert.Null(facets?.Values);
         }
+    }
+
+    [Fact]
+    public void What_the_client_sent_the_servers_version_the_language_and_the_transaction_are_never_null()
+    {
+        // App_name_and_host_name_are_nvarchar_128_and_empty_not_null_for_a_client_that_sends_neither, and
+        // The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_a_transaction_or_activation:
+        // a client that leaves a name out gives the empty string; the server describes each as nullable, but none was NULL in any
+        // state, as XACT_STATE.
+        var doc = Procedure("SELECT APP_NAME() AS a, HOST_NAME() AS b, @@VERSION AS c, @@LANGUAGE AS d, CURRENT_TRANSACTION_ID() AS e, app_name() AS f, APP_NAME(1) AS g;");
+        Assert.Equal("nvarchar(128)", Typed(doc, "a"));
+        Assert.Equal("nvarchar(128)", Typed(doc, "b"));
+        Assert.Equal("nvarchar(300)", Typed(doc, "c"));
+        Assert.Equal("nvarchar(128)", Typed(doc, "d"));
+        Assert.Equal("bigint", Typed(doc, "e"));
+        Assert.Equal("nvarchar(128)", Typed(doc, "f"));
+        Unknown(doc, "g");
+    }
+
+    [Fact]
+    public void The_servers_name_is_session_state_and_its_service_name_unknown()
+    {
+        // A_startup_procedure_gets_every_value_and_servername_is_null_on_a_server_with_no_local_name: NULL on a server whose name
+        // was dropped. A named
+        // instance's @@SERVICENAME needs a Windows server, which wasn't observed.
+        var doc = Procedure("SELECT @@SERVERNAME AS a, @@SERVICENAME AS b;");
+        Assert.Equal("nvarchar(128) session-state", Typed(doc, "a"));
+        Assert.Equal("NULL on a server with no local name", Assert.Single(Field(doc, "a").NullableBecause).Detail);
+        Assert.Equal("unknown: unsupported-expression", Typed(doc, "b"));
+        Assert.Contains(doc.Unknowns, u => u.Detail.Contains("Windows", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_login_functions_stay_unknown_until_a_windows_server_is_observed()
+    {
+        // The_login_functions_are_nvarchar_int_or_varbinary_and_null_for_a_user_without_a_login_or_a_login_that_is_missing: a login
+        // through a Windows group can't be observed on Linux, so none is typed, in any form (decision 0173).
+        var doc = Procedure("""
+            SELECT CURRENT_USER AS a, SESSION_USER AS b, SYSTEM_USER AS c, USER AS d, SUSER_ID() AS e, SUSER_SID() AS f, SUSER_NAME() AS g,
+                   SUSER_SNAME() AS h, ORIGINAL_LOGIN() AS i, SUSER_SNAME(0x01) AS j, SUSER_ID(N'sa') AS k;
+            """);
+        foreach (var name in new[] { "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k" })
+            Assert.Equal("unknown: unsupported-expression", Typed(doc, name));
+        Assert.Contains(doc.Unknowns, u => u.Detail.Contains("Windows group", StringComparison.Ordinal));
     }
 
     [Fact]

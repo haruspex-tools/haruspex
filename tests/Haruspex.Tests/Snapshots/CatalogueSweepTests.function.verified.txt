@@ -4277,6 +4277,22 @@ SESSIONPROPERTY(N'ab') -> unknown unsupported-sql-type: SESSIONPROPERTY(N'ab'): 
 SESSIONPROPERTY(1e0) -> unknown unsupported-sql-type: SESSIONPROPERTY(1e0): its result is sql_variant, which is not modelled yet.
 SESSIONPROPERTY($1) -> unknown unsupported-sql-type: SESSIONPROPERTY($1): its result is sql_variant, which is not modelled yet.
 NEWSEQUENTIALID() -> unknown unsupported-expression: NEWSEQUENTIALID(): the server takes NEWSEQUENTIALID only in a uniqueidentifier column's DEFAULT, and refuses a procedure that calls it (302).
+APP_NAME() -> nvarchar(128) string {length<=128}
+HOST_NAME() -> nvarchar(128) string {length<=128}
+@@VERSION -> nvarchar(300) string {length<=300}
+@@LANGUAGE -> nvarchar(128) string {length<=128}
+CURRENT_TRANSACTION_ID() -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
+@@SERVERNAME -> nvarchar(128) string null:session-state {length<=128}
+@@SERVICENAME -> unknown unsupported-expression: @@SERVICENAME: @@SERVICENAME is nvarchar(128), but whether it can be NULL depends on the installation, and a named instance on Windows has not been observed.
+CURRENT_USER -> unknown unsupported-expression: CURRENT_USER: a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+SESSION_USER -> unknown unsupported-expression: SESSION_USER: a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+SYSTEM_USER -> unknown unsupported-expression: SYSTEM_USER: a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+USER -> unknown unsupported-expression: USER: a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+SUSER_ID() -> unknown unsupported-expression: SUSER_ID(): a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+SUSER_SID() -> unknown unsupported-expression: SUSER_SID(): a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+SUSER_NAME() -> unknown unsupported-expression: SUSER_NAME(): a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+SUSER_SNAME() -> unknown unsupported-expression: SUSER_SNAME(): a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+ORIGINAL_LOGIN() -> unknown unsupported-expression: ORIGINAL_LOGIN(): a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
 HASHBYTES('SHA2_256', bt) -> unknown unsupported-expression: HASHBYTES('SHA2_256', bt): HASHBYTES of a value that is neither text nor binary, or by an algorithm that is not text, is not modelled.
 HASHBYTES('SHA2_256', ti) -> unknown unsupported-expression: HASHBYTES('SHA2_256', ti): HASHBYTES of a value that is neither text nor binary, or by an algorithm that is not text, is not modelled.
 HASHBYTES('SHA2_256', si) -> unknown unsupported-expression: HASHBYTES('SHA2_256', si): HASHBYTES of a value that is neither text nor binary, or by an algorithm that is not text, is not modelled.

@@ -31,6 +31,7 @@ dbcc
 dbts
 dflt
 dropextendedproperty
+dropserver
 eomonth
 executesql
 filegroup
@@ -93,6 +94,7 @@ parsename
 parseonly
 patindex
 preparedocument
+procoption
 quotename
 raiserror
 readcommitted
@@ -125,6 +127,7 @@ smalldatetime
 smalldatetimefromparts
 smallint
 smallmoney
+sname
 spid
 sqlaudit
 stdev

@@ -67,6 +67,8 @@ internal static class CatalogueSweep
         "@@SPID", "@@PROCID", "@@NESTLEVEL", "@@OPTIONS", "@@TEXTSIZE", "@@LOCK_TIMEOUT", "@@MAX_CONNECTIONS", "@@MAX_PRECISION", "@@LANGID",
         "@@DBTS", "MIN_ACTIVE_ROWVERSION()", "HOST_ID()", "CURRENT_REQUEST_ID()", "CONTEXT_INFO()", "@@REMSERVER", "GETANSINULL()",
         "GETANSINULL({0})", "SESSION_CONTEXT({0})", "CONNECTIONPROPERTY({0})", "SESSIONPROPERTY({0})", "NEWSEQUENTIALID()",
+        "APP_NAME()", "HOST_NAME()", "@@VERSION", "@@LANGUAGE", "CURRENT_TRANSACTION_ID()", "@@SERVERNAME", "@@SERVICENAME",
+        "CURRENT_USER", "SESSION_USER", "SYSTEM_USER", "USER", "SUSER_ID()", "SUSER_SID()", "SUSER_NAME()", "SUSER_SNAME()", "ORIGINAL_LOGIN()",
         "HASHBYTES('SHA2_256', {0})", "HASHBYTES({0}, 'a')", "COMPRESS({0})", "DECOMPRESS({0})",
         "REGEXP_REPLACE({0}, 'a', 'bb')", "REGEXP_REPLACE('abc', 'b', 'x', {0})", "REGEXP_SUBSTR({0}, '.')", "REGEXP_SUBSTR('abc', {0})",
         "REGEXP_INSTR({0}, 'a')", "REGEXP_INSTR('abc', 'b', 1, 1, {0})", "REGEXP_COUNT({0}, '.')", "REGEXP_COUNT('abc', 'b', {0})",
