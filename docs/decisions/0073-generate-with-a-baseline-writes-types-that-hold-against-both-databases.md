@@ -103,8 +103,38 @@ the candidate's procedure reads or calls, which the baseline's doesn't share, so
 that was there before: the combined results were already unlisted, so the declaration never was in effect, and no message said so;
 the IR said it was.
 
+**Amended** (5 Dec 2026). A source baseline is read with the config file, which describes the release, so an entry the baseline's
+procedure can't take is no longer an error there. It isn't applied to the baseline, and the baseline's own inference stands at
+that place: an entry for a procedure the release adds (HAR4101, HAR4102), a path override whose path its results don't have or
+whose claim its value can't take (HAR4104 to HAR4109, the entry whole, so that no part of a claim stands without the rest),
+declared results that differ from those it infers (HAR4201), and `sets` for results it can't list (HAR4112). Each entry is
+judged by its own place, so one the baseline takes is still applied. A release that lists what the deployed database runs as
+dynamic SQL, and adds a `paths` entry for the new results, could otherwise only be generated against an IR baseline or with the
+entry removed. Generated on its own, the baseline refuses such an entry as ever, and so does the release: a plain run is
+unchanged.
+
+This follows the decision's reading of named sets. `sets` was relaxed when generating against a baseline was reviewed (18
+Nov 2026, `ce6700e9`): the list names the source's sets, so a baseline that returns another number of them took names by position
+rather than stopping the run. `paths` and the other entries describe the source in the same way, and nothing kept them strict on
+purpose; they weren't considered then.
+
+So that nothing is dropped silently, a claim declared of the release's results is kept in the combined output only where the
+combined value still rests on it. Not where the baseline's results can't be listed (above), nor where its value at the claim's
+place is wider: it may be null against a not-null claim, its value set isn't known to be exact against an exact one, or it is of
+another type than a declared one, a union with the declared type among its variants included, since the claim is of the whole
+value and a path can't name a variant. The combined value is then the wider one, true of both databases without the claim. Each
+claim left out is said, with set names the release gives results the baseline can't list ([HAR6048](../diagnostics/HAR6048.md),
+widened). A claim on a key only the release returns is kept: the baseline never sends the key. An entry for a procedure the release
+adds is said by HAR6035. A release's declared results the baseline infers otherwise stay the candidate's claim, under combined
+results that widen both. This closes a hole that was already there for an IR baseline written before a claim: the combined IR kept
+the claim, though the combined type had widened it away (a not-null claim on a nullable value, for one).
+
+`check --baseline` reads the baseline the same way, so it judges by the same rules
+([decision 0068](0068-a-baseline-fits-when-the-running-application-accepts-every-value.md)).
+
 **In the code:** `IrCombination`, `IrCombined`, `IrCombinationFinding`; `CombinedTypes`, `Baseline` and `ModuleRun` in the CLI;
-`IrCombinationTests`, `GenerateBaselineTests` and, on the server, `CombinedTypesTests`; [HAR6033](../diagnostics/HAR6033.md) to
+`HaruspexConfig.AppliedToBaseline`, `ConfigApplying` and `OverrideApplier`; `IrCombinationTests`, `GenerateBaselineTests`,
+`ConfigApplicationTests` and, on the server, `CombinedTypesTests`; [HAR6033](../diagnostics/HAR6033.md) to
 [HAR6036](../diagnostics/HAR6036.md), and [HAR6048](../diagnostics/HAR6048.md).
 
 **Amended** (19 Nov 2026, [decision 0077](0077-the-ir-carries-a-table-type-s-definition.md)). A table-valued parameter narrows as any

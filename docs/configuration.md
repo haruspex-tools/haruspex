@@ -1229,6 +1229,14 @@ procedure the baseline doesn't have can't be combined, nor one whose text differ
 sets are read from a source baseline by position, so a procedure whose `sets` name one set more or fewer than the baseline returns
 is combined, not refused.
 
+A source baseline is read with this config file, which describes the release, so an entry the baseline's procedure can't take is
+not applied there, and its own inference stands at that place: an entry for a procedure the release adds, a path override whose
+path its results don't have or whose claim its value can't take (the entry whole), declared results that differ from those it
+infers, and `sets` for results it can't list. A claim declared of the release's results is kept in the combined output only where
+it holds of both databases: not where the baseline's results can't be listed, nor where the baseline's value at its place may be
+null, isn't known to be exact or is of another type. A claim on a key only the release returns is kept. Each claim left out is said
+(HAR6048). Generated on its own, the baseline refuses such an entry as ever.
+
 A parameter typed by an `xml` schema collection or of a CLR type fits only where both sides hold its definition alike
 ([decision 0170](decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md)). A collection's
 schemas are compared by a digest of each, which reads past comments, layout and the order of attributes but not prefixes or

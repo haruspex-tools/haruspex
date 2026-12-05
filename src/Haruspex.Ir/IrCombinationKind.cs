@@ -24,4 +24,11 @@ public enum IrCombinationKind
     /// arrives. Said once for the object, naming each, so that no declaration is dropped silently.
     /// </summary>
     ClaimsOutOfEffect,
+
+    /// <summary>
+    /// Claims declared of a place in results both list (a field's not-null, type or exact values) that the combined value no
+    /// longer rests on, since the baseline's value there is wider: read from an IR file written before the claim, or from a source
+    /// whose procedure couldn't take it. Said once for the object, naming each, so that no claim is dropped silently.
+    /// </summary>
+    ClaimsWidened,
 }
