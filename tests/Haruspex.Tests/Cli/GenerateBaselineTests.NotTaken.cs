@@ -79,10 +79,10 @@ public partial class GenerateBaselineTests
             null, null, Accounted.InReleaseOnly, Accounted.InReleaseOnly),
 
         // Results the release declares, which differ from those the deployed procedure lists: its inference stands, and the
-        // release's declaration is the candidate's, whose combined results hold of both.
+        // combined results take it too, so they aren't the declaration's alone.
         new("declared results, other shape", GetOrderOfOldShape, GetOrderDynamically, "shop.get_order",
             """{ "results": { "rowset": { "type": "object", "properties": { "order_id": { "type": "integer" }, "status": { "type": "string" } }, "required": ["order_id", "status"] } }, "why": "It returns the order's id and status." }""",
-            "results", IrOverrideSetting.Results, Accounted.Kept, Accounted.Kept),
+            "results", IrOverrideSetting.Results, Accounted.OutOfEffect, Accounted.OutOfEffect),
     ];
 
     /// <summary>The case's project, with its entry in the config file only once <paramref name="withEntry"/>.</summary>

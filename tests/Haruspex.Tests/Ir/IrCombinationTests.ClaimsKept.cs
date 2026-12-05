@@ -105,4 +105,20 @@ public partial class IrCombinationTests
             [$"claims out of effect: shop.get_order results: the claims declared of its results aren't in effect (its set names), since the baseline's result sets can't be listed (dynamic-sql at {why.At}: {why.Detail.TrimEnd('.')})"],
             combined.Findings.Select(f => f.ToString()));
     }
+
+    [Fact]
+    public void Declared_results_are_said_out_of_effect_where_the_baseline_infers_its_own_and_the_claims_it_bears_out_stay()
+    {
+        // The release declares what the deployed procedure infers: the combined results take the baseline's inference too, so
+        // "declared, not inferred" isn't true of what the deployed database returns. The field claims the combined values show stay.
+        var combined = Combine(Infer(GetOrder), Declared(Infer(GetOrder)));
+
+        Assert.DoesNotContain(combined.Document.Overrides, o => o.Setting == IrOverrideSetting.Results);
+        Assert.Contains(combined.Document.Overrides, o => o.Path == "results[0][].order_id" && o.Setting == IrOverrideSetting.NotNull);
+        var finding = Assert.Single(combined.Findings);
+        Assert.Equal(IrCombinationKind.ClaimsWidened, finding.Kind);
+        Assert.Equal(
+            "the claims declared of its results aren't in effect where the baseline's values are wider (its declared results, where the baseline infers its own)",
+            finding.What);
+    }
 }

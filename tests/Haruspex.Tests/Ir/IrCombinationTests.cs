@@ -613,9 +613,9 @@ public partial class IrCombinationTests
     }
 
     [Fact]
-    public void Claims_out_of_effect_go_unsaid_where_both_list_the_results_or_neither_does_or_the_claims_are_inference_s()
+    public void Claims_out_of_effect_go_unsaid_where_both_declare_the_results_or_neither_lists_them_or_the_claims_are_inference_s()
     {
-        Assert.Empty(Combine(Infer(GetOrder), Declared(Infer(GetOrder))).Findings);
+        Assert.Empty(Combine(Declared(Infer(GetOrder)), Declared(Infer(GetOrder))).Findings);
         Assert.Empty(Combine(Infer(GetOrderDynamically), Declared(Infer(GetOrderDynamically))).Findings);
 
         // Inference's own claims rest on what the candidate's procedure reads or calls, which the baseline's doesn't share: dropping

@@ -7,9 +7,10 @@ public static partial class IrCombination
     private sealed partial class Combiner
     {
         /// <summary>
-        /// The candidate's claims declared of a place in results both list (a field's not-null, type or exact values) that the
-        /// combined value no longer rests on, each said, once for the object: the baseline's value there is wider, so the widened
-        /// one holds of both databases without the claim, and keeping the claim would say a declaration is in effect that isn't.
+        /// The candidate's claims declared of a place in results both list (a field's not-null, type or exact values), and its
+        /// declared results where the baseline infers its own, that the combined value no longer rests on, each said, once for the
+        /// object: the baseline's value there is wider, so the widened one holds of both databases without the claim, and keeping
+        /// the claim would say a declaration is in effect that isn't.
         /// The baseline was an IR file written before the claim, or a source whose procedure couldn't take it, where the config
         /// file is applied to it (<c>HaruspexConfig.AppliedToBaseline</c>). A claim on a key only the candidate returns rests on
         /// the candidate's value alone, which the baseline never sends, and stays; so does one the candidate's own value doesn't
@@ -37,6 +38,17 @@ public static partial class IrCombination
                         IrOverrideSetting.Type => $"{claim.Path} of a declared type, where the baseline's is of another type",
                         _ => $"{claim.Path} with exact values, where the baseline's aren't known to be exact",
                     });
+                }
+
+                // Declared results are a claim only where the candidate's procedure can't list them (inference that lists them
+                // checks a declaration instead, HAR4201), so a baseline that lists its own has inferred them: the combined results
+                // take what it infers too, and "declared, not inferred" isn't true of what the baseline's database returns.
+                if (candidate.Overrides.FirstOrDefault(o => o.Object == obj.Id && o.Via is null && o.Path == "results" && o.Setting == IrOverrideSetting.Results) is { } declared
+                    && baseline.Objects.FirstOrDefault(o => o.Id == obj.Id) is { Results: not null }
+                    && !baseline.Overrides.Any(o => o.Object == obj.Id && o.Via is null && o.Path == "results" && o.Setting == IrOverrideSetting.Results))
+                {
+                    widened.Add(declared);
+                    claims.Add("its declared results, where the baseline infers its own");
                 }
 
                 if (claims.Count > 0)

@@ -126,8 +126,10 @@ another type than a declared one, a union with the declared type among its varia
 value and a path can't name a variant. The combined value is then the wider one, true of both databases without the claim. Each
 claim left out is said, with set names the release gives results the baseline can't list ([HAR6048](../diagnostics/HAR6048.md),
 widened). A claim on a key only the release returns is kept: the baseline never sends the key. An entry for a procedure the release
-adds is said by HAR6035. A release's declared results the baseline infers otherwise stay the candidate's claim, under combined
-results that widen both. This closes a hole that was already there for an IR baseline written before a claim: the combined IR kept
+adds is said by HAR6035. Nor are a release's declared results kept where the baseline infers its own, whether it infers them
+otherwise or alike: the combined results take the baseline's inference too, so "declared, not inferred" isn't true of what the
+deployed database returns, and the generated schema would say it of a key only the baseline sends. They are kept where the
+baseline declares its results as well. This closes a hole that was already there for an IR baseline written before a claim: the combined IR kept
 the claim, though the combined type had widened it away (a not-null claim on a nullable value, for one).
 
 `check --baseline` reads the baseline the same way, so it judges by the same rules
