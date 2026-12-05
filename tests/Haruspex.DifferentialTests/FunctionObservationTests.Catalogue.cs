@@ -151,15 +151,15 @@ public partial class FunctionObservationTests
         // To a user granted nothing, the database's objects and what they hold are hidden, and so are model and msdb; its
         // schemas, its files and filegroups, the current database and the user itself are not.
         Assert.Equal(
-            "a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u: null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,v,v,v,v,v,v",
+            "a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,oa,p,q,r,s,t,u: null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,v,v,v,v,v,v",
             (await Run(Catalogue, """
-                DECLARE @t int = OBJECT_ID(N'dbo.obs_cat'), @p int = OBJECT_ID(N'dbo.obs_cat_p');
+                DECLARE @t int = OBJECT_ID(N'dbo.obs_cat'), @p int = OBJECT_ID(N'dbo.obs_cat_p'), @ty int = TYPE_ID(N'dbo.obs_code');
                 EXECUTE AS USER = 'obs_nobody';
                 SELECT OBJECT_ID(N'dbo.obs_cat') AS a, OBJECT_NAME(@t) AS b, OBJECT_SCHEMA_NAME(@t) AS c, COL_NAME(@t, 1) AS d,
                        COL_LENGTH(N'dbo.obs_cat', N'id') AS e, INDEX_COL(N'dbo.obs_cat', 2, 1) AS f, OBJECT_DEFINITION(@p) AS g, STATS_DATE(@t, 1) AS h,
                        OBJECTPROPERTY(@t, N'IsTable') AS i, COLUMNPROPERTY(@t, N'id', N'AllowsNull') AS j, INDEXPROPERTY(@t, N'obs_cat_n', N'IsUnique') AS k,
                        INDEXKEY_PROPERTY(@t, 2, 1, N'ColumnId') AS l, TYPE_ID(N'dbo.obs_code') AS m, TYPEPROPERTY(N'dbo.obs_code', N'Precision') AS n,
-                       DB_ID(N'model') AS o,
+                       DB_ID(N'model') AS o, TYPE_NAME(@ty) AS oa,
                        IIF(SCHEMA_NAME(SCHEMA_ID(N'dbo')) IS NULL, 'null', 'v') AS p, IIF(DB_ID() IS NULL, 'null', 'v') AS q,
                        IIF(FILE_NAME(1) IS NULL, 'null', 'v') AS r, IIF(FILEGROUP_NAME(1) IS NULL, 'null', 'v') AS s,
                        IIF(DATABASE_PRINCIPAL_ID() IS NULL, 'null', 'v') AS t, IIF(TYPE_ID(N'int') IS NULL, 'null', 'v') AS u;
@@ -186,7 +186,7 @@ public partial class FunctionObservationTests
     }
 
     [Fact]
-    public async Task Original_db_name_is_the_database_a_login_named_or_its_default_and_never_null()
+    public async Task Original_db_name_is_the_database_a_login_named_or_empty_and_never_null()
     {
         // A client that names no database opens its login's default, and ORIGINAL_DB_NAME() is the empty string, not NULL; one
         // that names a database gets that one's name. A login whose default database was dropped can't open a session without naming one

@@ -3319,7 +3319,7 @@ renamed, or hidden from the caller, so a lookup of it is nullable too. Observed 
 - **`DATABASE_PRINCIPAL_ID()`** names the caller, as the login functions do, and is not modelled until a login through a Windows
   group is observed. **`ORIGINAL_DB_NAME()`** is `nvarchar(128)`, never null: the database the login named, and an empty string
   for a client that names none and in a startup procedure, which no client opened. A login whose default database was dropped
-  can't connect without naming one (`Original_db_name_is_the_database_a_login_named_or_its_default_and_never_null`, and the
+  can't connect without naming one (`Original_db_name_is_the_database_a_login_named_or_empty_and_never_null`, and the
   session functions' never-null and startup observations).
 - Each is there at every compatibility level from 100 (`The_catalogue_functions_are_there_at_every_compatibility_level`).
 

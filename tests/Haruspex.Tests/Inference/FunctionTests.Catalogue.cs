@@ -128,7 +128,7 @@ public partial class FunctionTests
     [Fact]
     public void The_callers_principal_is_not_modelled_and_the_original_database_never_null()
     {
-        // Original_db_name_is_the_database_a_login_named_or_its_default_and_never_null, and the session functions' never-null and startup
+        // Original_db_name_is_the_database_a_login_named_or_empty_and_never_null, and the session functions' never-null and startup
         // observations: an empty string for a client that names no database and in a startup procedure, never NULL.
         var doc = Procedure("SELECT DATABASE_PRINCIPAL_ID() AS a, ORIGINAL_DB_NAME() AS b FROM dbo.t;");
         Assert.Equal("unknown: unsupported-expression", Typed(doc, "a"));
