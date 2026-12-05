@@ -197,3 +197,4 @@ HAR6043 W A baseline whose claims are another build's [Haruspex.Cli.CliCodes.Bas
 HAR6044 E Several sources name a project or a package [Haruspex.Cli.CliCodes.SourcesNotFolders]
 HAR6045 E A file haruspex would write breaks its schema [Haruspex.Cli.CliCodes.NotConformant]
 HAR6047 W A deprecated name on the command line [Haruspex.Cli.CliCodes.DeprecatedName]
+HAR6048 W Claims declared of results the baseline can't list [Haruspex.Cli.CliCodes.ClaimsOutOfEffect]

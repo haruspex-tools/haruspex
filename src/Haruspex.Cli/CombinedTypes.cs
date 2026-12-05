@@ -26,11 +26,21 @@ internal static class CombinedTypes
         }
 
         var combined = IrCombination.Of(baseline.Document, own, new IrFitOptions { StrictObjects = config.Objects == ObjectsPolicy.Strict });
-        return new Succeeded<(IrDocument, EquatableArray<Diagnostic>)>((combined.Document, [.. combined.Findings.Select(f => Said(f, own, project))]));
+        return new Succeeded<(IrDocument, EquatableArray<Diagnostic>)>((combined.Document, [.. combined.Findings.Select(f => Said(f, own, project, baseline.IsIr, shown))]));
     }
 
-    /// <summary>A finding as a diagnostic at its procedure: an error for a change that can't be bridged, a warning otherwise.</summary>
-    private static Diagnostic Said(IrCombinationFinding finding, IrDocument own, SqlProject project)
+    /// <summary>
+    /// A finding as a diagnostic at its procedure: an error for a change that can't be bridged, a warning otherwise. One that names
+    /// the baseline names it as <paramref name="shown"/>, as the command line or the config file gave it.
+    /// </summary>
+    /// <remarks>
+    /// Claims out of effect have a remedy only where the claims include declared results and the baseline is an IR file, to which
+    /// the config file isn't applied: given as its source, it is read with the config file's declaration, which lists them. A source
+    /// baseline was already read with it, so its procedure can't list them whatever the config file says (the declaration may be
+    /// the release's SQL, decision 0152); and a path override lists nothing, so a baseline read with one still can't (and refuses
+    /// it, HAR4104). There the claims wait for the baseline to list the results.
+    /// </remarks>
+    private static Diagnostic Said(IrCombinationFinding finding, IrDocument own, SqlProject project, bool fromIr, string shown)
     {
         var at = $"{finding.Object}{(finding.Path.Length == 0 ? "" : " " + finding.Path)}";
         var (code, message) = finding.Kind switch
@@ -38,6 +48,9 @@ internal static class CombinedTypes
             IrCombinationKind.Unbridgeable => (CliCodes.Unbridgeable, $"{at}: {finding.What}. Until then the module leaves out its function and types, since none works against both databases."),
             IrCombinationKind.PossibleRename => (CliCodes.PossibleRename, $"{at}: {finding.What}. The combined type has both keys, each optional."),
             IrCombinationKind.OnlyInCandidate or IrCombinationKind.OnlyInBaseline => (CliCodes.InOneDatabase, $"{at}: {finding.What}; the module leaves it out until the baseline moves on."),
+            IrCombinationKind.ClaimsOutOfEffect when fromIr && own.Overrides.Any(o => o.Object == finding.Object && o.Path == "results" && o.Setting == IrOverrideSetting.Results && o.Via is null)
+                => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. The baseline {shown} is an IR file, to which the config file isn't applied: where the config file declares the results, give the baseline as its source (a .dacpac, a .sqlproj or a folder), which is read with it; otherwise the claims take effect once the baseline lists the results."),
+            IrCombinationKind.ClaimsOutOfEffect => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. They take effect once the baseline lists the results."),
         };
 
         // A procedure only the baseline has is placed nowhere: its place is in the baseline's source, not the module's.

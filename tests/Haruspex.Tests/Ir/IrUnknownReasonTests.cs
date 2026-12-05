@@ -7,8 +7,9 @@ namespace Haruspex.Tests.Ir;
 /// Every unknown carries its reason, a sentence saying why and where in the source it arose
 /// (<c>docs/decisions/0002-unknown-with-a-reason-never-a-guess.md</c>). An unknown value's reason is part of its type; the sentence
 /// and the place are its entry in the document's <c>unknowns</c>, for its object, with that reason. A procedure whose results can't
-/// be listed is unknown as a whole, and its entry is at the path <c>results</c>. Held here on every document haruspex writes for the
-/// fixtures and the corpora, as it is and in the combinations <c>generate</c> makes of it with a baseline.
+/// be listed is unknown as a whole, and its entry is at the path <c>results</c>, with nothing else of the document pointing into
+/// them: no unknown and no claim a person made (an override) below or at results that aren't there. Held here on every document
+/// haruspex writes for the fixtures and the corpora, as it is and in the combinations <c>generate</c> makes of it with a baseline.
 /// </summary>
 public class IrUnknownReasonTests
 {
@@ -56,14 +57,17 @@ public class IrUnknownReasonTests
     /// <summary>
     /// The document says why each thing in it is unknown, and so does every combination <c>generate</c> may make of it with a
     /// baseline: with itself; as the baseline of a candidate that lists the results it can't (the change a later database, or a
-    /// later haruspex, makes), and the other way round; and as the baseline of a candidate that types every field it leaves
-    /// unknown. In the last two only the baseline can say why.
+    /// later haruspex, makes), and the other way round; as the baseline of a candidate that types every field it leaves
+    /// unknown; and as the candidate of a baseline whose results can't be listed anywhere (dynamic SQL in every procedure), and
+    /// the other way round. Where only the baseline can say why, its entry is the one there; where the combined results can't be
+    /// listed, nothing of the document's own points into them.
     /// </summary>
     private static void AssertEveryUnknownHasItsEntry(IrDocument document) => AssertEveryUnknownHasItsEntry(document, combine: true);
 
     private static void AssertEveryUnknownHasItsEntry(IrDocument document, bool combine)
     {
         Assert.Empty(WithoutEntry(document));
+        Assert.Empty(PointingAtNothing(document));
         if (!combine || document.Source.Baseline is not null)
             return;
 
@@ -78,8 +82,47 @@ public class IrUnknownReasonTests
             Objects = [.. document.Objects.Select(o => o.Results is { } results ? o with { Results = [.. results.Select(r => r with { Type = Typed(r.Type) })] } : o)],
             Unknowns = [.. document.Unknowns.Where(u => !u.Path.StartsWith("results[", StringComparison.Ordinal))],
         };
-        foreach (var (baseline, candidate) in new[] { (document, document), (document, listed), (listed, document), (document, typed) })
-            Assert.Empty(WithoutEntry(IrCombination.Of(baseline, candidate, new IrFitOptions()).Document));
+        var unlisted = Unlisted(document);
+        foreach (var (baseline, candidate) in new[] { (document, document), (document, listed), (listed, document), (document, typed), (unlisted, document), (document, unlisted) })
+        {
+            var combined = IrCombination.Of(baseline, candidate, new IrFitOptions()).Document;
+            Assert.Empty(WithoutEntry(combined));
+            Assert.Empty(PointingAtNothing(combined));
+        }
+    }
+
+    /// <summary>
+    /// The document as a database whose procedures all run dynamic SQL would give it: every object's results can't be listed, with
+    /// its entry at <c>results</c> and nothing else in them, as a plain document has it.
+    /// </summary>
+    private static IrDocument Unlisted(IrDocument document) => document with
+    {
+        Objects = [.. document.Objects.Select(o => o with { Results = null })],
+        Unknowns =
+        [
+            .. document.Unknowns.Where(u => !InResults(u.Path)),
+            .. document.Objects.Select(o => new IrUnknown(o.Id, "results", IrUnknownReason.DynamicSql, "EXEC (@sql) runs dynamic SQL, a string built when the procedure runs, so its result sets are not known.", o.At)),
+        ],
+        Overrides = [.. document.Overrides.Where(o => !InResults(o.Path))],
+    };
+
+    /// <summary>Whether a path is an object's results or a place in them.</summary>
+    private static bool InResults(string path) => path == "results" || path.StartsWith("results[", StringComparison.Ordinal);
+
+    /// <summary>
+    /// What points at results that aren't there: on an object whose results can't be listed, an unknown inside them (only the
+    /// whole one, at <c>results</c>, says anything there) and a claim at or inside them, which the plain path never makes (a
+    /// declaration lists the results it claims, inference claims nothing on results it can't list, and a path override into
+    /// them is refused, HAR4104).
+    /// </summary>
+    private static List<string> PointingAtNothing(IrDocument document)
+    {
+        var unlisted = document.Objects.Where(o => o.Results is null).Select(o => o.Id).ToHashSet(StringComparer.Ordinal);
+        return
+        [
+            .. document.Unknowns.Where(u => unlisted.Contains(u.Object) && u.Path != "results" && InResults(u.Path)).Select(u => $"unknown {u.Object} {u.Path}"),
+            .. document.Overrides.Where(o => unlisted.Contains(o.Object) && InResults(o.Path)).Select(o => $"override {o.Object} {o.Path}"),
+        ];
     }
 
     /// <summary>A value of the same shape with every unknown in it a string, as a later haruspex that typed it would give.</summary>

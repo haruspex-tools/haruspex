@@ -372,6 +372,9 @@ the baseline's own source, written as a source is but without a `baseline` of it
 `sha256` and `references` when it was read from a package. Every claim in a combined document holds for both databases. A
 reason only the baseline gives, and an unknown only the baseline has, place it (`at`) in the baseline's source, not the
 document's ([decision 0072](../../docs/decisions/0072-a-document-written-with-a-baseline-is-the-combined-one-and-says-so.md)).
+Where a combined object's `results` is null, its one unknown in them is the one at `results`, and no override is at or inside
+`results`, as in a document of one database
+([decision 0073](../../docs/decisions/0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md)).
 
 `source.writtenBy` (0.30) names the build of the tool that wrote the document, and so whose rules made its claims: `version`, the
 tool's version as it says it, never empty, and `commit`, the whole commit it was built from as 40 (or, in a repository that names

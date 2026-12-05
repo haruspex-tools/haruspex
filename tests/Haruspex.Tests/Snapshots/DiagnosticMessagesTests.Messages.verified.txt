@@ -565,3 +565,6 @@ out/haruspex.ir.json: error HAR6045: it would break its schema, schemas/ir/0.46.
 HAR6047
 haruspex: warning HAR6047: --output is deprecated: write --out instead. haruspex 0.2.0 removes it.
 
+HAR6048
+db/p1.sql:1:1: warning HAR6048: lib.get_book results: the claims declared of its results aren't in effect (its declared results), since the baseline's result sets can't be listed (dynamic-sql at p1.sql:1:34: EXEC (N'SELECT 1 AS one;') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known). The baseline release.ir.json is an IR file, to which the config file isn't applied: where the config file declares the results, give the baseline as its source (a .dacpac, a .sqlproj or a folder), which is read with it; otherwise the claims take effect once the baseline lists the results.
+

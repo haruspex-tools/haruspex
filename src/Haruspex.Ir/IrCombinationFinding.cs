@@ -2,7 +2,7 @@ namespace Haruspex.Ir;
 
 /// <summary>
 /// One thing combining two documents (<see cref="IrCombination"/>) has to say: a change it can't bridge, a key that may have
-/// been renamed, or an object in only one of them.
+/// been renamed, an object in only one of them, or claims declared of results the combined object can't list.
 /// </summary>
 /// <remarks>A value the operation yields, not part of the format: nothing in the IR file is one.</remarks>
 /// <param name="Kind">What it says.</param>
@@ -20,6 +20,7 @@ public readonly record struct IrCombinationFinding(IrCombinationKind Kind, strin
             IrCombinationKind.PossibleRename => "possible rename",
             IrCombinationKind.OnlyInCandidate => "only in the candidate",
             IrCombinationKind.OnlyInBaseline => "only in the baseline",
+            IrCombinationKind.ClaimsOutOfEffect => "claims out of effect",
         };
         return $"{kind}: {Object}{(Path.Length == 0 ? "" : " " + Path)}: {What}";
     }

@@ -81,9 +81,31 @@ bounds each array of the baseline's union by the result's bounds, as it bounded 
 0068](0068-a-baseline-fits-when-the-running-application-accepts-every-value.md)'s second amendment of the same date). It changed
 the fit, and the combining rules not at all.
 
+**Amended** (5 Dec 2026). Where the combined results can't be listed, nothing of either document points into them. The unknown at
+`results` stays, with the reason of the database whose results can't be listed
+([decision 0002](0002-unknown-with-a-reason-never-a-guess.md)); no unknown inside a result and no override at or inside `results`
+is kept. A document of one database never has one: a declaration lists the results it claims (`ConfigApplying`), inference claims
+nothing on results it can't list (`IrInference`), and a path override into them is refused
+([HAR4104](../diagnostics/HAR4104.md)). So the combined document agrees with a plain one, and says nothing of fields it doesn't
+have: the combined function hands over whatever arrives, and a claim about the candidate's results holds of neither database's
+whole. A declaration of a procedure's results applies to a baseline given as its source, which is read with the same config file,
+so that both list them and the claim stays.
+
+Where the baseline still can't list them, the claims the config file or the SQL declares of the procedure's results (its results,
+or a field's not-null, type or exact values) are left out with a warning at the procedure, once for it, naming each and the
+baseline's reason ([HAR6048](../diagnostics/HAR6048.md)). The baseline's procedure may itself be unable to list them: its SQL
+lacks a declaration the release's has ([decision 0152](0152-a-procedure-s-results-may-be-declared-in-the-sql.md)), or a path
+override, which lists nothing, is all that is declared. Then the claims take effect once the baseline lists the results. Or the
+baseline is an IR file written before a declaration in the config file, which isn't applied to an IR file; given as its source
+instead, it takes the declaration. The warning gives that remedy only to an IR baseline where results are declared. The claims
+inference makes there (a declared callee's results, a declared column's, endpoint's, parameter's or function's JSON) rest on what
+the candidate's procedure reads or calls, which the baseline's doesn't share, so they go without one. The warning ends a silence
+that was there before: the combined results were already unlisted, so the declaration never was in effect, and no message said so;
+the IR said it was.
+
 **In the code:** `IrCombination`, `IrCombined`, `IrCombinationFinding`; `CombinedTypes`, `Baseline` and `ModuleRun` in the CLI;
 `IrCombinationTests`, `GenerateBaselineTests` and, on the server, `CombinedTypesTests`; [HAR6033](../diagnostics/HAR6033.md) to
-[HAR6036](../diagnostics/HAR6036.md).
+[HAR6036](../diagnostics/HAR6036.md), and [HAR6048](../diagnostics/HAR6048.md).
 
 **Amended** (19 Nov 2026, [decision 0077](0077-the-ir-carries-a-table-type-s-definition.md)). A table-valued parameter narrows as any
 parameter does: the combined function sends rows both types take, each column the narrower of the two and nullable only where both

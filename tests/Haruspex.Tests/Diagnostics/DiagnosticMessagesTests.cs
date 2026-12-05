@@ -33,6 +33,8 @@ public class DiagnosticMessagesTests
 
     private const string GetBook = "CREATE PROCEDURE lib.get_book AS SELECT b.id, b.title, b.note, b.status, b.copies, b.extra FROM lib.book AS b;";
 
+    private const string BookDynamically = "CREATE PROCEDURE lib.get_book AS EXEC (N'SELECT 1 AS one;');";
+
     private const string Plain = "\"source\": \"db\", \"out\": \"out\", \"schemas\": { \"lib\": { \"include\": [\"*\"] } }";
 
     /// <summary>A run of the CLI on a project of <paramref name="sql"/> (one file each), with the arguments, or with the config file and none.</summary>
@@ -484,6 +486,13 @@ public class DiagnosticMessagesTests
             // A combined IR, as generate with a baseline writes one.
             HaruspexCli.Run(["generate", "--baseline", "release"], TextWriter.Null, TextWriter.Null, f.Path, FixedBuild.Terminal);
             f.File("release.ir.json", File.ReadAllText(Path.Combine(f.Path, "out", HaruspexCli.IrFileName)));
+        })),
+        (6048, () => Combined(BookDynamically, BookDynamically, baseline: "release.ir.json", arrange: f =>
+        {
+            // The release's IR, written before the config file declared the procedure's results.
+            HaruspexCli.Run(["generate", "release", "--out", "earlier"], TextWriter.Null, TextWriter.Null, f.Path, FixedBuild.Terminal);
+            f.File("release.ir.json", File.ReadAllText(Path.Combine(f.Path, "earlier", HaruspexCli.IrFileName)));
+            f.File("haruspex.json", $"{{ {Plain}, \"procedures\": {{ \"lib.get_book\": {{ \"results\": {{ \"rowset\": {{ \"type\": \"object\", \"properties\": {{ \"one\": {{ \"type\": \"integer\" }} }}, \"required\": [\"one\"] }} }}, \"why\": \"It returns one.\" }} }} }}");
         })),
         (6037, () => Explained("lib.get_book")),
         (6038, () => Explained("lib.get_book", "nothing", "--ir", "out/haruspex.ir.json")),

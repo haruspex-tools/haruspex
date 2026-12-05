@@ -36,8 +36,8 @@ public static partial class IrCombination
 {
     /// <summary>
     /// <paramref name="baseline"/> and <paramref name="candidate"/> combined, with what combining them found. The combined
-    /// document is the candidate's but for its types: its objects' names, places and texts, its overrides, and its source, which
-    /// names the baseline's.
+    /// document is the candidate's but for its types: its objects' names, places and texts, its overrides (but none on results it
+    /// can't list), and its source, which names the baseline's.
     /// </summary>
     /// <param name="baseline">The database the application may meet before the change is deployed.</param>
     /// <param name="candidate">The database it may meet after.</param>
@@ -125,7 +125,11 @@ public static partial class IrCombination
                 }
 
                 if (Object(was, now) is { } combined)
+                {
                     objects.Add(combined);
+                    if (combined.Results is null && now.Results is not null)
+                        OutOfEffect(was, now);
+                }
             }
 
             // A query file only the baseline has is gone from the application, which no longer sends it.
@@ -133,14 +137,17 @@ public static partial class IrCombination
                 findings.Add(new IrCombinationFinding(IrCombinationKind.OnlyInBaseline, gone.Id, "", "the candidate's database doesn't have it, so the application can't call it once the change is deployed"));
 
             var types = Types(objects);
-            var kept = objects.Select(o => o.Id).ToHashSet(StringComparer.Ordinal);
+            var kept = objects.ToDictionary(o => o.Id, StringComparer.Ordinal);
             var document = new IrDocument(
                 candidate.Source with { Baseline = baseline.Source },
                 [.. objects],
                 types,
                 Unknowns(objects))
             {
-                Overrides = [.. candidate.Overrides.Where(o => kept.Contains(o.Object))],
+                // A claim on results the combined object can't list claims nothing, as in a document of one database, which never
+                // has one: a declaration lists the results it claims, inference claims nothing on results it can't list, and a
+                // path into them is refused (HAR4104).
+                Overrides = [.. candidate.Overrides.Where(o => kept.TryGetValue(o.Object, out var obj) && (obj.Results is not null || !InResults(o.Path)))],
                 TableTypes = TableTypes(objects),
 
                 // Both documents are read with one config file, so the candidate's declarations are the application's.
@@ -148,6 +155,37 @@ public static partial class IrCombination
             };
             document = UserTypes(document) with { Folds = Folds(document) };
             return new IrCombined(document, [.. findings.Distinct().OrderBy(f => f.Object, StringComparer.Ordinal)]);
+        }
+
+        /// <summary>
+        /// The claims declared of the candidate's results, said to be out of effect where only the baseline's results can't be
+        /// listed, once for the object; nothing when there are none. The baseline's procedure can't list them (its SQL lacks a
+        /// declaration the release's has, or a path override, which lists nothing, is all that is declared), or the baseline is an
+        /// IR file written before a declaration that would. The claims inference makes rest on what the candidate's procedure reads
+        /// or calls, which the baseline's doesn't share, so dropping them takes nothing declared of this procedure
+        /// (docs/decisions/0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md).
+        /// </summary>
+        private void OutOfEffect(IrObject was, IrObject now)
+        {
+            var claims = candidate.Overrides
+                .Where(o => o.Object == now.Id && o.Via is null && InResults(o.Path) && o.Setting is IrOverrideSetting.Results or IrOverrideSetting.NotNull or IrOverrideSetting.Type or IrOverrideSetting.ExactValues)
+                .Select(o => o.Setting switch
+                {
+                    IrOverrideSetting.Results => "its declared results",
+                    IrOverrideSetting.NotNull => $"{o.Path} not null",
+                    IrOverrideSetting.Type => $"{o.Path} of a declared type",
+                    _ => $"{o.Path} with exact values",
+                })
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+            if (claims.Count == 0)
+                return;
+
+            var why = baseline.Unknowns.FirstOrDefault(u => u.Object == was.Id && u.Path == "results") is { } unknown
+                ? $" ({IrWireNames.Of(unknown.Reason)} at {unknown.At}: {unknown.Detail.TrimEnd('.')})"
+                : "";
+            findings.Add(new IrCombinationFinding(IrCombinationKind.ClaimsOutOfEffect, now.Id, "results",
+                $"the claims declared of its results aren't in effect ({string.Join("; ", claims)}), since the baseline's result sets can't be listed{why}"));
         }
 
         /// <summary>One object both documents have, combined; null when a change can't be bridged, which is reported.</summary>
@@ -368,15 +406,18 @@ public static partial class IrCombination
         private EquatableArray<IrUnknown> Unknowns(List<IrObject> objects)
         {
             var kept = objects.ToDictionary(o => o.Id, StringComparer.Ordinal);
-            var own = candidate.Unknowns.Where(u => kept.ContainsKey(u.Object)).ToList();
-            var at = own.Select(u => (u.Object, u.Path)).ToHashSet();
             // Results that can't be listed are unknown as a whole, and an unknown always says why (decision 0002): where only the
-            // baseline's can't be listed, the combined object's can't either, and only the baseline's unknown says why. Its unknowns
-            // inside a result have no result to sit in then, so only the whole one is taken.
+            // baseline's can't be listed, the combined object's can't either, and only the baseline's unknown says why. Either's
+            // unknowns inside a result have no result to sit in then, so only the whole one is kept.
+            var own = candidate.Unknowns.Where(u => kept.TryGetValue(u.Object, out var obj) && (obj.Results is not null || u.Path == "results" || !InResults(u.Path))).ToList();
+            var at = own.Select(u => (u.Object, u.Path)).ToHashSet();
             var theirs = baseline.Unknowns.Where(u => kept.TryGetValue(u.Object, out var obj)
                 && (obj.Results is not null ? u.Path.StartsWith("results", StringComparison.Ordinal) : u.Path == "results")
                 && !at.Contains((u.Object, u.Path)));
             return [.. own, .. theirs];
         }
+
+        /// <summary>Whether a path is an object's results or a place in them, as an unknown's or a claim's path writes it.</summary>
+        private static bool InResults(string path) => path == "results" || path.StartsWith("results[", StringComparison.Ordinal);
     }
 }
