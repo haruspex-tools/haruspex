@@ -171,10 +171,11 @@ internal sealed partial class Typer
 
         // IGNORE NULLS changes only offset 0: over a NULL it reads on to the nearest row before (LEAD: after) whose value isn't,
         // within the partition, so it is the row itself only where the value is proved not NULL there, and otherwise a value of
-        // another row. It never reaches past the edge, so is never the default. At any other offset what may be NULL is
-        // already: past the edge, NULL or the default as without the clause; and where the row the offset reaches and every one
-        // beyond it are NULL, NULL whatever the default, which the value's own reasons say (observed:
-        // Lag_and_lead_ignoring_nulls_count_rows_and_give_the_default_only_past_the_partitions_edge).
+        // another row. It never reaches past the edge, so is never the default (observed:
+        // Lag_and_lead_ignoring_nulls_at_offset_0_read_on_from_a_null_row_and_never_give_the_default). At any other offset
+        // what may be NULL is already: past the edge, NULL or the default as without the clause; and where the row the offset
+        // reaches and every one beyond it are NULL, NULL whatever the default, which the value's own reasons say (observed:
+        // Lag_and_lead_ignoring_nulls_give_the_default_only_past_the_partitions_edge_and_null_after_rows_of_nulls).
         if (itself && rule.AnotherRow && CallClauses.IgnoresNulls(call) && value.NullableBecause.Count > 0)
         {
             value = Expression(parameters[0], scope.InAnotherRow());

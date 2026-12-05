@@ -3511,13 +3511,18 @@ holds the current row. Observed in `FunctionObservationTests`.
   over an empty frame (`empty-frame`), so they're typed as without the clause
   (`First_and_last_value_ignoring_nulls_are_null_only_when_every_value_the_frame_reaches_is_or_it_is_empty`). `LAG(x, k)
   IGNORE NULLS` is the last value not NULL at or before the row `k` back (`LEAD`: at or after the row `k` ahead): the offset
-  counts rows, not values. Past the partition's edge it is NULL or the default, as without the clause; where that row is
-  there but it and every row beyond it are NULL, it is NULL even with a default, which `x`'s own reasons say, so a default
-  never NULL makes it never NULL only over an `x` never NULL. Offset 0 never reaches past the edge, so it is never the
-  default, but over a NULL it reads on to another row: it is the row itself only where `x` is proved not NULL there, and
-  otherwise read as another row's value
-  (`Lag_and_lead_ignoring_nulls_count_rows_and_give_the_default_only_past_the_partitions_edge`). No branch fact the typing
+  counts rows, not values (`Lag_and_lead_ignoring_nulls_count_the_offset_in_rows_not_in_values`). Past the partition's edge
+  it is NULL or the default, as without the clause; where the row the offset reaches is there but it and every row beyond it
+  are NULL, it is NULL even with a default, which `x`'s own reasons say. So a default never NULL makes it never NULL only over
+  an `x` never NULL, as without the clause
+  (`Lag_and_lead_ignoring_nulls_give_the_default_only_past_the_partitions_edge_and_null_after_rows_of_nulls`). Offset 0 never
+  reaches past the edge, so it is never the default, but over a NULL it reads on to another row: it is the row itself only
+  where `x` is proved not NULL there (by a branch, or a filter, which holds of every row), and otherwise `x` read in another
+  row, so a branch that proves the current `x` NULL proves nothing of it
+  (`Lag_and_lead_ignoring_nulls_at_offset_0_read_on_from_a_null_row_and_never_give_the_default`). No branch fact the typing
   holds today makes that read differ from the current row's, so it changes no type yet; it keeps a future fact sound.
+- The server refuses the clause on any other function, inside the parentheses, and both clauses at once, and so does ScriptDom:
+  each is a syntax error (HAR1001), so the procedure isn't read.
 - **`PERCENTILE_CONT`** (`float`, over a number or a `bit`) and **`PERCENTILE_DISC`** (its argument's type and facets): NULLs are skipped,
   so NULL only when every value in the partition is (the argument's reasons).
 - **A window named in a `WINDOW` clause** (`OVER w`, SQL Server 2022) is the name's definition, frame included, which may be

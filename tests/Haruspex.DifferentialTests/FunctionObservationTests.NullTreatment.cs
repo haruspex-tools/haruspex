@@ -9,12 +9,14 @@ public partial class FunctionObservationTests
 {
     /// <summary>
     /// Rows for the null treatment: group 1's v is NULL, 7, NULL, 9, NULL; group 2's is NULL throughout; n is never NULL; s is
-    /// NULL where v is, in a collation that isn't the database's.
+    /// NULL where v is, in a collation that isn't the database's. <c>obs_counted</c>'s v is 1, 2, NULL, NULL, 5, NULL.
     /// </summary>
     private const string NullRows = """
         CREATE TABLE dbo.obs_nulls (id int NOT NULL PRIMARY KEY, g int NOT NULL, n int NOT NULL, v int NULL, s varchar(10) COLLATE Latin1_General_100_CS_AS NULL);
         INSERT INTO dbo.obs_nulls VALUES (1, 1, 10, NULL, NULL), (2, 1, 20, 7, 'x'), (3, 1, 30, NULL, NULL), (4, 1, 40, 9, 'y'), (5, 1, 50, NULL, NULL),
             (6, 2, 60, NULL, NULL), (7, 2, 70, NULL, NULL);
+        CREATE TABLE dbo.obs_counted (id int NOT NULL PRIMARY KEY, v int NULL);
+        INSERT INTO dbo.obs_counted VALUES (1, 1), (2, 2), (3, NULL), (4, NULL), (5, 5), (6, NULL);
         """;
 
     /// <summary>
@@ -148,31 +150,62 @@ public partial class FunctionObservationTests
     }
 
     [Fact]
-    public async Task Lag_and_lead_ignoring_nulls_count_rows_and_give_the_default_only_past_the_partitions_edge()
+    public async Task Lag_and_lead_ignoring_nulls_count_the_offset_in_rows_not_in_values()
     {
-        // LAG(v, k) IGNORE NULLS is the last value not NULL at or before the row k back, LEAD's the first at or after the row k
-        // ahead: the offset counts rows, not values (a, row 4: row 2's 7, where counting values would find none). Past the
-        // partition's edge it is NULL, or the default (b, rows 1 and 6); where that row is there but it and every row before it
-        // are NULL, it is NULL, not the default (b, rows 2 and 7; d, row 4). Over a column never NULL with a default it is never
-        // NULL (e). Offset 0 is not the row itself: over a NULL it reads on to an earlier row (f, rows 3 and 5), never past the
-        // edge, so never the default (g, row 1); a branch that proved the current row's v NULL proves nothing of it (h).
-        var seen = await AtLevels160And170("""
-            SELECT id, LAG(v, 2) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) AS a, LAG(v, 1, -1) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) AS b,
-                   LEAD(v) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) AS c, LEAD(v, 1, -1) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) AS d,
-                   LAG(n, 1, -1) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) AS e, LAG(v, 0) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) AS f,
-                   LAG(v, 0, -1) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) AS g,
-                   CASE WHEN v IS NULL THEN LAG(v, 0) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) END AS h,
-                   LAG(n) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) AS i
-            FROM dbo.obs_nulls ORDER BY id;
-            """);
-        Assert.All(seen, s => Assert.Equal(
-            "1|null|-1|7|7|-1|null|null|null|null;2|null|null|9|9|10|7|7|null|10;3|null|7|9|9|20|7|7|7|20;4|7|7|null|null|30|9|9|null|30;"
-            + "5|7|9|null|-1|40|9|9|9|40;6|null|-1|null|null|-1|null|null|null|null;7|null|null|null|-1|60|null|null|null|60",
-            s));
+        // LAG(v, k) IGNORE NULLS is the last value not NULL at or before the row k back; LEAD's, the first at or after the row k
+        // ahead. Over 1, 2, NULL, NULL, 5, NULL, LAG(v, 2) at row 4 is row 2's 2, where counting values would give 1; at row 5 it
+        // reads on from row 3's NULL to row 2. LEAD(v, 2) at row 1 reads on from row 3's NULL past row 4's to row 5.
+        Assert.All(
+            await AtLevels160And170("""
+                SELECT id, LAG(v, 2) IGNORE NULLS OVER (ORDER BY id) AS a, LAG(v, 3) IGNORE NULLS OVER (ORDER BY id) AS b,
+                       LEAD(v, 2) IGNORE NULLS OVER (ORDER BY id) AS c
+                FROM dbo.obs_counted ORDER BY id;
+                """),
+            s => Assert.Equal("1|null|null|5;2|null|null|5;3|1|null|5;4|2|1|null;5|2|2|null;6|2|2|null", s));
+    }
+
+    [Fact]
+    public async Task Lag_and_lead_ignoring_nulls_give_the_default_only_past_the_partitions_edge_and_null_after_rows_of_nulls()
+    {
+        // Past the partition's edge it is NULL, or the default (a, rows 1 and 6; b, rows 5 and 7). Where the row the offset reaches
+        // is there but it and every row beyond it are NULL, it is NULL, not the default (a, rows 2 and 7; b, rows 4 and 6). So
+        // over a column that may be NULL a default never NULL doesn't make it never NULL; over a column never NULL it does (c),
+        // as without the clause (d). Without a default, a column never NULL is NULL only past the edge (e).
+        Assert.All(
+            await AtLevels160And170("""
+                SELECT id, LAG(v, 1, -1) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) AS a, LEAD(v, 1, -1) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) AS b,
+                       LAG(n, 1, -1) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) AS c, LAG(n, 1, -1) OVER (PARTITION BY g ORDER BY id) AS d,
+                       LAG(n) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) AS e
+                FROM dbo.obs_nulls ORDER BY id;
+                """),
+            s => Assert.Equal("1|-1|7|-1|-1|null;2|null|9|10|10|10;3|7|9|20|20|20;4|7|null|30|30|30;5|9|-1|40|40|40;6|-1|null|-1|-1|null;7|null|-1|60|60|60", s));
 
         // A NULL offset is NULL, or the default where there is one, with the clause as without it.
         Assert.All(
             await AtLevels160And170("DECLARE @k int = NULL; SELECT id, LAG(n, @k) IGNORE NULLS OVER (ORDER BY id) AS a, LAG(n, @k, -1) IGNORE NULLS OVER (ORDER BY id) AS b, LAG(n, @k, -1) OVER (ORDER BY id) AS c FROM dbo.obs_nulls WHERE id < 3 ORDER BY id;"),
             s => Assert.Equal("1|null|-1|-1;2|null|-1|-1", s));
+    }
+
+    [Fact]
+    public async Task Lag_and_lead_ignoring_nulls_at_offset_0_read_on_from_a_null_row_and_never_give_the_default()
+    {
+        // Offset 0 is the row itself where its value isn't NULL (rows 2 and 4). Over a NULL it reads on to the row before (LEAD:
+        // after) whose value isn't (a, rows 3 and 5; c, rows 1 and 3), NULL where there is none (a, rows 1, 6 and 7), never past
+        // the edge, so never the default (b). So a branch that proves the current row's v NULL proves nothing of it (d), and
+        // one that proves it not NULL makes it that value (e).
+        Assert.All(
+            await AtLevels160And170("""
+                SELECT id, LAG(v, 0) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) AS a, LAG(v, 0, -1) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) AS b,
+                       LEAD(v, 0) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) AS c,
+                       CASE WHEN v IS NULL THEN LAG(v, 0) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) END AS d,
+                       CASE WHEN v IS NOT NULL THEN LAG(v, 0) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) ELSE 0 END AS e
+                FROM dbo.obs_nulls ORDER BY id;
+                """),
+            s => Assert.Equal("1|null|null|7|null|0;2|7|7|7|null|7;3|7|7|9|7|0;4|9|9|9|null|9;5|9|9|null|9|0;6|null|null|null|null|0;7|null|null|null|null|0", s));
+
+        // A filter holds of every row the window reads: over the rows it keeps, offset 0 is each row's own value.
+        Assert.All(
+            await AtLevels160And170("SELECT id, LAG(v, 0) IGNORE NULLS OVER (ORDER BY id) AS a, LEAD(v, 0, -1) IGNORE NULLS OVER (ORDER BY id) AS b FROM dbo.obs_nulls WHERE v IS NOT NULL ORDER BY id;"),
+            s => Assert.Equal("2|7|7;4|9|9", s));
     }
 }

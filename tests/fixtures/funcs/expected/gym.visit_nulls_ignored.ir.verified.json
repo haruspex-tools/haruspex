@@ -1,0 +1,322 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/visit_nulls_ignored.sql": "57c48c39f05ba447f0c7104bd40026a72ca96371d818a72812a9b851d5a6fad1",
+      "tables/visit.sql": "29d53ac2ea982602701c5a3ba25e90a8dea3ffb23be4ebc2e6b0b4e497262616"
+    }
+  },
+  "objects": [
+    {
+      "id": "gym.visit_nulls_ignored",
+      "name": "VisitNullsIgnored",
+      "kind": "procedure",
+      "at": "procedures/visit_nulls_ignored.sql:6:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "VisitNullsIgnoredRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "VisitNullsIgnoredRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "gym.visit_nulls_ignored",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "visit_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "gym.visit.visit_id",
+              "sql": "int",
+              "at": "tables/visit.sql:2:5"
+            }
+          ]
+        },
+        {
+          "name": "first_timed_minutes",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "gym.visit.minutes"
+            }
+          ],
+          "from": [
+            {
+              "column": "gym.visit.minutes",
+              "sql": "int",
+              "at": "tables/visit.sql:5:5"
+            }
+          ]
+        },
+        {
+          "name": "tip_so_far",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "smallmoney",
+            "digits": {
+              "precision": 10,
+              "scale": 4,
+              "from": {
+                "type": "smallmoney"
+              }
+            },
+            "min": {
+              "value": -214748.3648,
+              "inclusive": true,
+              "from": {
+                "type": "smallmoney"
+              }
+            },
+            "max": {
+              "value": 214748.3647,
+              "inclusive": true,
+              "from": {
+                "type": "smallmoney"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "gym.visit.tip"
+            }
+          ],
+          "from": [
+            {
+              "column": "gym.visit.tip",
+              "sql": "smallmoney",
+              "at": "tables/visit.sql:8:5"
+            }
+          ]
+        },
+        {
+          "name": "timed_minutes_before",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "gym.visit.minutes"
+            }
+          ],
+          "from": [
+            {
+              "column": "gym.visit.minutes",
+              "sql": "int",
+              "at": "tables/visit.sql:5:5"
+            }
+          ]
+        },
+        {
+          "name": "next_room",
+          "type": {
+            "kind": "number",
+            "format": "uint8",
+            "sql": "tinyint",
+            "min": {
+              "value": 0,
+              "inclusive": true,
+              "from": {
+                "type": "tinyint"
+              }
+            },
+            "max": {
+              "value": 255,
+              "inclusive": true,
+              "from": {
+                "type": "tinyint"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "gym.visit.room",
+              "sql": "tinyint",
+              "at": "tables/visit.sql:6:5"
+            }
+          ]
+        },
+        {
+          "name": "minutes_or_last_timed",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "gym.visit.minutes"
+            }
+          ],
+          "from": [
+            {
+              "column": "gym.visit.minutes",
+              "sql": "int",
+              "at": "tables/visit.sql:5:5"
+            }
+          ]
+        },
+        {
+          "name": "summary",
+          "type": {
+            "kind": "json-text",
+            "content": {
+              "ref": "VisitNullsIgnoredSummary"
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "gym.visit.minutes",
+              "sql": "int",
+              "at": "tables/visit.sql:5:5"
+            }
+          ]
+        }
+      ]
+    },
+    "VisitNullsIgnoredSummary": {
+      "kind": "object",
+      "identity": {
+        "procedure": "gym.visit_nulls_ignored",
+        "path": "results[0][].summary<json>"
+      },
+      "fields": [
+        {
+          "name": "first_minutes",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "omitted-when-null",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "gym.visit.minutes"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

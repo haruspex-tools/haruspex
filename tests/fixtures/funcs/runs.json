@@ -24,6 +24,7 @@
     { "name": "visit_totals, a member without visits", "procedure": "gym.visit_totals", "parameters": { "@member_id": 4 } },
     { "name": "visit_totals, empty gym", "procedure": "gym.visit_totals", "parameters": { "@member_id": 1 }, "setup": "an empty gym" },
     { "name": "visit_windows", "procedure": "gym.visit_windows" },
+    { "name": "visit_nulls_ignored", "procedure": "gym.visit_nulls_ignored" },
     { "name": "visit_money", "procedure": "gym.visit_money" },
     { "name": "series, up to 3", "procedure": "gym.series", "parameters": { "@upto": 3 } },
     { "name": "series, up to NULL", "procedure": "gym.series", "parameters": { "@upto": null } },

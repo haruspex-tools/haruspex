@@ -31,6 +31,7 @@ procedure gym.name_matches at procedures/name_matches.sql:4:1
 procedure gym.series at procedures/series.sql:1:1
 procedure gym.transaction_state at procedures/transaction_state.sql:1:1
 procedure gym.visit_money at procedures/visit_money.sql:1:1
+procedure gym.visit_nulls_ignored at procedures/visit_nulls_ignored.sql:6:1
 procedure gym.visit_totals at procedures/visit_totals.sql:1:1
 procedure gym.visit_windows at procedures/visit_windows.sql:1:1
 table gym.member at tables/member.sql:1:1

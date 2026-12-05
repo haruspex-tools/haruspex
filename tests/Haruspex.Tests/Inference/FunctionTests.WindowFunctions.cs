@@ -175,7 +175,7 @@ public partial class FunctionTests
     [Fact]
     public void Lag_and_lead_ignoring_nulls_are_null_past_the_edge_or_over_rows_of_nulls_whatever_the_default()
     {
-        // Observed: Lag_and_lead_ignoring_nulls_count_rows_and_give_the_default_only_past_the_partitions_edge. The default is
+        // Observed: Lag_and_lead_ignoring_nulls_give_the_default_only_past_the_partitions_edge_and_null_after_rows_of_nulls. The default is
         // given only past the edge, so where the rows before are all NULL the result is NULL whatever the default (c, d): only a
         // column never NULL with a default never NULL is never NULL (b).
         var doc = Procedure("""
@@ -189,6 +189,7 @@ public partial class FunctionTests
             """);
         Assert.Equal("int window-edge", Typed(doc, "a"));
         Assert.Equal("int", Typed(doc, "b"));
+        Assert.Equal(Typed(Procedure("SELECT LAG(n, 1, 0) OVER (ORDER BY id) AS b FROM dbo.t;"), "b"), Typed(doc, "b"));
         Assert.Equal("int nullable-column", Typed(doc, "c"));
         Assert.Equal("int nullable-column", Typed(doc, "d"));
         Assert.Equal("int nullable-column window-edge", Typed(doc, "e"));
@@ -204,7 +205,7 @@ public partial class FunctionTests
     [Fact]
     public void Lag_and_lead_ignoring_nulls_at_offset_0_are_the_row_itself_only_where_it_is_not_null()
     {
-        // Observed: Lag_and_lead_ignoring_nulls_count_rows_and_give_the_default_only_past_the_partitions_edge. Offset 0 never
+        // Observed: Lag_and_lead_ignoring_nulls_at_offset_0_read_on_from_a_null_row_and_never_give_the_default. Offset 0 never
         // reaches past the edge, so is never the default; over a NULL it reads on to another row, so it is the row itself only
         // where the value is proved not NULL there (c), and otherwise another row's, which a branch proves nothing of (d, e).
         var doc = Procedure("""
@@ -220,6 +221,31 @@ public partial class FunctionTests
         Assert.Equal("int nullable-column", Typed(doc, "d"));
         Assert.Equal("int nullable-column", Typed(doc, "e"));
         Assert.Equal("varchar(10)", Typed(doc, "f"));
+
+        // A branch that proves the current row's v NULL proves nothing of what it reads on to; a filter holds of every row, so
+        // over the rows it keeps offset 0 is the row itself.
+        var branched = Procedure("SELECT CASE WHEN v IS NULL THEN LAG(v, 0) IGNORE NULLS OVER (ORDER BY id) END AS a FROM dbo.t;");
+        Assert.StartsWith("int nullable-column", Typed(branched, "a"), StringComparison.Ordinal);
+        var filtered = Procedure("SELECT LAG(v, 0) IGNORE NULLS OVER (ORDER BY id) AS a, LEAD(v, 0, 0) IGNORE NULLS OVER (ORDER BY id) AS b FROM dbo.t WHERE v IS NOT NULL;");
+        Assert.Equal("int", Typed(filtered, "a"));
+        Assert.Equal("int", Typed(filtered, "b"));
+    }
+
+    [Theory]
+    [InlineData("MAX(v) IGNORE NULLS OVER (ORDER BY id)")]
+    [InlineData("ROW_NUMBER() RESPECT NULLS OVER (ORDER BY id)")]
+    [InlineData("FIRST_VALUE(v IGNORE NULLS) OVER (ORDER BY id)")]
+    [InlineData("FIRST_VALUE(v) IGNORE NULLS RESPECT NULLS OVER (ORDER BY id)")]
+    public void A_null_treatment_sql_server_refuses_is_a_syntax_error_not_a_type(string call)
+    {
+        // Observed: Ignore_nulls_and_respect_nulls_are_taken_at_every_compatibility_level_and_only_by_four_window_functions
+        // (16208 on another function, 102 inside the parentheses or both at once). ScriptDom refuses each too, so the file isn't read.
+        using var dir = new TempDirectory();
+        dir.File("tables.sql", Tables);
+        dir.File("p.sql", $"CREATE PROCEDURE dbo.p AS\nSELECT {call} AS a FROM dbo.t;");
+        var refused = Assert.Single(Haruspex.Cli.SqlProject.Load(dir.Path).Diagnostics);
+        Assert.Equal("HAR1001", refused.Code.ToString());
+        Assert.Contains("p.sql", refused.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
