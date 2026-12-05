@@ -137,7 +137,8 @@ internal static class CliCodes
 
     /// <summary>
     /// Claims declared of a procedure's results that the combined module can't keep, since only the baseline's results can't be
-    /// listed: a baseline read without the declaration, such as an IR file written before it. Said so that none is dropped silently.
+    /// listed: its procedure can't list them, or it is an IR file written before a declaration that would. Said so that none is
+    /// dropped silently.
     /// </summary>
     public static DiagnosticCode ClaimsOutOfEffect { get; } = new(6048, DiagnosticSeverity.Warning, "Claims declared of results the baseline can't list");
 

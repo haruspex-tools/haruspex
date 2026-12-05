@@ -91,13 +91,17 @@ have: the combined function hands over whatever arrives, and a claim about the c
 whole. A declaration of a procedure's results applies to a baseline given as its source, which is read with the same config file,
 so that both list them and the claim stays.
 
-A baseline that can't list them was read without the declaration, as an IR file written before it was, and the claims the config
-file or the SQL declares of the procedure's results (its results, or a field's not-null, type or exact values) are then left out
-with a warning at the procedure, once for it, naming each and the baseline's reason ([HAR6048](../diagnostics/HAR6048.md)). The
-claims inference makes there (a declared callee's results, a declared column's, endpoint's, parameter's or function's JSON) rest on
-what the candidate's procedure reads or calls, which the baseline's doesn't share, so they go without one. The warning ends a
-silence that was there before: the combined results were already unlisted, so the declaration never was in effect, and no
-message said so; the IR said it was.
+Where the baseline still can't list them, the claims the config file or the SQL declares of the procedure's results (its results,
+or a field's not-null, type or exact values) are left out with a warning at the procedure, once for it, naming each and the
+baseline's reason ([HAR6048](../diagnostics/HAR6048.md)). The baseline's procedure may itself be unable to list them: its SQL
+lacks a declaration the release's has ([decision 0152](0152-a-procedure-s-results-may-be-declared-in-the-sql.md)), or a path
+override, which lists nothing, is all that is declared. Then the claims take effect once the baseline lists the results. Or the
+baseline is an IR file written before a declaration in the config file, which isn't applied to an IR file; given as its source
+instead, it takes the declaration. The warning gives that remedy only to an IR baseline where results are declared. The claims
+inference makes there (a declared callee's results, a declared column's, endpoint's, parameter's or function's JSON) rest on what
+the candidate's procedure reads or calls, which the baseline's doesn't share, so they go without one. The warning ends a silence
+that was there before: the combined results were already unlisted, so the declaration never was in effect, and no message said so;
+the IR said it was.
 
 **In the code:** `IrCombination`, `IrCombined`, `IrCombinationFinding`; `CombinedTypes`, `Baseline` and `ModuleRun` in the CLI;
 `IrCombinationTests`, `GenerateBaselineTests` and, on the server, `CombinedTypesTests`; [HAR6033](../diagnostics/HAR6033.md) to

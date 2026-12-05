@@ -397,11 +397,9 @@ The types are merged rather than given as alternatives: one object type, where a
 and a value is nullable if either's is (the rules are in [the configuration](configuration.md#the-baseline-baseline)). A change no
 one function can bridge is an error at its procedure (HAR6033), which the module leaves out, while it is still written for every
 other procedure; the run then fails. A key gone with another appeared is said as a possible rename (HAR6034), a procedure only
-one database has is left out (HAR6035), and a function whose return shape changes is a warning (HAR6028). Claims the config file
-declares of results the baseline can't list, as an IR file written before the declaration can't, are left out with a warning
-(HAR6048). The IR written is
-the combined one, whose `source` names the baseline, and each module's header says it is combined. Without a baseline,
-`generate` writes what it always did.
+one database has is left out (HAR6035), and a function whose return shape changes is a warning (HAR6028). Claims declared of
+results the baseline can't list are left out with a warning (HAR6048). The IR written is the combined one, whose `source` names
+the baseline, and each module's header says it is combined. Without a baseline, `generate` writes what it always did.
 
 `check` with the same baseline compares the output folder with the combined module, as `generate` with it writes it, so a
 config file that names the baseline gives both commands the same one. The baseline is the database itself: its source (the

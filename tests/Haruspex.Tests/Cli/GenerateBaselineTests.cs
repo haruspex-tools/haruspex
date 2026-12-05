@@ -293,7 +293,7 @@ public class GenerateBaselineTests
 
         Assert.Equal(0, exitCode);
         Assert.Equal(
-            "db/procedures.sql:1:1: warning HAR6048: shop.get_order results: the claims declared of its results aren't in effect (its declared results), since the baseline's result sets can't be listed (dynamic-sql at procedures.sql:2:1: EXEC (N'SELECT order_id FROM shop.orders;') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known). The baseline release/haruspex.ir.json wasn't read with them: give it as its source (a .dacpac, a .sqlproj or a folder), so that a declaration in the config file applies to it too.\n",
+            "db/procedures.sql:1:1: warning HAR6048: shop.get_order results: the claims declared of its results aren't in effect (its declared results), since the baseline's result sets can't be listed (dynamic-sql at procedures.sql:2:1: EXEC (N'SELECT order_id FROM shop.orders;') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known). The baseline release/haruspex.ir.json is an IR file, to which the config file isn't applied: where the config file declares the results, give the baseline as its source (a .dacpac, a .sqlproj or a folder), which is read with it; otherwise the claims take effect once the baseline lists the results.\n",
             error);
         Assert.Empty(IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName)).Overrides);
 
@@ -303,5 +303,41 @@ public class GenerateBaselineTests
         Assert.Equal("", error);
         Assert.Equal(["results"], IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName)).Overrides.Select(o => o.Path));
     }
-}
 
+    /// <summary>The dynamic SQL of <c>shop.get_order</c>, which can't list its results.</summary>
+    private const string GetOrderDynamically = "CREATE PROCEDURE shop.get_order @order_id int AS\nEXEC (N'SELECT order_id, status FROM shop.orders;');";
+
+    [Fact]
+    public void Results_the_release_declares_in_its_sql_are_out_of_effect_against_a_source_baseline_that_lacks_the_declaration()
+    {
+        // The release declares the results in the SQL (decision 0152), which the deployed database's source doesn't have: given as
+        // its source, the baseline still can't list them, so the claims wait for the baseline to list them, with no remedy to try.
+        const string Declaration = "\nGO\nEXEC sys.sp_addextendedproperty @name = N'haruspex.results', @value = N'get_order.results.json',\n    @level0type = N'SCHEMA', @level0name = N'shop', @level1type = N'PROCEDURE', @level1name = N'get_order';";
+        using var folder = Project(GetOrderDynamically, GetOrderDynamically + Declaration);
+        folder.File("get_order.results.json", """{ "results": { "rowset": { "type": "object", "properties": { "order_id": { "type": "integer" } }, "required": ["order_id"] } }, "why": "It returns the order's id." }""");
+
+        var (exitCode, _, error) = Run(folder, "generate", "--baseline", "release/db");
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal(
+            "db/procedures.sql:1:1: warning HAR6048: shop.get_order results: the claims declared of its results aren't in effect (its declared results), since the baseline's result sets can't be listed (dynamic-sql at procedures.sql:2:1: EXEC (N'SELECT order_id, status FROM shop.orders;') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known). They take effect once the baseline lists the results.\n",
+            error);
+    }
+
+    [Fact]
+    public void A_path_override_on_results_an_ir_baseline_can_t_list_is_out_of_effect_with_no_source_to_give()
+    {
+        // A path override lists nothing, so the baseline's source, read with it, couldn't list the results either (and refuses the
+        // override there, HAR4104): the claim waits for the baseline to list them.
+        using var folder = Project(GetOrderDynamically, GetOrder);
+        Assert.Equal(0, Run(folder, "generate", "release/db", "--out", "release").ExitCode);
+        folder.File("haruspex.json", Config[..^1] + """, "procedures": { "shop.get_order": { "paths": { "[].status": { "values": "exact", "why": "Only these statuses are written." } } } } }""");
+
+        var (exitCode, _, error) = Run(folder, "generate", "--baseline", "release/haruspex.ir.json");
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal(
+            "db/procedures.sql:1:1: warning HAR6048: shop.get_order results: the claims declared of its results aren't in effect (results[0][].status with exact values), since the baseline's result sets can't be listed (dynamic-sql at procedures.sql:2:1: EXEC (N'SELECT order_id, status FROM shop.orders;') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known). They take effect once the baseline lists the results.\n",
+            error);
+    }
+}

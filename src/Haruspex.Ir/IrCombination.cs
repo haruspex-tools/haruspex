@@ -159,10 +159,11 @@ public static partial class IrCombination
 
         /// <summary>
         /// The claims declared of the candidate's results, said to be out of effect where only the baseline's results can't be
-        /// listed, once for the object; nothing when there are none. A plain document's declaration lists the results it claims,
-        /// so a baseline read with it lists them too: one that can't was read without it (an IR file written before it). The
-        /// claims inference makes rest on what the candidate's procedure reads or calls, which the baseline's doesn't share, so
-        /// dropping them takes nothing declared of this procedure (docs/decisions/0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md).
+        /// listed, once for the object; nothing when there are none. The baseline's procedure can't list them (its SQL lacks a
+        /// declaration the release's has, or a path override, which lists nothing, is all that is declared), or the baseline is an
+        /// IR file written before a declaration that would. The claims inference makes rest on what the candidate's procedure reads
+        /// or calls, which the baseline's doesn't share, so dropping them takes nothing declared of this procedure
+        /// (docs/decisions/0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md).
         /// </summary>
         private void OutOfEffect(IrObject was, IrObject now)
         {
