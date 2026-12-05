@@ -448,19 +448,27 @@ public partial class JsonSchemaEmitterTests
         Assert.Equal("SQL type int. Facts: min from the XML schema collection shop.order_schema order/@id.", Description(value));
     }
 
-    [Fact]
-    public void A_claim_the_config_file_made_rather_than_inference_says_so_with_its_reason()
+    [Theory]
+    [InlineData("every basket has a customer", "Declared, not inferred (not-null): every basket has a customer.")]
+    [InlineData("Every basket has a customer.", "Declared, not inferred (not-null): Every basket has a customer.")]
+    [InlineData("Does every basket have a customer? The checkout makes sure of it.", "Declared, not inferred (not-null): Does every basket have a customer? The checkout makes sure of it.")]
+    [InlineData("Is there a guest checkout?", "Declared, not inferred (not-null): Is there a guest checkout?")]
+    [InlineData("There is no guest checkout!", "Declared, not inferred (not-null): There is no guest checkout!")]
+    [InlineData("every basket has a customer (the checkout's rule)", "Declared, not inferred (not-null): every basket has a customer (the checkout's rule).")]
+    [InlineData(null, "Declared, not inferred (not-null).")]
+    public void A_claim_the_config_file_made_rather_than_inference_says_so_with_its_reason_ending_in_one_full_stop(string? why, string said)
     {
+        // The reason is the person's, as written: it gets a full stop only where it doesn't already end a sentence.
         var document = OneResult(IrEncoding.Rowset, Field("customer", new IrScalar(IrScalarKind.String, null, null)));
         document = document with
         {
             Types = new Dictionary<string, IrObjectType> { ["ListBasketsRow"] = document.Types["ListBasketsRow"] with { Identity = new IrTypeIdentity(IrTypeOwner.Procedure, "shop.list_baskets", "results[0][]") } },
-            Overrides = [new IrOverride("shop.list_baskets", "results[0][].customer", IrOverrideSetting.NotNull, "every basket has a customer")],
+            Overrides = [new IrOverride("shop.list_baskets", "results[0][].customer", IrOverrideSetting.NotNull, why)],
         };
 
         var customer = Definition(Emit(document), "ListBasketsRow")["properties"]!["customer"]!;
 
-        Assert.Equal("Declared, not inferred (not-null): every basket has a customer.", Description(customer));
+        Assert.Equal(said, Description(customer));
     }
 
     [Fact]
