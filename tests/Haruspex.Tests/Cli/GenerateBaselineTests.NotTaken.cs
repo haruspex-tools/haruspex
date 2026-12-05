@@ -96,12 +96,17 @@ public partial class GenerateBaselineTests
         return folder;
     }
 
-    /// <summary>Where the case's entry is accounted for in a combined run, or null where it is nowhere.</summary>
+    /// <summary>
+    /// Where the case's entry is accounted for in a combined run; null where it is nowhere, or where it is both said to be out of
+    /// effect and kept, which would claim what the warning says doesn't hold.
+    /// </summary>
     private static Accounted? Where(NotTakenCase c, TempDirectory folder, string error)
     {
         var said = error.Split('\n').Where(line => line.Contains($" {c.Procedure} ", StringComparison.Ordinal) || line.Contains($" {c.Procedure}:", StringComparison.Ordinal)).ToList();
         if (said.Any(line => line.Contains("warning HAR6035:", StringComparison.Ordinal)))
             return Accounted.InReleaseOnly;
+        var overrides = IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName)).Overrides;
+        var kept = overrides.Any(o => o.Object == c.Procedure && o.Path == c.Path && o.Setting == c.Setting && o.Via is null);
         var named = c.Setting switch
         {
             null => "its set names",
@@ -110,10 +115,13 @@ public partial class GenerateBaselineTests
             IrOverrideSetting.ExactValues => $"{c.Path} with exact values",
             _ => "its declared results",
         };
-        if (said.Any(line => line.Contains("warning HAR6048:", StringComparison.Ordinal) && line.Contains(named, StringComparison.Ordinal)))
-            return Accounted.OutOfEffect;
-        var overrides = IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName)).Overrides;
-        return overrides.Any(o => o.Object == c.Procedure && o.Path == c.Path && o.Setting == c.Setting && o.Via is null) ? Accounted.Kept : null;
+        var outOfEffect = said.Any(line => line.Contains("warning HAR6048:", StringComparison.Ordinal) && line.Contains(named, StringComparison.Ordinal));
+        return (outOfEffect, kept) switch
+        {
+            (true, false) => Accounted.OutOfEffect,
+            (false, true) => Accounted.Kept,
+            _ => null,
+        };
     }
 
     [Theory]
