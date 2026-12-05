@@ -91,9 +91,17 @@ have: the combined function hands over whatever arrives, and a claim about the c
 whole. A declaration of a procedure's results applies to a baseline given as its source, which is read with the same config file,
 so that both list them and the claim stays.
 
+A baseline that can't list them was read without the declaration, as an IR file written before it was, and the claims the config
+file or the SQL declares of the procedure's results (its results, or a field's not-null, type or exact values) are then left out
+with a warning at the procedure, once for it, naming each and the baseline's reason ([HAR6048](../diagnostics/HAR6048.md)). The
+claims inference makes there (a declared callee's results, a declared column's, endpoint's, parameter's or function's JSON) rest on
+what the candidate's procedure reads or calls, which the baseline's doesn't share, so they go without one. The warning ends a
+silence that was there before: the combined results were already unlisted, so the declaration never was in effect, and no
+message said so; the IR said it was.
+
 **In the code:** `IrCombination`, `IrCombined`, `IrCombinationFinding`; `CombinedTypes`, `Baseline` and `ModuleRun` in the CLI;
 `IrCombinationTests`, `GenerateBaselineTests` and, on the server, `CombinedTypesTests`; [HAR6033](../diagnostics/HAR6033.md) to
-[HAR6036](../diagnostics/HAR6036.md).
+[HAR6036](../diagnostics/HAR6036.md), and [HAR6048](../diagnostics/HAR6048.md).
 
 **Amended** (19 Nov 2026, [decision 0077](0077-the-ir-carries-a-table-type-s-definition.md)). A table-valued parameter narrows as any
 parameter does: the combined function sends rows both types take, each column the narrower of the two and nullable only where both

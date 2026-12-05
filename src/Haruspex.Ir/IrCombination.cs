@@ -125,7 +125,11 @@ public static partial class IrCombination
                 }
 
                 if (Object(was, now) is { } combined)
+                {
                     objects.Add(combined);
+                    if (combined.Results is null && now.Results is not null)
+                        OutOfEffect(was, now);
+                }
             }
 
             // A query file only the baseline has is gone from the application, which no longer sends it.
@@ -151,6 +155,36 @@ public static partial class IrCombination
             };
             document = UserTypes(document) with { Folds = Folds(document) };
             return new IrCombined(document, [.. findings.Distinct().OrderBy(f => f.Object, StringComparer.Ordinal)]);
+        }
+
+        /// <summary>
+        /// The claims declared of the candidate's results, said to be out of effect where only the baseline's results can't be
+        /// listed, once for the object; nothing when there are none. A plain document's declaration lists the results it claims,
+        /// so a baseline read with it lists them too: one that can't was read without it (an IR file written before it). The
+        /// claims inference makes rest on what the candidate's procedure reads or calls, which the baseline's doesn't share, so
+        /// dropping them takes nothing declared of this procedure (docs/decisions/0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md).
+        /// </summary>
+        private void OutOfEffect(IrObject was, IrObject now)
+        {
+            var claims = candidate.Overrides
+                .Where(o => o.Object == now.Id && o.Via is null && InResults(o.Path) && o.Setting is IrOverrideSetting.Results or IrOverrideSetting.NotNull or IrOverrideSetting.Type or IrOverrideSetting.ExactValues)
+                .Select(o => o.Setting switch
+                {
+                    IrOverrideSetting.Results => "its declared results",
+                    IrOverrideSetting.NotNull => $"{o.Path} not null",
+                    IrOverrideSetting.Type => $"{o.Path} of a declared type",
+                    _ => $"{o.Path} with exact values",
+                })
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+            if (claims.Count == 0)
+                return;
+
+            var why = baseline.Unknowns.FirstOrDefault(u => u.Object == was.Id && u.Path == "results") is { } unknown
+                ? $" ({IrWireNames.Of(unknown.Reason)} at {unknown.At}: {unknown.Detail.TrimEnd('.')})"
+                : "";
+            findings.Add(new IrCombinationFinding(IrCombinationKind.ClaimsOutOfEffect, now.Id, "results",
+                $"the claims declared of its results aren't in effect ({string.Join("; ", claims)}), since the baseline's result sets can't be listed{why}"));
         }
 
         /// <summary>One object both documents have, combined; null when a change can't be bridged, which is reported.</summary>

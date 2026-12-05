@@ -26,11 +26,14 @@ internal static class CombinedTypes
         }
 
         var combined = IrCombination.Of(baseline.Document, own, new IrFitOptions { StrictObjects = config.Objects == ObjectsPolicy.Strict });
-        return new Succeeded<(IrDocument, EquatableArray<Diagnostic>)>((combined.Document, [.. combined.Findings.Select(f => Said(f, own, project))]));
+        return new Succeeded<(IrDocument, EquatableArray<Diagnostic>)>((combined.Document, [.. combined.Findings.Select(f => Said(f, own, project, shown))]));
     }
 
-    /// <summary>A finding as a diagnostic at its procedure: an error for a change that can't be bridged, a warning otherwise.</summary>
-    private static Diagnostic Said(IrCombinationFinding finding, IrDocument own, SqlProject project)
+    /// <summary>
+    /// A finding as a diagnostic at its procedure: an error for a change that can't be bridged, a warning otherwise. One that names
+    /// the baseline names it as <paramref name="shown"/>, as the command line or the config file gave it.
+    /// </summary>
+    private static Diagnostic Said(IrCombinationFinding finding, IrDocument own, SqlProject project, string shown)
     {
         var at = $"{finding.Object}{(finding.Path.Length == 0 ? "" : " " + finding.Path)}";
         var (code, message) = finding.Kind switch
@@ -38,6 +41,7 @@ internal static class CombinedTypes
             IrCombinationKind.Unbridgeable => (CliCodes.Unbridgeable, $"{at}: {finding.What}. Until then the module leaves out its function and types, since none works against both databases."),
             IrCombinationKind.PossibleRename => (CliCodes.PossibleRename, $"{at}: {finding.What}. The combined type has both keys, each optional."),
             IrCombinationKind.OnlyInCandidate or IrCombinationKind.OnlyInBaseline => (CliCodes.InOneDatabase, $"{at}: {finding.What}; the module leaves it out until the baseline moves on."),
+            IrCombinationKind.ClaimsOutOfEffect => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. The baseline {shown} wasn't read with them: give it as its source (a .dacpac, a .sqlproj or a folder), so that a declaration in the config file applies to it too."),
         };
 
         // A procedure only the baseline has is placed nowhere: its place is in the baseline's source, not the module's.

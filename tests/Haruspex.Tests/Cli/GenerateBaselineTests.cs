@@ -278,4 +278,30 @@ public class GenerateBaselineTests
         Assert.Equal(now < released ? 1 : 0, checkExit);
         Assert.Equal(now < released, checkError.Contains("error HAR6026: shop.get_sheet results[2]: removed", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void A_declaration_a_baseline_ir_was_written_without_is_said_to_be_out_of_effect_and_a_source_baseline_takes_it()
+    {
+        // Both run dynamic SQL, whose results the config file declares. The release's IR was written before the declaration, so
+        // its results can't be listed, and the combined function can't count on the declared ones; the source is read with it.
+        const string Dynamic = "CREATE PROCEDURE shop.get_order @order_id int AS\nEXEC (N'SELECT order_id FROM shop.orders;');";
+        using var folder = Project(Dynamic, Dynamic);
+        Assert.Equal(0, Run(folder, "generate", "release/db", "--out", "release").ExitCode);
+        folder.File("haruspex.json", Config[..^1] + """, "procedures": { "shop.get_order": { "results": { "rowset": { "type": "object", "properties": { "order_id": { "type": "integer" } }, "required": ["order_id"] } }, "why": "It returns the order's id." } } }""");
+
+        var (exitCode, _, error) = Run(folder, "generate", "--baseline", "release/haruspex.ir.json");
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal(
+            "db/procedures.sql:1:1: warning HAR6048: shop.get_order results: the claims declared of its results aren't in effect (its declared results), since the baseline's result sets can't be listed (dynamic-sql at procedures.sql:2:1: EXEC (N'SELECT order_id FROM shop.orders;') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known). The baseline release/haruspex.ir.json wasn't read with them: give it as its source (a .dacpac, a .sqlproj or a folder), so that a declaration in the config file applies to it too.\n",
+            error);
+        Assert.Empty(IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName)).Overrides);
+
+        (exitCode, _, error) = Run(folder, "generate", "--baseline", "release/db");
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal("", error);
+        Assert.Equal(["results"], IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName)).Overrides.Select(o => o.Path));
+    }
 }
+

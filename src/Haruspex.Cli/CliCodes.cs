@@ -135,6 +135,12 @@ internal static class CliCodes
     /// <summary>A procedure only the baseline or only the module's database has, which the module leaves out.</summary>
     public static DiagnosticCode InOneDatabase { get; } = new(6035, DiagnosticSeverity.Warning, "A procedure in only one of the two databases");
 
+    /// <summary>
+    /// Claims declared of a procedure's results that the combined module can't keep, since only the baseline's results can't be
+    /// listed: a baseline read without the declaration, such as an IR file written before it. Said so that none is dropped silently.
+    /// </summary>
+    public static DiagnosticCode ClaimsOutOfEffect { get; } = new(6048, DiagnosticSeverity.Warning, "Claims declared of results the baseline can't list");
+
     /// <summary>A combined IR given as the database to combine with, which describes an application, not a database.</summary>
     public static DiagnosticCode BaselineCombined { get; } = new(6036, DiagnosticSeverity.Error, "A combined IR given as a database");
 

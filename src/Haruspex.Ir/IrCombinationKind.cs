@@ -17,4 +17,11 @@ public enum IrCombinationKind
 
     /// <summary>A procedure only the baseline has, which the new database can't run, so it is left out.</summary>
     OnlyInBaseline,
+
+    /// <summary>
+    /// Claims declared of the candidate's results (its declared results, or a field's not-null, type or exact values) that the
+    /// combined document can't keep, since only the baseline's results can't be listed: the combined function hands over whatever
+    /// arrives. Said once for the object, naming each, so that no declaration is dropped silently.
+    /// </summary>
+    ClaimsOutOfEffect,
 }

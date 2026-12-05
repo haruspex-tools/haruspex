@@ -583,4 +583,53 @@ public partial class IrCombinationTests
         Assert.Equal(candidate.Unknowns, combined.Unknowns);
         Assert.Empty(combined.Overrides);
     }
+
+    /// <summary>The candidate with claims the config file makes of its results: one at the results as a whole, and two at a field.</summary>
+    private static IrDocument Declared(IrDocument document) => document with
+    {
+        Overrides =
+        [
+            new IrOverride("shop.get_order", "results", IrOverrideSetting.Results, "The order is returned as a row."),
+            new IrOverride("shop.get_order", "results[0][].order_id", IrOverrideSetting.NotNull, "Every order has an id."),
+            new IrOverride("shop.get_order", "results[0][].status", IrOverrideSetting.ExactValues, "Only these statuses are written."),
+        ],
+    };
+
+    [Fact]
+    public void Claims_declared_of_results_only_the_baseline_can_t_list_are_said_to_be_out_of_effect_once_for_the_object()
+    {
+        // A declaration that the combined document drops is said, so that it isn't dropped silently: a baseline read without it
+        // (an IR file written before it) can't list the results, so the combined function can't count on what it claims.
+        var baseline = Infer(GetOrderDynamically);
+        var candidate = Declared(Infer(GetOrder));
+        var why = baseline.Unknowns.Single(u => u.Path == "results");
+
+        var combined = Combine(baseline, candidate);
+
+        Assert.Empty(combined.Document.Overrides);
+        Assert.Equal(
+            [$"claims out of effect: shop.get_order results: the claims declared of its results aren't in effect (its declared results; results[0][].order_id not null; results[0][].status with exact values), since the baseline's result sets can't be listed (dynamic-sql at {why.At}: {why.Detail.TrimEnd('.')})"],
+            combined.Findings.Select(f => f.ToString()));
+    }
+
+    [Fact]
+    public void Claims_out_of_effect_go_unsaid_where_both_list_the_results_or_neither_does_or_the_claims_are_inference_s()
+    {
+        Assert.Empty(Combine(Infer(GetOrder), Declared(Infer(GetOrder))).Findings);
+        Assert.Empty(Combine(Infer(GetOrderDynamically), Declared(Infer(GetOrderDynamically))).Findings);
+
+        // Inference's own claims rest on what the candidate's procedure reads or calls, which the baseline's doesn't share: dropping
+        // them takes nothing a person declared of this procedure.
+        var inferred = Infer(GetOrder) with
+        {
+            Overrides =
+            [
+                new IrOverride("shop.get_order", "results", IrOverrideSetting.Results, "The feed returns each order.") { Via = "shop.order_feed" },
+                new IrOverride("shop.get_order", "results", IrOverrideSetting.EndpointJson, null) { Via = "GET https://orders.example/orders" },
+            ],
+        };
+        var combined = Combine(Infer(GetOrderDynamically), inferred);
+        Assert.Empty(combined.Document.Overrides);
+        Assert.Empty(combined.Findings);
+    }
 }
