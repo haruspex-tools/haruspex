@@ -526,4 +526,61 @@ public partial class IrCombinationTests
         Assert.Equal(IrUnknownReason.UnresolvedColumn, said.Reason);
         Assert.Equal([said], combined.Unknowns);
     }
+
+    /// <summary>
+    /// A candidate that lists the results, with a field it leaves unknown and claims a person made on them: one at a field, and one
+    /// at the results as a whole, through a declared callee.
+    /// </summary>
+    private static IrDocument Claimed(IrDocument document) => document with
+    {
+        Overrides =
+        [
+            new IrOverride("shop.get_order", "results[0][].order_id", IrOverrideSetting.NotNull, "Every order has an id."),
+            new IrOverride("shop.get_order", "results", IrOverrideSetting.Results, "The feed returns each order.") { Via = "shop.order_feed" },
+        ],
+    };
+
+    [Fact]
+    public void Where_only_the_baseline_s_results_can_t_be_listed_nothing_of_the_candidate_s_points_into_them()
+    {
+        // The combined results can't be listed, so the combined function hands over whatever arrives, and a claim about the
+        // candidate's fields holds of neither. A plain document never has one: a declaration lists the results it claims,
+        // inference claims nothing on results it can't list, and a path into them is refused (HAR4104). Only the whole
+        // unknown, with the baseline's reason, is left (decisions 0002 and 0073).
+        var baseline = Infer(GetOrderDynamically);
+        var candidate = Claimed(Infer(Edit(GetOrder, "o.status FROM", "o.state AS status FROM")));
+        Assert.Contains(candidate.Unknowns, u => u.Path == "results[0][].status");
+
+        var combined = Combine(baseline, candidate).Document;
+
+        Assert.Null(combined.Objects.Single().Results);
+        Assert.Equal([baseline.Unknowns.Single(u => u.Path == "results")], combined.Unknowns);
+        Assert.Empty(combined.Overrides);
+    }
+
+    [Fact]
+    public void Where_both_list_the_results_the_candidate_s_unknowns_and_claims_in_them_stay()
+    {
+        var baseline = Infer(GetOrder);
+        var candidate = Claimed(Infer(Edit(GetOrder, "o.status FROM", "o.state AS status FROM")));
+
+        var combined = Combine(baseline, candidate).Document;
+
+        Assert.NotNull(combined.Objects.Single().Results);
+        Assert.Equal(candidate.Unknowns, combined.Unknowns);
+        Assert.Equal(candidate.Overrides, combined.Overrides);
+    }
+
+    [Fact]
+    public void Where_only_the_candidate_s_results_can_t_be_listed_the_baseline_s_unknowns_and_claims_in_them_don_t_come_through()
+    {
+        var baseline = Claimed(Infer(Edit(GetOrder, "o.status FROM", "o.state AS status FROM")));
+        var candidate = Infer(GetOrderDynamically);
+
+        var combined = Combine(baseline, candidate).Document;
+
+        Assert.Null(combined.Objects.Single().Results);
+        Assert.Equal(candidate.Unknowns, combined.Unknowns);
+        Assert.Empty(combined.Overrides);
+    }
 }

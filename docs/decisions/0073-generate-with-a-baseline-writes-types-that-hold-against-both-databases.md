@@ -81,6 +81,16 @@ bounds each array of the baseline's union by the result's bounds, as it bounded 
 0068](0068-a-baseline-fits-when-the-running-application-accepts-every-value.md)'s second amendment of the same date). It changed
 the fit, and the combining rules not at all.
 
+**Amended** (5 Dec 2026). Where the combined results can't be listed, nothing of either document points into them. The unknown at
+`results` stays, with the reason of the database whose results can't be listed
+([decision 0002](0002-unknown-with-a-reason-never-a-guess.md)); no unknown inside a result and no override at or inside `results`
+is kept. A document of one database never has one: a declaration lists the results it claims (`ConfigApplying`), inference claims
+nothing on results it can't list (`IrInference`), and a path override into them is refused
+([HAR4104](../diagnostics/HAR4104.md)). So the combined document agrees with a plain one, and says nothing of fields it doesn't
+have: the combined function hands over whatever arrives, and a claim about the candidate's results holds of neither database's
+whole. A declaration of a procedure's results applies to a baseline given as its source, which is read with the same config file,
+so that both list them and the claim stays.
+
 **In the code:** `IrCombination`, `IrCombined`, `IrCombinationFinding`; `CombinedTypes`, `Baseline` and `ModuleRun` in the CLI;
 `IrCombinationTests`, `GenerateBaselineTests` and, on the server, `CombinedTypesTests`; [HAR6033](../diagnostics/HAR6033.md) to
 [HAR6036](../diagnostics/HAR6036.md).
