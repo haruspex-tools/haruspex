@@ -646,7 +646,7 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 | `declared` | its declaration says it may be null, or absent (in declared results, in the config file or the SQL), which for a result doesn't say how, so it is among its `missingBecause`; `at` is the procedure declared |
 | `not-in-both` | (0.24, of a result in a combined document, its `missingBecause`) only one of the two databases returns it, so against the other it is missing; `at` is the object |
 | `xml-value` | (0.34) it is read from XML by `.value()`, or as an `OPENXML` column, which is null where its path finds no node, or the XML is null; `at` is the `.value()` or `OPENXML` call |
-| `session-state` | (0.38) it reads the session's state, which holds no value in some states: SQL Server's `SCOPE_IDENTITY()` and `@@IDENTITY` before an insert gives an identity, the error functions outside a `CATCH`; where it is read never removes it; `detail` says which states; `at` is the call |
+| `session-state` | (0.38) it reads the state of the session or the server, which holds no value in some states: SQL Server's `SCOPE_IDENTITY()` and `@@IDENTITY` before an insert gives an identity, the error functions outside a `CATCH`, `CONTEXT_INFO()` before it is set, `@@REMSERVER` with no remote caller, `@@SERVERNAME` on a server with no local name; where it is read never removes it; `detail` says which states; `at` is the call |
 | `computed-again` | (0.39) it is computed by a call the server may run again after a filter, a `CASE` branch or `COALESCE` tested it: SQL Server's CLR scalar function, or a T-SQL scalar function that reaches one, which the server copies into the filter and the select list; so the test proves nothing of what is read, and the value keeps its other reasons; `detail` names the call; `at` is the call |
 | `null-accepted` | (0.43) only on a parameter: the body tests it for NULL, as a guard would, but a NULL argument may still not fail the call; `at` is where the NULL's path is let through (a `RETURN` or the end, an assignment, a statement with an effect, or a construct not followed), and `detail` says which ("A parameter a NULL argument fails", below) |
 
@@ -1071,6 +1071,11 @@ a minor version only adds, and anything else is 2.0
 A version says which properties a document uses, not whose rules made its claims: a fix to a rule may change a claim without
 changing the format. From 0.30 a document names the build that wrote it (`source.writtenBy`), which says that; a document labelled
 before 0.30 names none, and its label says only which properties it uses.
+
+*Widened in place* (5 Dec 2026, in 0.48). The null rule `session-state` ("Null reasons", above) is the state of the session or
+the server, not only of the session or the call, so that it covers `@@SERVERNAME`, NULL on a server with no local name. The format
+is unchanged and the rule's name and meaning for every value it held before are the same: no document changes, and no version
+moves ([decision 0173](../../docs/decisions/0173-a-session-or-server-value-is-typed-as-observed-in-every-state-a-client-can-make.md)).
 
 **0.48** (4 Dec 2026, user types' definitions). A document may hold the definitions of the `xml` schema collections and CLR
 types its parameters and table types' columns are declared with, and the assemblies the CLR types need, in `xmlSchemaCollections`,

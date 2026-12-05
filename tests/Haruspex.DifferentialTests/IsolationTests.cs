@@ -148,6 +148,9 @@ public class IsolationTests(SqlServerFixture server)
 
             // A server of its own, which may call a REST endpoint; its tests create nothing there.
             Path.Combine("Server", "RestServer.cs"),
+
+            // A server of one test's own, which the test restarts.
+            Path.Combine("Server", "RestartedServer.cs"),
         ];
 
         var offenders = Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories)

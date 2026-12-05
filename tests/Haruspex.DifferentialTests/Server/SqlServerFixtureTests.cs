@@ -327,20 +327,5 @@ public class SqlServerFixtureTests
         return output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
-    /// <summary>Skips the test when there is no Docker, or fails it when <c>HARUSPEX_REQUIRE_SQLSERVER=1</c>, as the differential tests do.</summary>
-    private static void RequireDocker()
-    {
-        try
-        {
-            _ = new ContainerBuilder(SqlServerFixture.Image).Build();
-        }
-#pragma warning disable CA1031 // As the fixture: whatever stops Testcontainers (no Docker; a Docker host over SSH, which throws from a type initialiser) is a reason to skip.
-        catch (Exception e)
-#pragma warning restore CA1031
-        {
-            if (Environment.GetEnvironmentVariable(SqlServerFixture.RequireVariable) == "1")
-                Assert.Fail($"{SqlServerFixture.RequireVariable}=1, but Docker isn't available: {e.Message}");
-            Assert.Skip($"Docker isn't available, so the container's start can't be tried: {e.Message}");
-        }
-    }
+    private static void RequireDocker() => ContainerStart.RequireDocker("the container's start can't be tried");
 }

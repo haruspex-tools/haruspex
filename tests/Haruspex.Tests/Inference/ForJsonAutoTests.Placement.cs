@@ -151,13 +151,14 @@ public partial class ForJsonAutoTests
     [Fact]
     public void Every_function_the_catalogue_writes_as_a_call_is_among_the_forms_observed()
     {
-        // The rule keeps a call of any of them, so a function added to the catalogue needs a probe before this passes.
+        // The rule keeps a call of any of them, so a function added to the catalogue needs a probe before this passes: all but NEXT
+        // VALUE FOR, which needs a sequence, and NEWSEQUENTIALID, which the server refuses outside a column's default.
         var kept = string.Join("\n", AutoPlacement.Flat);
         var grouped = string.Join("\n", AutoPlacement.FlatGrouped);
         static bool Called(string probes, BuiltInFunction f, string after) =>
             Regex.IsMatch(probes, $@"(?m)(?<![\w@]){Regex.Escape(f.Name)}{after}", RegexOptions.IgnoreCase);
 
-        Assert.Empty(ScalarFunctions.All.Where(f => f != ScalarFunctions.NextValueFor && !Called(kept, f, @"(?!\w)")).Select(f => f.Code));
+        Assert.Empty(ScalarFunctions.All.Where(f => f != ScalarFunctions.NextValueFor && f != ScalarFunctions.NewSequentialId && !Called(kept, f, @"(?!\w)")).Select(f => f.Code));
         Assert.Empty(AggregateFunctions.All.Where(f => !Called(grouped, f, @"\(")).Select(f => f.Code));
         Assert.Empty(WindowFunctions.All.Where(f => !Called(kept, f, @"\([^\n]*\bOVER\b")).Select(f => f.Code));
     }

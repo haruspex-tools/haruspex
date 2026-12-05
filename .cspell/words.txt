@@ -11,6 +11,7 @@ charindex
 checkident
 clob
 collationproperty
+connectionproperty
 containstable
 cume
 databasepropertyex
@@ -27,8 +28,10 @@ datetimeoffset
 datetimeoffsetfromparts
 datetrunc
 dbcc
+dbts
 dflt
 dropextendedproperty
+dropserver
 eomonth
 executesql
 filegroup
@@ -41,6 +44,7 @@ formsof
 freetexttable
 fromparts
 fulltext
+getansinull
 getapplock
 getdate
 getutcdate
@@ -57,6 +61,7 @@ isnull
 isnumeric
 jaro
 keyset
+langid
 listextendedproperty
 localname
 ltrim
@@ -89,6 +94,7 @@ parsename
 parseonly
 patindex
 preparedocument
+procoption
 quotename
 raiserror
 readcommitted
@@ -99,6 +105,7 @@ refreshsqlmodule
 refreshview
 releaseapplock
 removedocument
+remserver
 repeatableread
 replacer
 roundabort
@@ -120,6 +127,7 @@ smalldatetime
 smalldatetimefromparts
 smallint
 smallmoney
+sname
 spid
 sqlaudit
 stdev
@@ -133,6 +141,7 @@ sysutcdatetime
 tablesample
 tablock
 tempdb
+textsize
 timefromparts
 tinyint
 tinyints

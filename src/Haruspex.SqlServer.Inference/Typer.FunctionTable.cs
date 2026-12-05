@@ -124,6 +124,20 @@ internal sealed partial class Typer
 
     private const string OutsideCatch = "NULL outside a CATCH";
 
+    private const string NeverNull = "The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_a_transaction_or_activation";
+
+    private const string Restarted = "A_startup_procedure_gets_every_value_and_servername_is_null_on_a_server_with_no_local_name";
+
+    private const string NoNames = "App_name_and_host_name_are_nvarchar_128_and_empty_not_null_for_a_client_that_sends_neither";
+
+    private const string Logins = "The_login_functions_are_nvarchar_int_or_varbinary_and_null_for_a_user_without_a_login_or_a_login_that_is_missing";
+
+    // The login functions are left unknown until a Windows server is observed (decision 0173): a login known only through a
+    // Windows group is the state most likely to make one NULL, and it can't be made on Linux.
+    private const string LoginNotObserved = "a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.";
+
+    private const string Variants = "Session_context_connectionproperty_and_sessionproperty_are_sql_variant";
+
     private const string OtherAggregates = "Checksum_agg_grouping_id_and_approx_count_distinct_are_aggregates_that_make_one_row";
 
     private static FunctionTyping Typing(
@@ -346,6 +360,42 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.IdentCurrent, (1, 1), "numeric(38,0)", [OutOfRange], ["Ident_current_is_numeric_38_0_and_null_for_a_table_without_an_identity_a_missing_one_or_one_the_caller_cannot_see"], (a, e, s) => a.IdentCurrent(Call(e), s), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.NextValueFor, null, "the sequence's type, never null", [], ["Next_value_for_is_its_sequences_type_never_null_and_an_error_once_a_sequence_without_cycle_is_spent", "An_unqualified_sequence_in_a_procedure_is_looked_for_in_the_procedures_schema_then_dbo"], (a, e, s) => a.NextValueFor((NextValueForExpression)e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.UserName, (1, 1), "nvarchar(128)", [OutOfRange, ArithmeticOverflow], ["User_name_of_an_id_is_nvarchar_128_and_null_for_an_id_that_names_no_user"], (a, e, s) => a.UserName(Call(e), s), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.Spid, null, "smallint, never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.SmallInt), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.ProcId, null, "int, never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.NestLevel, null, "int, never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.Options, null, "int, never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.TextSize, null, "int, never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.LockTimeout, null, "int, never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.MaxConnections, null, "int, never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.MaxPrecision, null, "tinyint, never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.TinyInt), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.LangId, null, "smallint, never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.SmallInt), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.Dbts, null, "varbinary(8), never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(RowversionValue, [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.MinActiveRowversion, (0, 0), "varbinary(8), never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(RowversionValue, [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.HostId, (0, 0), "char(10), never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(new ScalarType(BuiltInType.Char, 10), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.CurrentRequestId, (0, 0), "int, never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.AppName, (0, 0), "nvarchar(128), never null", [], [NoNames, NeverNull, Restarted], (a, e, s) => a.Typed(Sysname, [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.HostName, (0, 0), "nvarchar(128), never null", [], [NoNames, NeverNull, Restarted], (a, e, s) => a.Typed(Sysname, [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.CurrentTransactionId, (0, 0), "bigint, never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.BigInt), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.Version, null, "nvarchar(300), never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(new ScalarType(BuiltInType.NVarChar, 300), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.Language, null, "nvarchar(128), never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(Sysname, [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.ServerName, null, "nvarchar(128)", [SessionState], [Restarted, "The_session_and_server_functions_are_there_at_every_compatibility_level"], (a, e, s) => a.Typed(Sysname, [a.SessionStateAt(e, "NULL on a server with no local name")], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.ServiceName, null, "not modelled: a named instance's, on Windows, not observed", [], [Restarted, "The_session_and_server_functions_are_there_at_every_compatibility_level"], (a, e, s) => a.NotModelled(e, "@@SERVICENAME is nvarchar(128), but whether it can be NULL depends on the installation, and a named instance on Windows has not been observed."), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.CurrentUser, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.SessionUser, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.SystemUser, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.User, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.SuserId, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.SuserSid, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.SuserName, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.SuserSname, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.OriginalLogin, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.ContextInfo, (0, 0), "varbinary(128)", [SessionState], ["Context_info_is_varbinary_128_and_null_until_set_to_a_value_of_some_bytes"], (a, e, s) => a.Typed(new ScalarType(BuiltInType.VarBinary, 128), [a.SessionStateAt(e, "NULL until SET CONTEXT_INFO gives it a value of at least one byte")], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.RemServer, null, "nvarchar(128)", [SessionState], ["Remserver_is_nvarchar_128_and_null_without_a_remote_caller"], (a, e, s) => a.Typed(Sysname, [a.SessionStateAt(e, "NULL unless a remote server called the procedure")], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.GetAnsiNull, (0, 1), "smallint, 0 or 1, never null without a database's name", [OutOfRange], ["Getansinull_is_a_smallint_of_0_or_1_and_null_only_for_a_database_it_cannot_find"], (a, e, s) => Within(a.GetAnsiNull(Call(e), s), 0, 1, "GETANSINULL"), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.SessionContext, null, "not modelled: sql_variant", [], [Variants], (a, e, s) => a.Variant(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.ConnectionProperty, null, "not modelled: sql_variant", [], [Variants], (a, e, s) => a.Variant(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.SessionProperty, null, "not modelled: sql_variant", [], [Variants], (a, e, s) => a.Variant(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.NewSequentialId, null, "not modelled: refused outside a column's default", [], ["Newsequentialid_is_refused_outside_a_columns_default"], (a, e, s) => a.NotModelled(e, "the server takes NEWSEQUENTIALID only in a uniqueidentifier column's DEFAULT, and refuses a procedure that calls it (302)."), readsOnlyItsArguments: false),
 
         // ---- rowsets, typed by the relation readers ----
         Typing(RowsetFunctions.GenerateSeries, (2, 3), "one column, value, of its arguments' type, never null", [], ["Generate_series_gives_value_of_its_arguments_type_never_null_and_no_rows_for_a_null_argument"], null, readsOnlyItsArguments: false),
@@ -373,6 +423,10 @@ internal sealed partial class Typer
             LeftFunctionCall => ScalarFunctions.Left,
             RightFunctionCall => ScalarFunctions.Right,
             ParameterlessCall { ParameterlessCallType: ParameterlessCallType.CurrentTimestamp } => ScalarFunctions.CurrentTimestamp,
+            ParameterlessCall { ParameterlessCallType: ParameterlessCallType.CurrentUser } => ScalarFunctions.CurrentUser,
+            ParameterlessCall { ParameterlessCallType: ParameterlessCallType.SessionUser } => ScalarFunctions.SessionUser,
+            ParameterlessCall { ParameterlessCallType: ParameterlessCallType.SystemUser } => ScalarFunctions.SystemUser,
+            ParameterlessCall { ParameterlessCallType: ParameterlessCallType.User } => ScalarFunctions.User,
             GlobalVariableExpression global => F.Named(global.Name, FunctionForm.Scalar),
             NextValueForExpression => ScalarFunctions.NextValueFor,
             AtTimeZoneCall => ScalarFunctions.AtTimeZone,

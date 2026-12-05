@@ -4100,6 +4100,199 @@ USER_NAME('ab') -> unknown unsupported-expression: USER_NAME('ab'): USER_NAME of
 USER_NAME(N'ab') -> unknown unsupported-expression: USER_NAME(N'ab'): USER_NAME of a value that is not an integer is not modelled.
 USER_NAME(1e0) -> unknown unsupported-expression: USER_NAME(1e0): USER_NAME of a value that is not an integer is not modelled.
 USER_NAME($1) -> unknown unsupported-expression: USER_NAME($1): USER_NAME of a value that is not an integer is not modelled.
+@@SPID -> smallint number/int16 {[-32768 32767]}
+@@PROCID -> int number/int32 {[-2147483648 2147483647]}
+@@NESTLEVEL -> int number/int32 {[-2147483648 2147483647]}
+@@OPTIONS -> int number/int32 {[-2147483648 2147483647]}
+@@TEXTSIZE -> int number/int32 {[-2147483648 2147483647]}
+@@LOCK_TIMEOUT -> int number/int32 {[-2147483648 2147483647]}
+@@MAX_CONNECTIONS -> int number/int32 {[-2147483648 2147483647]}
+@@MAX_PRECISION -> tinyint number/uint8 {[0 255]}
+@@LANGID -> smallint number/int16 {[-32768 32767]}
+@@DBTS -> varbinary(8) bytes {length<=8}
+MIN_ACTIVE_ROWVERSION() -> varbinary(8) bytes {length<=8}
+HOST_ID() -> char(10) string {length=10}
+CURRENT_REQUEST_ID() -> int number/int32 {[-2147483648 2147483647]}
+CONTEXT_INFO() -> varbinary(128) bytes null:session-state {length<=128}
+@@REMSERVER -> nvarchar(128) string null:session-state {length<=128}
+GETANSINULL() -> smallint number/int16 {[0 1]}
+GETANSINULL(bt) -> unknown unsupported-expression: GETANSINULL(bt): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(ti) -> unknown unsupported-expression: GETANSINULL(ti): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(si) -> unknown unsupported-expression: GETANSINULL(si): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(i) -> unknown unsupported-expression: GETANSINULL(i): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(bi) -> unknown unsupported-expression: GETANSINULL(bi): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(d52) -> unknown unsupported-expression: GETANSINULL(d52): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(d380) -> unknown unsupported-expression: GETANSINULL(d380): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(d3838) -> unknown unsupported-expression: GETANSINULL(d3838): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(n102) -> unknown unsupported-expression: GETANSINULL(n102): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(m) -> unknown unsupported-expression: GETANSINULL(m): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(sm) -> unknown unsupported-expression: GETANSINULL(sm): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(f) -> unknown unsupported-expression: GETANSINULL(f): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(r) -> unknown unsupported-expression: GETANSINULL(r): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(f24) -> unknown unsupported-expression: GETANSINULL(f24): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(f25) -> unknown unsupported-expression: GETANSINULL(f25): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(c3) -> smallint number/int16 null:out-of-range {[0 1]}
+GETANSINULL(v10) -> smallint number/int16 null:out-of-range {[0 1]}
+GETANSINULL(vx) -> smallint number/int16 null:out-of-range {[0 1]}
+GETANSINULL(nc3) -> smallint number/int16 null:out-of-range {[0 1]}
+GETANSINULL(nv10) -> smallint number/int16 null:out-of-range {[0 1]}
+GETANSINULL(nvx) -> smallint number/int16 null:out-of-range {[0 1]}
+GETANSINULL(dt) -> unknown unsupported-expression: GETANSINULL(dt): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(tm3) -> unknown unsupported-expression: GETANSINULL(tm3): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(dtm) -> unknown unsupported-expression: GETANSINULL(dtm): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(dt23) -> unknown unsupported-expression: GETANSINULL(dt23): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(sdt) -> unknown unsupported-expression: GETANSINULL(sdt): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(dto3) -> unknown unsupported-expression: GETANSINULL(dto3): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(u) -> unknown unsupported-expression: GETANSINULL(u): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(bin4) -> unknown unsupported-expression: GETANSINULL(bin4): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(vb10) -> unknown unsupported-expression: GETANSINULL(vb10): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(x) -> unknown unsupported-expression: GETANSINULL(x): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+GETANSINULL(j) -> unknown (no unknown recorded)
+GETANSINULL(1) -> unknown unsupported-expression: GETANSINULL(1): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(12345) -> unknown unsupported-expression: GETANSINULL(12345): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL(2.50) -> unknown unsupported-expression: GETANSINULL(2.50): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL('ab') -> smallint number/int16 null:out-of-range {[0 1]}
+GETANSINULL(N'ab') -> smallint number/int16 null:out-of-range {[0 1]}
+GETANSINULL(1e0) -> unknown unsupported-expression: GETANSINULL(1e0): GETANSINULL of a value that is not a string is not modelled.
+GETANSINULL($1) -> unknown unsupported-expression: GETANSINULL($1): GETANSINULL of a value that is not a string is not modelled.
+SESSION_CONTEXT(bt) -> unknown unsupported-sql-type: SESSION_CONTEXT(bt): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(ti) -> unknown unsupported-sql-type: SESSION_CONTEXT(ti): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(si) -> unknown unsupported-sql-type: SESSION_CONTEXT(si): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(i) -> unknown unsupported-sql-type: SESSION_CONTEXT(i): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(bi) -> unknown unsupported-sql-type: SESSION_CONTEXT(bi): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(d52) -> unknown unsupported-sql-type: SESSION_CONTEXT(d52): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(d380) -> unknown unsupported-sql-type: SESSION_CONTEXT(d380): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(d3838) -> unknown unsupported-sql-type: SESSION_CONTEXT(d3838): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(n102) -> unknown unsupported-sql-type: SESSION_CONTEXT(n102): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(m) -> unknown unsupported-sql-type: SESSION_CONTEXT(m): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(sm) -> unknown unsupported-sql-type: SESSION_CONTEXT(sm): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(f) -> unknown unsupported-sql-type: SESSION_CONTEXT(f): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(r) -> unknown unsupported-sql-type: SESSION_CONTEXT(r): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(f24) -> unknown unsupported-sql-type: SESSION_CONTEXT(f24): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(f25) -> unknown unsupported-sql-type: SESSION_CONTEXT(f25): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(c3) -> unknown unsupported-sql-type: SESSION_CONTEXT(c3): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(v10) -> unknown unsupported-sql-type: SESSION_CONTEXT(v10): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(vx) -> unknown unsupported-sql-type: SESSION_CONTEXT(vx): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(nc3) -> unknown unsupported-sql-type: SESSION_CONTEXT(nc3): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(nv10) -> unknown unsupported-sql-type: SESSION_CONTEXT(nv10): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(nvx) -> unknown unsupported-sql-type: SESSION_CONTEXT(nvx): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(dt) -> unknown unsupported-sql-type: SESSION_CONTEXT(dt): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(tm3) -> unknown unsupported-sql-type: SESSION_CONTEXT(tm3): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(dtm) -> unknown unsupported-sql-type: SESSION_CONTEXT(dtm): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(dt23) -> unknown unsupported-sql-type: SESSION_CONTEXT(dt23): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(sdt) -> unknown unsupported-sql-type: SESSION_CONTEXT(sdt): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(dto3) -> unknown unsupported-sql-type: SESSION_CONTEXT(dto3): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(u) -> unknown unsupported-sql-type: SESSION_CONTEXT(u): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(bin4) -> unknown unsupported-sql-type: SESSION_CONTEXT(bin4): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(vb10) -> unknown unsupported-sql-type: SESSION_CONTEXT(vb10): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(x) -> unknown unsupported-sql-type: SESSION_CONTEXT(x): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(sv) -> unknown unsupported-sql-type: SESSION_CONTEXT(sv): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(j) -> unknown unsupported-sql-type: SESSION_CONTEXT(j): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(1) -> unknown unsupported-sql-type: SESSION_CONTEXT(1): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(12345) -> unknown unsupported-sql-type: SESSION_CONTEXT(12345): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(2.50) -> unknown unsupported-sql-type: SESSION_CONTEXT(2.50): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT('ab') -> unknown unsupported-sql-type: SESSION_CONTEXT('ab'): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(N'ab') -> unknown unsupported-sql-type: SESSION_CONTEXT(N'ab'): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT(1e0) -> unknown unsupported-sql-type: SESSION_CONTEXT(1e0): its result is sql_variant, which is not modelled yet.
+SESSION_CONTEXT($1) -> unknown unsupported-sql-type: SESSION_CONTEXT($1): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(bt) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(bt): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(ti) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(ti): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(si) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(si): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(i) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(i): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(bi) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(bi): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(d52) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(d52): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(d380) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(d380): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(d3838) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(d3838): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(n102) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(n102): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(m) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(m): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(sm) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(sm): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(f) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(f): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(r) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(r): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(f24) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(f24): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(f25) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(f25): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(c3) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(c3): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(v10) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(v10): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(vx) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(vx): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(nc3) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(nc3): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(nv10) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(nv10): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(nvx) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(nvx): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(dt) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(dt): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(tm3) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(tm3): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(dtm) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(dtm): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(dt23) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(dt23): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(sdt) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(sdt): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(dto3) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(dto3): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(u) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(u): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(bin4) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(bin4): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(vb10) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(vb10): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(x) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(x): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(sv) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(sv): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(j) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(j): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(1) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(1): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(12345) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(12345): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(2.50) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(2.50): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY('ab') -> unknown unsupported-sql-type: CONNECTIONPROPERTY('ab'): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(N'ab') -> unknown unsupported-sql-type: CONNECTIONPROPERTY(N'ab'): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY(1e0) -> unknown unsupported-sql-type: CONNECTIONPROPERTY(1e0): its result is sql_variant, which is not modelled yet.
+CONNECTIONPROPERTY($1) -> unknown unsupported-sql-type: CONNECTIONPROPERTY($1): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(bt) -> unknown unsupported-sql-type: SESSIONPROPERTY(bt): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(ti) -> unknown unsupported-sql-type: SESSIONPROPERTY(ti): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(si) -> unknown unsupported-sql-type: SESSIONPROPERTY(si): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(i) -> unknown unsupported-sql-type: SESSIONPROPERTY(i): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(bi) -> unknown unsupported-sql-type: SESSIONPROPERTY(bi): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(d52) -> unknown unsupported-sql-type: SESSIONPROPERTY(d52): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(d380) -> unknown unsupported-sql-type: SESSIONPROPERTY(d380): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(d3838) -> unknown unsupported-sql-type: SESSIONPROPERTY(d3838): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(n102) -> unknown unsupported-sql-type: SESSIONPROPERTY(n102): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(m) -> unknown unsupported-sql-type: SESSIONPROPERTY(m): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(sm) -> unknown unsupported-sql-type: SESSIONPROPERTY(sm): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(f) -> unknown unsupported-sql-type: SESSIONPROPERTY(f): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(r) -> unknown unsupported-sql-type: SESSIONPROPERTY(r): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(f24) -> unknown unsupported-sql-type: SESSIONPROPERTY(f24): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(f25) -> unknown unsupported-sql-type: SESSIONPROPERTY(f25): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(c3) -> unknown unsupported-sql-type: SESSIONPROPERTY(c3): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(v10) -> unknown unsupported-sql-type: SESSIONPROPERTY(v10): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(vx) -> unknown unsupported-sql-type: SESSIONPROPERTY(vx): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(nc3) -> unknown unsupported-sql-type: SESSIONPROPERTY(nc3): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(nv10) -> unknown unsupported-sql-type: SESSIONPROPERTY(nv10): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(nvx) -> unknown unsupported-sql-type: SESSIONPROPERTY(nvx): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(dt) -> unknown unsupported-sql-type: SESSIONPROPERTY(dt): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(tm3) -> unknown unsupported-sql-type: SESSIONPROPERTY(tm3): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(dtm) -> unknown unsupported-sql-type: SESSIONPROPERTY(dtm): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(dt23) -> unknown unsupported-sql-type: SESSIONPROPERTY(dt23): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(sdt) -> unknown unsupported-sql-type: SESSIONPROPERTY(sdt): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(dto3) -> unknown unsupported-sql-type: SESSIONPROPERTY(dto3): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(u) -> unknown unsupported-sql-type: SESSIONPROPERTY(u): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(bin4) -> unknown unsupported-sql-type: SESSIONPROPERTY(bin4): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(vb10) -> unknown unsupported-sql-type: SESSIONPROPERTY(vb10): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(x) -> unknown unsupported-sql-type: SESSIONPROPERTY(x): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(sv) -> unknown unsupported-sql-type: SESSIONPROPERTY(sv): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(j) -> unknown unsupported-sql-type: SESSIONPROPERTY(j): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(1) -> unknown unsupported-sql-type: SESSIONPROPERTY(1): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(12345) -> unknown unsupported-sql-type: SESSIONPROPERTY(12345): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(2.50) -> unknown unsupported-sql-type: SESSIONPROPERTY(2.50): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY('ab') -> unknown unsupported-sql-type: SESSIONPROPERTY('ab'): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(N'ab') -> unknown unsupported-sql-type: SESSIONPROPERTY(N'ab'): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY(1e0) -> unknown unsupported-sql-type: SESSIONPROPERTY(1e0): its result is sql_variant, which is not modelled yet.
+SESSIONPROPERTY($1) -> unknown unsupported-sql-type: SESSIONPROPERTY($1): its result is sql_variant, which is not modelled yet.
+NEWSEQUENTIALID() -> unknown unsupported-expression: NEWSEQUENTIALID(): the server takes NEWSEQUENTIALID only in a uniqueidentifier column's DEFAULT, and refuses a procedure that calls it (302).
+APP_NAME() -> nvarchar(128) string {length<=128}
+HOST_NAME() -> nvarchar(128) string {length<=128}
+@@VERSION -> nvarchar(300) string {length<=300}
+@@LANGUAGE -> nvarchar(128) string {length<=128}
+CURRENT_TRANSACTION_ID() -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
+@@SERVERNAME -> nvarchar(128) string null:session-state {length<=128}
+@@SERVICENAME -> unknown unsupported-expression: @@SERVICENAME: @@SERVICENAME is nvarchar(128), but whether it can be NULL depends on the installation, and a named instance on Windows has not been observed.
+CURRENT_USER -> unknown unsupported-expression: CURRENT_USER: a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+SESSION_USER -> unknown unsupported-expression: SESSION_USER: a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+SYSTEM_USER -> unknown unsupported-expression: SYSTEM_USER: a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+USER -> unknown unsupported-expression: USER: a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+SUSER_ID() -> unknown unsupported-expression: SUSER_ID(): a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+SUSER_SID() -> unknown unsupported-expression: SUSER_SID(): a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+SUSER_NAME() -> unknown unsupported-expression: SUSER_NAME(): a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+SUSER_SNAME() -> unknown unsupported-expression: SUSER_SNAME(): a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+ORIGINAL_LOGIN() -> unknown unsupported-expression: ORIGINAL_LOGIN(): a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
 HASHBYTES('SHA2_256', bt) -> unknown unsupported-expression: HASHBYTES('SHA2_256', bt): HASHBYTES of a value that is neither text nor binary, or by an algorithm that is not text, is not modelled.
 HASHBYTES('SHA2_256', ti) -> unknown unsupported-expression: HASHBYTES('SHA2_256', ti): HASHBYTES of a value that is neither text nor binary, or by an algorithm that is not text, is not modelled.
 HASHBYTES('SHA2_256', si) -> unknown unsupported-expression: HASHBYTES('SHA2_256', si): HASHBYTES of a value that is neither text nor binary, or by an algorithm that is not text, is not modelled.

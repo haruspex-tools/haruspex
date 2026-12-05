@@ -76,7 +76,7 @@ Why a value may be null, or a result absent or missing: the IR's `nullableBecaus
 | [`declared`](declared.md) | its declaration says it may be |
 | [`not-in-both`](not-in-both.md) | only one of the two databases returns it |
 | [`xml-value`](xml-value.md) | XML's value(), or an OPENXML column, is null where its path finds no node, or the XML is null |
-| [`session-state`](session-state.md) | it reads the session's state, which holds no value in some states |
+| [`session-state`](session-state.md) | it reads the state of the session or the server, which holds no value in some states |
 | [`computed-again`](computed-again.md) | the server may compute it again after a filter tested it |
 | [`null-accepted`](null-accepted.md) | the body tests it for null, but a null argument may still not fail the call |
 

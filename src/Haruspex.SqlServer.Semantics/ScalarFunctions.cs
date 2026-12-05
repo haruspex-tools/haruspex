@@ -354,6 +354,114 @@ public static class ScalarFunctions
     /// <summary><c>NEXT VALUE FOR</c>, which ScriptDom parses as a node of its own.</summary>
     public static readonly BuiltInFunction NextValueFor = new("next value for", FunctionForm.Scalar);
 
+    /// <summary><c>@@SPID</c>.</summary>
+    public static readonly BuiltInFunction Spid = new("@@spid", FunctionForm.Scalar);
+
+    /// <summary><c>@@PROCID</c>.</summary>
+    public static readonly BuiltInFunction ProcId = new("@@procid", FunctionForm.Scalar);
+
+    /// <summary><c>@@NESTLEVEL</c>.</summary>
+    public static readonly BuiltInFunction NestLevel = new("@@nestlevel", FunctionForm.Scalar);
+
+    /// <summary><c>@@OPTIONS</c>.</summary>
+    public static readonly BuiltInFunction Options = new("@@options", FunctionForm.Scalar);
+
+    /// <summary><c>@@TEXTSIZE</c>.</summary>
+    public static readonly BuiltInFunction TextSize = new("@@textsize", FunctionForm.Scalar);
+
+    /// <summary><c>@@LOCK_TIMEOUT</c>.</summary>
+    public static readonly BuiltInFunction LockTimeout = new("@@lock_timeout", FunctionForm.Scalar);
+
+    /// <summary><c>@@MAX_CONNECTIONS</c>.</summary>
+    public static readonly BuiltInFunction MaxConnections = new("@@max_connections", FunctionForm.Scalar);
+
+    /// <summary><c>@@MAX_PRECISION</c>.</summary>
+    public static readonly BuiltInFunction MaxPrecision = new("@@max_precision", FunctionForm.Scalar);
+
+    /// <summary><c>@@LANGID</c>.</summary>
+    public static readonly BuiltInFunction LangId = new("@@langid", FunctionForm.Scalar);
+
+    /// <summary><c>@@DBTS</c>.</summary>
+    public static readonly BuiltInFunction Dbts = new("@@dbts", FunctionForm.Scalar);
+
+    /// <summary><c>@@REMSERVER</c>.</summary>
+    public static readonly BuiltInFunction RemServer = new("@@remserver", FunctionForm.Scalar);
+
+    /// <summary><c>MIN_ACTIVE_ROWVERSION</c>.</summary>
+    public static readonly BuiltInFunction MinActiveRowversion = new("min_active_rowversion", FunctionForm.Scalar);
+
+    /// <summary><c>HOST_ID</c>.</summary>
+    public static readonly BuiltInFunction HostId = new("host_id", FunctionForm.Scalar);
+
+    /// <summary><c>CURRENT_REQUEST_ID</c>.</summary>
+    public static readonly BuiltInFunction CurrentRequestId = new("current_request_id", FunctionForm.Scalar);
+
+    /// <summary><c>APP_NAME</c>.</summary>
+    public static readonly BuiltInFunction AppName = new("app_name", FunctionForm.Scalar);
+
+    /// <summary><c>HOST_NAME</c>.</summary>
+    public static readonly BuiltInFunction HostName = new("host_name", FunctionForm.Scalar);
+
+    /// <summary><c>CURRENT_TRANSACTION_ID</c>.</summary>
+    public static readonly BuiltInFunction CurrentTransactionId = new("current_transaction_id", FunctionForm.Scalar);
+
+    /// <summary><c>@@VERSION</c>.</summary>
+    public static readonly BuiltInFunction Version = new("@@version", FunctionForm.Scalar);
+
+    /// <summary><c>@@LANGUAGE</c>.</summary>
+    public static readonly BuiltInFunction Language = new("@@language", FunctionForm.Scalar);
+
+    /// <summary><c>@@SERVERNAME</c>.</summary>
+    public static readonly BuiltInFunction ServerName = new("@@servername", FunctionForm.Scalar);
+
+    /// <summary><c>@@SERVICENAME</c>.</summary>
+    public static readonly BuiltInFunction ServiceName = new("@@servicename", FunctionForm.Scalar);
+
+    /// <summary><c>CURRENT_USER</c>, which ScriptDom parses as a node of its own.</summary>
+    public static readonly BuiltInFunction CurrentUser = new("current_user", FunctionForm.Scalar);
+
+    /// <summary><c>SESSION_USER</c>, which ScriptDom parses as a node of its own.</summary>
+    public static readonly BuiltInFunction SessionUser = new("session_user", FunctionForm.Scalar);
+
+    /// <summary><c>SYSTEM_USER</c>, which ScriptDom parses as a node of its own.</summary>
+    public static readonly BuiltInFunction SystemUser = new("system_user", FunctionForm.Scalar);
+
+    /// <summary><c>USER</c>, which ScriptDom parses as a node of its own.</summary>
+    public static readonly BuiltInFunction User = new("user", FunctionForm.Scalar);
+
+    /// <summary><c>SUSER_ID</c>.</summary>
+    public static readonly BuiltInFunction SuserId = new("suser_id", FunctionForm.Scalar);
+
+    /// <summary><c>SUSER_SID</c>.</summary>
+    public static readonly BuiltInFunction SuserSid = new("suser_sid", FunctionForm.Scalar);
+
+    /// <summary><c>SUSER_NAME</c>.</summary>
+    public static readonly BuiltInFunction SuserName = new("suser_name", FunctionForm.Scalar);
+
+    /// <summary><c>SUSER_SNAME</c>.</summary>
+    public static readonly BuiltInFunction SuserSname = new("suser_sname", FunctionForm.Scalar);
+
+    /// <summary><c>ORIGINAL_LOGIN</c>.</summary>
+    public static readonly BuiltInFunction OriginalLogin = new("original_login", FunctionForm.Scalar);
+
+    /// <summary><c>CONTEXT_INFO</c>.</summary>
+    public static readonly BuiltInFunction ContextInfo = new("context_info", FunctionForm.Scalar);
+
+    /// <summary><c>GETANSINULL</c>.</summary>
+    public static readonly BuiltInFunction GetAnsiNull = new("getansinull", FunctionForm.Scalar);
+
+    /// <summary><c>SESSION_CONTEXT</c>, whose result is <c>sql_variant</c>.</summary>
+    public static readonly BuiltInFunction SessionContext = new("session_context", FunctionForm.Scalar);
+
+    /// <summary><c>CONNECTIONPROPERTY</c>, whose result is <c>sql_variant</c>.</summary>
+    public static readonly BuiltInFunction ConnectionProperty = new("connectionproperty", FunctionForm.Scalar);
+
+    /// <summary><c>SESSIONPROPERTY</c>, whose result is <c>sql_variant</c>.</summary>
+    public static readonly BuiltInFunction SessionProperty = new("sessionproperty", FunctionForm.Scalar);
+
+    /// <summary><c>NEWSEQUENTIALID</c>, which the server takes only in a column's default.</summary>
+    public static readonly BuiltInFunction NewSequentialId = new("newsequentialid", FunctionForm.Scalar);
+
     /// <summary><c>REGEXP_REPLACE</c>.</summary>
     public static readonly BuiltInFunction RegexpReplace = new("regexp_replace", FunctionForm.Scalar);
 
@@ -403,5 +511,5 @@ public static class ScalarFunctions
     public static readonly BuiltInFunction JaroWinklerSimilarity = new("jaro_winkler_similarity", FunctionForm.Scalar);
 
     /// <summary>Every one, in the order above.</summary>
-    public static IReadOnlyList<BuiltInFunction> All { get; } = [DateDiff, DateDiffBig, DateAdd, DatePart, Year, Month, Day, DateName, EndOfMonth, DateFromParts, DateTimeFromParts, SmallDateTimeFromParts, DateTime2FromParts, TimeFromParts, DateTimeOffsetFromParts, DateTruncate, DateBucket, SwitchOffset, ToDateTimeOffset, AtTimeZone, IsDate, GetDate, GetUtcDate, SysDateTime, SysUtcDateTime, SysDateTimeOffset, CurrentTimestamp, LTrim, RTrim, Trim, Upper, Lower, Substring, Left, Right, Len, DataLength, Replace, StringEscape, FormatMessage, Concat, ConcatWithSeparator, Ascii, Unicode, CharOf, CharIndex, PatIndex, Replicate, Space, Reverse, Stuff, QuoteName, Str, Translate, Soundex, Difference, Round, Floor, Ceiling, Abs, Sign, Power, Square, Sqrt, Exp, Log, Log10, Sin, Cos, Tan, Cot, Asin, Acos, Atan, Atn2, Degrees, Radians, Pi, Cast, Convert, TryCast, TryConvert, IsNull, Coalesce, NullIf, Iif, Choose, Greatest, Least, JsonValue, JsonQuery, JsonObject, JsonArray, IsJson, NewId, HashBytes, Compress, Decompress, ParseName, DbName, RowCount, RowCountBig, TranCount, TransactionState, Error, ScopeIdentity, Identity, ErrorMessage, ErrorNumber, ErrorSeverity, ErrorState, ErrorLine, ErrorProcedure, IdentCurrent, UserName, NextValueFor, RegexpReplace, RegexpSubstr, RegexpInstr, RegexpCount, Format, Rand, Checksum, BinaryChecksum, IsNumeric, JsonPathExists, JsonModify, Unistr, EditDistance, EditDistanceSimilarity, JaroWinklerDistance, JaroWinklerSimilarity];
+    public static IReadOnlyList<BuiltInFunction> All { get; } = [DateDiff, DateDiffBig, DateAdd, DatePart, Year, Month, Day, DateName, EndOfMonth, DateFromParts, DateTimeFromParts, SmallDateTimeFromParts, DateTime2FromParts, TimeFromParts, DateTimeOffsetFromParts, DateTruncate, DateBucket, SwitchOffset, ToDateTimeOffset, AtTimeZone, IsDate, GetDate, GetUtcDate, SysDateTime, SysUtcDateTime, SysDateTimeOffset, CurrentTimestamp, LTrim, RTrim, Trim, Upper, Lower, Substring, Left, Right, Len, DataLength, Replace, StringEscape, FormatMessage, Concat, ConcatWithSeparator, Ascii, Unicode, CharOf, CharIndex, PatIndex, Replicate, Space, Reverse, Stuff, QuoteName, Str, Translate, Soundex, Difference, Round, Floor, Ceiling, Abs, Sign, Power, Square, Sqrt, Exp, Log, Log10, Sin, Cos, Tan, Cot, Asin, Acos, Atan, Atn2, Degrees, Radians, Pi, Cast, Convert, TryCast, TryConvert, IsNull, Coalesce, NullIf, Iif, Choose, Greatest, Least, JsonValue, JsonQuery, JsonObject, JsonArray, IsJson, NewId, HashBytes, Compress, Decompress, ParseName, DbName, RowCount, RowCountBig, TranCount, TransactionState, Error, ScopeIdentity, Identity, ErrorMessage, ErrorNumber, ErrorSeverity, ErrorState, ErrorLine, ErrorProcedure, IdentCurrent, UserName, NextValueFor, Spid, ProcId, NestLevel, Options, TextSize, LockTimeout, MaxConnections, MaxPrecision, LangId, Dbts, RemServer, MinActiveRowversion, HostId, CurrentRequestId, AppName, HostName, CurrentTransactionId, Version, Language, ServerName, ServiceName, CurrentUser, SessionUser, SystemUser, User, SuserId, SuserSid, SuserName, SuserSname, OriginalLogin, ContextInfo, GetAnsiNull, SessionContext, ConnectionProperty, SessionProperty, NewSequentialId, RegexpReplace, RegexpSubstr, RegexpInstr, RegexpCount, Format, Rand, Checksum, BinaryChecksum, IsNumeric, JsonPathExists, JsonModify, Unistr, EditDistance, EditDistanceSimilarity, JaroWinklerDistance, JaroWinklerSimilarity];
 }

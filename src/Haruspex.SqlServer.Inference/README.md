@@ -3197,12 +3197,51 @@ Observed in `FunctionObservationTests.Names.cs`.
 The values a call reads from its session or its database have the type the server fixes, and are nullable unless they are
 never NULL in any state: where the statement stands narrows nothing, so a value that is NULL outside a `CATCH` is nullable
 inside one too ([decision 0146](../../docs/decisions/0146-a-session-value-is-nullable-unless-it-is-never-null-in-any-state.md)).
-Observed in `FunctionObservationTests.Session.cs`.
+Observed in `FunctionObservationTests.Session.cs` and `FunctionObservationTests.SessionAndServer.cs`.
 
 - **`@@ROWCOUNT`**, **`@@TRANCOUNT`** and **`@@ERROR`** are `int`, and **`ROWCOUNT_BIG()`** is `bigint`, never null: at the
   start of a batch, after a query of no rows, in a `CATCH`, and inside a scalar function
-  (`Rowcount_trancount_and_error_are_int_rowcount_big_a_bigint_and_none_is_ever_null`). The other global variables
-  (`@@SPID`, `@@VERSION`, …) are not modelled.
+  (`Rowcount_trancount_and_error_are_int_rowcount_big_a_bigint_and_none_is_ever_null`).
+- **The configuration functions and the session's own values** are their types and never null: `@@SPID`, `@@LANGID`
+  `smallint`; `@@PROCID`, `@@NESTLEVEL`, `@@OPTIONS`, `@@TEXTSIZE`, `@@LOCK_TIMEOUT`, `@@MAX_CONNECTIONS` and
+  `CURRENT_REQUEST_ID()` `int`; `CURRENT_TRANSACTION_ID()` `bigint`; `@@MAX_PRECISION` `tinyint`; `HOST_ID()` `char(10)`;
+  `@@LANGUAGE` `nvarchar(128)`; `@@VERSION` `nvarchar(300)`; and `@@DBTS` and `MIN_ACTIVE_ROWVERSION()` `varbinary(8)`, values
+  rather than a `rowversion` column's `binary(8)`. Each was a value in a batch, a procedure, each kind of function, a trigger,
+  dynamic SQL, after `SET TEXTSIZE`, `LOCK_TIMEOUT` and `LANGUAGE`, in an explicit transaction under snapshot isolation and an
+  implicit one, in a read-only database, in a procedure a Service Broker queue activates, and in a startup procedure, the last
+  two in sessions no client opened. A batch has a `@@PROCID` of its own, never NULL
+  (`The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_a_transaction_or_activation`,
+  `A_startup_procedure_gets_every_value_and_servername_is_null_on_a_server_with_no_local_name`). The server describes
+  `@@VERSION`, `@@LANGUAGE` and `CURRENT_TRANSACTION_ID()` as nullable; they are typed against that, as `XACT_STATE()` is
+  ([decision 0173](../../docs/decisions/0173-a-session-or-server-value-is-typed-as-observed-in-every-state-a-client-can-make.md)).
+  None claims a range: `@@NESTLEVEL` is never negative, but only its type's range is claimed.
+- **`APP_NAME()`** and **`HOST_NAME()`** are `nvarchar(128)`, never null, though the server describes them as nullable: a
+  client whose login carries no application name or no host name gets the empty string, not NULL, as does a startup
+  procedure, and an activated procedure gets a value
+  (`App_name_and_host_name_are_nvarchar_128_and_empty_not_null_for_a_client_that_sends_neither`, the two above).
+- **`@@SERVERNAME`** is `nvarchar(128)`, `session-state`: NULL on a server whose local name was dropped (`sp_dropserver`, then
+  a restart). **`@@SERVICENAME`** is not modelled: every server observed gave its name, but a named instance needs Windows,
+  which wasn't observed
+  (`A_startup_procedure_gets_every_value_and_servername_is_null_on_a_server_with_no_local_name`).
+- **The login functions** (`CURRENT_USER`, `SESSION_USER`, `SYSTEM_USER`, `USER`, `SUSER_ID`, `SUSER_SID`, `SUSER_NAME`,
+  `SUSER_SNAME`, `ORIGINAL_LOGIN`) are not modelled until a login through a Windows group is observed.
+- **`CONTEXT_INFO()`** is `varbinary(128)`, `session-state`: NULL until `SET CONTEXT_INFO` gives it a value of at least one
+  byte, and `SET CONTEXT_INFO 0x` leaves it NULL; once set, its value is padded to 128 bytes
+  (`Context_info_is_varbinary_128_and_null_until_set_to_a_value_of_some_bytes`). **`@@REMSERVER`** is `nvarchar(128)`,
+  `session-state`: NULL unless a remote server called the procedure
+  (`Remserver_is_nvarchar_128_and_null_without_a_remote_caller`).
+- **`GETANSINULL()`** is `smallint`, 0 or 1 as the session's options say, never null; **`GETANSINULL(name)`** of a string is
+  `out-of-range`, NULL for a name no database has, which the project can't say. A NULL or empty name is the current database,
+  so the argument's own reasons are not the call's
+  (`Getansinull_is_a_smallint_of_0_or_1_and_null_only_for_a_database_it_cannot_find`).
+- **`SESSION_CONTEXT`**, **`CONNECTIONPROPERTY`** and **`SESSIONPROPERTY`** give `sql_variant`, which is not modelled, so
+  each is unknown for the type's own reason, `unsupported-sql-type`
+  (`Session_context_connectionproperty_and_sessionproperty_are_sql_variant`). **`NEWSEQUENTIALID()`** is unknown: the server
+  takes it only in a `uniqueidentifier` column's default, and refuses a procedure that calls it (302;
+  `Newsequentialid_is_refused_outside_a_columns_default`).
+- Each of these is there at every compatibility level from 100
+  (`The_session_and_server_functions_are_there_at_every_compatibility_level`). The other global variables (`@@CPU_BUSY`,
+  `@@PACK_RECEIVED`, …) are not modelled.
 - **`XACT_STATE()`** is `smallint`, never null, and -1, 0 or 1, as a range and as a closed set, so the Zod is
   `z.literal([-1, 0, 1])`: 0 outside a transaction, 1 in one that can commit (a trigger's statement among them) and -1 in one
   that can only be rolled back, in a batch, a procedure, a function, a trigger and a `CATCH`. The server describes it as
