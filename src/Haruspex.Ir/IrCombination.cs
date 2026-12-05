@@ -37,7 +37,7 @@ public static partial class IrCombination
     /// <summary>
     /// <paramref name="baseline"/> and <paramref name="candidate"/> combined, with what combining them found. The combined
     /// document is the candidate's but for its types: its objects' names, places and texts, its overrides (but none on results it
-    /// can't list), and its source, which names the baseline's.
+    /// can't list, and none its combined value no longer rests on), and its source, which names the baseline's.
     /// </summary>
     /// <param name="baseline">The database the application may meet before the change is deployed.</param>
     /// <param name="candidate">The database it may meet after.</param>
@@ -138,6 +138,7 @@ public static partial class IrCombination
 
             var types = Types(objects);
             var kept = objects.ToDictionary(o => o.Id, StringComparer.Ordinal);
+            var widenedAway = ClaimsWidenedAway(objects, types);
             var document = new IrDocument(
                 candidate.Source with { Baseline = baseline.Source },
                 [.. objects],
@@ -146,8 +147,8 @@ public static partial class IrCombination
             {
                 // A claim on results the combined object can't list claims nothing, as in a document of one database, which never
                 // has one: a declaration lists the results it claims, inference claims nothing on results it can't list, and a
-                // path into them is refused (HAR4104).
-                Overrides = [.. candidate.Overrides.Where(o => kept.TryGetValue(o.Object, out var obj) && (obj.Results is not null || !InResults(o.Path)))],
+                // path into them is refused (HAR4104). Nor is a claim kept that the combined value no longer rests on (ClaimsWidenedAway).
+                Overrides = [.. candidate.Overrides.Where(o => kept.TryGetValue(o.Object, out var obj) && (obj.Results is not null || !InResults(o.Path)) && !widenedAway.Contains(o))],
                 TableTypes = TableTypes(objects),
 
                 // Both documents are read with one config file, so the candidate's declarations are the application's.
@@ -178,6 +179,10 @@ public static partial class IrCombination
                 })
                 .Distinct(StringComparer.Ordinal)
                 .ToList();
+
+            // Names the config file gives the sets, which the combined object, whose sets can't be listed, has none of to name.
+            if (now.SetNames is not null)
+                claims.Add("its set names");
             if (claims.Count == 0)
                 return;
 

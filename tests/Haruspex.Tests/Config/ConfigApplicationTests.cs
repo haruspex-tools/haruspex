@@ -46,7 +46,7 @@ public partial class ConfigApplicationTests
         public string Error => Assert.Single(Applied.Diagnostics, p => p.IsError).ToString();
     }
 
-    private static Run Apply(string procedures, string config, string include = "*.*", string? output = null, IReadOnlyCollection<string>? selectedByFile = null)
+    private static Run Apply(string procedures, string config, string include = "*.*", string? output = null, IReadOnlyCollection<string>? selectedByFile = null, bool asBaseline = false)
     {
         using var dir = new TempDirectory();
         dir.File("tables.sql", Tables);
@@ -56,9 +56,10 @@ public partial class ConfigApplicationTests
 
         var read = ConfigReader.Read(Encoding.UTF8.GetBytes(config), "haruspex.json", dir.Path);
         Assert.Empty(read.Diagnostics);
-        var selected = ProcedureSelection.Select(project.Procedures, [ObjectPattern.Parse(include)], read.Expected()).Expected();
+        var settings = read.Expected() with { AppliedToBaseline = asBaseline };
+        var selected = ProcedureSelection.Select(project.Procedures, [ObjectPattern.Parse(include)], settings).Expected();
         var byFile = selectedByFile?.Select(t => project.Procedures.Single(p => p.ToString() == t)).ToList();
-        return new Run(project.Infer(selected, read.Expected(), byFile, output is null ? null : Path.Combine(dir.Path, output)));
+        return new Run(project.Infer(selected, settings, byFile, output is null ? null : Path.Combine(dir.Path, output)));
     }
 
     private static IrObjectType Type(IrDocument doc, string name) => doc.Types[name];

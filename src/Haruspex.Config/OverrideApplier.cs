@@ -31,12 +31,37 @@ internal sealed class OverrideApplier(
     /// Applies one override to an object's results, returning them changed; when its path leads nowhere, or says what can't
     /// be said of the value there, the results unchanged and the problem reported.
     /// </summary>
-    public EquatableArray<IrResult>? Apply(IrObject obj, EquatableArray<IrResult>? results, PathOverride entry)
+    /// <param name="obj">The object whose results the override is of.</param>
+    /// <param name="results">Its results as they stand.</param>
+    /// <param name="entry">The override.</param>
+    /// <param name="leaveOutRefused">
+    /// Whether an override the results can't take is left out without a word, rather than refused: applying the config file to a
+    /// baseline (<see cref="HaruspexConfig.AppliedToBaseline"/>), which the file wasn't written for. Nothing of it is then left
+    /// behind, not even a part the value could take, so the baseline's inference stands at its place.
+    /// </param>
+    public EquatableArray<IrResult>? Apply(IrObject obj, EquatableArray<IrResult>? results, PathOverride entry, bool leaveOutRefused = false)
     {
         // The reader has checked the path's syntax already.
         if (!IrPath.TryParse(entry.Path, out var written, out _))
             return results;
+
+        // What settling the override may have changed before it was refused: a claim made, an unknown removed, a name given.
+        // Taken only where a refusal leaves the entry out, so a plain run copies nothing.
+        var claimed = claims.Count;
+        List<IrUnknown>? unknownBefore = leaveOutRefused ? [.. unknowns] : null;
+        var named = leaveOutRefused ? new Dictionary<(string Object, string Path), (string Name, JsonLocation At)>(Names) : null;
         var applied = Applied(obj, results, written, entry);
+        if (applied is Failed<EquatableArray<IrResult>> && unknownBefore is not null && named is not null)
+        {
+            claims.RemoveRange(claimed, claims.Count - claimed);
+            unknowns.Clear();
+            unknowns.AddRange(unknownBefore);
+            Names.Clear();
+            foreach (var name in named)
+                Names[name.Key] = name.Value;
+            return results;
+        }
+
         problems.AddRange(applied.Diagnostics);
         return applied switch
         {
