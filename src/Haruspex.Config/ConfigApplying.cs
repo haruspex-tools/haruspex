@@ -72,9 +72,10 @@ internal sealed class ConfigApplying
         var target = procedures.Where(p => p.Equals(entry.Procedure)).ToList();
         if (target.Count == 0)
         {
+            // A baseline may lack a procedure the release adds, which the combination says is in the release only (HAR6035).
             if (onlyDeclared)
                 Unused(entry, entry.Procedure.ToString());
-            else
+            else if (!config.AppliedToBaseline)
                 problems.Add(ConfigCodes.NoSuchProcedure.At(entry.At, $"there is no procedure {entry.Key} in the project."));
             return;
         }
@@ -156,6 +157,9 @@ internal sealed class ConfigApplying
     {
         if (results[index] is not { } known)
         {
+            // The release may list the results a baseline can't, and the combination says their names aren't in effect (HAR6048).
+            if (config.AppliedToBaseline)
+                return;
             var remedy = obj.Kind == IrObjectKind.Query
                 ? "Remove -- @sets, or write the file so that its results can be inferred."
                 : "Declare its results under \"results\", or remove \"sets\".";
@@ -184,11 +188,19 @@ internal sealed class ConfigApplying
     /// <summary>A number of result sets in words: "one result set", "3 result sets".</summary>
     private static string Sets(int count) => count == 1 ? "one result set" : count.ToString(CultureInfo.InvariantCulture) + " result sets";
 
-    /// <summary>A selected procedure's overrides: declared results checked or put in place of unknown ones, or path overrides.</summary>
+    /// <summary>
+    /// A selected procedure's overrides: declared results checked or put in place of unknown ones, or path overrides. Applied to a
+    /// baseline, the file describes the release, so an entry the baseline's procedure can't take is left out there, place by place,
+    /// and its inference stands: results it infers aren't checked against a declaration of the release's, and a path override its
+    /// results can't take isn't applied. The combination says what of the release's claims that leaves out of effect (HAR6048).
+    /// Why: docs/decisions/0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md.
+    /// </summary>
     private void Applied(ProcedureOverride entry, IrObject obj, int index)
     {
         switch (entry)
         {
+            case DeclaredResultsOverride when results[index] is not null && config.AppliedToBaseline:
+                break;
             case DeclaredResultsOverride { Results: var declaration } when results[index] is { } inferred:
                 Check(entry, declaration, obj.Id, inferred, types);
                 break;
@@ -202,7 +214,7 @@ internal sealed class ConfigApplying
                 break;
             case InferredResultsOverride { Paths: var paths }:
                 foreach (var path in paths)
-                    results[index] = applier.Apply(obj, results[index], path);
+                    results[index] = applier.Apply(obj, results[index], path, leaveOutRefused: config.AppliedToBaseline);
                 break;
         }
     }

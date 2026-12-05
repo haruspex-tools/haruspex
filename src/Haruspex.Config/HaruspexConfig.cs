@@ -175,10 +175,13 @@ public sealed record HaruspexConfig
 
     /// <summary>
     /// Whether the file is applied to a baseline, the database before a change, rather than to the source it was written for.
-    /// Its <c>sets</c> name the source's result sets, so a procedure that returns another number of them in the baseline isn't
-    /// an error: the baseline's sets take the list's first names where it returns fewer, and none where it returns more. Set
-    /// by the command line, never read from the file. Why:
-    /// docs/decisions/0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md.
+    /// Its entries describe the source's procedures, so one the baseline's procedure can't take isn't an error there, and the
+    /// baseline's inference stands at its place: a selection pattern that matches only what the release adds, a procedure the
+    /// baseline lacks, a path override its results can't take (whole, with nothing of it left behind), declared results that
+    /// differ from those it infers, and <c>sets</c> for results it can't list. Where it returns another number of sets, they take
+    /// the list's first names where it returns fewer, and none where it returns more. The combination then says each claim that
+    /// isn't in effect. Set by the command line, never read from the file.
+    /// Why: docs/decisions/0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md.
     /// </summary>
     public bool AppliedToBaseline { get; init; }
 

@@ -8,7 +8,7 @@ namespace Haruspex.Tests.Cli;
 /// deployed (the baseline, kept in <c>release/db</c>) and after it (the source, <c>db</c>). The combining rules are
 /// <c>IrCombinationTests</c>'; here, what the command writes and says, and how <c>check</c> agrees with it.
 /// </summary>
-public class GenerateBaselineTests
+public partial class GenerateBaselineTests
 {
     private const string Tables = """
         CREATE TABLE shop.orders (

@@ -34,11 +34,19 @@ internal static class CombinedTypes
     /// the baseline names it as <paramref name="shown"/>, as the command line or the config file gave it.
     /// </summary>
     /// <remarks>
-    /// Claims out of effect have a remedy only where the claims include declared results and the baseline is an IR file, to which
-    /// the config file isn't applied: given as its source, it is read with the config file's declaration, which lists them. A source
-    /// baseline was already read with it, so its procedure can't list them whatever the config file says (the declaration may be
-    /// the release's SQL, decision 0152); and a path override lists nothing, so a baseline read with one still can't (and refuses
-    /// it, HAR4104). There the claims wait for the baseline to list the results.
+    /// <para>
+    /// Claims a wider baseline value takes out of effect have a remedy only where the baseline is an IR file: given as its source, it
+    /// is read with the config file and takes each claim its procedure can, where a source baseline took every one it could
+    /// (<c>HaruspexConfig.AppliedToBaseline</c>).
+    /// </para>
+    /// <para>
+    /// Claims out of effect where the baseline's results can't be listed have a remedy only where the claims include declared
+    /// results and the baseline is an IR file, to which the config file isn't applied: given as its source, it is read with the
+    /// config file's declaration, which lists them. A source baseline was already read with it, so its procedure can't list them
+    /// whatever the config file says (the declaration may be the release's SQL, decision 0152); and a path override lists nothing,
+    /// so a baseline read with one still can't (and leaves it out, HAR4104 on a plain run). There the claims wait for the baseline
+    /// to list the results.
+    /// </para>
     /// </remarks>
     private static Diagnostic Said(IrCombinationFinding finding, IrDocument own, SqlProject project, bool fromIr, string shown)
     {
@@ -51,6 +59,9 @@ internal static class CombinedTypes
             IrCombinationKind.ClaimsOutOfEffect when fromIr && own.Overrides.Any(o => o.Object == finding.Object && o.Path == "results" && o.Setting == IrOverrideSetting.Results && o.Via is null)
                 => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. The baseline {shown} is an IR file, to which the config file isn't applied: where the config file declares the results, give the baseline as its source (a .dacpac, a .sqlproj or a folder), which is read with it; otherwise the claims take effect once the baseline lists the results."),
             IrCombinationKind.ClaimsOutOfEffect => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. They take effect once the baseline lists the results."),
+            IrCombinationKind.ClaimsWidened when fromIr
+                => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. The baseline {shown} is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the config file and takes each claim its procedure can; the others take effect once the baseline moves on to a release that makes them hold."),
+            IrCombinationKind.ClaimsWidened => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. Its procedure can't take them, so they take effect once the baseline moves on to a release that makes them hold."),
         };
 
         // A procedure only the baseline has is placed nowhere: its place is in the baseline's source, not the module's.
