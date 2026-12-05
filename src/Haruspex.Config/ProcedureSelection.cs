@@ -14,7 +14,8 @@ namespace Haruspex.Config;
 /// <remarks>
 /// Whatever matches nothing is an error, never ignored: a schema key that names no schema of the project, an include
 /// that selects nothing in its schema (a typo would quietly drop an interface from the generated code), and an exclude
-/// that removes nothing the includes selected (a stale one would quietly stop excluding the day that name comes back).
+/// that removes nothing the includes selected (a stale one would quietly stop excluding the day that name comes back). Not
+/// so against a baseline, where the release's own run reports each of them.
 /// </remarks>
 public static class ProcedureSelection
 {
@@ -23,8 +24,17 @@ public static class ProcedureSelection
     public static Outcome<EquatableArray<ObjectName>> Select(IReadOnlyList<ObjectName> procedures, HaruspexConfig config)
     {
         var (selected, problems) = Selected(procedures, config);
-        return Outcome.Of(selected, problems);
+        return Outcome.Of(selected, Raised(problems, config));
     }
+
+    /// <summary>
+    /// The problems a run raises: none where the config file is applied to a baseline (<see cref="HaruspexConfig.AppliedToBaseline"/>).
+    /// The file's patterns name the release's procedures, so one the baseline lacks isn't an error there, and the baseline selects
+    /// what every other pattern matches; the combination says that a procedure only the release has is in the release only
+    /// (HAR6035). A pattern that matches nothing in the release is still refused, by the release's own run.
+    /// Why: docs/decisions/0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md.
+    /// </summary>
+    private static List<Diagnostic> Raised(List<Diagnostic> problems, HaruspexConfig config) => config.AppliedToBaseline ? [] : problems;
 
     /// <summary>
     /// What the config file's schema blocks select, whatever is wrong with their patterns: the procedures whose overrides apply
@@ -107,6 +117,6 @@ public static class ProcedureSelection
             }
         }
 
-        return Outcome.Of<EquatableArray<ObjectName>>([.. procedures.Where(p => include.Any(i => i.Matches(p)) && !Excluded(p))], problems);
+        return Outcome.Of<EquatableArray<ObjectName>>([.. procedures.Where(p => include.Any(i => i.Matches(p)) && !Excluded(p))], Raised(problems, config));
     }
 }

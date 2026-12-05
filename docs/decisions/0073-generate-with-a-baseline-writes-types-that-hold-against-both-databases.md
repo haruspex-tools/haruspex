@@ -105,7 +105,8 @@ the IR said it was.
 
 **Amended** (5 Dec 2026). A source baseline is read with the config file, which describes the release, so an entry the baseline's
 procedure can't take is no longer an error there. It isn't applied to the baseline, and the baseline's own inference stands at
-that place: an entry for a procedure the release adds (HAR4101), a path override whose path its results don't have or
+that place: a selection pattern that matches only what the release adds (HAR4001 to HAR4006, each pattern by itself, so the
+baseline is selected by every other), an entry for a procedure the release adds (HAR4101), a path override whose path its results don't have or
 whose claim its value can't take (HAR4104 to HAR4109, the entry whole, so that no part of a claim stands without the rest),
 declared results that differ from those it infers (HAR4201), and `sets` for results it can't list (HAR4112). Each entry is
 judged by its own place, so one the baseline takes is still applied. A release that lists what the deployed database runs as
@@ -133,7 +134,7 @@ the claim, though the combined type had widened it away (a not-null claim on a n
 ([decision 0068](0068-a-baseline-fits-when-the-running-application-accepts-every-value.md)).
 
 **In the code:** `IrCombination`, `IrCombined`, `IrCombinationFinding`; `CombinedTypes`, `Baseline` and `ModuleRun` in the CLI;
-`HaruspexConfig.AppliedToBaseline`, `ConfigApplying` and `OverrideApplier`; `IrCombinationTests`, `GenerateBaselineTests`,
+`HaruspexConfig.AppliedToBaseline`, `ProcedureSelection`, `ConfigApplying` and `OverrideApplier`; `IrCombinationTests`, `GenerateBaselineTests`,
 `ConfigApplicationTests` and, on the server, `CombinedTypesTests`; [HAR6033](../diagnostics/HAR6033.md) to
 [HAR6036](../diagnostics/HAR6036.md), and [HAR6048](../diagnostics/HAR6048.md).
 

@@ -149,6 +149,11 @@ anyone noticing), an exclude that removes nothing its include selected, an exclu
 block whose exclude removes everything its include selects. A one-off `--include` whose every match a schema's
 exclude leaves out is an error too: a run that would type nothing fails rather than writing an empty module.
 
+Against a baseline given as its source, these patterns name the release's procedures, so one that matches nothing in the
+baseline isn't an error there: the baseline is selected by every pattern it can take, and the combined run says that a
+procedure only the release has is in the release only ([HAR6035](diagnostics/HAR6035.md)). A pattern that matches nothing in the
+release either is still an error, since the release's own run reports it.
+
 A block is an object so that settings can be added to it later without breaking a file written today.
 
 ## Query files: `queries`
