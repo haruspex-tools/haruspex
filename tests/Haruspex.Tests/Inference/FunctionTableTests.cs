@@ -141,14 +141,17 @@ public partial class FunctionTableTests
             .Any(m => Windowed(body, m.Index + m.Length - 1) == (function.Form == FunctionForm.Window));
     }
 
-    /// <summary>Whether the arguments opening at <paramref name="open"/> are followed by <c>OVER</c>, after any <c>WITHIN GROUP</c>.</summary>
+    /// <summary>
+    /// Whether the arguments opening at <paramref name="open"/> are followed by <c>OVER</c>, after any <c>WITHIN GROUP</c> and any
+    /// <c>IGNORE NULLS</c> or <c>RESPECT NULLS</c>.
+    /// </summary>
     private static bool Windowed(string body, int open)
     {
         var rest = body[(Closing(body, open) + 1)..];
         var within = Regex.Match(rest, @"^\s*WITHIN\s+GROUP\s*\(", RegexOptions.IgnoreCase);
         if (within.Success)
             rest = rest[(Closing(rest, within.Length - 1) + 1)..];
-        return Regex.IsMatch(rest, @"^\s*OVER\b", RegexOptions.IgnoreCase);
+        return Regex.IsMatch(rest, @"^\s*((IGNORE|RESPECT)\s+NULLS\s+)?OVER\b", RegexOptions.IgnoreCase);
     }
 
     /// <summary>The index of the parenthesis that closes the one at <paramref name="open"/>, or the text's last index.</summary>

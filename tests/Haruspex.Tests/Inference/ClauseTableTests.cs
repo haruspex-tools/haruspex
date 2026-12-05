@@ -92,6 +92,24 @@ public class ClauseTableTests
         Assert.Equal(Clause.None, CallClauses.Of(OnlyCall("SELECT UPPER(a) FROM t;")));
     }
 
+    [Theory]
+    [InlineData("SELECT FIRST_VALUE(a) IGNORE NULLS OVER (ORDER BY a) FROM t;", true)]
+    [InlineData("SELECT LAST_VALUE(a) RESPECT NULLS OVER (ORDER BY a ROWS BETWEEN 1 FOLLOWING AND UNBOUNDED FOLLOWING) FROM t;", false)]
+    [InlineData("SELECT FIRST_VALUE(a) IGNORE NULLS OVER (ORDER BY a RANGE BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) FROM t;", true)]
+    [InlineData("SELECT LAST_VALUE(a) ignore nulls OVER (ORDER BY a ROWS 2 PRECEDING) FROM t;", true)]
+    [InlineData("SELECT FIRST_VALUE(a) IGNORE NULLS OVER w FROM t WINDOW w AS (ORDER BY a);", true)]
+    [InlineData("SELECT LAG(a) IGNORE NULLS OVER (ORDER BY a) FROM t;", true)]
+    [InlineData("SELECT LAG(a, 2) RESPECT NULLS OVER (PARTITION BY b ORDER BY a) FROM t;", false)]
+    [InlineData("SELECT LEAD(a, 1, 0) IGNORE NULLS OVER (ORDER BY a) FROM t;", true)]
+    [InlineData("SELECT LEAD(a, 0, b) respect nulls OVER (ORDER BY a) FROM t;", false)]
+    public void Ignore_nulls_and_respect_nulls_are_read_on_every_form_sql_server_takes(string sql, bool ignores)
+    {
+        // Observed: Ignore_nulls_and_respect_nulls_are_taken_at_every_compatibility_level_and_only_by_four_window_functions.
+        var call = OnlyCall(sql);
+        Assert.Equal(Clause.Over | Clause.NullTreatment, CallClauses.Of(call));
+        Assert.Equal(ignores, CallClauses.IgnoresNulls(call));
+    }
+
     [Fact]
     public void A_property_the_table_does_not_list_is_found_and_so_is_one_it_lists_that_the_node_lacks()
     {

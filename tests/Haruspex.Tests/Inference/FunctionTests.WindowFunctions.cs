@@ -126,6 +126,103 @@ public partial class FunctionTests
     }
 
     [Fact]
+    public void Respect_nulls_gives_what_the_call_without_it_gives()
+    {
+        // Observed: Respect_nulls_is_the_call_without_it_and_ignore_nulls_keeps_the_arguments_type_and_collation.
+        const string Calls = """
+            FIRST_VALUE(n) {0} OVER (ORDER BY id) AS a, LAST_VALUE(s) {0} OVER (ORDER BY id ROWS BETWEEN 1 FOLLOWING AND 2 FOLLOWING) AS b,
+            FIRST_VALUE(v) {0} OVER (PARTITION BY g ORDER BY id) AS c, LAST_VALUE(status) {0} OVER (ORDER BY id) AS d,
+            LAG(n) {0} OVER (ORDER BY id) AS e, LAG(n, 1, 0) {0} OVER (ORDER BY id) AS f, LEAD(s, 1, 'a longer default') {0} OVER (ORDER BY id) AS g2,
+            LAG(ti, 1, 1000) {0} OVER (ORDER BY id) AS h, LAG(v, 2, 0) {0} OVER (ORDER BY id) AS i, LAG(n, 0) {0} OVER (ORDER BY id) AS j,
+            LEAD(status) {0} OVER (ORDER BY id) AS k, LAG(status, 1, 'none') {0} OVER (ORDER BY id) AS l,
+            CASE WHEN v IS NOT NULL THEN LAG(v, 0) {0} OVER (ORDER BY id) ELSE 0 END AS m,
+            CASE WHEN v IS NOT NULL THEN LEAD(v, 1, 0) {0} OVER (ORDER BY id) ELSE 0 END AS o
+            """;
+        var plain = Procedure($"SELECT {string.Format(System.Globalization.CultureInfo.InvariantCulture, Calls, "")} FROM dbo.t;");
+        var respected = Procedure($"SELECT {string.Format(System.Globalization.CultureInfo.InvariantCulture, Calls, "RESPECT NULLS")} FROM dbo.t;");
+        foreach (var name in new[] { "a", "b", "c", "d", "e", "f", "g2", "h", "i", "j", "k", "l", "m", "o" })
+        {
+            Assert.DoesNotContain("unknown", Typed(respected, name), StringComparison.Ordinal);
+            Assert.Equal((name, Typed(plain, name)), (name, Typed(respected, name)));
+            Assert.Equal((name, Facets(plain, name)), (name, Facets(respected, name)));
+        }
+    }
+
+    [Fact]
+    public void First_and_last_value_ignoring_nulls_are_null_as_without_the_clause()
+    {
+        // Observed: First_and_last_value_ignoring_nulls_are_null_only_when_every_value_the_frame_reaches_is_or_it_is_empty. NULL
+        // when every value the frame reaches is, which only a column that may be NULL can be, and over an empty frame; the value
+        // is read in another row, and keeps the column's facets.
+        var doc = Procedure("""
+            SELECT FIRST_VALUE(n) IGNORE NULLS OVER (ORDER BY id) AS a, LAST_VALUE(s) IGNORE NULLS OVER (ORDER BY id ROWS BETWEEN 1 FOLLOWING AND 2 FOLLOWING) AS b,
+                   FIRST_VALUE(v) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) AS c, LAST_VALUE(status) IGNORE NULLS OVER (ORDER BY id) AS d,
+                   LAST_VALUE(v) IGNORE NULLS OVER (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS e,
+                   CASE WHEN v IS NOT NULL THEN FIRST_VALUE(v) IGNORE NULLS OVER (ORDER BY id ROWS BETWEEN 1 FOLLOWING AND 1 FOLLOWING) ELSE 0 END AS f,
+                   FIRST_VALUE(n) IGNORE NULLS OVER w AS h
+            FROM dbo.t WINDOW w AS (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING);
+            """);
+        Assert.Equal("int", Typed(doc, "a"));
+        Assert.Equal("varchar(10) empty-frame", Typed(doc, "b"));
+        Assert.Equal("int nullable-column", Typed(doc, "c"));
+        Assert.Equal("varchar(10)", Typed(doc, "d"));
+        Assert.NotNull(Facets(doc, "d")?.Values);
+        Assert.Equal("int nullable-column", Typed(doc, "e"));
+        Assert.Equal("int nullable-column empty-frame", Typed(doc, "f"));
+        Assert.Equal("int empty-frame", Typed(doc, "h"));
+    }
+
+    [Fact]
+    public void Lag_and_lead_ignoring_nulls_are_null_past_the_edge_or_over_rows_of_nulls_whatever_the_default()
+    {
+        // Observed: Lag_and_lead_ignoring_nulls_count_rows_and_give_the_default_only_past_the_partitions_edge. The default is
+        // given only past the edge, so where the rows before are all NULL the result is NULL whatever the default (c, d): only a
+        // column never NULL with a default never NULL is never NULL (b).
+        var doc = Procedure("""
+            SELECT LAG(n) IGNORE NULLS OVER (ORDER BY id) AS a, LAG(n, 1, 0) IGNORE NULLS OVER (ORDER BY id) AS b,
+                   LAG(v, 1, 0) IGNORE NULLS OVER (ORDER BY id) AS c, LEAD(v, 2, -1) IGNORE NULLS OVER (PARTITION BY g ORDER BY id) AS d,
+                   LEAD(v) IGNORE NULLS OVER (ORDER BY id) AS e, LEAD(s, 1, 'a longer default') IGNORE NULLS OVER (ORDER BY id) AS f,
+                   LAG(ti, 1, 1000) IGNORE NULLS OVER (ORDER BY id) AS g2, LAG(n, v) IGNORE NULLS OVER (ORDER BY id) AS h,
+                   LAG(status) IGNORE NULLS OVER (ORDER BY id) AS i, LAG(status, 1, 'none') IGNORE NULLS OVER (ORDER BY id) AS j,
+                   CASE WHEN v IS NOT NULL THEN LEAD(v, 1, 0) IGNORE NULLS OVER (ORDER BY id) ELSE 0 END AS k
+            FROM dbo.t;
+            """);
+        Assert.Equal("int window-edge", Typed(doc, "a"));
+        Assert.Equal("int", Typed(doc, "b"));
+        Assert.Equal("int nullable-column", Typed(doc, "c"));
+        Assert.Equal("int nullable-column", Typed(doc, "d"));
+        Assert.Equal("int nullable-column window-edge", Typed(doc, "e"));
+        Assert.Equal("varchar(10)", Typed(doc, "f"));
+        Assert.Equal("tinyint arithmetic-overflow", Typed(doc, "g2"));
+        Assert.Equal("int window-edge nullable-column", Typed(doc, "h"));
+        Assert.Equal("varchar(10) window-edge", Typed(doc, "i"));
+        Assert.NotNull(Facets(doc, "i")?.Values);
+        Assert.Null(Facets(doc, "j")?.Values);
+        Assert.Equal("int nullable-column", Typed(doc, "k"));
+    }
+
+    [Fact]
+    public void Lag_and_lead_ignoring_nulls_at_offset_0_are_the_row_itself_only_where_it_is_not_null()
+    {
+        // Observed: Lag_and_lead_ignoring_nulls_count_rows_and_give_the_default_only_past_the_partitions_edge. Offset 0 never
+        // reaches past the edge, so is never the default; over a NULL it reads on to another row, so it is the row itself only
+        // where the value is proved not NULL there (c), and otherwise another row's, which a branch proves nothing of (d, e).
+        var doc = Procedure("""
+            SELECT LAG(n, 0) IGNORE NULLS OVER (ORDER BY id) AS a, LAG(n, 0, v) IGNORE NULLS OVER (ORDER BY id) AS b,
+                   CASE WHEN v IS NOT NULL THEN LAG(v, 0) IGNORE NULLS OVER (ORDER BY id) ELSE 0 END AS c,
+                   LAG(v, 0) IGNORE NULLS OVER (ORDER BY id) AS d, LEAD(v, 0, 0) IGNORE NULLS OVER (ORDER BY id) AS e,
+                   LEAD(status, 00) IGNORE NULLS OVER (ORDER BY id) AS f
+            FROM dbo.t;
+            """);
+        Assert.Equal("int", Typed(doc, "a"));
+        Assert.Equal("int", Typed(doc, "b"));
+        Assert.Equal("int", Typed(doc, "c"));
+        Assert.Equal("int nullable-column", Typed(doc, "d"));
+        Assert.Equal("int nullable-column", Typed(doc, "e"));
+        Assert.Equal("varchar(10)", Typed(doc, "f"));
+    }
+
+    [Fact]
     public void First_and_last_value_and_percentiles()
     {
         // A_frame_that_may_leave_out_the_current_row_can_be_empty_…; Ranking_is_never_null_and_percentiles_are_null_only_over_all_null_input.

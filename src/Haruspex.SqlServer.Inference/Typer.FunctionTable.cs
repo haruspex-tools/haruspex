@@ -110,6 +110,12 @@ internal sealed partial class Typer
 
     private const string Frames = "A_frame_that_may_leave_out_the_current_row_can_be_empty_and_give_null_over_a_never_null_column";
 
+    private const string Respected = "Respect_nulls_is_the_call_without_it_and_ignore_nulls_keeps_the_arguments_type_and_collation";
+
+    private const string FirstIgnoringNulls = "First_and_last_value_ignoring_nulls_are_null_only_when_every_value_the_frame_reaches_is_or_it_is_empty";
+
+    private const string OffsetIgnoringNulls = "Lag_and_lead_ignoring_nulls_count_rows_and_give_the_default_only_past_the_partitions_edge";
+
     private const string Statistics = "The_statistical_aggregates_are_float_and_the_sample_forms_null_over_fewer_than_two_values";
 
     private const string OneRow = "An_aggregate_without_group_by_returns_exactly_one_row_even_over_no_rows";
@@ -336,10 +342,10 @@ internal sealed partial class Typer
         WindowRow(WindowFunctions.VarP, (1, 1), "float", [ArithmeticOverflow, EmptyFrame], [Statistics], new WindowRule(WindowResult.Statistic, EmptyFrame: true)),
         WindowRow(WindowFunctions.Min, (1, 1), "the argument, with its facets", [EmptyFrame], [Windowed, "Min_and_max_of_a_bit_are_refused_with_or_without_a_window"], new WindowRule(WindowResult.Argument, EmptyFrame: true, RefusesBit: true)),
         WindowRow(WindowFunctions.Max, (1, 1), "the argument, with its facets", [EmptyFrame], [Windowed, "Min_and_max_of_a_bit_are_refused_with_or_without_a_window"], new WindowRule(WindowResult.Argument, EmptyFrame: true, RefusesBit: true)),
-        WindowRow(WindowFunctions.FirstValue, (1, 1), "the argument, with its facets", [EmptyFrame], [Windowed, Frames], new WindowRule(WindowResult.Argument, EmptyFrame: true, AnotherRow: true)),
-        WindowRow(WindowFunctions.LastValue, (1, 1), "the argument, with its facets", [EmptyFrame], [Windowed, Frames], new WindowRule(WindowResult.Argument, EmptyFrame: true, AnotherRow: true)),
-        WindowRow(WindowFunctions.Lag, (1, 3), "the argument's type, its facets without a default", [WindowEdge, ArithmeticOverflow, IrNullRule.PrecisionLoss], ["Lag_and_lead_are_null_past_the_partitions_edge_unless_a_default_is_given_which_is_converted_to_the_columns_type", LostPrecision], new WindowRule(WindowResult.Offset, AnotherRow: true)),
-        WindowRow(WindowFunctions.Lead, (1, 3), "the argument's type, its facets without a default", [WindowEdge, ArithmeticOverflow, IrNullRule.PrecisionLoss], [Windowed], new WindowRule(WindowResult.Offset, AnotherRow: true)),
+        WindowRow(WindowFunctions.FirstValue, (1, 1), "the argument, with its facets", [EmptyFrame], [Windowed, Frames, Respected, FirstIgnoringNulls], new WindowRule(WindowResult.Argument, EmptyFrame: true, AnotherRow: true), reads: Clause.NullTreatment),
+        WindowRow(WindowFunctions.LastValue, (1, 1), "the argument, with its facets", [EmptyFrame], [Windowed, Frames, Respected, FirstIgnoringNulls], new WindowRule(WindowResult.Argument, EmptyFrame: true, AnotherRow: true), reads: Clause.NullTreatment),
+        WindowRow(WindowFunctions.Lag, (1, 3), "the argument's type, its facets without a default", [WindowEdge, ArithmeticOverflow, IrNullRule.PrecisionLoss], ["Lag_and_lead_are_null_past_the_partitions_edge_unless_a_default_is_given_which_is_converted_to_the_columns_type", LostPrecision, Respected, OffsetIgnoringNulls], new WindowRule(WindowResult.Offset, AnotherRow: true), reads: Clause.NullTreatment),
+        WindowRow(WindowFunctions.Lead, (1, 3), "the argument's type, its facets without a default", [WindowEdge, ArithmeticOverflow, IrNullRule.PrecisionLoss], [Windowed, Respected, OffsetIgnoringNulls], new WindowRule(WindowResult.Offset, AnotherRow: true), reads: Clause.NullTreatment),
         WindowRow(WindowFunctions.PercentileCont, (1, 1), "float", [], [Ranking, Refusals], new WindowRule(WindowResult.PercentileBetweenValues), reads: Clause.WithinGroup),
         WindowRow(WindowFunctions.PercentileDisc, (1, 1), "the argument, with its facets", [], [Ranking, Refusals], new WindowRule(WindowResult.PercentileOfValues), reads: Clause.WithinGroup),
 

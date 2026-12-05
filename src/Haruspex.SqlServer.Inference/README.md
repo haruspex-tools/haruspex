@@ -3050,7 +3050,8 @@ reason naming the clause: read as the call without it, the claim would be about 
   (`Trim_from_one_side_keeps_the_strings_type_and_when_it_is_null`).
 - **A JSON constructor's** pairs, `NULL ON NULL` or `ABSENT ON NULL`, and `RETURNING json`, and `json_arrayagg`'s `ORDER BY`
   (`A_json_constructor_returning_json_is_the_constructor`; "JSON constructors", below).
-- **Unknown:** `IGNORE NULLS` and `RESPECT NULLS`, `JSON_VALUE … RETURNING` (which SQL Server 2025 refuses:
+- **`IGNORE NULLS` and `RESPECT NULLS`** in `FIRST_VALUE`, `LAST_VALUE`, `LAG` and `LEAD` ("Window functions", below).
+- **Unknown:** `JSON_VALUE … RETURNING` (which SQL Server 2025 refuses:
   `Json_value_returning_is_refused_by_this_server`), `WITH ARRAY WRAPPER`, `WITHIN GROUP (GRAPH PATH)` (refused with a
   percentile: `A_percentile_within_group_graph_path_is_refused`), any clause of a user's function, and any clause in a call
   whose row doesn't read it (`UPPER(DISTINCT s)`, which ScriptDom parses).
@@ -3501,6 +3502,22 @@ holds the current row. Observed in `FunctionObservationTests`.
   NULL under the caller's options (`arithmetic-overflow`, unless it fits); with one, only the type's facets hold. A NULL offset
   is NULL; offset 0 is the row itself
   (`Lag_and_lead_are_null_past_the_partitions_edge_unless_a_default_is_given_which_is_converted_to_the_columns_type`).
+- **`IGNORE NULLS` and `RESPECT NULLS`** (SQL Server 2022), on these four only; the server takes either at every compatibility
+  level from 100, and refuses it on any other window function (16208)
+  (`Ignore_nulls_and_respect_nulls_are_taken_at_every_compatibility_level_and_only_by_four_window_functions`). Neither changes
+  the type, its length or its collation (`Respect_nulls_is_the_call_without_it_and_ignore_nulls_keeps_the_arguments_type_and_collation`).
+  `RESPECT NULLS` is the call without a clause. `FIRST_VALUE` and `LAST_VALUE` with `IGNORE NULLS` give the first or last
+  value in the frame that isn't NULL: NULL where every value the frame reaches is, which the argument's reasons say, and
+  over an empty frame (`empty-frame`), so they're typed as without the clause
+  (`First_and_last_value_ignoring_nulls_are_null_only_when_every_value_the_frame_reaches_is_or_it_is_empty`). `LAG(x, k)
+  IGNORE NULLS` is the last value not NULL at or before the row `k` back (`LEAD`: at or after the row `k` ahead): the offset
+  counts rows, not values. Past the partition's edge it is NULL or the default, as without the clause; where that row is
+  there but it and every row beyond it are NULL, it is NULL even with a default, which `x`'s own reasons say, so a default
+  never NULL makes it never NULL only over an `x` never NULL. Offset 0 never reaches past the edge, so it is never the
+  default, but over a NULL it reads on to another row: it is the row itself only where `x` is proved not NULL there, and
+  otherwise read as another row's value
+  (`Lag_and_lead_ignoring_nulls_count_rows_and_give_the_default_only_past_the_partitions_edge`). No branch fact the typing
+  holds today makes that read differ from the current row's, so it changes no type yet; it keeps a future fact sound.
 - **`PERCENTILE_CONT`** (`float`, over a number or a `bit`) and **`PERCENTILE_DISC`** (its argument's type and facets): NULLs are skipped,
   so NULL only when every value in the partition is (the argument's reasons).
 - **A window named in a `WINDOW` clause** (`OVER w`, SQL Server 2022) is the name's definition, frame included, which may be

@@ -47,6 +47,13 @@ internal static class CallClauses
         return clauses;
     }
 
+    /// <summary>
+    /// Whether a call ignores NULLs: <c>IGNORE NULLS</c>, which ScriptDom keeps as its two words. <c>RESPECT NULLS</c> is the call
+    /// without the clause (observed: Respect_nulls_is_the_call_without_it_and_ignore_nulls_keeps_the_arguments_type_and_collation).
+    /// </summary>
+    internal static bool IgnoresNulls(FunctionCall call) =>
+        call.IgnoreRespectNulls is [var first, ..] && first.Value.Equals("IGNORE", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Clauses as SQL writes them, joined: <c>DISTINCT, WITHIN GROUP</c>.</summary>
     internal static string Written(Clause clauses) =>
         string.Join(", ", All.Where(e => (clauses & e.Clause) != Clause.None).Select(e => e.Written));

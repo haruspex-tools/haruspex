@@ -102,18 +102,6 @@ public partial class FunctionTests
     }
 
     [Fact]
-    public void Ignore_nulls_and_respect_nulls_are_unknown()
-    {
-        var doc = Procedure("""
-            SELECT FIRST_VALUE(n) IGNORE NULLS OVER (ORDER BY id) AS a, LAG(n) RESPECT NULLS OVER (ORDER BY id) AS b, FIRST_VALUE(n) OVER (ORDER BY id) AS c
-            FROM dbo.t;
-            """);
-        Assert.Contains("IGNORE NULLS or RESPECT NULLS", Why(doc, "a"), StringComparison.Ordinal);
-        Assert.Contains("IGNORE NULLS or RESPECT NULLS", Why(doc, "b"), StringComparison.Ordinal);
-        Assert.Equal("int", Typed(doc, "c"));
-    }
-
-    [Fact]
     public void Trim_from_one_side_is_typed_as_trim_from_both()
     {
         // Trim_from_one_side_keeps_the_strings_type_and_when_it_is_null.

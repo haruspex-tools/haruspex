@@ -22,7 +22,8 @@ internal sealed partial class Typer
     /// <item><c>SUM</c>, <c>MIN</c> and <c>MAX</c>: typed as the aggregates; NULL when every value in the frame is, so with the
     /// argument's reasons, and over a frame that may be empty (<c>empty-frame</c>), over a column never null too.</item>
     /// <item><c>FIRST_VALUE</c> and <c>LAST_VALUE</c>: the argument with its facts, and <c>empty-frame</c>; the argument is read in
-    /// another row, where what a branch proved of the current one doesn't hold (<see cref="Facts.InAnotherRow"/>).</item>
+    /// another row, where what a branch proved of the current one doesn't hold (<see cref="Facts.InAnotherRow"/>). The same with
+    /// <c>IGNORE NULLS</c>, which is NULL only where every value the frame reaches is, or the frame is empty.</item>
     /// <item><c>LAG</c> and <c>LEAD</c>: see <see cref="Offset"/>.</item>
     /// <item><c>PERCENTILE_CONT</c> (float, over a number or a bit) and <c>PERCENTILE_DISC</c> (its argument's type and facts): NULLs are
     /// skipped, so NULL only when every value in the partition is.</item>
@@ -157,7 +158,8 @@ internal sealed partial class Typer
     /// Without a default it gives x's values only, so x's facts; with one, which may be outside them, only the type's.
     /// x is read in another row, unless the offset is 0, so what a branch proved of the current row doesn't hold of it; the offset
     /// and the default are read in the current row (observed:
-    /// A_branch_proves_nothing_of_the_other_rows_lag_lead_first_value_and_last_value_read).
+    /// A_branch_proves_nothing_of_the_other_rows_lag_lead_first_value_and_last_value_read). With <c>IGNORE NULLS</c>, offset 0 is
+    /// the row itself only where x is proved not NULL there; <c>RESPECT NULLS</c> is the call without a clause.
     /// </summary>
     private Value Offset(FunctionCall call, ReadScope scope, WindowRule rule)
     {
@@ -166,6 +168,20 @@ internal sealed partial class Typer
         var value = Expression(parameters[0], rule.AnotherRow && !itself ? scope.InAnotherRow() : scope);
         if (value.Shape is UnknownShape)
             return value;
+
+        // IGNORE NULLS changes only offset 0: over a NULL it reads on to the nearest row before (LEAD: after) whose value isn't,
+        // within the partition, so it is the row itself only where the value is proved not NULL there, and otherwise a value of
+        // another row. It never reaches past the edge, so is never the default. At any other offset what may be NULL is
+        // already: past the edge, NULL or the default as without the clause; and where the row the offset reaches and every one
+        // beyond it are NULL, NULL whatever the default, which the value's own reasons say (observed:
+        // Lag_and_lead_ignoring_nulls_count_rows_and_give_the_default_only_past_the_partitions_edge).
+        if (itself && rule.AnotherRow && CallClauses.IgnoresNulls(call) && value.NullableBecause.Count > 0)
+        {
+            value = Expression(parameters[0], scope.InAnotherRow());
+            if (value.Shape is UnknownShape)
+                return value;
+        }
+
         if (value.IsLiveJson || value.Shape is not ScalarShape)
             return NotModelled(call, "LAG or LEAD of a value that is not a scalar is not modelled.");
 

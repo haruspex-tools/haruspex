@@ -53,5 +53,12 @@ test failing.
 the soundness principle refuses a guess. The reflection test turns a new property into a failing test, which someone must
 answer by deciding how the typer reads it, rather than into a silent default.
 
+**Amended** (5 Dec 2026). `IGNORE NULLS` and `RESPECT NULLS` are now read by `FIRST_VALUE`, `LAST_VALUE`, `LAG` and `LEAD`,
+observed at compatibility levels 160 and 170: neither changes the type, and `RESPECT NULLS` is the call without a clause. Under
+`IGNORE NULLS` a value is NULL only where the argument's own reasons, `empty-frame` or `window-edge` already say. The one
+exception is `LAG` or `LEAD` at offset 0, which over a NULL reads on to another row (Inference's README, "Window functions").
+The alternative above was right to wait: `LAG(x, 1, d) IGNORE NULLS` is NULL where the rows before are all NULL, whatever
+`d` is, which a rule of "only less often NULL" would have got right only by luck.
+
 **In the code:** `Clause.cs`, `AcceptedNodes.cs`, `FunctionTyping.Reads`, `Typer.Function` and `Typer.Collated`; tests in
 `ClauseTableTests`, `FunctionTests.Clauses.cs` and `FunctionTableTests`, observations in `ClauseObservationTests`.
