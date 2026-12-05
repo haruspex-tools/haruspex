@@ -14,8 +14,9 @@ namespace Haruspex.Config;
 /// <remarks>
 /// Whatever matches nothing is an error, never ignored: a schema key that names no schema of the project, an include
 /// that selects nothing in its schema (a typo would quietly drop an interface from the generated code), and an exclude
-/// that removes nothing the includes selected (a stale one would quietly stop excluding the day that name comes back). Not
-/// so against a baseline, where the release's own run reports each of them.
+/// that removes nothing the includes selected (a stale one would quietly stop excluding the day that name comes back). Against
+/// a baseline, none of these is raised: a pattern that matches only what the release adds isn't an error there, and one that
+/// matches nothing in the release either is still refused, by the release's own run.
 /// </remarks>
 public static class ProcedureSelection
 {
