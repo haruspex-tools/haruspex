@@ -44,11 +44,11 @@ const shape19c37e = z.object({
 })
 
 /**
- * value: May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length.
+ * value: May be null: a function given an index, code or position outside what it reads, or a name or id that resolves to nothing the caller can see, gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length.
  * value: Why: haruspex explain gym.name_matches '#2.pairs[1].value'
- * start: May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length.
+ * start: May be null: a function given an index, code or position outside what it reads, or a name or id that resolves to nothing the caller can see, gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length.
  * start: Why: haruspex explain gym.name_matches '#2.pairs[1].start'
- * length: May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length.
+ * length: May be null: a function given an index, code or position outside what it reads, or a name or id that resolves to nothing the caller can see, gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length.
  * length: Why: haruspex explain gym.name_matches '#2.pairs[1].length'
  */
 export const NameMatchesResult2Pairs2Schema = shape19c37e
@@ -61,11 +61,11 @@ export const NameMatchesResult2RowSchema = z.object({
 export type NameMatchesResult2Row = z.infer<typeof NameMatchesResult2RowSchema>
 
 /**
- * value: May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length.
+ * value: May be null: a function given an index, code or position outside what it reads, or a name or id that resolves to nothing the caller can see, gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length.
  * value: Why: haruspex explain gym.name_matches '#3.found<json>[].value'
- * start: May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length.
+ * start: May be null: a function given an index, code or position outside what it reads, or a name or id that resolves to nothing the caller can see, gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length.
  * start: Why: haruspex explain gym.name_matches '#3.found<json>[].start'
- * length: May be null: a function given an index, code or position outside what it reads gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length.
+ * length: May be null: a function given an index, code or position outside what it reads, or a name or id that resolves to nothing the caller can see, gives null (out-of-range): a group that may take no part in the match gives null for its value, start and length.
  * length: Why: haruspex explain gym.name_matches '#3.found<json>[].length'
  */
 export const NameMatchesResult3FoundSchema = shape19c37e

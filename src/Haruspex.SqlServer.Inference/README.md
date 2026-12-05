@@ -3015,7 +3015,7 @@ unit tests are `XmlTests`, `XmlExpressionTests` and `XmlSchemaTests`, and the fi
 
 Each is a row of the function table, `Typer.FunctionTable.cs`, the one path a call is typed by, keyed by the
 catalogue of functions in Semantics (`BuiltInFunctions`); [the guide](../../docs/internals/08-the-sql-server-type-system-as-data.md#functions)
-says how. `Typer.Functions.cs`, `Typer.DateFunctions.cs`, `Typer.StringFunctions.cs`, `Typer.Names.cs`, `Typer.Session.cs`, `Typer.RegularExpressions.cs`, `Typer.Formatting.cs`, `Typer.JsonPaths.cs`, `Typer.FuzzyMatching.cs` and `Typer.Extremes.cs` hold their typing
+says how. `Typer.Functions.cs`, `Typer.DateFunctions.cs`, `Typer.StringFunctions.cs`, `Typer.Names.cs`, `Typer.Session.cs`, `Typer.Catalogue.cs`, `Typer.RegularExpressions.cs`, `Typer.Formatting.cs`, `Typer.JsonPaths.cs`, `Typer.FuzzyMatching.cs` and `Typer.Extremes.cs` hold their typing
 methods, with the numeric ones in `Typer.Numeric.cs`. Every rule is observed in `FunctionObservationTests`, and the `funcs` fixture's
 runs and `DescribedTypeTests` check them on data. Each is null when an argument it reads is (its reasons), unless said
 otherwise; a value it computes has its type's facets only (`LOWER` of a `CHECK`ed column has no set). An argument of a type
@@ -3190,8 +3190,7 @@ Observed in `FunctionObservationTests.Names.cs`.
   msdb, to a user granted nothing), which depends on the server and the caller, not the project. The id is converted to
   `int`, so a wider one may overflow
   (`Db_name_is_nvarchar_128_never_null_for_the_current_database_and_null_for_an_id_the_caller_cannot_see`). The other
-  functions of the session and the database (`ORIGINAL_DB_NAME`, `SCHEMA_NAME`, …) are not modelled: whether
-  each can be NULL depends on the caller's login and rights.
+  lookups of a name are under "Catalogue functions".
 
 ### Session values
 
@@ -3271,6 +3270,44 @@ Observed in `FunctionObservationTests.Session.cs` and `FunctionObservationTests.
   (`An_unqualified_sequence_in_a_procedure_is_looked_for_in_the_procedures_schema_then_dbo`); in a query file the caller's
   default schema decides, so it is the one sequence of that name if only one schema has it. A sequence the project doesn't
   define, one in another database, and `NEXT VALUE FOR … OVER` are not modelled.
+
+### Catalogue functions
+
+The lookups of an object, a schema, a database, a type, a column or an index, `OBJECT_DEFINITION` and `STATS_DATE`
+(`Typer.Catalogue.cs`) have the type the server fixes, and are nullable unless they are never NULL in any state
+([decision 0174](../../docs/decisions/0174-a-catalogue-lookup-is-nullable-whatever-the-project-defines.md)). What a name or an
+id names when the procedure runs, and what the caller may see of it, are such states: an object the project defines may be
+dropped or renamed, or hidden from the caller, so a lookup of it is nullable too. Observed in
+`FunctionObservationTests.Catalogue.cs`.
+
+- **Lookups by name or id** are `out-of-range`: NULL for a name or an id that names nothing, a name of more parts than the
+  function reads, an object of another type than the one asked for, and anything the caller isn't allowed to see (a user
+  granted nothing sees none of the database's objects or what they hold, nor model and msdb, but sees its schemas). A NULL
+  argument gives NULL, so the arguments' reasons are the call's too
+  (`A_lookup_by_name_or_id_is_null_for_one_that_names_nothing_and_for_a_null_argument`,
+  `A_lookup_is_null_for_an_object_the_caller_cannot_see`,
+  `A_lookup_is_null_for_an_object_hidden_from_an_invented_login_through_execute_as`). `OBJECT_ID(name [, type])`,
+  `SCHEMA_ID(name)`, `TYPE_ID(name)` and `DATABASE_PRINCIPAL_ID(name)` are `int`; `DB_ID(name)` and `COL_LENGTH` `smallint`;
+  `OBJECT_NAME`, `OBJECT_SCHEMA_NAME`, `SCHEMA_NAME(id)`, `TYPE_NAME`, `COL_NAME` and `INDEX_COL` `nvarchar(128)`;
+  `OBJECT_DEFINITION` `nvarchar(max)`, NULL for a table and for an encrypted module as well
+  (`Object_definition_is_nvarchar_max_and_null_for_a_table_an_encrypted_module_or_one_the_caller_cannot_see`). No range is
+  claimed: `COL_LENGTH` is -1 for a max type and `xml` (`Col_length_is_a_smallint_of_a_columns_bytes_and_minus_1_for_max_and_xml`).
+- **An id is converted to `int`**, so a wider integer may overflow (`arithmetic-overflow`). A name given where an id is read,
+  or a number where a name is, is not modelled: the server converts it, which inference doesn't follow
+  (`An_id_given_to_a_lookup_is_converted_to_int_or_smallint_and_may_overflow`).
+- **`DB_ID()`** is `smallint`, never null: the current database's, to a user granted nothing too, as `DB_NAME()` is.
+  **`SCHEMA_ID()`** (`int`) and **`SCHEMA_NAME()`** (`nvarchar(128)`) are the caller's default schema's, `session-state`: NULL
+  for a user whose default schema doesn't exist
+  (`Schema_id_and_schema_name_without_an_argument_are_null_for_a_user_whose_default_schema_does_not_exist`).
+- **`STATS_DATE`** is not modelled. It is `datetime`, but NULL for statistics never updated, a state of the database that no
+  null reason names yet (`Stats_date_is_datetime_and_null_for_statistics_never_updated`).
+- **`DATABASE_PRINCIPAL_ID()`** names the caller, as the login functions do, and is not modelled until a login through a Windows
+  group is observed. **`ORIGINAL_DB_NAME()`** is `nvarchar(128)`, never null: the database the login named, and an empty
+  string for a client that names none and in a startup procedure, which no client opened. A login whose default database was
+  dropped can't connect without naming one
+  (`Original_db_name_is_the_database_a_login_named_or_its_default_and_never_null`, and the session functions' never-null and
+  startup observations).
+- Each is there at every compatibility level from 100 (`The_catalogue_functions_are_there_at_every_compatibility_level`).
 
 ### Formatting, checksums and tests
 

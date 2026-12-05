@@ -116,7 +116,10 @@ public enum IrNullRule
     /// It is given an argument outside the range it reads, an index, a code, a position, a count or a length, for which it
     /// gives NULL rather than an error: a <c>CHOOSE</c> whose index may be below 1 or above its count of values, or (from 0.21)
     /// a string function such as <c>CHAR</c> of a code past 255, <c>ASCII</c> of an empty string, or <c>STUFF</c> at a start
-    /// past its string's end.
+    /// past its string's end. A name or an id is such an argument too (worded so since 5 Dec 2026, the format unchanged): a lookup
+    /// gives NULL for one that resolves to nothing, or to something the caller isn't allowed to see, which the project can't
+    /// rule out for an object it defines (<c>DB_NAME(id)</c>, <c>IDENT_CURRENT</c>, <c>OBJECT_ID</c> and the other catalogue
+    /// functions). Why: docs/decisions/0174-a-catalogue-lookup-is-nullable-whatever-the-project-defines.md.
     /// </summary>
     OutOfRange,
 

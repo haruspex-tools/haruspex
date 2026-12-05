@@ -43,7 +43,7 @@
           ]
         },
         "colour_list": {
-          "description": "SQL type nvarchar(max). May be null: empty-subquery (procedures/thread_colours.sql:7:11), out-of-range (procedures/thread_colours.sql:7:5). May be null: it is a subquery, which is null when it returns no rows (empty-subquery). May be null: a function given an index, code or position outside what it reads gives null (out-of-range). To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. Why: haruspex explain loom.thread_colours colour_list",
+          "description": "SQL type nvarchar(max). May be null: empty-subquery (procedures/thread_colours.sql:7:11), out-of-range (procedures/thread_colours.sql:7:5). May be null: it is a subquery, which is null when it returns no rows (empty-subquery). May be null: a function given an index, code or position outside what it reads, or a name or id that resolves to nothing the caller can see, gives null (out-of-range). To change it: if the data rules it out, declare it in the config file with \"nullable\": false and why. Why: haruspex explain loom.thread_colours colour_list",
           "type": [
             "string",
             "null"

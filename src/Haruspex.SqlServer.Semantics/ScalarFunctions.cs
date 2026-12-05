@@ -462,6 +462,51 @@ public static class ScalarFunctions
     /// <summary><c>NEWSEQUENTIALID</c>, which the server takes only in a column's default.</summary>
     public static readonly BuiltInFunction NewSequentialId = new("newsequentialid", FunctionForm.Scalar);
 
+    /// <summary><c>OBJECT_ID</c>.</summary>
+    public static readonly BuiltInFunction ObjectId = new("object_id", FunctionForm.Scalar);
+
+    /// <summary><c>OBJECT_NAME</c>.</summary>
+    public static readonly BuiltInFunction ObjectName = new("object_name", FunctionForm.Scalar);
+
+    /// <summary><c>OBJECT_SCHEMA_NAME</c>.</summary>
+    public static readonly BuiltInFunction ObjectSchemaName = new("object_schema_name", FunctionForm.Scalar);
+
+    /// <summary><c>SCHEMA_ID</c>.</summary>
+    public static readonly BuiltInFunction SchemaId = new("schema_id", FunctionForm.Scalar);
+
+    /// <summary><c>SCHEMA_NAME</c>.</summary>
+    public static readonly BuiltInFunction SchemaName = new("schema_name", FunctionForm.Scalar);
+
+    /// <summary><c>DB_ID</c>.</summary>
+    public static readonly BuiltInFunction DbId = new("db_id", FunctionForm.Scalar);
+
+    /// <summary><c>ORIGINAL_DB_NAME</c>.</summary>
+    public static readonly BuiltInFunction OriginalDbName = new("original_db_name", FunctionForm.Scalar);
+
+    /// <summary><c>TYPE_ID</c>.</summary>
+    public static readonly BuiltInFunction TypeId = new("type_id", FunctionForm.Scalar);
+
+    /// <summary><c>TYPE_NAME</c>.</summary>
+    public static readonly BuiltInFunction TypeName = new("type_name", FunctionForm.Scalar);
+
+    /// <summary><c>COL_NAME</c>.</summary>
+    public static readonly BuiltInFunction ColName = new("col_name", FunctionForm.Scalar);
+
+    /// <summary><c>COL_LENGTH</c>.</summary>
+    public static readonly BuiltInFunction ColLength = new("col_length", FunctionForm.Scalar);
+
+    /// <summary><c>INDEX_COL</c>.</summary>
+    public static readonly BuiltInFunction IndexCol = new("index_col", FunctionForm.Scalar);
+
+    /// <summary><c>DATABASE_PRINCIPAL_ID</c>.</summary>
+    public static readonly BuiltInFunction DatabasePrincipalId = new("database_principal_id", FunctionForm.Scalar);
+
+    /// <summary><c>OBJECT_DEFINITION</c>.</summary>
+    public static readonly BuiltInFunction ObjectDefinition = new("object_definition", FunctionForm.Scalar);
+
+    /// <summary><c>STATS_DATE</c>.</summary>
+    public static readonly BuiltInFunction StatsDate = new("stats_date", FunctionForm.Scalar);
+
     /// <summary><c>REGEXP_REPLACE</c>.</summary>
     public static readonly BuiltInFunction RegexpReplace = new("regexp_replace", FunctionForm.Scalar);
 
@@ -511,5 +556,5 @@ public static class ScalarFunctions
     public static readonly BuiltInFunction JaroWinklerSimilarity = new("jaro_winkler_similarity", FunctionForm.Scalar);
 
     /// <summary>Every one, in the order above.</summary>
-    public static IReadOnlyList<BuiltInFunction> All { get; } = [DateDiff, DateDiffBig, DateAdd, DatePart, Year, Month, Day, DateName, EndOfMonth, DateFromParts, DateTimeFromParts, SmallDateTimeFromParts, DateTime2FromParts, TimeFromParts, DateTimeOffsetFromParts, DateTruncate, DateBucket, SwitchOffset, ToDateTimeOffset, AtTimeZone, IsDate, GetDate, GetUtcDate, SysDateTime, SysUtcDateTime, SysDateTimeOffset, CurrentTimestamp, LTrim, RTrim, Trim, Upper, Lower, Substring, Left, Right, Len, DataLength, Replace, StringEscape, FormatMessage, Concat, ConcatWithSeparator, Ascii, Unicode, CharOf, CharIndex, PatIndex, Replicate, Space, Reverse, Stuff, QuoteName, Str, Translate, Soundex, Difference, Round, Floor, Ceiling, Abs, Sign, Power, Square, Sqrt, Exp, Log, Log10, Sin, Cos, Tan, Cot, Asin, Acos, Atan, Atn2, Degrees, Radians, Pi, Cast, Convert, TryCast, TryConvert, IsNull, Coalesce, NullIf, Iif, Choose, Greatest, Least, JsonValue, JsonQuery, JsonObject, JsonArray, IsJson, NewId, HashBytes, Compress, Decompress, ParseName, DbName, RowCount, RowCountBig, TranCount, TransactionState, Error, ScopeIdentity, Identity, ErrorMessage, ErrorNumber, ErrorSeverity, ErrorState, ErrorLine, ErrorProcedure, IdentCurrent, UserName, NextValueFor, Spid, ProcId, NestLevel, Options, TextSize, LockTimeout, MaxConnections, MaxPrecision, LangId, Dbts, RemServer, MinActiveRowversion, HostId, CurrentRequestId, AppName, HostName, CurrentTransactionId, Version, Language, ServerName, ServiceName, CurrentUser, SessionUser, SystemUser, User, SuserId, SuserSid, SuserName, SuserSname, OriginalLogin, ContextInfo, GetAnsiNull, SessionContext, ConnectionProperty, SessionProperty, NewSequentialId, RegexpReplace, RegexpSubstr, RegexpInstr, RegexpCount, Format, Rand, Checksum, BinaryChecksum, IsNumeric, JsonPathExists, JsonModify, Unistr, EditDistance, EditDistanceSimilarity, JaroWinklerDistance, JaroWinklerSimilarity];
+    public static IReadOnlyList<BuiltInFunction> All { get; } = [DateDiff, DateDiffBig, DateAdd, DatePart, Year, Month, Day, DateName, EndOfMonth, DateFromParts, DateTimeFromParts, SmallDateTimeFromParts, DateTime2FromParts, TimeFromParts, DateTimeOffsetFromParts, DateTruncate, DateBucket, SwitchOffset, ToDateTimeOffset, AtTimeZone, IsDate, GetDate, GetUtcDate, SysDateTime, SysUtcDateTime, SysDateTimeOffset, CurrentTimestamp, LTrim, RTrim, Trim, Upper, Lower, Substring, Left, Right, Len, DataLength, Replace, StringEscape, FormatMessage, Concat, ConcatWithSeparator, Ascii, Unicode, CharOf, CharIndex, PatIndex, Replicate, Space, Reverse, Stuff, QuoteName, Str, Translate, Soundex, Difference, Round, Floor, Ceiling, Abs, Sign, Power, Square, Sqrt, Exp, Log, Log10, Sin, Cos, Tan, Cot, Asin, Acos, Atan, Atn2, Degrees, Radians, Pi, Cast, Convert, TryCast, TryConvert, IsNull, Coalesce, NullIf, Iif, Choose, Greatest, Least, JsonValue, JsonQuery, JsonObject, JsonArray, IsJson, NewId, HashBytes, Compress, Decompress, ParseName, DbName, RowCount, RowCountBig, TranCount, TransactionState, Error, ScopeIdentity, Identity, ErrorMessage, ErrorNumber, ErrorSeverity, ErrorState, ErrorLine, ErrorProcedure, IdentCurrent, UserName, NextValueFor, Spid, ProcId, NestLevel, Options, TextSize, LockTimeout, MaxConnections, MaxPrecision, LangId, Dbts, RemServer, MinActiveRowversion, HostId, CurrentRequestId, AppName, HostName, CurrentTransactionId, Version, Language, ServerName, ServiceName, CurrentUser, SessionUser, SystemUser, User, SuserId, SuserSid, SuserName, SuserSname, OriginalLogin, ContextInfo, GetAnsiNull, SessionContext, ConnectionProperty, SessionProperty, NewSequentialId, ObjectId, ObjectName, ObjectSchemaName, SchemaId, SchemaName, DbId, OriginalDbName, TypeId, TypeName, ColName, ColLength, IndexCol, DatabasePrincipalId, ObjectDefinition, StatsDate, RegexpReplace, RegexpSubstr, RegexpInstr, RegexpCount, Format, Rand, Checksum, BinaryChecksum, IsNumeric, JsonPathExists, JsonModify, Unistr, EditDistance, EditDistanceSimilarity, JaroWinklerDistance, JaroWinklerSimilarity];
 }

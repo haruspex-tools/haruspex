@@ -76,7 +76,7 @@ export const ImageFactsRowSchema = z.object({
   md5: z.instanceof(Buffer).check(z.length(16)).nullable(),
   /**
    * Its type is varbinary(8000), where gallery.product_image.checksum is binary(32): what it is computed with makes it another type.
-   * May be null: a function given an index, code or position outside what it reads gives null (out-of-range).
+   * May be null: a function given an index, code or position outside what it reads, or a name or id that resolves to nothing the caller can see, gives null (out-of-range).
    * Why: haruspex explain gallery.image_facts chosen_hash
    */
   chosen_hash: z.instanceof(Buffer).check(z.maxLength(8000)).nullable(),

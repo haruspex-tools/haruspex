@@ -24,7 +24,7 @@ export const ThreadColoursRowSchema = z.object({
   ends_text: z.string().nullable(),
   /**
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
-   * May be null: a function given an index, code or position outside what it reads gives null (out-of-range).
+   * May be null: a function given an index, code or position outside what it reads, or a name or id that resolves to nothing the caller can see, gives null (out-of-range).
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain loom.thread_colours colour_list
    */

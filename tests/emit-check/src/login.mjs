@@ -1,12 +1,14 @@
-// Opens a session whose login leaves out what a client may: no application name, no host name and a client process id of 0,
-// and writes down what the session's functions give. SqlClient always sends a name of each, so the differential tests'
-// observation of a client that sends none (FunctionObservationTests.SessionAndServer.cs) runs through this.
+// Opens a session whose login leaves out what a client may: no application name, no host name, a client process id of 0 and
+// no database, and writes down what the session's functions give. SqlClient always sends a name of each, so the differential tests'
+// observation of a client that sends none (FunctionObservationTests.SessionAndServer.cs) runs through this, as does
+// ORIGINAL_DB_NAME's of a client that names no database (FunctionObservationTests.Catalogue.cs).
 //
-// It is called with a folder and what to leave out, any of "app", "host" and "pid", comma-separated, or "none":
+// It is called with a folder and what to leave out, any of "app", "host", "pid" and "db", comma-separated, or "none":
 //
 //   node src/login.mjs <folder> app,host,pid
 //
-// and writes login.json in the folder: { "app", "appLength", "host", "hostLength", "hostId", "error" }, each value as the
+// and writes login.json in the folder: { "app", "appLength", "host", "hostLength", "hostId",
+// "original", "originalLength", "error" }, each value as the
 // server gave it, a NULL as null. The connection is given in HARUSPEX_DRIVER_CONFIG, the mssql config as JSON, never on the
 // command line.
 //
@@ -33,6 +35,7 @@ Login7Payload.prototype.toBuffer = function () {
   if (leaves.has('app')) this.appName = undefined
   if (leaves.has('pid')) this.clientPid = 0
   if (leaves.has('host')) this.hostname = 'x'
+  if (leaves.has('db')) this.database = undefined
   const buffer = build.call(this)
   // The one character written is left where it is, named by no field.
   if (leaves.has('host')) buffer.writeUInt16LE(0, hostNameLength)
@@ -57,7 +60,8 @@ const observed = await new Promise((resolve) => {
     }
     let row = null
     const request = new Request(
-      'SELECT APP_NAME() AS app, DATALENGTH(APP_NAME()) AS appLength, HOST_NAME() AS host, DATALENGTH(HOST_NAME()) AS hostLength, HOST_ID() AS hostId;',
+      'SELECT APP_NAME() AS app, DATALENGTH(APP_NAME()) AS appLength, HOST_NAME() AS host, DATALENGTH(HOST_NAME()) AS hostLength, HOST_ID() AS hostId,'
+        + ' ORIGINAL_DB_NAME() AS original, DATALENGTH(ORIGINAL_DB_NAME()) AS originalLength;',
       (failure) => {
         connection.close()
         resolve(failure ? { error: failure.message } : row)

@@ -39,13 +39,13 @@ export const JobBoardRowSchema = z.object({
   tier_name: z.enum(["bronze", "gold", "silver"]),
   /**
    * Its type is varchar(4), where desk.job.priority is tinyint: what it is computed with makes it another type.
-   * May be null: a function given an index, code or position outside what it reads gives null (out-of-range).
+   * May be null: a function given an index, code or position outside what it reads, or a name or id that resolves to nothing the caller can see, gives null (out-of-range).
    * Why: haruspex explain desk.job_board priority_name
    */
   priority_name: z.enum(["high", "low", "mid"]).nullable(),
   /**
    * Its type is varchar(8), where desk.customer.tier is tinyint: what it is computed with makes it another type.
-   * May be null: a function given an index, code or position outside what it reads gives null (out-of-range).
+   * May be null: a function given an index, code or position outside what it reads, or a name or id that resolves to nothing the caller can see, gives null (out-of-range).
    * Why: haruspex explain desk.job_board service
    */
   service: z.enum(["priority", "standard"]).nullable(),

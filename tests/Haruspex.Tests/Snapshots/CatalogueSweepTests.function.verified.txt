@@ -4293,6 +4293,731 @@ SUSER_SID() -> unknown unsupported-expression: SUSER_SID(): a login through a Wi
 SUSER_NAME() -> unknown unsupported-expression: SUSER_NAME(): a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
 SUSER_SNAME() -> unknown unsupported-expression: SUSER_SNAME(): a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
 ORIGINAL_LOGIN() -> unknown unsupported-expression: ORIGINAL_LOGIN(): a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+OBJECT_ID(bt) -> unknown unsupported-expression: OBJECT_ID(bt): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(ti) -> unknown unsupported-expression: OBJECT_ID(ti): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(si) -> unknown unsupported-expression: OBJECT_ID(si): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(i) -> unknown unsupported-expression: OBJECT_ID(i): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(bi) -> unknown unsupported-expression: OBJECT_ID(bi): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(d52) -> unknown unsupported-expression: OBJECT_ID(d52): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(d380) -> unknown unsupported-expression: OBJECT_ID(d380): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(d3838) -> unknown unsupported-expression: OBJECT_ID(d3838): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(n102) -> unknown unsupported-expression: OBJECT_ID(n102): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(m) -> unknown unsupported-expression: OBJECT_ID(m): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(sm) -> unknown unsupported-expression: OBJECT_ID(sm): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(f) -> unknown unsupported-expression: OBJECT_ID(f): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(r) -> unknown unsupported-expression: OBJECT_ID(r): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(f24) -> unknown unsupported-expression: OBJECT_ID(f24): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(f25) -> unknown unsupported-expression: OBJECT_ID(f25): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(c3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID(v10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID(vx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID(nc3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID(nv10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID(nvx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID(dt) -> unknown unsupported-expression: OBJECT_ID(dt): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(tm3) -> unknown unsupported-expression: OBJECT_ID(tm3): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(dtm) -> unknown unsupported-expression: OBJECT_ID(dtm): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(dt23) -> unknown unsupported-expression: OBJECT_ID(dt23): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(sdt) -> unknown unsupported-expression: OBJECT_ID(sdt): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(dto3) -> unknown unsupported-expression: OBJECT_ID(dto3): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(u) -> unknown unsupported-expression: OBJECT_ID(u): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(bin4) -> unknown unsupported-expression: OBJECT_ID(bin4): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(vb10) -> unknown unsupported-expression: OBJECT_ID(vb10): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(x) -> unknown unsupported-expression: OBJECT_ID(x): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+OBJECT_ID(j) -> unknown (no unknown recorded)
+OBJECT_ID(1) -> unknown unsupported-expression: OBJECT_ID(1): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(12345) -> unknown unsupported-expression: OBJECT_ID(12345): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID(2.50) -> unknown unsupported-expression: OBJECT_ID(2.50): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID(N'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID(1e0) -> unknown unsupported-expression: OBJECT_ID(1e0): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID($1) -> unknown unsupported-expression: OBJECT_ID($1): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', bt) -> unknown unsupported-expression: OBJECT_ID('dbo.g', bt): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', ti) -> unknown unsupported-expression: OBJECT_ID('dbo.g', ti): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', si) -> unknown unsupported-expression: OBJECT_ID('dbo.g', si): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', i) -> unknown unsupported-expression: OBJECT_ID('dbo.g', i): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', bi) -> unknown unsupported-expression: OBJECT_ID('dbo.g', bi): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', d52) -> unknown unsupported-expression: OBJECT_ID('dbo.g', d52): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', d380) -> unknown unsupported-expression: OBJECT_ID('dbo.g', d380): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', d3838) -> unknown unsupported-expression: OBJECT_ID('dbo.g', d3838): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', n102) -> unknown unsupported-expression: OBJECT_ID('dbo.g', n102): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', m) -> unknown unsupported-expression: OBJECT_ID('dbo.g', m): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', sm) -> unknown unsupported-expression: OBJECT_ID('dbo.g', sm): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', f) -> unknown unsupported-expression: OBJECT_ID('dbo.g', f): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', r) -> unknown unsupported-expression: OBJECT_ID('dbo.g', r): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', f24) -> unknown unsupported-expression: OBJECT_ID('dbo.g', f24): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', f25) -> unknown unsupported-expression: OBJECT_ID('dbo.g', f25): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', c3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID('dbo.g', v10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID('dbo.g', vx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID('dbo.g', nc3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID('dbo.g', nv10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID('dbo.g', nvx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID('dbo.g', dt) -> unknown unsupported-expression: OBJECT_ID('dbo.g', dt): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', tm3) -> unknown unsupported-expression: OBJECT_ID('dbo.g', tm3): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', dtm) -> unknown unsupported-expression: OBJECT_ID('dbo.g', dtm): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', dt23) -> unknown unsupported-expression: OBJECT_ID('dbo.g', dt23): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', sdt) -> unknown unsupported-expression: OBJECT_ID('dbo.g', sdt): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', dto3) -> unknown unsupported-expression: OBJECT_ID('dbo.g', dto3): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', u) -> unknown unsupported-expression: OBJECT_ID('dbo.g', u): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', bin4) -> unknown unsupported-expression: OBJECT_ID('dbo.g', bin4): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', vb10) -> unknown unsupported-expression: OBJECT_ID('dbo.g', vb10): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', x) -> unknown unsupported-expression: OBJECT_ID('dbo.g', x): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+OBJECT_ID('dbo.g', j) -> unknown (no unknown recorded)
+OBJECT_ID('dbo.g', 1) -> unknown unsupported-expression: OBJECT_ID('dbo.g', 1): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', 12345) -> unknown unsupported-expression: OBJECT_ID('dbo.g', 12345): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', 2.50) -> unknown unsupported-expression: OBJECT_ID('dbo.g', 2.50): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', 'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID('dbo.g', N'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID('dbo.g', 1e0) -> unknown unsupported-expression: OBJECT_ID('dbo.g', 1e0): a value that is not a string, where a name is read, is not modelled.
+OBJECT_ID('dbo.g', $1) -> unknown unsupported-expression: OBJECT_ID('dbo.g', $1): a value that is not a string, where a name is read, is not modelled.
+OBJECT_NAME(bt) -> unknown unsupported-expression: OBJECT_NAME(bt): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(ti) -> nvarchar(128) string null:out-of-range {length<=128}
+OBJECT_NAME(si) -> nvarchar(128) string null:out-of-range {length<=128}
+OBJECT_NAME(i) -> nvarchar(128) string null:out-of-range {length<=128}
+OBJECT_NAME(bi) -> nvarchar(128) string null:out-of-range,arithmetic-overflow {length<=128}
+OBJECT_NAME(d52) -> unknown unsupported-expression: OBJECT_NAME(d52): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(d380) -> unknown unsupported-expression: OBJECT_NAME(d380): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(d3838) -> unknown unsupported-expression: OBJECT_NAME(d3838): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(n102) -> unknown unsupported-expression: OBJECT_NAME(n102): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(m) -> unknown unsupported-expression: OBJECT_NAME(m): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(sm) -> unknown unsupported-expression: OBJECT_NAME(sm): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(f) -> unknown unsupported-expression: OBJECT_NAME(f): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(r) -> unknown unsupported-expression: OBJECT_NAME(r): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(f24) -> unknown unsupported-expression: OBJECT_NAME(f24): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(f25) -> unknown unsupported-expression: OBJECT_NAME(f25): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(c3) -> unknown unsupported-expression: OBJECT_NAME(c3): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(v10) -> unknown unsupported-expression: OBJECT_NAME(v10): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(vx) -> unknown unsupported-expression: OBJECT_NAME(vx): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(nc3) -> unknown unsupported-expression: OBJECT_NAME(nc3): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(nv10) -> unknown unsupported-expression: OBJECT_NAME(nv10): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(nvx) -> unknown unsupported-expression: OBJECT_NAME(nvx): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(dt) -> unknown unsupported-expression: OBJECT_NAME(dt): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(tm3) -> unknown unsupported-expression: OBJECT_NAME(tm3): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(dtm) -> unknown unsupported-expression: OBJECT_NAME(dtm): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(dt23) -> unknown unsupported-expression: OBJECT_NAME(dt23): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(sdt) -> unknown unsupported-expression: OBJECT_NAME(sdt): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(dto3) -> unknown unsupported-expression: OBJECT_NAME(dto3): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(u) -> unknown unsupported-expression: OBJECT_NAME(u): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(bin4) -> unknown unsupported-expression: OBJECT_NAME(bin4): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(vb10) -> unknown unsupported-expression: OBJECT_NAME(vb10): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(x) -> unknown unsupported-expression: OBJECT_NAME(x): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+OBJECT_NAME(j) -> unknown (no unknown recorded)
+OBJECT_NAME(1) -> nvarchar(128) string null:out-of-range {length<=128}
+OBJECT_NAME(12345) -> nvarchar(128) string null:out-of-range {length<=128}
+OBJECT_NAME(2.50) -> unknown unsupported-expression: OBJECT_NAME(2.50): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME('ab') -> unknown unsupported-expression: OBJECT_NAME('ab'): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(N'ab') -> unknown unsupported-expression: OBJECT_NAME(N'ab'): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1e0) -> unknown unsupported-expression: OBJECT_NAME(1e0): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME($1) -> unknown unsupported-expression: OBJECT_NAME($1): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, bt) -> unknown unsupported-expression: OBJECT_NAME(1, bt): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, ti) -> nvarchar(128) string null:out-of-range {length<=128}
+OBJECT_NAME(1, si) -> nvarchar(128) string null:out-of-range {length<=128}
+OBJECT_NAME(1, i) -> nvarchar(128) string null:out-of-range {length<=128}
+OBJECT_NAME(1, bi) -> nvarchar(128) string null:out-of-range,arithmetic-overflow {length<=128}
+OBJECT_NAME(1, d52) -> unknown unsupported-expression: OBJECT_NAME(1, d52): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, d380) -> unknown unsupported-expression: OBJECT_NAME(1, d380): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, d3838) -> unknown unsupported-expression: OBJECT_NAME(1, d3838): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, n102) -> unknown unsupported-expression: OBJECT_NAME(1, n102): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, m) -> unknown unsupported-expression: OBJECT_NAME(1, m): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, sm) -> unknown unsupported-expression: OBJECT_NAME(1, sm): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, f) -> unknown unsupported-expression: OBJECT_NAME(1, f): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, r) -> unknown unsupported-expression: OBJECT_NAME(1, r): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, f24) -> unknown unsupported-expression: OBJECT_NAME(1, f24): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, f25) -> unknown unsupported-expression: OBJECT_NAME(1, f25): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, c3) -> unknown unsupported-expression: OBJECT_NAME(1, c3): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, v10) -> unknown unsupported-expression: OBJECT_NAME(1, v10): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, vx) -> unknown unsupported-expression: OBJECT_NAME(1, vx): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, nc3) -> unknown unsupported-expression: OBJECT_NAME(1, nc3): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, nv10) -> unknown unsupported-expression: OBJECT_NAME(1, nv10): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, nvx) -> unknown unsupported-expression: OBJECT_NAME(1, nvx): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, dt) -> unknown unsupported-expression: OBJECT_NAME(1, dt): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, tm3) -> unknown unsupported-expression: OBJECT_NAME(1, tm3): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, dtm) -> unknown unsupported-expression: OBJECT_NAME(1, dtm): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, dt23) -> unknown unsupported-expression: OBJECT_NAME(1, dt23): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, sdt) -> unknown unsupported-expression: OBJECT_NAME(1, sdt): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, dto3) -> unknown unsupported-expression: OBJECT_NAME(1, dto3): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, u) -> unknown unsupported-expression: OBJECT_NAME(1, u): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, bin4) -> unknown unsupported-expression: OBJECT_NAME(1, bin4): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, vb10) -> unknown unsupported-expression: OBJECT_NAME(1, vb10): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, x) -> unknown unsupported-expression: OBJECT_NAME(1, x): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+OBJECT_NAME(1, j) -> unknown (no unknown recorded)
+OBJECT_NAME(1, 1) -> nvarchar(128) string null:out-of-range {length<=128}
+OBJECT_NAME(1, 12345) -> nvarchar(128) string null:out-of-range {length<=128}
+OBJECT_NAME(1, 2.50) -> unknown unsupported-expression: OBJECT_NAME(1, 2.50): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, 'ab') -> unknown unsupported-expression: OBJECT_NAME(1, 'ab'): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, N'ab') -> unknown unsupported-expression: OBJECT_NAME(1, N'ab'): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, 1e0) -> unknown unsupported-expression: OBJECT_NAME(1, 1e0): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_NAME(1, $1) -> unknown unsupported-expression: OBJECT_NAME(1, $1): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(bt) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(bt): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(ti) -> nvarchar(128) string null:out-of-range {length<=128}
+OBJECT_SCHEMA_NAME(si) -> nvarchar(128) string null:out-of-range {length<=128}
+OBJECT_SCHEMA_NAME(i) -> nvarchar(128) string null:out-of-range {length<=128}
+OBJECT_SCHEMA_NAME(bi) -> nvarchar(128) string null:out-of-range,arithmetic-overflow {length<=128}
+OBJECT_SCHEMA_NAME(d52) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(d52): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(d380) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(d380): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(d3838) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(d3838): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(n102) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(n102): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(m) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(m): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(sm) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(sm): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(f) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(f): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(r) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(r): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(f24) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(f24): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(f25) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(f25): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(c3) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(c3): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(v10) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(v10): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(vx) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(vx): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(nc3) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(nc3): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(nv10) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(nv10): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(nvx) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(nvx): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(dt) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(dt): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(tm3) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(tm3): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(dtm) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(dtm): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(dt23) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(dt23): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(sdt) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(sdt): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(dto3) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(dto3): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(u) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(u): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(bin4) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(bin4): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(vb10) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(vb10): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(x) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(x): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+OBJECT_SCHEMA_NAME(j) -> unknown (no unknown recorded)
+OBJECT_SCHEMA_NAME(1) -> nvarchar(128) string null:out-of-range {length<=128}
+OBJECT_SCHEMA_NAME(12345) -> nvarchar(128) string null:out-of-range {length<=128}
+OBJECT_SCHEMA_NAME(2.50) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(2.50): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME('ab') -> unknown unsupported-expression: OBJECT_SCHEMA_NAME('ab'): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(N'ab') -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(N'ab'): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME(1e0) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME(1e0): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_SCHEMA_NAME($1) -> unknown unsupported-expression: OBJECT_SCHEMA_NAME($1): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_ID() -> int number/int32 null:session-state {[-2147483648 2147483647]}
+SCHEMA_ID(bt) -> unknown unsupported-expression: SCHEMA_ID(bt): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(ti) -> unknown unsupported-expression: SCHEMA_ID(ti): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(si) -> unknown unsupported-expression: SCHEMA_ID(si): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(i) -> unknown unsupported-expression: SCHEMA_ID(i): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(bi) -> unknown unsupported-expression: SCHEMA_ID(bi): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(d52) -> unknown unsupported-expression: SCHEMA_ID(d52): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(d380) -> unknown unsupported-expression: SCHEMA_ID(d380): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(d3838) -> unknown unsupported-expression: SCHEMA_ID(d3838): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(n102) -> unknown unsupported-expression: SCHEMA_ID(n102): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(m) -> unknown unsupported-expression: SCHEMA_ID(m): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(sm) -> unknown unsupported-expression: SCHEMA_ID(sm): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(f) -> unknown unsupported-expression: SCHEMA_ID(f): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(r) -> unknown unsupported-expression: SCHEMA_ID(r): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(f24) -> unknown unsupported-expression: SCHEMA_ID(f24): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(f25) -> unknown unsupported-expression: SCHEMA_ID(f25): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(c3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+SCHEMA_ID(v10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+SCHEMA_ID(vx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+SCHEMA_ID(nc3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+SCHEMA_ID(nv10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+SCHEMA_ID(nvx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+SCHEMA_ID(dt) -> unknown unsupported-expression: SCHEMA_ID(dt): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(tm3) -> unknown unsupported-expression: SCHEMA_ID(tm3): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(dtm) -> unknown unsupported-expression: SCHEMA_ID(dtm): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(dt23) -> unknown unsupported-expression: SCHEMA_ID(dt23): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(sdt) -> unknown unsupported-expression: SCHEMA_ID(sdt): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(dto3) -> unknown unsupported-expression: SCHEMA_ID(dto3): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(u) -> unknown unsupported-expression: SCHEMA_ID(u): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(bin4) -> unknown unsupported-expression: SCHEMA_ID(bin4): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(vb10) -> unknown unsupported-expression: SCHEMA_ID(vb10): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(x) -> unknown unsupported-expression: SCHEMA_ID(x): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+SCHEMA_ID(j) -> unknown (no unknown recorded)
+SCHEMA_ID(1) -> unknown unsupported-expression: SCHEMA_ID(1): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(12345) -> unknown unsupported-expression: SCHEMA_ID(12345): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID(2.50) -> unknown unsupported-expression: SCHEMA_ID(2.50): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID('ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+SCHEMA_ID(N'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+SCHEMA_ID(1e0) -> unknown unsupported-expression: SCHEMA_ID(1e0): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_ID($1) -> unknown unsupported-expression: SCHEMA_ID($1): a value that is not a string, where a name is read, is not modelled.
+SCHEMA_NAME() -> nvarchar(128) string null:session-state {length<=128}
+SCHEMA_NAME(bt) -> unknown unsupported-expression: SCHEMA_NAME(bt): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(ti) -> nvarchar(128) string null:out-of-range {length<=128}
+SCHEMA_NAME(si) -> nvarchar(128) string null:out-of-range {length<=128}
+SCHEMA_NAME(i) -> nvarchar(128) string null:out-of-range {length<=128}
+SCHEMA_NAME(bi) -> nvarchar(128) string null:out-of-range,arithmetic-overflow {length<=128}
+SCHEMA_NAME(d52) -> unknown unsupported-expression: SCHEMA_NAME(d52): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(d380) -> unknown unsupported-expression: SCHEMA_NAME(d380): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(d3838) -> unknown unsupported-expression: SCHEMA_NAME(d3838): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(n102) -> unknown unsupported-expression: SCHEMA_NAME(n102): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(m) -> unknown unsupported-expression: SCHEMA_NAME(m): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(sm) -> unknown unsupported-expression: SCHEMA_NAME(sm): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(f) -> unknown unsupported-expression: SCHEMA_NAME(f): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(r) -> unknown unsupported-expression: SCHEMA_NAME(r): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(f24) -> unknown unsupported-expression: SCHEMA_NAME(f24): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(f25) -> unknown unsupported-expression: SCHEMA_NAME(f25): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(c3) -> unknown unsupported-expression: SCHEMA_NAME(c3): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(v10) -> unknown unsupported-expression: SCHEMA_NAME(v10): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(vx) -> unknown unsupported-expression: SCHEMA_NAME(vx): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(nc3) -> unknown unsupported-expression: SCHEMA_NAME(nc3): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(nv10) -> unknown unsupported-expression: SCHEMA_NAME(nv10): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(nvx) -> unknown unsupported-expression: SCHEMA_NAME(nvx): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(dt) -> unknown unsupported-expression: SCHEMA_NAME(dt): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(tm3) -> unknown unsupported-expression: SCHEMA_NAME(tm3): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(dtm) -> unknown unsupported-expression: SCHEMA_NAME(dtm): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(dt23) -> unknown unsupported-expression: SCHEMA_NAME(dt23): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(sdt) -> unknown unsupported-expression: SCHEMA_NAME(sdt): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(dto3) -> unknown unsupported-expression: SCHEMA_NAME(dto3): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(u) -> unknown unsupported-expression: SCHEMA_NAME(u): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(bin4) -> unknown unsupported-expression: SCHEMA_NAME(bin4): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(vb10) -> unknown unsupported-expression: SCHEMA_NAME(vb10): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(x) -> unknown unsupported-expression: SCHEMA_NAME(x): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+SCHEMA_NAME(j) -> unknown (no unknown recorded)
+SCHEMA_NAME(1) -> nvarchar(128) string null:out-of-range {length<=128}
+SCHEMA_NAME(12345) -> nvarchar(128) string null:out-of-range {length<=128}
+SCHEMA_NAME(2.50) -> unknown unsupported-expression: SCHEMA_NAME(2.50): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME('ab') -> unknown unsupported-expression: SCHEMA_NAME('ab'): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(N'ab') -> unknown unsupported-expression: SCHEMA_NAME(N'ab'): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME(1e0) -> unknown unsupported-expression: SCHEMA_NAME(1e0): a value that is not an integer, where an id is read, is not modelled.
+SCHEMA_NAME($1) -> unknown unsupported-expression: SCHEMA_NAME($1): a value that is not an integer, where an id is read, is not modelled.
+DB_ID() -> smallint number/int16 {[-32768 32767]}
+DB_ID(bt) -> unknown unsupported-expression: DB_ID(bt): a value that is not a string, where a name is read, is not modelled.
+DB_ID(ti) -> unknown unsupported-expression: DB_ID(ti): a value that is not a string, where a name is read, is not modelled.
+DB_ID(si) -> unknown unsupported-expression: DB_ID(si): a value that is not a string, where a name is read, is not modelled.
+DB_ID(i) -> unknown unsupported-expression: DB_ID(i): a value that is not a string, where a name is read, is not modelled.
+DB_ID(bi) -> unknown unsupported-expression: DB_ID(bi): a value that is not a string, where a name is read, is not modelled.
+DB_ID(d52) -> unknown unsupported-expression: DB_ID(d52): a value that is not a string, where a name is read, is not modelled.
+DB_ID(d380) -> unknown unsupported-expression: DB_ID(d380): a value that is not a string, where a name is read, is not modelled.
+DB_ID(d3838) -> unknown unsupported-expression: DB_ID(d3838): a value that is not a string, where a name is read, is not modelled.
+DB_ID(n102) -> unknown unsupported-expression: DB_ID(n102): a value that is not a string, where a name is read, is not modelled.
+DB_ID(m) -> unknown unsupported-expression: DB_ID(m): a value that is not a string, where a name is read, is not modelled.
+DB_ID(sm) -> unknown unsupported-expression: DB_ID(sm): a value that is not a string, where a name is read, is not modelled.
+DB_ID(f) -> unknown unsupported-expression: DB_ID(f): a value that is not a string, where a name is read, is not modelled.
+DB_ID(r) -> unknown unsupported-expression: DB_ID(r): a value that is not a string, where a name is read, is not modelled.
+DB_ID(f24) -> unknown unsupported-expression: DB_ID(f24): a value that is not a string, where a name is read, is not modelled.
+DB_ID(f25) -> unknown unsupported-expression: DB_ID(f25): a value that is not a string, where a name is read, is not modelled.
+DB_ID(c3) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+DB_ID(v10) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+DB_ID(vx) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+DB_ID(nc3) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+DB_ID(nv10) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+DB_ID(nvx) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+DB_ID(dt) -> unknown unsupported-expression: DB_ID(dt): a value that is not a string, where a name is read, is not modelled.
+DB_ID(tm3) -> unknown unsupported-expression: DB_ID(tm3): a value that is not a string, where a name is read, is not modelled.
+DB_ID(dtm) -> unknown unsupported-expression: DB_ID(dtm): a value that is not a string, where a name is read, is not modelled.
+DB_ID(dt23) -> unknown unsupported-expression: DB_ID(dt23): a value that is not a string, where a name is read, is not modelled.
+DB_ID(sdt) -> unknown unsupported-expression: DB_ID(sdt): a value that is not a string, where a name is read, is not modelled.
+DB_ID(dto3) -> unknown unsupported-expression: DB_ID(dto3): a value that is not a string, where a name is read, is not modelled.
+DB_ID(u) -> unknown unsupported-expression: DB_ID(u): a value that is not a string, where a name is read, is not modelled.
+DB_ID(bin4) -> unknown unsupported-expression: DB_ID(bin4): a value that is not a string, where a name is read, is not modelled.
+DB_ID(vb10) -> unknown unsupported-expression: DB_ID(vb10): a value that is not a string, where a name is read, is not modelled.
+DB_ID(x) -> unknown unsupported-expression: DB_ID(x): a value that is not a string, where a name is read, is not modelled.
+DB_ID(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+DB_ID(j) -> unknown (no unknown recorded)
+DB_ID(1) -> unknown unsupported-expression: DB_ID(1): a value that is not a string, where a name is read, is not modelled.
+DB_ID(12345) -> unknown unsupported-expression: DB_ID(12345): a value that is not a string, where a name is read, is not modelled.
+DB_ID(2.50) -> unknown unsupported-expression: DB_ID(2.50): a value that is not a string, where a name is read, is not modelled.
+DB_ID('ab') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+DB_ID(N'ab') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+DB_ID(1e0) -> unknown unsupported-expression: DB_ID(1e0): a value that is not a string, where a name is read, is not modelled.
+DB_ID($1) -> unknown unsupported-expression: DB_ID($1): a value that is not a string, where a name is read, is not modelled.
+ORIGINAL_DB_NAME() -> nvarchar(128) string {length<=128}
+TYPE_ID(bt) -> unknown unsupported-expression: TYPE_ID(bt): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(ti) -> unknown unsupported-expression: TYPE_ID(ti): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(si) -> unknown unsupported-expression: TYPE_ID(si): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(i) -> unknown unsupported-expression: TYPE_ID(i): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(bi) -> unknown unsupported-expression: TYPE_ID(bi): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(d52) -> unknown unsupported-expression: TYPE_ID(d52): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(d380) -> unknown unsupported-expression: TYPE_ID(d380): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(d3838) -> unknown unsupported-expression: TYPE_ID(d3838): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(n102) -> unknown unsupported-expression: TYPE_ID(n102): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(m) -> unknown unsupported-expression: TYPE_ID(m): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(sm) -> unknown unsupported-expression: TYPE_ID(sm): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(f) -> unknown unsupported-expression: TYPE_ID(f): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(r) -> unknown unsupported-expression: TYPE_ID(r): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(f24) -> unknown unsupported-expression: TYPE_ID(f24): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(f25) -> unknown unsupported-expression: TYPE_ID(f25): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(c3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+TYPE_ID(v10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+TYPE_ID(vx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+TYPE_ID(nc3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+TYPE_ID(nv10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+TYPE_ID(nvx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+TYPE_ID(dt) -> unknown unsupported-expression: TYPE_ID(dt): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(tm3) -> unknown unsupported-expression: TYPE_ID(tm3): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(dtm) -> unknown unsupported-expression: TYPE_ID(dtm): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(dt23) -> unknown unsupported-expression: TYPE_ID(dt23): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(sdt) -> unknown unsupported-expression: TYPE_ID(sdt): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(dto3) -> unknown unsupported-expression: TYPE_ID(dto3): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(u) -> unknown unsupported-expression: TYPE_ID(u): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(bin4) -> unknown unsupported-expression: TYPE_ID(bin4): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(vb10) -> unknown unsupported-expression: TYPE_ID(vb10): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(x) -> unknown unsupported-expression: TYPE_ID(x): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+TYPE_ID(j) -> unknown (no unknown recorded)
+TYPE_ID(1) -> unknown unsupported-expression: TYPE_ID(1): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(12345) -> unknown unsupported-expression: TYPE_ID(12345): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID(2.50) -> unknown unsupported-expression: TYPE_ID(2.50): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID('ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+TYPE_ID(N'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+TYPE_ID(1e0) -> unknown unsupported-expression: TYPE_ID(1e0): a value that is not a string, where a name is read, is not modelled.
+TYPE_ID($1) -> unknown unsupported-expression: TYPE_ID($1): a value that is not a string, where a name is read, is not modelled.
+TYPE_NAME(bt) -> unknown unsupported-expression: TYPE_NAME(bt): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(ti) -> nvarchar(128) string null:out-of-range {length<=128}
+TYPE_NAME(si) -> nvarchar(128) string null:out-of-range {length<=128}
+TYPE_NAME(i) -> nvarchar(128) string null:out-of-range {length<=128}
+TYPE_NAME(bi) -> nvarchar(128) string null:out-of-range,arithmetic-overflow {length<=128}
+TYPE_NAME(d52) -> unknown unsupported-expression: TYPE_NAME(d52): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(d380) -> unknown unsupported-expression: TYPE_NAME(d380): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(d3838) -> unknown unsupported-expression: TYPE_NAME(d3838): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(n102) -> unknown unsupported-expression: TYPE_NAME(n102): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(m) -> unknown unsupported-expression: TYPE_NAME(m): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(sm) -> unknown unsupported-expression: TYPE_NAME(sm): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(f) -> unknown unsupported-expression: TYPE_NAME(f): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(r) -> unknown unsupported-expression: TYPE_NAME(r): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(f24) -> unknown unsupported-expression: TYPE_NAME(f24): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(f25) -> unknown unsupported-expression: TYPE_NAME(f25): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(c3) -> unknown unsupported-expression: TYPE_NAME(c3): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(v10) -> unknown unsupported-expression: TYPE_NAME(v10): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(vx) -> unknown unsupported-expression: TYPE_NAME(vx): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(nc3) -> unknown unsupported-expression: TYPE_NAME(nc3): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(nv10) -> unknown unsupported-expression: TYPE_NAME(nv10): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(nvx) -> unknown unsupported-expression: TYPE_NAME(nvx): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(dt) -> unknown unsupported-expression: TYPE_NAME(dt): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(tm3) -> unknown unsupported-expression: TYPE_NAME(tm3): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(dtm) -> unknown unsupported-expression: TYPE_NAME(dtm): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(dt23) -> unknown unsupported-expression: TYPE_NAME(dt23): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(sdt) -> unknown unsupported-expression: TYPE_NAME(sdt): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(dto3) -> unknown unsupported-expression: TYPE_NAME(dto3): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(u) -> unknown unsupported-expression: TYPE_NAME(u): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(bin4) -> unknown unsupported-expression: TYPE_NAME(bin4): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(vb10) -> unknown unsupported-expression: TYPE_NAME(vb10): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(x) -> unknown unsupported-expression: TYPE_NAME(x): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+TYPE_NAME(j) -> unknown (no unknown recorded)
+TYPE_NAME(1) -> nvarchar(128) string null:out-of-range {length<=128}
+TYPE_NAME(12345) -> nvarchar(128) string null:out-of-range {length<=128}
+TYPE_NAME(2.50) -> unknown unsupported-expression: TYPE_NAME(2.50): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME('ab') -> unknown unsupported-expression: TYPE_NAME('ab'): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(N'ab') -> unknown unsupported-expression: TYPE_NAME(N'ab'): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME(1e0) -> unknown unsupported-expression: TYPE_NAME(1e0): a value that is not an integer, where an id is read, is not modelled.
+TYPE_NAME($1) -> unknown unsupported-expression: TYPE_NAME($1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(bt, 1) -> unknown unsupported-expression: COL_NAME(bt, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(ti, 1) -> nvarchar(128) string null:out-of-range {length<=128}
+COL_NAME(si, 1) -> nvarchar(128) string null:out-of-range {length<=128}
+COL_NAME(i, 1) -> nvarchar(128) string null:out-of-range {length<=128}
+COL_NAME(bi, 1) -> nvarchar(128) string null:out-of-range,arithmetic-overflow {length<=128}
+COL_NAME(d52, 1) -> unknown unsupported-expression: COL_NAME(d52, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(d380, 1) -> unknown unsupported-expression: COL_NAME(d380, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(d3838, 1) -> unknown unsupported-expression: COL_NAME(d3838, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(n102, 1) -> unknown unsupported-expression: COL_NAME(n102, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(m, 1) -> unknown unsupported-expression: COL_NAME(m, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(sm, 1) -> unknown unsupported-expression: COL_NAME(sm, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(f, 1) -> unknown unsupported-expression: COL_NAME(f, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(r, 1) -> unknown unsupported-expression: COL_NAME(r, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(f24, 1) -> unknown unsupported-expression: COL_NAME(f24, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(f25, 1) -> unknown unsupported-expression: COL_NAME(f25, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(c3, 1) -> unknown unsupported-expression: COL_NAME(c3, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(v10, 1) -> unknown unsupported-expression: COL_NAME(v10, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(vx, 1) -> unknown unsupported-expression: COL_NAME(vx, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(nc3, 1) -> unknown unsupported-expression: COL_NAME(nc3, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(nv10, 1) -> unknown unsupported-expression: COL_NAME(nv10, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(nvx, 1) -> unknown unsupported-expression: COL_NAME(nvx, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(dt, 1) -> unknown unsupported-expression: COL_NAME(dt, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(tm3, 1) -> unknown unsupported-expression: COL_NAME(tm3, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(dtm, 1) -> unknown unsupported-expression: COL_NAME(dtm, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(dt23, 1) -> unknown unsupported-expression: COL_NAME(dt23, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(sdt, 1) -> unknown unsupported-expression: COL_NAME(sdt, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(dto3, 1) -> unknown unsupported-expression: COL_NAME(dto3, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(u, 1) -> unknown unsupported-expression: COL_NAME(u, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(bin4, 1) -> unknown unsupported-expression: COL_NAME(bin4, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(vb10, 1) -> unknown unsupported-expression: COL_NAME(vb10, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(x, 1) -> unknown unsupported-expression: COL_NAME(x, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(sv, 1) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+COL_NAME(j, 1) -> unknown (no unknown recorded)
+COL_NAME(1, 1) -> nvarchar(128) string null:out-of-range {length<=128}
+COL_NAME(12345, 1) -> nvarchar(128) string null:out-of-range {length<=128}
+COL_NAME(2.50, 1) -> unknown unsupported-expression: COL_NAME(2.50, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME('ab', 1) -> unknown unsupported-expression: COL_NAME('ab', 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(N'ab', 1) -> unknown unsupported-expression: COL_NAME(N'ab', 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1e0, 1) -> unknown unsupported-expression: COL_NAME(1e0, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME($1, 1) -> unknown unsupported-expression: COL_NAME($1, 1): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, bt) -> unknown unsupported-expression: COL_NAME(1, bt): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, ti) -> nvarchar(128) string null:out-of-range {length<=128}
+COL_NAME(1, si) -> nvarchar(128) string null:out-of-range {length<=128}
+COL_NAME(1, i) -> nvarchar(128) string null:out-of-range {length<=128}
+COL_NAME(1, bi) -> nvarchar(128) string null:out-of-range,arithmetic-overflow {length<=128}
+COL_NAME(1, d52) -> unknown unsupported-expression: COL_NAME(1, d52): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, d380) -> unknown unsupported-expression: COL_NAME(1, d380): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, d3838) -> unknown unsupported-expression: COL_NAME(1, d3838): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, n102) -> unknown unsupported-expression: COL_NAME(1, n102): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, m) -> unknown unsupported-expression: COL_NAME(1, m): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, sm) -> unknown unsupported-expression: COL_NAME(1, sm): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, f) -> unknown unsupported-expression: COL_NAME(1, f): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, r) -> unknown unsupported-expression: COL_NAME(1, r): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, f24) -> unknown unsupported-expression: COL_NAME(1, f24): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, f25) -> unknown unsupported-expression: COL_NAME(1, f25): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, c3) -> unknown unsupported-expression: COL_NAME(1, c3): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, v10) -> unknown unsupported-expression: COL_NAME(1, v10): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, vx) -> unknown unsupported-expression: COL_NAME(1, vx): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, nc3) -> unknown unsupported-expression: COL_NAME(1, nc3): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, nv10) -> unknown unsupported-expression: COL_NAME(1, nv10): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, nvx) -> unknown unsupported-expression: COL_NAME(1, nvx): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, dt) -> unknown unsupported-expression: COL_NAME(1, dt): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, tm3) -> unknown unsupported-expression: COL_NAME(1, tm3): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, dtm) -> unknown unsupported-expression: COL_NAME(1, dtm): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, dt23) -> unknown unsupported-expression: COL_NAME(1, dt23): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, sdt) -> unknown unsupported-expression: COL_NAME(1, sdt): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, dto3) -> unknown unsupported-expression: COL_NAME(1, dto3): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, u) -> unknown unsupported-expression: COL_NAME(1, u): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, bin4) -> unknown unsupported-expression: COL_NAME(1, bin4): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, vb10) -> unknown unsupported-expression: COL_NAME(1, vb10): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, x) -> unknown unsupported-expression: COL_NAME(1, x): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+COL_NAME(1, j) -> unknown (no unknown recorded)
+COL_NAME(1, 1) -> nvarchar(128) string null:out-of-range {length<=128}
+COL_NAME(1, 12345) -> nvarchar(128) string null:out-of-range {length<=128}
+COL_NAME(1, 2.50) -> unknown unsupported-expression: COL_NAME(1, 2.50): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, 'ab') -> unknown unsupported-expression: COL_NAME(1, 'ab'): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, N'ab') -> unknown unsupported-expression: COL_NAME(1, N'ab'): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, 1e0) -> unknown unsupported-expression: COL_NAME(1, 1e0): a value that is not an integer, where an id is read, is not modelled.
+COL_NAME(1, $1) -> unknown unsupported-expression: COL_NAME(1, $1): a value that is not an integer, where an id is read, is not modelled.
+COL_LENGTH(bt, 'id') -> unknown unsupported-expression: COL_LENGTH(bt, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(ti, 'id') -> unknown unsupported-expression: COL_LENGTH(ti, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(si, 'id') -> unknown unsupported-expression: COL_LENGTH(si, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(i, 'id') -> unknown unsupported-expression: COL_LENGTH(i, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(bi, 'id') -> unknown unsupported-expression: COL_LENGTH(bi, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(d52, 'id') -> unknown unsupported-expression: COL_LENGTH(d52, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(d380, 'id') -> unknown unsupported-expression: COL_LENGTH(d380, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(d3838, 'id') -> unknown unsupported-expression: COL_LENGTH(d3838, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(n102, 'id') -> unknown unsupported-expression: COL_LENGTH(n102, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(m, 'id') -> unknown unsupported-expression: COL_LENGTH(m, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(sm, 'id') -> unknown unsupported-expression: COL_LENGTH(sm, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(f, 'id') -> unknown unsupported-expression: COL_LENGTH(f, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(r, 'id') -> unknown unsupported-expression: COL_LENGTH(r, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(f24, 'id') -> unknown unsupported-expression: COL_LENGTH(f24, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(f25, 'id') -> unknown unsupported-expression: COL_LENGTH(f25, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(c3, 'id') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+COL_LENGTH(v10, 'id') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+COL_LENGTH(vx, 'id') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+COL_LENGTH(nc3, 'id') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+COL_LENGTH(nv10, 'id') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+COL_LENGTH(nvx, 'id') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+COL_LENGTH(dt, 'id') -> unknown unsupported-expression: COL_LENGTH(dt, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(tm3, 'id') -> unknown unsupported-expression: COL_LENGTH(tm3, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(dtm, 'id') -> unknown unsupported-expression: COL_LENGTH(dtm, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(dt23, 'id') -> unknown unsupported-expression: COL_LENGTH(dt23, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(sdt, 'id') -> unknown unsupported-expression: COL_LENGTH(sdt, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(dto3, 'id') -> unknown unsupported-expression: COL_LENGTH(dto3, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(u, 'id') -> unknown unsupported-expression: COL_LENGTH(u, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(bin4, 'id') -> unknown unsupported-expression: COL_LENGTH(bin4, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(vb10, 'id') -> unknown unsupported-expression: COL_LENGTH(vb10, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(x, 'id') -> unknown unsupported-expression: COL_LENGTH(x, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(sv, 'id') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+COL_LENGTH(j, 'id') -> unknown (no unknown recorded)
+COL_LENGTH(1, 'id') -> unknown unsupported-expression: COL_LENGTH(1, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(12345, 'id') -> unknown unsupported-expression: COL_LENGTH(12345, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH(2.50, 'id') -> unknown unsupported-expression: COL_LENGTH(2.50, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('ab', 'id') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+COL_LENGTH(N'ab', 'id') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+COL_LENGTH(1e0, 'id') -> unknown unsupported-expression: COL_LENGTH(1e0, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH($1, 'id') -> unknown unsupported-expression: COL_LENGTH($1, 'id'): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', bt) -> unknown unsupported-expression: COL_LENGTH('dbo.g', bt): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', ti) -> unknown unsupported-expression: COL_LENGTH('dbo.g', ti): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', si) -> unknown unsupported-expression: COL_LENGTH('dbo.g', si): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', i) -> unknown unsupported-expression: COL_LENGTH('dbo.g', i): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', bi) -> unknown unsupported-expression: COL_LENGTH('dbo.g', bi): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', d52) -> unknown unsupported-expression: COL_LENGTH('dbo.g', d52): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', d380) -> unknown unsupported-expression: COL_LENGTH('dbo.g', d380): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', d3838) -> unknown unsupported-expression: COL_LENGTH('dbo.g', d3838): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', n102) -> unknown unsupported-expression: COL_LENGTH('dbo.g', n102): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', m) -> unknown unsupported-expression: COL_LENGTH('dbo.g', m): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', sm) -> unknown unsupported-expression: COL_LENGTH('dbo.g', sm): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', f) -> unknown unsupported-expression: COL_LENGTH('dbo.g', f): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', r) -> unknown unsupported-expression: COL_LENGTH('dbo.g', r): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', f24) -> unknown unsupported-expression: COL_LENGTH('dbo.g', f24): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', f25) -> unknown unsupported-expression: COL_LENGTH('dbo.g', f25): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', c3) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+COL_LENGTH('dbo.g', v10) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+COL_LENGTH('dbo.g', vx) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+COL_LENGTH('dbo.g', nc3) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+COL_LENGTH('dbo.g', nv10) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+COL_LENGTH('dbo.g', nvx) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+COL_LENGTH('dbo.g', dt) -> unknown unsupported-expression: COL_LENGTH('dbo.g', dt): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', tm3) -> unknown unsupported-expression: COL_LENGTH('dbo.g', tm3): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', dtm) -> unknown unsupported-expression: COL_LENGTH('dbo.g', dtm): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', dt23) -> unknown unsupported-expression: COL_LENGTH('dbo.g', dt23): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', sdt) -> unknown unsupported-expression: COL_LENGTH('dbo.g', sdt): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', dto3) -> unknown unsupported-expression: COL_LENGTH('dbo.g', dto3): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', u) -> unknown unsupported-expression: COL_LENGTH('dbo.g', u): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', bin4) -> unknown unsupported-expression: COL_LENGTH('dbo.g', bin4): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', vb10) -> unknown unsupported-expression: COL_LENGTH('dbo.g', vb10): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', x) -> unknown unsupported-expression: COL_LENGTH('dbo.g', x): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+COL_LENGTH('dbo.g', j) -> unknown (no unknown recorded)
+COL_LENGTH('dbo.g', 1) -> unknown unsupported-expression: COL_LENGTH('dbo.g', 1): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', 12345) -> unknown unsupported-expression: COL_LENGTH('dbo.g', 12345): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', 2.50) -> unknown unsupported-expression: COL_LENGTH('dbo.g', 2.50): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', 'ab') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+COL_LENGTH('dbo.g', N'ab') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+COL_LENGTH('dbo.g', 1e0) -> unknown unsupported-expression: COL_LENGTH('dbo.g', 1e0): a value that is not a string, where a name is read, is not modelled.
+COL_LENGTH('dbo.g', $1) -> unknown unsupported-expression: COL_LENGTH('dbo.g', $1): a value that is not a string, where a name is read, is not modelled.
+INDEX_COL('dbo.g', bt, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', bt, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', ti, 1) -> nvarchar(128) string null:out-of-range {length<=128}
+INDEX_COL('dbo.g', si, 1) -> nvarchar(128) string null:out-of-range {length<=128}
+INDEX_COL('dbo.g', i, 1) -> nvarchar(128) string null:out-of-range {length<=128}
+INDEX_COL('dbo.g', bi, 1) -> nvarchar(128) string null:out-of-range,arithmetic-overflow {length<=128}
+INDEX_COL('dbo.g', d52, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', d52, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', d380, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', d380, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', d3838, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', d3838, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', n102, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', n102, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', m, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', m, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', sm, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', sm, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', f, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', f, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', r, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', r, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', f24, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', f24, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', f25, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', f25, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', c3, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', c3, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', v10, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', v10, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', vx, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', vx, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', nc3, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', nc3, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', nv10, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', nv10, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', nvx, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', nvx, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', dt, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', dt, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', tm3, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', tm3, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', dtm, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', dtm, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', dt23, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', dt23, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', sdt, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', sdt, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', dto3, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', dto3, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', u, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', u, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', bin4, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', bin4, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', vb10, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', vb10, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', x, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', x, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', sv, 1) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+INDEX_COL('dbo.g', j, 1) -> unknown (no unknown recorded)
+INDEX_COL('dbo.g', 1, 1) -> nvarchar(128) string null:out-of-range {length<=128}
+INDEX_COL('dbo.g', 12345, 1) -> nvarchar(128) string null:out-of-range {length<=128}
+INDEX_COL('dbo.g', 2.50, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', 2.50, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', 'ab', 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', 'ab', 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', N'ab', 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', N'ab', 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', 1e0, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', 1e0, 1): a value that is not an integer, where an id is read, is not modelled.
+INDEX_COL('dbo.g', $1, 1) -> unknown unsupported-expression: INDEX_COL('dbo.g', $1, 1): a value that is not an integer, where an id is read, is not modelled.
+DATABASE_PRINCIPAL_ID() -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(): a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+DATABASE_PRINCIPAL_ID(bt) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(bt): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(ti) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(ti): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(si) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(si): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(i) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(i): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(bi) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(bi): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(d52) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(d52): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(d380) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(d380): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(d3838) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(d3838): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(n102) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(n102): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(m) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(m): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(sm) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(sm): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(f) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(f): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(r) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(r): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(f24) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(f24): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(f25) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(f25): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(c3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+DATABASE_PRINCIPAL_ID(v10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+DATABASE_PRINCIPAL_ID(vx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+DATABASE_PRINCIPAL_ID(nc3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+DATABASE_PRINCIPAL_ID(nv10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+DATABASE_PRINCIPAL_ID(nvx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+DATABASE_PRINCIPAL_ID(dt) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(dt): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(tm3) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(tm3): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(dtm) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(dtm): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(dt23) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(dt23): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(sdt) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(sdt): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(dto3) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(dto3): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(u) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(u): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(bin4) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(bin4): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(vb10) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(vb10): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(x) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(x): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+DATABASE_PRINCIPAL_ID(j) -> unknown (no unknown recorded)
+DATABASE_PRINCIPAL_ID(1) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(1): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(12345) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(12345): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID(2.50) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(2.50): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID('ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+DATABASE_PRINCIPAL_ID(N'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+DATABASE_PRINCIPAL_ID(1e0) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID(1e0): a value that is not a string, where a name is read, is not modelled.
+DATABASE_PRINCIPAL_ID($1) -> unknown unsupported-expression: DATABASE_PRINCIPAL_ID($1): a value that is not a string, where a name is read, is not modelled.
+OBJECT_DEFINITION(bt) -> unknown unsupported-expression: OBJECT_DEFINITION(bt): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(ti) -> nvarchar(max) string null:out-of-range
+OBJECT_DEFINITION(si) -> nvarchar(max) string null:out-of-range
+OBJECT_DEFINITION(i) -> nvarchar(max) string null:out-of-range
+OBJECT_DEFINITION(bi) -> nvarchar(max) string null:out-of-range,arithmetic-overflow
+OBJECT_DEFINITION(d52) -> unknown unsupported-expression: OBJECT_DEFINITION(d52): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(d380) -> unknown unsupported-expression: OBJECT_DEFINITION(d380): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(d3838) -> unknown unsupported-expression: OBJECT_DEFINITION(d3838): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(n102) -> unknown unsupported-expression: OBJECT_DEFINITION(n102): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(m) -> unknown unsupported-expression: OBJECT_DEFINITION(m): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(sm) -> unknown unsupported-expression: OBJECT_DEFINITION(sm): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(f) -> unknown unsupported-expression: OBJECT_DEFINITION(f): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(r) -> unknown unsupported-expression: OBJECT_DEFINITION(r): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(f24) -> unknown unsupported-expression: OBJECT_DEFINITION(f24): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(f25) -> unknown unsupported-expression: OBJECT_DEFINITION(f25): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(c3) -> unknown unsupported-expression: OBJECT_DEFINITION(c3): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(v10) -> unknown unsupported-expression: OBJECT_DEFINITION(v10): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(vx) -> unknown unsupported-expression: OBJECT_DEFINITION(vx): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(nc3) -> unknown unsupported-expression: OBJECT_DEFINITION(nc3): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(nv10) -> unknown unsupported-expression: OBJECT_DEFINITION(nv10): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(nvx) -> unknown unsupported-expression: OBJECT_DEFINITION(nvx): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(dt) -> unknown unsupported-expression: OBJECT_DEFINITION(dt): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(tm3) -> unknown unsupported-expression: OBJECT_DEFINITION(tm3): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(dtm) -> unknown unsupported-expression: OBJECT_DEFINITION(dtm): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(dt23) -> unknown unsupported-expression: OBJECT_DEFINITION(dt23): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(sdt) -> unknown unsupported-expression: OBJECT_DEFINITION(sdt): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(dto3) -> unknown unsupported-expression: OBJECT_DEFINITION(dto3): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(u) -> unknown unsupported-expression: OBJECT_DEFINITION(u): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(bin4) -> unknown unsupported-expression: OBJECT_DEFINITION(bin4): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(vb10) -> unknown unsupported-expression: OBJECT_DEFINITION(vb10): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(x) -> unknown unsupported-expression: OBJECT_DEFINITION(x): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+OBJECT_DEFINITION(j) -> unknown (no unknown recorded)
+OBJECT_DEFINITION(1) -> nvarchar(max) string null:out-of-range
+OBJECT_DEFINITION(12345) -> nvarchar(max) string null:out-of-range
+OBJECT_DEFINITION(2.50) -> unknown unsupported-expression: OBJECT_DEFINITION(2.50): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION('ab') -> unknown unsupported-expression: OBJECT_DEFINITION('ab'): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(N'ab') -> unknown unsupported-expression: OBJECT_DEFINITION(N'ab'): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION(1e0) -> unknown unsupported-expression: OBJECT_DEFINITION(1e0): a value that is not an integer, where an id is read, is not modelled.
+OBJECT_DEFINITION($1) -> unknown unsupported-expression: OBJECT_DEFINITION($1): a value that is not an integer, where an id is read, is not modelled.
+STATS_DATE(bt, 1) -> unknown unsupported-expression: STATS_DATE(bt, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(ti, 1) -> unknown unsupported-expression: STATS_DATE(ti, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(si, 1) -> unknown unsupported-expression: STATS_DATE(si, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(i, 1) -> unknown unsupported-expression: STATS_DATE(i, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(bi, 1) -> unknown unsupported-expression: STATS_DATE(bi, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(d52, 1) -> unknown unsupported-expression: STATS_DATE(d52, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(d380, 1) -> unknown unsupported-expression: STATS_DATE(d380, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(d3838, 1) -> unknown unsupported-expression: STATS_DATE(d3838, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(n102, 1) -> unknown unsupported-expression: STATS_DATE(n102, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(m, 1) -> unknown unsupported-expression: STATS_DATE(m, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(sm, 1) -> unknown unsupported-expression: STATS_DATE(sm, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(f, 1) -> unknown unsupported-expression: STATS_DATE(f, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(r, 1) -> unknown unsupported-expression: STATS_DATE(r, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(f24, 1) -> unknown unsupported-expression: STATS_DATE(f24, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(f25, 1) -> unknown unsupported-expression: STATS_DATE(f25, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(c3, 1) -> unknown unsupported-expression: STATS_DATE(c3, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(v10, 1) -> unknown unsupported-expression: STATS_DATE(v10, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(vx, 1) -> unknown unsupported-expression: STATS_DATE(vx, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(nc3, 1) -> unknown unsupported-expression: STATS_DATE(nc3, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(nv10, 1) -> unknown unsupported-expression: STATS_DATE(nv10, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(nvx, 1) -> unknown unsupported-expression: STATS_DATE(nvx, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(dt, 1) -> unknown unsupported-expression: STATS_DATE(dt, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(tm3, 1) -> unknown unsupported-expression: STATS_DATE(tm3, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(dtm, 1) -> unknown unsupported-expression: STATS_DATE(dtm, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(dt23, 1) -> unknown unsupported-expression: STATS_DATE(dt23, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(sdt, 1) -> unknown unsupported-expression: STATS_DATE(sdt, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(dto3, 1) -> unknown unsupported-expression: STATS_DATE(dto3, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(u, 1) -> unknown unsupported-expression: STATS_DATE(u, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(bin4, 1) -> unknown unsupported-expression: STATS_DATE(bin4, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(vb10, 1) -> unknown unsupported-expression: STATS_DATE(vb10, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(x, 1) -> unknown unsupported-expression: STATS_DATE(x, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(sv, 1) -> unknown unsupported-expression: STATS_DATE(sv, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(j, 1) -> unknown unsupported-expression: STATS_DATE(j, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(1, 1) -> unknown unsupported-expression: STATS_DATE(1, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(12345, 1) -> unknown unsupported-expression: STATS_DATE(12345, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(2.50, 1) -> unknown unsupported-expression: STATS_DATE(2.50, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE('ab', 1) -> unknown unsupported-expression: STATS_DATE('ab', 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(N'ab', 1) -> unknown unsupported-expression: STATS_DATE(N'ab', 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE(1e0, 1) -> unknown unsupported-expression: STATS_DATE(1e0, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+STATS_DATE($1, 1) -> unknown unsupported-expression: STATS_DATE($1, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
 HASHBYTES('SHA2_256', bt) -> unknown unsupported-expression: HASHBYTES('SHA2_256', bt): HASHBYTES of a value that is neither text nor binary, or by an algorithm that is not text, is not modelled.
 HASHBYTES('SHA2_256', ti) -> unknown unsupported-expression: HASHBYTES('SHA2_256', ti): HASHBYTES of a value that is neither text nor binary, or by an algorithm that is not text, is not modelled.
 HASHBYTES('SHA2_256', si) -> unknown unsupported-expression: HASHBYTES('SHA2_256', si): HASHBYTES of a value that is neither text nor binary, or by an algorithm that is not text, is not modelled.

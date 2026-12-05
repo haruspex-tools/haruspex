@@ -64,7 +64,7 @@ Why a value may be null, or a result absent or missing: the IR's `nullableBecaus
 | [`missing-for-action`](missing-for-action.md) | a `MERGE`'s `OUTPUT` has no value for it for some of its actions |
 | [`no-branch-matched`](no-branch-matched.md) | a `CASE` without `ELSE` is null when no condition holds |
 | [`null-literal`](null-literal.md) | it is, or may be, the `NULL` literal |
-| [`out-of-range`](out-of-range.md) | a function given an index, code or position outside what it reads gives null |
+| [`out-of-range`](out-of-range.md) | a function given an index, code or position outside what it reads, or a name or id that resolves to nothing the caller can see, gives null |
 | [`read-twice`](read-twice.md) | `COALESCE` reads its argument a second time, which may then be null |
 | [`null-when-equal`](null-when-equal.md) | `NULLIF` is null when its two arguments are equal |
 | [`json-null-or-absent`](json-null-or-absent.md) | it is read from JSON, which may hold null or nothing there |

@@ -18,29 +18,30 @@ public partial class FunctionObservationTests
                IIF(@@MAX_CONNECTIONS IS NULL, 'N', 'v'), IIF(@@MAX_PRECISION IS NULL, 'N', 'v'), IIF(@@LANGID IS NULL, 'N', 'v'),
                IIF(@@DBTS IS NULL, 'N', 'v'), IIF(MIN_ACTIVE_ROWVERSION() IS NULL, 'N', 'v'), IIF(HOST_ID() IS NULL, 'N', 'v'),
                IIF(CURRENT_REQUEST_ID() IS NULL, 'N', 'v'), IIF(APP_NAME() IS NULL, 'N', 'v'), IIF(HOST_NAME() IS NULL, 'N', 'v'),
-               IIF(@@VERSION IS NULL, 'N', 'v'), IIF(@@LANGUAGE IS NULL, 'N', 'v'), IIF(CURRENT_TRANSACTION_ID() IS NULL, 'N', 'v'))
+               IIF(@@VERSION IS NULL, 'N', 'v'), IIF(@@LANGUAGE IS NULL, 'N', 'v'), IIF(CURRENT_TRANSACTION_ID() IS NULL, 'N', 'v'),
+               IIF(ORIGINAL_DB_NAME() IS NULL, 'N', 'v'))
         """;
 
-    private const string EveryValue = "vvvvvvvvvvvvvvvvvv";
+    private const string EveryValue = "vvvvvvvvvvvvvvvvvvv";
 
     [Fact]
     public async Task The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_a_transaction_or_activation()
     {
         // These types: varbinary(8), not a rowversion column's binary(8), for @@DBTS and MIN_ACTIVE_ROWVERSION. The server describes
-        // the first thirteen as never null and the last five as nullable, as it does XACT_STATE, but gave a value in every state
+        // the first thirteen as never null and the last six as nullable, as it does XACT_STATE, but gave a value in every state
         // below, and in a startup procedure (A_startup_procedure_gets_every_value_and_servername_is_null_on_a_server_with_no_local_name).
         const string Columns = """
             SELECT @@SPID AS a, @@PROCID AS b, @@NESTLEVEL AS c, @@OPTIONS AS d, @@TEXTSIZE AS e, @@LOCK_TIMEOUT AS f,
                    @@MAX_CONNECTIONS AS g, @@MAX_PRECISION AS h, @@LANGID AS i, @@DBTS AS j, MIN_ACTIVE_ROWVERSION() AS k,
                    HOST_ID() AS l, CURRENT_REQUEST_ID() AS m, APP_NAME() AS n, HOST_NAME() AS o, @@VERSION AS p, @@LANGUAGE AS q,
-                   CURRENT_TRANSACTION_ID() AS r
+                   CURRENT_TRANSACTION_ID() AS r, ORIGINAL_DB_NAME() AS s
             """;
         Assert.Equal(
             "a smallint, b int, c int, d int, e int, f int, g int, h tinyint, i smallint, j varbinary(8), k varbinary(8), l char(10), m int, "
-            + "n nvarchar(128), o nvarchar(128), p nvarchar(300), q nvarchar(128), r bigint",
+            + "n nvarchar(128), o nvarchar(128), p nvarchar(300), q nvarchar(128), r bigint, s nvarchar(128)",
             await Describe(Columns));
         Assert.Equal(
-            "n: 0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1",
+            "n: 0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1",
             (await Run([], $"""
                 SELECT STRING_AGG(CAST(is_nullable AS varchar(5)), ',') WITHIN GROUP (ORDER BY column_ordinal) AS n
                 FROM sys.dm_exec_describe_first_result_set(N'{Columns}', NULL, 0);
@@ -323,12 +324,12 @@ public partial class FunctionObservationTests
                 s_max_connections int NULL, s_max_precision tinyint NULL, s_langid smallint NULL, s_dbts varbinary(8) NULL,
                 s_min_active_rowversion varbinary(8) NULL, s_host_id char(10) NULL, s_current_request_id int NULL, s_app_name nvarchar(128) NULL,
                 s_host_name nvarchar(128) NULL, s_version nvarchar(300) NULL, s_language nvarchar(128) NULL, s_current_transaction_id bigint NULL,
-                service_name nvarchar(128) NULL);
+                s_original_db_name nvarchar(128) NULL, service_name nvarchar(128) NULL);
             EXECUTE (N'CREATE PROCEDURE dbo.obs_startup AS
                 INSERT INTO dbo.obs_started
                 SELECT @@SPID, @@PROCID, @@NESTLEVEL, @@OPTIONS, @@TEXTSIZE, @@LOCK_TIMEOUT, @@MAX_CONNECTIONS, @@MAX_PRECISION, @@LANGID,
                        @@DBTS, MIN_ACTIVE_ROWVERSION(), HOST_ID(), CURRENT_REQUEST_ID(), APP_NAME(), HOST_NAME(), @@VERSION, @@LANGUAGE,
-                       CURRENT_TRANSACTION_ID(), @@SERVICENAME;');
+                       CURRENT_TRANSACTION_ID(), ORIGINAL_DB_NAME(), @@SERVICENAME;');
             EXECUTE sp_procoption N'dbo.obs_startup', 'startup', 'on';
             SELECT IIF(@@SERVERNAME IS NULL, 0, 1) AS named;
             DECLARE @name sysname = @@SERVERNAME;
@@ -338,15 +339,16 @@ public partial class FunctionObservationTests
         await own.RestartAsync(token);
 
         // The startup procedure runs once the server is up, apart from any session, so it is waited for. Each value is there; the
-        // names a client would send are empty, as no client opened the session.
+        // names a client would send are empty, as no client opened the session, and so is the database it would name.
         const string Started = """
             SELECT CONCAT(IIF(s_spid IS NULL, 'N', 'v'), IIF(s_procid IS NULL, 'N', 'v'), IIF(s_nestlevel IS NULL, 'N', 'v'),
                    IIF(s_options IS NULL, 'N', 'v'), IIF(s_textsize IS NULL, 'N', 'v'), IIF(s_lock_timeout IS NULL, 'N', 'v'),
                    IIF(s_max_connections IS NULL, 'N', 'v'), IIF(s_max_precision IS NULL, 'N', 'v'), IIF(s_langid IS NULL, 'N', 'v'),
                    IIF(s_dbts IS NULL, 'N', 'v'), IIF(s_min_active_rowversion IS NULL, 'N', 'v'), IIF(s_host_id IS NULL, 'N', 'v'),
                    IIF(s_current_request_id IS NULL, 'N', 'v'), IIF(s_app_name IS NULL, 'N', 'v'), IIF(s_host_name IS NULL, 'N', 'v'),
-                   IIF(s_version IS NULL, 'N', 'v'), IIF(s_language IS NULL, 'N', 'v'), IIF(s_current_transaction_id IS NULL, 'N', 'v')) AS flags,
-                   DATALENGTH(s_app_name) AS app_name, DATALENGTH(s_host_name) AS host_name, service_name
+                   IIF(s_version IS NULL, 'N', 'v'), IIF(s_language IS NULL, 'N', 'v'), IIF(s_current_transaction_id IS NULL, 'N', 'v'),
+                   IIF(s_original_db_name IS NULL, 'N', 'v')) AS flags,
+                   DATALENGTH(s_app_name) AS app_name, DATALENGTH(s_host_name) AS host_name, DATALENGTH(s_original_db_name) AS original_db_name, service_name
             FROM dbo.obs_started;
             """;
         var started = "";
@@ -357,7 +359,7 @@ public partial class FunctionObservationTests
                 await Task.Delay(TimeSpan.FromSeconds(1), token);
         }
 
-        Assert.Equal($"flags,app_name,host_name,service_name: {EveryValue},0,0,MSSQLSERVER", started);
+        Assert.Equal($"flags,app_name,host_name,original_db_name,service_name: {EveryValue},0,0,0,MSSQLSERVER", started);
         Assert.Equal("servername,row: null,0", await Read("SELECT @@SERVERNAME AS servername, (SELECT COUNT(*) FROM sys.servers WHERE server_id = 0) AS row;"));
     }
 

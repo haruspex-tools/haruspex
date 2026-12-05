@@ -130,6 +130,9 @@ internal static class AutoPlacement
         "GETANSINULL()", "GETANSINULL(A.s)", "SESSION_CONTEXT(A.s)", "CONNECTIONPROPERTY('net_transport')", "SESSIONPROPERTY('ANSI_NULLS')",
         "APP_NAME()", "HOST_NAME()", "@@VERSION", "@@LANGUAGE", "CURRENT_TRANSACTION_ID()", "@@SERVERNAME", "@@SERVICENAME",
         "CURRENT_USER", "SESSION_USER", "SYSTEM_USER", "USER", "SUSER_ID()", "SUSER_SID()", "SUSER_NAME()", "SUSER_SNAME()", "ORIGINAL_LOGIN()",
+        "OBJECT_ID(A.s)", "OBJECT_NAME(A.n)", "OBJECT_SCHEMA_NAME(A.n, B.n)", "SCHEMA_ID(A.s)", "SCHEMA_NAME(A.n)", "DB_ID(A.s)",
+        "ORIGINAL_DB_NAME()", "TYPE_ID(A.s)", "TYPE_NAME(A.n)", "COL_NAME(A.n, B.n)", "COL_LENGTH(A.s, B.s)", "INDEX_COL(A.s, A.n, B.n)",
+        "DATABASE_PRINCIPAL_ID(A.s)", "OBJECT_DEFINITION(A.n)", "STATS_DATE(A.n, B.n)",
     ];
 
     /// <summary>

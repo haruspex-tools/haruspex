@@ -634,7 +634,7 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 | `missing-for-action` | it is a column a statement taking several actions reports, which some of the actions don't set |
 | `no-branch-matched` | it is a choice with no branch for when none of its conditions holds |
 | `null-literal` | it is, or may be, the null literal |
-| `out-of-range` | it is given an index, a code, a position, a count or a length that may be outside the range it reads, and gives null for it |
+| `out-of-range` | it is given an index, a code, a position, a count or a length that may be outside the range it reads, or a name or an id that may resolve to nothing, or to something the caller isn't allowed to see, and gives null for it: SQL Server's `CHOOSE`, `CHAR` and `STUFF` past their ranges, and `DB_NAME(id)`, `IDENT_CURRENT`, `OBJECT_ID` and the other catalogue functions, even of an object the project defines |
 | `read-twice` | it is read a second time after it was tested, and may have changed between the reads |
 | `null-when-equal` | it is made null when it equals a given value |
 | `json-null-or-absent` | it is read from JSON at a path, where the JSON may hold null, nothing, or the wrong kind of value |
@@ -646,7 +646,7 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 | `declared` | its declaration says it may be null, or absent (in declared results, in the config file or the SQL), which for a result doesn't say how, so it is among its `missingBecause`; `at` is the procedure declared |
 | `not-in-both` | (0.24, of a result in a combined document, its `missingBecause`) only one of the two databases returns it, so against the other it is missing; `at` is the object |
 | `xml-value` | (0.34) it is read from XML by `.value()`, or as an `OPENXML` column, which is null where its path finds no node, or the XML is null; `at` is the `.value()` or `OPENXML` call |
-| `session-state` | (0.38) it reads the state of the session or the server, which holds no value in some states: SQL Server's `SCOPE_IDENTITY()` and `@@IDENTITY` before an insert gives an identity, the error functions outside a `CATCH`, `CONTEXT_INFO()` before it is set, `@@REMSERVER` with no remote caller, `@@SERVERNAME` on a server with no local name; where it is read never removes it; `detail` says which states; `at` is the call |
+| `session-state` | (0.38) it reads the state of the session or the server, which holds no value in some states: SQL Server's `SCOPE_IDENTITY()` and `@@IDENTITY` before an insert gives an identity, the error functions outside a `CATCH`, `CONTEXT_INFO()` before it is set, `@@REMSERVER` with no remote caller, `@@SERVERNAME` on a server with no local name, `SCHEMA_ID()` and `SCHEMA_NAME()` for a user whose default schema does not exist; where it is read never removes it; `detail` says which states; `at` is the call |
 | `computed-again` | (0.39) it is computed by a call the server may run again after a filter, a `CASE` branch or `COALESCE` tested it: SQL Server's CLR scalar function, or a T-SQL scalar function that reaches one, which the server copies into the filter and the select list; so the test proves nothing of what is read, and the value keeps its other reasons; `detail` names the call; `at` is the call |
 | `null-accepted` | (0.43) only on a parameter: the body tests it for NULL, as a guard would, but a NULL argument may still not fail the call; `at` is where the NULL's path is let through (a `RETURN` or the end, an assignment, a statement with an effect, or a construct not followed), and `detail` says which ("A parameter a NULL argument fails", below) |
 
@@ -1071,6 +1071,12 @@ a minor version only adds, and anything else is 2.0
 A version says which properties a document uses, not whose rules made its claims: a fix to a rule may change a claim without
 changing the format. From 0.30 a document names the build that wrote it (`source.writtenBy`), which says that; a document labelled
 before 0.30 names none, and its label says only which properties it uses.
+
+*Widened in place* (5 Dec 2026, in 0.48). The null rule `out-of-range` ("Null reasons", above) says that it covers a name or an
+id that resolves to nothing, or to something the caller isn't allowed to see, as well as an index, a code or a position outside
+what a function reads. `DB_NAME(id)` and `IDENT_CURRENT` used it so already; the catalogue functions now do. The format is
+unchanged and the rule's name and meaning for every value it held before are the same: no document changes, and no version moves
+([decision 0174](../../docs/decisions/0174-a-catalogue-lookup-is-nullable-whatever-the-project-defines.md)).
 
 *Widened in place* (5 Dec 2026, in 0.48). The null rule `session-state` ("Null reasons", above) is the state of the session or
 the server, not only of the session or the call, so that it covers `@@SERVERNAME`, NULL on a server with no local name. The format

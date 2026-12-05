@@ -5,12 +5,15 @@
 
 # T-SQL keywords, functions, types and settings, and SQL Server's own names
 addextendedproperty
+applock
 arithabort
 arrayagg
+assemblyproperty
 charindex
 checkident
 clob
 collationproperty
+columnproperty
 connectionproperty
 containstable
 cume
@@ -35,7 +38,9 @@ dropserver
 eomonth
 executesql
 filegroup
+filegroupproperty
 filegroups
+fileproperty
 filetable
 fixeddrives
 fmtonly
@@ -44,6 +49,8 @@ formsof
 freetexttable
 fromparts
 fulltext
+fulltextcatalogproperty
+fulltextserviceproperty
 getansinull
 getapplock
 getdate
@@ -52,6 +59,8 @@ hashbytes
 helpcollations
 hierarchyid
 holdlock
+indexkey
+indexproperty
 infomsgs
 instr
 isabout
@@ -82,6 +91,7 @@ ntext
 ntile
 nvarchar
 objectagg
+objectproperty
 objectpropertyex
 opendatasource
 openjson
@@ -148,6 +158,7 @@ tinyints
 todatetimeoffset
 tran
 trancount
+typeproperty
 unistr
 unpivot
 unpivoted

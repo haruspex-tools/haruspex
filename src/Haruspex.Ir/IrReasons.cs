@@ -48,7 +48,7 @@ public static class IrReasons
         IrNullRule.MissingForAction => "a MERGE's OUTPUT has no value for it for some of its actions",
         IrNullRule.NoBranchMatched => "a CASE without ELSE is null when no condition holds",
         IrNullRule.NullLiteral => "it is, or may be, the NULL literal",
-        IrNullRule.OutOfRange => "a function given an index, code or position outside what it reads gives null",
+        IrNullRule.OutOfRange => "a function given an index, code or position outside what it reads, or a name or id that resolves to nothing the caller can see, gives null",
         IrNullRule.ReadTwice => "COALESCE reads its argument a second time, which may then be null",
         IrNullRule.NullWhenEqual => "NULLIF is null when its two arguments are equal",
         IrNullRule.JsonNullOrAbsent => "it is read from JSON, which may hold null or nothing there",
