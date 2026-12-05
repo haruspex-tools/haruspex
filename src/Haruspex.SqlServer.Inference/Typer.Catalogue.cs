@@ -5,7 +5,7 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace Haruspex.SqlServer.Inference;
 
 // The catalogue functions: the lookups of an object, a schema, a database, a type, a column or an index by name or id,
-// OBJECT_DEFINITION and STATS_DATE. Each has the type the server
+// OBJECT_DEFINITION, STATS_DATE and the property functions. Each has the type the server
 // fixes and is nullable unless it is never NULL in any state (decision 0146). What a name or id names when the procedure runs, and
 // what the caller may see of it, are states the project doesn't fix, so a lookup is never non-null from the project's own
 // contents. README.md in this folder ("Catalogue functions") gives the rules, observed in FunctionObservationTests.Catalogue.cs.
@@ -25,7 +25,8 @@ internal sealed partial class Typer
     }
 
     /// <summary>
-    /// A lookup by name or id: its type, <c>out-of-range</c>, since it is NULL for a name or id that names nothing and anything the caller isn't allowed to see, which
+    /// A lookup by name or id, or a property of what one names: its type, <c>out-of-range</c>, since it is NULL for a name or id that
+    /// names nothing, a property it doesn't know or that doesn't apply, and anything the caller isn't allowed to see, which
     /// depends on the server and the caller, not the project (observed:
     /// A_lookup_by_name_or_id_is_null_for_one_that_names_nothing_and_for_a_null_argument,
     /// A_lookup_is_null_for_an_object_the_caller_cannot_see). A NULL argument gives NULL, so the arguments' reasons are the call's

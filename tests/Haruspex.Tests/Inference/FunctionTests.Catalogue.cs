@@ -35,19 +35,49 @@ public partial class FunctionTests
     [Fact]
     public void An_id_wider_than_a_lookup_reads_may_overflow_and_an_argument_of_another_kind_is_not_modelled()
     {
-        // An_id_given_to_a_lookup_is_converted_to_int_or_smallint_and_may_overflow: a bigint past int.
+        // An_id_given_to_a_lookup_is_converted_to_int_or_smallint_and_may_overflow: a bigint past int, and an int past smallint
+        // where an index key's position is read.
         var doc = Procedure("""
-            SELECT OBJECT_NAME(bi) AS a, OBJECT_NAME(id, bi) AS b, OBJECT_NAME(CAST(2147483648 AS bigint)) AS h,
-                   OBJECT_ID(id) AS j, OBJECT_NAME(s) AS k, COL_LENGTH('dbo.t', id) AS l, OBJECT_NAME(f) AS n
+            SELECT OBJECT_NAME(bi) AS a, OBJECT_NAME(id, bi) AS b,
+                   INDEXKEY_PROPERTY(id, 1, id, 'ColumnId') AS e, INDEXKEY_PROPERTY(id, 1, 1, 'ColumnId') AS f,
+                   OBJECT_NAME(CAST(2147483648 AS bigint)) AS h,
+                   OBJECT_ID(id) AS j, OBJECT_NAME(s) AS k, COL_LENGTH('dbo.t', id) AS l, OBJECTPROPERTY(id, 1) AS m, OBJECT_NAME(f) AS n
             FROM dbo.t;
             """);
         Assert.Equal("nvarchar(128) nullable-column out-of-range arithmetic-overflow", Typed(doc, "a"));
         Assert.Equal("nvarchar(128) nullable-column out-of-range arithmetic-overflow", Typed(doc, "b"));
+        Assert.Equal("int out-of-range arithmetic-overflow", Typed(doc, "e"));
+        Assert.Equal("int out-of-range", Typed(doc, "f"));
         Assert.Equal("nvarchar(128) out-of-range arithmetic-overflow", Typed(doc, "h"));
         Unknown(doc, "j");
         Unknown(doc, "k");
         Unknown(doc, "l");
+        Unknown(doc, "m");
         Unknown(doc, "n");
+    }
+
+    [Fact]
+    public void The_property_functions_of_int_are_out_of_range_and_those_of_sql_variant_unknown_for_their_type()
+    {
+        // The_property_functions_of_int_are_null_for_a_property_they_do_not_know_or_that_does_not_apply;
+        // The_catalogue_functions_are_typed_as_the_server_describes_them_and_four_property_functions_are_sql_variant.
+        var doc = Procedure("""
+            SELECT OBJECTPROPERTY(id, 'IsTable') AS a, COLUMNPROPERTY(id, 'id', 'AllowsNull') AS b, TYPEPROPERTY('int', 'Precision') AS c,
+                   INDEXPROPERTY(id, 'ix', 'IsUnique') AS d,
+                   FULLTEXTCATALOGPROPERTY('x', 'ItemCount') AS g, FULLTEXTSERVICEPROPERTY('IsFullTextInstalled') AS h,
+                   OBJECTPROPERTYEX(id, 'IsTable') AS i, DATABASEPROPERTYEX('master', 'Status') AS j, SERVERPROPERTY('Edition') AS k,
+                   ASSEMBLYPROPERTY('x', 'CLRName') AS l, OBJECTPROPERTY(id, ns) AS m
+            FROM dbo.t;
+            """);
+        foreach (var name in new[] { "a", "b", "c", "d" })
+            Assert.Equal("int out-of-range", Typed(doc, name));
+
+        // The full-text ones have not been observed on a server with full-text search.
+        Assert.Equal("unknown: unsupported-expression", Typed(doc, "g"));
+        Assert.Equal("unknown: unsupported-expression", Typed(doc, "h"));
+        foreach (var name in new[] { "i", "j", "k", "l" })
+            Assert.Equal("unknown: unsupported-sql-type", Typed(doc, name));
+        Assert.Equal("int nullable-column out-of-range", Typed(doc, "m"));
     }
 
     [Fact]

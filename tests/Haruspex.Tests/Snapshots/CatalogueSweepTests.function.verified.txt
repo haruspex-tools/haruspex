@@ -5018,6 +5018,446 @@ STATS_DATE('ab', 1) -> unknown unsupported-expression: STATS_DATE('ab', 1): STAT
 STATS_DATE(N'ab', 1) -> unknown unsupported-expression: STATS_DATE(N'ab', 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
 STATS_DATE(1e0, 1) -> unknown unsupported-expression: STATS_DATE(1e0, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
 STATS_DATE($1, 1) -> unknown unsupported-expression: STATS_DATE($1, 1): STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet.
+OBJECTPROPERTY(bt, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(bt, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(ti, 'IsTable') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECTPROPERTY(si, 'IsTable') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECTPROPERTY(i, 'IsTable') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECTPROPERTY(bi, 'IsTable') -> int number/int32 null:out-of-range,arithmetic-overflow {[-2147483648 2147483647]}
+OBJECTPROPERTY(d52, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(d52, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(d380, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(d380, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(d3838, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(d3838, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(n102, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(n102, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(m, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(m, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(sm, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(sm, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(f, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(f, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(r, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(r, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(f24, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(f24, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(f25, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(f25, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(c3, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(c3, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(v10, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(v10, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(vx, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(vx, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(nc3, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(nc3, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(nv10, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(nv10, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(nvx, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(nvx, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(dt, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(dt, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(tm3, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(tm3, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(dtm, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(dtm, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(dt23, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(dt23, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(sdt, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(sdt, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(dto3, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(dto3, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(u, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(u, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(bin4, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(bin4, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(vb10, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(vb10, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(x, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(x, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(sv, 'IsTable') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+OBJECTPROPERTY(j, 'IsTable') -> unknown (no unknown recorded)
+OBJECTPROPERTY(1, 'IsTable') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECTPROPERTY(12345, 'IsTable') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECTPROPERTY(2.50, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(2.50, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY('ab', 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY('ab', 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(N'ab', 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(N'ab', 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY(1e0, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY(1e0, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTY($1, 'IsTable') -> unknown unsupported-expression: OBJECTPROPERTY($1, 'IsTable'): a value that is not an integer, where an id is read, is not modelled.
+OBJECTPROPERTYEX(bt, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(bt, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(ti, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(ti, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(si, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(si, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(i, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(i, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(bi, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(bi, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(d52, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(d52, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(d380, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(d380, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(d3838, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(d3838, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(n102, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(n102, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(m, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(m, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(sm, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(sm, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(f, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(f, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(r, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(r, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(f24, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(f24, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(f25, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(f25, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(c3, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(c3, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(v10, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(v10, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(vx, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(vx, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(nc3, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(nc3, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(nv10, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(nv10, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(nvx, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(nvx, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(dt, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(dt, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(tm3, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(tm3, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(dtm, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(dtm, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(dt23, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(dt23, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(sdt, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(sdt, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(dto3, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(dto3, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(u, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(u, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(bin4, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(bin4, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(vb10, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(vb10, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(x, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(x, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(sv, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(sv, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(j, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(j, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(1, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(1, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(12345, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(12345, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(2.50, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(2.50, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX('ab', 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX('ab', 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(N'ab', 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(N'ab', 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX(1e0, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX(1e0, 'IsTable'): its result is sql_variant, which is not modelled yet.
+OBJECTPROPERTYEX($1, 'IsTable') -> unknown unsupported-sql-type: OBJECTPROPERTYEX($1, 'IsTable'): its result is sql_variant, which is not modelled yet.
+COLUMNPROPERTY(bt, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(bt, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(ti, 'id', 'AllowsNull') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+COLUMNPROPERTY(si, 'id', 'AllowsNull') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+COLUMNPROPERTY(i, 'id', 'AllowsNull') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+COLUMNPROPERTY(bi, 'id', 'AllowsNull') -> int number/int32 null:out-of-range,arithmetic-overflow {[-2147483648 2147483647]}
+COLUMNPROPERTY(d52, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(d52, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(d380, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(d380, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(d3838, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(d3838, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(n102, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(n102, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(m, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(m, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(sm, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(sm, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(f, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(f, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(r, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(r, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(f24, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(f24, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(f25, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(f25, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(c3, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(c3, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(v10, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(v10, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(vx, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(vx, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(nc3, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(nc3, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(nv10, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(nv10, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(nvx, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(nvx, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(dt, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(dt, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(tm3, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(tm3, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(dtm, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(dtm, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(dt23, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(dt23, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(sdt, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(sdt, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(dto3, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(dto3, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(u, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(u, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(bin4, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(bin4, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(vb10, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(vb10, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(x, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(x, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(sv, 'id', 'AllowsNull') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+COLUMNPROPERTY(j, 'id', 'AllowsNull') -> unknown (no unknown recorded)
+COLUMNPROPERTY(1, 'id', 'AllowsNull') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+COLUMNPROPERTY(12345, 'id', 'AllowsNull') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+COLUMNPROPERTY(2.50, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(2.50, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY('ab', 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY('ab', 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(N'ab', 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(N'ab', 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY(1e0, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY(1e0, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+COLUMNPROPERTY($1, 'id', 'AllowsNull') -> unknown unsupported-expression: COLUMNPROPERTY($1, 'id', 'AllowsNull'): a value that is not an integer, where an id is read, is not modelled.
+TYPEPROPERTY(bt, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(bt, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(ti, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(ti, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(si, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(si, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(i, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(i, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(bi, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(bi, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(d52, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(d52, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(d380, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(d380, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(d3838, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(d3838, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(n102, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(n102, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(m, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(m, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(sm, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(sm, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(f, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(f, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(r, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(r, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(f24, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(f24, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(f25, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(f25, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(c3, 'Precision') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+TYPEPROPERTY(v10, 'Precision') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+TYPEPROPERTY(vx, 'Precision') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+TYPEPROPERTY(nc3, 'Precision') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+TYPEPROPERTY(nv10, 'Precision') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+TYPEPROPERTY(nvx, 'Precision') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+TYPEPROPERTY(dt, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(dt, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(tm3, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(tm3, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(dtm, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(dtm, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(dt23, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(dt23, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(sdt, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(sdt, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(dto3, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(dto3, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(u, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(u, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(bin4, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(bin4, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(vb10, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(vb10, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(x, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(x, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(sv, 'Precision') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+TYPEPROPERTY(j, 'Precision') -> unknown (no unknown recorded)
+TYPEPROPERTY(1, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(1, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(12345, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(12345, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY(2.50, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(2.50, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY('ab', 'Precision') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+TYPEPROPERTY(N'ab', 'Precision') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+TYPEPROPERTY(1e0, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY(1e0, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+TYPEPROPERTY($1, 'Precision') -> unknown unsupported-expression: TYPEPROPERTY($1, 'Precision'): a value that is not a string, where a name is read, is not modelled.
+INDEXPROPERTY(bt, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(bt, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(ti, 'ix', 'IsUnique') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+INDEXPROPERTY(si, 'ix', 'IsUnique') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+INDEXPROPERTY(i, 'ix', 'IsUnique') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+INDEXPROPERTY(bi, 'ix', 'IsUnique') -> int number/int32 null:out-of-range,arithmetic-overflow {[-2147483648 2147483647]}
+INDEXPROPERTY(d52, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(d52, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(d380, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(d380, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(d3838, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(d3838, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(n102, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(n102, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(m, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(m, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(sm, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(sm, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(f, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(f, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(r, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(r, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(f24, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(f24, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(f25, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(f25, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(c3, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(c3, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(v10, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(v10, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(vx, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(vx, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(nc3, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(nc3, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(nv10, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(nv10, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(nvx, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(nvx, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(dt, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(dt, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(tm3, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(tm3, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(dtm, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(dtm, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(dt23, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(dt23, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(sdt, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(sdt, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(dto3, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(dto3, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(u, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(u, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(bin4, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(bin4, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(vb10, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(vb10, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(x, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(x, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(sv, 'ix', 'IsUnique') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+INDEXPROPERTY(j, 'ix', 'IsUnique') -> unknown (no unknown recorded)
+INDEXPROPERTY(1, 'ix', 'IsUnique') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+INDEXPROPERTY(12345, 'ix', 'IsUnique') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+INDEXPROPERTY(2.50, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(2.50, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY('ab', 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY('ab', 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(N'ab', 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(N'ab', 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY(1e0, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY(1e0, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXPROPERTY($1, 'ix', 'IsUnique') -> unknown unsupported-expression: INDEXPROPERTY($1, 'ix', 'IsUnique'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, bt, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, bt, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, ti, 'ColumnId') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+INDEXKEY_PROPERTY(1, 1, si, 'ColumnId') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+INDEXKEY_PROPERTY(1, 1, i, 'ColumnId') -> int number/int32 null:out-of-range,arithmetic-overflow {[-2147483648 2147483647]}
+INDEXKEY_PROPERTY(1, 1, bi, 'ColumnId') -> int number/int32 null:out-of-range,arithmetic-overflow {[-2147483648 2147483647]}
+INDEXKEY_PROPERTY(1, 1, d52, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, d52, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, d380, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, d380, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, d3838, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, d3838, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, n102, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, n102, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, m, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, m, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, sm, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, sm, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, f, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, f, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, r, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, r, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, f24, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, f24, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, f25, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, f25, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, c3, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, c3, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, v10, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, v10, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, vx, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, vx, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, nc3, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, nc3, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, nv10, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, nv10, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, nvx, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, nvx, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, dt, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, dt, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, tm3, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, tm3, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, dtm, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, dtm, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, dt23, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, dt23, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, sdt, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, sdt, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, dto3, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, dto3, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, u, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, u, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, bin4, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, bin4, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, vb10, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, vb10, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, x, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, x, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, sv, 'ColumnId') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+INDEXKEY_PROPERTY(1, 1, j, 'ColumnId') -> unknown (no unknown recorded)
+INDEXKEY_PROPERTY(1, 1, 1, 'ColumnId') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+INDEXKEY_PROPERTY(1, 1, 12345, 'ColumnId') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+INDEXKEY_PROPERTY(1, 1, 2.50, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, 2.50, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, 'ab', 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, 'ab', 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, N'ab', 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, N'ab', 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, 1e0, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, 1e0, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+INDEXKEY_PROPERTY(1, 1, $1, 'ColumnId') -> unknown unsupported-expression: INDEXKEY_PROPERTY(1, 1, $1, 'ColumnId'): a value that is not an integer, where an id is read, is not modelled.
+DATABASEPROPERTYEX(bt, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(bt, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(ti, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(ti, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(si, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(si, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(i, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(i, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(bi, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(bi, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(d52, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(d52, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(d380, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(d380, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(d3838, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(d3838, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(n102, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(n102, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(m, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(m, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(sm, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(sm, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(f, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(f, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(r, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(r, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(f24, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(f24, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(f25, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(f25, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(c3, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(c3, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(v10, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(v10, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(vx, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(vx, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(nc3, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(nc3, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(nv10, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(nv10, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(nvx, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(nvx, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(dt, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(dt, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(tm3, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(tm3, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(dtm, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(dtm, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(dt23, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(dt23, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(sdt, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(sdt, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(dto3, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(dto3, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(u, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(u, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(bin4, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(bin4, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(vb10, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(vb10, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(x, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(x, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(sv, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(sv, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(j, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(j, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(1, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(1, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(12345, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(12345, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(2.50, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(2.50, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX('ab', 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX('ab', 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(N'ab', 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(N'ab', 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX(1e0, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX(1e0, 'Status'): its result is sql_variant, which is not modelled yet.
+DATABASEPROPERTYEX($1, 'Status') -> unknown unsupported-sql-type: DATABASEPROPERTYEX($1, 'Status'): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(bt) -> unknown unsupported-sql-type: SERVERPROPERTY(bt): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(ti) -> unknown unsupported-sql-type: SERVERPROPERTY(ti): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(si) -> unknown unsupported-sql-type: SERVERPROPERTY(si): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(i) -> unknown unsupported-sql-type: SERVERPROPERTY(i): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(bi) -> unknown unsupported-sql-type: SERVERPROPERTY(bi): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(d52) -> unknown unsupported-sql-type: SERVERPROPERTY(d52): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(d380) -> unknown unsupported-sql-type: SERVERPROPERTY(d380): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(d3838) -> unknown unsupported-sql-type: SERVERPROPERTY(d3838): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(n102) -> unknown unsupported-sql-type: SERVERPROPERTY(n102): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(m) -> unknown unsupported-sql-type: SERVERPROPERTY(m): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(sm) -> unknown unsupported-sql-type: SERVERPROPERTY(sm): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(f) -> unknown unsupported-sql-type: SERVERPROPERTY(f): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(r) -> unknown unsupported-sql-type: SERVERPROPERTY(r): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(f24) -> unknown unsupported-sql-type: SERVERPROPERTY(f24): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(f25) -> unknown unsupported-sql-type: SERVERPROPERTY(f25): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(c3) -> unknown unsupported-sql-type: SERVERPROPERTY(c3): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(v10) -> unknown unsupported-sql-type: SERVERPROPERTY(v10): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(vx) -> unknown unsupported-sql-type: SERVERPROPERTY(vx): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(nc3) -> unknown unsupported-sql-type: SERVERPROPERTY(nc3): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(nv10) -> unknown unsupported-sql-type: SERVERPROPERTY(nv10): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(nvx) -> unknown unsupported-sql-type: SERVERPROPERTY(nvx): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(dt) -> unknown unsupported-sql-type: SERVERPROPERTY(dt): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(tm3) -> unknown unsupported-sql-type: SERVERPROPERTY(tm3): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(dtm) -> unknown unsupported-sql-type: SERVERPROPERTY(dtm): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(dt23) -> unknown unsupported-sql-type: SERVERPROPERTY(dt23): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(sdt) -> unknown unsupported-sql-type: SERVERPROPERTY(sdt): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(dto3) -> unknown unsupported-sql-type: SERVERPROPERTY(dto3): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(u) -> unknown unsupported-sql-type: SERVERPROPERTY(u): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(bin4) -> unknown unsupported-sql-type: SERVERPROPERTY(bin4): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(vb10) -> unknown unsupported-sql-type: SERVERPROPERTY(vb10): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(x) -> unknown unsupported-sql-type: SERVERPROPERTY(x): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(sv) -> unknown unsupported-sql-type: SERVERPROPERTY(sv): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(j) -> unknown unsupported-sql-type: SERVERPROPERTY(j): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(1) -> unknown unsupported-sql-type: SERVERPROPERTY(1): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(12345) -> unknown unsupported-sql-type: SERVERPROPERTY(12345): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(2.50) -> unknown unsupported-sql-type: SERVERPROPERTY(2.50): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY('ab') -> unknown unsupported-sql-type: SERVERPROPERTY('ab'): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(N'ab') -> unknown unsupported-sql-type: SERVERPROPERTY(N'ab'): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY(1e0) -> unknown unsupported-sql-type: SERVERPROPERTY(1e0): its result is sql_variant, which is not modelled yet.
+SERVERPROPERTY($1) -> unknown unsupported-sql-type: SERVERPROPERTY($1): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(bt, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(bt, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(ti, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(ti, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(si, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(si, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(i, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(i, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(bi, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(bi, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(d52, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(d52, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(d380, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(d380, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(d3838, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(d3838, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(n102, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(n102, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(m, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(m, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(sm, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(sm, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(f, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(f, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(r, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(r, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(f24, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(f24, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(f25, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(f25, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(c3, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(c3, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(v10, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(v10, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(vx, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(vx, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(nc3, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(nc3, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(nv10, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(nv10, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(nvx, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(nvx, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(dt, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(dt, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(tm3, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(tm3, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(dtm, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(dtm, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(dt23, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(dt23, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(sdt, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(sdt, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(dto3, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(dto3, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(u, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(u, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(bin4, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(bin4, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(vb10, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(vb10, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(x, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(x, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(sv, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(sv, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(j, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(j, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(1, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(1, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(12345, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(12345, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(2.50, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(2.50, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY('ab', 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY('ab', 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(N'ab', 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(N'ab', 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY(1e0, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY(1e0, 'CLRName'): its result is sql_variant, which is not modelled yet.
+ASSEMBLYPROPERTY($1, 'CLRName') -> unknown unsupported-sql-type: ASSEMBLYPROPERTY($1, 'CLRName'): its result is sql_variant, which is not modelled yet.
+FULLTEXTCATALOGPROPERTY(bt, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(bt, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(ti, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(ti, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(si, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(si, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(i, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(i, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(bi, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(bi, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(d52, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(d52, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(d380, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(d380, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(d3838, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(d3838, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(n102, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(n102, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(m, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(m, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(sm, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(sm, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(f, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(f, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(r, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(r, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(f24, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(f24, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(f25, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(f25, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(c3, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(c3, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(v10, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(v10, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(vx, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(vx, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(nc3, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(nc3, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(nv10, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(nv10, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(nvx, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(nvx, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(dt, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(dt, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(tm3, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(tm3, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(dtm, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(dtm, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(dt23, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(dt23, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(sdt, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(sdt, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(dto3, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(dto3, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(u, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(u, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(bin4, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(bin4, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(vb10, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(vb10, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(x, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(x, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(sv, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(sv, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(j, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(j, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(1, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(1, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(12345, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(12345, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(2.50, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(2.50, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY('ab', 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY('ab', 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(N'ab', 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(N'ab', 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY(1e0, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY(1e0, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTCATALOGPROPERTY($1, 'ItemCount') -> unknown unsupported-expression: FULLTEXTCATALOGPROPERTY($1, 'ItemCount'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(bt) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(bt): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(ti) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(ti): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(si) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(si): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(i) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(i): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(bi) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(bi): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(d52) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(d52): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(d380) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(d380): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(d3838) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(d3838): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(n102) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(n102): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(m) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(m): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(sm) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(sm): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(f) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(f): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(r) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(r): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(f24) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(f24): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(f25) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(f25): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(c3) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(c3): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(v10) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(v10): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(vx) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(vx): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(nc3) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(nc3): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(nv10) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(nv10): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(nvx) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(nvx): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(dt) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(dt): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(tm3) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(tm3): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(dtm) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(dtm): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(dt23) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(dt23): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(sdt) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(sdt): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(dto3) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(dto3): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(u) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(u): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(bin4) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(bin4): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(vb10) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(vb10): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(x) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(x): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(sv) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(sv): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(j) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(j): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(1) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(1): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(12345) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(12345): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(2.50) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(2.50): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY('ab') -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY('ab'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(N'ab') -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(N'ab'): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY(1e0) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(1e0): it has not been observed on a server with full-text search, so it is not modelled.
+FULLTEXTSERVICEPROPERTY($1) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY($1): it has not been observed on a server with full-text search, so it is not modelled.
 HASHBYTES('SHA2_256', bt) -> unknown unsupported-expression: HASHBYTES('SHA2_256', bt): HASHBYTES of a value that is neither text nor binary, or by an algorithm that is not text, is not modelled.
 HASHBYTES('SHA2_256', ti) -> unknown unsupported-expression: HASHBYTES('SHA2_256', ti): HASHBYTES of a value that is neither text nor binary, or by an algorithm that is not text, is not modelled.
 HASHBYTES('SHA2_256', si) -> unknown unsupported-expression: HASHBYTES('SHA2_256', si): HASHBYTES of a value that is neither text nor binary, or by an algorithm that is not text, is not modelled.

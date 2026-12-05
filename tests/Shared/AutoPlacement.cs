@@ -132,7 +132,11 @@ internal static class AutoPlacement
         "CURRENT_USER", "SESSION_USER", "SYSTEM_USER", "USER", "SUSER_ID()", "SUSER_SID()", "SUSER_NAME()", "SUSER_SNAME()", "ORIGINAL_LOGIN()",
         "OBJECT_ID(A.s)", "OBJECT_NAME(A.n)", "OBJECT_SCHEMA_NAME(A.n, B.n)", "SCHEMA_ID(A.s)", "SCHEMA_NAME(A.n)", "DB_ID(A.s)",
         "ORIGINAL_DB_NAME()", "TYPE_ID(A.s)", "TYPE_NAME(A.n)", "COL_NAME(A.n, B.n)", "COL_LENGTH(A.s, B.s)", "INDEX_COL(A.s, A.n, B.n)",
-        "DATABASE_PRINCIPAL_ID(A.s)", "OBJECT_DEFINITION(A.n)", "STATS_DATE(A.n, B.n)",
+        "DATABASE_PRINCIPAL_ID(A.s)", "OBJECT_DEFINITION(A.n)", "STATS_DATE(A.n, B.n)", "OBJECTPROPERTY(A.n, 'IsTable')",
+        "COLUMNPROPERTY(A.n, B.s, 'AllowsNull')", "TYPEPROPERTY(A.s, 'Precision')", "INDEXPROPERTY(A.n, B.s, 'IsUnique')",
+        "INDEXKEY_PROPERTY(A.n, B.n, 1, 'ColumnId')", "FULLTEXTCATALOGPROPERTY(A.s, 'ItemCount')",
+        "FULLTEXTSERVICEPROPERTY('IsFullTextInstalled')", "OBJECTPROPERTYEX(A.n, 'IsTable')", "DATABASEPROPERTYEX(A.s, 'Status')",
+        "SERVERPROPERTY('Edition')", "ASSEMBLYPROPERTY(A.s, 'CLRName')",
     ];
 
     /// <summary>

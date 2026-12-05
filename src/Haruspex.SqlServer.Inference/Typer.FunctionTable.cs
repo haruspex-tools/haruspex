@@ -158,11 +158,16 @@ internal sealed partial class Typer
 
     private const string CatalogueLevels = "The_catalogue_functions_are_there_at_every_compatibility_level";
 
+    private const string Properties = "The_property_functions_of_int_are_null_for_a_property_they_do_not_know_or_that_does_not_apply";
+
     private const string DefaultSchema = "Schema_id_and_schema_name_without_an_argument_are_null_for_a_user_whose_default_schema_does_not_exist";
 
     private const string NoDefaultSchema = "NULL for a user whose default schema does not exist";
 
     private const string DefinitionHidden = "NULL for a table, an encrypted module, and a module the caller can't see";
+
+    // Full-text search is not on the test server; a property function of it is left unknown until a server with it is observed.
+    private const string FullTextNotObserved = "it has not been observed on a server with full-text search, so it is not modelled.";
 
     private const string OtherAggregates = "Checksum_agg_grouping_id_and_approx_count_distinct_are_aggregates_that_make_one_row";
 
@@ -439,6 +444,17 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.DatabasePrincipalId, (0, 1), "int, of a name; not modelled without one: a login through a Windows group, not observed", [OutOfRange], [Lookups, CatalogueTypes, CatalogueLevels], (a, e, s) => Call(e).Parameters.Count == 0 ? a.NotModelled(e, LoginNotObserved) : a.Lookup(Call(e), s, ScalarType.Of(BuiltInType.Int), Looked.Name), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.ObjectDefinition, (1, 1), "nvarchar(max)", [OutOfRange, ArithmeticOverflow], [Lookups, Hidden, WideIds, "Object_definition_is_nvarchar_max_and_null_for_a_table_an_encrypted_module_or_one_the_caller_cannot_see", CatalogueTypes, CatalogueLevels], (a, e, s) => a.Lookup(Call(e), s, new ScalarType(BuiltInType.NVarChar, -1), DefinitionHidden, Looked.Id), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.StatsDate, (2, 2), "not modelled: NULL for statistics never updated, a state of the database", [], ["Stats_date_is_datetime_and_null_for_statistics_never_updated", CatalogueTypes, CatalogueLevels], (a, e, s) => a.NotModelled(e, "STATS_DATE is datetime, but NULL for statistics never updated, a state of the database that no null reason names yet."), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.ObjectProperty, (2, 2), "int", [OutOfRange, ArithmeticOverflow], [Properties, Hidden, WideIds, CatalogueTypes, CatalogueLevels], (a, e, s) => a.Lookup(Call(e), s, ScalarType.Of(BuiltInType.Int), Looked.Id, Looked.Name), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.ColumnProperty, (3, 3), "int", [OutOfRange, ArithmeticOverflow], [Properties, Hidden, WideIds, CatalogueTypes, CatalogueLevels], (a, e, s) => a.Lookup(Call(e), s, ScalarType.Of(BuiltInType.Int), Looked.Id, Looked.Name, Looked.Name), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.TypeProperty, (2, 2), "int", [OutOfRange], [Properties, Hidden, CatalogueTypes, CatalogueLevels], (a, e, s) => a.Lookup(Call(e), s, ScalarType.Of(BuiltInType.Int), Looked.Name, Looked.Name), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.IndexProperty, (3, 3), "int", [OutOfRange, ArithmeticOverflow], [Properties, Hidden, WideIds, CatalogueTypes, CatalogueLevels], (a, e, s) => a.Lookup(Call(e), s, ScalarType.Of(BuiltInType.Int), Looked.Id, Looked.Name, Looked.Name), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.IndexKeyProperty, (4, 4), "int", [OutOfRange, ArithmeticOverflow], [Properties, Hidden, WideIds, CatalogueTypes, CatalogueLevels], (a, e, s) => a.Lookup(Call(e), s, ScalarType.Of(BuiltInType.Int), Looked.Id, Looked.Id, Looked.SmallId, Looked.Name), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.FullTextCatalogProperty, null, "not modelled: not observed on a server with full-text search", [], [CatalogueTypes], (a, e, s) => a.NotModelled(e, FullTextNotObserved), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.FullTextServiceProperty, null, "not modelled: not observed on a server with full-text search", [], [CatalogueTypes], (a, e, s) => a.NotModelled(e, FullTextNotObserved), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.ObjectPropertyExtended, null, "not modelled: sql_variant", [], [CatalogueTypes], (a, e, s) => a.Variant(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.DatabasePropertyExtended, null, "not modelled: sql_variant", [], [CatalogueTypes], (a, e, s) => a.Variant(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.ServerProperty, null, "not modelled: sql_variant", [], [CatalogueTypes], (a, e, s) => a.Variant(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.AssemblyProperty, null, "not modelled: sql_variant", [], [CatalogueTypes], (a, e, s) => a.Variant(e), readsOnlyItsArguments: false),
 
         // ---- rowsets, typed by the relation readers ----
         Typing(RowsetFunctions.GenerateSeries, (2, 3), "one column, value, of its arguments' type, never null", [], ["Generate_series_gives_value_of_its_arguments_type_never_null_and_no_rows_for_a_null_argument"], null, readsOnlyItsArguments: false),

@@ -337,6 +337,28 @@ public partial class FunctionObservationTests
     }
 
     [Fact]
+    public async Task The_property_functions_of_int_are_null_for_a_property_they_do_not_know_or_that_does_not_apply()
+    {
+        Assert.Equal(
+            "a,b,c,d,e,f,g: 1,0,null,null,null,null,null | h,i,j,k,l: 0,null,null,20,null | m,n,o,p,q: 10,null,null,0,8000 | "
+            + "r,s,t,u,v,w: 0,null,null,2,null,null",
+            (await Run(Catalogue, """
+                DECLARE @n nvarchar(10) = NULL, @t int = OBJECT_ID(N'dbo.obs_cat'), @p int = OBJECT_ID(N'dbo.obs_cat_p');
+                SELECT OBJECTPROPERTY(@t, N'IsTable') AS a, OBJECTPROPERTY(@t, N'IsProcedure') AS b, OBJECTPROPERTY(@t, N'obs_nothing') AS c,
+                       OBJECTPROPERTY(@t, N'ExecIsAnsiNullsOn') AS d, OBJECTPROPERTY(-1, N'IsTable') AS e, OBJECTPROPERTY(@p, N'TableHasIdentity') AS f,
+                       OBJECTPROPERTY(@t, @n) AS g;
+                SELECT COLUMNPROPERTY(@t, N'id', N'AllowsNull') AS h, COLUMNPROPERTY(@t, N'id', N'obs_nothing') AS i,
+                       COLUMNPROPERTY(@t, N'obs_nothing', N'AllowsNull') AS j, COLUMNPROPERTY(@t, N'n', N'Precision') AS k,
+                       COLUMNPROPERTY(@p, N'one', N'AllowsNull') AS l;
+                SELECT TYPEPROPERTY(N'int', N'Precision') AS m, TYPEPROPERTY(N'int', N'obs_nothing') AS n, TYPEPROPERTY(N'obs_nothing', N'Precision') AS o,
+                       TYPEPROPERTY(N'dbo.obs_code', N'AllowsNull') AS p, TYPEPROPERTY(N'varchar', N'Precision') AS q;
+                SELECT INDEXPROPERTY(@t, N'obs_cat_n', N'IsUnique') AS r, INDEXPROPERTY(@t, N'obs_cat_n', N'obs_nothing') AS s,
+                       INDEXPROPERTY(@t, N'obs_nothing', N'IsUnique') AS t, INDEXKEY_PROPERTY(@t, 2, 1, N'ColumnId') AS u,
+                       INDEXKEY_PROPERTY(@t, 2, 9, N'ColumnId') AS v, INDEXKEY_PROPERTY(@t, 2, 1, N'obs_nothing') AS w;
+                """)).ToString());
+    }
+
+    [Fact]
     public async Task Schema_id_and_schema_name_without_an_argument_are_null_for_a_user_whose_default_schema_does_not_exist()
     {
         // The caller's default schema: dbo's for a user given none, and NULL for one whose default names no schema. DB_ID() is
