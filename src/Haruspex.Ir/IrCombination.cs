@@ -138,7 +138,7 @@ public static partial class IrCombination
 
             var types = Types(objects);
             var kept = objects.ToDictionary(o => o.Id, StringComparer.Ordinal);
-            var widened = Widened(objects, types);
+            var widenedAway = ClaimsWidenedAway(objects, types);
             var document = new IrDocument(
                 candidate.Source with { Baseline = baseline.Source },
                 [.. objects],
@@ -147,8 +147,8 @@ public static partial class IrCombination
             {
                 // A claim on results the combined object can't list claims nothing, as in a document of one database, which never
                 // has one: a declaration lists the results it claims, inference claims nothing on results it can't list, and a
-                // path into them is refused (HAR4104). Nor is a claim kept that the combined value no longer rests on (Widened).
-                Overrides = [.. candidate.Overrides.Where(o => kept.TryGetValue(o.Object, out var obj) && (obj.Results is not null || !InResults(o.Path)) && !widened.Contains(o))],
+                // path into them is refused (HAR4104). Nor is a claim kept that the combined value no longer rests on (ClaimsWidenedAway).
+                Overrides = [.. candidate.Overrides.Where(o => kept.TryGetValue(o.Object, out var obj) && (obj.Results is not null || !InResults(o.Path)) && !widenedAway.Contains(o))],
                 TableTypes = TableTypes(objects),
 
                 // Both documents are read with one config file, so the candidate's declarations are the application's.

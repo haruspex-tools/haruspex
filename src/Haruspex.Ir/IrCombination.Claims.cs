@@ -16,7 +16,7 @@ public static partial class IrCombination
         /// show, which the combination has nothing to say of
         /// (docs/decisions/0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md).
         /// </summary>
-        private HashSet<IrOverride> Widened(List<IrObject> objects, IReadOnlyDictionary<string, IrObjectType> types)
+        private HashSet<IrOverride> ClaimsWidenedAway(List<IrObject> objects, IReadOnlyDictionary<string, IrObjectType> types)
         {
             var widened = new HashSet<IrOverride>();
             var now = candidate.Objects.ToDictionary(o => o.Id, StringComparer.Ordinal);

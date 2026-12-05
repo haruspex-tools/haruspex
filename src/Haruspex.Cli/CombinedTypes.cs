@@ -34,14 +34,19 @@ internal static class CombinedTypes
     /// the baseline names it as <paramref name="shown"/>, as the command line or the config file gave it.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Claims a wider baseline value takes out of effect have a remedy only where the baseline is an IR file: given as its source, it
     /// is read with the config file and takes each claim its procedure can, where a source baseline took every one it could
     /// (<c>HaruspexConfig.AppliedToBaseline</c>).
-    /// Claims out of effect have a remedy only where the claims include declared results and the baseline is an IR file, to which
-    /// the config file isn't applied: given as its source, it is read with the config file's declaration, which lists them. A source
-    /// baseline was already read with it, so its procedure can't list them whatever the config file says (the declaration may be
-    /// the release's SQL, decision 0152); and a path override lists nothing, so a baseline read with one still can't (and refuses
-    /// it, HAR4104). There the claims wait for the baseline to list the results.
+    /// </para>
+    /// <para>
+    /// Claims out of effect where the baseline's results can't be listed have a remedy only where the claims include declared
+    /// results and the baseline is an IR file, to which the config file isn't applied: given as its source, it is read with the
+    /// config file's declaration, which lists them. A source baseline was already read with it, so its procedure can't list them
+    /// whatever the config file says (the declaration may be the release's SQL, decision 0152); and a path override lists nothing,
+    /// so a baseline read with one still can't (and leaves it out, HAR4104 on a plain run). There the claims wait for the baseline
+    /// to list the results.
+    /// </para>
     /// </remarks>
     private static Diagnostic Said(IrCombinationFinding finding, IrDocument own, SqlProject project, bool fromIr, string shown)
     {

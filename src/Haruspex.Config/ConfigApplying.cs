@@ -93,7 +93,7 @@ internal sealed class ConfigApplying
 
         if (index < 0)
         {
-            if (!config.AppliedToBaseline && (selectedByFile is null || !selectedByFile.Contains(target[0])))
+            if (selectedByFile is null || !selectedByFile.Contains(target[0]))
             {
                 problems.Add(ConfigCodes.NotSelected.At(entry.At,
                     $"the procedure {target[0]} is not selected, so it can't be overridden. Overrides apply only to the procedures its schema's \"include\" selects and \"exclude\" leaves in."));

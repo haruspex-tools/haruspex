@@ -46,11 +46,12 @@ internal sealed class OverrideApplier(
             return results;
 
         // What settling the override may have changed before it was refused: a claim made, an unknown removed, a name given.
+        // Taken only where a refusal leaves the entry out, so a plain run copies nothing.
         var claimed = claims.Count;
-        List<IrUnknown> unknownBefore = [.. unknowns];
-        var named = new Dictionary<(string Object, string Path), (string Name, JsonLocation At)>(Names);
+        List<IrUnknown>? unknownBefore = leaveOutRefused ? [.. unknowns] : null;
+        var named = leaveOutRefused ? new Dictionary<(string Object, string Path), (string Name, JsonLocation At)>(Names) : null;
         var applied = Applied(obj, results, written, entry);
-        if (applied is Failed<EquatableArray<IrResult>> && leaveOutRefused)
+        if (applied is Failed<EquatableArray<IrResult>> && unknownBefore is not null && named is not null)
         {
             claims.RemoveRange(claimed, claims.Count - claimed);
             unknowns.Clear();
