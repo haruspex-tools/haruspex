@@ -98,9 +98,18 @@ public sealed class DatabaseModel
     /// </summary>
     public DatabaseModel WithDeclaredCollation(string? collation) => collation is null || DefaultCollation is not null
         ? this
-        : new(Tables, UserTypes, Procedures, Functions, Views, Synonyms, Triggers, CascadingKeys, TableRedefinitions)
+        : With(Settings, collation);
+
+    /// <summary>
+    /// This model, with <paramref name="settings"/> as the database's, as a package built from the same scripts records them: a
+    /// test reads a folder this way to compare it with its package, which records a compatibility level a folder can't.
+    /// </summary>
+    public DatabaseModel WithSettings(DatabaseSettings settings) => With(settings, DefaultCollation);
+
+    private DatabaseModel With(DatabaseSettings? settings, string? collation) =>
+        new(Tables, UserTypes, Procedures, Functions, Views, Synonyms, Triggers, CascadingKeys, TableRedefinitions)
         {
-            Settings = Settings,
+            Settings = settings,
             Unread = Unread,
             Databases = Databases,
             DefaultCollation = collation,

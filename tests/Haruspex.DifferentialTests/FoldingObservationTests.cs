@@ -14,7 +14,7 @@ namespace Haruspex.DifferentialTests;
 /// the value carries them (<c>SQL_VARIANT_PROPERTY</c>), which must agree. The rules rest on these
 /// (Haruspex.SqlServer.Inference's README.md, "What the server folds"; decision 0088). Observed on SQL Server 2025 RTM-CU10.
 /// </summary>
-public class FoldingObservationTests(SqlServerFixture server)
+public partial class FoldingObservationTests(SqlServerFixture server)
 {
     private static readonly int[] Levels = [130, 140, 150, 160, 170];
 
@@ -23,7 +23,8 @@ public class FoldingObservationTests(SqlServerFixture server)
 
     /// <summary>
     /// Invented tables: two products, the first with two tags and a reference, the second with none, no credits and no JSON;
-    /// two months of working days; a one-row table whose CHECK pins its value; and views of a constant and of a table.
+    /// two months of working days; a one-row table whose CHECK pins its value; two labels whose nullable code a CHECK keeps
+    /// from NULL; views of a constant and of a table; and inline functions with a CASE over JSON.
     /// </summary>
     private static readonly string[] Schema =
     [
@@ -34,14 +35,23 @@ public class FoldingObservationTests(SqlServerFixture server)
         CREATE TABLE k2.tag (id int NOT NULL PRIMARY KEY, product_id int NOT NULL, name nvarchar(50) NOT NULL);
         CREATE TABLE k2.workday (month_start date NOT NULL PRIMARY KEY, days int NOT NULL);
         CREATE TABLE k2.one_row (id int NOT NULL PRIMARY KEY CHECK (id = 1), n int NOT NULL CHECK (n = 5));
+        CREATE TABLE k2.label (id int NOT NULL PRIMARY KEY, code int NULL CHECK (code IS NOT NULL));
         INSERT k2.product VALUES (1, N'kettle', 1234.5678, 7, 42, N'[1,2]'), (2, N'mug', 10, 0, NULL, NULL);
         INSERT k2.tag VALUES (1, 1, N'steel'), (2, 1, N'blue');
         INSERT k2.workday VALUES ('20260101', 21), ('20260201', 20);
         INSERT k2.one_row VALUES (1, 5);
+        INSERT k2.label VALUES (1, 10), (2, 20);
         """,
         "CREATE VIEW k2.days21 AS SELECT 21 AS days;",
         "CREATE VIEW k2.constant_json AS SELECT JSON_QUERY(N'[1]') AS j;",
         "CREATE VIEW k2.tag_view AS SELECT t.product_id, t.name FROM k2.tag AS t;",
+        "CREATE FUNCTION k2.product_list(@on bit) RETURNS TABLE AS RETURN SELECT (SELECT p.id, CASE WHEN @on = 1 THEN JSON_OBJECT('id': p.id) END AS x FROM k2.product AS p ORDER BY p.id FOR JSON PATH) AS j;",
+        "CREATE FUNCTION k2.product_card(@on bit) RETURNS TABLE AS RETURN SELECT p.id, CASE WHEN @on = 1 THEN JSON_OBJECT('id': p.id) END AS x FROM k2.product AS p;",
+        """
+        CREATE FUNCTION k2.tag_choice() RETURNS TABLE AS RETURN
+        SELECT g.id, CASE WHEN g.name <> N'mug' THEN JSON_MODIFY(g.tags, 'append $', N'more') ELSE g.tags END AS x
+        FROM (SELECT p.id, p.name, (SELECT t.name FROM k2.tag AS t WHERE t.product_id = p.id ORDER BY t.id FOR JSON PATH) AS tags FROM k2.product AS p) AS g;
+        """,
     ];
 
     /// <summary>

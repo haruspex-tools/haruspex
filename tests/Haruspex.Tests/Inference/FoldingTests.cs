@@ -1,3 +1,4 @@
+using Haruspex.Cli;
 using Haruspex.Collections;
 using Haruspex.Ir;
 
@@ -127,8 +128,8 @@ public class FoldingTests
         // A_case_over_json_on_a_tables_column_is_text_where_its_last_result_is_null_or_a_literal: never folded to one result, and
         // text in FOR JSON and json_object alike. JSON text of what the results hold, the literal parsed; NULL where no WHEN holds.
         var doc = Procedure($$"""
-            SELECT t.id, CASE WHEN t.id = 1 THEN {{Lines}} ELSE '[]' END AS a, IIF(t.x IS NOT NULL, {{Lines}}, NULL) AS b,
-                   CASE WHEN t.x IS NOT NULL THEN JSON_QUERY(JSON_OBJECT('system': 'x', 'id': t.x)) END AS c,
+            SELECT t.id, CASE WHEN t.id = 1 THEN {{Lines}} ELSE '[]' END AS a, IIF(t.x > 0, {{Lines}}, NULL) AS b,
+                   CASE WHEN t.x <> 0 THEN JSON_QUERY(JSON_OBJECT('system': 'x', 'id': t.x)) END AS c,
                    CASE WHEN t.x = 2 THEN JSON_OBJECT('id': t.x) ELSE JSON_QUERY(N'{"id":0}') END AS d
             FROM dbo.t AS t FOR JSON PATH;
             """);
@@ -139,6 +140,61 @@ public class FoldingTests
         Assert.Equal(["system", "id"], Fields(doc, Assert.IsType<IrJsonText>(Field(doc, "c").Type).Content!).Select(f => f.Name));
         Assert.Equal([IrNullRule.NoBranchMatched], Rules(doc, "c"));
         Assert.Equal(["id"], Fields(doc, Assert.IsType<IrJsonText>(Field(doc, "d").Type).Content!).Select(f => f.Name));
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(150, false)]
+    [InlineData(160, true)]
+    [InlineData(170, true)]
+    public void A_case_over_json_on_is_not_null_is_typed_only_at_a_level_known_to_be_160_or_above(int? level, bool typed)
+    {
+        // A_column_proved_not_null_is_folded_in_is_not_null_at_levels_130_to_150_under_recompile_and_then_nests_as_json_outside_for_json:
+        // at 130 to 150 the server may fold IS NOT NULL to TRUE, and json_object then nests the CASE as JSON. A folder of
+        // scripts records no level; a project records one. IS NULL is never folded to TRUE that way, so it is text at any level.
+        const string Body = """
+            CREATE PROCEDURE dbo.p AS
+            SELECT JSON_OBJECT('a': CASE WHEN t.x IS NOT NULL THEN JSON_OBJECT('id': t.x) END,
+                               'b': CASE WHEN t.x IS NULL THEN NULL WHEN t.id = 1 THEN JSON_OBJECT('id': t.id) END) AS v
+            FROM dbo.t AS t FOR JSON PATH;
+            """;
+        using var dir = new TempDirectory();
+        dir.File("db/tables.sql", Tables);
+        dir.File("db/p.sql", Body);
+        IrDocument doc;
+        if (level is null)
+        {
+            doc = InferProcedure.Infer("dbo.p", ("tables.sql", Tables), ("p.sql", Body));
+        }
+        else
+        {
+            var project = dir.File("db/db.sqlproj", $"""
+                <Project Sdk="Microsoft.Build.Sql/2.3.0">
+                  <PropertyGroup>
+                    <Name>db</Name>
+                    <DSP>Microsoft.Data.Tools.Schema.Sql.Sql170DatabaseSchemaProvider</DSP>
+                    <CompatibilityMode>{level}</CompatibilityMode>
+                  </PropertyGroup>
+                </Project>
+                """);
+            var loaded = SqlProject.LoadProject(project, []);
+            Assert.Empty(loaded.Diagnostics);
+            doc = loaded.Infer(loaded.Procedures).Expected();
+        }
+
+        var fields = Fields(doc, Field(doc, "v").Type);
+        Assert.IsType<IrJsonText>(Assert.Single(fields, f => f.Name == "b").Type);
+        var a = Assert.Single(fields, f => f.Name == "a").Type;
+        if (typed)
+        {
+            Assert.IsType<IrJsonText>(a);
+        }
+        else
+        {
+            Assert.IsType<IrUnknownType>(a);
+            var why = level is null ? "the scripts don't record the database's level" : $"the project's level is {level}";
+            Assert.Contains(doc.Unknowns, u => u.Detail.Contains("130 to 150 under OPTION (RECOMPILE)", StringComparison.Ordinal) && u.Detail.Contains(why, StringComparison.Ordinal));
+        }
     }
 
     [Fact]

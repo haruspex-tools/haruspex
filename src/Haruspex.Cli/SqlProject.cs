@@ -55,6 +55,12 @@ internal sealed class SqlProject
         return new SqlProject(model, Diagnostics, file => paths.Contains(file) ? directory : folderOf(file), recorded) { Queries = queries };
     }
 
+    /// <summary>
+    /// The project with <paramref name="settings"/> as its database's (<see cref="DatabaseModel.WithSettings"/>), for a test that
+    /// reads a folder as the package built from it says the database is.
+    /// </summary>
+    internal SqlProject WithSettings(DatabaseSettings settings) => new(model.WithSettings(settings), Diagnostics, folderOf, recorded) { Queries = Queries };
+
     /// <summary>Errors found while reading the project. Results inferred despite them are not trustworthy.</summary>
     public IReadOnlyList<Diagnostic> Diagnostics { get; }
 
@@ -105,6 +111,9 @@ internal sealed class SqlProject
 
     /// <summary>The database's default collation, as the source records it or else as the config file declares it; null when neither does.</summary>
     public string? DefaultCollation => model.DefaultCollation;
+
+    /// <summary>The database's own settings, as the source records them (<see cref="DatabaseModel.Settings"/>); null for a folder.</summary>
+    internal DatabaseSettings? Settings => model.Settings;
 
     /// <summary>Whether <paramref name="source"/> names a DACPAC rather than a folder of scripts: a file, by its extension.</summary>
     public static bool IsPackage(string source) => source.EndsWith(".dacpac", StringComparison.OrdinalIgnoreCase);

@@ -9,11 +9,6 @@ export const AuthorCardsCardSchema = z.object({
 })
 export type AuthorCardsCard = z.infer<typeof AuthorCardsCardSchema>
 
-export const AuthorCardsAboutSchema = z.object({
-  bio: z.string().max(200),
-})
-export type AuthorCardsAbout = z.infer<typeof AuthorCardsAboutSchema>
-
 export const AuthorCardsBookSchema = z.object({
   bookId: z.int32(),
   title: z.string().max(60),
@@ -29,13 +24,12 @@ export const AuthorCardsRowSchema = z.object({
    */
   card: AuthorCardsCardSchema.optional(),
   /**
-   * May be null: a CASE without ELSE is null when no condition holds (no-branch-matched).
-   * May be null: it is, or may be, the NULL literal (null-literal).
+   * Not known (json-shape-unknown); the IR's unknowns say why.
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: give the CASE an ELSE.
+   * To change it: type it in the config file with "type" and "import".
    * Why: haruspex explain pay.author_cards about
    */
-  about: AuthorCardsAboutSchema.optional(),
+  about: z.unknown().optional(),
   /**
    * May be null: COALESCE reads its argument a second time, which may then be null (read-twice).
    * May be null: it is, or may be, the NULL literal (null-literal).

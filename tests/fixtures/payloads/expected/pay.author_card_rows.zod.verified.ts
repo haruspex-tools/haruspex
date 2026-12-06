@@ -21,11 +21,6 @@ export const AuthorCardRowsNameCardSchema = z.object({
 })
 export type AuthorCardRowsNameCard = z.infer<typeof AuthorCardRowsNameCardSchema>
 
-export const AuthorCardRowsBioCardSchema = z.object({
-  bio: z.string().max(200),
-})
-export type AuthorCardRowsBioCard = z.infer<typeof AuthorCardRowsBioCardSchema>
-
 export const AuthorCardRowsBookListSchema = z.object({
   bookId: z.int32(),
   title: z.string().max(60),
@@ -37,12 +32,11 @@ export const AuthorCardRowsRowSchema = z.object({
   /** A string holding JSON, checked against the schema inside. */
   name_card: jsonText(() => AuthorCardRowsNameCardSchema),
   /**
-   * A string holding JSON, checked against the schema inside.
-   * May be null: a CASE without ELSE is null when no condition holds (no-branch-matched).
-   * To change it: give the CASE an ELSE.
+   * Not known (unsupported-expression); the IR's unknowns say why.
+   * To change it: declare the results in the config file's "results".
    * Why: haruspex explain pay.author_card_rows bio_card
    */
-  bio_card: jsonText(() => AuthorCardRowsBioCardSchema).nullable(),
+  bio_card: z.unknown(),
   /**
    * A string holding JSON, checked against the schema inside.
    * May be null: COALESCE reads its argument a second time, which may then be null (read-twice).

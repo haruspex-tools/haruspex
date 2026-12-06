@@ -1479,7 +1479,12 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   `OPTION (RECOMPILE)` folds a parameter's value too. And in `json_object` a CASE that is never folded still nests as JSON
   when its last result is JSON built here. So a CASE or IIF with a live JSON result is typed only where it is text in every
   context ("What the server folds", below): every condition compares a table's stored column with a literal other than NULL,
-  or tests one for NULL, and the last result is absent, NULL, a string literal or `json_query` of one. It is then JSON text
+  or tests one for NULL, and the last result is absent, NULL, a string literal or `json_query` of one. `IS NOT NULL` counts
+  only where the project's compatibility level is known to be 160 or above: at 130 to 150, under `OPTION (RECOMPILE)`, the
+  server folds it to TRUE wherever it proves the column never NULL, and the constructors and aggregates then nest the CASE as
+  JSON
+  (`A_column_proved_not_null_is_folded_in_is_not_null_at_levels_130_to_150_under_recompile_and_then_nests_as_json_outside_for_json`).
+  A folder of scripts records no level; a `.sqlproj`'s `CompatibilityMode` or `DSP` and a `.dacpac` do. It is then JSON text
   of what its results hold. Every other CASE, IIF or CHOOSE over live JSON is unknown. One whose results are all JSON text (or
   JSON literals) is JSON text of their join, and under `json_query`, where folding no longer matters, any is ("JSON built here,
   traced").
@@ -1577,7 +1582,7 @@ one of its results is such `nvarchar(max)` JSON. So:
 |---|---|---|
 | `COALESCE` | its first argument is built from rows, or `json_object`, and its last is a string literal or `json_query` of one | `Coalesce_over_json_built_from_rows_is_text_wherever_it_nests_at_every_level` |
 | `UNION`, `UNION ALL` | a query's JSON is built from rows, or `json_object`; then every row is text | `A_union_over_json_built_from_rows_is_text_in_every_row` |
-| `CASE`, `IIF` | every condition compares a stored column with a literal, or tests it for NULL, a result is `nvarchar(max)` JSON, and the last result is absent, NULL, a string literal or `json_query` of one | `A_case_over_json_on_a_tables_column_is_text_where_its_last_result_is_null_or_a_literal` |
+| `CASE`, `IIF` | every condition compares a stored column with a literal, or tests it for NULL (`IS NOT NULL` at a level known to be 160 or above), a result is `nvarchar(max)` JSON, and the last result is absent, NULL, a string literal or `json_query` of one | `A_case_over_json_on_a_tables_column_is_text_where_its_last_result_is_null_or_a_literal` |
 | `NULLIF` | its first argument is JSON text | `Nullif_over_json_text_is_text_or_null_in_every_context` |
 
 Each is text in a rowset, in `FOR JSON` and in `json_object` alike. The rest are unknown: a `UNION` of `json_query` of constants

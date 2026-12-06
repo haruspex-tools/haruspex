@@ -178,21 +178,73 @@ internal sealed partial class Typer
     private bool NeverFoldedAsJson(ScalarExpression expression, ReadScope scope) =>
         BuiltFromRows(expression, scope) || (Strip(expression) is FunctionCall call && IsTextConstructor(call));
 
-    /// <summary>
-    /// Whether a CASE or IIF over JSON nests as text both in FOR JSON and in <c>json_object</c>, whatever the plan: every
-    /// condition compares a stored column of a table with a literal other than NULL, or tests it for NULL, so the server never
-    /// folds it to one result; one of its results is JSON of type <c>nvarchar(max)</c> (<see cref="MaxJson"/>), since of a
-    /// shorter type it stays JSON; and its last result is absent, NULL, a string literal or <c>json_query</c> of one. In
-    /// <c>json_object</c> a CASE whose last result is JSON it builds nests as JSON (observed:
-    /// <c>A_case_over_json_on_a_tables_column_is_text_where_its_last_result_is_null_or_a_literal</c>), and a condition on a
-    /// parameter is folded under OPTION (RECOMPILE), so neither is typed.
-    /// </summary>
-    private bool NestsAsText(TSqlFragment at, ReadScope scope) => at switch
+    /// <summary>The results of a CASE, simple or searched, or of an IIF, the NULL literal among them; none for anything else.</summary>
+    private static IEnumerable<ScalarExpression> ResultsOf(TSqlFragment at) => at switch
     {
-        SearchedCaseExpression searched => searched.WhenClauses.All(w => OnStoredColumns(w.WhenExpression, scope)) && LastResultConstant(searched.ElseExpression)
-            && searched.WhenClauses.Select(w => w.ThenExpression).Append(searched.ElseExpression).OfType<ScalarExpression>().Any(r => MaxJson(r, scope)),
-        IIfCall iif => OnStoredColumns(iif.Predicate, scope) && LastResultConstant(iif.ElseExpression)
-            && (MaxJson(iif.ThenExpression, scope) || MaxJson(iif.ElseExpression, scope)),
+        SearchedCaseExpression searched => searched.WhenClauses.Select(w => w.ThenExpression).Append(searched.ElseExpression).OfType<ScalarExpression>(),
+        SimpleCaseExpression simple => simple.WhenClauses.Select(w => w.ThenExpression).Append(simple.ElseExpression).OfType<ScalarExpression>(),
+        IIfCall iif => [iif.ThenExpression, iif.ElseExpression],
+        _ => [],
+    };
+
+    /// <summary>
+    /// The compatibility level from which the server never folds <c>IS NOT NULL</c> of a column it can prove is never NULL. At
+    /// 130, 140 and 150, under OPTION (RECOMPILE), it folds the test to TRUE where the column is declared NOT NULL, a CHECK keeps
+    /// it from NULL, or a WHERE or a join rejects NULL (observed:
+    /// <c>A_column_proved_not_null_is_folded_in_is_not_null_at_levels_130_to_150_under_recompile_and_then_nests_as_json_outside_for_json</c>).
+    /// Which proofs the optimiser finds is not modelled, so every such test counts, at a level not known to be this or above.
+    /// </summary>
+    private const int NotNullNeverFoldedLevel = 160;
+
+    /// <summary>
+    /// Why a CASE or IIF over JSON may nest as JSON in FOR JSON or in <c>json_object</c>, <c>json_array</c>, <c>json_modify</c>
+    /// or the JSON aggregates; null where it nests as text in all of them, whatever the plan. It does when every condition
+    /// compares a stored column of a table with a literal other than NULL, or tests it for NULL, so the server never folds it to
+    /// one result; one of its results is JSON of type <c>nvarchar(max)</c> (<see cref="MaxJson"/>), since of a shorter type it
+    /// stays JSON; and its last result is absent, NULL, a string literal or <c>json_query</c> of one. In <c>json_object</c> a
+    /// CASE whose last result is JSON it builds nests as JSON (observed:
+    /// <c>A_case_over_json_on_a_tables_column_is_text_where_its_last_result_is_null_or_a_literal</c>), and a condition on a
+    /// parameter is folded under OPTION (RECOMPILE), so neither is typed. <c>IS NOT NULL</c> counts only at a level known to be
+    /// <see cref="NotNullNeverFoldedLevel"/> or above.
+    /// </summary>
+    private string? MayNestAsJson(TSqlFragment at, ReadScope scope)
+    {
+        if (Branches(at) is not var (conditions, results, last) || !results.Any(r => MaxJson(r, scope)) || !conditions.All(c => OnStoredColumns(c, scope)) || !LastResultConstant(last))
+        {
+            return "over JSON it nests as JSON where the server folds it to one result, which a condition on anything but a table's column lets it "
+                + "do, and in json_object also where its last result is JSON built here (observed); it is typed only where every condition "
+                + "compares a table's column with a literal and the last result is NULL or a literal.";
+        }
+
+        if (conditions.FirstOrDefault(TestsNotNull) is { } notNull && model.Settings?.CompatibilityLevel is not >= NotNullNeverFoldedLevel)
+        {
+            var level = model.Settings switch
+            {
+                null => "the scripts don't record the database's level",
+                { CompatibilityLevel: null } => "the project doesn't give the database's level (a .sqlproj's CompatibilityMode or DSP does)",
+                { CompatibilityLevel: var known } => $"the project's level is {known}",
+            };
+            return $"over JSON it nests as JSON in json_object, json_array, json_modify and the JSON aggregates where the server folds {Text(notNull)} "
+                + "to TRUE, which it does at compatibility levels 130 to 150 under OPTION (RECOMPILE) wherever it can prove the column is never "
+                + $"NULL (observed); it is typed only at a level known to be {NotNullNeverFoldedLevel} or above, and {level}.";
+        }
+
+        return null;
+    }
+
+    /// <summary>A searched CASE's or IIF's conditions, its results (the NULL literal among them) and its last result, if any; null for anything else.</summary>
+    private static (IReadOnlyList<BooleanExpression> Conditions, IReadOnlyList<ScalarExpression> Results, ScalarExpression? Last)? Branches(TSqlFragment at) => at switch
+    {
+        SearchedCaseExpression searched => ([.. searched.WhenClauses.Select(w => w.WhenExpression)], [.. ResultsOf(at)], searched.ElseExpression),
+        IIfCall iif => ([iif.Predicate], [.. ResultsOf(at)], iif.ElseExpression),
+        _ => null,
+    };
+
+    /// <summary>Whether <paramref name="condition"/> is, or has in parentheses, an <c>IS NOT NULL</c> test.</summary>
+    private static bool TestsNotNull(BooleanExpression condition) => condition switch
+    {
+        BooleanParenthesisExpression parenthesis => TestsNotNull(parenthesis.Expression),
+        BooleanIsNullExpression isNull => isNull.IsNot,
         _ => false,
     };
 
