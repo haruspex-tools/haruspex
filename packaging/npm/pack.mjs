@@ -1,7 +1,11 @@
 // Turns haruspex's native binaries into npm tarballs, with `npm pack`, without publishing anything. CI runs it after the
 // native jobs; packaging/npm/README.md says how to run it locally.
 //
-//   node packaging/npm/pack.mjs --binaries <folder> [--out artifacts/npm] [--commit <sha>] [--only darwin-arm64,...]
+//   node packaging/npm/pack.mjs --binaries <folder> [--out artifacts/npm] [--commit <sha>] [--release <version>]
+//                               [--only darwin-arm64,...]
+//
+// Without --release the packages are a preview's, at the version the commit names; with it, a release's, at that version
+// (`--release 0.1.0`, the tag's without its `v`), and every binary must say it.
 //
 // <folder> holds a folder per platform named as CI's artifacts are, haruspex-<rid>, with the binary in it and the licences
 // that go with it (packaging/licenses/README.md).
@@ -13,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { missingLicenses } from "./licenses.mjs";
 import { platforms, stageMain, stagePlatform } from "./packages.mjs";
-import { builtFrom, previewVersion } from "./version.mjs";
+import { builtFrom, previewVersion, releaseVersion } from "./version.mjs";
 
 const npmName = (p) => `${p.os}-${p.cpu}`;
 
@@ -43,12 +47,13 @@ function npmPack(folder) {
 }
 
 /**
- * Packs the main package and one package per platform, at the version the commit gives, into `out`. Every binary must be
- * there and built from that commit, or nothing is written. Returns, for each package, its name, its tarball's path and
- * the files npm put in it. `host` is the platform the script runs on, given by the tests.
+ * Packs the main package and one package per platform into `out`: at the release's version when `release` is given, and
+ * otherwise at the preview's that the commit gives. Every binary must be there, built from that commit and saying that
+ * version, or nothing is written. Returns, for each package, its name, its tarball's path and the files npm put in it.
+ * `host` is the platform the script runs on, given by the tests.
  */
-export function pack({ binaries, out, commit, only, host = process.platform }) {
-  const version = previewVersion(commit);
+export function pack({ binaries, out, commit, release, only, host = process.platform }) {
+  const version = release === undefined ? previewVersion(commit) : releaseVersion(release);
   const chosen = choose(only);
 
   // npm on Windows writes every file into a tarball as mode 644, so a binary for Linux or macOS packed there would install
@@ -69,11 +74,12 @@ export function pack({ binaries, out, commit, only, host = process.platform }) {
         `the platforms to pack with --only (${platforms.map(npmName).join(",")}).`,
     );
   }
-  const stale = found.filter((f) => !builtFrom(fs.readFileSync(f.binary), commit));
+  const stale = found.filter((f) => !builtFrom(fs.readFileSync(f.binary), commit, release));
   if (stale.length > 0) {
     throw new Error(
-      `${stale.map((s) => s.binary).join(", ")} ${stale.length === 1 ? "was" : "were"} not built from ${commit}, so ` +
-        "the packages' version would not say what they hold. Give the commit the binaries were built from with --commit.",
+      `${stale.map((s) => s.binary).join(", ")} ${stale.length === 1 ? "doesn't" : "don't"} say ${version}+${commit}, so ` +
+        "the packages' version would not say what they hold. Give the commit the binaries were built from with --commit, " +
+        "and a release's version with --release; a preview's binaries are never a release's, nor a release's a preview's.",
     );
   }
 
@@ -123,6 +129,7 @@ function main() {
       out: { type: "string", default: path.join("artifacts", "npm") },
       commit: { type: "string" },
       only: { type: "string" },
+      release: { type: "string" },
     },
   });
   if (!values.binaries) throw new Error("give the folder of binaries with --binaries <folder>");
@@ -131,6 +138,7 @@ function main() {
     binaries: values.binaries,
     out: values.out,
     commit,
+    release: values.release,
     only: values.only?.split(",").map((s) => s.trim()),
   });
   for (const p of packed) console.log(p.tarball);
