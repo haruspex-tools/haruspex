@@ -112,7 +112,10 @@ In this order, for the first release; for a later one, from step 4:
    The placeholder holds no binary, and `haruspex` 0.0.0 doesn't depend on it, so nothing installs it.
 2. **Make the environment `release`** in the repository's settings (Environments), with the maintainer as its required
    reviewer and deployment limited to tags matching `v*`. The npm job runs in it, and npm's policy names it, so a workflow
-   edited on a branch can't publish, and nothing is published before the maintainer approves.
+   edited on a branch can't publish to npm. The npm job is the first that publishes, and the attestations and the GitHub
+   Release follow it, so a release run asks for one approval, before anything is published, and a run declined leaves
+   nothing behind. The environment holds npm alone: anyone who may push a tag `v*` could push one on a commit whose
+   workflow was edited to leave the guard out, and have it attest and create a Release, as only a ruleset on tags would stop.
 3. **Set npm's trusted publisher on each of the six packages**, no more than two days before the tag is pushed: a new policy
    that publishes nothing within two days expires. In each package's settings on npmjs.com (Trusted publishing, GitHub
    Actions), or with `npm trust github <package> --repository haruspex-tools/haruspex --file release.yml --environment release
@@ -123,7 +126,7 @@ In this order, for the first release; for a later one, from step 4:
 5. **Try a change to the workflow first**, when there is one: `gh workflow run Release --ref <branch>` from a branch holding
    it. Run by hand, the workflow is always a dry run.
 6. **Push the tag** on the commit on `main`: `git tag v0.1.0 <commit>`, then `git push origin v0.1.0`.
-7. **Approve the npm job** when it waits for the environment's reviewer.
+7. **Approve the npm job** when it waits for the environment's reviewer: the run's one approval.
 
 ### What runs
 
@@ -138,9 +141,11 @@ Each job waits for the one before it, and a job that fails stops the rest:
    licences, the bill of materials (`haruspex-<version>.spdx.json`, [`sbom.mjs`](../release/sbom.mjs)), the SHA-256 of each
    (`haruspex-<version>-checksums.txt`) and the Release's text ([`notes.mjs`](../release/notes.mjs)). Then npm reports what it
    would publish.
-4. **Attest** every binary, archive and npm tarball, and the bill of materials against the binaries and archives.
-5. **Create the GitHub Release**, as a draft with every file, then published.
-6. **Publish to npm** ([`publish.mjs`](publish.mjs)): each platform package, then `haruspex`, with provenance.
+4. **Publish to npm** ([`publish.mjs`](publish.mjs)), once the maintainer approves: each platform package, then
+   `haruspex`, with provenance.
+5. **Attest** every binary, archive and npm tarball, and the bill of materials against the binaries and archives.
+6. **Create the GitHub Release**, as a draft with every file, then published. A draft an earlier run left is given its
+   title, text and files again, and refused if it holds a file the run didn't make.
 
 A run that fails part way is finished from its own page with "Re-run failed jobs": a published Release is left as it is, and
 a package already published from the same tarball is skipped. A version npm already holds from another tarball can't be

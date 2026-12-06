@@ -13,6 +13,9 @@ publishes them in two places: a GitHub Release, and npm. Nothing is published fr
   reusable workflow, [`build.yml`](../../.github/workflows/build.yml), which CI calls for a preview and the release workflow
   calls with the release's version. Each binary must say `<version>+<commit>` before it is kept, and the pack script refuses
   one that doesn't ([`version.mjs`](../../packaging/npm/version.mjs)).
+- **npm is published first, then the attestations are made and the GitHub Release created.** The npm job is the only one in
+  the environment `release`, whose required reviewer is the maintainer, so a release asks for one approval, before anything
+  of it is published, and a run declined leaves nothing behind.
 - **The GitHub Release holds** an archive per platform with the binary and its licences, an SPDX bill of materials and the
   SHA-256 of each file, and the notes as its text. It is created as a draft and published once every file is there.
 - **Every binary, archive and npm tarball has a provenance attestation**, made by GitHub's `actions/attest` in a job of its own,
@@ -52,9 +55,14 @@ the tests check its structure and its parts, not the schema, which would be a ne
 
 **What the workflow can't guard.** npm's policy names the workflow's file, not the commit the file is read from, and anyone who
 may push a branch may run a workflow edited there. So the guard in the workflow doesn't stop a copy of the workflow without it.
-That is the environment's job: `release` admits only tags `v*` and waits for the maintainer's approval, and the npm policy names
-it. A tag pushed on a commit no one reviewed is refused by the guard; a workflow edited to skip the guard is held by the
-environment.
+That is the environment's job, for npm: `release` admits only tags `v*` and waits for the maintainer's approval, and the npm
+policy names it. A tag pushed on a commit no one reviewed is refused by the guard; a workflow edited to skip the guard can't
+publish to npm without the environment. It holds npm alone. The same edited workflow, run by a tag on its commit, could still
+make attestations and a GitHub Release under this repository, since anyone who may push a tag may give a workflow those
+permissions; whether that happens rests on who may push tags. Only a ruleset on tags `v*` would stop it, and the repository
+has none (decided 26 Nov 2026, to keep the maintainer's work in one place). The attestations say which commit and ref made
+them, so `gh attestation verify` with `--source-ref refs/tags/v<version>` and the workflow's path checks what a file was
+built from.
 
 **Alternatives.**
 
@@ -65,6 +73,9 @@ environment.
   and a publish that runs with the permissions of whatever run triggered it.
 - **An input to the hand-run workflow that turns publishing on:** a run from a tag would take that tag's file anyway, so it
   retries nothing that running failed jobs again doesn't, and an input set wrong publishes.
+- **The environment on the attestation and Release jobs too**, with npm last: nothing would be published before approval
+  either, but a run would ask for three approvals, one for each job as it is reached, and it would hold an edited workflow no
+  better, since the edit can leave the environment out.
 - **npm's staged publishing**, where each version waits for the maintainer to approve it on npmjs.com: the order in which
   `haruspex` and its platform packages become installable would then rest on the order they are approved, not on the workflow.
   The environment's approval is asked once, before anything is published.

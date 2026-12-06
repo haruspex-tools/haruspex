@@ -2,7 +2,8 @@ namespace Haruspex.Tests.Workflows;
 
 /// <summary>
 /// The release workflow, <c>.github/workflows/release.yml</c>, refuses a tag before it builds anything, publishes only from a
-/// pushed tag, and lets only the three jobs that publish write: the attestations, the GitHub Release and npm. The guard's own
+/// pushed tag, lets only the three jobs that publish write (npm, the attestations and the GitHub Release), and publishes to
+/// npm first, in the environment whose approval comes before anything else is published. The guard's own
 /// rules are tested in <c>packaging/release/test</c> (<see cref="Packaging.ReleaseScriptTests"/>); this holds the workflow to
 /// running it, since neither actionlint nor zizmor knows that a job must wait for it. Why it is built this way:
 /// <c>docs/decisions/0177-a-release-is-built-and-published-by-one-workflow-from-a-tag.md</c>.
@@ -47,14 +48,24 @@ public class ReleaseWorkflowTests
     }
 
     [Fact]
-    public void Npm_is_published_after_the_release_from_its_environment()
+    public void Npm_publishes_first_and_alone_in_the_environment_so_one_approval_comes_before_anything_is_published()
     {
         var jobs = WorkflowText.Jobs(Read("release.yml"));
 
-        Assert.Contains("release", WorkflowText.Needs(jobs["npm"]));
+        Assert.Contains("assemble", WorkflowText.Needs(jobs["npm"]));
+        Assert.Contains("npm", WorkflowText.Needs(jobs["attest"]));
         Assert.Contains("attest", WorkflowText.Needs(jobs["release"]));
-        Assert.Contains("assemble", WorkflowText.Needs(jobs["attest"]));
+        Assert.Equal(["npm"], jobs.Where(j => j.Value.Contains("\n    environment:", StringComparison.Ordinal)).Select(j => j.Key));
         Assert.Contains("\n    environment: release\n", jobs["npm"], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_dry_run_s_artifacts_are_kept_a_day_and_a_release_s_a_week()
+    {
+        var jobs = WorkflowText.Jobs(Read("release.yml"));
+
+        Assert.Contains("artifact-days: ${{ needs.guard.outputs.publish == 'true' && 7 || 1 }}", jobs["build"], StringComparison.Ordinal);
+        Assert.Contains("retention-days: ${{ needs.guard.outputs.publish == 'true' && 7 || 1 }}", jobs["assemble"], StringComparison.Ordinal);
     }
 
     [Fact]

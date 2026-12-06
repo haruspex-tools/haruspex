@@ -17,7 +17,7 @@ on:
 # Nothing by default; each job asks for what it needs, and only the three that publish ask to write.
 permissions: {}
 
-# One run per tag at a time, never cancelled: a release cut off half way could leave a Release without its npm packages.
+# One run per tag at a time, never cancelled: a release cut off half way could leave npm packages without their Release.
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -62,7 +62,8 @@ jobs:
     name: Build
     # The same jobs as CI's (build.yml), with the release's version: each platform's binary built as a release, checked
     # (its --version, the example's check, its licences and floors), the npm tarballs packed at the version and installed on
-    # each platform. A dry run's artifacts have a name of their own, so that nobody takes them for a release's.
+    # each platform. A dry run's artifacts have a name of their own, so that nobody takes them for a release's, and are kept a
+    # day, as CI keeps those it doesn't hand out: they say the release's version though no release made them.
     needs: guard
     permissions:
       contents: read # to check out the repository
@@ -72,7 +73,7 @@ jobs:
     with:
       release: ${{ needs.guard.outputs.version }}
       artifact-prefix: ${{ needs.guard.outputs.publish == 'true' && 'release-' || 'dry-run-' }}
-      artifact-days: 7
+      artifact-days: ${{ needs.guard.outputs.publish == 'true' && 7 || 1 }}
 
   assemble:
     name: Assemble the release
@@ -168,7 +169,45 @@ jobs:
             assets/
             release-body.md
           if-no-files-found: error
-          retention-days: 7
+          retention-days: ${{ needs.guard.outputs.publish == 'true' && 7 || 1 }}
+
+  npm:
+    name: Publish to npm
+    # By npm's trusted publishing: npm accepts the OIDC token of this workflow, in this repository and environment, for the
+    # six packages whose policy names them, and makes their provenance from it; no token is stored. The platform packages
+    # first and haruspex last, and a version already published from the same tarball is skipped
+    # (packaging/npm/publish.mjs). The first job that publishes, and the only one in the environment: the attestations and
+    # the GitHub Release follow it, so the maintainer's one approval comes before anything of a release is published, and
+    # a run he declines leaves nothing behind.
+    needs: [guard, assemble]
+    if: needs.guard.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Named in each package's npm policy. Its protection rules (a required reviewer, and only tags v*) are what stop a
+    # workflow edited on another branch from publishing to npm: npm's policy names this file, not the commit it is read from.
+    # They hold npm alone. A copy of this file edited to drop the guard or the environment could still attest and create a
+    # Release, as anyone who may push a tag may; only a ruleset on tags would stop that (decision 0177).
+    environment: release
+    permissions:
+      contents: read # to check out the repository
+      id-token: write # for the OIDC token npm's trusted publishing accepts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node 24's npm (11.19 or later) has trusted publishing, which needs 11.5.1.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-haruspex-npm
+          path: npm
+
+      - run: node packaging/npm/publish.mjs --tarballs npm
 
   attest:
     name: Attest the provenance
@@ -176,7 +215,7 @@ jobs:
     # was built by this workflow from this commit; and one binding the bill of materials to the binaries and archives. Its own
     # job, so that the OIDC token it signs with is in no job that runs the repository's code. `gh attestation verify <file>
     # --repo haruspex-tools/haruspex` checks one.
-    needs: [guard, assemble]
+    needs: [guard, npm]
     if: needs.guard.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -216,7 +255,9 @@ jobs:
   release:
     name: Create the GitHub Release
     # A draft first, with every file, then published: a published Release can be made immutable, so it never appears with
-    # some of its files. Run again after a failure, it finishes a draft it left, and leaves a published Release alone.
+    # some of its files. Run again after a failure, it finishes a draft it left, and leaves a published Release alone. A draft
+    # it finishes is given its title, text and files again, and refused if it holds a file this run didn't make, since
+    # anyone with write access may have changed it in between.
     needs: [guard, attest]
     if: needs.guard.outputs.publish == 'true'
     runs-on: ubuntu-latest
@@ -235,8 +276,18 @@ jobs:
       - run: |
           tag="v$VERSION"
           if draft="$(gh release view "$tag" --json isDraft --jq .isDraft 2> "$RUNNER_TEMP/view.txt")"; then
-            # A draft a run left is given every file again, which replaces any it uploaded before it failed.
-            if [ "$draft" = true ]; then gh release upload "$tag" --clobber release/assets/*; fi
+            if [ "$draft" = true ]; then
+              (cd release/assets && ls -1) | sort > "$RUNNER_TEMP/ours.txt"
+              gh release view "$tag" --json assets --jq '.assets[].name' | sort > "$RUNNER_TEMP/there.txt"
+              others="$(comm -13 "$RUNNER_TEMP/ours.txt" "$RUNNER_TEMP/there.txt")"
+              if [ -n "$others" ]; then
+                echo "::error::the draft $tag holds files this run didn't make: $others. Delete them, or the draft, and run again."
+                exit 1
+              fi
+              # Every file again, which replaces any an earlier run uploaded before it failed, and the title and text.
+              gh release upload "$tag" --clobber release/assets/*
+              gh release edit "$tag" --title "haruspex $VERSION" --notes-file release/release-body.md
+            fi
           else
             if ! grep -q "release not found" "$RUNNER_TEMP/view.txt"; then cat "$RUNNER_TEMP/view.txt"; exit 1; fi
             gh release create "$tag" --draft --verify-tag --title "haruspex $VERSION" --notes-file release/release-body.md \
@@ -251,37 +302,3 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-
-  npm:
-    name: Publish to npm
-    # By npm's trusted publishing: npm accepts the OIDC token of this workflow, in this repository and environment, for the
-    # six packages whose policy names them, and makes their provenance from it; no token is stored. The platform packages
-    # first and haruspex last, and a version already published from the same tarball is skipped
-    # (packaging/npm/publish.mjs).
-    needs: [guard, release]
-    if: needs.guard.outputs.publish == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # Named in each package's npm policy. Its protection rules (a required reviewer, and only tags v*) are what stop a
-    # workflow edited on another branch from publishing: npm's policy names this file, not the commit it is read from.
-    environment: release
-    permissions:
-      contents: read # to check out the repository
-      id-token: write # for the OIDC token npm's trusted publishing accepts
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # Node 24's npm (11.19 or later) has trusted publishing, which needs 11.5.1.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-haruspex-npm
-          path: npm
-
-      - run: node packaging/npm/publish.mjs --tarballs npm
