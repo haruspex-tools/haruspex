@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+using Haruspex.Tests.Workflows;
 
 namespace Haruspex.Tests.Site;
 
@@ -7,7 +7,7 @@ namespace Haruspex.Tests.Site;
 /// the OIDC token, there alone. Neither actionlint nor zizmor's default persona notices a write permission added to the build job,
 /// which checks out the repository and runs its code, so this reads the file for it.
 /// </summary>
-public partial class SiteWorkflowTests
+public class SiteWorkflowTests
 {
     private static string Workflow => Path.Combine(RepositoryPaths.Root, ".github", "workflows", "site.yml");
 
@@ -41,65 +41,5 @@ public partial class SiteWorkflowTests
     public void A_write_permission_at_the_top_is_found() =>
         Assert.Contains(("", "pages", "write"), Permissions("permissions:\n  pages: write\njobs:\n  build:\n    steps: []\n"));
 
-    /// <summary>
-    /// Every permission the workflow names, with its job (empty at the top level) and its level, from the file's text. A
-    /// <c>permissions:</c> line in any other form than a block below it or <c>{}</c> (<c>write-all</c>, a flow mapping) is not read
-    /// but given as a permission of its own whose level says so, so that the test fails rather than passing what it can't read.
-    /// </summary>
-    private static List<(string Job, string Name, string Level)> Permissions(string workflow)
-    {
-        var found = new List<(string, string, string)>();
-        var job = "";
-        var block = "";
-        var indent = -1;
-        foreach (var line in workflow.ReplaceLineEndings("\n").Split('\n'))
-        {
-            if (JobLine().Match(line) is { Success: true } j && block == "jobs")
-            {
-                job = j.Groups["job"].Value;
-                indent = -1;
-            }
-            else if (TopLine().Match(line) is { Success: true } top)
-            {
-                block = top.Groups["key"].Value;
-                job = "";
-                indent = -1;
-            }
-
-            if (PermissionsLine().Match(line) is { Success: true } p)
-            {
-                indent = p.Groups["indent"].Length;
-                continue;
-            }
-
-            if (AnyPermissionsLine().IsMatch(line))
-            {
-                found.Add((job, "permissions", "not read: write each permission on a line of its own, under permissions:"));
-                indent = -1;
-                continue;
-            }
-
-            if (indent >= 0 && EntryLine().Match(line) is { Success: true } e && e.Groups["indent"].Length > indent)
-                found.Add((job, e.Groups["name"].Value, e.Groups["level"].Value));
-            else if (indent >= 0 && line.Trim().Length > 0)
-                indent = -1;
-        }
-
-        return found;
-    }
-
-    [GeneratedRegex(@"^(?<key>[a-z-]+):")]
-    private static partial Regex TopLine();
-
-    [GeneratedRegex(@"^  (?<job>[a-z-]+):\s*$")]
-    private static partial Regex JobLine();
-
-    [GeneratedRegex(@"^(?<indent>\s*)permissions:\s*(\{\})?\s*(#.*)?$")]
-    private static partial Regex PermissionsLine();
-
-    [GeneratedRegex(@"^\s*permissions:")]
-    private static partial Regex AnyPermissionsLine();
-
-    [GeneratedRegex(@"^(?<indent>\s+)(?<name>[a-z-]+):\s*(?<level>read|write|none)\s*(#.*)?$")]
-    private static partial Regex EntryLine();
+    private static List<(string Job, string Name, string Level)> Permissions(string workflow) => WorkflowText.Permissions(workflow);
 }
