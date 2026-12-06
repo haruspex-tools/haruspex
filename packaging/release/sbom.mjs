@@ -10,6 +10,8 @@
 //   states and the content hash NuGet checked at restore;
 // - the .NET runtime each binary links, and the AOT compiler that built it, are named by the folders the publish puts their
 //   licences in beside the binary (packaging/licenses/README.md), so the versions are the ones that were linked.
+// The two are checked against each other: a library the lock file names must have its licence folder beside the binary, and
+// every library folder must be one the lock file names, so the bill lists what the publish shipped with its notices.
 // A licence a package doesn't state is NOASSERTION, never guessed. The document is dated at the commit, so the same release
 // gives the same bytes.
 import { spawnSync } from "node:child_process";
@@ -78,6 +80,33 @@ function runtimeOf(folder, rid) {
   };
 }
 
+/**
+ * Refuses a binary whose licence folders and the lock file's libraries differ. The publish lays out a folder per library it
+ * compiles in (`<id>.<version>`, packaging/licenses), so the two lists are the same when the bill says what the binary holds:
+ * a library without a folder would be listed though shipped without its notices, and a folder without a library would mean
+ * the lock file isn't the one the binary was built from. The runtime's and the compiler's folders are named apart.
+ */
+function checkLicensed(folder, libraries) {
+  const licences = path.join(folder, "licenses");
+  const folders = (fs.existsSync(licences) ? fs.readdirSync(licences) : []).filter(
+    (name) => !name.startsWith("Microsoft.NETCore.App.Runtime.NativeAOT.") && !/^runtime\.[^.]+.*\.Microsoft\.DotNet\.ILCompiler\./.test(name),
+  );
+  const named = libraries.map((l) => `${l.name}.${l.versionInfo}`);
+  const unlicensed = named.filter((name) => !folders.includes(name));
+  const unknown = folders.filter((name) => !named.includes(name));
+  if (unlicensed.length > 0 || unknown.length > 0) {
+    throw new Error(
+      `${folder}'s licence folders don't match the command's lock file: ` +
+        [
+          unlicensed.length > 0 ? `no licences/ folder for ${unlicensed.join(", ")}` : "",
+          unknown.length > 0 ? `licences/ folders for what the lock file doesn't name: ${unknown.join(", ")}` : "",
+        ]
+          .filter(Boolean)
+          .join("; "),
+    );
+  }
+}
+
 /** The SPDX document for a release, from the folder of binaries laid out as haruspex-<rid>/ (CI's native artifacts). */
 export function sbom({ binaries, version, commit, created, lock, packages }) {
   const rids = fs
@@ -117,6 +146,7 @@ export function sbom({ binaries, version, commit, created, lock, packages }) {
       relationships.push({ spdxElementId: id, relationshipType: "CONTAINS", relatedSpdxElement: library.SPDXID });
     }
     const { runtime, compiler } = runtimeOf(folder, rid);
+    checkLicensed(folder, shared);
     toolchain.set(runtime.SPDXID, runtime);
     toolchain.set(compiler.SPDXID, compiler);
     relationships.push({ spdxElementId: id, relationshipType: "CONTAINS", relatedSpdxElement: runtime.SPDXID });

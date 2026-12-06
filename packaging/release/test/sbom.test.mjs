@@ -7,6 +7,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { sbom } from "../sbom.mjs";
+import { committed } from "../../npm/licenses.mjs";
+import { fileURLToPath } from "node:url";
 
 const commit = "250ced9cf25efd9ec2e16ef8097da6b11961ec92";
 const created = "2026-12-06T10:00:00Z";
@@ -24,7 +26,9 @@ before(() => {
     const folder = path.join(binaries, `haruspex-${rid}`);
     fs.mkdirSync(path.join(folder, "licenses", `Microsoft.NETCore.App.Runtime.NativeAOT.${rid}.10.0.15`), { recursive: true });
     fs.mkdirSync(path.join(folder, "licenses", `runtime.${rid}.Microsoft.DotNet.ILCompiler.10.0.15`), { recursive: true });
-    fs.mkdirSync(path.join(folder, "licenses", "NodaTime.3.3.1"), { recursive: true });
+    for (const library of ["System.CommandLine.2.0.14", "NodaTime.3.3.1", "YamlDotNet.18.1.0"]) {
+      fs.mkdirSync(path.join(folder, "licenses", library), { recursive: true });
+    }
     fs.writeFileSync(path.join(folder, rid.startsWith("win") ? "haruspex.exe" : "haruspex"), `binary for ${rid}`);
   }
   lock = path.join(root, "packages.lock.json");
@@ -158,5 +162,52 @@ test("refuses a binary folder without its runtime's licence folder, which names 
   assert.throws(
     () => sbom({ binaries: path.join(root, "bare"), version: "0.1.0", commit, created, lock, packages }),
     /Microsoft\.NETCore\.App\.Runtime\.NativeAOT\.linux-x64/,
+  );
+});
+
+test("refuses a library the lock file names that a binary carries no licence folder for", () => {
+  // As if a package were added to the command and its licence not committed: the bill would list what the publish didn't
+  // ship with its notices, so it is refused, as LicenseTests and the pack script refuse it.
+  const folder = path.join(root, "unlicensed");
+  fs.cpSync(binaries, folder, { recursive: true });
+  fs.rmSync(path.join(folder, "haruspex-win-x64", "licenses", "YamlDotNet.18.1.0"), { recursive: true });
+  assert.throws(
+    () => sbom({ binaries: folder, version: "0.1.0", commit, created, lock, packages }),
+    (error) => error.message.includes("haruspex-win-x64") && error.message.includes("YamlDotNet.18.1.0"),
+  );
+});
+
+test("refuses a licence folder for a library the lock file doesn't name", () => {
+  const folder = path.join(root, "extra");
+  fs.cpSync(binaries, folder, { recursive: true });
+  fs.mkdirSync(path.join(folder, "haruspex-linux-x64", "licenses", "LeftPad.1.0.0"));
+  assert.throws(
+    () => sbom({ binaries: folder, version: "0.1.0", commit, created, lock, packages }),
+    (error) => error.message.includes("haruspex-linux-x64") && error.message.includes("LeftPad.1.0.0"),
+  );
+});
+
+test("the command's own lock file and the committed licences make a bill that lists every library once", () => {
+  // The repository as it is: a binary laid out as the publish lays it out, with the committed licence folders.
+  const repository = fileURLToPath(new URL("../../../", import.meta.url));
+  const folder = path.join(root, "real", "haruspex-linux-x64");
+  fs.mkdirSync(path.join(folder, "licenses", "Microsoft.NETCore.App.Runtime.NativeAOT.linux-x64.10.0.15"), { recursive: true });
+  fs.mkdirSync(path.join(folder, "licenses", "runtime.linux-x64.Microsoft.DotNet.ILCompiler.10.0.15"), { recursive: true });
+  for (const entry of fs.readdirSync(committed, { withFileTypes: true }).filter((e) => e.isDirectory())) {
+    fs.mkdirSync(path.join(folder, "licenses", entry.name));
+  }
+  fs.writeFileSync(path.join(folder, "haruspex"), "binary");
+  const doc = sbom({
+    binaries: path.dirname(folder),
+    version: "0.1.0",
+    commit,
+    created,
+    lock: path.join(repository, "src", "Haruspex.Cli", "packages.lock.json"),
+    packages: path.join(root, "no-packages"),
+  });
+  const libraries = doc.packages.filter((p) => p.SPDXID.startsWith("SPDXRef-nuget-") && !/NativeAOT|ILCompiler/.test(p.name));
+  assert.deepEqual(
+    libraries.map((p) => `${p.name}.${p.versionInfo}`).sort(),
+    fs.readdirSync(committed, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort(),
   );
 });

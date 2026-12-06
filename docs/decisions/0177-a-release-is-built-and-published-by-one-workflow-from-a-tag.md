@@ -39,7 +39,8 @@ provenance and a bill of materials, and publishing by trusted publishing with no
 already records and checks: the libraries the command's lock file resolves, each with the licence its package states and the
 hash NuGet checked, and the runtime and compiler each binary was built with, named by the licence folders the publish lays out
 beside it. A scanner (Syft, or Microsoft's SBOM tool) would be a downloaded program in a job of the release, reading a Native
-AOT binary that records none of this, to find what the lock file already says.
+AOT binary that records none of this, to find what the lock file already says. The script refuses a binary whose licence
+folders and the lock file's libraries differ, so the bill lists exactly the libraries the publish shipped with their notices.
 
 What it doesn't cover: the parts of a Native AOT binary that come from the machine it was linked on rather than from a
 package, such as the C runtime's startup files and any static library of the platform's toolchain (on Linux, glibc's and
