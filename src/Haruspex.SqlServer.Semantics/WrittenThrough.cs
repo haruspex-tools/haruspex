@@ -9,8 +9,8 @@ namespace Haruspex.SqlServer.Semantics;
 /// underneath and the columns the source gives it under its own names, or why that isn't known.
 /// </summary>
 /// <param name="Table">The table underneath; null when <paramref name="Why"/> says why it isn't known.</param>
-/// <param name="Columns">The source's columns, in order, by the names it gives them, each a column of <paramref name="Table"/> unchanged.</param>
-/// <param name="Queries">The queries on the way down to the table, outermost first, whose <c>TOP</c> and <c>OFFSET … FETCH</c> limit the rows it reaches.</param>
+/// <param name="Columns">The source's columns, in order, by the names it gives them: each a column of <paramref name="Table"/> unchanged, or of another source of a join.</param>
+/// <param name="Queries">The queries on the way down to the table written, outermost first, whose <c>TOP</c> and <c>OFFSET … FETCH</c> limit the rows it reaches.</param>
 /// <param name="Why">Why the table isn't known, or null when it is.</param>
 public sealed record WrittenThrough(Table? Table, EquatableArray<WrittenColumn> Columns, EquatableArray<QuerySpecification> Queries, string? Why)
 {

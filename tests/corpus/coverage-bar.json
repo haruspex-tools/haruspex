@@ -32,7 +32,8 @@
       { "date": "2026-12-04", "commit": "29b0737716202c7e7fdb9f9d52aca834bc52dd1d", "fields": 0, "fieldsTyped": 0, "procedures": 9, "proceduresDescribed": 7, "proceduresReturningFields": 0, "proceduresFullyTyped": 0 }
     ],
     "Bitwarden": [
-      { "date": "2026-12-04", "commit": "341acc9d3d8988cec8fe05debfa6d557cf5ab749", "fields": 5205, "fieldsTyped": 5201, "procedures": 625, "proceduresDescribed": 624, "proceduresReturningFields": 360, "proceduresFullyTyped": 359 }
+      { "date": "2026-12-04", "commit": "341acc9d3d8988cec8fe05debfa6d557cf5ab749", "fields": 5205, "fieldsTyped": 5201, "procedures": 625, "proceduresDescribed": 624, "proceduresReturningFields": 360, "proceduresFullyTyped": 359 },
+      { "date": "2026-12-06", "commit": "341acc9d3d8988cec8fe05debfa6d557cf5ab749", "fields": 5205, "fieldsTyped": 5205, "procedures": 625, "proceduresDescribed": 624, "proceduresReturningFields": 360, "proceduresFullyTyped": 360 }
     ],
     "tSQLt": [
       { "date": "2026-12-04", "commit": "4a921d0dacfb1d66b3db124c58158c80e5e910e6", "fields": 2, "fieldsTyped": 2, "procedures": 114, "proceduresDescribed": 36, "proceduresReturningFields": 2, "proceduresFullyTyped": 2 }

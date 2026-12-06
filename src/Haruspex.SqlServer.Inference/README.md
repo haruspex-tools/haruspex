@@ -939,6 +939,9 @@ it on the stack of calls.
   table whose `TOP (1)` or `FETCH NEXT 1` (at any depth) limits it, even joined to several rows in `FROM`; an `INSERT` or a
   `MERGE` through such a source writes past it, so stays many
   (`Top_1_caps_the_output_of_a_write_and_of_an_update_or_delete_through_a_cte_but_not_an_insert_or_merge_through_it`).
+  Through a join only a query on the way down to the table written counts: one over the join, or on that table's side,
+  limits it; one on another source's side doesn't. A row joined to many is written, and returned, once
+  (`A_row_joined_to_many_is_output_once_and_top_1_limits_only_on_the_written_tables_way`).
 - It is read as a select list over the write's `FROM` sources (`MERGE`'s `USING` source), filtered by its `WHERE`, with two
   relations added: `inserted`, the target after the write, and `deleted`, before it. For a permanent table they are its
   declared columns: every value is converted to the column, and a NOT NULL column is never null
@@ -956,14 +959,29 @@ it on the stack of calls.
   included, with a star listing only those, and each the table's column as declared, after or before the write, not as the
   source's `WHERE` found it
   (`Output_through_a_cte_or_derived_table_is_the_columns_it_names_typed_as_the_table_declares_them`). Semantics follows
-  the source down to its table (`Binder.WriteThrough`), through CTEs of CTEs and derived tables of derived tables, only
-  while each is one query of one source, a table of the project or another such source, whose every column is a column of
-  that source unchanged (by name, through parentheses, or a star). Anything else leaves `inserted` and `deleted` unknown,
-  with the reason: a join or `APPLY`, which may write another table and whose star reaches it (404); an aggregate,
-  `DISTINCT` or a set operation, which the server refuses (4403, 4406); a `VALUES` list (4421); a view, a synonym, a
-  temporary table or a table variable underneath; and a computed column, a column with `COLLATE` among them, which the
-  server refuses to write (4406) but allows in `OUTPUT`, evaluated over the row, and which isn't modelled
+  the source down to its tables (`Binder.WriteThrough`), through CTEs of CTEs and derived tables of derived tables, only
+  while each is one query whose sources are tables of the project or other such sources, and whose every column is a
+  column of one of them unchanged (by name, through parentheses, or a star). Anything else leaves `inserted` and `deleted`
+  unknown, with the reason: an aggregate, `DISTINCT` or a set operation, which the server refuses (4403, 4406); a `VALUES`
+  list (4421); a view, a synonym, a temporary table or a table variable underneath; and a computed column, a column with
+  `COLLATE` among them, which the server refuses to write (4406) but allows in `OUTPUT`, evaluated over the row, and which
+  isn't modelled
   (`Writes_through_a_cte_of_a_join_an_aggregate_distinct_or_a_set_operation_are_refused_or_reach_another_table`).
+- **Through a join** (any level's query reading several sources: a join of any kind, `APPLY` or a list), the write changes
+  one table, the one source whose columns it names: an `UPDATE`'s `SET`, an `INSERT`'s column list, a `MERGE`'s `UPDATE`
+  and `INSERT`, even when that source is not the join's first. A table joined to itself is two sources. `inserted` and
+  `deleted` hold that table's columns as it declares them; an outer join never makes them null, since a row it
+  null-extends has no row of the table to write. Another source's column is unknown in both: the server refuses it in
+  `inserted` (404), and gives it in `deleted` as the join found it, one of several rows where several match and null
+  where an outer join extends it, even where the server describes it as not null
+  ([decision 0180](../../docs/decisions/0180-a-write-through-a-join-is-typed-from-the-one-table-its-columns-name.md);
+  `A_write_through_a_join_changes_the_one_source_its_columns_name_and_inserted_refuses_the_others`,
+  `An_outer_join_never_nulls_the_written_tables_columns_but_may_null_the_others_where_described_not_null`). Unknown, with
+  the reason: a write that names columns of two sources and an `INSERT` without a column list, which the server refuses
+  (4405); a `DELETE`, refused too; a `MERGE` with a `DELETE` action, which removes the row of the join's first table
+  whatever its columns name
+  (`A_delete_through_a_join_is_refused_and_a_merge_delete_through_one_removes_the_first_tables_row`); and a column or a
+  star without its source's alias or name among several, which the server finds by name but haruspex doesn't follow.
 - **`MERGE`** (`Merge_output_has_null_deleted_columns_for_inserted_rows_null_inserted_columns_for_deleted_rows_and_null_source_columns_when_not_matched_by_source`):
   `deleted` is null for the rows it inserts, `inserted` for the rows it deletes, and the source's columns for the rows it
   changes under `WHEN NOT MATCHED BY SOURCE`. Each such column has the null rule `missing-for-action`, when the statement has that

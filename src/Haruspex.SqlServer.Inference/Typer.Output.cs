@@ -22,10 +22,11 @@ internal sealed partial class Typer
     /// <param name="spec">The write.</param>
     /// <param name="target">Its target, as written.</param>
     /// <param name="through">The table a write through a CTE or derived table changes, or why it isn't known (<see cref="Binder.WriteThrough"/>); null for any other write.</param>
+    /// <param name="pseudo"><c>inserted</c> or <c>deleted</c>.</param>
     /// <param name="statement">The scope of the state it is read in: after the write for <c>inserted</c>, before it for <c>deleted</c>.</param>
     /// <param name="merged">Why a MERGE's action gives it no row, when it has such an action.</param>
     /// <param name="at">The statement.</param>
-    internal LocalRelationValues Pseudo(DataModificationSpecification spec, DmlTarget target, WrittenThrough? through, ReadScope statement, IrNullReason? merged, SourceLocation at)
+    internal LocalRelationValues Pseudo(DataModificationSpecification spec, DmlTarget target, WrittenThrough? through, string pseudo, ReadScope statement, IrNullReason? merged, SourceLocation at)
     {
         LocalRelationValues values;
         if (target.Direct is { } direct)
@@ -40,9 +41,13 @@ internal sealed partial class Typer
         else if (through is { Table: { } underneath } written)
         {
             // The table's columns after or before the write, as the table declares them, under the names the CTE gives them: not
-            // the CTE's projection, whose WHERE held before the write and may not after it.
+            // the CTE's projection, whose WHERE held before the write and may not after it. A row an outer join null-extends has
+            // no row of the table to write, so the join never makes them null.
             var source = new BoundSource(underneath.Name.Name, new TableTarget(underneath), null, spec.Target);
-            values = new LocalRelationValues([.. written.Columns.Select(c => c.Name)], [.. written.Columns.Select(c => FromColumn(new TableColumn(source, underneath, c.Column), statement))], null);
+            values = new LocalRelationValues(
+                [.. written.Columns.Select(c => c.Name)],
+                [.. written.Columns.Select(c => c.Column is { } column ? FromColumn(new TableColumn(source, underneath, column), statement) : Value.Unknown(NotWritten(pseudo, c.Name, underneath, at)))],
+                null);
         }
         else
         {
@@ -55,6 +60,17 @@ internal sealed partial class Typer
             return values;
         return values with { Values = [.. values.Values.Select(v => v.Shape is UnknownShape ? v : v.WithNullableBecause(NullReasons.Join(v.NullableBecause, [merged])))] };
     }
+
+    /// <summary>
+    /// Why a column of a write through a join that is of another source than the table written is unknown (observed:
+    /// A_write_through_a_join_changes_the_one_source_its_columns_name_and_inserted_refuses_the_others). The server refuses it in
+    /// <c>inserted</c>. In <c>deleted</c> it is the joined row's value, one of several where several match, and null where an
+    /// outer join extends it, even where the server describes the column as not null
+    /// (An_outer_join_never_nulls_the_written_tables_columns_but_may_null_the_others_where_described_not_null; decision 0180).
+    /// </summary>
+    private static UnknownShape NotWritten(string pseudo, string name, Table written, SourceLocation at) => pseudo == "inserted"
+        ? Unsupported(IrUnknownReason.UnsupportedStatement, $"inserted.{name} in the OUTPUT at {at} is a column of another source of the join than {written.Name}, the table written: SQL Server refuses it (404).", at)
+        : Unsupported(IrUnknownReason.UnsupportedStatement, $"deleted.{name} in the OUTPUT at {at} is a column of another source of the join than {written.Name}, the table written. deleted holds it as the join found it: null where an outer join extends it, even where SQL Server describes it as not null, which is not modelled.", at);
 
     /// <summary>
     /// The table a write writes, when it is one table of the project or a table variable, whose declaration says which columns a

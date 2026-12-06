@@ -1,0 +1,170 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/claim_lined_orders.sql": "e243f853a327b3c7572bad0cbe89973b1efc279a1ee13aa0174618eeab15ea3b"
+    }
+  },
+  "objects": [
+    {
+      "id": "depot.claim_lined_orders",
+      "name": "ClaimLinedOrders",
+      "kind": "procedure",
+      "at": "procedures/claim_lined_orders.sql:4:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@batch",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "ClaimLinedOrdersRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "ClaimLinedOrdersRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "depot.claim_lined_orders",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "order_id",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(10)",
+            "maxLength": {
+              "value": 10,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(10)"
+              }
+            },
+            "values": {
+              "match": "collation",
+              "items": [
+                "open",
+                "picked",
+                "cancelled"
+              ],
+              "from": [
+                {
+                  "check": "tables/pick_order.sql:5:33"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "note",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(200)",
+            "maxLength": {
+              "value": 200,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(200)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "depot.pick_order.note"
+            }
+          ]
+        },
+        {
+          "name": "qty",
+          "type": {
+            "kind": "unknown",
+            "reason": "unsupported-statement"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "unknown",
+              "at": "procedures/claim_lined_orders.sql:9:1"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [
+    {
+      "object": "depot.claim_lined_orders",
+      "path": "results[0][].qty",
+      "reason": "unsupported-statement",
+      "detail": "deleted.qty in the OUTPUT at procedures/claim_lined_orders.sql:9:1 is a column of another source of the join than depot.pick_order, the table written. deleted holds it as the join found it: null where an outer join extends it, even where SQL Server describes it as not null, which is not modelled.",
+      "at": "procedures/claim_lined_orders.sql:9:1"
+    }
+  ],
+  "overrides": [],
+  "folds": {}
+}

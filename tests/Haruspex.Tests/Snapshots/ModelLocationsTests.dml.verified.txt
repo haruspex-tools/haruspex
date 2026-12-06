@@ -46,6 +46,7 @@ parameter depot.add_note @text at procedures/add_note.sql:4:5
 parameter depot.add_note_by_synonym @note_id at procedures/add_note_by_synonym.sql:3:5
 parameter depot.add_note_by_synonym @text at procedures/add_note_by_synonym.sql:4:5
 parameter depot.cancel_order @order_id at procedures/cancel_order.sql:4:5
+parameter depot.claim_lined_orders @batch at procedures/claim_lined_orders.sql:5:5
 parameter depot.get_order @order_id at procedures/get_order.sql:3:5
 parameter depot.list_parts @code at procedures/list_parts.sql:3:5
 parameter depot.log_error @message at procedures/log_error.sql:4:5
@@ -58,6 +59,7 @@ parameter depot.place_order @qty at procedures/place_order.sql:5:5
 procedure depot.add_note at procedures/add_note.sql:2:1
 procedure depot.add_note_by_synonym at procedures/add_note_by_synonym.sql:2:1
 procedure depot.cancel_order at procedures/cancel_order.sql:3:1
+procedure depot.claim_lined_orders at procedures/claim_lined_orders.sql:4:1
 procedure depot.claim_order at procedures/claim_order.sql:3:1
 procedure depot.get_order at procedures/get_order.sql:2:1
 procedure depot.list_parts at procedures/list_parts.sql:2:1

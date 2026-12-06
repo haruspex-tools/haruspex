@@ -1,22 +1,28 @@
+using Haruspex.Collections;
+using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Semantics;
 
 // The one table a write through a CTE or a derived table changes, the queue-claim idiom (WITH next AS (SELECT TOP (1) …)
-// UPDATE next … OUTPUT inserted.…). The Inference README ("OUTPUT") gives the model; the observations it rests on are in
-// DmlObservationTests' OutputThrough part.
+// UPDATE next … OUTPUT inserted.…), also when the source joins. The Inference README ("OUTPUT") gives the model; the
+// observations it rests on are in DmlObservationTests' OutputThrough and OutputThroughJoin parts.
 public sealed partial class Binder
 {
     /// <summary>
     /// The table a write through a CTE or a derived table changes, read from the source as written, or why it isn't known. The
     /// server names <c>inserted</c> and <c>deleted</c>'s columns as the source does, lists only those for a star, and types each
-    /// as the table declares it (observed:
-    /// Output_through_a_cte_or_derived_table_is_the_columns_it_names_typed_as_the_table_declares_them). Only a source the
-    /// server takes and whose every column is one of the table's, unchanged, is followed: one query of one source, with no
-    /// join, <c>APPLY</c>, aggregate, <c>DISTINCT</c> or set operation, which the server refuses or which may write another
-    /// table (Writes_through_a_cte_of_a_join_an_aggregate_distinct_or_a_set_operation_are_refused_or_reach_another_table), and
-    /// no computed column, which the server allows as its expression over the row but which is not modelled.
+    /// of the table written as the table declares it (observed:
+    /// Output_through_a_cte_or_derived_table_is_the_columns_it_names_typed_as_the_table_declares_them). Each level on the way
+    /// down is one query whose every column is a column of one of its sources, unchanged: no aggregate, <c>DISTINCT</c> or set
+    /// operation, which the server refuses
+    /// (Writes_through_a_cte_of_a_join_an_aggregate_distinct_or_a_set_operation_are_refused_or_reach_another_table), and no
+    /// computed column, which the server allows as its expression over the row but which is not modelled. A level may read
+    /// several sources, joined, applied or listed: the write then changes the one its columns name, and the others' columns
+    /// are given with no table column (<see cref="WrittenColumn.Column"/> null), since the server refuses them in
+    /// <c>inserted</c> and gives them in <c>deleted</c> as the join found them
+    /// (A_write_through_a_join_changes_the_one_source_its_columns_name_and_inserted_refuses_the_others).
     /// </summary>
     /// <param name="spec">The write, whose target is a CTE of <paramref name="with"/> or the alias of a source in <paramref name="from"/>.</param>
     /// <param name="from">Its FROM.</param>
@@ -25,10 +31,24 @@ public sealed partial class Binder
     {
         ArgumentNullException.ThrowIfNull(spec);
         var ctes = with?.CommonTableExpressions.ToList() ?? [];
-        return Reference(spec.Target, aliases: true, ctes.Count);
+        var level = Reference(spec.Target, aliases: true, ctes.Count);
+        if (level.Why is { } why)
+            return WrittenThrough.Not(why);
+
+        // One source all the way down is the table written. Through a join, the columns the write names say which source it
+        // changes, and the server refuses a write that names two.
+        var (table, reason) = level.Joins ? Chosen(spec, level.Columns) : (level.Columns[0].From, null);
+        if (table is null)
+            return WrittenThrough.Not(reason ?? "its columns are not of one source");
+
+        return new WrittenThrough(
+            table.Table,
+            [.. level.Columns.Select(c => new WrittenColumn(c.Name, c.From == table ? c.Column : null))],
+            [.. level.Columns.First(c => c.From == table).Queries],
+            null);
 
         // A source on the way down: a CTE (each sees only the CTEs before it), a derived table, or the table at the bottom.
-        WrittenThrough Reference(TableReference reference, bool aliases, int visible)
+        Level Reference(TableReference reference, bool aliases, int visible)
         {
             switch (reference)
             {
@@ -44,78 +64,88 @@ public sealed partial class Binder
                     }
 
                     var index = ctes.FindIndex(0, visible, c => c.ExpressionName.Value.Equals(one, StringComparison.OrdinalIgnoreCase));
-                    return index >= 0 ? Query(ctes[index].QueryExpression, ctes[index].Columns, index, $"the CTE {one}") : Underneath(named);
+                    return index >= 0 ? Query(ctes[index].QueryExpression, ctes[index].Columns, index, $"the CTE {one}") : Bottom(named);
                 case NamedTableReference named:
-                    return Underneath(named);
+                    return Bottom(named);
                 case QueryDerivedTable derived:
                     return Query(derived.QueryExpression, derived.Columns, visible, $"the derived table {derived.Alias?.Value}");
                 case InlineDerivedTable:
-                    return WrittenThrough.Not("its source is a VALUES list, which is no table");
+                    return Level.Not("its source is a VALUES list, which is no table");
                 case VariableTableReference variable:
-                    return WrittenThrough.Not($"its source reads the table variable {variable.Variable.Name}, which is not followed");
-                case JoinTableReference or JoinParenthesisTableReference:
-                    return WrittenThrough.Not($"its source joins {FragmentText.OneLine(reference)}, so more than one table may be written");
+                    return Level.Not($"its source reads the table variable {variable.Variable.Name}, which is not followed");
                 default:
-                    return WrittenThrough.Not($"its source reads {FragmentText.OneLine(reference)}, which is not one table");
+                    return Level.Not($"its source reads {FragmentText.OneLine(reference)}, which is not one table");
             }
         }
 
-        // The table at the bottom: one table of the project, defined once, whose star lists every column it declares.
-        WrittenThrough Underneath(NamedTableReference named)
+        // The table at the bottom: one table of the project, defined once, whose star lists every column it declares. Each
+        // reading of it is a source of its own, so a table joined to itself is two.
+        Level Bottom(NamedTableReference named)
         {
             var text = FragmentText.OneLine(named.SchemaObject);
             if (named.TemporalClause is not null || named.TableSampleClause is not null)
-                return WrittenThrough.Not($"its source reads {text} FOR SYSTEM_TIME or TABLESAMPLE, which is not followed");
+                return Level.Not($"its source reads {text} FOR SYSTEM_TIME or TABLESAMPLE, which is not followed");
             if (Temporary(named.SchemaObject) is { } temporary)
-                return WrittenThrough.Not($"its source reads the temporary table {temporary}, which is not followed");
+                return Level.Not($"its source reads the temporary table {temporary}, which is not followed");
             if (ResolveWritten(named.SchemaObject) is not [var name] || Model.FindTableRedefinition(name) is not null || Model.FindTable(name) is not { } table)
-                return WrittenThrough.Not($"its source reads {text}, which is not one table of the project (a view, a synonym, a table defined elsewhere or more than one)");
+                return Level.Not($"its source reads {text}, which is not one table of the project (a view, a synonym, a table defined elsewhere or more than one)");
             if (table.IsGraph || table.Columns.Any(c => c.IsHidden || c.IsColumnSet))
-                return WrittenThrough.Not($"{text} has columns a star leaves out or adds, which are not followed through a CTE");
-            return new WrittenThrough(table, [.. table.Columns.Select(c => new WrittenColumn(c.Name, c))], [], null);
+                return Level.Not($"{text} has columns a star leaves out or adds, which are not followed through a CTE");
+            var underneath = new Underneath(table, [named]);
+            return new Level([.. table.Columns.Select(c => new Reached(c.Name, underneath, c, []))], Joins: false, null);
         }
 
-        // A CTE's or a derived table's query: one source, each column one of that source's, unchanged.
-        WrittenThrough Query(QueryExpression expression, IList<Identifier> renamed, int visible, string what)
+        // A CTE's or a derived table's query: each column one of a source's, unchanged.
+        Level Query(QueryExpression expression, IList<Identifier> renamed, int visible, string what)
         {
             while (expression is QueryParenthesisExpression parenthesis)
                 expression = parenthesis.QueryExpression;
             if (expression is not QuerySpecification query)
-                return WrittenThrough.Not($"{what} is a set operation, which the server does not write through");
+                return Level.Not($"{what} is a set operation, which the server does not write through");
             if (query.UniqueRowFilter == UniqueRowFilter.Distinct)
-                return WrittenThrough.Not($"{what} has DISTINCT, which the server does not write through");
+                return Level.Not($"{what} has DISTINCT, which the server does not write through");
             if (query.GroupByClause is not null || query.HavingClause is not null)
-                return WrittenThrough.Not($"{what} has GROUP BY or HAVING, which the server does not write through");
+                return Level.Not($"{what} has GROUP BY or HAVING, which the server does not write through");
             if (query.ForClause is not null)
-                return WrittenThrough.Not($"{what} has a FOR clause, which is not modelled");
-            if (query.FromClause?.TableReferences is not [var only])
-                return WrittenThrough.Not($"{what} reads more than one source, or none, so it is not one table");
+                return Level.Not($"{what} has a FOR clause, which is not modelled");
 
-            var below = Reference(only, aliases: false, visible);
-            if (below.Why is not null)
-                return below;
+            var sources = new List<(TableReference Source, Level Below)>();
+            foreach (var source in Joined(query.FromClause?.TableReferences ?? []))
+            {
+                var below = Reference(source, aliases: false, visible);
+                if (below.Why is not null)
+                    return below;
+                sources.Add((source, below with { Columns = [.. below.Columns.Select(c => c with { From = c.From with { Path = [source, .. c.From.Path] } })] }));
+            }
 
-            var columns = new List<WrittenColumn>();
+            if (sources.Count == 0)
+                return Level.Not($"{what} reads no source, so it is not one table");
+
+            // With several sources, the server finds an unqualified column's by its name, which is not followed here.
+            var columns = new List<Reached>();
             foreach (var element in query.SelectElements)
             {
                 switch (element)
                 {
-                    case SelectStarExpression star when QualifiesTheSource(star.Qualifier?.Identifiers.ToList() ?? [], only):
-                        columns.AddRange(below.Columns);
+                    case SelectStarExpression star:
+                        if (Qualified(star.Qualifier?.Identifiers.ToList() ?? []) is not { } starred)
+                            return Level.Not($"{what} has {FragmentText.OneLine(star)} without its source over several, which is not followed");
+                        columns.AddRange(starred.Columns);
                         break;
 
                     // A column with COLLATE is not one of the table's unchanged: the server refuses a write to it (observed, 4406),
                     // and reads it in OUTPUT as a computed column, which is not modelled.
                     case SelectScalarExpression { Expression: var value, ColumnName: var alias }
-                        when WithoutParentheses(value) is ColumnReferenceExpression { ColumnType: ColumnType.Regular, Collation: null, MultiPartIdentifier.Identifiers: { Count: > 0 } parts }
-                            && QualifiesTheSource([.. parts.Take(parts.Count - 1)], only):
+                        when WithoutParentheses(value) is ColumnReferenceExpression { ColumnType: ColumnType.Regular, Collation: null, MultiPartIdentifier.Identifiers: { Count: > 0 } parts }:
                         var last = parts[parts.Count - 1].Value;
-                        if (below.Columns.Where(c => c.Name.Equals(last, StringComparison.OrdinalIgnoreCase)).ToList() is not [var column])
-                            return WrittenThrough.Not($"{what} names {last}, which is not one column of its source");
+                        if (Qualified([.. parts.Take(parts.Count - 1)]) is not { } owner)
+                            return Level.Not($"{what} names {last} without its source over several, which is not followed");
+                        if (owner.Columns.Where(c => c.Name.Equals(last, StringComparison.OrdinalIgnoreCase)).ToList() is not [var column])
+                            return Level.Not($"{what} names {last}, which is not one column of its source");
                         columns.Add(column with { Name = alias?.Value ?? last });
                         break;
                     default:
-                        return WrittenThrough.Not($"{what} has a computed column, {FragmentText.OneLine(element)}, which is not modelled");
+                        return Level.Not($"{what} has a computed column, {FragmentText.OneLine(element)}, which is not modelled");
                 }
             }
 
@@ -123,15 +153,111 @@ public sealed partial class Binder
             if (renamed.Count > 0)
             {
                 if (renamed.Count != columns.Count)
-                    return WrittenThrough.Not($"{what} names {renamed.Count} columns for {columns.Count}");
+                    return Level.Not($"{what} names {renamed.Count} columns for {columns.Count}");
                 columns = [.. columns.Select((c, i) => c with { Name = renamed[i].Value })];
             }
 
             if (columns.GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
-                return WrittenThrough.Not($"{what} gives two columns one name");
-            return below with { Columns = [.. columns], Queries = [query, .. below.Queries] };
+                return Level.Not($"{what} gives two columns one name");
+            return new Level([.. columns.Select(c => c with { Queries = [query, .. c.Queries] })], sources.Count > 1 || sources.Any(s => s.Below.Joins), null);
+
+            // The one source a qualifier names (none names the only source), or null.
+            Level? Qualified(List<Identifier> qualifier) =>
+                qualifier.Count == 0 && sources.Count > 1 ? null
+                : sources.Where(s => QualifiesTheSource(qualifier, s.Source)).ToList() is [var one] ? one.Below : null;
         }
     }
+
+    /// <summary>
+    /// The source a write through a join changes: the one every column it names is of, its SET's, its INSERT's column list or a
+    /// MERGE's UPDATE and INSERT; or why there is none. The server refuses a write that names two, an INSERT
+    /// without a column list and a DELETE (4405), and a MERGE's DELETE removes the row of the join's first table whatever the
+    /// columns name (observed: A_delete_through_a_join_is_refused_and_a_merge_delete_through_one_removes_the_first_tables_row).
+    /// </summary>
+    private static (Underneath? Written, string? Why) Chosen(DataModificationSpecification spec, EquatableArray<Reached> columns)
+    {
+        var named = new List<Identifier>();
+        switch (spec)
+        {
+            case DeleteSpecification:
+                return (null, "the server refuses a DELETE through a join (4405)");
+            case UpdateSpecification update:
+                if (SetColumns(update.SetClauses, named) is { } set)
+                    return (null, set);
+                break;
+            case InsertSpecification insert:
+                if (insert.Columns.Count == 0)
+                    return (null, "the server refuses an INSERT without a column list through a join (4405)");
+                named.AddRange(insert.Columns.Select(c => c.MultiPartIdentifier.Identifiers[^1]));
+                break;
+            case MergeSpecification merge:
+                foreach (var action in merge.ActionClauses.Select(c => c.Action))
+                {
+                    switch (action)
+                    {
+                        case DeleteMergeAction:
+                            return (null, "a MERGE's DELETE through a join removes the row of the join's first table, whatever its columns name, which is not modelled");
+                        case UpdateMergeAction { SetClauses: var clauses }:
+                            if (SetColumns(clauses, named) is { } merged)
+                                return (null, merged);
+                            break;
+                        case InsertMergeAction { Columns: { Count: > 0 } inserted }:
+                            named.AddRange(inserted.Select(c => c.MultiPartIdentifier.Identifiers[^1]));
+                            break;
+                        default:
+                            return (null, "the server refuses an INSERT without a column list through a join (4405)");
+                    }
+                }
+
+                break;
+            default:
+                return (null, "it is not followed");
+        }
+
+        var sources = new List<Underneath>();
+        foreach (var name in named)
+        {
+            if (columns.Where(c => c.Name.Equals(name.Value, StringComparison.OrdinalIgnoreCase)).ToList() is not [var column])
+                return (null, $"it names {name.Value}, which is not one column of its source");
+            if (!sources.Contains(column.From))
+                sources.Add(column.From);
+        }
+
+        return sources switch
+        {
+            [var one] => (one, null),
+            [] => (null, "it names no column of its source"),
+            _ => (null, "it names columns of two sources of its join, which the server refuses (4405)"),
+        };
+
+        // A SET's columns; a variable alone names none. A method's call on a column is not followed.
+        static string? SetColumns(IList<SetClause> clauses, List<Identifier> named)
+        {
+            foreach (var clause in clauses)
+            {
+                switch (clause)
+                {
+                    case AssignmentSetClause { Column: null }:
+                        break;
+                    case AssignmentSetClause { Column.MultiPartIdentifier.Identifiers: var parts }:
+                        named.Add(parts[^1]);
+                        break;
+                    default:
+                        return $"its SET has {FragmentText.OneLine(clause)}, which is not followed through a join";
+                }
+            }
+
+            return null;
+        }
+    }
+
+    // The sources a FROM reads: each side of a join or APPLY, and each source of a list.
+    private static IEnumerable<TableReference> Joined(IEnumerable<TableReference> references) => references.SelectMany(r => r switch
+    {
+        JoinTableReference join => Joined([join.FirstTableReference, join.SecondTableReference]),
+        JoinParenthesisTableReference parenthesis => Joined([parenthesis.Join]),
+        _ => [r],
+    });
 
     private static ScalarExpression WithoutParentheses(ScalarExpression expression)
     {
@@ -141,8 +267,8 @@ public sealed partial class Binder
     }
 
     /// <summary>
-    /// Whether a column's or a star's qualifier names the one source of its query: none, its alias, or, for a table without
-    /// one, its name or its schema and name.
+    /// Whether a column's or a star's qualifier names a source: none, its alias, or, for a table without one, its name or its
+    /// schema and name.
     /// </summary>
     private static bool QualifiesTheSource(IReadOnlyList<Identifier> qualifier, TableReference source) => (qualifier, source) switch
     {
@@ -154,4 +280,18 @@ public sealed partial class Binder
             schema.Value.Equals(owner, StringComparison.OrdinalIgnoreCase) && one.Value.Equals(name, StringComparison.OrdinalIgnoreCase),
         _ => false,
     };
+
+    // One reading of a table at the bottom of a source: the table, and the references on the way down to it, outermost first.
+    // A table read twice, or a CTE read under two aliases, is two readings.
+    private sealed record Underneath(Table Table, EquatableArray<TableReference> Path);
+
+    // A column of a source on the way down: its name there, the reading of the table it is a column of, that column, and the
+    // queries between, outermost first, whose TOP and OFFSET … FETCH limit the rows the write reaches.
+    private sealed record Reached(string Name, Underneath From, Column Column, EquatableArray<QuerySpecification> Queries);
+
+    // A source's columns, whether a join is anywhere in it, or why it is not followed.
+    private sealed record Level(EquatableArray<Reached> Columns, bool Joins, string? Why)
+    {
+        public static Level Not(string why) => new([], Joins: false, why);
+    }
 }

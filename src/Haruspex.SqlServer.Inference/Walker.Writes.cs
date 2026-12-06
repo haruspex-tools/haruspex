@@ -97,12 +97,14 @@ internal sealed partial class Walker
         // Observed: Merge_output_has_null_deleted_columns_for_inserted_rows_null_inserted_columns_for_deleted_rows_and_null_source_columns_when_not_matched_by_source.
         var because = new IrNullReason(IrNullRule.MissingForAction, at.ToString());
         var through = target is { Direct: null, Named: null } ? binder.WriteThrough(spec, from, with) : null;
-        var inserted = spec is DeleteSpecification ? null : typer.Pseudo(spec, target, through, Reading(after), actions?.Contains("DELETE") == true ? because : null, at);
-        var deleted = spec is InsertSpecification ? null : typer.Pseudo(spec, target, through, Reading(before), actions?.Contains("INSERT") == true ? because : null, at);
+        var inserted = spec is DeleteSpecification ? null : typer.Pseudo(spec, target, through, "inserted", Reading(after), actions?.Contains("DELETE") == true ? because : null, at);
+        var deleted = spec is InsertSpecification ? null : typer.Pseudo(spec, target, through, "deleted", Reading(before), actions?.Contains("INSERT") == true ? because : null, at);
 
         // A write's own TOP (1) changes at most one row, and an UPDATE's or DELETE's through a source whose TOP (1) or FETCH
         // NEXT 1 limits it does too; an INSERT or MERGE through such a source writes past it (observed:
         // Top_1_caps_the_output_of_a_write_and_of_an_update_or_delete_through_a_cte_but_not_an_insert_or_merge_through_it).
+        // Through a join, only the queries on the way down to the table written count, and a row joined to many is written
+        // once (A_row_joined_to_many_is_output_once_and_top_1_limits_only_on_the_written_tables_way).
         var rows = Cardinality.Limited(IrCardinality.Many, spec.TopRowFilter);
         if (spec is UpdateSpecification or DeleteSpecification && through is { Table: not null } limited)
             rows = limited.Queries.Aggregate(rows, (r, q) => Cardinality.Limited(Cardinality.Limited(r, q.TopRowFilter), q.OffsetClause));

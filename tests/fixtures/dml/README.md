@@ -23,5 +23,6 @@ returns (`tests/fixtures/dml/seed.sql`), and each run that writes runs in a writ
 | `depot.pick_order_lines` | `UPDATE` of an alias in `FROM`, joined: `inserted` and `deleted` typed from the table |
 | `depot.claim_order` | the queue-claim idiom: `UPDATE` through a CTE of `TOP (1)` that renames a column, its `OUTPUT` typed from the table under the CTE's names, at most one row |
 | `depot.reopen_order` | the same through a derived table, with `inserted.*` |
+| `depot.claim_lined_orders` | the same through a CTE over a join: the table written is the one the `SET` names, `inserted` typed from it, `deleted` of the other table unknown, an order with two lines returned once |
 | `depot.stock_audit` | a trigger that writes another table and returns nothing |
 | `depot.legacy_note_echo` | a trigger that returns a result set, which SQL Server allows by default |
