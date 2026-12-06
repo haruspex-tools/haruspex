@@ -55,12 +55,16 @@ public sealed partial class Binder
                 case NamedTableReference { SchemaObject: { SchemaIdentifier: null, DatabaseIdentifier: null, ServerIdentifier: null } name } named:
                     var one = name.BaseIdentifier.Value;
 
-                    // UPDATE p … FROM (SELECT …) AS p, or UPDATE c … FROM c JOIN …: the target is the source of that alias.
+                    // UPDATE p … FROM (SELECT …) AS p, or UPDATE c … FROM c JOIN …: the target is the source of that alias. On an
+                    // APPLY's right side it is read again for each row of the left, so its TOP limits each, not the write.
                     if (aliases && from is not null
                         && DmlTarget.Sources(from.TableReferences).FirstOrDefault(s => one.Equals(DmlTarget.Alias(s), StringComparison.OrdinalIgnoreCase)) is { } aliased
                         && !ReferenceEquals(aliased, named))
                     {
-                        return Reference(aliased, aliases: false, visible);
+                        var level = Reference(aliased, aliases: false, visible);
+                        return Joined(from.TableReferences, applied: false).Any(s => s.Applied && ReferenceEquals(s.Source, aliased))
+                            ? level with { Columns = [.. level.Columns.Select(c => c with { Queries = [] })] }
+                            : level;
                     }
 
                     var index = ctes.FindIndex(0, visible, c => c.ExpressionName.Value.Equals(one, StringComparison.OrdinalIgnoreCase));

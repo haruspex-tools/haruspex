@@ -111,6 +111,7 @@ public partial class DmlObservationTests
     {
         // Item 1 joins notes 1, 2 and 3; item 2 joins notes 2 and 3.
         const string Count = "DECLARE @t table (id int); {0} INTO @t; SELECT COUNT(*) AS n, COUNT(DISTINCT id) AS d FROM @t;";
+        const string CountFrom = "DECLARE @t table (id int); {0}; SELECT COUNT(*) AS n, COUNT(DISTINCT id) AS d FROM @t;";
         Assert.Equal("n,d: 2,2", (await Run(ItemsAndNotes, string.Format(System.Globalization.CultureInfo.InvariantCulture, Count,
             "WITH c AS (SELECT i.id, i.qty, n.text FROM dbo.obs_item AS i JOIN dbo.obs_note AS n ON n.id >= i.id) UPDATE c SET qty = 5 OUTPUT inserted.id"))).ToString());
 
@@ -126,5 +127,15 @@ public partial class DmlObservationTests
         // item, so both items are written.
         Assert.Equal("n,d: 2,2", (await Run(ItemsAndNotes, string.Format(System.Globalization.CultureInfo.InvariantCulture, Count,
             "WITH c AS (SELECT n.text, x.id, x.qty FROM dbo.obs_note AS n CROSS APPLY (SELECT TOP (1) i.id, i.qty FROM dbo.obs_item AS i WHERE i.id <= n.id ORDER BY i.id DESC) AS x) UPDATE c SET qty = 5 OUTPUT inserted.id"))).ToString());
+
+        // So does one in the write's own FROM, CROSS or OUTER APPLY: the derived table written is read for each note.
+        Assert.Equal("n,d: 2,2", (await Run(ItemsAndNotes, string.Format(System.Globalization.CultureInfo.InvariantCulture, CountFrom,
+            "UPDATE x SET qty = 5 OUTPUT inserted.id INTO @t FROM dbo.obs_note AS n CROSS APPLY (SELECT TOP (1) i.id, i.qty FROM dbo.obs_item AS i WHERE i.id <= n.id ORDER BY i.id DESC) AS x"))).ToString());
+        Assert.Equal("n,d: 2,2", (await Run(ItemsAndNotes, string.Format(System.Globalization.CultureInfo.InvariantCulture, CountFrom,
+            "UPDATE x SET qty = 5 OUTPUT inserted.id INTO @t FROM dbo.obs_note AS n OUTER APPLY (SELECT TOP (1) i.id, i.qty FROM dbo.obs_item AS i WHERE i.id <= n.id ORDER BY i.id DESC) AS x"))).ToString());
+
+        // On an APPLY's left side it is read once, and limits the write.
+        Assert.Equal("n,d: 1,1", (await Run(ItemsAndNotes, string.Format(System.Globalization.CultureInfo.InvariantCulture, CountFrom,
+            "UPDATE x SET qty = 5 OUTPUT inserted.id INTO @t FROM (SELECT TOP (1) i.id, i.qty FROM dbo.obs_item AS i ORDER BY i.id) AS x CROSS APPLY (SELECT n.text FROM dbo.obs_note AS n WHERE n.id >= x.id) AS k"))).ToString());
     }
 }

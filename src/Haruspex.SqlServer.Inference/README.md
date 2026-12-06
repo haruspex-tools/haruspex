@@ -936,7 +936,8 @@ it on the stack of calls.
 - **Without `INTO`** a write returns one result set of the rows it wrote, many of them, and there even when it wrote none
   (`Output_without_into_returns_a_result_set_even_when_no_row_is_affected`). Its columns are named as a select list's.
   At most one row when the write has its own `TOP (1)`, or when an `UPDATE` or `DELETE` writes through a CTE or derived
-  table whose `TOP (1)` or `FETCH NEXT 1` (at any depth) limits it, even joined to several rows in `FROM`; an `INSERT` or a
+  table whose `TOP (1)` or `FETCH NEXT 1` (at any depth) limits it, even joined to several rows in `FROM`, though not on an
+  `APPLY`'s right side there, which is read again for each row of its left; an `INSERT` or a
   `MERGE` through such a source writes past it, so stays many
   (`Top_1_caps_the_output_of_a_write_and_of_an_update_or_delete_through_a_cte_but_not_an_insert_or_merge_through_it`).
   Through a join only a query on the way down to the table written counts: one over the join, or on that table's side,
