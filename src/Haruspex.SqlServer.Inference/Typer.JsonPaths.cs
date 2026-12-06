@@ -39,6 +39,9 @@ internal sealed partial class Typer
         var (document, path) = (Expression(call.Parameters[0], scope), Expression(call.Parameters[1], scope));
         if (PathRefused(call, document, path, modify: true) is { } refused)
             return refused;
+        // Not ReadScope.WritingAsJson: json_modify nests a CASE whose last result is JSON built here as JSON over a whole table but
+        // as text under a filter, a join or TOP, so the plan decides (observed:
+        // A_case_whose_last_result_is_json_built_here_is_json_in_json_object_and_json_array_whatever_the_query_but_not_in_json_modify).
         var value = Expression(call.Parameters[2], scope);
         var isNull = Strip(call.Parameters[2]) is NullLiteral;
         var written = isNull || value.IsLiveJson || value.Shape is UnknownShape

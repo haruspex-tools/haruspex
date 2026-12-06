@@ -13,7 +13,8 @@ namespace Haruspex.Tests.Sources;
 /// WideWorldImporters, the IR and Zod inferred from the package are byte for byte those inferred from the folder, once each
 /// location is rewritten as the same place in the package (<see cref="PackageLocationMap"/>) and the source record is set
 /// aside, since only the package has one. The folder is read with the package's default collation, as a config file's
-/// <c>collation</c> gives it, since only the package records one. The packages are in <c>tests/dacpacs</c>, built by DacFx from
+/// <c>collation</c> gives it, and with the package's settings, its compatibility level among them, since only the package
+/// records them. The packages are in <c>tests/dacpacs</c>, built by DacFx from
 /// the same scripts.
 /// </summary>
 public class DacpacEquivalenceTests
@@ -60,7 +61,7 @@ public class DacpacEquivalenceTests
         var config = fixture.Config is null ? HaruspexConfig.None(".") : ConfigReader.Read(fixture.Config).Expected();
         var map = new PackageLocationMap(SqlScriptFolder.Read(fixture.Database).Model, fixture.Database, PackageOf(fixture));
 
-        var folder = SqlProject.Load(fixture.Database, package.DefaultCollation);
+        var folder = SqlProject.Load(fixture.Database, package.DefaultCollation).WithSettings(package.Settings!);
         foreach (var procedure in fixture.Project.Procedures)
             AssertSame(folder.Infer([procedure], config).Expected(), package.Infer([procedure], config).Expected(), map);
         Assert.Empty(map.Unmapped);

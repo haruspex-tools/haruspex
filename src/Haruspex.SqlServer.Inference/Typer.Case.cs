@@ -187,8 +187,11 @@ internal sealed partial class Typer
     /// nvarchar, never padded, so trailing spaces are its own (observed:
     /// A_literal_result_keeps_its_trailing_spaces_and_a_fixed_length_result_pads). Over live JSON it is text unless the server
     /// folds it to one branch (observed: Case_iif_choose_and_coalesce_over_json_are_text_unless_the_server_folds_them_to_one_branch),
-    /// so it is typed only where it is text in every context (<see cref="NestsAsText"/>). Results that are all JSON text are JSON
-    /// text of their join, and where folding does not matter (under json_query, or assigned), so are any.
+    /// so it is typed only where it is text in every context (<see cref="MayNestAsJson"/>), or directly a column of FOR JSON, where
+    /// it is text unless folded when its type is derived (<see cref="NestsAsTextInForJson"/>), or directly a column the statement
+    /// returns as rows, the same text either way (<see cref="ReturnedAsRows"/>). Written into JSON by json_object or json_array,
+    /// one whose last result is JSON built here is that JSON (<see cref="NestsAsJsonWhereWritten"/>). Results that are all JSON
+    /// text are JSON text of their join, and where folding does not matter (under json_query, or assigned), so are any.
     /// </summary>
     /// <param name="at">The CASE, IIF or CHOOSE.</param>
     /// <param name="results">Each result's expression, and its value; null for the NULL literal.</param>
@@ -218,27 +221,29 @@ internal sealed partial class Typer
         if (given.FirstOrDefault(r => r.Value.Shape is UnknownShape) is { Value: { } unknown })
             return unknown;
 
+        EquatableArray<IrNullReason> JsonNulls() => given.Select(r => r.Value.NullableBecause)
+            .Concat(results.Where(r => r.Value is null).Select(r => (EquatableArray<IrNullReason>)[new IrNullReason(IrNullRule.NullLiteral, At(r.Expression).ToString())]))
+            .Append(also)
+            .Aggregate((EquatableArray<IrNullReason>)[], NullReasons.Join);
+
+        // Written into JSON by json_object or json_array, a CASE whose last result is JSON built here, and every
+        // result JSON or NULL, is the JSON of the result taken, however the plan folds it (NestsAsJsonWhereWritten).
+        if (NestsAsJsonWhereWritten(at, results, scope) && JsonContent(given.Select(r => (r.Expression, r.Value))) is (true, { } written))
+            return new Value(written, JsonNulls(), IsLiveJson: true);
+
         // Under json_query, or assigned, whether the server folds it no longer matters (ReadScope.FoldingMoot), so what it holds
-        // is the join of its results' JSON, literals parsed. Elsewhere, JSON text in every result is JSON text.
-        var foldingMoot = ReferenceEquals(at, scope.FoldingMoot);
-        if (given.Any(r => r.Value.IsLiveJson) && !foldingMoot && !NestsAsText(at, scope))
-        {
-            return NotModelled(at, "over JSON it nests as JSON where the server folds it to one result, which a condition on anything but a table's "
-                + "column lets it do, and in json_object also where its last result is JSON built here (observed); it is typed only where every "
-                + "condition compares a table's column with a literal and the last result is NULL or a literal.");
-        }
+        // is the join of its results' JSON, literals parsed. Directly a column of FOR JSON it is text unless folded when its type
+        // is derived (NestsAsTextInForJson), and directly a column the statement returns as rows it is the text of the result
+        // taken, folded or not (ReturnedAsRows). Elsewhere, JSON text in every result is JSON text.
+        var foldingMoot = ReferenceEquals(at, scope.FoldingMoot) || ReturnedAsRows(at, scope);
+        if (given.Any(r => r.Value.IsLiveJson) && !foldingMoot && !NestsAsTextInForJson(at, scope) && MayNestAsJson(at, scope, JsonContent(given.Select(r => (r.Expression, r.Value))) is (true, not null)) is { } why)
+            return NotModelled(at, why);
 
         if (foldingMoot || given.Any(r => IsJson(r.Value)))
         {
             var (json, content) = JsonContent(given.Select(r => (r.Expression, r.Value)));
             if (json)
-            {
-                var nulls = given.Select(r => r.Value.NullableBecause)
-                    .Concat(results.Where(r => r.Value is null).Select(r => (EquatableArray<IrNullReason>)[new IrNullReason(IrNullRule.NullLiteral, At(r.Expression).ToString())]))
-                    .Append(also)
-                    .Aggregate((EquatableArray<IrNullReason>)[], NullReasons.Join);
-                return new Value(new JsonTextShape(content), nulls);
-            }
+                return new Value(new JsonTextShape(content), JsonNulls());
         }
 
         var where = At(at);
@@ -463,7 +468,7 @@ internal sealed partial class Typer
     {
         // The server folds COALESCE only to its first argument, so in FOR JSON it is text wherever that is never folded, or wherever
         // no live argument can be folded to. In json_object it is JSON too where its last argument is JSON built here (observed:
-        // Coalesce_over_json_built_from_rows_is_text_wherever_it_nests_at_every_level), as a CASE is (NestsAsText).
+        // Coalesce_over_json_built_from_rows_is_text_wherever_it_nests_at_every_level), as a CASE is (MayNestAsJson).
         var live = values.Any(v => v.IsLiveJson);
         if (live && !ReferenceEquals(coalesce, scope.FoldingMoot) && !LastResultConstant(arguments[^1]))
         {

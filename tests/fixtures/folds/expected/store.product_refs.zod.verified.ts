@@ -56,19 +56,13 @@ export const ProductRefsResult1RowSchema = z.object({
 })
 export type ProductRefsResult1Row = z.infer<typeof ProductRefsResult1RowSchema>
 
-export const ProductRefsResult2SummaryRefSchema = z.object({
-  id: z.int32(),
-})
-export type ProductRefsResult2SummaryRef = z.infer<typeof ProductRefsResult2SummaryRefSchema>
-
 export const ProductRefsResult2SummarySchema = z.object({
   /**
-   * A string holding JSON, checked against the schema inside.
-   * May be null: a CASE without ELSE is null when no condition holds (no-branch-matched).
-   * To change it: give the CASE an ELSE.
+   * Not known (unsupported-expression); the IR's unknowns say why.
+   * To change it: declare the results in the config file's "results".
    * Why: haruspex explain store.product_refs '#2.summary<json>.ref'
    */
-  ref: jsonText(() => ProductRefsResult2SummaryRefSchema).nullable(),
+  ref: z.unknown(),
   /**
    * A string holding JSON, checked against the schema inside.
    * May be null: COALESCE reads its argument a second time, which may then be null (read-twice).

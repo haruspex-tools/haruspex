@@ -126,15 +126,7 @@
       "type": "object",
       "properties": {
         "ref": {
-          "description": "A string holding JSON, which contentSchema describes. May be null: no-branch-matched (procedures/product_refs.sql:16:27). May be null: a CASE without ELSE is null when no condition holds (no-branch-matched). To change it: give the CASE an ELSE. Why: haruspex explain store.product_refs '#2.summary<json>.ref'",
-          "type": [
-            "string",
-            "null"
-          ],
-          "contentMediaType": "application/json",
-          "contentSchema": {
-            "$ref": "#/$defs/ProductRefsResult2SummaryRef"
-          }
+          "description": "Not known (unsupported-expression): CASE WHEN p.ref IS NOT NULL THEN JSON_OBJECT('id': p.ref) END: over JSON it nests as JSON in json_object, json_array, json_modify and the JSON aggregates where the server folds p.ref IS NOT NULL to TRUE, which it does at compatibility levels 130 to 150 under OPTION (RECOMPILE) wherever it can prove the column is never NULL (observed); it is typed only at a level known to be 160 or above, and the scripts don't record the database's level; json_query around it makes it JSON wherever it nests. May be null: unknown (procedures/product_refs.sql:16:27). To change it: declare the results in the config file's \"results\". Why: haruspex explain store.product_refs '#2.summary<json>.ref'"
         },
         "tags": {
           "description": "A string holding JSON, which contentSchema describes. May be null: read-twice (procedures/product_refs.sql:17:37). May be null: COALESCE reads its argument a second time, which may then be null (read-twice). Why: haruspex explain store.product_refs '#2.summary<json>.tags'",
@@ -156,21 +148,6 @@
       "required": [
         "ref",
         "tags"
-      ]
-    },
-    "ProductRefsResult2SummaryRef": {
-      "description": "The type at results[1][].summary<json>.ref<json> in store.product_refs.",
-      "type": "object",
-      "properties": {
-        "id": {
-          "description": "SQL type int.",
-          "type": "integer",
-          "minimum": -2147483648,
-          "maximum": 2147483647
-        }
-      },
-      "required": [
-        "id"
       ]
     }
   }
