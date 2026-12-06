@@ -3,8 +3,8 @@
 The haruspex command is a .NET program, compiled ahead of time to one native binary per platform (Native AOT, in CI's native job). Its
 users are mostly TypeScript teams, who already have Node and npm, so its main way in is npm: `npm install haruspex`, then
 `npx haruspex generate` or a package script, with no .NET runtime and nothing to compile. This folder builds those packages.
-Nothing is published yet: CI and the script below make tarballs, which install from the file
-([the README's Install section](../../README.md#install)).
+Until the first release is published, CI and the script below make tarballs, which install from the file
+([the README's Install section](../../README.md#install)); a release is published to npm by [the release workflow](#a-release).
 
 ## The layout
 
@@ -67,12 +67,15 @@ built from: `0.0.0-preview-250ced9c`. The binary carries the same version: the b
 `0.0.0-preview-<commit>+<the whole commit>` (`Directory.Build.props`), which `--version` prints, so a user who quotes it quotes
 the package's version, with the commit after the `+`. The pack script looks for exactly that string in each binary and refuses
 one built from another commit or stamped with another version, so a tarball can't say it holds what it doesn't. Built outside
-a git checkout, the binary's version is `0.0.0-preview`. 0.0.0 sorts below any release. Releases will carry haruspex's own
-version, set in the same two places.
+a git checkout, the binary's version is `0.0.0-preview`. 0.0.0 sorts below any release. A release's packages carry the release's version (`0.1.0`), and its
+binary says `0.1.0+<the whole commit>`; the pack script is given that version (`--release 0.1.0`) and checks every binary says
+it, so a preview's binary is never packed as a release's, nor a release's as a preview's.
 
 ## A release
 
-No release has been made yet. A release is built from the commit tagged `v<its version>` (`v0.1.0`), with two build properties:
+A release is made by one workflow, [`release.yml`](../../.github/workflows/release.yml), when a tag `v<its version>` (`v0.1.0`)
+is pushed on a commit on `main`; [decision 0177](../../docs/decisions/0177-a-release-is-built-and-published-by-one-workflow-from-a-tag.md)
+says why it works as it does. It builds each binary with two build properties:
 
 ```sh
 dotnet publish src/Haruspex.Cli -c Release -r <rid> -p:HaruspexNativeAot=true -p:HaruspexRelease=true -p:VersionPrefix=0.1.0
@@ -84,12 +87,73 @@ schemas of the config file and of the JSON report at the tag's address, `https:/
 ([the configuration](../../docs/configuration.md)). The build refuses a release without its own version, and one whose version
 isn't `<HaruspexUpcomingVersion>` in [`Directory.Build.props`](../../Directory.Build.props), the version the table of deprecations
 is measured against ([decision 0171](../../docs/decisions/0171-a-name-is-deprecated-before-it-is-removed.md)). Every IR file a release
-writes names that version and commit as its writer (`source.writtenBy`). So the tag must exist, and point at the commit built,
-before a file the release wrote is opened in an editor: push the tag with the release, which also publishes the tag's schemas
-there (the site is built from `main` and every tag; [site/README.md](../../site/README.md)). The IR's schemas name their version in
-their file names (`schemas/ir/<version>.schema.json`), on `main`, and need no tag.
+writes names that version and commit as its writer (`source.writtenBy`). Pushing the tag also publishes the tag's schemas at
+that address (the site is built from `main` and every tag; [site/README.md](../../site/README.md)). The IR's schemas name their
+version in their file names (`schemas/ir/<version>.schema.json`), on `main`, and need no tag.
 
-After the release, the first commit on `main` does two things, so that no name the release carried goes without a warning:
+### What the maintainer does
+
+In this order, for the first release; for a later one, from step 4:
+
+1. **Publish a placeholder of each platform package by hand.** npm sets a trusted publisher only on a package it already has,
+   so each of `@haruspex.tools/linux-x64`, `linux-arm64`, `darwin-arm64`, `darwin-x64` and `win32-x64` is published once as
+   version `0.0.0`, as `haruspex` was. 0.0.0 sorts below every release, so once a release is published npm's `latest` moves
+   to it, and no range a user writes for a release (`^0.1.0`) matches the placeholder. In an empty folder, signed in to npm
+   with two-factor authentication, for each package:
+
+   ```sh
+   npm init -y --scope=@haruspex.tools > /dev/null
+   npm pkg set name=@haruspex.tools/linux-x64 version=0.0.0 license=Apache-2.0 \
+     description="Reserved for the haruspex binary for Linux on x64; install haruspex instead." \
+     repository.type=git repository.url=git+https://github.com/haruspex-tools/haruspex.git
+   npm publish --access public
+   ```
+
+   The placeholder holds no binary, and `haruspex` 0.0.0 doesn't depend on it, so nothing installs it.
+2. **Make the environment `release`** in the repository's settings (Environments), with the maintainer as its required
+   reviewer and deployment limited to tags matching `v*`. The npm job runs in it, and npm's policy names it, so a workflow
+   edited on a branch can't publish to npm. The npm job is the first that publishes, and the attestations and the GitHub
+   Release follow it, so a release run asks for one approval, before anything is published, and a run declined leaves
+   nothing behind. The environment holds npm alone: anyone who may push a tag `v*` could push one on a commit whose
+   workflow was edited to leave the guard out, and have it attest and create a Release, as only a ruleset on tags would stop.
+3. **Set npm's trusted publisher on each of the six packages**, no more than two days before the tag is pushed: a new policy
+   that publishes nothing within two days expires. In each package's settings on npmjs.com (Trusted publishing, GitHub
+   Actions), or with `npm trust github <package> --repository haruspex-tools/haruspex --file release.yml --environment release
+   --allow-publish`: the organisation or user `haruspex-tools`, the repository `haruspex`, the workflow `release.yml`, the
+   environment `release`, and "npm publish" allowed.
+4. **Write the release's notes**, `docs/releases/<version>.md` ([`docs/releases`](../../docs/releases/README.md)), on `main`,
+   and check that `<HaruspexUpcomingVersion>` is that version.
+5. **Try a change to the workflow first**, when there is one: `gh workflow run Release --ref <branch>` from a branch holding
+   it. Run by hand, the workflow is always a dry run.
+6. **Push the tag** on the commit on `main`: `git tag v0.1.0 <commit>`, then `git push origin v0.1.0`.
+7. **Approve the npm job** when it waits for the environment's reviewer: the run's one approval.
+
+### What runs
+
+Each job waits for the one before it, and a job that fails stops the rest:
+
+1. **Check the tag** ([`packaging/release/guard.mjs`](../release/guard.mjs)): `v` and a plain `major.minor.patch`, that version
+   is `<HaruspexUpcomingVersion>`, the commit is on `main`, and the notes are there with their "Type changes" section.
+2. **Build**: CI's own native, pack and install jobs ([`build.yml`](../../.github/workflows/build.yml)) with the release's
+   version. Each binary must print `<version>+<commit>` and pass the example's check, its licences and its floors; the pack
+   script refuses one that doesn't say the version; the tarballs are installed on each platform.
+3. **Assemble**: an archive per platform (`haruspex-<version>-<rid>.tar.gz`, `.zip` for Windows) holding the binary and its
+   licences, the bill of materials (`haruspex-<version>.spdx.json`, [`sbom.mjs`](../release/sbom.mjs)), the SHA-256 of each
+   (`haruspex-<version>-checksums.txt`) and the Release's text ([`notes.mjs`](../release/notes.mjs)). Then npm reports what it
+   would publish.
+4. **Publish to npm** ([`publish.mjs`](publish.mjs)), once the maintainer approves: each platform package, then
+   `haruspex`, with provenance.
+5. **Attest** every binary, archive and npm tarball, and the bill of materials against the binaries and archives.
+6. **Create the GitHub Release**, as a draft with every file, then published. A draft an earlier run left is given its
+   title, text and files again, and refused if it holds a file the run didn't make.
+
+A run that fails part way is finished from its own page with "Re-run failed jobs": a published Release is left as it is, and
+a package already published from the same tarball is skipped. A version npm already holds from another tarball can't be
+published again; that release needs a new version.
+
+### After the release
+
+The first commit on `main` after the tag does two things, so that no name the release carried goes without a warning:
 
 1. Moves `<HaruspexUpcomingVersion>` on, to the version the next release will carry (`0.2.0`, or `1.0.0`).
 2. Copies `tests/Haruspex.Tests/Snapshots/PublicSurfaceTests.Surface.verified.txt`, the surface the release carried, to
@@ -98,7 +162,7 @@ After the release, the first commit on `main` does two things, so that no name t
 
 ## Making the tarballs
 
-CI makes them on every run (the `npm-pack` job in [the workflow](../../.github/workflows/ci.yml)), from the binaries its native
+CI makes them on every run (the `npm-pack` job in [`build.yml`](../../.github/workflows/build.yml), which CI calls), from the binaries its native
 jobs built; the `npm-install` jobs install them into an empty project on each platform and run `npx haruspex --version` and
 `npx haruspex generate`. Only a run started by hand on `main` (`gh workflow run CI --ref main`) keeps them for 30 days as the
 artifact `haruspex-npm`, and its binaries as `haruspex-<rid>`: those are the ones handed out. Every other run's artifacts
@@ -111,7 +175,8 @@ gh run download <run id> --pattern 'haruspex-*-*' --dir binaries      # the nati
 node packaging/npm/pack.mjs --binaries binaries --out artifacts/npm --commit <the run's commit>
 ```
 
-`--commit` defaults to the commit checked out. Without every platform's binary the script refuses, unless `--only` names the
+`--commit` defaults to the commit checked out. A release's tarballs are made the same way, from a release's binaries, with
+`--release <its version>`. Without every platform's binary the script refuses, unless `--only` names the
 platforms to pack, as npm names them (`--only darwin-arm64,win32-x64`). The main package lists every platform whichever are
 packed. Run it on Linux or macOS: npm on Windows packs every file as not executable, so there the script packs only the
 Windows binary. It needs Node and npm, and nothing else. `node --test 'packaging/npm/test/*.test.mjs'` runs its tests, which

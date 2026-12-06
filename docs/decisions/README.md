@@ -148,6 +148,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0172](0172-a-coverage-bar-that-can-t-fall-unnoticed.md) | 4 Dec 2026 | A coverage bar that can't fall unnoticed |
 | [0173](0173-a-session-or-server-value-is-typed-as-observed-in-every-state-a-client-can-make.md) | 5 Dec 2026 | A session or server value is typed as observed in every state a client can make |
 | [0174](0174-a-catalogue-lookup-is-nullable-whatever-the-project-defines.md) | 5 Dec 2026 | A catalogue lookup is nullable whatever the project defines |
+| [0177](0177-a-release-is-built-and-published-by-one-workflow-from-a-tag.md) | 6 Dec 2026 | A release is built and published by one workflow, from a tag on main |
 | [0179](0179-a-case-over-json-is-typed-where-it-nests-as-one-thing-in-that-place.md) | 6 Dec 2026 | A CASE over JSON is typed where it nests as one thing in that place |
 
 ## Writing a record

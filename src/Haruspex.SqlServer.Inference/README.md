@@ -603,6 +603,27 @@ The statements that return nothing but change which statements run, or how the o
   converts to the same text; and `DATENAME` of a date that isn't NULL is never NULL and never longer than 30 characters
   (`The_language_changes_values_but_no_type_or_claimed_fact_and_lasts_until_the_procedure_returns`). So each is passed
   over. No value of `DATENAME` is claimed, before one or after it, and `FORMAT` is not typed.
+- **`SET STATISTICS … OFF`**, in each form, returns nothing, and **`SET STATISTICS IO ON` and `TIME ON`** send their
+  figures as messages (3615, 3612), not rows, so each is passed over. `XML ON` and `PROFILE ON` add a result set of the plan
+  after each later statement that has one, and none after a constant, so how many result sets a call returns depends on
+  the plans: either makes the results after it unknown, on every path that may pass it
+  (`Set_statistics_off_and_io_and_time_on_return_nothing_and_xml_and_profile_on_add_plans`). A caller that turns either on
+  before the call, as a client showing a query's actual plan does, gets plans from every procedure, which no declaration
+  says: haruspex takes both as off in the callers' session, whatever a body sets.
+- **`SET IDENTITY_INSERT`** returns nothing, fires no trigger, and lasts until the procedure returns. No claim rests on it
+  being off: an identity column is never a key ("A temporary table's keys"), and an insert it allows writes the column's
+  value as it writes any other column's. One that fails, on a second table (8107) or a table that isn't there (1088), ends
+  the batch or reaches `CATCH`, as any statement may
+  (`Set_identity_insert_returns_nothing_lasts_until_the_procedure_returns_and_a_failure_ends_the_batch`).
+- **A DDL statement** returns nothing itself, but fires a DDL event, and a DDL trigger for that event, in the database or on
+  the server, returns its result sets to the caller where the statement is
+  (`A_ddl_statement_of_a_body_fires_a_ddl_trigger_whose_results_reach_the_caller`). DDL triggers are not read, and those on
+  the server are in no database's project, so the results after one are unknown, with a reason naming the event:
+  `ALTER TABLE … CHECK` or `NOCHECK CONSTRAINT` on a permanent table (`ALTER_TABLE`), a permanent table's `CREATE TABLE`
+  (`CREATE_TABLE`), `ALTER FULLTEXT INDEX` (`ALTER_FULLTEXT_INDEX`) and `DROP LOGIN` (`DROP_LOGIN`, a server event). A
+  temporary table's statements fire none. What a `NOCHECK` does to a check's claims doesn't wait for the walk: one anywhere
+  in the project, in a body the walk stops in included, withdraws them (`ConstraintTrust`), and a permanent table a body
+  creates is never read from the project's definition of its name (a table change, `WeakeningStatements`).
 
 ## Result sets are positional
 
@@ -999,7 +1020,7 @@ which would make every procedure that writes a table of another database unknown
 CLI writes `file:line:column: warning HAR2101: … is written here but is not defined in the project, …`. The same goes for a table
 of another database, a synonym for an object outside the project, and a table a view reads that the project does not
 define. DDL triggers are not read: no
-write fires them. A trigger disabled by `DISABLE TRIGGER` is still counted, which only claims less.
+write fires them, and the walk stops at a DDL statement, which does ("Flow statements"). A trigger disabled by `DISABLE TRIGGER` is still counted, which only claims less.
 
 ## Cursors
 

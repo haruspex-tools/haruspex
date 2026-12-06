@@ -1,0 +1,260 @@
+name: Build
+
+# The native binaries and the npm tarballs made from them, as a preview (CI, ci.yml) or as a release (release.yml). One
+# reusable workflow, called by both, rather than a composite action: a composite action holds steps but not a job's matrix or
+# its runner, so each caller would keep its own list of platforms and runners, and the release's could drift from what CI
+# builds and tests on every pull request. Called from a workflow, its permissions are at most the caller's.
+on:
+  workflow_call:
+    inputs:
+      release:
+        description: >-
+          A release's version (0.1.0), the tag's without its v, which the binaries are built as and the packages carry; empty
+          for a preview, whose version comes from the commit.
+        type: string
+        default: ""
+      artifact-prefix:
+        description: >-
+          Put before each artifact's name, so that a run whose artifacts aren't handed out never uploads under a name that is
+          (ci.yml says which runs' are). Empty for the names the README gives.
+        type: string
+        default: ""
+      artifact-days:
+        description: How many days the artifacts are kept.
+        type: number
+        default: 1
+
+# Read-only: these jobs build and test, and never write to the repository.
+permissions:
+  contents: read
+
+env:
+  ARTIFACTS: ${{ inputs.artifact-prefix }}
+  RELEASE: ${{ inputs.release }}
+
+jobs:
+  native:
+    name: Native binary (${{ matrix.rid }})
+    # The command line compiled ahead of time for each platform, so that a change which breaks trimming or Native AOT fails
+    # here rather than at a release. Each binary then checks the example's committed module, which runs every step from
+    # reading the project to comparing the IR, and is kept as an artifact of the run with the licences that must go with
+    # it (packaging/licenses/README.md).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # A named image, not ubuntu-latest, since the build image sets the binary's floors (packaging/npm/floors.mjs): its
+          # glibc bounds the newest symbol version the binary can use, and Ubuntu 26.04's runner installs the x86-64-v3
+          # variant of glibc's startup files, whose note makes the binary need x86-64-v3. 24.04 is the arm64 leg's release,
+          # with the plain amd64 packages. Moving to another image is a change here, checked by the floors step.
+          - os: ubuntu-24.04
+            rid: linux-x64
+          - os: windows-latest
+            rid: win-x64
+          - os: macos-latest
+            rid: osx-arm64
+          # Each platform the npm packages ship a binary for is built on its own machine, since Native AOT doesn't compile
+          # for another OS and needs a sysroot for another CPU. Arm64 Linux runners serve private repositories since
+          # January 2026; macos-15-intel is the last Intel macOS image, supported until autumn 2027.
+          - os: ubuntu-24.04-arm
+            rid: linux-arm64
+          - os: macos-15-intel
+            rid: osx-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Actions are pinned to commit SHAs, not tags, because a tag can be moved.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      # Native AOT links with the platform's toolchain: clang on Linux (and zlib's headers), Xcode on macOS and the C++
+      # build tools on Windows, which those runners have already.
+      - run: sudo apt-get update -q && sudo apt-get install -y -q clang zlib1g-dev
+        if: runner.os == 'Linux'
+
+      # The locked restore first (locked on CI, as in build-and-test): it checks every package the command is built from
+      # against the committed lock files, content hashes included, and leaves the checked copies in the packages folder,
+      # where the publish's restore finds them.
+      - run: dotnet restore src/Haruspex.Cli
+
+      # The AOT compiler and the runtime pack it links come as packages per platform, whose version is the SDK's: the
+      # newest patch of global.json's feature band that setup-dotnet finds, since global.json rolls forward to the latest
+      # patch, so a later SDK brings a later compiler and runtime. The committed lock files don't list them, since an
+      # ordinary build doesn't need them, and the runtime identifier changes every lock file, so this restore can't be
+      # locked (src/Haruspex.Cli/Haruspex.Cli.csproj says more); everything but those packs was checked above. Trim and AOT
+      # warnings are errors, as every warning is. The publish also puts the licences beside the binary. A release is built
+      # as one (packaging/npm/README.md, "A release"): without a suffix, naming its tag's schemas, and refused by the build
+      # unless its version is HaruspexUpcomingVersion. The platform and the version come in through the environment, so that
+      # no expression is expanded into the script.
+      - run: |
+          release=()
+          if [ -n "$RELEASE" ]; then release=(-p:HaruspexRelease=true "-p:VersionPrefix=$RELEASE"); fi
+          dotnet publish src/Haruspex.Cli --configuration Release --runtime "$RID" \
+            -p:HaruspexNativeAot=true -p:RestoreLockedMode=false "${release[@]}" --output publish
+        env:
+          RID: ${{ matrix.rid }}
+
+      # The version the binary says is the one its packages will carry, with the commit after a +: a release's, or the
+      # preview's that the commit names (packaging/npm/version.mjs). The pack script checks the same string in the file; this
+      # checks what the user sees.
+      - run: |
+          expected="${RELEASE:-0.0.0-preview-${GITHUB_SHA:0:8}}+$GITHUB_SHA"
+          actual="$(publish/haruspex --version | tr -d '\r')"
+          echo "$actual"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::the binary says $actual, and should say $expected"
+            exit 1
+          fi
+
+      - run: ../../publish/haruspex check
+        working-directory: examples/greenhouse
+
+      # Before the upload, so that a binary is never handed out without its licences: the same check npm-pack runs again.
+      # Node is the version the other jobs pin; the platform comes in through the environment.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - run: node packaging/npm/licenses.mjs publish "$RID"
+        env:
+          RID: ${{ matrix.rid }}
+
+      # A Linux binary needs no newer glibc, and no higher x86-64 level, than packaging/npm/README.md says: objdump -T and
+      # readelf -n, read against the floors the script holds. Before the upload, so that a binary that would refuse to start
+      # on a machine the README names is never handed out.
+      - run: node packaging/npm/floors.mjs publish/haruspex "$RID"
+        if: runner.os == 'Linux'
+        env:
+          RID: ${{ matrix.rid }}
+
+      # The binary with its licences; npm-pack refuses one without them. The artifact's root is publish/, the paths'
+      # common folder, so it holds haruspex (or haruspex.exe), LICENSE and licenses/.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.ARTIFACTS }}haruspex-${{ matrix.rid }}
+          path: |
+            publish/haruspex
+            publish/haruspex.exe
+            publish/LICENSE
+            publish/licenses/
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact-days }}
+
+  npm-pack:
+    name: Pack the npm tarballs
+    # The npm packages (packaging/npm/README.md) made from the binaries the native jobs built, kept as one artifact: a
+    # preview's, which a private application can install from the files, or a release's, which release.yml publishes.
+    needs: native
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      # This run's native artifacts, each into a folder of its own name, then renamed haruspex-<rid> without the run's
+      # prefix, as the pack script reads them.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ env.ARTIFACTS }}haruspex-*-*
+          path: downloaded
+
+      - run: |
+          mkdir binaries
+          for artifact in downloaded/*; do mv "$artifact" "binaries/${artifact#downloaded/"$ARTIFACTS"}"; done
+          ls binaries
+
+      # The commit is the one checked out, which the script checks each binary was built from, at the release's version or
+      # the preview's; it also refuses a binary whose artifact lacks a licence that must go with it.
+      - run: node packaging/npm/pack.mjs --binaries binaries --out npm ${RELEASE:+--release "$RELEASE"}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.ARTIFACTS }}haruspex-npm
+          path: npm/*.tgz
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact-days }}
+
+  npm-install:
+    name: Install the npm tarballs (${{ matrix.platform }})
+    # The tarballs installed as an application would install them, into an empty project outside the checkout, and the
+    # command run through npx: a launcher that can't find its binary, or a package without one, fails here.
+    needs: npm-pack
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux-x64
+          - os: ubuntu-24.04-arm
+            platform: linux-arm64
+          - os: macos-latest
+            platform: darwin-arm64
+          - os: macos-15-intel
+            platform: darwin-x64
+          - os: windows-latest
+            platform: win32-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # For the fixture the command runs on.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      # The name npm-pack uploaded under, from the same ARTIFACTS.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ env.ARTIFACTS }}haruspex-npm
+          path: ${{ runner.temp }}/npm
+
+      # The main package and this platform's, as the README's Install section says. Offline, so npm never asks the
+      # registry for the other platform packages, which this run didn't publish; it skips them, since they are optional.
+      # These are this run's own tarballs, so zizmor's concern (a package from outside a lockfile) doesn't arise. The main
+      # package's tarball is haruspex-<version>.tgz, which begins with a digit; the platform packages' are haruspex.tools-…
+      # Paths are relative because Windows' are written with backslashes, which bash would read as escapes in a glob.
+      - name: Install into an empty project
+        working-directory: ${{ runner.temp }}
+        run: | # zizmor: ignore[adhoc-packages]
+          mkdir app
+          cd app
+          npm init -y > /dev/null
+          npm install --offline --ignore-scripts --no-audit --no-fund ../npm/haruspex-[0-9]*.tgz "../npm/haruspex.tools-$PLATFORM-"*.tgz
+          ls "node_modules/@haruspex.tools"
+        env:
+          PLATFORM: ${{ matrix.platform }}
+
+      # --no: run the command installed in the project, never one fetched from the registry; and -- before it, or npx reads
+      # --version as its own. The version is the release's or the preview's, with the commit the binary was built from, which
+      # must be this run's.
+      - name: Run the command
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          expected="${RELEASE:-0.0.0-preview-${GITHUB_SHA:0:8}}+$GITHUB_SHA"
+          npx --no -- haruspex --version | tr -d '\r' | tee version.txt
+          test "$(cat version.txt)" = "$expected"
+          npx --no -- haruspex generate "$GITHUB_WORKSPACE/tests/fixtures/orders/database" --include 'sales.*' --out db
+          test -s db/haruspex.ir.json
+          test -s db/haruspex.zod.ts
