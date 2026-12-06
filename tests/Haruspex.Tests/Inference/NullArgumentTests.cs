@@ -39,6 +39,7 @@ public partial class NullArgumentTests
     [InlineData("SELECT t.id FROM dbo.t AS t;\nIF @x IS NULL THROW 50001, N'x is required', 1;")]
     [InlineData("CREATE TABLE #seen (id int);\nINSERT INTO #seen VALUES (1);\nIF @x IS NULL THROW 50001, N'x is required', 1;")]
     [InlineData("DECLARE @seen TABLE (id int);\nINSERT INTO @seen VALUES (1);\nIF @x IS NULL THROW 50001, N'x is required', 1;")]
+    [InlineData("SET STATISTICS XML OFF;\nSET STATISTICS IO, TIME ON;\nSET IDENTITY_INSERT dbo.t ON;\nIF @x IS NULL THROW 50001, N'x is required', 1;")]
     public void A_parameter_whose_every_null_path_ends_in_an_error_is_refused(string body)
     {
         var parameter = Parameter(body);

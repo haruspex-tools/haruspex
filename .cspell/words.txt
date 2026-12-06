@@ -37,6 +37,7 @@ dflt
 dropextendedproperty
 dropserver
 eomonth
+eventdata
 executesql
 filegroup
 filegroupproperty
@@ -138,6 +139,7 @@ semanticsimilaritydetailstable
 semanticsimilaritytable
 serverproperty
 sessionproperty
+showplan
 smalldatetime
 smalldatetimefromparts
 smallint
