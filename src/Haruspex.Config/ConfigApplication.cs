@@ -45,6 +45,12 @@ public static class ConfigApplication
     }
 
     /// <summary>
+    /// How a warning that a declaration agrees with the inference (<see cref="ConfigCodes.DeclarationAgrees"/>) ends, which a
+    /// combined run replaces where the baseline needs the declaration to list its results.
+    /// </summary>
+    public const string RemoveDeclaration = "Remove the declaration.";
+
+    /// <summary>
     /// The reasons for results that the project cannot show, which only a declaration can supply. <see cref="Apply"/> reports
     /// every unknown with one of them, with what to declare (<see cref="ConfigCodes.ResultsToDeclare"/>,
     /// <see cref="ConfigCodes.UnknownAfterCall"/>), so nothing else needs to.

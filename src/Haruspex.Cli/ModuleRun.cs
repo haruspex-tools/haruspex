@@ -43,7 +43,8 @@ internal static class ModuleRun
         if (combined is not Succeeded<Typed> { Value: { Kept.Count: > 0 } typed } succeeded)
             return combined;
         return new Succeeded<Typed>(typed, [.. succeeded.Diagnostics.Select(d => d.Code == ConfigCodes.DeclarationAgrees && d.At is { } at && typed.Kept.TryGetValue(at, out var keep)
-            ? d with { Message = d.Message[..^CombinedTypes.Remove.Length] + keep }
+                && d.Message.EndsWith(ConfigApplication.RemoveDeclaration, StringComparison.Ordinal)
+            ? d with { Message = d.Message[..^ConfigApplication.RemoveDeclaration.Length] + keep }
             : d)]);
     }
 

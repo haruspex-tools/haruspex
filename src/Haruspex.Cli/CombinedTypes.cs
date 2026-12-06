@@ -30,22 +30,21 @@ internal static class CombinedTypes
             [.. combined.Findings.Select(f => Said(f, own, project, baseline.IsIr, shown)), .. ValuesUnknown(own, combined.Document, project, baseline.IsIr, shown)]));
     }
 
-    /// <summary>How HAR4202 ends where nothing needs the declaration it names.</summary>
-    public const string Remove = "Remove the declaration.";
-
     /// <summary>
-    /// What HAR4202 says instead of <see cref="Remove"/>, at each declaration of results in the config file that the baseline needs
+    /// What HAR4202 says instead of <see cref="ConfigApplication.RemoveDeclaration"/>, at each declaration of results in the config file that the baseline needs
     /// to list them: a baseline given as its source is read with the declaration, which lists them; an IR baseline that can't list
     /// them would be, given as its source. Removing it would leave the combined results unlisted, so it is kept until the baseline
     /// moves on. A declaration in the SQL is the release's own (decision 0152), which the deployed database's SQL doesn't take from
-    /// it, so it can go; and so can one an IR baseline was written with, which lists its results already.
+    /// it, so it can go; and so can one an IR baseline was written with, which lists its results already. The SQL's declarations
+    /// never reach <paramref name="config"/>: they are merged into a copy of it inside inference (<c>SqlProject.Infer</c>), so
+    /// every declaration here is the config file's.
     /// Why: docs/decisions/0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md.
     /// </summary>
     public static IReadOnlyDictionary<DiagnosticLocation, string> Kept(Baseline baseline, HaruspexConfig config, string shown)
     {
         const string Later = "Remove it once the baseline moves on to a release whose results can be listed.";
         var kept = new Dictionary<DiagnosticLocation, string>();
-        foreach (var entry in config.Procedures.OfType<DeclaredResultsOverride>().Where(e => e.DeclaredBy is null))
+        foreach (var entry in config.Procedures.OfType<DeclaredResultsOverride>())
         {
             var id = entry.Procedure.ToString();
             var needed = baseline.IsIr

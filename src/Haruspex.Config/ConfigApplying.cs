@@ -283,7 +283,7 @@ internal sealed class ConfigApplying
             ? ConfigCodes.DeclarationDisagrees.At(DeclaredAt(entry),
                 $"haruspex infers the results of {id}, and {Declaration(entry)} disagrees at {difference} A declaration is for results that can't be inferred; to correct inferred results, override a path under \"paths\".")
             : ConfigCodes.DeclarationAgrees.At(DeclaredAt(entry),
-                $"{DeclaredResults(entry)} agree with the inference, which already infers the results of {id}. Remove the declaration."));
+                $"{DeclaredResults(entry)} agree with the inference, which already infers the results of {id}. {ConfigApplication.RemoveDeclaration}"));
 
     /// <summary>
     /// Where an entry's results are declared: in the entry, or by the property in the SQL that names their file

@@ -1,3 +1,6 @@
+using Haruspex.Cli;
+using Haruspex.Ir;
+
 namespace Haruspex.Tests.Cli;
 
 /// <summary>
@@ -62,6 +65,22 @@ public partial class GenerateBaselineTests
         Assert.Contains("  1  unknown in the baseline only, as the warnings say\n", output, StringComparison.Ordinal);
         Assert.DoesNotContain("only a declaration can give", output, StringComparison.Ordinal);
         EachCountedUnknownIsNamedOnce(folder, output, error);
+    }
+
+    [Fact]
+    public void A_declaration_an_ir_baseline_was_written_with_is_still_asked_to_go()
+    {
+        // Case D against an IR file written from the deployed database with the declaration: it lists its results already, and
+        // nothing reads the config file into it again, so the release's declaration lists nothing either database needs.
+        using var folder = Project(GetOrderIdDynamically, GetOrderId);
+        folder.File("haruspex.json", Config[..^1] + DeclaredOrderId);
+        Assert.Equal(0, Run(folder, "generate", "release/db", "--out", "release").ExitCode);
+        Assert.NotNull(IrJsonReader.Read(File.ReadAllText(Path.Combine(folder.Path, "release", HaruspexCli.IrFileName))).Objects.Single(o => o.Id == "shop.get_order").Results);
+
+        var (exitCode, _, error) = Run(folder, "generate", "--baseline", "release/haruspex.ir.json");
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal($"{Agrees} Remove the declaration.\n", error);
     }
 
     [Theory]
