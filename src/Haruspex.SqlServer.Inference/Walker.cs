@@ -303,6 +303,20 @@ internal sealed partial class Walker
             // Waitfor_delay_and_time_return_nothing_and_waitfor_receive_returns_a_result_set).
             case WaitForStatement { WaitForOption: WaitForOption.Delay or WaitForOption.Time }:
                 return Continue(state);
+
+            // SET STATISTICS … OFF returns nothing, and IO and TIME ON send their figures as messages, not rows. XML and PROFILE
+            // ON add a result set of the plan after each later statement that has one, and none after a constant, so they stay
+            // unknown (Blocked), with every path after them (observed:
+            // Set_statistics_off_and_io_and_time_on_return_nothing_and_xml_and_profile_on_add_plans).
+            case SetStatisticsStatement statistics when !statistics.IsOn || (statistics.Options & ~(SetStatisticsOptions.IO | SetStatisticsOptions.Time)) == SetStatisticsOptions.None:
+                return Continue(state);
+
+            // SET IDENTITY_INSERT returns nothing, fires no trigger and lasts until the procedure returns. No claim rests on it
+            // being off: an identity column is never a key, and an insert it allows writes the column's value as any other
+            // column's. One that fails (8107, 1088) ends the batch or reaches CATCH, as any statement may (observed:
+            // Set_identity_insert_returns_nothing_lasts_until_the_procedure_returns_and_a_failure_ends_the_batch).
+            case SetIdentityInsertStatement:
+                return Continue(state);
             case ExecuteAsStatement impersonate:
                 return Impersonated(impersonate, state);
             case RevertStatement:
@@ -438,12 +452,33 @@ internal sealed partial class Walker
     private Outcome Blocked(TSqlStatement statement)
     {
         var keyword = statement.ScriptTokenStream[statement.FirstTokenIndex].Text.ToUpperInvariant();
-        blocker ??= new UnknownShape(
-            IrUnknownReason.UnsupportedStatement,
-            $"{keyword} is not modelled yet, so the procedure's result sets cannot be listed.",
-            At(statement));
+        var why = statement switch
+        {
+            SetStatisticsStatement => "SET STATISTICS XML or PROFILE ON adds a result set of the plan after each later statement that has one, which is not modelled",
+            _ when DdlEvent(statement) is var (named, fired, where) => $"{named} fires the DDL event {fired}, and a DDL trigger {where} may return result sets for it; haruspex doesn't read DDL triggers",
+            _ => $"{keyword} is not modelled yet",
+        };
+        blocker ??= new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{why}, so the procedure's result sets cannot be listed.", At(statement));
         return Outcome.Ends;
     }
+
+    /// <summary>
+    /// What a statement the walk stops at is, with the DDL event it fires and where a trigger for it may be, for the statements
+    /// that return nothing themselves: a DDL trigger's result sets reach the caller where the statement is (observed:
+    /// A_ddl_statement_of_a_body_fires_a_ddl_trigger_whose_results_reach_the_caller). A temporary table's statements, which the
+    /// walk models, fire none.
+    /// </summary>
+    private static (string Named, string Fired, string Where)? DdlEvent(TSqlStatement statement) => statement switch
+    {
+        AlterTableConstraintModificationStatement => ("ALTER TABLE … CHECK or NOCHECK CONSTRAINT", "ALTER_TABLE", InDatabaseOrServer),
+        CreateTableStatement => ("CREATE TABLE of a permanent table", "CREATE_TABLE", InDatabaseOrServer),
+        AlterFullTextIndexStatement => ("ALTER FULLTEXT INDEX", "ALTER_FULLTEXT_INDEX", InDatabaseOrServer),
+        DropLoginStatement => ("DROP LOGIN", "DROP_LOGIN", "on the server"),
+        _ => null,
+    };
+
+    /// <summary>Where a trigger for a database's DDL event may be: a server's DDL trigger may cover those events too.</summary>
+    private const string InDatabaseOrServer = "in the database or on the server";
 
     private static Outcome Join(Outcome a, Outcome b, SourceLocation at) => new(
         FlowState.Join(a.Next, b.Next, at),

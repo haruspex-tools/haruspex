@@ -216,4 +216,128 @@ public partial class StatementFlowTests
 
         AssertUnknown(doc, "results", IrUnknownReason.UnsupportedStatement);
     }
+
+    // ---- SET STATISTICS and SET IDENTITY_INSERT ------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("SET STATISTICS XML OFF;")]
+    [InlineData("SET STATISTICS PROFILE OFF;")]
+    [InlineData("SET STATISTICS IO OFF;")]
+    [InlineData("SET STATISTICS TIME OFF;")]
+    [InlineData("SET STATISTICS XML, PROFILE, IO, TIME OFF;")]
+    [InlineData("SET STATISTICS IO ON;")]
+    [InlineData("SET STATISTICS TIME ON;")]
+    [InlineData("SET STATISTICS IO, TIME ON;")]
+    public void Set_statistics_off_and_io_and_time_on_return_nothing_and_change_no_type(string set)
+    {
+        // Observed: Set_statistics_off_and_io_and_time_on_return_nothing_and_xml_and_profile_on_add_plans. IO and TIME send
+        // their figures as messages.
+        var doc = Procedure(set + "\nSELECT t.id, t.status FROM dbo.t AS t;");
+
+        Assert.Single(Results(doc));
+        Assert.False(Field(doc, "id").Nullable);
+        Assert.NotNull(Scalar(Field(doc, "status")).Facets!.Values);
+    }
+
+    [Theory]
+    [InlineData("SET STATISTICS XML ON;")]
+    [InlineData("SET STATISTICS PROFILE ON;")]
+    [InlineData("SET STATISTICS IO, XML ON;")]
+    [InlineData("SET STATISTICS XML ON;\nSET STATISTICS XML OFF;")]
+    [InlineData("IF @x = 1 SET STATISTICS XML ON; ELSE SET STATISTICS XML OFF;")]
+    [InlineData("IF @x = 1 SET STATISTICS PROFILE ON;")]
+    public void Set_statistics_xml_or_profile_on_makes_the_results_unknown_on_every_path_after_it(string set)
+    {
+        // Observed: Set_statistics_off_and_io_and_time_on_return_nothing_and_xml_and_profile_on_add_plans. Either adds a
+        // result set of the plan after each later statement that has one, which a constant doesn't.
+        var doc = Procedure(set + "\nSELECT t.id FROM dbo.t AS t;", "@x int");
+
+        AssertUnknown(doc, "results", IrUnknownReason.UnsupportedStatement);
+        Assert.Contains("plan", Unknown(doc, "results").Detail, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("SET IDENTITY_INSERT dbo.t ON;")]
+    [InlineData("SET IDENTITY_INSERT dbo.t OFF;")]
+    [InlineData("SET IDENTITY_INSERT t ON;\nSET IDENTITY_INSERT t OFF;")]
+    public void Set_identity_insert_returns_nothing_and_changes_no_type(string set)
+    {
+        // Observed: Set_identity_insert_returns_nothing_lasts_until_the_procedure_returns_and_a_failure_ends_the_batch. No
+        // claim rests on it being off: an identity column is never a key (An_identity_select_into_makes_is_no_key), and an
+        // insert it allows writes the identity column's value as any other column's.
+        var doc = Procedure(set + "\nSELECT t.id, t.status FROM dbo.t AS t;");
+
+        Assert.Single(Results(doc));
+        Assert.False(Field(doc, "id").Nullable);
+        Assert.NotNull(Scalar(Field(doc, "status")).Facets!.Values);
+    }
+
+    [Fact]
+    public void An_insert_set_identity_insert_allows_writes_the_identity_columns_value()
+    {
+        var doc = Procedure("""
+            CREATE TABLE #o (id int IDENTITY(1, 1) NOT NULL, n int NULL);
+            SET IDENTITY_INSERT #o ON;
+            INSERT INTO #o (id, n) VALUES (-5, 1);
+            SET IDENTITY_INSERT #o OFF;
+            INSERT INTO #o (n) VALUES (NULL);
+            SELECT o.id, o.n FROM #o AS o;
+            """);
+
+        Assert.Equal("int", Scalar(Field(doc, "id")).Sql);
+        Assert.False(Field(doc, "id").Nullable);
+        Assert.True(Field(doc, "n").Nullable);
+    }
+
+    // ---- DDL statements, which fire DDL triggers -------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("ALTER TABLE dbo.t NOCHECK CONSTRAINT ck_t_status;", "ALTER_TABLE")]
+    [InlineData("ALTER TABLE dbo.t CHECK CONSTRAINT ALL;", "ALTER_TABLE")]
+    [InlineData("ALTER TABLE dbo.t WITH CHECK CHECK CONSTRAINT ck_t_status;", "ALTER_TABLE")]
+    [InlineData("CREATE TABLE dbo.audit_log (id int NOT NULL, note nvarchar(20) NULL);", "CREATE_TABLE")]
+    [InlineData("ALTER FULLTEXT INDEX ON dbo.t SET CHANGE_TRACKING OFF;", "ALTER_FULLTEXT_INDEX")]
+    [InlineData("ALTER FULLTEXT INDEX ON dbo.t START FULL POPULATION;", "ALTER_FULLTEXT_INDEX")]
+    [InlineData("DROP LOGIN app_reader;", "DROP_LOGIN")]
+    public void A_ddl_statement_makes_the_results_unknown_since_a_ddl_trigger_may_return_results(string ddl, string ddlEvent)
+    {
+        // Observed: A_ddl_statement_of_a_body_fires_a_ddl_trigger_whose_results_reach_the_caller. The statement returns nothing
+        // itself, but a DDL trigger, in the database or on the server, may, and haruspex doesn't read DDL triggers.
+        var doc = Procedure(ddl + "\nSELECT t.id FROM dbo.t AS t;");
+
+        AssertUnknown(doc, "results", IrUnknownReason.UnsupportedStatement);
+        var detail = Unknown(doc, "results").Detail;
+        Assert.Contains(ddlEvent, detail, StringComparison.Ordinal);
+        Assert.Contains("DDL trigger", detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_nocheck_in_another_procedure_still_withdraws_the_checks_claims()
+    {
+        // ConstraintTrust reads a NOCHECK wherever it is, a procedure that is itself unknown included, since it may run
+        // (A_constraint_disabled_by_nocheck_checks_no_row_and_is_not_trusted).
+        (string, string)[] files = [
+            ("tables.sql", Tables),
+            ("load.sql", "CREATE PROCEDURE dbo.load AS\nSET IDENTITY_INSERT dbo.t ON;\nALTER TABLE dbo.t NOCHECK CONSTRAINT ck_t_status;\nALTER TABLE dbo.t CHECK CONSTRAINT ck_t_status;"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS\nSELECT t.status FROM dbo.t AS t;"),
+        ];
+
+        Assert.Null(Scalar(Field(InferProcedure.Infer("dbo.p", files), "status")).Facets?.Values);
+        AssertUnknown(InferProcedure.Infer("dbo.load", files), "results", IrUnknownReason.UnsupportedStatement);
+    }
+
+    [Fact]
+    public void A_permanent_table_a_body_creates_is_never_read_from_the_projects_definition_of_its_name()
+    {
+        // The CREATE TABLE stops the walk of its own procedure (above), and it may run before any other procedure's read of
+        // that name, so such a read is not typed from the project's definition (WeakeningStatements, a table change).
+        (string, string)[] files = [
+            ("tables.sql", Tables),
+            ("make.sql", "CREATE PROCEDURE dbo.make AS\nCREATE TABLE dbo.t (id bigint NULL);\nSELECT t.id FROM dbo.t AS t;"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS\nSELECT t.id FROM dbo.t AS t;"),
+        ];
+
+        AssertUnknown(InferProcedure.Infer("dbo.make", files), "results", IrUnknownReason.UnsupportedStatement);
+        Assert.Equal(IrUnknownReason.UnsupportedSource, Assert.Single(InferProcedure.Infer("dbo.p", files).Unknowns).Reason);
+    }
 }
