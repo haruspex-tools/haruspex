@@ -1,0 +1,162 @@
+// The bill of materials over stand-in binaries, a stand-in lock file and stand-in packages folder: what it lists, how the
+// parts relate, and that it is the same bytes each time.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { sbom } from "../sbom.mjs";
+
+const commit = "250ced9cf25efd9ec2e16ef8097da6b11961ec92";
+const created = "2026-12-06T10:00:00Z";
+let root;
+let binaries;
+let lock;
+let packages;
+
+const rids = ["linux-x64", "win-x64"];
+
+before(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), "haruspex-sbom-"));
+  binaries = path.join(root, "binaries");
+  for (const rid of rids) {
+    const folder = path.join(binaries, `haruspex-${rid}`);
+    fs.mkdirSync(path.join(folder, "licenses", `Microsoft.NETCore.App.Runtime.NativeAOT.${rid}.10.0.15`), { recursive: true });
+    fs.mkdirSync(path.join(folder, "licenses", `runtime.${rid}.Microsoft.DotNet.ILCompiler.10.0.15`), { recursive: true });
+    fs.mkdirSync(path.join(folder, "licenses", "NodaTime.3.3.1"), { recursive: true });
+    fs.writeFileSync(path.join(folder, rid.startsWith("win") ? "haruspex.exe" : "haruspex"), `binary for ${rid}`);
+  }
+  lock = path.join(root, "packages.lock.json");
+  fs.writeFileSync(
+    lock,
+    JSON.stringify({
+      version: 1,
+      dependencies: {
+        "net10.0": {
+          "System.CommandLine": { type: "Direct", requested: "[2.0.14, )", resolved: "2.0.14", contentHash: Buffer.alloc(64, 1).toString("base64") },
+          NodaTime: { type: "Transitive", resolved: "3.3.1", contentHash: Buffer.alloc(64, 2).toString("base64") },
+          "haruspex.ir": { type: "Project" },
+          YamlDotNet: { type: "CentralTransitive", requested: "[18.1.0, )", resolved: "18.1.0", contentHash: Buffer.alloc(64, 3).toString("base64") },
+        },
+      },
+    }),
+  );
+  packages = path.join(root, "nuget");
+  for (const [id, version, license] of [["System.CommandLine", "2.0.14", "MIT"], ["NodaTime", "3.3.1", "Apache-2.0"]]) {
+    const folder = path.join(packages, id.toLowerCase(), version);
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(
+      path.join(folder, `${id.toLowerCase()}.nuspec`),
+      `<?xml version="1.0"?>\n<package><metadata><id>${id}</id><license type="expression">${license}</license></metadata></package>\n`,
+    );
+  }
+  // YamlDotNet's nuspec is left out: its licence is then not asserted.
+});
+
+after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+const make = () => sbom({ binaries, version: "0.1.0", commit, created, lock, packages });
+
+test("is an SPDX 2.3 document for the release, dated at the commit", () => {
+  const doc = make();
+  assert.equal(doc.spdxVersion, "SPDX-2.3");
+  assert.equal(doc.dataLicense, "CC0-1.0");
+  assert.equal(doc.SPDXID, "SPDXRef-DOCUMENT");
+  assert.equal(doc.name, "haruspex-0.1.0");
+  assert.equal(doc.documentNamespace, "https://github.com/haruspex-tools/haruspex/releases/download/v0.1.0/haruspex-0.1.0.spdx.json");
+  assert.equal(doc.creationInfo.created, created);
+});
+
+test("describes each platform's binary, by its SHA-256, at the release's version", () => {
+  const doc = make();
+  const described = doc.relationships.filter((r) => r.relationshipType === "DESCRIBES").map((r) => r.relatedSpdxElement);
+  assert.deepEqual(described, ["SPDXRef-haruspex-linux-x64", "SPDXRef-haruspex-win-x64"]);
+  const linux = doc.packages.find((p) => p.SPDXID === "SPDXRef-haruspex-linux-x64");
+  assert.equal(linux.name, "haruspex");
+  assert.equal(linux.versionInfo, "0.1.0");
+  assert.equal(linux.licenseDeclared, "Apache-2.0");
+  assert.deepEqual(linux.checksums, [
+    { algorithm: "SHA256", checksumValue: crypto.createHash("sha256").update("binary for linux-x64").digest("hex") },
+  ]);
+  assert.equal(linux.downloadLocation, "https://github.com/haruspex-tools/haruspex/releases/download/v0.1.0/haruspex-0.1.0-linux-x64.tar.gz");
+  const windows = doc.packages.find((p) => p.SPDXID === "SPDXRef-haruspex-win-x64");
+  assert.match(windows.downloadLocation, /haruspex-0\.1\.0-win-x64\.zip$/);
+  assert.ok(windows.externalRefs.some((r) => r.referenceLocator === `pkg:github/haruspex-tools/haruspex@${commit}`));
+});
+
+test("each binary contains every library the lock file resolves, and no project", () => {
+  const doc = make();
+  const ids = doc.packages.filter((p) => p.externalRefs?.some((r) => r.referenceLocator.startsWith("pkg:nuget/"))).map((p) => p.name);
+  assert.ok(ids.includes("System.CommandLine") && ids.includes("NodaTime") && ids.includes("YamlDotNet"));
+  assert.ok(!ids.includes("haruspex.ir"), "a project is part of haruspex, not a package of its own");
+  for (const rid of rids) {
+    const contains = doc.relationships
+      .filter((r) => r.spdxElementId === `SPDXRef-haruspex-${rid}` && r.relationshipType === "CONTAINS")
+      .map((r) => r.relatedSpdxElement);
+    for (const library of ["SPDXRef-nuget-System.CommandLine-2.0.14", "SPDXRef-nuget-NodaTime-3.3.1", "SPDXRef-nuget-YamlDotNet-18.1.0"]) {
+      assert.ok(contains.includes(library), `${rid} contains ${library}`);
+    }
+  }
+});
+
+test("a library carries its licence from its package, its purl and its content hash", () => {
+  const doc = make();
+  const commandLine = doc.packages.find((p) => p.SPDXID === "SPDXRef-nuget-System.CommandLine-2.0.14");
+  assert.equal(commandLine.versionInfo, "2.0.14");
+  assert.equal(commandLine.licenseDeclared, "MIT");
+  assert.equal(commandLine.licenseConcluded, "NOASSERTION");
+  assert.deepEqual(commandLine.checksums, [{ algorithm: "SHA512", checksumValue: Buffer.alloc(64, 1).toString("hex") }]);
+  assert.ok(commandLine.externalRefs.some((r) => r.referenceLocator === "pkg:nuget/System.CommandLine@2.0.14"));
+  // A licence its package doesn't state is not asserted, never guessed.
+  assert.equal(doc.packages.find((p) => p.name === "YamlDotNet").licenseDeclared, "NOASSERTION");
+});
+
+test("each binary contains its own platform's runtime, and was built by its own platform's compiler", () => {
+  const doc = make();
+  for (const rid of rids) {
+    const runtime = `SPDXRef-nuget-Microsoft.NETCore.App.Runtime.NativeAOT.${rid}-10.0.15`;
+    const compiler = `SPDXRef-nuget-runtime.${rid}.Microsoft.DotNet.ILCompiler-10.0.15`;
+    assert.ok(doc.packages.some((p) => p.SPDXID === runtime), runtime);
+    assert.ok(
+      doc.relationships.some(
+        (r) => r.spdxElementId === `SPDXRef-haruspex-${rid}` && r.relationshipType === "CONTAINS" && r.relatedSpdxElement === runtime,
+      ),
+    );
+    assert.ok(
+      doc.relationships.some(
+        (r) => r.spdxElementId === compiler && r.relationshipType === "BUILD_TOOL_OF" && r.relatedSpdxElement === `SPDXRef-haruspex-${rid}`,
+      ),
+    );
+  }
+  const other = doc.relationships.filter(
+    (r) => r.spdxElementId === "SPDXRef-haruspex-linux-x64" && r.relatedSpdxElement.includes("win-x64"),
+  );
+  assert.deepEqual(other, [], "the Linux binary holds no part of the Windows runtime");
+});
+
+test("every element a relationship names is in the document, and every SPDX ID is unique", () => {
+  const doc = make();
+  const ids = doc.packages.map((p) => p.SPDXID);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const r of doc.relationships) {
+    for (const id of [r.spdxElementId, r.relatedSpdxElement]) {
+      assert.ok(id === "SPDXRef-DOCUMENT" || ids.includes(id), id);
+    }
+  }
+  for (const id of ids) assert.match(id, /^SPDXRef-[A-Za-z0-9.-]+$/);
+});
+
+test("is the same document each time", () => {
+  assert.equal(JSON.stringify(make()), JSON.stringify(make()));
+});
+
+test("refuses a binary folder without its runtime's licence folder, which names the runtime", () => {
+  const folder = path.join(root, "bare", "haruspex-linux-x64");
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, "haruspex"), "binary");
+  assert.throws(
+    () => sbom({ binaries: path.join(root, "bare"), version: "0.1.0", commit, created, lock, packages }),
+    /Microsoft\.NETCore\.App\.Runtime\.NativeAOT\.linux-x64/,
+  );
+});
