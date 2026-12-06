@@ -208,6 +208,9 @@ rhysd
 sarif
 setvar
 shellcheck
+sigstore
+syft
+npmjs
 slnx
 sqlc
 sqlclient
