@@ -188,7 +188,8 @@ internal sealed partial class Typer
     /// A_literal_result_keeps_its_trailing_spaces_and_a_fixed_length_result_pads). Over live JSON it is text unless the server
     /// folds it to one branch (observed: Case_iif_choose_and_coalesce_over_json_are_text_unless_the_server_folds_them_to_one_branch),
     /// so it is typed only where it is text in every context (<see cref="MayNestAsJson"/>), or directly a column of FOR JSON, where
-    /// it is text unless folded when its type is derived (<see cref="NestsAsTextInForJson"/>). Written into JSON by a constructor,
+    /// it is text unless folded when its type is derived (<see cref="NestsAsTextInForJson"/>), or directly a column the statement
+    /// returns as rows, the same text either way (<see cref="ReturnedAsRows"/>). Written into JSON by a constructor,
     /// one whose last result is JSON built here is that JSON (<see cref="NestsAsJsonWhereWritten"/>). Results that are all JSON
     /// text are JSON text of their join, and where folding does not matter (under json_query, or assigned), so are any.
     /// </summary>
@@ -232,8 +233,9 @@ internal sealed partial class Typer
 
         // Under json_query, or assigned, whether the server folds it no longer matters (ReadScope.FoldingMoot), so what it holds
         // is the join of its results' JSON, literals parsed. Directly a column of FOR JSON it is text unless folded when its type
-        // is derived (NestsAsTextInForJson). Elsewhere, JSON text in every result is JSON text.
-        var foldingMoot = ReferenceEquals(at, scope.FoldingMoot);
+        // is derived (NestsAsTextInForJson), and directly a column the statement returns as rows it is the text of the result
+        // taken, folded or not (ReturnedAsRows). Elsewhere, JSON text in every result is JSON text.
+        var foldingMoot = ReferenceEquals(at, scope.FoldingMoot) || ReturnedAsRows(at, scope);
         if (given.Any(r => r.Value.IsLiveJson) && !foldingMoot && !NestsAsTextInForJson(at, scope) && MayNestAsJson(at, scope) is { } why)
             return NotModelled(at, why);
 

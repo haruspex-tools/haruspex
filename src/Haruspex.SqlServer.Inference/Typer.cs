@@ -151,8 +151,9 @@ internal sealed partial class Typer(
             {
                 // A set operation's FOR, ORDER BY and OFFSET belong to the whole (observed:
                 // Order_by_and_offset_apply_to_the_whole_set_operation_and_top_to_its_first_query).
+                // A rowset's own columns are the text of the result taken, folded or not (ReadScope.ReturnedAsRows).
                 var query = select.QueryExpression;
-                var row = Outermost(query, scope);
+                var row = Outermost(query, ForOf(query) is null && query is QuerySpecification returned ? scope.ReturningRows(returned) : scope);
                 return ForOf(query) switch
                 {
                     JsonForClause json => new ResultShape(IrEncoding.Json, ForJson(row, json, subquery: false), NoRows(row), row.Rows) { ResultsUnknown = MaskedJson(row, at) },

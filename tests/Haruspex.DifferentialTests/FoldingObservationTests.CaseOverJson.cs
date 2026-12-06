@@ -1,3 +1,5 @@
+using System.Data.Common;
+
 namespace Haruspex.DifferentialTests;
 
 /// <summary>
@@ -323,5 +325,40 @@ public partial class FoldingObservationTests
                 "json_arrayagg: json",
             ],
             nesting);
+    }
+
+    /// <summary>Runs a query through <c>sp_executesql</c> with the parameters, and gives its first column's value in every row, in order.</summary>
+    private static async Task<string> Rows(DbConnection connection, string query)
+    {
+        await using var command = Command(connection, "EXEC sp_executesql @q, N'@d int, @r int, @v nvarchar(max)', @d = 21, @r = 7, @v = N'[9]';", query);
+        var rows = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
+        while (await reader.ReadAsync(TestContext.Current.CancellationToken))
+            rows.Add(await reader.IsDBNullAsync(0, TestContext.Current.CancellationToken) ? "NULL" : reader.GetString(0));
+        return string.Join(" | ", rows);
+    }
+
+    [Fact]
+    public async Task A_case_directly_a_column_the_statement_returns_as_rows_is_the_same_text_whether_or_not_the_server_folds_it()
+    {
+        // A column the statement returns as rows, where folding can't change the text: on a parameter (folded under OPTION
+        // (RECOMPILE)), on IS NOT NULL of a column declared NOT NULL (folded at 130 to 150 under it) and on 1 = 1 (always
+        // folded), the value is the text of the result taken, at every level and plan, as rows and through INSERT … EXEC.
+        string[] expressions =
+        [
+            "CASE WHEN @r = 7 THEN JSON_OBJECT('id': p.id) ELSE JSON_ARRAY(p.id) END",
+            "CASE WHEN p.id IS NOT NULL THEN JSON_OBJECT('id': p.id) END",
+            "IIF(1 = 1, JSON_OBJECT('id': p.id), NULL)",
+        ];
+        var rows = await Everywhere(Rows, [
+            .. expressions.Select(e => $"SELECT {e} AS x FROM k2.product AS p ORDER BY p.id{{0}}"),
+            .. expressions.Select(e => $$"""
+                DECLARE @t TABLE (n int IDENTITY, x nvarchar(max));
+                INSERT @t (x) EXEC sp_executesql N'SELECT {{e.Replace("'", "''", StringComparison.Ordinal)}} AS x FROM k2.product AS p ORDER BY p.id{0}', N'@r int', @r = @r;
+                SELECT t.x FROM @t AS t ORDER BY t.n;
+                """),
+        ]);
+        Assert.Equal(6, rows.Length);
+        Assert.All(rows, r => Assert.Equal("""{"id":1} | {"id":2}""", r));
     }
 }

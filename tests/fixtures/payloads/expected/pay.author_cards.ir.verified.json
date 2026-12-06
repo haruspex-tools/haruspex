@@ -88,6 +88,31 @@
     }
   ],
   "types": {
+    "AuthorCardsAbout": {
+      "kind": "object",
+      "identity": {
+        "procedure": "pay.author_cards",
+        "path": "results[0][].about"
+      },
+      "fields": [
+        {
+          "name": "bio",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(200)",
+            "maxLength": {
+              "value": 200,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(200)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
     "AuthorCardsBook": {
       "kind": "object",
       "identity": {
@@ -224,15 +249,18 @@
         {
           "name": "about",
           "type": {
-            "kind": "unknown",
-            "reason": "json-shape-unknown"
+            "ref": "AuthorCardsAbout"
           },
           "presence": "omitted-when-null",
           "nullable": true,
           "nullableBecause": [
             {
-              "rule": "unknown",
-              "at": "procedures/author_cards.sql:16:1"
+              "rule": "no-branch-matched",
+              "at": "procedures/author_card_rows.sql:9:8"
+            },
+            {
+              "rule": "null-literal",
+              "at": "procedures/author_cards.sql:21:78"
             }
           ]
         },
@@ -260,15 +288,7 @@
       ]
     }
   },
-  "unknowns": [
-    {
-      "object": "pay.author_cards",
-      "path": "results[0][].about",
-      "reason": "json-shape-unknown",
-      "detail": "@cards.about is assigned a value at procedures/author_cards.sql:16:1, which is not known: CASE WHEN a.bio IS NOT NULL THEN json_object('bio': a.bio) END: over JSON it nests as JSON in json_object, json_array, json_modify and the JSON aggregates where the server folds a.bio IS NOT NULL to TRUE, which it does at compatibility levels 130 to 150 under OPTION (RECOMPILE) wherever it can prove the column is never NULL (observed); it is typed only at a level known to be 160 or above, and the scripts don't record the database's level; json_query around it makes it JSON wherever it nests.",
-      "at": "procedures/author_cards.sql:16:1"
-    }
-  ],
+  "unknowns": [],
   "overrides": [],
   "folds": {}
 }

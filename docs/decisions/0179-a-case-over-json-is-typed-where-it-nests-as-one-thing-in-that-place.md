@@ -15,7 +15,10 @@ what holds everywhere. Four rules:
    to give it where haruspex reads one from that kind of source (a `.sqlproj`'s `CompatibilityMode` or `DSP`).
 2. **Directly a column of a `FOR JSON` query, `PATH` or `AUTO`, it is text** when its first condition is never constant.
    `FOR JSON` decides how a column nests when it derives the column's type, before any plan folds a parameter or a column, and
-   there a last result of JSON built here does not make it JSON.
+   there a last result of JSON built here does not make it JSON. And a `CASE` or `IIF` directly a column the statement
+   returns as rows, where folding can't change the text, is JSON text whatever its conditions: its own select list's
+   column, returned to the caller or stored by `INSERT … EXEC`, is the text of the result taken, folded or not. A derived
+   table's, a CTE's, a view's or a function's column is not one: a later query reads it and may nest it as JSON.
 3. **Directly a value of `json_object`, `json_array` or `json_modify`, it is JSON** when its last result is JSON built here
    and every other result is JSON or NULL. Not folded, such a `CASE` nests as JSON; folded, the result it is folded to does.
 4. **Everything else stays unknown**, with a reason that says which part fails and that `json_query` around it makes it JSON
@@ -42,7 +45,8 @@ procedure `WITH RECOMPILE`, `EXEC … WITH RECOMPILE`, a deferred compile and th
   `CASE`, but threading the reader's place through derived tables and functions is more than the forms seen need.
 
 **Consequences.** A folder of scripts records no level, so a `CASE` over JSON on `IS NOT NULL` in a constructor or aggregate
-is unknown there, where it was text; a project that states 160 or above types it again. `CHOOSE`, a `CASE` with a string
+is unknown there, where it was text; a project that states 160 or above types it again. A config setting for a folder's
+level would type it too; until one exists, the reason doesn't offer it. `CHOOSE`, a `CASE` with a string
 literal result beside JSON built here, a `CASE` in a JSON aggregate, and a derived table's or function's column stay
 unknown. A `CASE` that is a `FOR JSON` column over JSON built here comes out as an escaped string, which callers may not
 expect; `json_query` around it makes it an object.

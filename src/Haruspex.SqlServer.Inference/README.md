@@ -1477,7 +1477,7 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   constant condition picks, when it keeps that result's JSON
   (`Case_iif_choose_and_coalesce_over_json_are_text_unless_the_server_folds_them_to_one_branch`). Where it stands decides what
   folds ([decision 0179](../../docs/decisions/0179-a-case-over-json-is-typed-where-it-nests-as-one-thing-in-that-place.md);
-  "What the server folds" below). A CASE or IIF with a result of `nvarchar(max)` JSON built here is typed in three places:
+  "What the server folds" below). A CASE or IIF with a result of `nvarchar(max)` JSON built here is typed in four places:
   - **Anywhere**, as JSON text of what its results hold, when every condition compares a table's stored column with a literal
     other than NULL, or tests one for NULL, and the last result is absent, NULL, a string literal or `json_query` of one.
     `IS NOT NULL` counts only where the project's compatibility level is known to be 160 or above: at 130 to 150, under
@@ -1489,6 +1489,11 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
     condition is never constant ("When it derives a type", below): `FOR JSON` decides how it nests when it derives the type
     (`A_case_directly_a_column_of_for_json_is_text_wherever_its_first_condition_is_not_folded_when_the_type_is_derived`). Not
     in a derived table's column, nor inside another CASE.
+  - **Directly a column the statement returns as rows**, where folding can't change the text, as JSON text, whatever its
+    conditions: a column of its own select list, returned to the caller or stored by `INSERT … EXEC`, is the text of the
+    result taken, folded or not
+    (`A_case_directly_a_column_the_statement_returns_as_rows_is_the_same_text_whether_or_not_the_server_folds_it`). Not a
+    derived table's, a CTE's, a view's or a function's column, which a later query reads and may nest.
   - **Directly a value of `json_object`, `json_array` or `json_modify`**, as live JSON of what its results hold, when its last
     result is JSON built here and every other result is JSON or NULL: it nests as JSON folded or not
     (`A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds`). A string literal
@@ -1598,9 +1603,10 @@ one of its results is such `nvarchar(max)` JSON. So:
 | `UNION`, `UNION ALL` | a query's JSON is built from rows, or `json_object`; then every row is text | `A_union_over_json_built_from_rows_is_text_in_every_row` |
 | `CASE`, `IIF` | every condition compares a stored column with a literal, or tests it for NULL (`IS NOT NULL` at a level known to be 160 or above), a result is `nvarchar(max)` JSON, and the last result is absent, NULL, a string literal or `json_query` of one | `A_case_over_json_on_a_tables_column_is_text_where_its_last_result_is_null_or_a_literal` |
 | `CASE`, `IIF` directly a column of `FOR JSON` | its first condition is never constant and a result is `nvarchar(max)` JSON | `A_case_directly_a_column_of_for_json_is_text_wherever_its_first_condition_is_not_folded_when_the_type_is_derived` |
+| `CASE`, `IIF` directly a column the statement returns as rows | always | `A_case_directly_a_column_the_statement_returns_as_rows_is_the_same_text_whether_or_not_the_server_folds_it` |
 | `NULLIF` | its first argument is JSON text | `Nullif_over_json_text_is_text_or_null_in_every_context` |
 
-The first four are text in a rowset, in `FOR JSON` and in `json_object` alike; the fifth is text where it stands. And a `CASE`
+The first four are text in a rowset, in `FOR JSON` and in `json_object` alike; the last two are text where they stand. And a `CASE`
 or `IIF` directly a value of `json_object`, `json_array` or `json_modify`, whose last result is JSON built here and every other
 result JSON or NULL, is JSON there however the plan folds it
 (`A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds`). The rest are unknown:

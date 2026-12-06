@@ -287,6 +287,25 @@ public class FoldingTests
     }
 
     [Fact]
+    public void A_case_directly_a_column_the_statement_returns_as_rows_is_json_text_whatever_folds()
+    {
+        // A_case_directly_a_column_the_statement_returns_as_rows_is_the_same_text_whether_or_not_the_server_folds_it: a rowset's
+        // own column is the text of the result taken, folded or not, so any CASE or IIF there is JSON text of its results. A
+        // derived table's column is read again by its reader, which may nest it as JSON, so it is not typed.
+        var doc = Procedure($$"""
+            SELECT t.id, CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) ELSE JSON_ARRAY(t.id) END AS a,
+                   CASE WHEN t.x IS NOT NULL THEN JSON_OBJECT('id': t.x) END AS b,
+                   IIF(1 = 1, {{Lines}}, NULL) AS c,
+                   d.v AS d
+            FROM dbo.t AS t CROSS JOIN (SELECT CASE WHEN @p = 1 THEN JSON_OBJECT('k': 1) END AS v) AS d;
+            """, "@p int");
+        Assert.IsType<IrUnion>(Assert.IsType<IrJsonText>(Field(doc, "a").Type).Content);
+        Assert.Equal(["id"], Fields(doc, Assert.IsType<IrJsonText>(Field(doc, "b").Type).Content!).Select(f => f.Name));
+        Assert.IsType<IrArray>(Assert.IsType<IrJsonText>(Field(doc, "c").Type).Content);
+        Assert.True(IsUnknown(doc, "d"));
+    }
+
+    [Fact]
     public void Json_shorter_than_max_through_a_case_on_a_column_is_not_typed()
     {
         // Json_of_a_type_shorter_than_max_stays_json_through_case_and_coalesce: json_query of a literal (nvarchar(4000)) or of a

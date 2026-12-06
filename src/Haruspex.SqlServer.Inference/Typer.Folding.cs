@@ -196,6 +196,16 @@ internal sealed partial class Typer
         && ResultsOf(at).Any(r => MaxJson(r, scope));
 
     /// <summary>
+    /// Whether a CASE or IIF over JSON is directly a column the statement returns as rows, where folding can't change the text
+    /// (<see cref="ReadScope.ReturnedAsRows"/>): whether or not the server folds it, its value is the text of the result taken,
+    /// so it is JSON text of what its results hold (observed:
+    /// <c>A_case_directly_a_column_the_statement_returns_as_rows_is_the_same_text_whether_or_not_the_server_folds_it</c>).
+    /// </summary>
+    private static bool ReturnedAsRows(TSqlFragment at, ReadScope scope) =>
+        scope.ReturnedAsRows is { } query && ReferenceEquals(scope.Query, query) && at is SearchedCaseExpression or SimpleCaseExpression or IIfCall
+        && query.SelectElements.Any(e => e is SelectScalarExpression scalar && ReferenceEquals(Strip(scalar.Expression), at));
+
+    /// <summary>
     /// Whether a CASE or IIF over JSON is directly a value <c>json_object</c>, <c>json_array</c> or <c>json_modify</c> writes
     /// (<see cref="ReadScope.WrittenAsJson"/>) and nests there as JSON whatever the plan: its last result is JSON of type
     /// <c>nvarchar(max)</c> built here (<see cref="MaxJson"/>), so where the server doesn't fold it, it nests as JSON, and every
