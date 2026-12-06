@@ -94,6 +94,13 @@ internal sealed partial class Walker
     private static bool IsHarmless(PredicateSetStatement set) =>
         (set.Options & ~(set.IsOn ? AnyValue | OnlyOn : AnyValue | OnlyOff)) == SetOptions.None;
 
+    /// <summary>
+    /// A <c>SET STATISTICS</c> that returns nothing: <c>OFF</c>, and <c>IO</c> and <c>TIME</c> <c>ON</c>, which send messages. It
+    /// writes nothing and lasts until the procedure returns, so the walk and the walk of a NULL's paths both pass over it.
+    /// </summary>
+    private static bool IsSilent(SetStatisticsStatement set) =>
+        !set.IsOn || (set.Options & ~(SetStatisticsOptions.IO | SetStatisticsOptions.Time)) == SetStatisticsOptions.None;
+
     /// <summary>What a variable reference means in this body: a parameter, a variable it declares, or neither (<see cref="Binder.Resolve(VariableReference, NameEnvironment)"/>).</summary>
     private VariableResolution Resolved(VariableReference variable) => Binder.Resolve(variable, names);
 
@@ -308,7 +315,7 @@ internal sealed partial class Walker
             // ON add a result set of the plan after each later statement that has one, and none after a constant, so they stay
             // unknown (Blocked), with every path after them (observed:
             // Set_statistics_off_and_io_and_time_on_return_nothing_and_xml_and_profile_on_add_plans).
-            case SetStatisticsStatement statistics when !statistics.IsOn || (statistics.Options & ~(SetStatisticsOptions.IO | SetStatisticsOptions.Time)) == SetStatisticsOptions.None:
+            case SetStatisticsStatement statistics when IsSilent(statistics):
                 return Continue(state);
 
             // SET IDENTITY_INSERT returns nothing, fires no trigger and lasts until the procedure returns. No claim rests on it

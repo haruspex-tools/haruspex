@@ -176,6 +176,8 @@ internal sealed partial class Walker
                 case SetTransactionIsolationLevelStatement:
                 case SetRowCountStatement { NumberRows: IntegerLiteral }:
                 case SetCommandStatement { Commands: var commands } when commands.All(c => c is GeneralSetCommand { CommandType: GeneralSetCommandType.Language or GeneralSetCommandType.DateFirst or GeneralSetCommandType.DateFormat }):
+                case SetStatisticsStatement statistics when IsSilent(statistics):
+                case SetIdentityInsertStatement:
                     return path;
 
                 default:
