@@ -26,12 +26,26 @@ internal static class ModuleRun
     /// <param name="request">What the run is asked.</param>
     /// <param name="progress">Where to say which step the run is at, for a run long enough to show it.</param>
     public static Outcome<EmittedModule> Emitted(RunRequest request, Progress progress) =>
-        Settle(request)
+        Kept(Settle(request)
             .Then(plan => Said(progress, Reading(request, plan), plan).Then(ReadProject))
             .Then(Select)
             .Then(selection => Said(progress, Inferring(selection), selection).Then(Infer))
-            .Then(inferred => Combined(request, progress, inferred))
+            .Then(inferred => Combined(request, progress, inferred)))
             .Then(Emit);
+
+    /// <summary>
+    /// The outcome with each warning that a declaration agrees with the inference (HAR4202) asking for it to be kept instead, where
+    /// the baseline needs it to list its results (<see cref="CombinedTypes.Kept"/>): removing it would leave the combined results
+    /// unlisted. Only the release's inference is known when the warning is raised, so it is reworded once the baseline is read.
+    /// </summary>
+    private static Outcome<Typed> Kept(Outcome<Typed> combined)
+    {
+        if (combined is not Succeeded<Typed> { Value: { Kept.Count: > 0 } typed } succeeded)
+            return combined;
+        return new Succeeded<Typed>(typed, [.. succeeded.Diagnostics.Select(d => d.Code == ConfigCodes.DeclarationAgrees && d.At is { } at && typed.Kept.TryGetValue(at, out var keep)
+            ? d with { Message = d.Message[..^CombinedTypes.Remove.Length] + keep }
+            : d)]);
+    }
 
     /// <summary>
     /// The IR a baseline given as a source has, with the module's own config file applied as to a baseline
@@ -328,6 +342,9 @@ internal static class ModuleRun
         public Baseline? Baseline { get; init; }
 
         public EquatableArray<Diagnostic> Combination { get; init; } = [];
+
+        /// <summary>What HAR4202 says instead of asking for a declaration to go, at each declaration the baseline needs.</summary>
+        public IReadOnlyDictionary<DiagnosticLocation, string> Kept { get; init; } = new Dictionary<DiagnosticLocation, string>();
     }
 
     /// <summary>
@@ -343,7 +360,12 @@ internal static class ModuleRun
         return Baseline.Read(request, config, path, progress).Then(baseline => request.FitOnly
             ? new Succeeded<Typed>(new Typed(typed.Plan, typed.Project, typed.Document, typed.Database) { Baseline = baseline })
             : CombinedTypes.Of(typed.Database, baseline, config, typed.Project, DisplayPath.From(request.WorkingDirectory, path))
-                .Select(combined => new Typed(typed.Plan, typed.Project, combined.Document, typed.Database) { Baseline = baseline, Combination = combined.Found }));
+                .Select(combined => new Typed(typed.Plan, typed.Project, combined.Document, typed.Database)
+                {
+                    Baseline = baseline,
+                    Combination = combined.Found,
+                    Kept = CombinedTypes.Kept(baseline, config, DisplayPath.From(request.WorkingDirectory, path)),
+                }));
     }
 
     /// <summary>
@@ -418,16 +440,21 @@ internal static class ModuleRun
         ReadConfig(request) is Succeeded<Settings> { Value: { Path: not null } settings } ? settings.Config : null;
 
     /// <summary>
-    /// Each unknown in <paramref name="document"/>, with the note it is reported by: its reason's code, where it is and why, so
+    /// Each unknown in the module, with the note it is reported by: its reason's code, where it is and why, so
     /// that none is silent. One that only a declaration can resolve is reported by the config layer instead, with what to declare,
-    /// and is not said twice (<see cref="InferenceCodes.Of"/>), so it has no note.
+    /// and is not said twice (<see cref="InferenceCodes.Of"/>), so it has no note. With a baseline, one with no note that the
+    /// module's own database doesn't have is the baseline's alone, which the combination's warning reports (HAR6048).
     /// </summary>
-    public static EquatableArray<NotedUnknown> Notes(IrDocument document, SqlProject project) =>
-    [
-        .. document.Unknowns.Select(u => new NotedUnknown(u, InferenceCodes.Of(u.Reason) is { } code
-            ? Rooted(code.At(SourceLocation.TryParse(u.At, out var at) ? at : null, $"{u.Object} {u.Path}: {u.Detail}"), project)
-            : null)),
-    ];
+    public static EquatableArray<NotedUnknown> Notes(EmittedModule module)
+    {
+        var own = module.Baseline is null ? null : module.Database.Unknowns.Select(u => (u.Object, u.Path)).ToHashSet();
+        return
+        [
+            .. module.Document.Unknowns.Select(u => InferenceCodes.Of(u.Reason) is { } code
+                ? new NotedUnknown(u, Rooted(code.At(SourceLocation.TryParse(u.At, out var at) ? at : null, $"{u.Object} {u.Path}: {u.Detail}"), module.Project))
+                : new NotedUnknown(u, null) { OnlyInBaseline = own is not null && !own.Contains((u.Object, u.Path)) }),
+        ];
+    }
 
     /// <summary>
     /// The exit code of a failed run, by what failed (the contract in the CLI's README): a file haruspex would write that breaks

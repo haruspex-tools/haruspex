@@ -75,7 +75,7 @@ internal static class Generate
 
         public EquatableArray<Diagnostic> Warnings { get; } = warnings;
 
-        public EquatableArray<NotedUnknown> Unknowns { get; } = ModuleRun.Notes(module.Document, module.Project);
+        public EquatableArray<NotedUnknown> Unknowns { get; } = ModuleRun.Notes(module);
     }
 
     /// <summary>One file of a run's output, on its way into place: its text, a temporary name to write it to, and a name to keep what it replaces under.</summary>

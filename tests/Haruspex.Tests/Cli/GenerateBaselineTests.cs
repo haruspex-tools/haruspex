@@ -395,7 +395,8 @@ public partial class GenerateBaselineTests
     public void Results_only_the_baseline_can_t_list_are_said_where_nothing_is_declared_and_check_says_the_same(string baseline)
     {
         // The release lists the results and the deployed database runs dynamic SQL, so the combined results can't be listed. The
-        // summary counts them under what the warnings say, so a warning says it, naming the baseline's reason and place.
+        // summary counts them as the baseline's alone, under what the warnings say, so a warning says it, naming the baseline's
+        // reason and place. A declaration doesn't give them against an IR baseline, so the summary doesn't say it does.
         using var folder = Project(GetOrderDynamically, GetOrder);
         Assert.Equal(0, Run(folder, "generate", "release/db", "--out", "release").ExitCode);
 
@@ -403,7 +404,8 @@ public partial class GenerateBaselineTests
 
         Assert.Equal(0, exitCode);
         Assert.Equal(ResultsUnlisted, error);
-        Assert.Contains("  1  results only a declaration can give, as the warnings say\n", output, StringComparison.Ordinal);
+        Assert.Contains("  1  unknown in the baseline only, as the warnings say\n", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("only a declaration can give", output, StringComparison.Ordinal);
 
         // check reads the baseline by the same rules (decision 0068), and fails as it does on any results that can't be listed.
         var (checkExit, _, checkError) = Run(folder, "check", "--baseline", baseline);

@@ -30,6 +30,37 @@ internal static class CombinedTypes
             [.. combined.Findings.Select(f => Said(f, own, project, baseline.IsIr, shown)), .. ValuesUnknown(own, combined.Document, project, baseline.IsIr, shown)]));
     }
 
+    /// <summary>How HAR4202 ends where nothing needs the declaration it names.</summary>
+    public const string Remove = "Remove the declaration.";
+
+    /// <summary>
+    /// What HAR4202 says instead of <see cref="Remove"/>, at each declaration of results in the config file that the baseline needs
+    /// to list them: a baseline given as its source is read with the declaration, which lists them; an IR baseline that can't list
+    /// them would be, given as its source. Removing it would leave the combined results unlisted, so it is kept until the baseline
+    /// moves on. A declaration in the SQL is the release's own (decision 0152), which the deployed database's SQL doesn't take from
+    /// it, so it can go; and so can one an IR baseline was written with, which lists its results already.
+    /// Why: docs/decisions/0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md.
+    /// </summary>
+    public static IReadOnlyDictionary<DiagnosticLocation, string> Kept(Baseline baseline, HaruspexConfig config, string shown)
+    {
+        const string Later = "Remove it once the baseline moves on to a release whose results can be listed.";
+        var kept = new Dictionary<DiagnosticLocation, string>();
+        foreach (var entry in config.Procedures.OfType<DeclaredResultsOverride>().Where(e => e.DeclaredBy is null))
+        {
+            var id = entry.Procedure.ToString();
+            var needed = baseline.IsIr
+                ? baseline.Document.Objects.Any(o => o.Id == id && o.Results is null)
+                : baseline.Document.Overrides.Any(o => o.Object == id && o.Path == "results" && o.Setting == IrOverrideSetting.Results && o.Via is null);
+            if (!needed)
+                continue;
+            kept[entry.DeclaredAt ?? entry.At] = baseline.IsIr
+                ? $"Keep the declaration while the baseline's result sets can't be listed: the baseline {shown} is an IR file, to which the config file isn't applied, but given as its source (a .dacpac, a .sqlproj or a folder), it is read with the declaration, which lists them. {Later}"
+                : $"Keep the declaration while the baseline {shown} needs it: its result sets can't be listed, and it is read with the config file, whose declaration lists them. {Later}";
+        }
+
+        return kept;
+    }
+
     /// <summary>
     /// The baseline's values in listed results that only a path override could type, which the candidate has no unknown for: one
     /// warning for each object and reason, naming their paths. The release's own are named by HAR4205, as in a plain run, and a value

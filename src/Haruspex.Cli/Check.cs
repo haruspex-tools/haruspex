@@ -23,7 +23,7 @@ internal static class Check
             return new ModuleReport(CommandName.Check, request, emitted.Diagnostics, ModuleRun.ExitCode(emitted.Diagnostics));
 
         // Each unknown is noted before the comparison, so a failed check says them too.
-        var unknowns = ModuleRun.Notes(module.Document, module.Project);
+        var unknowns = ModuleRun.Notes(module);
 
         // --fit-only asks for the fit alone, as a database's pipeline does against an application's committed IR, where the
         // exact comparison would refuse every change the fit allows; otherwise the two are made side by side.

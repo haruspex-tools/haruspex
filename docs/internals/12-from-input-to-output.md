@@ -95,13 +95,17 @@ quoted from their files:
 
 ```csharp src/Haruspex.Cli/ModuleRun.cs
 public static Outcome<EmittedModule> Emitted(RunRequest request, Progress progress) =>
-    Settle(request)
+    Kept(Settle(request)
         .Then(plan => Said(progress, Reading(request, plan), plan).Then(ReadProject))
         .Then(Select)
         .Then(selection => Said(progress, Inferring(selection), selection).Then(Infer))
-        .Then(inferred => Combined(request, progress, inferred))
+        .Then(inferred => Combined(request, progress, inferred)))
         .Then(Emit);
 ```
+
+`ModuleRun.Kept` is the one step that reads what the steps before it found rather than only their value: with a baseline, a
+warning raised as the config file was applied, that a declaration can go ([HAR4202](../diagnostics/HAR4202.md)), is reworded
+once the baseline is read, where the baseline needs the declaration.
 
 ```csharp src/Haruspex.Cli/Generate.cs
 var emitted = ModuleRun.Emitted(request, progress);

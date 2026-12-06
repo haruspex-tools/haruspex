@@ -198,7 +198,7 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
             foreach (var added in compared.New)
             {
                 var place = added.Note is { } note ? $" ({DiagnosticFormatter.Parts(Relative(note)).Place})" : "";
-                yield return $"  {outputStyle.Changed("+")} {Visible.Of($"{added.Unknown.Object} {added.Unknown.Path}")}: {Reason(added.Unknown.Reason)}{Visible.Of(place)}";
+                yield return $"  {outputStyle.Changed("+")} {Visible.Of($"{added.Unknown.Object} {added.Unknown.Path}")}: {(added.OnlyInBaseline ? InBaselineOnly : Reason(added.Unknown.Reason))}{Visible.Of(place)}";
             }
 
             foreach (var resolved in compared.Resolved)
@@ -234,26 +234,34 @@ internal sealed class TextReport(OutputDetail detail, TextStyle outputStyle, Tex
         : "results only a declaration can give";
 
     /// <summary>
+    /// What the report calls an unknown with no note that only the baseline has, in a run with one: the combination's warning
+    /// (HAR6048) names it, and a declaration doesn't give it against an IR baseline, which isn't read with the config file.
+    /// </summary>
+    private const string InBaselineOnly = "unknown in the baseline only";
+
+    /// <summary>
     /// The unknowns by reason, most first: the count, the code (a link to its page where the terminal shows links) and what the
-    /// code means. One only a declaration can resolve has no note of its own; the warnings say what to declare.
+    /// code means. One only a declaration can resolve has no note of its own; the warnings say what to declare. With a baseline,
+    /// one with no note that only the baseline has is counted apart, as the combination's warning says it.
     /// </summary>
     private IEnumerable<string> ByReason(ModuleReport module)
     {
         if (module.Unknowns.Count == 0)
             yield break;
         var reasons = module.Unknowns
-            .GroupBy(u => u.Note?.Code)
-            .Select(g => (Code: g.Key, Count: g.Count()))
+            .GroupBy(u => (u.Note?.Code, u.OnlyInBaseline))
+            .Select(g => (g.Key.Code, g.Key.OnlyInBaseline, Count: g.Count()))
             .OrderByDescending(r => r.Count)
             .ThenBy(r => r.Code?.Number ?? int.MaxValue)
+            .ThenBy(r => r.OnlyInBaseline)
             .ToList();
         var width = reasons.Max(r => r.Count).ToString(CultureInfo.InvariantCulture).Length;
         yield return outputStyle.Strong(detail == OutputDetail.Verbose ? "Unknowns by reason:" : "Unknowns by reason (--verbose lists each):");
-        foreach (var (code, count) in reasons)
+        foreach (var (code, onlyInBaseline, count) in reasons)
         {
             var number = count.ToString(CultureInfo.InvariantCulture).PadLeft(width);
             yield return code is null
-                ? $"  {number}  results only a declaration can give, as the warnings say"
+                ? $"  {number}  {(onlyInBaseline ? InBaselineOnly : "results only a declaration can give")}, as the warnings say"
                 : $"  {number}  {outputStyle.Link(outputStyle.Note(code.ToString()), DiagnosticPages.Of(code))}  {code.Title}";
         }
 

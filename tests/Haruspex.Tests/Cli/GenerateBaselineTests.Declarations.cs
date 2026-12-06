@@ -48,6 +48,7 @@ public partial class GenerateBaselineTests
 
         Assert.Equal(0, exitCode);
         Assert.Equal(ValuesUnknown(baseline), error);
+        Assert.Contains("  2  unknown in the baseline only, as the warnings say\n", output, StringComparison.Ordinal);
         Assert.Equal(["results[0][].order_id", "results[0][].status"], IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName)).Unknowns.Select(u => u.Path));
         EachCountedUnknownIsNamedOnce(folder, output, error);
 
@@ -60,6 +61,11 @@ public partial class GenerateBaselineTests
         var (plainExit, _, plainError) = Run(folder, "generate");
         Assert.Equal(0, plainExit);
         Assert.Equal("", plainError);
+
+        // Against the baseline again, the listing of what changed names them as the summary does: the baseline's alone.
+        (_, output, _) = Run(folder, "generate", "--baseline", baseline);
+        Assert.Contains("  + shop.get_order results[0][].order_id: unknown in the baseline only\n", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("only a declaration can give", output, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -77,6 +83,10 @@ public partial class GenerateBaselineTests
         Assert.Equal(0, exitCode);
         Assert.Equal(["warning HAR4205"], error.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => Regex.Match(l, "(warning|error) HAR[0-9]+").Value));
         EachCountedUnknownIsNamedOnce(folder, output, error);
+
+        // They are the release's, so the summary counts them as a plain run does.
+        Assert.Contains("  2  results only a declaration can give, as the warnings say\n", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("unknown in the baseline only", output, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -112,7 +122,7 @@ public partial class GenerateBaselineTests
     private static void EachCountedUnknownIsNamedOnce(TempDirectory folder, string output, string error)
     {
         var counted = IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName)).Unknowns
-            .Where(u => ConfigApplication.Declarable.Contains(u.Reason) || u.Path == "results")
+            .Where(u => ConfigApplication.Declarable.Contains(u.Reason))
             .Select(u => $"{u.Object} {u.Path}")
             .ToList();
         var named = error.Split('\n', StringSplitOptions.RemoveEmptyEntries).SelectMany(Named).ToList();

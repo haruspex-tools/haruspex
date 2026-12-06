@@ -163,6 +163,20 @@ baseline, which is read with it, and says that it types the release's value too,
 release takes without a word. For an IR baseline it says to give the source; for either, that the value is known once the baseline
 moves on to a release that types it. `check --baseline` says the same (decision 0068). A plain run is unchanged.
 
+**Amended** (6 Dec 2026, CM21). A declaration in the config file of results the release infers, which a plain run asks to
+remove ([HAR4202](../diagnostics/HAR4202.md)), may be what lists the baseline's: a source baseline is read with it. Removing it
+would leave the combined results unlisted, so in a run with a baseline the same warning asks for it to be kept until the baseline
+moves on to a release whose results can be listed, where a source baseline's results are listed by the declaration, or an IR
+baseline's can't be listed (given as its source, it would be read with the declaration). A declaration in the SQL is the
+release's own, and an IR baseline written with the declaration lists its results already, so for either the warning is as in a
+plain run. The warning is raised as the release's config file is applied, before the baseline is read, and reworded once it is;
+`check --baseline` reads the same rules (decision 0068), and `--fit-only`, which combines nothing, is as a plain run.
+
+The summary no longer counts the baseline's unknowns among "results only a declaration can give", which isn't true of an IR
+baseline: an unknown with no note of its own that only the baseline has, which HAR6048 names, is counted as "unknown in the
+baseline only", and the listing of what changed since the last run names a new one so too. The JSON report, which counts by
+reason, is unchanged, and so is a plain run.
+
 **In the code:** `IrCombination`, `IrCombined`, `IrCombinationFinding`; `CombinedTypes`, `Baseline` and `ModuleRun` in the CLI;
 `HaruspexConfig.AppliedToBaseline`, `ProcedureSelection`, `ConfigApplying` and `OverrideApplier`; `IrCombinationTests`, `GenerateBaselineTests`,
 `ConfigApplicationTests` and, on the server, `CombinedTypesTests`; [HAR6033](../diagnostics/HAR6033.md) to
