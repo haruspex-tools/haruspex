@@ -26,7 +26,43 @@ internal static class CombinedTypes
         }
 
         var combined = IrCombination.Of(baseline.Document, own, new IrFitOptions { StrictObjects = config.Objects == ObjectsPolicy.Strict });
-        return new Succeeded<(IrDocument, EquatableArray<Diagnostic>)>((combined.Document, [.. combined.Findings.Select(f => Said(f, own, project, baseline.IsIr, shown))]));
+        return new Succeeded<(IrDocument, EquatableArray<Diagnostic>)>((combined.Document,
+            [.. combined.Findings.Select(f => Said(f, own, project, baseline.IsIr, shown)), .. ValuesUnknown(own, combined.Document, project, baseline.IsIr, shown)]));
+    }
+
+    /// <summary>
+    /// The baseline's values in listed results that only a path override could type, which the candidate has no unknown for: one
+    /// warning for each object and reason, naming their paths. The release's own are named by HAR4205, as in a plain run, and a value
+    /// the config file overrides by the claims' HAR6048, so neither is said twice.
+    /// </summary>
+    /// <remarks>
+    /// An override types the value in both databases: in the release in place of what it infers, which it takes without a word, and
+    /// in a baseline given as its source, which is read with the config file. An IR baseline isn't, so there the remedy is its
+    /// source; and a query file's paths can't be overridden yet. Otherwise the values are known once the baseline moves on.
+    /// Why: docs/decisions/0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md.
+    /// </remarks>
+    private static IEnumerable<Diagnostic> ValuesUnknown(IrDocument own, IrDocument combined, SqlProject project, bool fromIr, string shown)
+    {
+        var owned = own.Unknowns.Select(u => (u.Object, u.Path)).ToHashSet();
+        var overridden = own.Overrides.Where(o => o.Via is null).Select(o => (o.Object, o.Path)).ToHashSet();
+        var theirs = combined.Unknowns
+            .Where(u => u.Path != "results" && u.Path.StartsWith("results", StringComparison.Ordinal) && ConfigApplication.Declarable.Contains(u.Reason)
+                && !owned.Contains((u.Object, u.Path)) && !overridden.Contains((u.Object, u.Path)))
+            .GroupBy(u => (u.Object, u.Reason, u.Detail));
+        foreach (var values in theirs)
+        {
+            var paths = values.Select(u => u.Path).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+            var one = paths.Count == 1;
+            var (them, their) = one ? ("it", "its path") : ("them", "their paths");
+            var obj = combined.Objects.FirstOrDefault(o => o.Id == values.Key.Object);
+            var remedy = obj?.Kind == IrObjectKind.Query
+                ? "A query file's paths can't be overridden yet."
+                : fromIr
+                    ? $"The baseline {shown} is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the config file, where overriding {their} under \"paths\" with \"type\" and \"import\" types {them}, in the release too, in place of what it infers."
+                    : $"To type {them}, override {their} under \"paths\" with \"type\" and \"import\": the {(one ? "override types" : "overrides type")} {them} in both databases, in the release in place of what it infers, and in the baseline {shown}, which is read with the config file.";
+            var message = $"{values.Key.Object} {string.Join(", ", paths)}: the combined {(one ? "value is unknown, since the baseline's is" : "values are unknown, since the baseline's are")} ({IrWireNames.Of(values.Key.Reason)}: {values.Key.Detail.TrimEnd('.')}). {remedy} Otherwise {(one ? "it is" : "they are")} known once the baseline moves on to a release that types {them}.";
+            yield return ModuleRun.Rooted(CliCodes.ClaimsOutOfEffect.At(obj is not null && SourceLocation.TryParse(obj.At, out var place) ? place : null, message), project);
+        }
     }
 
     /// <summary>

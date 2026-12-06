@@ -152,6 +152,17 @@ results are unknown, and HAR6048 what the combination does with them. `check --b
 (decision 0068), beside its error for results that can't be listed ([HAR6016](../diagnostics/HAR6016.md)). A plain run is
 unchanged.
 
+**Amended** (6 Dec 2026, CM20). Where the combined object lists its results, a value the baseline leaves unknown for a reason
+only a path override could settle (after a call that isn't followed, say), and the release types, is said too, with the same
+warning, once for each procedure and reason, naming the paths ([HAR6048](../diagnostics/HAR6048.md)). The summary counts it
+among what the warnings say, and until now none did: [HAR4205](../diagnostics/HAR4205.md) names the release's unknowns only. A
+value the release leaves unknown too is the release's, which HAR4205 names as in a plain run, and a value the config file
+overrides is named by the claims' warning, so neither is said twice. HAR4205 itself isn't raised over the combined document: its
+only remedy, a path override, does nothing for an IR baseline. The warning gives the override as a remedy only for a source
+baseline, which is read with it, and says that it types the release's value too, in place of what the release infers, which the
+release takes without a word. For an IR baseline it says to give the source; for either, that the value is known once the baseline
+moves on to a release that types it. `check --baseline` says the same (decision 0068). A plain run is unchanged.
+
 **In the code:** `IrCombination`, `IrCombined`, `IrCombinationFinding`; `CombinedTypes`, `Baseline` and `ModuleRun` in the CLI;
 `HaruspexConfig.AppliedToBaseline`, `ProcedureSelection`, `ConfigApplying` and `OverrideApplier`; `IrCombinationTests`, `GenerateBaselineTests`,
 `ConfigApplicationTests` and, on the server, `CombinedTypesTests`; [HAR6033](../diagnostics/HAR6033.md) to
