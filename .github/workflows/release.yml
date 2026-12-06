@@ -1,0 +1,304 @@
+name: Release
+
+# Builds a release from a tag v<version> pushed on main, and publishes it: a GitHub Release holding each platform's binary with
+# its licences, a software bill of materials and the checksums, each attested; and the npm packages, published by npm's trusted
+# publishing with provenance, with no stored secret. packaging/npm/README.md, "A release", says what the maintainer does, and
+# docs/decisions/0177-a-release-is-built-and-published-by-one-workflow-from-a-tag.md why it is built this way.
+on:
+  push:
+    tags: ["v*"]
+  # Run by hand, from the Actions page or `gh workflow run Release --ref <branch>`: always a dry run. It builds, checks and
+  # assembles everything a release would, from any branch and as the version HaruspexUpcomingVersion names, then has npm
+  # report what it would publish; it attests nothing, creates no Release and publishes nothing. So a change to this file is
+  # tried before main has it. A dispatch takes this file from the branch it runs on, so it is no way to retry a release
+  # either: a release that failed part way is run again from its own run's page ("Re-run failed jobs"), and carries on.
+  workflow_dispatch:
+
+# Nothing by default; each job asks for what it needs, and only the three that publish ask to write.
+permissions: {}
+
+# One run per tag at a time, never cancelled: a release cut off half way could leave npm packages without their Release.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Check the tag
+    # Before anything is built: the tag is v and a release's version, that version is HaruspexUpcomingVersion, the commit is on
+    # main and the release has its notes (packaging/release/guard.mjs). A dry run checks the notes and the version only.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # to check out the repository
+    outputs:
+      version: ${{ steps.guard.outputs.version }}
+      notes: ${{ steps.guard.outputs.notes }}
+      publish: ${{ steps.guard.outputs.publish }}
+    steps:
+      # Every branch and tag, so that origin/main is there to look for the commit in.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # No cache in any job of this workflow: what it builds is published, so nothing is restored that another run could
+      # have poisoned.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # The event decides whether this is a dry run, never an input: only a pushed tag publishes.
+      - id: guard
+        run: |
+          dry=()
+          if [ "$GITHUB_EVENT_NAME" != push ]; then dry=(--dry-run); fi
+          node packaging/release/guard.mjs --ref "$GITHUB_REF" --commit "$GITHUB_SHA" "${dry[@]}" > "$RUNNER_TEMP/guard.txt"
+          cat "$RUNNER_TEMP/guard.txt"
+          cat "$RUNNER_TEMP/guard.txt" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build
+    # The same jobs as CI's (build.yml), with the release's version: each platform's binary built as a release, checked
+    # (its --version, the example's check, its licences and floors), the npm tarballs packed at the version and installed on
+    # each platform. A dry run's artifacts have a name of their own, so that nobody takes them for a release's, and are kept a
+    # day, as CI keeps those it doesn't hand out: they say the release's version though no release made them.
+    needs: guard
+    permissions:
+      contents: read # to check out the repository
+    # ./ rather than GitHub's newer $/: for a reusable workflow both are this commit's file, and the actionlint CI pins
+    # (1.7.12) refuses $/.
+    uses: ./.github/workflows/build.yml # zizmor: ignore[self-repository]
+    with:
+      release: ${{ needs.guard.outputs.version }}
+      artifact-prefix: ${{ needs.guard.outputs.publish == 'true' && 'release-' || 'dry-run-' }}
+      artifact-days: ${{ needs.guard.outputs.publish == 'true' && 7 || 1 }}
+
+  assemble:
+    name: Assemble the release
+    # What the Release will hold, made read-only: an archive per platform, the bill of materials, the checksums and the
+    # Release's text. Then npm reports what it would publish, so that a version already on the registry from another
+    # tarball stops the run before a Release is created.
+    needs: [guard, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # to check out the repository
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+      NOTES: ${{ needs.guard.outputs.notes }}
+      PREFIX: ${{ needs.guard.outputs.publish == 'true' && 'release-' || 'dry-run-' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ env.PREFIX }}haruspex-*
+          path: downloaded
+
+      # binaries/haruspex-<rid> and npm/, without the run's prefix.
+      - run: |
+          mkdir binaries
+          mv "downloaded/${PREFIX}haruspex-npm" npm
+          for artifact in downloaded/*; do mv "$artifact" "binaries/${artifact#downloaded/"$PREFIX"}"; done
+          ls binaries npm
+
+      # An archive per platform, haruspex-<version>-<rid>, holding a folder of that name with the binary, LICENSE and
+      # licenses/: a .tar.gz, which keeps the executable bit an artifact loses, and a .zip for Windows. The same bytes on every
+      # run of a commit: the files dated at the commit, sorted, with no owner, and gzip without its own timestamp.
+      - name: Make the archives
+        run: |
+          epoch="$(git log -1 --format=%ct)"
+          mkdir assets staging
+          for folder in binaries/haruspex-*; do
+            rid="${folder#binaries/haruspex-}"
+            name="haruspex-$VERSION-$rid"
+            cp -R "$folder" "staging/$name"
+            find "staging/$name" -type f -name haruspex -exec chmod 755 {} +
+            find "staging/$name" -exec touch -h -d "@$epoch" {} +
+            if [ "$rid" = win-x64 ]; then
+              (cd staging && find "$name" -print | LC_ALL=C sort | zip -X -q "../assets/$name.zip" -@)
+            else
+              tar -C staging --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$epoch" -cf - "$name" \
+                | gzip -n -9 > "assets/$name.tar.gz"
+            fi
+          done
+          ls -l assets
+
+      # The bill of materials reads each library's licence from its package, so the command's packages are restored: locked
+      # (on CI), so they are the ones the lock file names, checked against their content hashes.
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      - run: dotnet restore src/Haruspex.Cli
+        env:
+          DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+          DOTNET_NOLOGO: "1"
+
+      # SPDX, from the command's lock file and the runtime each binary links (packaging/release/sbom.mjs says how).
+      - name: Make the bill of materials
+        run: >-
+          node packaging/release/sbom.mjs --binaries binaries --version "$VERSION" --commit "$GITHUB_SHA"
+          --out "assets/haruspex-$VERSION.spdx.json"
+
+      - name: Write the checksums
+        run: |
+          (cd assets && sha256sum -- *) > "$RUNNER_TEMP/checksums.txt"
+          mv "$RUNNER_TEMP/checksums.txt" "assets/haruspex-$VERSION-checksums.txt"
+          cat "assets/haruspex-$VERSION-checksums.txt"
+
+      # The notes in docs/releases, with their links made absolute at the tag (packaging/release/notes.mjs).
+      - run: node packaging/release/notes.mjs "$NOTES" "$VERSION" > release-body.md
+
+      # No token: npm only reports, and reads the registry to find what is already there.
+      - run: node packaging/npm/publish.mjs --tarballs npm --dry-run
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.PREFIX }}assets
+          path: |
+            assets/
+            release-body.md
+          if-no-files-found: error
+          retention-days: ${{ needs.guard.outputs.publish == 'true' && 7 || 1 }}
+
+  npm:
+    name: Publish to npm
+    # By npm's trusted publishing: npm accepts the OIDC token of this workflow, in this repository and environment, for the
+    # six packages whose policy names them, and makes their provenance from it; no token is stored. The platform packages
+    # first and haruspex last, and a version already published from the same tarball is skipped
+    # (packaging/npm/publish.mjs). The first job that publishes, and the only one in the environment: the attestations and
+    # the GitHub Release follow it, so the maintainer's one approval comes before anything of a release is published, and
+    # a run he declines leaves nothing behind.
+    needs: [guard, assemble]
+    if: needs.guard.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Named in each package's npm policy. Its protection rules (a required reviewer, and only tags v*) are what stop a
+    # workflow edited on another branch from publishing to npm: npm's policy names this file, not the commit it is read from.
+    # They hold npm alone. A copy of this file edited to drop the guard or the environment could still attest and create a
+    # Release, as anyone who may push a tag may; only a ruleset on tags would stop that (decision 0177).
+    environment: release
+    permissions:
+      contents: read # to check out the repository
+      id-token: write # for the OIDC token npm's trusted publishing accepts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node 24's npm (11.19 or later) has trusted publishing, which needs 11.5.1.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-haruspex-npm
+          path: npm
+
+      - run: node packaging/npm/publish.mjs --tarballs npm
+
+  attest:
+    name: Attest the provenance
+    # A signed statement, in GitHub's attestation store and Sigstore's public log, that each binary, archive and npm tarball
+    # was built by this workflow from this commit; and one binding the bill of materials to the binaries and archives. Its own
+    # job, so that the OIDC token it signs with is in no job that runs the repository's code. `gh attestation verify <file>
+    # --repo haruspex-tools/haruspex` checks one.
+    needs: [guard, npm]
+    if: needs.guard.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write # for the OIDC token Sigstore issues the signing certificate against
+      attestations: write # to store the attestations
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: downloaded
+
+      # GitHub's own action (MIT), the one new dependency of the release (accepted by the maintainer, 6 Dec 2026). One action
+      # makes both kinds of attestation: build provenance by default, and an SBOM's with sbom-path.
+      # actions/attest-build-provenance and actions/attest-sbom are wrappers over it, so pinning this one is one pin, not three.
+      # It needs no artifact-metadata permission, which only a push to a registry uses.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            downloaded/release-haruspex-*-*/haruspex
+            downloaded/release-haruspex-*-*/haruspex.exe
+            downloaded/release-assets/assets/*.tar.gz
+            downloaded/release-assets/assets/*.zip
+            downloaded/release-haruspex-npm/*.tgz
+
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            downloaded/release-haruspex-*-*/haruspex
+            downloaded/release-haruspex-*-*/haruspex.exe
+            downloaded/release-assets/assets/*.tar.gz
+            downloaded/release-assets/assets/*.zip
+          sbom-path: downloaded/release-assets/assets/haruspex-${{ env.VERSION }}.spdx.json
+
+  release:
+    name: Create the GitHub Release
+    # A draft first, with every file, then published: a published Release can be made immutable, so it never appears with
+    # some of its files. Run again after a failure, it finishes a draft it left, and leaves a published Release alone. A draft
+    # it finishes is given its title, text and files again, and refused if it holds a file this run didn't make, since
+    # anyone with write access may have changed it in between.
+    needs: [guard, attest]
+    if: needs.guard.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # to create the Release and upload its files
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: release
+
+      # The token only in this step, and only to gh.
+      - run: |
+          tag="v$VERSION"
+          if draft="$(gh release view "$tag" --json isDraft --jq .isDraft 2> "$RUNNER_TEMP/view.txt")"; then
+            if [ "$draft" = true ]; then
+              (cd release/assets && ls -1) | sort > "$RUNNER_TEMP/ours.txt"
+              gh release view "$tag" --json assets --jq '.assets[].name' | sort > "$RUNNER_TEMP/there.txt"
+              others="$(comm -13 "$RUNNER_TEMP/ours.txt" "$RUNNER_TEMP/there.txt")"
+              if [ -n "$others" ]; then
+                echo "::error::the draft $tag holds files this run didn't make: $others. Delete them, or the draft, and run again."
+                exit 1
+              fi
+              # Every file again, which replaces any an earlier run uploaded before it failed, and the title and text.
+              gh release upload "$tag" --clobber release/assets/*
+              gh release edit "$tag" --title "haruspex $VERSION" --notes-file release/release-body.md
+            fi
+          else
+            if ! grep -q "release not found" "$RUNNER_TEMP/view.txt"; then cat "$RUNNER_TEMP/view.txt"; exit 1; fi
+            gh release create "$tag" --draft --verify-tag --title "haruspex $VERSION" --notes-file release/release-body.md \
+              release/assets/*
+            draft=true
+          fi
+          if [ "$draft" = true ]; then
+            gh release edit "$tag" --draft=false --latest
+          else
+            echo "$tag is already published; left as it is"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

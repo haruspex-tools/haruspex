@@ -22,7 +22,8 @@
       { "date": "2026-12-04", "commit": "8fe3fd0c9a825fef3ae6d601e97537b612d7b214", "fields": 3, "fieldsTyped": 3, "procedures": 7, "proceduresDescribed": 7, "proceduresReturningFields": 3, "proceduresFullyTyped": 3 }
     ],
     "ProfilesRNS": [
-      { "date": "2026-12-04", "commit": "5f6a46e4af905ba2073d7e913ea38847a0b3ca12", "fields": 1561, "fieldsTyped": 1550, "procedures": 460, "proceduresDescribed": 423, "proceduresReturningFields": 177, "proceduresFullyTyped": 173 }
+      { "date": "2026-12-04", "commit": "5f6a46e4af905ba2073d7e913ea38847a0b3ca12", "fields": 1561, "fieldsTyped": 1550, "procedures": 460, "proceduresDescribed": 423, "proceduresReturningFields": 177, "proceduresFullyTyped": 173 },
+      { "date": "2026-12-06", "commit": "5f6a46e4af905ba2073d7e913ea38847a0b3ca12", "fields": 1561, "fieldsTyped": 1550, "procedures": 460, "proceduresDescribed": 424, "proceduresReturningFields": 177, "proceduresFullyTyped": 173 }
     ],
     "Chinook": [
       { "date": "2026-12-04", "commit": "8065767da634391889b31be1593d2b814e92c371", "fields": 47, "fieldsTyped": 47, "procedures": 80, "proceduresDescribed": 80, "proceduresReturningFields": 47, "proceduresFullyTyped": 47 }

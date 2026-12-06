@@ -496,8 +496,19 @@ the database.
 
 ## Install
 
-It is a command-line tool, not yet published as a package. Build it from source, which needs the
-[.NET 10 SDK](https://dotnet.microsoft.com/download):
+From its first release, 0.1.0, haruspex is published on npm, with a native binary for each platform and no .NET runtime
+needed ([how the packages work](packaging/npm/README.md)). Install it into the application that uses the generated module:
+
+```sh
+npm install --save-dev haruspex
+npx haruspex --version
+```
+
+Until 0.1.0 is on npm, and for a build of a later commit, use [a preview](#a-preview-from-npm-tarballs) or build it from
+source. Each release's binaries are also on its [GitHub Release](https://github.com/haruspex-tools/haruspex/releases), with
+the licences of what they contain, a bill of materials and a provenance attestation for each.
+
+To build it from source, which needs the [.NET 10 SDK](https://dotnet.microsoft.com/download):
 
 ```sh
 git clone https://github.com/haruspex-tools/haruspex.git
@@ -507,8 +518,7 @@ dotnet build
 
 ### A preview from npm tarballs
 
-**This is a preview.** Once published, haruspex will be installed from npm, as `npm install --save-dev haruspex`, with a native binary for
-each platform and no .NET runtime needed ([how the packages work](packaging/npm/README.md)). Until it is published, a CI
+**This is a preview**, of a commit on `main` rather than a release, for trying a change before a release carries it. A CI
 run that the maintainer starts by hand on `main` builds the packages as tarballs and keeps them for 30 days as its artifact
 `haruspex-npm`: the command, `haruspex-0.0.0-preview-<commit>.tgz`, and a binary for each platform, with the licences of what
 it contains, `haruspex.tools-<platform>-0.0.0-preview-<commit>.tgz`, where the platform is `linux-x64`, `linux-arm64`,
@@ -547,7 +557,7 @@ package holds the JSON Schema of `haruspex.json`, so the config file can name it
 [packaging/npm](packaging/npm/README.md) says what else they need of the processor.
 
 pnpm installs the tarballs the same way (`pnpm add`). Yarn 1 can't: it looks for every optional dependency on the registry,
-where none is published yet. Yarn 4 can when `package.json` names every platform's tarball in `resolutions` before the command
+where a preview's are never published. Yarn 4 can when `package.json` names every platform's tarball in `resolutions` before the command
 is added:
 
 ```jsonc

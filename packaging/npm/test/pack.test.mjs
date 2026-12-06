@@ -44,14 +44,14 @@ function stagedLicenses(rid) {
  * A folder of stand-in binaries laid out as CI's artifacts download: haruspex-<rid>/<binary>, with the licences the publish
  * puts beside it (stand-ins for the .NET ones, the committed ones as they are) unless `licensed` is false.
  */
-function binaries(name, builtFrom = commit, rids = platforms.map((p) => p.rid), licensed = true) {
+function binaries(name, builtFrom = commit, rids = platforms.map((p) => p.rid), licensed = true, version = previewVersion(builtFrom)) {
   const folder = path.join(root, name);
   for (const p of platforms.filter((q) => rids.includes(q.rid))) {
     const artifact = path.join(folder, `haruspex-${p.rid}`);
     fs.mkdirSync(artifact, { recursive: true });
     // The binaries' own version string is the packages' version and +<commit> (InformationalVersion); a dependency's names
     // another commit.
-    const bytes = `stand-in for ${p.rid}\0 2.0.14+0427b9abbead3fa64c6655eb4290c537397131fa\0 ${previewVersion(builtFrom)}+${builtFrom}\0`;
+    const bytes = `stand-in for ${p.rid}\0 2.0.14+0427b9abbead3fa64c6655eb4290c537397131fa\0 ${version}+${builtFrom}\0`;
     fs.writeFileSync(path.join(artifact, p.binary), bytes, { mode: 0o644 });
     if (!licensed) continue;
     for (const file of licenseFiles(p.rid)) {
@@ -243,4 +243,71 @@ test("the licence check the native job runs before its upload passes a full fold
   const partial = spawnSync(process.execPath, [script, folder, "linux-x64"], { encoding: "utf8" });
   assert.equal(partial.status, 1);
   assert.match(partial.stderr, /LICENSE, haruspex's own/);
+});
+
+// A release: the packages carry the tag's version, and every binary must say it (`0.1.0+<commit>`).
+
+test("packs a release at its version, each package naming the others at it", () => {
+  const out = path.join(root, "out-release");
+  const release = pack({
+    binaries: binaries("release", commit, undefined, true, "0.1.0"),
+    out,
+    commit,
+    release: "0.1.0",
+    only: process.platform === "win32" ? ["win32-x64"] : undefined,
+  });
+  assert.deepEqual(
+    release.map((p) => path.basename(p.tarball)).sort(),
+    ["haruspex-0.1.0.tgz", ...packable.map((p) => `haruspex.tools-${p.os}-${p.cpu}-0.1.0.tgz`)].sort(),
+  );
+  const listed = spawnSync("tar", ["-xOzf", path.join(out, "haruspex-0.1.0.tgz"), "package/package.json"], { encoding: "utf8" });
+  assert.equal(listed.status, 0, listed.stderr);
+  const manifest = JSON.parse(listed.stdout);
+  assert.equal(manifest.version, "0.1.0");
+  assert.deepEqual(manifest.optionalDependencies, Object.fromEntries(platforms.map((p) => [p.packageName, "0.1.0"])));
+});
+
+test("refuses a preview's binaries for a release, and a release's for a preview", () => {
+  assert.throws(
+    () => pack({ binaries: binaries("preview-for-release"), out: path.join(root, "out-pfr"), commit, release: "0.1.0", host: "linux" }),
+    (error) => error.message.includes("haruspex-linux-x64") && error.message.includes("0.1.0"),
+  );
+  assert.equal(fs.existsSync(path.join(root, "out-pfr")), false);
+  const releaseBinaries = binaries("release-for-preview", commit, undefined, true, "0.1.0");
+  assert.throws(
+    () => pack({ binaries: releaseBinaries, out: path.join(root, "out-rfp"), commit, host: "linux" }),
+    (error) => error.message.includes("haruspex-linux-x64") && error.message.includes(version),
+  );
+  assert.equal(fs.existsSync(path.join(root, "out-rfp")), false);
+});
+
+test("refuses a release's version that isn't a plain major.minor.patch, before reading a binary", () => {
+  for (const bad of ["0.1.0-rc.1", "v0.1.0", "0.0.0"]) {
+    assert.throws(
+      () => pack({ binaries: path.join(root, "nowhere"), out: path.join(root, "out-bad"), commit, release: bad, host: "linux" }),
+      /0\.0\.0|major\.minor\.patch/,
+      bad,
+    );
+  }
+});
+
+test("the script takes a release's version as --release", () => {
+  const script = fileURLToPath(new URL("../pack.mjs", import.meta.url));
+  const out = path.join(root, "out-cli");
+  const result = spawnSync(
+    process.execPath,
+    [script, "--binaries", binaries("cli", commit, ["win-x64"], true, "0.1.0"), "--out", out, "--commit", commit,
+      "--release", "0.1.0", "--only", "win32-x64"],
+    { encoding: "utf8" },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(fs.readdirSync(out).sort(), ["haruspex-0.1.0.tgz", "haruspex.tools-win32-x64-0.1.0.tgz"]);
+
+  const refused = spawnSync(
+    process.execPath,
+    [script, "--binaries", binaries("cli-rc"), "--out", path.join(root, "out-cli-rc"), "--commit", commit, "--release", "0.1.0-rc.1"],
+    { encoding: "utf8" },
+  );
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /major\.minor\.patch/);
 });

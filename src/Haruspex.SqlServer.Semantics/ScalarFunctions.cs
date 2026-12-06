@@ -567,6 +567,36 @@ public static class ScalarFunctions
     /// <summary><c>FULLTEXTSERVICEPROPERTY</c>.</summary>
     public static readonly BuiltInFunction FullTextServiceProperty = new("fulltextserviceproperty", FunctionForm.Scalar);
 
+    /// <summary><c>IS_MEMBER</c>.</summary>
+    public static readonly BuiltInFunction IsMember = new("is_member", FunctionForm.Scalar);
+
+    /// <summary><c>IS_ROLEMEMBER</c>.</summary>
+    public static readonly BuiltInFunction IsRoleMember = new("is_rolemember", FunctionForm.Scalar);
+
+    /// <summary><c>IS_SRVROLEMEMBER</c>.</summary>
+    public static readonly BuiltInFunction IsSrvRoleMember = new("is_srvrolemember", FunctionForm.Scalar);
+
+    /// <summary><c>HAS_PERMS_BY_NAME</c>.</summary>
+    public static readonly BuiltInFunction HasPermsByName = new("has_perms_by_name", FunctionForm.Scalar);
+
+    /// <summary><c>HAS_DBACCESS</c>.</summary>
+    public static readonly BuiltInFunction HasDbAccess = new("has_dbaccess", FunctionForm.Scalar);
+
+    /// <summary><c>PERMISSIONS</c>.</summary>
+    public static readonly BuiltInFunction Permissions = new("permissions", FunctionForm.Scalar);
+
+    /// <summary><c>USER_ID</c>.</summary>
+    public static readonly BuiltInFunction UserId = new("user_id", FunctionForm.Scalar);
+
+    /// <summary><c>PWDENCRYPT</c>.</summary>
+    public static readonly BuiltInFunction PwdEncrypt = new("pwdencrypt", FunctionForm.Scalar);
+
+    /// <summary><c>PWDCOMPARE</c>.</summary>
+    public static readonly BuiltInFunction PwdCompare = new("pwdcompare", FunctionForm.Scalar);
+
+    /// <summary><c>LOGINPROPERTY</c>.</summary>
+    public static readonly BuiltInFunction LoginProperty = new("loginproperty", FunctionForm.Scalar);
+
     /// <summary><c>REGEXP_REPLACE</c>.</summary>
     public static readonly BuiltInFunction RegexpReplace = new("regexp_replace", FunctionForm.Scalar);
 
@@ -616,5 +646,5 @@ public static class ScalarFunctions
     public static readonly BuiltInFunction JaroWinklerSimilarity = new("jaro_winkler_similarity", FunctionForm.Scalar);
 
     /// <summary>Every one, in the order above.</summary>
-    public static IReadOnlyList<BuiltInFunction> All { get; } = [DateDiff, DateDiffBig, DateAdd, DatePart, Year, Month, Day, DateName, EndOfMonth, DateFromParts, DateTimeFromParts, SmallDateTimeFromParts, DateTime2FromParts, TimeFromParts, DateTimeOffsetFromParts, DateTruncate, DateBucket, SwitchOffset, ToDateTimeOffset, AtTimeZone, IsDate, GetDate, GetUtcDate, SysDateTime, SysUtcDateTime, SysDateTimeOffset, CurrentTimestamp, LTrim, RTrim, Trim, Upper, Lower, Substring, Left, Right, Len, DataLength, Replace, StringEscape, FormatMessage, Concat, ConcatWithSeparator, Ascii, Unicode, CharOf, CharIndex, PatIndex, Replicate, Space, Reverse, Stuff, QuoteName, Str, Translate, Soundex, Difference, Round, Floor, Ceiling, Abs, Sign, Power, Square, Sqrt, Exp, Log, Log10, Sin, Cos, Tan, Cot, Asin, Acos, Atan, Atn2, Degrees, Radians, Pi, Cast, Convert, TryCast, TryConvert, IsNull, Coalesce, NullIf, Iif, Choose, Greatest, Least, JsonValue, JsonQuery, JsonObject, JsonArray, IsJson, NewId, HashBytes, Compress, Decompress, ParseName, DbName, RowCount, RowCountBig, TranCount, TransactionState, Error, ScopeIdentity, Identity, ErrorMessage, ErrorNumber, ErrorSeverity, ErrorState, ErrorLine, ErrorProcedure, IdentCurrent, UserName, NextValueFor, Spid, ProcId, NestLevel, Options, TextSize, LockTimeout, MaxConnections, MaxPrecision, LangId, Dbts, RemServer, MinActiveRowversion, HostId, CurrentRequestId, AppName, HostName, CurrentTransactionId, Version, Language, ServerName, ServiceName, CurrentUser, SessionUser, SystemUser, User, SuserId, SuserSid, SuserName, SuserSname, OriginalLogin, ContextInfo, GetAnsiNull, SessionContext, ConnectionProperty, SessionProperty, NewSequentialId, ObjectId, ObjectName, ObjectSchemaName, SchemaId, SchemaName, DbId, OriginalDbName, TypeId, TypeName, ColName, ColLength, IndexCol, DatabasePrincipalId, ObjectDefinition, StatsDate, FileId, FileIdExtended, FileName, FileGroupId, FileGroupName, FileProperty, FileGroupProperty, AppLockMode, AppLockTest, ObjectProperty, ObjectPropertyExtended, ColumnProperty, TypeProperty, IndexProperty, IndexKeyProperty, DatabasePropertyExtended, ServerProperty, AssemblyProperty, FullTextCatalogProperty, FullTextServiceProperty, RegexpReplace, RegexpSubstr, RegexpInstr, RegexpCount, Format, Rand, Checksum, BinaryChecksum, IsNumeric, JsonPathExists, JsonModify, Unistr, EditDistance, EditDistanceSimilarity, JaroWinklerDistance, JaroWinklerSimilarity];
+    public static IReadOnlyList<BuiltInFunction> All { get; } = [DateDiff, DateDiffBig, DateAdd, DatePart, Year, Month, Day, DateName, EndOfMonth, DateFromParts, DateTimeFromParts, SmallDateTimeFromParts, DateTime2FromParts, TimeFromParts, DateTimeOffsetFromParts, DateTruncate, DateBucket, SwitchOffset, ToDateTimeOffset, AtTimeZone, IsDate, GetDate, GetUtcDate, SysDateTime, SysUtcDateTime, SysDateTimeOffset, CurrentTimestamp, LTrim, RTrim, Trim, Upper, Lower, Substring, Left, Right, Len, DataLength, Replace, StringEscape, FormatMessage, Concat, ConcatWithSeparator, Ascii, Unicode, CharOf, CharIndex, PatIndex, Replicate, Space, Reverse, Stuff, QuoteName, Str, Translate, Soundex, Difference, Round, Floor, Ceiling, Abs, Sign, Power, Square, Sqrt, Exp, Log, Log10, Sin, Cos, Tan, Cot, Asin, Acos, Atan, Atn2, Degrees, Radians, Pi, Cast, Convert, TryCast, TryConvert, IsNull, Coalesce, NullIf, Iif, Choose, Greatest, Least, JsonValue, JsonQuery, JsonObject, JsonArray, IsJson, NewId, HashBytes, Compress, Decompress, ParseName, DbName, RowCount, RowCountBig, TranCount, TransactionState, Error, ScopeIdentity, Identity, ErrorMessage, ErrorNumber, ErrorSeverity, ErrorState, ErrorLine, ErrorProcedure, IdentCurrent, UserName, NextValueFor, Spid, ProcId, NestLevel, Options, TextSize, LockTimeout, MaxConnections, MaxPrecision, LangId, Dbts, RemServer, MinActiveRowversion, HostId, CurrentRequestId, AppName, HostName, CurrentTransactionId, Version, Language, ServerName, ServiceName, CurrentUser, SessionUser, SystemUser, User, SuserId, SuserSid, SuserName, SuserSname, OriginalLogin, ContextInfo, GetAnsiNull, SessionContext, ConnectionProperty, SessionProperty, NewSequentialId, ObjectId, ObjectName, ObjectSchemaName, SchemaId, SchemaName, DbId, OriginalDbName, TypeId, TypeName, ColName, ColLength, IndexCol, DatabasePrincipalId, ObjectDefinition, StatsDate, FileId, FileIdExtended, FileName, FileGroupId, FileGroupName, FileProperty, FileGroupProperty, AppLockMode, AppLockTest, ObjectProperty, ObjectPropertyExtended, ColumnProperty, TypeProperty, IndexProperty, IndexKeyProperty, DatabasePropertyExtended, ServerProperty, AssemblyProperty, FullTextCatalogProperty, FullTextServiceProperty, IsMember, IsRoleMember, IsSrvRoleMember, HasPermsByName, HasDbAccess, Permissions, UserId, PwdEncrypt, PwdCompare, LoginProperty, RegexpReplace, RegexpSubstr, RegexpInstr, RegexpCount, Format, Rand, Checksum, BinaryChecksum, IsNumeric, JsonPathExists, JsonModify, Unistr, EditDistance, EditDistanceSimilarity, JaroWinklerDistance, JaroWinklerSimilarity];
 }

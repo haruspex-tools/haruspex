@@ -30,12 +30,14 @@ datetimefromparts
 datetimeoffset
 datetimeoffsetfromparts
 datetrunc
+dbaccess
 dbcc
 dbts
 dflt
 dropextendedproperty
 dropserver
 eomonth
+eventdata
 executesql
 filegroup
 filegroupproperty
@@ -73,6 +75,7 @@ keyset
 langid
 listextendedproperty
 localname
+loginproperty
 ltrim
 maxvalue
 minvalue
@@ -105,6 +108,8 @@ parseonly
 patindex
 preparedocument
 procoption
+pwdcompare
+pwdencrypt
 quotename
 raiserror
 readcommitted
@@ -118,6 +123,7 @@ removedocument
 remserver
 repeatableread
 replacer
+rolemember
 roundabort
 rowcount
 rowguid
@@ -133,6 +139,7 @@ semanticsimilaritydetailstable
 semanticsimilaritytable
 serverproperty
 sessionproperty
+showplan
 smalldatetime
 smalldatetimefromparts
 smallint
@@ -140,6 +147,7 @@ smallmoney
 sname
 spid
 sqlaudit
+srvrolemember
 stdev
 stdevp
 switchoffset
@@ -208,6 +216,9 @@ rhysd
 sarif
 setvar
 shellcheck
+sigstore
+syft
+npmjs
 slnx
 sqlc
 sqlclient

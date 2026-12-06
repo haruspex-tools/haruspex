@@ -5818,6 +5818,648 @@ FULLTEXTSERVICEPROPERTY('ab') -> unknown unsupported-expression: FULLTEXTSERVICE
 FULLTEXTSERVICEPROPERTY(N'ab') -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(N'ab'): it has not been observed on a server with full-text search, so it is not modelled.
 FULLTEXTSERVICEPROPERTY(1e0) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY(1e0): it has not been observed on a server with full-text search, so it is not modelled.
 FULLTEXTSERVICEPROPERTY($1) -> unknown unsupported-expression: FULLTEXTSERVICEPROPERTY($1): it has not been observed on a server with full-text search, so it is not modelled.
+IS_MEMBER(bt) -> unknown unsupported-expression: IS_MEMBER(bt): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(ti) -> unknown unsupported-expression: IS_MEMBER(ti): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(si) -> unknown unsupported-expression: IS_MEMBER(si): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(i) -> unknown unsupported-expression: IS_MEMBER(i): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(bi) -> unknown unsupported-expression: IS_MEMBER(bi): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(d52) -> unknown unsupported-expression: IS_MEMBER(d52): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(d380) -> unknown unsupported-expression: IS_MEMBER(d380): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(d3838) -> unknown unsupported-expression: IS_MEMBER(d3838): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(n102) -> unknown unsupported-expression: IS_MEMBER(n102): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(m) -> unknown unsupported-expression: IS_MEMBER(m): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(sm) -> unknown unsupported-expression: IS_MEMBER(sm): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(f) -> unknown unsupported-expression: IS_MEMBER(f): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(r) -> unknown unsupported-expression: IS_MEMBER(r): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(f24) -> unknown unsupported-expression: IS_MEMBER(f24): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(f25) -> unknown unsupported-expression: IS_MEMBER(f25): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(c3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_MEMBER(v10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_MEMBER(vx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_MEMBER(nc3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_MEMBER(nv10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_MEMBER(nvx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_MEMBER(dt) -> unknown unsupported-expression: IS_MEMBER(dt): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(tm3) -> unknown unsupported-expression: IS_MEMBER(tm3): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(dtm) -> unknown unsupported-expression: IS_MEMBER(dtm): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(dt23) -> unknown unsupported-expression: IS_MEMBER(dt23): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(sdt) -> unknown unsupported-expression: IS_MEMBER(sdt): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(dto3) -> unknown unsupported-expression: IS_MEMBER(dto3): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(u) -> unknown unsupported-expression: IS_MEMBER(u): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(bin4) -> unknown unsupported-expression: IS_MEMBER(bin4): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(vb10) -> unknown unsupported-expression: IS_MEMBER(vb10): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(x) -> unknown unsupported-expression: IS_MEMBER(x): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+IS_MEMBER(j) -> unknown (no unknown recorded)
+IS_MEMBER(1) -> unknown unsupported-expression: IS_MEMBER(1): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(12345) -> unknown unsupported-expression: IS_MEMBER(12345): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER(2.50) -> unknown unsupported-expression: IS_MEMBER(2.50): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER('ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_MEMBER(N'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_MEMBER(1e0) -> unknown unsupported-expression: IS_MEMBER(1e0): a value that is not a string, where a name is read, is not modelled.
+IS_MEMBER($1) -> unknown unsupported-expression: IS_MEMBER($1): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(bt) -> unknown unsupported-expression: IS_ROLEMEMBER(bt): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(ti) -> unknown unsupported-expression: IS_ROLEMEMBER(ti): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(si) -> unknown unsupported-expression: IS_ROLEMEMBER(si): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(i) -> unknown unsupported-expression: IS_ROLEMEMBER(i): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(bi) -> unknown unsupported-expression: IS_ROLEMEMBER(bi): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(d52) -> unknown unsupported-expression: IS_ROLEMEMBER(d52): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(d380) -> unknown unsupported-expression: IS_ROLEMEMBER(d380): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(d3838) -> unknown unsupported-expression: IS_ROLEMEMBER(d3838): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(n102) -> unknown unsupported-expression: IS_ROLEMEMBER(n102): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(m) -> unknown unsupported-expression: IS_ROLEMEMBER(m): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(sm) -> unknown unsupported-expression: IS_ROLEMEMBER(sm): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(f) -> unknown unsupported-expression: IS_ROLEMEMBER(f): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(r) -> unknown unsupported-expression: IS_ROLEMEMBER(r): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(f24) -> unknown unsupported-expression: IS_ROLEMEMBER(f24): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(f25) -> unknown unsupported-expression: IS_ROLEMEMBER(f25): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(c3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_ROLEMEMBER(v10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_ROLEMEMBER(vx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_ROLEMEMBER(nc3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_ROLEMEMBER(nv10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_ROLEMEMBER(nvx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_ROLEMEMBER(dt) -> unknown unsupported-expression: IS_ROLEMEMBER(dt): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(tm3) -> unknown unsupported-expression: IS_ROLEMEMBER(tm3): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(dtm) -> unknown unsupported-expression: IS_ROLEMEMBER(dtm): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(dt23) -> unknown unsupported-expression: IS_ROLEMEMBER(dt23): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(sdt) -> unknown unsupported-expression: IS_ROLEMEMBER(sdt): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(dto3) -> unknown unsupported-expression: IS_ROLEMEMBER(dto3): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(u) -> unknown unsupported-expression: IS_ROLEMEMBER(u): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(bin4) -> unknown unsupported-expression: IS_ROLEMEMBER(bin4): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(vb10) -> unknown unsupported-expression: IS_ROLEMEMBER(vb10): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(x) -> unknown unsupported-expression: IS_ROLEMEMBER(x): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+IS_ROLEMEMBER(j) -> unknown (no unknown recorded)
+IS_ROLEMEMBER(1) -> unknown unsupported-expression: IS_ROLEMEMBER(1): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(12345) -> unknown unsupported-expression: IS_ROLEMEMBER(12345): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER(2.50) -> unknown unsupported-expression: IS_ROLEMEMBER(2.50): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_ROLEMEMBER(N'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_ROLEMEMBER(1e0) -> unknown unsupported-expression: IS_ROLEMEMBER(1e0): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER($1) -> unknown unsupported-expression: IS_ROLEMEMBER($1): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', bt) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', bt): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', ti) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', ti): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', si) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', si): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', i) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', i): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', bi) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', bi): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', d52) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', d52): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', d380) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', d380): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', d3838) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', d3838): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', n102) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', n102): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', m) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', m): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', sm) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', sm): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', f) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', f): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', r) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', r): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', f24) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', f24): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', f25) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', f25): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', c3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_ROLEMEMBER('db_owner', v10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_ROLEMEMBER('db_owner', vx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_ROLEMEMBER('db_owner', nc3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_ROLEMEMBER('db_owner', nv10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_ROLEMEMBER('db_owner', nvx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_ROLEMEMBER('db_owner', dt) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', dt): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', tm3) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', tm3): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', dtm) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', dtm): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', dt23) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', dt23): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', sdt) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', sdt): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', dto3) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', dto3): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', u) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', u): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', bin4) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', bin4): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', vb10) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', vb10): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', x) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', x): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+IS_ROLEMEMBER('db_owner', j) -> unknown (no unknown recorded)
+IS_ROLEMEMBER('db_owner', 1) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', 1): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', 12345) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', 12345): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', 2.50) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', 2.50): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', 'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_ROLEMEMBER('db_owner', N'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_ROLEMEMBER('db_owner', 1e0) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', 1e0): a value that is not a string, where a name is read, is not modelled.
+IS_ROLEMEMBER('db_owner', $1) -> unknown unsupported-expression: IS_ROLEMEMBER('db_owner', $1): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(bt) -> unknown unsupported-expression: IS_SRVROLEMEMBER(bt): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(ti) -> unknown unsupported-expression: IS_SRVROLEMEMBER(ti): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(si) -> unknown unsupported-expression: IS_SRVROLEMEMBER(si): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(i) -> unknown unsupported-expression: IS_SRVROLEMEMBER(i): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(bi) -> unknown unsupported-expression: IS_SRVROLEMEMBER(bi): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(d52) -> unknown unsupported-expression: IS_SRVROLEMEMBER(d52): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(d380) -> unknown unsupported-expression: IS_SRVROLEMEMBER(d380): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(d3838) -> unknown unsupported-expression: IS_SRVROLEMEMBER(d3838): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(n102) -> unknown unsupported-expression: IS_SRVROLEMEMBER(n102): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(m) -> unknown unsupported-expression: IS_SRVROLEMEMBER(m): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(sm) -> unknown unsupported-expression: IS_SRVROLEMEMBER(sm): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(f) -> unknown unsupported-expression: IS_SRVROLEMEMBER(f): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(r) -> unknown unsupported-expression: IS_SRVROLEMEMBER(r): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(f24) -> unknown unsupported-expression: IS_SRVROLEMEMBER(f24): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(f25) -> unknown unsupported-expression: IS_SRVROLEMEMBER(f25): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(c3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_SRVROLEMEMBER(v10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_SRVROLEMEMBER(vx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_SRVROLEMEMBER(nc3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_SRVROLEMEMBER(nv10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_SRVROLEMEMBER(nvx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_SRVROLEMEMBER(dt) -> unknown unsupported-expression: IS_SRVROLEMEMBER(dt): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(tm3) -> unknown unsupported-expression: IS_SRVROLEMEMBER(tm3): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(dtm) -> unknown unsupported-expression: IS_SRVROLEMEMBER(dtm): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(dt23) -> unknown unsupported-expression: IS_SRVROLEMEMBER(dt23): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(sdt) -> unknown unsupported-expression: IS_SRVROLEMEMBER(sdt): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(dto3) -> unknown unsupported-expression: IS_SRVROLEMEMBER(dto3): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(u) -> unknown unsupported-expression: IS_SRVROLEMEMBER(u): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(bin4) -> unknown unsupported-expression: IS_SRVROLEMEMBER(bin4): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(vb10) -> unknown unsupported-expression: IS_SRVROLEMEMBER(vb10): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(x) -> unknown unsupported-expression: IS_SRVROLEMEMBER(x): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+IS_SRVROLEMEMBER(j) -> unknown (no unknown recorded)
+IS_SRVROLEMEMBER(1) -> unknown unsupported-expression: IS_SRVROLEMEMBER(1): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(12345) -> unknown unsupported-expression: IS_SRVROLEMEMBER(12345): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER(2.50) -> unknown unsupported-expression: IS_SRVROLEMEMBER(2.50): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_SRVROLEMEMBER(N'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_SRVROLEMEMBER(1e0) -> unknown unsupported-expression: IS_SRVROLEMEMBER(1e0): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER($1) -> unknown unsupported-expression: IS_SRVROLEMEMBER($1): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', bt) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', bt): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', ti) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', ti): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', si) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', si): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', i) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', i): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', bi) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', bi): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', d52) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', d52): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', d380) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', d380): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', d3838) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', d3838): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', n102) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', n102): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', m) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', m): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', sm) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', sm): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', f) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', f): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', r) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', r): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', f24) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', f24): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', f25) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', f25): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', c3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_SRVROLEMEMBER('sysadmin', v10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_SRVROLEMEMBER('sysadmin', vx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_SRVROLEMEMBER('sysadmin', nc3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_SRVROLEMEMBER('sysadmin', nv10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_SRVROLEMEMBER('sysadmin', nvx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_SRVROLEMEMBER('sysadmin', dt) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', dt): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', tm3) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', tm3): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', dtm) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', dtm): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', dt23) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', dt23): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', sdt) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', sdt): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', dto3) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', dto3): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', u) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', u): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', bin4) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', bin4): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', vb10) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', vb10): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', x) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', x): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+IS_SRVROLEMEMBER('sysadmin', j) -> unknown (no unknown recorded)
+IS_SRVROLEMEMBER('sysadmin', 1) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', 1): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', 12345) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', 12345): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', 2.50) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', 2.50): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', 'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_SRVROLEMEMBER('sysadmin', N'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+IS_SRVROLEMEMBER('sysadmin', 1e0) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', 1e0): a value that is not a string, where a name is read, is not modelled.
+IS_SRVROLEMEMBER('sysadmin', $1) -> unknown unsupported-expression: IS_SRVROLEMEMBER('sysadmin', $1): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(bt, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(bt, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(ti, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(ti, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(si, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(si, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(i, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(i, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(bi, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(bi, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(d52, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(d52, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(d380, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(d380, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(d3838, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(d3838, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(n102, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(n102, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(m, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(m, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(sm, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(sm, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(f, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(f, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(r, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(r, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(f24, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(f24, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(f25, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(f25, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(c3, 'OBJECT', 'SELECT') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_PERMS_BY_NAME(v10, 'OBJECT', 'SELECT') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_PERMS_BY_NAME(vx, 'OBJECT', 'SELECT') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_PERMS_BY_NAME(nc3, 'OBJECT', 'SELECT') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_PERMS_BY_NAME(nv10, 'OBJECT', 'SELECT') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_PERMS_BY_NAME(nvx, 'OBJECT', 'SELECT') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_PERMS_BY_NAME(dt, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(dt, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(tm3, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(tm3, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(dtm, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(dtm, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(dt23, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(dt23, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(sdt, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(sdt, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(dto3, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(dto3, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(u, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(u, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(bin4, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(bin4, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(vb10, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(vb10, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(x, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(x, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(sv, 'OBJECT', 'SELECT') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+HAS_PERMS_BY_NAME(j, 'OBJECT', 'SELECT') -> unknown (no unknown recorded)
+HAS_PERMS_BY_NAME(1, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(1, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(12345, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(12345, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME(2.50, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(2.50, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('ab', 'OBJECT', 'SELECT') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_PERMS_BY_NAME(N'ab', 'OBJECT', 'SELECT') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_PERMS_BY_NAME(1e0, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME(1e0, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME($1, 'OBJECT', 'SELECT') -> unknown unsupported-expression: HAS_PERMS_BY_NAME($1, 'OBJECT', 'SELECT'): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', bt) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', bt): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', ti) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', ti): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', si) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', si): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', i) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', i): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', bi) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', bi): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', d52) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', d52): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', d380) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', d380): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', d3838) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', d3838): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', n102) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', n102): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', m) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', m): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', sm) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', sm): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', f) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', f): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', r) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', r): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', f24) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', f24): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', f25) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', f25): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', c3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', v10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', vx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', nc3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', nv10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', nvx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', dt) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', dt): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', tm3) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', tm3): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', dtm) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', dtm): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', dt23) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', dt23): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', sdt) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', sdt): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', dto3) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', dto3): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', u) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', u): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', bin4) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', bin4): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', vb10) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', vb10): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', x) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', x): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', j) -> unknown (no unknown recorded)
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', 1) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', 1): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', 12345) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', 12345): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', 2.50) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', 2.50): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', 'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', N'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', 1e0) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', 1e0): a value that is not a string, where a name is read, is not modelled.
+HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', $1) -> unknown unsupported-expression: HAS_PERMS_BY_NAME('dbo.g', 'OBJECT', $1): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(bt) -> unknown unsupported-expression: HAS_DBACCESS(bt): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(ti) -> unknown unsupported-expression: HAS_DBACCESS(ti): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(si) -> unknown unsupported-expression: HAS_DBACCESS(si): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(i) -> unknown unsupported-expression: HAS_DBACCESS(i): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(bi) -> unknown unsupported-expression: HAS_DBACCESS(bi): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(d52) -> unknown unsupported-expression: HAS_DBACCESS(d52): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(d380) -> unknown unsupported-expression: HAS_DBACCESS(d380): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(d3838) -> unknown unsupported-expression: HAS_DBACCESS(d3838): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(n102) -> unknown unsupported-expression: HAS_DBACCESS(n102): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(m) -> unknown unsupported-expression: HAS_DBACCESS(m): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(sm) -> unknown unsupported-expression: HAS_DBACCESS(sm): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(f) -> unknown unsupported-expression: HAS_DBACCESS(f): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(r) -> unknown unsupported-expression: HAS_DBACCESS(r): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(f24) -> unknown unsupported-expression: HAS_DBACCESS(f24): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(f25) -> unknown unsupported-expression: HAS_DBACCESS(f25): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(c3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_DBACCESS(v10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_DBACCESS(vx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_DBACCESS(nc3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_DBACCESS(nv10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_DBACCESS(nvx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_DBACCESS(dt) -> unknown unsupported-expression: HAS_DBACCESS(dt): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(tm3) -> unknown unsupported-expression: HAS_DBACCESS(tm3): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(dtm) -> unknown unsupported-expression: HAS_DBACCESS(dtm): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(dt23) -> unknown unsupported-expression: HAS_DBACCESS(dt23): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(sdt) -> unknown unsupported-expression: HAS_DBACCESS(sdt): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(dto3) -> unknown unsupported-expression: HAS_DBACCESS(dto3): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(u) -> unknown unsupported-expression: HAS_DBACCESS(u): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(bin4) -> unknown unsupported-expression: HAS_DBACCESS(bin4): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(vb10) -> unknown unsupported-expression: HAS_DBACCESS(vb10): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(x) -> unknown unsupported-expression: HAS_DBACCESS(x): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+HAS_DBACCESS(j) -> unknown (no unknown recorded)
+HAS_DBACCESS(1) -> unknown unsupported-expression: HAS_DBACCESS(1): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(12345) -> unknown unsupported-expression: HAS_DBACCESS(12345): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS(2.50) -> unknown unsupported-expression: HAS_DBACCESS(2.50): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS('ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_DBACCESS(N'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+HAS_DBACCESS(1e0) -> unknown unsupported-expression: HAS_DBACCESS(1e0): a value that is not a string, where a name is read, is not modelled.
+HAS_DBACCESS($1) -> unknown unsupported-expression: HAS_DBACCESS($1): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS() -> unknown unsupported-expression: PERMISSIONS(): a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+PERMISSIONS(bt) -> unknown unsupported-expression: PERMISSIONS(bt): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(ti) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+PERMISSIONS(si) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+PERMISSIONS(i) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+PERMISSIONS(bi) -> int number/int32 null:out-of-range,arithmetic-overflow {[-2147483648 2147483647]}
+PERMISSIONS(d52) -> unknown unsupported-expression: PERMISSIONS(d52): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(d380) -> unknown unsupported-expression: PERMISSIONS(d380): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(d3838) -> unknown unsupported-expression: PERMISSIONS(d3838): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(n102) -> unknown unsupported-expression: PERMISSIONS(n102): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(m) -> unknown unsupported-expression: PERMISSIONS(m): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(sm) -> unknown unsupported-expression: PERMISSIONS(sm): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(f) -> unknown unsupported-expression: PERMISSIONS(f): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(r) -> unknown unsupported-expression: PERMISSIONS(r): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(f24) -> unknown unsupported-expression: PERMISSIONS(f24): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(f25) -> unknown unsupported-expression: PERMISSIONS(f25): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(c3) -> unknown unsupported-expression: PERMISSIONS(c3): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(v10) -> unknown unsupported-expression: PERMISSIONS(v10): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(vx) -> unknown unsupported-expression: PERMISSIONS(vx): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(nc3) -> unknown unsupported-expression: PERMISSIONS(nc3): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(nv10) -> unknown unsupported-expression: PERMISSIONS(nv10): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(nvx) -> unknown unsupported-expression: PERMISSIONS(nvx): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(dt) -> unknown unsupported-expression: PERMISSIONS(dt): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(tm3) -> unknown unsupported-expression: PERMISSIONS(tm3): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(dtm) -> unknown unsupported-expression: PERMISSIONS(dtm): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(dt23) -> unknown unsupported-expression: PERMISSIONS(dt23): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(sdt) -> unknown unsupported-expression: PERMISSIONS(sdt): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(dto3) -> unknown unsupported-expression: PERMISSIONS(dto3): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(u) -> unknown unsupported-expression: PERMISSIONS(u): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(bin4) -> unknown unsupported-expression: PERMISSIONS(bin4): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(vb10) -> unknown unsupported-expression: PERMISSIONS(vb10): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(x) -> unknown unsupported-expression: PERMISSIONS(x): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+PERMISSIONS(j) -> unknown (no unknown recorded)
+PERMISSIONS(1) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+PERMISSIONS(12345) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+PERMISSIONS(2.50) -> unknown unsupported-expression: PERMISSIONS(2.50): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS('ab') -> unknown unsupported-expression: PERMISSIONS('ab'): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(N'ab') -> unknown unsupported-expression: PERMISSIONS(N'ab'): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(1e0) -> unknown unsupported-expression: PERMISSIONS(1e0): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS($1) -> unknown unsupported-expression: PERMISSIONS($1): a value that is not an integer, where an id is read, is not modelled.
+PERMISSIONS(1, bt) -> unknown unsupported-expression: PERMISSIONS(1, bt): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, ti) -> unknown unsupported-expression: PERMISSIONS(1, ti): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, si) -> unknown unsupported-expression: PERMISSIONS(1, si): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, i) -> unknown unsupported-expression: PERMISSIONS(1, i): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, bi) -> unknown unsupported-expression: PERMISSIONS(1, bi): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, d52) -> unknown unsupported-expression: PERMISSIONS(1, d52): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, d380) -> unknown unsupported-expression: PERMISSIONS(1, d380): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, d3838) -> unknown unsupported-expression: PERMISSIONS(1, d3838): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, n102) -> unknown unsupported-expression: PERMISSIONS(1, n102): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, m) -> unknown unsupported-expression: PERMISSIONS(1, m): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, sm) -> unknown unsupported-expression: PERMISSIONS(1, sm): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, f) -> unknown unsupported-expression: PERMISSIONS(1, f): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, r) -> unknown unsupported-expression: PERMISSIONS(1, r): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, f24) -> unknown unsupported-expression: PERMISSIONS(1, f24): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, f25) -> unknown unsupported-expression: PERMISSIONS(1, f25): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, c3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+PERMISSIONS(1, v10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+PERMISSIONS(1, vx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+PERMISSIONS(1, nc3) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+PERMISSIONS(1, nv10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+PERMISSIONS(1, nvx) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+PERMISSIONS(1, dt) -> unknown unsupported-expression: PERMISSIONS(1, dt): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, tm3) -> unknown unsupported-expression: PERMISSIONS(1, tm3): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, dtm) -> unknown unsupported-expression: PERMISSIONS(1, dtm): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, dt23) -> unknown unsupported-expression: PERMISSIONS(1, dt23): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, sdt) -> unknown unsupported-expression: PERMISSIONS(1, sdt): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, dto3) -> unknown unsupported-expression: PERMISSIONS(1, dto3): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, u) -> unknown unsupported-expression: PERMISSIONS(1, u): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, bin4) -> unknown unsupported-expression: PERMISSIONS(1, bin4): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, vb10) -> unknown unsupported-expression: PERMISSIONS(1, vb10): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, x) -> unknown unsupported-expression: PERMISSIONS(1, x): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+PERMISSIONS(1, j) -> unknown (no unknown recorded)
+PERMISSIONS(1, 1) -> unknown unsupported-expression: PERMISSIONS(1, 1): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, 12345) -> unknown unsupported-expression: PERMISSIONS(1, 12345): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, 2.50) -> unknown unsupported-expression: PERMISSIONS(1, 2.50): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, 'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+PERMISSIONS(1, N'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+PERMISSIONS(1, 1e0) -> unknown unsupported-expression: PERMISSIONS(1, 1e0): a value that is not a string, where a name is read, is not modelled.
+PERMISSIONS(1, $1) -> unknown unsupported-expression: PERMISSIONS(1, $1): a value that is not a string, where a name is read, is not modelled.
+USER_ID() -> unknown unsupported-expression: USER_ID(): a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
+USER_ID(bt) -> unknown unsupported-expression: USER_ID(bt): a value that is not a string, where a name is read, is not modelled.
+USER_ID(ti) -> unknown unsupported-expression: USER_ID(ti): a value that is not a string, where a name is read, is not modelled.
+USER_ID(si) -> unknown unsupported-expression: USER_ID(si): a value that is not a string, where a name is read, is not modelled.
+USER_ID(i) -> unknown unsupported-expression: USER_ID(i): a value that is not a string, where a name is read, is not modelled.
+USER_ID(bi) -> unknown unsupported-expression: USER_ID(bi): a value that is not a string, where a name is read, is not modelled.
+USER_ID(d52) -> unknown unsupported-expression: USER_ID(d52): a value that is not a string, where a name is read, is not modelled.
+USER_ID(d380) -> unknown unsupported-expression: USER_ID(d380): a value that is not a string, where a name is read, is not modelled.
+USER_ID(d3838) -> unknown unsupported-expression: USER_ID(d3838): a value that is not a string, where a name is read, is not modelled.
+USER_ID(n102) -> unknown unsupported-expression: USER_ID(n102): a value that is not a string, where a name is read, is not modelled.
+USER_ID(m) -> unknown unsupported-expression: USER_ID(m): a value that is not a string, where a name is read, is not modelled.
+USER_ID(sm) -> unknown unsupported-expression: USER_ID(sm): a value that is not a string, where a name is read, is not modelled.
+USER_ID(f) -> unknown unsupported-expression: USER_ID(f): a value that is not a string, where a name is read, is not modelled.
+USER_ID(r) -> unknown unsupported-expression: USER_ID(r): a value that is not a string, where a name is read, is not modelled.
+USER_ID(f24) -> unknown unsupported-expression: USER_ID(f24): a value that is not a string, where a name is read, is not modelled.
+USER_ID(f25) -> unknown unsupported-expression: USER_ID(f25): a value that is not a string, where a name is read, is not modelled.
+USER_ID(c3) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+USER_ID(v10) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+USER_ID(vx) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+USER_ID(nc3) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+USER_ID(nv10) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+USER_ID(nvx) -> smallint number/int16 null:out-of-range {[-32768 32767]}
+USER_ID(dt) -> unknown unsupported-expression: USER_ID(dt): a value that is not a string, where a name is read, is not modelled.
+USER_ID(tm3) -> unknown unsupported-expression: USER_ID(tm3): a value that is not a string, where a name is read, is not modelled.
+USER_ID(dtm) -> unknown unsupported-expression: USER_ID(dtm): a value that is not a string, where a name is read, is not modelled.
+USER_ID(dt23) -> unknown unsupported-expression: USER_ID(dt23): a value that is not a string, where a name is read, is not modelled.
+USER_ID(sdt) -> unknown unsupported-expression: USER_ID(sdt): a value that is not a string, where a name is read, is not modelled.
+USER_ID(dto3) -> unknown unsupported-expression: USER_ID(dto3): a value that is not a string, where a name is read, is not modelled.
+USER_ID(u) -> unknown unsupported-expression: USER_ID(u): a value that is not a string, where a name is read, is not modelled.
+USER_ID(bin4) -> unknown unsupported-expression: USER_ID(bin4): a value that is not a string, where a name is read, is not modelled.
+USER_ID(vb10) -> unknown unsupported-expression: USER_ID(vb10): a value that is not a string, where a name is read, is not modelled.
+USER_ID(x) -> unknown unsupported-expression: USER_ID(x): a value that is not a string, where a name is read, is not modelled.
+USER_ID(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+USER_ID(j) -> unknown (no unknown recorded)
+USER_ID(1) -> unknown unsupported-expression: USER_ID(1): a value that is not a string, where a name is read, is not modelled.
+USER_ID(12345) -> unknown unsupported-expression: USER_ID(12345): a value that is not a string, where a name is read, is not modelled.
+USER_ID(2.50) -> unknown unsupported-expression: USER_ID(2.50): a value that is not a string, where a name is read, is not modelled.
+USER_ID('ab') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+USER_ID(N'ab') -> smallint number/int16 null:out-of-range {[-32768 32767]}
+USER_ID(1e0) -> unknown unsupported-expression: USER_ID(1e0): a value that is not a string, where a name is read, is not modelled.
+USER_ID($1) -> unknown unsupported-expression: USER_ID($1): a value that is not a string, where a name is read, is not modelled.
+PWDENCRYPT(bt) -> unknown unsupported-expression: PWDENCRYPT(bt): a password that is not a string is not modelled.
+PWDENCRYPT(ti) -> unknown unsupported-expression: PWDENCRYPT(ti): a password that is not a string is not modelled.
+PWDENCRYPT(si) -> unknown unsupported-expression: PWDENCRYPT(si): a password that is not a string is not modelled.
+PWDENCRYPT(i) -> unknown unsupported-expression: PWDENCRYPT(i): a password that is not a string is not modelled.
+PWDENCRYPT(bi) -> unknown unsupported-expression: PWDENCRYPT(bi): a password that is not a string is not modelled.
+PWDENCRYPT(d52) -> unknown unsupported-expression: PWDENCRYPT(d52): a password that is not a string is not modelled.
+PWDENCRYPT(d380) -> unknown unsupported-expression: PWDENCRYPT(d380): a password that is not a string is not modelled.
+PWDENCRYPT(d3838) -> unknown unsupported-expression: PWDENCRYPT(d3838): a password that is not a string is not modelled.
+PWDENCRYPT(n102) -> unknown unsupported-expression: PWDENCRYPT(n102): a password that is not a string is not modelled.
+PWDENCRYPT(m) -> unknown unsupported-expression: PWDENCRYPT(m): a password that is not a string is not modelled.
+PWDENCRYPT(sm) -> unknown unsupported-expression: PWDENCRYPT(sm): a password that is not a string is not modelled.
+PWDENCRYPT(f) -> unknown unsupported-expression: PWDENCRYPT(f): a password that is not a string is not modelled.
+PWDENCRYPT(r) -> unknown unsupported-expression: PWDENCRYPT(r): a password that is not a string is not modelled.
+PWDENCRYPT(f24) -> unknown unsupported-expression: PWDENCRYPT(f24): a password that is not a string is not modelled.
+PWDENCRYPT(f25) -> unknown unsupported-expression: PWDENCRYPT(f25): a password that is not a string is not modelled.
+PWDENCRYPT(c3) -> varbinary(128) bytes {length<=128}
+PWDENCRYPT(v10) -> varbinary(128) bytes {length<=128}
+PWDENCRYPT(vx) -> varbinary(128) bytes {length<=128}
+PWDENCRYPT(nc3) -> varbinary(128) bytes {length<=128}
+PWDENCRYPT(nv10) -> varbinary(128) bytes {length<=128}
+PWDENCRYPT(nvx) -> varbinary(128) bytes {length<=128}
+PWDENCRYPT(dt) -> unknown unsupported-expression: PWDENCRYPT(dt): a password that is not a string is not modelled.
+PWDENCRYPT(tm3) -> unknown unsupported-expression: PWDENCRYPT(tm3): a password that is not a string is not modelled.
+PWDENCRYPT(dtm) -> unknown unsupported-expression: PWDENCRYPT(dtm): a password that is not a string is not modelled.
+PWDENCRYPT(dt23) -> unknown unsupported-expression: PWDENCRYPT(dt23): a password that is not a string is not modelled.
+PWDENCRYPT(sdt) -> unknown unsupported-expression: PWDENCRYPT(sdt): a password that is not a string is not modelled.
+PWDENCRYPT(dto3) -> unknown unsupported-expression: PWDENCRYPT(dto3): a password that is not a string is not modelled.
+PWDENCRYPT(u) -> unknown unsupported-expression: PWDENCRYPT(u): a password that is not a string is not modelled.
+PWDENCRYPT(bin4) -> unknown unsupported-expression: PWDENCRYPT(bin4): a password that is not a string is not modelled.
+PWDENCRYPT(vb10) -> unknown unsupported-expression: PWDENCRYPT(vb10): a password that is not a string is not modelled.
+PWDENCRYPT(x) -> unknown unsupported-expression: PWDENCRYPT(x): a password that is not a string is not modelled.
+PWDENCRYPT(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+PWDENCRYPT(j) -> unknown (no unknown recorded)
+PWDENCRYPT(1) -> unknown unsupported-expression: PWDENCRYPT(1): a password that is not a string is not modelled.
+PWDENCRYPT(12345) -> unknown unsupported-expression: PWDENCRYPT(12345): a password that is not a string is not modelled.
+PWDENCRYPT(2.50) -> unknown unsupported-expression: PWDENCRYPT(2.50): a password that is not a string is not modelled.
+PWDENCRYPT('ab') -> varbinary(128) bytes {length<=128}
+PWDENCRYPT(N'ab') -> varbinary(128) bytes {length<=128}
+PWDENCRYPT(1e0) -> unknown unsupported-expression: PWDENCRYPT(1e0): a password that is not a string is not modelled.
+PWDENCRYPT($1) -> unknown unsupported-expression: PWDENCRYPT($1): a password that is not a string is not modelled.
+PWDCOMPARE(bt, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(bt, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(ti, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(ti, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(si, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(si, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(i, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(i, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(bi, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(bi, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(d52, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(d52, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(d380, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(d380, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(d3838, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(d3838, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(n102, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(n102, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(m, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(m, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(sm, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(sm, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(f, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(f, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(r, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(r, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(f24, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(f24, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(f25, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(f25, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(c3, 0x0200) -> int number/int32 {[-2147483648 2147483647]}
+PWDCOMPARE(v10, 0x0200) -> int number/int32 {[-2147483648 2147483647]}
+PWDCOMPARE(vx, 0x0200) -> int number/int32 {[-2147483648 2147483647]}
+PWDCOMPARE(nc3, 0x0200) -> int number/int32 {[-2147483648 2147483647]}
+PWDCOMPARE(nv10, 0x0200) -> int number/int32 {[-2147483648 2147483647]}
+PWDCOMPARE(nvx, 0x0200) -> int number/int32 {[-2147483648 2147483647]}
+PWDCOMPARE(dt, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(dt, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(tm3, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(tm3, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(dtm, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(dtm, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(dt23, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(dt23, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(sdt, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(sdt, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(dto3, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(dto3, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(u, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(u, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(bin4, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(bin4, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(vb10, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(vb10, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(x, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(x, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(sv, 0x0200) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+PWDCOMPARE(j, 0x0200) -> unknown (no unknown recorded)
+PWDCOMPARE(1, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(1, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(12345, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(12345, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE(2.50, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(2.50, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('ab', 0x0200) -> int number/int32 {[-2147483648 2147483647]}
+PWDCOMPARE(N'ab', 0x0200) -> int number/int32 {[-2147483648 2147483647]}
+PWDCOMPARE(1e0, 0x0200) -> unknown unsupported-expression: PWDCOMPARE(1e0, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE($1, 0x0200) -> unknown unsupported-expression: PWDCOMPARE($1, 0x0200): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', bt) -> unknown unsupported-expression: PWDCOMPARE('x', bt): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', ti) -> unknown unsupported-expression: PWDCOMPARE('x', ti): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', si) -> unknown unsupported-expression: PWDCOMPARE('x', si): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', i) -> unknown unsupported-expression: PWDCOMPARE('x', i): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', bi) -> unknown unsupported-expression: PWDCOMPARE('x', bi): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', d52) -> unknown unsupported-expression: PWDCOMPARE('x', d52): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', d380) -> unknown unsupported-expression: PWDCOMPARE('x', d380): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', d3838) -> unknown unsupported-expression: PWDCOMPARE('x', d3838): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', n102) -> unknown unsupported-expression: PWDCOMPARE('x', n102): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', m) -> unknown unsupported-expression: PWDCOMPARE('x', m): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', sm) -> unknown unsupported-expression: PWDCOMPARE('x', sm): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', f) -> unknown unsupported-expression: PWDCOMPARE('x', f): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', r) -> unknown unsupported-expression: PWDCOMPARE('x', r): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', f24) -> unknown unsupported-expression: PWDCOMPARE('x', f24): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', f25) -> unknown unsupported-expression: PWDCOMPARE('x', f25): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', c3) -> unknown unsupported-expression: PWDCOMPARE('x', c3): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', v10) -> unknown unsupported-expression: PWDCOMPARE('x', v10): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', vx) -> unknown unsupported-expression: PWDCOMPARE('x', vx): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', nc3) -> unknown unsupported-expression: PWDCOMPARE('x', nc3): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', nv10) -> unknown unsupported-expression: PWDCOMPARE('x', nv10): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', nvx) -> unknown unsupported-expression: PWDCOMPARE('x', nvx): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', dt) -> unknown unsupported-expression: PWDCOMPARE('x', dt): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', tm3) -> unknown unsupported-expression: PWDCOMPARE('x', tm3): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', dtm) -> unknown unsupported-expression: PWDCOMPARE('x', dtm): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', dt23) -> unknown unsupported-expression: PWDCOMPARE('x', dt23): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', sdt) -> unknown unsupported-expression: PWDCOMPARE('x', sdt): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', dto3) -> unknown unsupported-expression: PWDCOMPARE('x', dto3): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', u) -> unknown unsupported-expression: PWDCOMPARE('x', u): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', bin4) -> int number/int32 {[-2147483648 2147483647]}
+PWDCOMPARE('x', vb10) -> int number/int32 {[-2147483648 2147483647]}
+PWDCOMPARE('x', x) -> unknown unsupported-expression: PWDCOMPARE('x', x): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+PWDCOMPARE('x', j) -> unknown (no unknown recorded)
+PWDCOMPARE('x', 1) -> unknown unsupported-expression: PWDCOMPARE('x', 1): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 12345) -> unknown unsupported-expression: PWDCOMPARE('x', 12345): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 2.50) -> unknown unsupported-expression: PWDCOMPARE('x', 2.50): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 'ab') -> unknown unsupported-expression: PWDCOMPARE('x', 'ab'): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', N'ab') -> unknown unsupported-expression: PWDCOMPARE('x', N'ab'): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 1e0) -> unknown unsupported-expression: PWDCOMPARE('x', 1e0): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', $1) -> unknown unsupported-expression: PWDCOMPARE('x', $1): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, bt) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, bt): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, ti) -> int number/int32 {[-2147483648 2147483647]}
+PWDCOMPARE('x', 0x0200, si) -> int number/int32 {[-2147483648 2147483647]}
+PWDCOMPARE('x', 0x0200, i) -> int number/int32 {[-2147483648 2147483647]}
+PWDCOMPARE('x', 0x0200, bi) -> int number/int32 {[-2147483648 2147483647]}
+PWDCOMPARE('x', 0x0200, d52) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, d52): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, d380) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, d380): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, d3838) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, d3838): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, n102) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, n102): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, m) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, m): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, sm) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, sm): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, f) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, f): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, r) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, r): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, f24) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, f24): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, f25) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, f25): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, c3) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, c3): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, v10) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, v10): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, vx) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, vx): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, nc3) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, nc3): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, nv10) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, nv10): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, nvx) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, nvx): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, dt) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, dt): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, tm3) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, tm3): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, dtm) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, dtm): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, dt23) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, dt23): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, sdt) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, sdt): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, dto3) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, dto3): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, u) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, u): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, bin4) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, bin4): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, vb10) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, vb10): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, x) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, x): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+PWDCOMPARE('x', 0x0200, j) -> unknown (no unknown recorded)
+PWDCOMPARE('x', 0x0200, 1) -> int number/int32 {[-2147483648 2147483647]}
+PWDCOMPARE('x', 0x0200, 12345) -> int number/int32 {[-2147483648 2147483647]}
+PWDCOMPARE('x', 0x0200, 2.50) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, 2.50): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, 'ab') -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, 'ab'): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, N'ab') -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, N'ab'): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, 1e0) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, 1e0): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+PWDCOMPARE('x', 0x0200, $1) -> unknown unsupported-expression: PWDCOMPARE('x', 0x0200, $1): a password that is not a string, a hash that is not binary, or a version that is not an integer, is not modelled.
+LOGINPROPERTY(bt, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(bt, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(ti, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(ti, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(si, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(si, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(i, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(i, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(bi, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(bi, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(d52, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(d52, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(d380, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(d380, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(d3838, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(d3838, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(n102, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(n102, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(m, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(m, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(sm, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(sm, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(f, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(f, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(r, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(r, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(f24, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(f24, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(f25, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(f25, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(c3, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(c3, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(v10, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(v10, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(vx, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(vx, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(nc3, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(nc3, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(nv10, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(nv10, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(nvx, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(nvx, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(dt, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(dt, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(tm3, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(tm3, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(dtm, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(dtm, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(dt23, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(dt23, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(sdt, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(sdt, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(dto3, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(dto3, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(u, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(u, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(bin4, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(bin4, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(vb10, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(vb10, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(x, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(x, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(sv, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(sv, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(j, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(j, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(1, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(1, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(12345, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(12345, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(2.50, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(2.50, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY('ab', 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY('ab', 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(N'ab', 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(N'ab', 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY(1e0, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY(1e0, 'IsLocked'): its result is sql_variant, which is not modelled yet.
+LOGINPROPERTY($1, 'IsLocked') -> unknown unsupported-sql-type: LOGINPROPERTY($1, 'IsLocked'): its result is sql_variant, which is not modelled yet.
 HASHBYTES('SHA2_256', bt) -> unknown unsupported-expression: HASHBYTES('SHA2_256', bt): HASHBYTES of a value that is neither text nor binary, or by an algorithm that is not text, is not modelled.
 HASHBYTES('SHA2_256', ti) -> unknown unsupported-expression: HASHBYTES('SHA2_256', ti): HASHBYTES of a value that is neither text nor binary, or by an algorithm that is not text, is not modelled.
 HASHBYTES('SHA2_256', si) -> unknown unsupported-expression: HASHBYTES('SHA2_256', si): HASHBYTES of a value that is neither text nor binary, or by an algorithm that is not text, is not modelled.

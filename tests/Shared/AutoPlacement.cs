@@ -139,6 +139,9 @@ internal static class AutoPlacement
         "INDEXKEY_PROPERTY(A.n, B.n, 1, 'ColumnId')", "FULLTEXTCATALOGPROPERTY(A.s, 'ItemCount')",
         "FULLTEXTSERVICEPROPERTY('IsFullTextInstalled')", "OBJECTPROPERTYEX(A.n, 'IsTable')", "DATABASEPROPERTYEX(A.s, 'Status')",
         "SERVERPROPERTY('Edition')", "ASSEMBLYPROPERTY(A.s, 'CLRName')",
+        "IS_MEMBER(A.s)", "IS_ROLEMEMBER(A.s, B.s)", "IS_SRVROLEMEMBER(A.s)", "HAS_PERMS_BY_NAME(A.s, 'OBJECT', 'SELECT')",
+        "HAS_DBACCESS(A.s)", "PERMISSIONS(A.n)", "PERMISSIONS()", "USER_ID(A.s)", "USER_ID()", "PWDENCRYPT(A.s)",
+        "PWDCOMPARE(A.s, 0x0200)", "LOGINPROPERTY(A.s, 'IsLocked')",
     ];
 
     /// <summary>
