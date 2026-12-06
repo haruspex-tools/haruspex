@@ -255,10 +255,14 @@ public class FoldingTests
     public void A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_that_json_whatever_its_conditions()
     {
         // A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds and
-        // A_case_whose_last_result_is_a_for_json_or_aggregate_subquery_is_json_as_a_value_of_a_constructor: json_object,
-        // json_array and json_modify write such a CASE as JSON whether the plan folds it or not, so it is the JSON of its results.
-        // Without an ELSE the last result is NULL, so the CASE nests as the plan folds it. A string literal result, CHOOSE and a
-        // derived table's column are not typed either, and an aggregate's value is text unless folded.
+        // A_case_whose_last_result_is_a_for_json_or_aggregate_subquery_is_json_as_a_value_of_a_constructor: json_object and
+        // json_array write such a CASE as JSON whether the plan folds it or not, so it is the JSON of its results. json_modify
+        // writes it as the plan decides
+        // (A_case_whose_last_result_is_json_built_here_is_json_in_json_object_and_json_array_whatever_the_query_but_not_in_json_modify).
+        // With a last result of NULL, none or json_query of a literal, the CASE nests as the plan folds it: text on a column,
+        // unknown on a parameter. A string literal result, CHOOSE and a derived table's column are not typed either, and an
+        // aggregate's value is text unless folded. json_query around a CASE with a result that may not be JSON is error 13609, so
+        // its reason doesn't offer it.
         var doc = Procedure($$"""
             SELECT t.id,
                    JSON_OBJECT('a': CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) ELSE JSON_OBJECT('id': t.x) END,
@@ -266,7 +270,12 @@ public class FoldingTests
                                'c': IIF(t.x > 0, JSON_ARRAY(t.id), JSON_ARRAY(t.x)),
                                'd': CASE WHEN t.x = 1 THEN N'[1]' ELSE JSON_ARRAY(t.id) END,
                                'e': CHOOSE(t.id, JSON_OBJECT('id': t.id), JSON_ARRAY(t.id)),
-                               'f': CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) END) AS o,
+                               'f': CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) END,
+                               'h': CASE WHEN t.x = 1 THEN JSON_OBJECT('id': t.id) ELSE NULL END,
+                               'i': CASE WHEN t.x = 1 THEN JSON_OBJECT('id': t.id) ELSE JSON_QUERY(N'[]') END,
+                               'j': CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) ELSE NULL END,
+                               'k': CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) ELSE JSON_QUERY(N'[]') END,
+                               'n': CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) ELSE N'n/a' END) AS o,
                    JSON_ARRAY(CASE WHEN t.x IS NOT NULL THEN JSON_OBJECT('id': t.id) ELSE JSON_OBJECT('id': t.x) END) AS r,
                    JSON_MODIFY(N'{}', '$.m', CASE WHEN @p = 1 THEN NULL ELSE JSON_ARRAY(t.id) END) AS m,
                    (SELECT JSON_ARRAYAGG(CASE WHEN u.qty > 0 THEN JSON_OBJECT('q': u.qty) END) FROM dbo.u AS u WHERE u.t_id = t.id) AS g,
@@ -278,10 +287,18 @@ public class FoldingTests
         Assert.Equal(["id"], Fields(doc, In("a")).Select(f => f.Name));
         Assert.IsType<IrArray>(In("b"));
         Assert.IsType<IrArray>(In("c"));
-        foreach (var name in new[] { "d", "e", "f" })
+        foreach (var name in new[] { "d", "e", "f", "j", "k", "n" })
             Assert.True(In(name) is IrUnknownType, name);
+        Assert.Equal(["id"], Fields(doc, Assert.IsType<IrJsonText>(In("h")).Content!).Select(f => f.Name));
+        Assert.IsType<IrUnion>(Assert.IsType<IrJsonText>(In("i")).Content);
+        string[] Why(string expression) => [.. doc.Unknowns.Where(u => u.Detail.StartsWith(expression + ":", StringComparison.Ordinal)).Select(u => u.Detail)];
+        Assert.All(Why("CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) END"), d => Assert.EndsWith("json_query around it makes it JSON wherever it nests.", d, StringComparison.Ordinal));
+        Assert.DoesNotContain("json_query around it", Assert.Single(Why("CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) ELSE N'n/a' END")), StringComparison.Ordinal);
         Assert.Equal(["id"], Fields(doc, Assert.Single(Assert.IsType<IrTuple>(Field(doc, "r").Type).Items).Type).Select(f => f.Name));
-        Assert.IsType<IrTuple>(Assert.Single(Fields(doc, Field(doc, "m").Type), f => f.Name == "m").Type);
+        Assert.True(IsUnknown(doc, "m"));
+        Assert.True(IsUnknown(doc, "m"));
+        Assert.Contains("OPTION (RECOMPILE)", Assert.Single(doc.Unknowns, u => u.Path == "results[0][].m").Detail, StringComparison.Ordinal);
+        Assert.Contains("in json_modify as the plan decides", Assert.Single(doc.Unknowns, u => u.Path == "results[0][].o.d").Detail, StringComparison.Ordinal);
         Assert.IsType<IrJsonText>(Assert.IsType<IrArray>(Field(doc, "g").Type).Items);
         Assert.IsType<IrUnknownType>(Assert.Single(Fields(doc, Field(doc, "w").Type)).Type);
     }

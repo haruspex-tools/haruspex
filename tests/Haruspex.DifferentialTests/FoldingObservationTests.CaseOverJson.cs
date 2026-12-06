@@ -201,7 +201,8 @@ public partial class FoldingObservationTests
     [Fact]
     public async Task A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds()
     {
-        // In json_object, json_array and json_modify a CASE or IIF whose last result is nvarchar(max) JSON built here nests as JSON
+        // Over a whole table (json_modify only so: see below), in json_object, json_array and json_modify a CASE or IIF whose
+        // last result is nvarchar(max) JSON built here nests as JSON
         // where the server does not fold it, and where it does it is the JSON of the result it folds to, or NULL: every result
         // is JSON here, short (json_query of a literal or a column) or not. Not in the aggregates, where it is text unless
         // folded, nor in FOR JSON. A string literal result is written into the JSON as it is unless the CASE is folded to it, and
@@ -287,6 +288,75 @@ public partial class FoldingObservationTests
                 "json_modify: json json",
             ],
             nesting);
+    }
+
+    [Fact]
+    public async Task A_case_whose_last_result_is_json_built_here_is_json_in_json_object_and_json_array_whatever_the_query_but_not_in_json_modify()
+    {
+        // The same CASEs under a filter, a join and TOP. json_object and json_array nest each as JSON in every query; json_modify
+        // nests it as JSON over a whole table, but as text under a filter on a column, a join or TOP, so the plan decides there.
+        string[] sources =
+        [
+            "FROM k2.product AS p WHERE p.id < 100",
+            "FROM k2.product AS p WHERE p.ref IS NOT NULL OR p.ref IS NULL",
+            "FROM k2.product AS p JOIN k2.product AS q ON q.id = p.id",
+        ];
+        string[] expressions =
+        [
+            "CASE WHEN p.ref = 42 THEN JSON_OBJECT('id': p.id) ELSE JSON_ARRAY(p.id) END",
+            "CASE WHEN @r = 7 THEN JSON_OBJECT('id': p.id) ELSE JSON_ARRAY(p.id) END",
+            "CASE WHEN p.ref IS NULL THEN NULL ELSE JSON_OBJECT('id': p.id) END",
+            "IIF(p.ref = 42, JSON_QUERY(N'[]'), JSON_OBJECT('id': p.id))",
+        ];
+        var nesting = await NestingIn(["json_object", "json_array", "json_modify"],
+            [.. sources.SelectMany(f => expressions.Select(e => (f, e)))]);
+        var top = await Everywhere(Scalar, [
+            .. expressions.Select(e => $"SELECT CONCAT((SELECT TOP (1) JSON_OBJECT('x': {e}) FROM k2.product AS p ORDER BY p.id), ' ', (SELECT TOP (1) JSON_ARRAY({e}) FROM k2.product AS p ORDER BY p.id), ' ', (SELECT TOP (1) JSON_MODIFY(N'{{}}', '$.x', {e}) FROM k2.product AS p ORDER BY p.id)){{0}}"),
+        ]);
+        Assert.Equal(
+            [
+                """json_object: json json""",
+                """json_array: json json""",
+                """json_modify: text text""",
+                """json_object: json json""",
+                """json_array: json json""",
+                """json_modify: json json""",
+                """json_object: json null""",
+                """json_array: json null""",
+                """json_modify: text null""",
+                """json_object: json json""",
+                """json_array: json json""",
+                """json_modify: text text""",
+                """json_object: json json""",
+                """json_array: json json""",
+                """json_modify: json json""",
+                """json_object: json json""",
+                """json_array: json json""",
+                """json_modify: json json""",
+                """json_object: json null""",
+                """json_array: json null""",
+                """json_modify: json null""",
+                """json_object: json json""",
+                """json_array: json json""",
+                """json_modify: json json""",
+                """json_object: json json""",
+                """json_array: json json""",
+                """json_modify: text text""",
+                """json_object: json json""",
+                """json_array: json json""",
+                """json_modify: json json""",
+                """json_object: json null""",
+                """json_array: json null""",
+                """json_modify: text null""",
+                """json_object: json json""",
+                """json_array: json json""",
+                """json_modify: text text""",
+                """{"x":{"id":1}} [{"id":1}] {"x":"{\"id\":1}"}""",
+                """{"x":{"id":1}} [{"id":1}] {"x":{"id":1}}""",
+                """{"x":{"id":1}} [{"id":1}] {"x":"{\"id\":1}"}""",
+                """{"x":[]} [[]] {"x":"[]"}""",
+            ],
+            [.. nesting, .. top]);
     }
 
     [Fact]

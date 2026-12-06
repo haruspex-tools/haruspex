@@ -189,7 +189,7 @@ internal sealed partial class Typer
     /// folds it to one branch (observed: Case_iif_choose_and_coalesce_over_json_are_text_unless_the_server_folds_them_to_one_branch),
     /// so it is typed only where it is text in every context (<see cref="MayNestAsJson"/>), or directly a column of FOR JSON, where
     /// it is text unless folded when its type is derived (<see cref="NestsAsTextInForJson"/>), or directly a column the statement
-    /// returns as rows, the same text either way (<see cref="ReturnedAsRows"/>). Written into JSON by a constructor,
+    /// returns as rows, the same text either way (<see cref="ReturnedAsRows"/>). Written into JSON by json_object or json_array,
     /// one whose last result is JSON built here is that JSON (<see cref="NestsAsJsonWhereWritten"/>). Results that are all JSON
     /// text are JSON text of their join, and where folding does not matter (under json_query, or assigned), so are any.
     /// </summary>
@@ -226,7 +226,7 @@ internal sealed partial class Typer
             .Append(also)
             .Aggregate((EquatableArray<IrNullReason>)[], NullReasons.Join);
 
-        // Written into JSON by json_object, json_array or json_modify, a CASE whose last result is JSON built here, and every
+        // Written into JSON by json_object or json_array, a CASE whose last result is JSON built here, and every
         // result JSON or NULL, is the JSON of the result taken, however the plan folds it (NestsAsJsonWhereWritten).
         if (NestsAsJsonWhereWritten(at, results, scope) && JsonContent(given.Select(r => (r.Expression, r.Value))) is (true, { } written))
             return new Value(written, JsonNulls(), IsLiveJson: true);
@@ -236,7 +236,7 @@ internal sealed partial class Typer
         // is derived (NestsAsTextInForJson), and directly a column the statement returns as rows it is the text of the result
         // taken, folded or not (ReturnedAsRows). Elsewhere, JSON text in every result is JSON text.
         var foldingMoot = ReferenceEquals(at, scope.FoldingMoot) || ReturnedAsRows(at, scope);
-        if (given.Any(r => r.Value.IsLiveJson) && !foldingMoot && !NestsAsTextInForJson(at, scope) && MayNestAsJson(at, scope) is { } why)
+        if (given.Any(r => r.Value.IsLiveJson) && !foldingMoot && !NestsAsTextInForJson(at, scope) && MayNestAsJson(at, scope, JsonContent(given.Select(r => (r.Expression, r.Value))) is (true, not null)) is { } why)
             return NotModelled(at, why);
 
         if (foldingMoot || given.Any(r => IsJson(r.Value)))

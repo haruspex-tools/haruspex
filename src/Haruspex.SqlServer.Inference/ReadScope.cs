@@ -78,9 +78,11 @@ internal sealed class ReadScope
     public TSqlFragment? FoldingMoot { get; }
 
     /// <summary>
-    /// The expression being read as a value that <c>json_object</c>, <c>json_array</c> or <c>json_modify</c> writes into its JSON,
-    /// where a CASE or IIF whose last result is JSON built here nests as JSON however the plan folds it (observed:
-    /// A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds). Only the expression
+    /// The expression being read as a value that <c>json_object</c> or <c>json_array</c> writes into its JSON, where a CASE or IIF
+    /// whose last result is JSON built here nests as JSON whatever the plan (observed:
+    /// A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds,
+    /// A_case_whose_last_result_is_json_built_here_is_json_in_json_object_and_json_array_whatever_the_query_but_not_in_json_modify).
+    /// Not <c>json_modify</c>'s new value, which the plan decides. Only the expression
     /// itself: inside it, or through a column or variable, it nests as its own reader decides.
     /// </summary>
     public TSqlFragment? WrittenAsJson { get; }

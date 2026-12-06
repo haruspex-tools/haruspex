@@ -19,18 +19,21 @@ what holds everywhere. Four rules:
    returns as rows, where folding can't change the text, is JSON text whatever its conditions: its own select list's
    column, returned to the caller or stored by `INSERT … EXEC`, is the text of the result taken, folded or not. A derived
    table's, a CTE's, a view's or a function's column is not one: a later query reads it and may nest it as JSON.
-3. **Directly a value of `json_object`, `json_array` or `json_modify`, it is JSON** when its last result is JSON built here
-   and every other result is JSON or NULL. Not folded, such a `CASE` nests as JSON; folded, the result it is folded to does.
-4. **Everything else stays unknown**, with a reason that says which part fails and that `json_query` around it makes it JSON
-   wherever it nests.
+3. **Directly a value of `json_object` or `json_array`, it is JSON** when its last result is JSON built here and every
+   other result is JSON or NULL. Not folded, such a `CASE` nests as JSON; folded, the result it is folded to does. Not
+   `json_modify`'s new value: it nests such a `CASE` as JSON over a whole table but as text under a filter, a join or `TOP`,
+   so the plan decides there.
+4. **Everything else stays unknown**, with a reason that says which part fails and, where every result is JSON, NULL or a
+   literal that is a JSON document, that `json_query` around it makes it JSON wherever it nests. Around any other result
+   `json_query` is error 13609, so the reason doesn't offer it.
 
 **Context.** Slice P25 observed every condition and last result in each place a value nests, at levels 130 to 170, as written
 and under `OPTION (RECOMPILE)`, through `sp_executesql`, procedures (with `WITH RECOMPILE` too), `EXEC … WITH RECOMPILE`,
 batches, a recompile from a temporary table, and level 170's optional parameter plan optimisation (`FoldingObservationTests`).
 Two findings drove it. Decision 0088's rule typed `c IS NOT NULL` as text everywhere, which was wrong at 130 to 150 under
 `OPTION (RECOMPILE)` in the constructors and aggregates: a soundness bug, fixed first. And the places differ more than 0088
-assumed, but each is stable: `FOR JSON` folds only literals, whatever the plan, and the three constructors nest a `CASE` whose
-last result is JSON built here as JSON, folded or not. Only `OPTION (RECOMPILE)` folds a parameter's or a variable's value;
+assumed, but each is stable: `FOR JSON` folds only literals, whatever the plan, and `json_object` and `json_array` nest a
+`CASE` whose last result is JSON built here as JSON, folded or not, in every query. Only `OPTION (RECOMPILE)` folds a parameter's or a variable's value;
 procedure `WITH RECOMPILE`, `EXEC … WITH RECOMPILE`, a deferred compile and the optional parameter plan optimisation don't.
 
 **Alternatives.**

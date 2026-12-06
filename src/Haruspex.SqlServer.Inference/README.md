@@ -1494,14 +1494,17 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
     result taken, folded or not
     (`A_case_directly_a_column_the_statement_returns_as_rows_is_the_same_text_whether_or_not_the_server_folds_it`). Not a
     derived table's, a CTE's, a view's or a function's column, which a later query reads and may nest.
-  - **Directly a value of `json_object`, `json_array` or `json_modify`**, as live JSON of what its results hold, when its last
+  - **Directly a value of `json_object` or `json_array`**, as live JSON of what its results hold, when its last
     result is JSON built here and every other result is JSON or NULL: it nests as JSON folded or not
     (`A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds`). A string literal
     result is written in as it is, or as a string where the CASE is folded to it, so it is not typed; nor is such a CASE in
-    `json_arrayagg` or `json_objectagg`, which nest it as text unless folded.
+    `json_arrayagg` or `json_objectagg`, which nest it as text unless folded, nor as `json_modify`'s new value, which nests it
+    as JSON over a whole table but as text under a filter, a join or `TOP`
+    (`A_case_whose_last_result_is_json_built_here_is_json_in_json_object_and_json_array_whatever_the_query_but_not_in_json_modify`).
 
-  Every other CASE, IIF or CHOOSE over live JSON is unknown, the reason saying what folds it and that `json_query` around it
-  makes it JSON wherever it nests: a condition on a parameter or a variable (folded under `OPTION (RECOMPILE)`, which a Query
+  Every other CASE, IIF or CHOOSE over live JSON is unknown, the reason saying what folds it and, where every result is JSON,
+  NULL or a literal that is a JSON document, that `json_query` around it makes it JSON wherever it nests (around any other
+  result it is error 13609): a condition on a parameter or a variable (folded under `OPTION (RECOMPILE)`, which a Query
   Store hint or a plan guide can add), `CHOOSE` (its index folded when a literal at 150 and above), and a derived table's or a
   function's column, which nests as its reader nests the CASE
   (`A_case_the_plan_may_fold_nests_as_json_in_a_constructor_and_a_functions_column_as_its_reader_nests_it`). One whose results
@@ -1607,7 +1610,7 @@ one of its results is such `nvarchar(max)` JSON. So:
 | `NULLIF` | its first argument is JSON text | `Nullif_over_json_text_is_text_or_null_in_every_context` |
 
 The first four are text in a rowset, in `FOR JSON` and in `json_object` alike; the last two are text where they stand. And a `CASE`
-or `IIF` directly a value of `json_object`, `json_array` or `json_modify`, whose last result is JSON built here and every other
+or `IIF` directly a value of `json_object` or `json_array`, whose last result is JSON built here and every other
 result JSON or NULL, is JSON there however the plan folds it
 (`A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds`). The rest are unknown:
 a `UNION` of `json_query` of constants is JSON in every row (text beside it is written in as it is), `INTERSECT` and `EXCEPT`
