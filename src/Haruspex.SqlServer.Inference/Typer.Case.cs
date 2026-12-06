@@ -187,8 +187,10 @@ internal sealed partial class Typer
     /// nvarchar, never padded, so trailing spaces are its own (observed:
     /// A_literal_result_keeps_its_trailing_spaces_and_a_fixed_length_result_pads). Over live JSON it is text unless the server
     /// folds it to one branch (observed: Case_iif_choose_and_coalesce_over_json_are_text_unless_the_server_folds_them_to_one_branch),
-    /// so it is typed only where it is text in every context (<see cref="MayNestAsJson"/>). Results that are all JSON text are JSON
-    /// text of their join, and where folding does not matter (under json_query, or assigned), so are any.
+    /// so it is typed only where it is text in every context (<see cref="MayNestAsJson"/>), or directly a column of FOR JSON, where
+    /// it is text unless folded when its type is derived (<see cref="NestsAsTextInForJson"/>). Written into JSON by a constructor,
+    /// one whose last result is JSON built here is that JSON (<see cref="NestsAsJsonWhereWritten"/>). Results that are all JSON
+    /// text are JSON text of their join, and where folding does not matter (under json_query, or assigned), so are any.
     /// </summary>
     /// <param name="at">The CASE, IIF or CHOOSE.</param>
     /// <param name="results">Each result's expression, and its value; null for the NULL literal.</param>
@@ -223,10 +225,16 @@ internal sealed partial class Typer
             .Append(also)
             .Aggregate((EquatableArray<IrNullReason>)[], NullReasons.Join);
 
+        // Written into JSON by json_object, json_array or json_modify, a CASE whose last result is JSON built here, and every
+        // result JSON or NULL, is the JSON of the result taken, however the plan folds it (NestsAsJsonWhereWritten).
+        if (NestsAsJsonWhereWritten(at, results, scope) && JsonContent(given.Select(r => (r.Expression, r.Value))) is (true, { } written))
+            return new Value(written, JsonNulls(), IsLiveJson: true);
+
         // Under json_query, or assigned, whether the server folds it no longer matters (ReadScope.FoldingMoot), so what it holds
-        // is the join of its results' JSON, literals parsed. Elsewhere, JSON text in every result is JSON text.
+        // is the join of its results' JSON, literals parsed. Directly a column of FOR JSON it is text unless folded when its type
+        // is derived (NestsAsTextInForJson). Elsewhere, JSON text in every result is JSON text.
         var foldingMoot = ReferenceEquals(at, scope.FoldingMoot);
-        if (given.Any(r => r.Value.IsLiveJson) && !foldingMoot && MayNestAsJson(at, scope) is { } why)
+        if (given.Any(r => r.Value.IsLiveJson) && !foldingMoot && !NestsAsTextInForJson(at, scope) && MayNestAsJson(at, scope) is { } why)
             return NotModelled(at, why);
 
         if (foldingMoot || given.Any(r => IsJson(r.Value)))

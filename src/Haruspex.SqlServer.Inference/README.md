@@ -1475,19 +1475,33 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   for each.
 - **JSON.** Over JSON a CASE, IIF or CHOOSE is text, escaped where it nests, unless the server folds it to the one result a
   constant condition picks, when it keeps that result's JSON
-  (`Case_iif_choose_and_coalesce_over_json_are_text_unless_the_server_folds_them_to_one_branch`). Which is up to the plan:
-  `OPTION (RECOMPILE)` folds a parameter's value too. And in `json_object` a CASE that is never folded still nests as JSON
-  when its last result is JSON built here. So a CASE or IIF with a live JSON result is typed only where it is text in every
-  context ("What the server folds", below): every condition compares a table's stored column with a literal other than NULL,
-  or tests one for NULL, and the last result is absent, NULL, a string literal or `json_query` of one. `IS NOT NULL` counts
-  only where the project's compatibility level is known to be 160 or above: at 130 to 150, under `OPTION (RECOMPILE)`, the
-  server folds it to TRUE wherever it proves the column never NULL, and the constructors and aggregates then nest the CASE as
-  JSON
-  (`A_column_proved_not_null_is_folded_in_is_not_null_at_levels_130_to_150_under_recompile_and_then_nests_as_json_outside_for_json`).
-  A folder of scripts records no level; a `.sqlproj`'s `CompatibilityMode` or `DSP` and a `.dacpac` do. It is then JSON text
-  of what its results hold. Every other CASE, IIF or CHOOSE over live JSON is unknown. One whose results are all JSON text (or
-  JSON literals) is JSON text of their join, and under `json_query`, where folding no longer matters, any is ("JSON built here,
-  traced").
+  (`Case_iif_choose_and_coalesce_over_json_are_text_unless_the_server_folds_them_to_one_branch`). Where it stands decides what
+  folds ([decision 0179](../../docs/decisions/0179-a-case-over-json-is-typed-where-it-nests-as-one-thing-in-that-place.md);
+  "What the server folds" below). A CASE or IIF with a result of `nvarchar(max)` JSON built here is typed in three places:
+  - **Anywhere**, as JSON text of what its results hold, when every condition compares a table's stored column with a literal
+    other than NULL, or tests one for NULL, and the last result is absent, NULL, a string literal or `json_query` of one.
+    `IS NOT NULL` counts only where the project's compatibility level is known to be 160 or above: at 130 to 150, under
+    `OPTION (RECOMPILE)`, the server folds it to TRUE wherever it proves the column never NULL, and the constructors and
+    aggregates then nest the CASE as JSON
+    (`A_column_proved_not_null_is_folded_in_is_not_null_at_levels_130_to_150_under_recompile_and_then_nests_as_json_outside_for_json`).
+    A folder of scripts records no level; a `.sqlproj`'s `CompatibilityMode` or `DSP` and a `.dacpac` do.
+  - **Directly a column of `FOR JSON`**, `PATH` or `AUTO`, as JSON text, whatever its conditions and last result, when the first
+    condition is never constant ("When it derives a type", below): `FOR JSON` decides how it nests when it derives the type
+    (`A_case_directly_a_column_of_for_json_is_text_wherever_its_first_condition_is_not_folded_when_the_type_is_derived`). Not
+    in a derived table's column, nor inside another CASE.
+  - **Directly a value of `json_object`, `json_array` or `json_modify`**, as live JSON of what its results hold, when its last
+    result is JSON built here and every other result is JSON or NULL: it nests as JSON folded or not
+    (`A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds`). A string literal
+    result is written in as it is, or as a string where the CASE is folded to it, so it is not typed; nor is such a CASE in
+    `json_arrayagg` or `json_objectagg`, which nest it as text unless folded.
+
+  Every other CASE, IIF or CHOOSE over live JSON is unknown, the reason saying what folds it and that `json_query` around it
+  makes it JSON wherever it nests: a condition on a parameter or a variable (folded under `OPTION (RECOMPILE)`, which a Query
+  Store hint or a plan guide can add), `CHOOSE` (its index folded when a literal at 150 and above), and a derived table's or a
+  function's column, which nests as its reader nests the CASE
+  (`A_case_the_plan_may_fold_nests_as_json_in_a_constructor_and_a_functions_column_as_its_reader_nests_it`). One whose results
+  are all JSON text (or JSON literals) is JSON text of their join, and under `json_query`, where folding no longer matters, any
+  is ("JSON built here, traced").
 - **`NULLIF(a, b)`** is `a`, unchanged, or NULL when `a` and `b` compare equal (`null-when-equal`): `a`'s type and facets, a CHECK set
   included. `a`'s type, except that an integer literal `a` is the smallest integer type that holds it, `tinyint` for `1`,
   `smallint` for `-1` or `1000` (`Nullif_is_its_first_arguments_type_but_an_integer_literal_is_the_smallest_integer_holding_it`;
@@ -1583,12 +1597,22 @@ one of its results is such `nvarchar(max)` JSON. So:
 | `COALESCE` | its first argument is built from rows, or `json_object`, and its last is a string literal or `json_query` of one | `Coalesce_over_json_built_from_rows_is_text_wherever_it_nests_at_every_level` |
 | `UNION`, `UNION ALL` | a query's JSON is built from rows, or `json_object`; then every row is text | `A_union_over_json_built_from_rows_is_text_in_every_row` |
 | `CASE`, `IIF` | every condition compares a stored column with a literal, or tests it for NULL (`IS NOT NULL` at a level known to be 160 or above), a result is `nvarchar(max)` JSON, and the last result is absent, NULL, a string literal or `json_query` of one | `A_case_over_json_on_a_tables_column_is_text_where_its_last_result_is_null_or_a_literal` |
+| `CASE`, `IIF` directly a column of `FOR JSON` | its first condition is never constant and a result is `nvarchar(max)` JSON | `A_case_directly_a_column_of_for_json_is_text_wherever_its_first_condition_is_not_folded_when_the_type_is_derived` |
 | `NULLIF` | its first argument is JSON text | `Nullif_over_json_text_is_text_or_null_in_every_context` |
 
-Each is text in a rowset, in `FOR JSON` and in `json_object` alike. The rest are unknown: a `UNION` of `json_query` of constants
-is JSON in every row (text beside it is written in as it is), `INTERSECT` and `EXCEPT` keep the first query's form, `NULLIF` over
-live JSON is text in `FOR JSON` but JSON in `json_object`, and so is a `CASE` or `COALESCE` whose last result is JSON built
-here (`json_array()`, a `FOR JSON` subquery, `json_object`).
+The first four are text in a rowset, in `FOR JSON` and in `json_object` alike; the fifth is text where it stands. And a `CASE`
+or `IIF` directly a value of `json_object`, `json_array` or `json_modify`, whose last result is JSON built here and every other
+result JSON or NULL, is JSON there however the plan folds it
+(`A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds`). The rest are unknown:
+a `UNION` of `json_query` of constants is JSON in every row (text beside it is written in as it is), `INTERSECT` and `EXCEPT`
+keep the first query's form, `NULLIF` over live JSON is text in `FOR JSON` but JSON in `json_object`, and so is a `COALESCE`
+whose last result is JSON built here (`json_array()`, a `FOR JSON` subquery, `json_object`), and a `CASE` like it elsewhere.
+
+Where the plan folds a value, the server's reach differs by place. Only `OPTION (RECOMPILE)` folds a parameter's or a
+variable's value: a procedure `WITH RECOMPILE`, `EXEC … WITH RECOMPILE`, a statement recompiled when a temporary table appears
+and level 170's optional parameter plan optimisation don't. At 130 to 150 under `OPTION (RECOMPILE)` it also folds `IS NOT NULL`
+of a column it proves never NULL, from 160 never. And `CHOOSE(1, …)`, or an inline function's column over its parameter called
+with a literal, are folded at 150 and above as written.
 
 ## Refinement
 

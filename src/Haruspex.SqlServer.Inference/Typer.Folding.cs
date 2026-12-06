@@ -178,6 +178,39 @@ internal sealed partial class Typer
     private bool NeverFoldedAsJson(ScalarExpression expression, ReadScope scope) =>
         BuiltFromRows(expression, scope) || (Strip(expression) is FunctionCall call && IsTextConstructor(call));
 
+    /// <summary>
+    /// Whether a CASE or IIF over JSON is directly a column of a FOR JSON query, PATH or AUTO, and nests there as text whatever the
+    /// plan. FOR JSON decides how a column nests when it derives the column's type, before the plan folds a parameter's value
+    /// under OPTION (RECOMPILE) or a column it proves never NULL, and there a last result of JSON built here doesn't make it JSON
+    /// (observed:
+    /// <c>A_case_directly_a_column_of_for_json_is_text_wherever_its_first_condition_is_not_folded_when_the_type_is_derived</c>,
+    /// <c>A_case_directly_a_column_of_for_json_is_text_in_a_nested_path_a_function_and_a_batch</c>). So it is text where the
+    /// server never folds it when it derives a type (<see cref="NeverFoldsToOneResult"/>) and a result is JSON of type
+    /// <c>nvarchar(max)</c> (<see cref="MaxJson"/>). A set operation's FOR is on the set operation, not on its last query, in a
+    /// statement, and SQL Server refuses it anywhere else (1086), so the query's own FOR says it.
+    /// </summary>
+    private bool NestsAsTextInForJson(TSqlFragment at, ReadScope scope) =>
+        scope.Query is { ForClause: JsonForClause } query
+        && query.SelectElements.Any(e => e is SelectScalarExpression scalar && ReferenceEquals(Strip(scalar.Expression), at))
+        && NeverFoldsToOneResult(at)
+        && ResultsOf(at).Any(r => MaxJson(r, scope));
+
+    /// <summary>
+    /// Whether a CASE or IIF over JSON is directly a value <c>json_object</c>, <c>json_array</c> or <c>json_modify</c> writes
+    /// (<see cref="ReadScope.WrittenAsJson"/>) and nests there as JSON whatever the plan: its last result is JSON of type
+    /// <c>nvarchar(max)</c> built here (<see cref="MaxJson"/>), so where the server doesn't fold it, it nests as JSON, and every
+    /// result is JSON or the NULL literal, so where it folds it to one result, that result nests as JSON too (observed:
+    /// <c>A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds</c>,
+    /// <c>A_case_whose_last_result_is_a_for_json_or_aggregate_subquery_is_json_as_a_value_of_a_constructor</c>). A string literal
+    /// result is written in as it is unless the CASE is folded to it, when it is a string; and the JSON aggregates nest such a
+    /// CASE as text unless it is folded, so neither is typed here.
+    /// </summary>
+    private bool NestsAsJsonWhereWritten(TSqlFragment at, IEnumerable<(ScalarExpression Expression, Value? Value)> results, ReadScope scope) =>
+        ReferenceEquals(at, scope.WrittenAsJson)
+        && Branches(at) is (_, _, { } last)
+        && MaxJson(last, scope)
+        && results.All(r => r.Value is null || r.Value.IsLiveJson);
+
     /// <summary>The results of a CASE, simple or searched, or of an IIF, the NULL literal among them; none for anything else.</summary>
     private static IEnumerable<ScalarExpression> ResultsOf(TSqlFragment at) => at switch
     {
@@ -197,23 +230,41 @@ internal sealed partial class Typer
     private const int NotNullNeverFoldedLevel = 160;
 
     /// <summary>
-    /// Why a CASE or IIF over JSON may nest as JSON in FOR JSON or in <c>json_object</c>, <c>json_array</c>, <c>json_modify</c>
-    /// or the JSON aggregates; null where it nests as text in all of them, whatever the plan. It does when every condition
-    /// compares a stored column of a table with a literal other than NULL, or tests it for NULL, so the server never folds it to
-    /// one result; one of its results is JSON of type <c>nvarchar(max)</c> (<see cref="MaxJson"/>), since of a shorter type it
-    /// stays JSON; and its last result is absent, NULL, a string literal or <c>json_query</c> of one. In <c>json_object</c> a
-    /// CASE whose last result is JSON it builds nests as JSON (observed:
-    /// <c>A_case_over_json_on_a_tables_column_is_text_where_its_last_result_is_null_or_a_literal</c>), and a condition on a
-    /// parameter is folded under OPTION (RECOMPILE), so neither is typed. <c>IS NOT NULL</c> counts only at a level known to be
-    /// <see cref="NotNullNeverFoldedLevel"/> or above.
+    /// Why a CASE, IIF or CHOOSE over JSON may nest as JSON in FOR JSON or in <c>json_object</c>, <c>json_array</c>,
+    /// <c>json_modify</c> or the JSON aggregates; null where it nests as text in all of them, whatever the plan. It does when every
+    /// condition compares a stored column of a table with a literal other than NULL, or tests it for NULL, so the server never
+    /// folds it to one result; one of its results is JSON of type <c>nvarchar(max)</c> (<see cref="MaxJson"/>), since of a
+    /// shorter type it stays JSON; and its last result is absent, NULL, a string literal or <c>json_query</c> of one, since
+    /// <c>json_object</c>, <c>json_array</c> and <c>json_modify</c> nest one whose last result is JSON built here as JSON. Each
+    /// reason says which of these fails and that <c>json_query</c> around it makes it JSON wherever it nests (observed:
+    /// <c>A_case_the_plan_may_fold_nests_as_json_in_a_constructor_and_a_functions_column_as_its_reader_nests_it</c>,
+    /// <c>A_case_over_json_on_a_tables_column_is_text_where_its_last_result_is_null_or_a_literal</c>). <c>IS NOT NULL</c> counts
+    /// only at a level known to be <see cref="NotNullNeverFoldedLevel"/> or above.
     /// </summary>
     private string? MayNestAsJson(TSqlFragment at, ReadScope scope)
     {
-        if (Branches(at) is not var (conditions, results, last) || !results.Any(r => MaxJson(r, scope)) || !conditions.All(c => OnStoredColumns(c, scope)) || !LastResultConstant(last))
+        const string Remedy = "; json_query around it makes it JSON wherever it nests.";
+        if (at is FunctionCall)
         {
-            return "over JSON it nests as JSON where the server folds it to one result, which a condition on anything but a table's column lets it "
-                + "do, and in json_object also where its last result is JSON built here (observed); it is typed only where every condition "
-                + "compares a table's column with a literal and the last result is NULL or a literal.";
+            return "over JSON, CHOOSE nests as JSON in json_object, json_array and json_modify where the server folds its index: a literal at "
+                + "compatibility level 150 and above, and a parameter or a variable under OPTION (RECOMPILE) (observed)" + Remedy;
+        }
+
+        if (Branches(at) is not var (conditions, results, last) || !conditions.All(c => OnStoredColumns(c, scope)))
+        {
+            return "over JSON it nests as JSON in json_object, json_array, json_modify and the JSON aggregates where the server folds it to one "
+                + "result, as it may a condition on anything but a table's column against a literal: it folds one on a parameter or a variable "
+                + "under OPTION (RECOMPILE), which a Query Store hint or a plan guide can add (observed); it is typed directly as a column of "
+                + "FOR JSON, which decides before the plan" + Remedy;
+        }
+
+        if (!results.Any(r => MaxJson(r, scope)))
+            return "over JSON of a type shorter than nvarchar(max), or not built here, it nests as JSON wherever the server takes that result (observed)" + Remedy;
+        if (!LastResultConstant(last))
+        {
+            return "over JSON, with a last result of JSON built here, it nests as text in FOR JSON and the JSON aggregates but as JSON in "
+                + "json_object, json_array and json_modify (observed); it is typed directly as a column of FOR JSON or a value of one of those, "
+                + "and a derived table's or a function's column nests as its reader nests it" + Remedy;
         }
 
         if (conditions.FirstOrDefault(TestsNotNull) is { } notNull && model.Settings?.CompatibilityLevel is not >= NotNullNeverFoldedLevel)
@@ -226,7 +277,7 @@ internal sealed partial class Typer
             };
             return $"over JSON it nests as JSON in json_object, json_array, json_modify and the JSON aggregates where the server folds {Text(notNull)} "
                 + "to TRUE, which it does at compatibility levels 130 to 150 under OPTION (RECOMPILE) wherever it can prove the column is never "
-                + $"NULL (observed); it is typed only at a level known to be {NotNullNeverFoldedLevel} or above, and {level}.";
+                + $"NULL (observed); it is typed only at a level known to be {NotNullNeverFoldedLevel} or above, and {level}" + Remedy;
         }
 
         return null;

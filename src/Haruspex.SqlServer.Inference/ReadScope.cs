@@ -28,6 +28,7 @@ internal sealed class ReadScope
         QuerySpecification? query,
         ImmutableList<QuerySpecification?> aggregating,
         TSqlFragment? foldingMoot,
+        TSqlFragment? writtenAsJson,
         OutputReading? output,
         bool fetched)
     {
@@ -39,6 +40,7 @@ internal sealed class ReadScope
         Query = query;
         Aggregating = aggregating;
         FoldingMoot = foldingMoot;
+        WrittenAsJson = writtenAsJson;
         Output = output;
         Fetched = fetched;
     }
@@ -73,6 +75,14 @@ internal sealed class ReadScope
     /// </summary>
     public TSqlFragment? FoldingMoot { get; }
 
+    /// <summary>
+    /// The expression being read as a value that <c>json_object</c>, <c>json_array</c> or <c>json_modify</c> writes into its JSON,
+    /// where a CASE or IIF whose last result is JSON built here nests as JSON however the plan folds it (observed:
+    /// A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds). Only the expression
+    /// itself: inside it, or through a column or variable, it nests as its own reader decides.
+    /// </summary>
+    public TSqlFragment? WrittenAsJson { get; }
+
     /// <summary>What reading a write's <c>OUTPUT</c> knows of the write; null outside one.</summary>
     public OutputReading? Output { get; }
 
@@ -95,58 +105,63 @@ internal sealed class ReadScope
         query: null,
         aggregating: [],
         foldingMoot: null,
+        writtenAsJson: null,
         output: null,
         fetched: false);
 
     /// <summary>The same values, state and facts in another bound scope: a nested query's, or the one its arguments are read in.</summary>
-    public ReadScope In(QueryScope bound) => new(bound, State, Sources, Named, Facts, Query, Aggregating, FoldingMoot, Output, Fetched);
+    public ReadScope In(QueryScope bound) => new(bound, State, Sources, Named, Facts, Query, Aggregating, FoldingMoot, WrittenAsJson, Output, Fetched);
 
     /// <summary>This scope with what a source's relation holds attached.</summary>
     public ReadScope Attached(BoundSource source, LocalRelationValues values) =>
-        new(Bound, State, Sources.SetItem(source, values), Named, Facts, Query, Aggregating, FoldingMoot, Output, Fetched);
+        new(Bound, State, Sources.SetItem(source, values), Named, Facts, Query, Aggregating, FoldingMoot, WrittenAsJson, Output, Fetched);
 
     /// <summary>This scope with what a CTE or a pseudo-table holds, for the rest of the statement.</summary>
     public ReadScope Naming(RelationSymbol relation, LocalRelationValues values) =>
-        new(Bound, State, Sources, Named.SetItem(relation, values), Facts, Query, Aggregating, FoldingMoot, Output, Fetched);
+        new(Bound, State, Sources, Named.SetItem(relation, values), Facts, Query, Aggregating, FoldingMoot, WrittenAsJson, Output, Fetched);
 
     /// <summary>This scope reading <paramref name="query"/>'s select list, with what its filters prove added.</summary>
     public ReadScope Selecting(QuerySpecification query, Facts.Found filters) =>
-        new(Bound, State, Sources, Named, Facts.With(filters), query, Aggregating, FoldingMoot, Output, Fetched);
+        new(Bound, State, Sources, Named, Facts.With(filters), query, Aggregating, FoldingMoot, WrittenAsJson, Output, Fetched);
 
     /// <summary>This scope reading <paramref name="query"/>'s assignments (<c>SELECT @v = …</c>), whose filters prove nothing kept.</summary>
     public ReadScope Assigning(QuerySpecification query) =>
-        new(Bound, State, Sources, Named, Facts, query, Aggregating, FoldingMoot, Output, Fetched);
+        new(Bound, State, Sources, Named, Facts, query, Aggregating, FoldingMoot, WrittenAsJson, Output, Fetched);
 
     /// <summary>This scope reading a branch, with what its conditions prove added.</summary>
     public ReadScope Branching(Facts.Found conditions) =>
-        new(Bound, State, Sources, Named, Facts.With(conditions), Query, Aggregating, FoldingMoot, Output, Fetched);
+        new(Bound, State, Sources, Named, Facts.With(conditions), Query, Aggregating, FoldingMoot, WrittenAsJson, Output, Fetched);
 
     /// <summary>This scope reading an aggregate's arguments, of the query whose select list is being read.</summary>
     public ReadScope InAggregate() =>
-        new(Bound, State, Sources, Named, Facts, Query, Aggregating.Add(Query), FoldingMoot, Output, Fetched);
+        new(Bound, State, Sources, Named, Facts, Query, Aggregating.Add(Query), FoldingMoot, WrittenAsJson, Output, Fetched);
 
     /// <summary>
     /// This scope reading what a <c>PIVOT</c> or <c>UNPIVOT</c> computes over its input: inside no query's select list, so no
     /// enclosing query's <c>GROUP BY</c>, <c>HAVING</c> or window reaches its aggregate, which groups as the operator does.
     /// </summary>
     public ReadScope Operating() =>
-        new(Bound, State, Sources, Named, Facts, query: null, aggregating: [], foldingMoot: null, Output, Fetched);
+        new(Bound, State, Sources, Named, Facts, query: null, aggregating: [], foldingMoot: null, writtenAsJson: null, Output, Fetched);
 
     /// <summary>This scope reading a value of another row than the current one, as <c>LAG</c> does (<see cref="Facts.InAnotherRow"/>).</summary>
     public ReadScope InAnotherRow() =>
-        new(Bound, State, Sources, Named, Facts.InAnotherRow(), Query, Aggregating, FoldingMoot, Output, Fetched);
+        new(Bound, State, Sources, Named, Facts.InAnotherRow(), Query, Aggregating, FoldingMoot, WrittenAsJson, Output, Fetched);
 
     /// <summary>This scope reading <paramref name="expression"/> where whether the server folds it does not matter (<see cref="FoldingMoot"/>).</summary>
     public ReadScope FoldingMootAt(TSqlFragment expression) =>
-        new(Bound, State, Sources, Named, Facts, Query, Aggregating, expression, Output, Fetched);
+        new(Bound, State, Sources, Named, Facts, Query, Aggregating, expression, WrittenAsJson, Output, Fetched);
+
+    /// <summary>This scope reading <paramref name="expression"/> as a value a JSON constructor writes (<see cref="WrittenAsJson"/>).</summary>
+    public ReadScope WritingAsJson(TSqlFragment expression) =>
+        new(Bound, State, Sources, Named, Facts, Query, Aggregating, FoldingMoot, expression, Output, Fetched);
 
     /// <summary>This scope reading a write's <c>OUTPUT</c>, which knows what <paramref name="output"/> says of the write.</summary>
     public ReadScope Outputting(OutputReading output) =>
-        new(Bound, State, Sources, Named, Facts, Query, Aggregating, FoldingMoot, output, Fetched);
+        new(Bound, State, Sources, Named, Facts, Query, Aggregating, FoldingMoot, WrittenAsJson, output, Fetched);
 
     /// <summary>This scope reading a cursor's query where a <c>FETCH</c> reads its row.</summary>
     public ReadScope Fetching() =>
-        new(Bound, State, Sources, Named, Facts, Query, Aggregating, FoldingMoot, Output, fetched: true);
+        new(Bound, State, Sources, Named, Facts, Query, Aggregating, FoldingMoot, WrittenAsJson, Output, fetched: true);
 
     /// <summary>What a source's relation holds; the source's values were attached when its query's scope was entered.</summary>
     public LocalRelationValues Of(BoundSource source) =>

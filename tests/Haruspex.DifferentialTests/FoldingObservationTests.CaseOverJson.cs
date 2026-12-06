@@ -4,7 +4,7 @@ namespace Haruspex.DifferentialTests;
 /// Where a CASE over JSON nests as JSON and where as escaped text, in each place that nests a value: a column of FOR JSON
 /// PATH or AUTO, a value of <c>json_object</c> or <c>json_array</c>, the new value of <c>json_modify</c>, and a value of
 /// <c>json_arrayagg</c> or <c>json_objectagg</c>. The server decides FOR JSON's when it derives the column's type, and the
-/// others' later, after the plan has folded what it can (decision 0088).
+/// others' later, after the plan has folded what it can (decision 0179).
 /// </summary>
 public partial class FoldingObservationTests
 {
@@ -114,6 +114,213 @@ public partial class FoldingObservationTests
                 "json_modify: text",
                 "json_arrayagg: text",
                 "json_objectagg: text",
+            ],
+            nesting);
+    }
+
+    [Fact]
+    public async Task A_case_directly_a_column_of_for_json_is_text_wherever_its_first_condition_is_not_folded_when_the_type_is_derived()
+    {
+        // FOR JSON decides how a column nests when it derives the column's type, so a CASE or IIF there with a result of
+        // nvarchar(max) JSON is text unless that folds it, which it does only where a condition holds no column, variable,
+        // parameter or subquery: 1 = 1, OR 1 = 1, a comparison with NULL. A first condition on a parameter is not folded even
+        // under OPTION (RECOMPILE), which folds it in json_object; nor one on a column the server can prove is never NULL; and the
+        // last result may be JSON built here, which json_object nests as JSON. A later constant condition does not fold it.
+        var nesting = await NestingIn(["FOR JSON PATH", "FOR JSON AUTO", "json_object"],
+            (Product, "CASE WHEN @r = 7 THEN JSON_OBJECT('id': p.id) END"),
+            (Product, "IIF(@r = 7, JSON_OBJECT('id': p.id), NULL)"),
+            (Product, "CASE @r WHEN 7 THEN JSON_OBJECT('id': p.id) END"),
+            (Product, "CASE WHEN p.ref = 42 THEN JSON_OBJECT('id': p.id) ELSE JSON_ARRAY(p.id) END"),
+            (Product, "CASE WHEN p.id IS NOT NULL THEN JSON_QUERY(JSON_OBJECT('id': p.id)) END"),
+            (Product, "CASE WHEN @r = 7 THEN JSON_OBJECT('id': p.id) WHEN 1 = 1 THEN JSON_ARRAY(p.id) END"),
+            (Product, "CASE WHEN @r = 7 OR 1 = 1 THEN JSON_OBJECT('id': p.id) END"),
+            (Product, "CASE WHEN @r = NULL THEN JSON_ARRAY(p.id) ELSE JSON_OBJECT('id': p.id) END"),
+            (Product, "CASE WHEN 1 = 1 THEN JSON_OBJECT('id': p.id) END"));
+        Assert.Equal(
+            [
+                "FOR JSON PATH: text text",
+                "FOR JSON AUTO: text text",
+                "json_object: text text @ 130, 140, 150, 160, 170 | json json @ 130 recompile, 140 recompile, 150 recompile, 160 recompile, 170 recompile",
+                "FOR JSON PATH: text text",
+                "FOR JSON AUTO: text text",
+                "json_object: text text @ 130, 140, 150, 160, 170 | json json @ 130 recompile, 140 recompile, 150 recompile, 160 recompile, 170 recompile",
+                "FOR JSON PATH: text text",
+                "FOR JSON AUTO: text text",
+                "json_object: text text @ 130, 140, 150, 160, 170 | json json @ 130 recompile, 140 recompile, 150 recompile, 160 recompile, 170 recompile",
+                "FOR JSON PATH: text text",
+                "FOR JSON AUTO: text text",
+                "json_object: json json",
+                "FOR JSON PATH: text text",
+                "FOR JSON AUTO: text text",
+                "json_object: text text @ 130, 140, 150, 160, 160 recompile, 170, 170 recompile | json json @ 130 recompile, 140 recompile, 150 recompile",
+                "FOR JSON PATH: text text",
+                "FOR JSON AUTO: text text",
+                "json_object: json json",
+                "FOR JSON PATH: json json",
+                "FOR JSON AUTO: json json",
+                "json_object: json json",
+                "FOR JSON PATH: json json",
+                "FOR JSON AUTO: json json",
+                "json_object: json json",
+                "FOR JSON PATH: json json",
+                "FOR JSON AUTO: json json",
+                "json_object: json json",
+            ],
+            nesting);
+    }
+
+    [Fact]
+    public async Task A_case_directly_a_column_of_for_json_is_text_in_a_nested_path_a_function_and_a_batch()
+    {
+        // The same in a nested path, over a table variable in a FOR JSON nested in another, in an inline function called with a
+        // literal, and on a batch's variable.
+        var nesting = await Everywhere(Scalar, [
+            "SELECT (SELECT p.id AS [a.id], CASE WHEN @r = 7 THEN JSON_OBJECT('id': p.id) END AS [a.x] FROM k2.product AS p ORDER BY p.id FOR JSON PATH){0}",
+            """
+            DECLARE @items TABLE (id int NOT NULL, ext_system nvarchar(20) NULL, ext_id int NULL);
+            INSERT @items SELECT p.id, CASE WHEN p.ref IS NOT NULL THEN N'shop' END, p.ref FROM k2.product AS p;
+            SELECT (SELECT 1 AS n, JSON_QUERY(COALESCE((SELECT i.id, CASE WHEN i.ext_id IS NOT NULL THEN JSON_QUERY(JSON_OBJECT('system': i.ext_system, 'id': i.ext_id)) END AS ref
+                                                        FROM @items AS i ORDER BY i.id FOR JSON PATH), N'[]')) AS items
+                    FOR JSON PATH, WITHOUT_ARRAY_WRAPPER){0}
+            """,
+            "SELECT l.j FROM k2.product_list(1) AS l{0}",
+            "DECLARE @on bit = 1; SELECT (SELECT p.id, CASE WHEN @on = 1 THEN JSON_OBJECT('id': p.id) END AS x FROM k2.product AS p ORDER BY p.id FOR JSON PATH){0}",
+        ]);
+        Assert.Equal(
+            [
+                """[{"a":{"id":1,"x":"{\"id\":1}"}},{"a":{"id":2,"x":"{\"id\":2}"}}]""",
+                """{"n":1,"items":[{"id":1,"ref":"{\"system\":\"shop\",\"id\":42}"},{"id":2}]}""",
+                """[{"id":1,"x":"{\"id\":1}"},{"id":2,"x":"{\"id\":2}"}]""",
+                """[{"id":1,"x":"{\"id\":1}"},{"id":2,"x":"{\"id\":2}"}]""",
+            ],
+            nesting);
+    }
+
+    [Fact]
+    public async Task A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds()
+    {
+        // In json_object, json_array and json_modify a CASE or IIF whose last result is nvarchar(max) JSON built here nests as JSON
+        // where the server does not fold it, and where it does it is the JSON of the result it folds to, or NULL: every result
+        // is JSON here, short (json_query of a literal or a column) or not. Not in the aggregates, where it is text unless
+        // folded, nor in FOR JSON. A string literal result is written into the JSON as it is unless the CASE is folded to it, and
+        // then it is a string; CHOOSE is text.
+        var nesting = await NestingIn(["json_object", "json_array", "json_modify", "json_arrayagg", "FOR JSON PATH"],
+            (Product, "CASE WHEN p.ref = 42 THEN JSON_OBJECT('id': p.id) ELSE JSON_ARRAY(p.id) END"),
+            (Product, "CASE WHEN @r = 7 THEN JSON_OBJECT('id': p.id) ELSE JSON_ARRAY(p.id) END"),
+            (Product, "CASE WHEN 1 = 1 THEN JSON_OBJECT('id': p.id) ELSE JSON_ARRAY(p.id) END"),
+            (Product, "CASE WHEN p.ref IS NULL THEN NULL ELSE JSON_QUERY(JSON_OBJECT('n': p.name)) END"),
+            (Product, "CASE WHEN p.ref IS NULL THEN JSON_QUERY(N'[]') ELSE JSON_OBJECT('id': p.id) END"),
+            (Product, "IIF(p.ref = 42, JSON_QUERY(p.doc), JSON_ARRAY(p.id))"),
+            (Product, "CASE WHEN @r = 7 THEN N'[1]' ELSE JSON_ARRAY(p.id) END"),
+            (Product, "CHOOSE(p.id, JSON_OBJECT('id': p.id), JSON_ARRAY(p.id))"));
+        Assert.Equal(
+            [
+                "FOR JSON PATH: text text",
+                "json_object: json json",
+                "json_array: json json",
+                "json_modify: json json",
+                "json_arrayagg: text text",
+                "FOR JSON PATH: text text",
+                "json_object: json json",
+                "json_array: json json",
+                "json_modify: json json",
+                "json_arrayagg: json json",
+                "FOR JSON PATH: json json",
+                "json_object: json json",
+                "json_array: json json",
+                "json_modify: json json",
+                "json_arrayagg: json json",
+                "FOR JSON PATH: text null",
+                "json_object: json null",
+                "json_array: json null",
+                "json_modify: json null",
+                "json_arrayagg: text",
+                "FOR JSON PATH: text text",
+                "json_object: json json",
+                "json_array: json json",
+                "json_modify: json json",
+                "json_arrayagg: text text",
+                "FOR JSON PATH: text text",
+                "json_object: json json",
+                "json_array: json json",
+                "json_modify: json json",
+                "json_arrayagg: text text",
+                "FOR JSON PATH: text text",
+                "json_object: json json @ 130, 140, 150, 160, 170 | text text @ 130 recompile, 140 recompile, 150 recompile, 160 recompile, 170 recompile",
+                "json_array: json json @ 130, 140, 150, 160, 170 | text text @ 130 recompile, 140 recompile, 150 recompile, 160 recompile, 170 recompile",
+                "json_modify: json json @ 130, 140, 150, 160, 170 | text text @ 130 recompile, 140 recompile, 150 recompile, 160 recompile, 170 recompile",
+                "json_arrayagg: json json @ 130, 140, 150, 160, 170 | text text @ 130 recompile, 140 recompile, 150 recompile, 160 recompile, 170 recompile",
+                "FOR JSON PATH: text text",
+                "json_object: text text",
+                "json_array: text text",
+                "json_modify: text text",
+                "json_arrayagg: text text",
+            ],
+            nesting);
+    }
+
+    [Fact]
+    public async Task A_case_whose_last_result_is_a_for_json_or_aggregate_subquery_is_json_as_a_value_of_a_constructor()
+    {
+        // The same with a last result that is a FOR JSON or json_arrayagg subquery, or json_query of one, which an aggregate
+        // can't take (130). The second product has no tags, so its subquery is NULL.
+        const string Tags = "(SELECT t.name FROM k2.tag AS t WHERE t.product_id = p.id ORDER BY t.id FOR JSON PATH)";
+        var nesting = await NestingIn(["json_object", "json_array", "json_modify", "FOR JSON PATH"],
+            (Product, $"CASE WHEN p.ref = 42 THEN JSON_OBJECT('id': p.id) ELSE {Tags} END"),
+            (Product, $"CASE WHEN p.ref IS NULL THEN JSON_QUERY(N'{{\"a\":1}}') ELSE JSON_QUERY({Tags}) END"),
+            (Product, "CASE WHEN p.ref IS NULL THEN JSON_OBJECT('id': p.id) ELSE (SELECT JSON_ARRAYAGG(t.name) FROM k2.tag AS t WHERE t.product_id = p.id) END"));
+        Assert.Equal(
+            [
+                "FOR JSON PATH: text null",
+                "json_object: json null",
+                "json_array: json null",
+                "json_modify: json null",
+                "FOR JSON PATH: text text",
+                "json_object: json json",
+                "json_array: json json",
+                "json_modify: json json",
+                "FOR JSON PATH: text text",
+                "json_object: json json",
+                "json_array: json json",
+                "json_modify: json json",
+            ],
+            nesting);
+    }
+
+    [Fact]
+    public async Task A_case_the_plan_may_fold_nests_as_json_in_a_constructor_and_a_functions_column_as_its_reader_nests_it()
+    {
+        // What stays unknown. A CASE on a parameter is text in the constructors and aggregates as written but JSON under OPTION
+        // (RECOMPILE); CHOOSE(1, …) is folded at 150 and above; a function's CASE on its parameter, called with a literal, is
+        // folded in json_object at 150 and above. A function's column nests as its reader nests the CASE: text in FOR JSON,
+        // JSON in json_object where the CASE's last result is JSON.
+        var nesting = await NestingIn(["json_object", "json_array", "json_modify", "json_arrayagg", "FOR JSON PATH"],
+            (Product, "CASE WHEN @r = 7 THEN JSON_OBJECT('id': p.id) END"),
+            (Product, "CHOOSE(1, JSON_OBJECT('id': p.id), JSON_ARRAY(p.id))"),
+            ("FROM k2.product_card(1) AS p", "p.x"),
+            ("FROM k2.tag_choice() AS p", "p.x"));
+        Assert.Equal(
+            [
+                "FOR JSON PATH: text text",
+                "json_object: text text @ 130, 140, 150, 160, 170 | json json @ 130 recompile, 140 recompile, 150 recompile, 160 recompile, 170 recompile",
+                "json_array: text text @ 130, 140, 150, 160, 170 | json json @ 130 recompile, 140 recompile, 150 recompile, 160 recompile, 170 recompile",
+                "json_modify: text text @ 130, 140, 150, 160, 170 | json json @ 130 recompile, 140 recompile, 150 recompile, 160 recompile, 170 recompile",
+                "json_arrayagg: text text @ 130, 140, 150, 160, 170 | json json @ 130 recompile, 140 recompile, 150 recompile, 160 recompile, 170 recompile",
+                "FOR JSON PATH: text text",
+                "json_object: text text @ 130, 140 | json json @ 130 recompile, 140 recompile, 150, 150 recompile, 160, 160 recompile, 170, 170 recompile",
+                "json_array: text text @ 130, 140 | json json @ 130 recompile, 140 recompile, 150, 150 recompile, 160, 160 recompile, 170, 170 recompile",
+                "json_modify: text text @ 130, 140 | json json @ 130 recompile, 140 recompile, 150, 150 recompile, 160, 160 recompile, 170, 170 recompile",
+                "json_arrayagg: text text @ 130, 140 | json json @ 130 recompile, 140 recompile, 150, 150 recompile, 160, 160 recompile, 170, 170 recompile",
+                "FOR JSON PATH: text text",
+                "json_object: text text @ 130, 140 | json json @ 130 recompile, 140 recompile, 150, 150 recompile, 160, 160 recompile, 170, 170 recompile",
+                "json_array: text text @ 130, 140 | json json @ 130 recompile, 140 recompile, 150, 150 recompile, 160, 160 recompile, 170, 170 recompile",
+                "json_modify: text text @ 130, 140 | json json @ 130 recompile, 140 recompile, 150, 150 recompile, 160, 160 recompile, 170, 170 recompile",
+                "json_arrayagg: text text @ 130, 140 | json json @ 130 recompile, 140 recompile, 150, 150 recompile, 160, 160 recompile, 170, 170 recompile",
+                "FOR JSON PATH: text null",
+                "json_object: json null",
+                "json_array: json null",
+                "json_modify: json null",
+                "json_arrayagg: json",
             ],
             nesting);
     }

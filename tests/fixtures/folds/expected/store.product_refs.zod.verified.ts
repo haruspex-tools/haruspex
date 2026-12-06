@@ -2,6 +2,10 @@
 // Rowset results follow the default type mapping of the mssql (tedious) driver.
 // FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null, so a key they may leave out is
 // optional rather than nullable.
+//
+// The notes on properties below rest on these facts:
+// - varchar(n) and char(n) count bytes, not characters. A character is one byte only in a single-byte collation, so
+//   elsewhere n bounds the length from above.
 import { z } from 'zod'
 
 // JSON text: a string that must parse to a value of its content's schema. Its type stays string. The content's schema is
@@ -18,6 +22,13 @@ const jsonText = (content: () => z.ZodType): z.ZodString => {
   }, { error: 'Expected JSON text holding a value of its content type' })
 }
 
+export const ProductRefsResult1RefSchema = z.object({
+  /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10. */
+  system: z.string().max(10).nullable(),
+  id: z.int32(),
+})
+export type ProductRefsResult1Ref = z.infer<typeof ProductRefsResult1RefSchema>
+
 export const ProductRefsResult1FirstTagSchema = z.object({
   name: z.string().max(20),
 })
@@ -26,12 +37,13 @@ export type ProductRefsResult1FirstTag = z.infer<typeof ProductRefsResult1FirstT
 export const ProductRefsResult1RowSchema = z.object({
   product_id: z.int32(),
   /**
-   * Not known (unsupported-expression); the IR's unknowns say why.
+   * A string holding JSON, checked against the schema inside.
+   * May be null: a CASE without ELSE is null when no condition holds (no-branch-matched).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
-   * To change it: declare the results in the config file's "results".
+   * To change it: give the CASE an ELSE.
    * Why: haruspex explain store.product_refs '#1.ref'
    */
-  ref: z.unknown().optional(),
+  ref: jsonText(() => ProductRefsResult1RefSchema).optional(),
   /**
    * A string holding JSON, checked against the schema inside.
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).

@@ -39,7 +39,7 @@ internal sealed partial class Typer
         var (document, path) = (Expression(call.Parameters[0], scope), Expression(call.Parameters[1], scope));
         if (PathRefused(call, document, path, modify: true) is { } refused)
             return refused;
-        var value = Expression(call.Parameters[2], scope);
+        var value = Expression(call.Parameters[2], scope.WritingAsJson(Strip(call.Parameters[2])));
         var isNull = Strip(call.Parameters[2]) is NullLiteral;
         var written = isNull || value.IsLiveJson || value.Shape is UnknownShape
             || TypeOf(value) is { IsString: true } or { IsInteger: true } or { IsDecimal: true } or { IsApproximate: true } or { IsBit: true };

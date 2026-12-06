@@ -998,7 +998,7 @@ internal sealed partial class Typer(
             if (!keys.Add(key.Value))
                 return Value.Unknown(Unsupported(IrUnknownReason.DuplicateColumn, $"The key '{key.Value}' is used more than once in json_object, which writes it twice.", At(pair.JsonKeyName)));
 
-            var value = Expression(pair.JsonValue, scope);
+            var value = Expression(pair.JsonValue, scope.WritingAsJson(Strip(pair.JsonValue)));
             var presence = value.NullableBecause.Count > 0 && !nullOnNull ? IrPresence.OmittedWhenNull : IrPresence.Always;
             fields.Add(new FieldShape(key.Value, value.Shape, presence, value.NullableBecause));
         }
@@ -1013,7 +1013,7 @@ internal sealed partial class Typer(
     /// </summary>
     private Value JsonArrayConstructor(FunctionCall call, ReadScope scope, bool nullOnNull)
     {
-        var elements = call.Parameters.Select(p => Expression(p, scope)).ToList();
+        var elements = call.Parameters.Select(p => Expression(p, scope.WritingAsJson(Strip(p)))).ToList();
         if (nullOnNull || elements.All(e => e.NullableBecause.Count == 0))
             return new Value(new TupleShape([.. elements.Select(e => new ElementShape(e.Shape, e.NullableBecause))]), [], IsLiveJson: true);
 

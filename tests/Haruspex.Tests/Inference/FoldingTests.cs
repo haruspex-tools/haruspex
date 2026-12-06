@@ -200,17 +200,90 @@ public class FoldingTests
     [Fact]
     public void Case_iif_choose_and_nullif_over_json_that_may_nest_as_json_are_not_typed()
     {
-        // In json_object a CASE whose last result is JSON built here nests as JSON, a condition on a parameter is folded under
-        // OPTION (RECOMPILE), and OR 1 = 1 is folded (A_case_over_json_on_a_tables_column_is_text_where_its_last_result_is_null_or_a_literal);
-        // CHOOSE is not observed; NULLIF over live JSON nests as JSON in json_object only (Nullif_over_json_text_is_text_or_null_in_every_context).
+        // A derived table's column nests as its reader nests it. In json_object a CASE whose last result is JSON built here nests
+        // as JSON, a condition on a parameter is folded under OPTION (RECOMPILE), and OR 1 = 1 is folded
+        // (A_case_over_json_on_a_tables_column_is_text_where_its_last_result_is_null_or_a_literal); CHOOSE(1, …) is folded at 150
+        // and above (A_case_the_plan_may_fold_nests_as_json_in_a_constructor_and_a_functions_column_as_its_reader_nests_it);
+        // NULLIF over live JSON nests as JSON in json_object only (Nullif_over_json_text_is_text_or_null_in_every_context).
         var doc = Procedure($"""
-            SELECT t.id, CASE WHEN t.x IS NULL THEN NULL ELSE JSON_OBJECT('id': t.x) END AS a, IIF(@p = 1, {Lines}, '[]') AS b,
-                   CHOOSE(t.id, {Lines}, '[]') AS c, NULLIF({Lines}, '[]') AS d, CASE WHEN t.x = 1 OR 1 = 1 THEN {Lines} END AS e
-            FROM dbo.t AS t FOR JSON PATH;
+            SELECT d.id, d.a, d.b, d.c, d.d, d.e
+            FROM (SELECT t.id, CASE WHEN t.x IS NULL THEN NULL ELSE JSON_OBJECT('id': t.x) END AS a, IIF(@p = 1, {Lines}, '[]') AS b,
+                         CHOOSE(t.id, {Lines}, '[]') AS c, NULLIF({Lines}, '[]') AS d, CASE WHEN t.x = 1 OR 1 = 1 THEN {Lines} END AS e
+                  FROM dbo.t AS t) AS d
+            FOR JSON PATH;
             """, "@p int");
         foreach (var name in new[] { "a", "b", "c", "d", "e" })
             Assert.True(IsUnknown(doc, name), name);
         Assert.Contains(doc.Unknowns, u => u.Detail.Contains("json_object (observed), which one shape can't say", StringComparison.Ordinal));
+        string Why(string name) => Assert.Single(doc.Unknowns, u => u.Path == $"results[0][].{name}").Detail;
+        Assert.Contains("a derived table's or a function's column nests as its reader nests it", Why("a"), StringComparison.Ordinal);
+        Assert.Contains("which a Query Store hint or a plan guide can add", Why("b"), StringComparison.Ordinal);
+        Assert.Contains("CHOOSE nests as JSON", Why("c"), StringComparison.Ordinal);
+        Assert.Contains("which a Query Store hint or a plan guide can add", Why("e"), StringComparison.Ordinal);
+        foreach (var name in new[] { "a", "b", "c", "e" })
+            Assert.EndsWith("json_query around it makes it JSON wherever it nests.", Why(name), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_case_directly_a_column_of_for_json_is_text_on_a_parameter_with_any_last_result_and_on_is_not_null()
+    {
+        // A_case_directly_a_column_of_for_json_is_text_wherever_its_first_condition_is_not_folded_when_the_type_is_derived: FOR
+        // JSON decides when it derives the type, which folds no parameter and no column, so these are JSON text of their results'
+        // JSON, at any level. A first condition of literals is folded, and in a derived table or another CASE the CASE is not the
+        // column itself, so those are not typed.
+        var doc = Procedure($$"""
+            SELECT t.id, CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) END AS a,
+                   CASE WHEN t.x = 1 THEN JSON_OBJECT('id': t.id) ELSE JSON_ARRAY(t.id) END AS b,
+                   CASE WHEN t.x IS NOT NULL THEN JSON_QUERY(JSON_OBJECT('id': t.x)) END AS c,
+                   IIF(@p = 1, {{Lines}}, '[]') AS d, CASE @p WHEN 1 THEN JSON_OBJECT('id': t.id) END AS e,
+                   CASE WHEN 1 = 1 THEN JSON_OBJECT('id': t.id) END AS f,
+                   (SELECT u.v FROM (SELECT CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) END AS v) AS u) AS g,
+                   CASE WHEN t.id > 0 THEN CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) END END AS h
+            FROM dbo.t AS t FOR JSON PATH;
+            """, "@p int");
+        Assert.Equal(["id"], Fields(doc, Assert.IsType<IrJsonText>(Field(doc, "a").Type).Content!).Select(f => f.Name));
+        Assert.Equal([IrNullRule.NoBranchMatched], Rules(doc, "a"));
+        Assert.IsType<IrUnion>(Assert.IsType<IrJsonText>(Field(doc, "b").Type).Content);
+        Assert.Equal(["id"], Fields(doc, Assert.IsType<IrJsonText>(Field(doc, "c").Type).Content!).Select(f => f.Name));
+        Assert.IsType<IrArray>(Assert.IsType<IrJsonText>(Field(doc, "d").Type).Content);
+        Assert.IsType<IrJsonText>(Field(doc, "e").Type);
+        foreach (var name in new[] { "f", "g", "h" })
+            Assert.True(IsUnknown(doc, name), name);
+    }
+
+    [Fact]
+    public void A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_that_json_whatever_its_conditions()
+    {
+        // A_case_directly_a_value_of_a_constructor_whose_last_result_is_json_built_here_is_json_whatever_folds and
+        // A_case_whose_last_result_is_a_for_json_or_aggregate_subquery_is_json_as_a_value_of_a_constructor: json_object,
+        // json_array and json_modify write such a CASE as JSON whether the plan folds it or not, so it is the JSON of its results.
+        // Without an ELSE the last result is NULL, so the CASE nests as the plan folds it. A string literal result, CHOOSE and a
+        // derived table's column are not typed either, and an aggregate's value is text unless folded.
+        var doc = Procedure($$"""
+            SELECT t.id,
+                   JSON_OBJECT('a': CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) ELSE JSON_OBJECT('id': t.x) END,
+                               'b': CASE WHEN t.x IS NOT NULL THEN NULL ELSE {{Lines}} END,
+                               'c': IIF(t.x > 0, JSON_ARRAY(t.id), JSON_ARRAY(t.x)),
+                               'd': CASE WHEN t.x = 1 THEN N'[1]' ELSE JSON_ARRAY(t.id) END,
+                               'e': CHOOSE(t.id, JSON_OBJECT('id': t.id), JSON_ARRAY(t.id)),
+                               'f': CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) END) AS o,
+                   JSON_ARRAY(CASE WHEN t.x IS NOT NULL THEN JSON_OBJECT('id': t.id) ELSE JSON_OBJECT('id': t.x) END) AS r,
+                   JSON_MODIFY(N'{}', '$.m', CASE WHEN @p = 1 THEN NULL ELSE JSON_ARRAY(t.id) END) AS m,
+                   (SELECT JSON_ARRAYAGG(CASE WHEN u.qty > 0 THEN JSON_OBJECT('q': u.qty) END) FROM dbo.u AS u WHERE u.t_id = t.id) AS g,
+                   (SELECT JSON_OBJECT('v': w.v) FROM (SELECT CASE WHEN @p = 1 THEN JSON_OBJECT('id': t.id) END AS v) AS w) AS w
+            FROM dbo.t AS t FOR JSON PATH;
+            """, "@p int");
+        var o = Fields(doc, Field(doc, "o").Type);
+        IrType In(string name) => Assert.Single(o, f => f.Name == name).Type;
+        Assert.Equal(["id"], Fields(doc, In("a")).Select(f => f.Name));
+        Assert.IsType<IrArray>(In("b"));
+        Assert.IsType<IrArray>(In("c"));
+        foreach (var name in new[] { "d", "e", "f" })
+            Assert.True(In(name) is IrUnknownType, name);
+        Assert.Equal(["id"], Fields(doc, Assert.Single(Assert.IsType<IrTuple>(Field(doc, "r").Type).Items).Type).Select(f => f.Name));
+        Assert.IsType<IrTuple>(Assert.Single(Fields(doc, Field(doc, "m").Type), f => f.Name == "m").Type);
+        Assert.IsType<IrJsonText>(Assert.IsType<IrArray>(Field(doc, "g").Type).Items);
+        Assert.IsType<IrUnknownType>(Assert.Single(Fields(doc, Field(doc, "w").Type)).Type);
     }
 
     [Fact]
