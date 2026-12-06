@@ -669,6 +669,30 @@ public partial class IrCombinationTests
         };
         var combined = Combine(Infer(GetOrderDynamically), inferred);
         Assert.Empty(combined.Document.Overrides);
-        Assert.Empty(combined.Findings);
+        Assert.DoesNotContain(combined.Findings, f => f.Kind == IrCombinationKind.ClaimsOutOfEffect);
+    }
+
+    [Fact]
+    public void Results_only_the_baseline_can_t_list_are_said_once_where_no_declared_claim_says_so()
+    {
+        // The candidate lists the results and the baseline can't, so the combined results can't be listed either. With no claim a
+        // person declared of them, nothing else says so; with one, the claims' finding says it, and this one isn't said again.
+        var baseline = Infer(GetOrderDynamically);
+        var why = baseline.Unknowns.Single(u => u.Path == "results");
+        var inferred = Infer(GetOrder) with
+        {
+            Overrides = [new IrOverride("shop.get_order", "results", IrOverrideSetting.Results, "The feed returns each order.") { Via = "shop.order_feed" }],
+        };
+
+        foreach (var candidate in new[] { Infer(GetOrder), inferred })
+        {
+            Assert.Equal(
+                [$"results unlisted: shop.get_order results: its result sets can't be listed, since the baseline's can't (dynamic-sql at {why.At}: {why.Detail.TrimEnd('.')}), so the combined function hands over every result set as it arrives, unchecked"],
+                Combine(baseline, candidate).Findings.Select(f => f.ToString()));
+        }
+
+        Assert.Equal([IrCombinationKind.ClaimsOutOfEffect], Combine(baseline, Declared(Infer(GetOrder))).Findings.Select(f => f.Kind));
+        Assert.Empty(Combine(Infer(GetOrder), baseline).Findings);
+        Assert.Empty(Combine(baseline, baseline).Findings);
     }
 }

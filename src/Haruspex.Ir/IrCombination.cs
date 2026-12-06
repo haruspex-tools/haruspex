@@ -160,7 +160,8 @@ public static partial class IrCombination
 
         /// <summary>
         /// The claims declared of the candidate's results, said to be out of effect where only the baseline's results can't be
-        /// listed, once for the object; nothing when there are none. The baseline's procedure can't list them (its SQL lacks a
+        /// listed, once for the object; where there are none, the results themselves, said to be unlisted, so that the combined
+        /// object's unknown at <c>results</c> is never silent and never said twice. The baseline's procedure can't list them (its SQL lacks a
         /// declaration the release's has, or a path override, which lists nothing, is all that is declared), or the baseline is an
         /// IR file written before a declaration that would. The claims inference makes rest on what the candidate's procedure reads
         /// or calls, which the baseline's doesn't share, so dropping them takes nothing declared of this procedure
@@ -183,14 +184,17 @@ public static partial class IrCombination
             // Names the config file gives the sets, which the combined object, whose sets can't be listed, has none of to name.
             if (now.SetNames is not null)
                 claims.Add("its set names");
-            if (claims.Count == 0)
-                return;
 
             var why = baseline.Unknowns.FirstOrDefault(u => u.Object == was.Id && u.Path == "results") is { } unknown
                 ? $" ({IrWireNames.Of(unknown.Reason)} at {unknown.At}: {unknown.Detail.TrimEnd('.')})"
                 : "";
-            findings.Add(new IrCombinationFinding(IrCombinationKind.ClaimsOutOfEffect, now.Id, "results",
-                $"the claims declared of its results aren't in effect ({string.Join("; ", claims)}), since the baseline's result sets can't be listed{why}"));
+
+            // Where nothing declared says so, the results are said themselves: once, as the claims would have said them.
+            findings.Add(claims.Count == 0
+                ? new IrCombinationFinding(IrCombinationKind.ResultsUnlisted, now.Id, "results",
+                    $"its result sets can't be listed, since the baseline's can't{why}, so the combined function hands over every result set as it arrives, unchecked")
+                : new IrCombinationFinding(IrCombinationKind.ClaimsOutOfEffect, now.Id, "results",
+                    $"the claims declared of its results aren't in effect ({string.Join("; ", claims)}), since the baseline's result sets can't be listed{why}"));
         }
 
         /// <summary>One object both documents have, combined; null when a change can't be bridged, which is reported.</summary>

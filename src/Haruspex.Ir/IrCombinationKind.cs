@@ -31,4 +31,11 @@ public enum IrCombinationKind
     /// whose procedure couldn't take it. Said once for the object, naming each, so that no claim is dropped silently.
     /// </summary>
     ClaimsWidened,
+
+    /// <summary>
+    /// Results the candidate lists that the combined object can't, since only the baseline's can't be listed, where no claim
+    /// declared of them is out of effect to say so (<see cref="ClaimsOutOfEffect"/>): the combined function hands over whatever
+    /// arrives. Said once for the object, with the baseline's reason, so that results that can't be listed are never silent.
+    /// </summary>
+    ResultsUnlisted,
 }

@@ -385,4 +385,86 @@ public partial class GenerateBaselineTests
             "db/procedures.sql:1:1: warning HAR6048: shop.get_order results: the claims declared of its results aren't in effect (results[0][].status with exact values), since the baseline's result sets can't be listed (dynamic-sql at procedures.sql:2:1: EXEC (N'SELECT order_id, status FROM shop.orders;') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known). They take effect once the baseline lists the results.\n",
             error);
     }
+
+    /// <summary>What HAR6048 says where only the baseline's results can't be listed and no claim declared of them says so.</summary>
+    private const string ResultsUnlisted = "db/procedures.sql:1:1: warning HAR6048: shop.get_order results: its result sets can't be listed, since the baseline's can't (dynamic-sql at procedures.sql:2:1: EXEC (N'SELECT order_id, status FROM shop.orders;') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known), so the combined function hands over every result set as it arrives, unchecked. They are known once the baseline lists them.\n";
+
+    [Theory]
+    [InlineData("release/db")]
+    [InlineData("release/haruspex.ir.json")]
+    public void Results_only_the_baseline_can_t_list_are_said_where_nothing_is_declared_and_check_says_the_same(string baseline)
+    {
+        // The release lists the results and the deployed database runs dynamic SQL, so the combined results can't be listed. The
+        // summary counts them under what the warnings say, so a warning says it, naming the baseline's reason and place.
+        using var folder = Project(GetOrderDynamically, GetOrder);
+        Assert.Equal(0, Run(folder, "generate", "release/db", "--out", "release").ExitCode);
+
+        var (exitCode, output, error) = Run(folder, "generate", "--baseline", baseline);
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal(ResultsUnlisted, error);
+        Assert.Contains("  1  results only a declaration can give, as the warnings say\n", output, StringComparison.Ordinal);
+
+        // check reads the baseline by the same rules (decision 0068), and fails as it does on any results that can't be listed.
+        var (checkExit, _, checkError) = Run(folder, "check", "--baseline", baseline);
+        Assert.Equal(1, checkExit);
+        Assert.Equal(ResultsUnlisted, checkError.Split('\n')[0] + "\n");
+        Assert.Contains("error HAR6016: shop.get_order", checkError, StringComparison.Ordinal);
+        Assert.Single(checkError.Split('\n'), l => l.Contains("HAR6048", StringComparison.Ordinal));
+
+        // A plain run of the release lists them, and says nothing.
+        var (plainExit, _, plainError) = Run(folder, "generate");
+        Assert.Equal(0, plainExit);
+        Assert.Equal("", plainError);
+    }
+
+    [Theory]
+    [InlineData("release/db")]
+    [InlineData("release/haruspex.ir.json")]
+    public void Results_only_the_baseline_can_t_list_are_said_once_where_a_declared_claim_says_so(string baseline)
+    {
+        // A path override on the results the baseline can't list: the claims' HAR6048 says the results can't be listed, with the
+        // baseline's reason, so no second warning repeats it. A source baseline leaves the override out, as its procedure can't
+        // take it; an IR file was written before it.
+        using var folder = Project(GetOrderDynamically, GetOrder);
+        Assert.Equal(0, Run(folder, "generate", "release/db", "--out", "release").ExitCode);
+        folder.File("haruspex.json", Config[..^1] + """, "procedures": { "shop.get_order": { "paths": { "[].status": { "values": "exact", "why": "Only these statuses are written." } } } } }""");
+
+        var (exitCode, _, error) = Run(folder, "generate", "--baseline", baseline);
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal(
+            ["warning HAR6048: shop.get_order results: the claims declared of its results aren't in effect (results[0][].status with exact values)"],
+            error.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l[l.IndexOf("warning", StringComparison.Ordinal)..l.IndexOf(", since", StringComparison.Ordinal)]));
+    }
+
+    [Fact]
+    public void A_baseline_reason_with_a_note_of_its_own_keeps_it_beside_what_the_combination_does()
+    {
+        // The deployed database has a trigger that returns a result set, so a write to its table leaves the procedure's results
+        // unknown (trigger-results), which has a note of its own (HAR2xxx): the note says why the baseline's results are unknown,
+        // and HAR6048 what the combination does with them. The release drops the trigger and lists the results.
+        const string Close = "CREATE PROCEDURE shop.close_order @order_id int AS\nUPDATE shop.orders SET status = 'closed' WHERE order_id = @order_id;\nSELECT o.order_id FROM shop.orders AS o WHERE o.order_id = @order_id;";
+        using var folder = Project(Close, Close);
+        folder.File("release/db/trigger.sql", "CREATE TRIGGER shop.orders_echo ON shop.orders AFTER UPDATE AS\nSELECT i.order_id FROM inserted AS i;");
+        Assert.Equal(0, Run(folder, "generate", "release/db", "--out", "release").ExitCode);
+
+        var (exitCode, output, error) = Run(folder, "generate", "--baseline", "release/haruspex.ir.json");
+
+        Assert.Equal(0, exitCode);
+        Assert.Contains("  1  HAR2021  A trigger that may return result sets\n", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("as the warnings say", output, StringComparison.Ordinal);
+        const string Why = "The write at procedures.sql:2:1 fires the trigger shop.orders_echo on shop.orders (trigger.sql:1:1), which returns a result set at trigger.sql:2:1";
+        Assert.Equal(
+            $"db/procedures.sql:1:1: warning HAR6048: shop.close_order results: its result sets can't be listed, since the baseline's can't (trigger-results at procedures.sql:2:1: {Why}), so the combined function hands over every result set as it arrives, unchecked. They are known once the baseline lists them.\n",
+            error);
+
+        // Listed one by one, the unknown has its note, which says why, once; the warning, once, says what the combination does.
+        var (_, listed, said) = Run(folder, "generate", "--baseline", "release/haruspex.ir.json", "--verbose");
+        var lines = (listed + said).Split('\n');
+        Assert.Single(lines, l => l.Contains("note HAR2021", StringComparison.Ordinal));
+        Assert.Single(lines, l => l.Contains("warning HAR6048", StringComparison.Ordinal));
+        Assert.Contains($"note HAR2021: shop.close_order results: {Why}\n", listed + said, StringComparison.Ordinal);
+    }
 }
+

@@ -136,6 +136,22 @@ the claim, though the combined type had widened it away (a not-null claim on a n
 `check --baseline` reads the baseline the same way, so it judges by the same rules
 ([decision 0068](0068-a-baseline-fits-when-the-running-application-accepts-every-value.md)).
 
+**Amended** (6 Dec 2026). Where only the baseline's results can't be listed and nothing declared of them is left out, the
+results themselves are said, with the same warning, once for the procedure, naming the baseline's reason and where it arises
+([HAR6048](../diagnostics/HAR6048.md), widened again, its title now "Results or claims that don't hold of the baseline"). The
+summary counts the combined object's unknown at `results` among "results only a declaration can give, as the warnings say", and
+until now no warning said it: the release, which lists the results, gives no [HAR4204](../diagnostics/HAR4204.md), and the claims'
+warning spoke only where something was declared. Where something is, that warning already says the results can't be listed, so
+no second one is given. The combined function hands over every result set as it arrives, unchecked (`z.unknown()`). HAR4204
+itself isn't raised over the combined document: its title says only a declaration can give the results, and its remedy is a
+declaration, which does nothing for an IR baseline, which isn't read with the config file, and which the release's inference
+already agrees with, so [HAR4202](../diagnostics/HAR4202.md) asks to remove it. The warning says the results are known once the
+baseline lists them, naming no one way, since neither the baseline's moving on nor a declaration is the only one for every baseline.
+A baseline reason with a note of its own (HAR2xxx, such as a trigger's result set) keeps it: the note says why the baseline's
+results are unknown, and HAR6048 what the combination does with them. `check --baseline` says the same warning
+(decision 0068), beside its error for results that can't be listed ([HAR6016](../diagnostics/HAR6016.md)). A plain run is
+unchanged.
+
 **In the code:** `IrCombination`, `IrCombined`, `IrCombinationFinding`; `CombinedTypes`, `Baseline` and `ModuleRun` in the CLI;
 `HaruspexConfig.AppliedToBaseline`, `ProcedureSelection`, `ConfigApplying` and `OverrideApplier`; `IrCombinationTests`, `GenerateBaselineTests`,
 `ConfigApplicationTests` and, on the server, `CombinedTypesTests`; [HAR6033](../diagnostics/HAR6033.md) to

@@ -47,6 +47,12 @@ internal static class CombinedTypes
     /// so a baseline read with one still can't (and leaves it out, HAR4104 on a plain run). There the claims wait for the baseline
     /// to list the results.
     /// </para>
+    /// <para>
+    /// Results only the baseline can't list, with no declared claim to say so, are known once the baseline lists them: it moves on
+    /// to a release whose results can be listed, or, given as its source, it is read with a declaration of them in the config file
+    /// (which HAR4202 asks to remove from the release, whose inference agrees with it). No one remedy is named, since neither holds
+    /// for every baseline: an IR baseline isn't read with the config file.
+    /// </para>
     /// </remarks>
     private static Diagnostic Said(IrCombinationFinding finding, IrDocument own, SqlProject project, bool fromIr, string shown)
     {
@@ -62,6 +68,7 @@ internal static class CombinedTypes
             IrCombinationKind.ClaimsWidened when fromIr
                 => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. The baseline {shown} is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the config file and takes each claim its procedure can; the others take effect once the baseline moves on to a release that makes them hold."),
             IrCombinationKind.ClaimsWidened => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. Its procedure can't take them, so they take effect once the baseline moves on to a release that makes them hold."),
+            IrCombinationKind.ResultsUnlisted => (CliCodes.ClaimsOutOfEffect, $"{at}: {finding.What}. They are known once the baseline lists them."),
         };
 
         // A procedure only the baseline has is placed nowhere: its place is in the baseline's source, not the module's.
