@@ -159,6 +159,12 @@ todatetimeoffset
 tran
 trancount
 typeproperty
+dbaccess
+loginproperty
+pwdcompare
+pwdencrypt
+rolemember
+srvrolemember
 unistr
 unpivot
 unpivoted

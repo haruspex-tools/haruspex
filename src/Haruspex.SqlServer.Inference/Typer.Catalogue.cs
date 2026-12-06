@@ -32,6 +32,8 @@ internal sealed partial class Typer
     /// A_lookup_is_null_for_an_object_the_caller_cannot_see). A NULL argument gives NULL, so the arguments' reasons are the call's
     /// too. An id is converted to int or smallint, so a wider one may overflow (An_id_given_to_a_lookup_is_converted_to_int_or_smallint_and_may_overflow).
     /// An argument of another kind than the one read there is not modelled: the server converts it, which inference doesn't follow.
+    /// A bare NULL, where a name is read, is a NULL name, keeping its own reason (A_bare_null_where_a_lookup_or_a_check_reads_a_name_is_a_null_name):
+    /// HAS_PERMS_BY_NAME(NULL, NULL, permission) asks of the server so.
     /// </summary>
     private Value Lookup(FunctionCall call, ReadScope scope, ScalarType type, params Looked[] reads) => Lookup(call, scope, type, null, reads);
 
@@ -47,7 +49,7 @@ internal sealed partial class Typer
         {
             if (reads[i] is Looked.Name)
             {
-                if (StringOf(values[i]) is null)
+                if (StringOf(values[i]) is null && Strip(call.Parameters[i]) is not NullLiteral)
                     return NotModelled(call, "a value that is not a string, where a name is read, is not modelled.");
                 continue;
             }

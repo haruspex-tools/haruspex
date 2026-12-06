@@ -277,6 +277,7 @@ public partial class FunctionObservationTests
             "COL_NAME(@b, 1)", "COL_NAME(1, @b)", "INDEX_COL(N'dbo.x', @b, 1)", "INDEX_COL(N'dbo.x', 1, @b)", "OBJECT_DEFINITION(@b)",
             "STATS_DATE(@b, 1)", "STATS_DATE(1, @b)", "FILE_NAME(@b)", "OBJECTPROPERTY(@b, N'IsTable')", "COLUMNPROPERTY(@b, N'id', N'AllowsNull')",
             "INDEXPROPERTY(@b, N'ix', N'IsUnique')", "INDEXKEY_PROPERTY(@b, 1, 1, N'ColumnId')", "INDEXKEY_PROPERTY(1, @b, 1, N'ColumnId')",
+            "PERMISSIONS(@b)", "PERMISSIONS(@b, N'c')",
         })
         {
             Assert.Equal((call, 8115), (call, (await Run([], $"DECLARE @b bigint = 3000000000; SELECT {call} AS v;")).Error));
@@ -285,11 +286,11 @@ public partial class FunctionObservationTests
         Assert.Equal(220, (await Run([], "DECLARE @i int = 40000; SELECT FILEGROUP_NAME(@i) AS v;")).Error);
         Assert.Equal(220, (await Run([], "DECLARE @i int = 40000; SELECT INDEXKEY_PROPERTY(1, 1, @i, N'ColumnId') AS v;")).Error);
         Assert.Equal(
-            "a,b,c,d: null,null,null,null",
+            "a,b,c,d,e: null,null,null,null,null",
             (await Run([], """
                 SET ANSI_WARNINGS OFF; SET ARITHABORT OFF;
                 DECLARE @i int = 40000, @b bigint = 3000000000;
-                SELECT FILEGROUP_NAME(@i) AS a, OBJECT_NAME(@b) AS b, INDEXKEY_PROPERTY(1, 1, @i, N'ColumnId') AS c, COL_NAME(@b, 1) AS d;
+                SELECT FILEGROUP_NAME(@i) AS a, OBJECT_NAME(@b) AS b, INDEXKEY_PROPERTY(1, 1, @i, N'ColumnId') AS c, COL_NAME(@b, 1) AS d, PERMISSIONS(@b) AS e;
                 """)).ToString());
         Assert.Equal(
             "a,b: v,PRIMARY",
