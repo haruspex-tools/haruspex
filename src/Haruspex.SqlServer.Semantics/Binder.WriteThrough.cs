@@ -110,12 +110,18 @@ public sealed partial class Binder
                 return Level.Not($"{what} has a FOR clause, which is not modelled");
 
             var sources = new List<(TableReference Source, Level Below)>();
-            foreach (var source in Joined(query.FromClause?.TableReferences ?? []))
+            foreach (var (source, applied) in Joined(query.FromClause?.TableReferences ?? [], applied: false))
             {
                 var below = Reference(source, aliases: false, visible);
                 if (below.Why is not null)
                     return below;
-                sources.Add((source, below with { Columns = [.. below.Columns.Select(c => c with { From = c.From with { Path = [source, .. c.From.Path] } })] }));
+
+                // An APPLY's right side is read again for each row of its left, so its TOP limits the rows for each, not the
+                // write (observed: A_row_joined_to_many_is_output_once_and_top_1_limits_only_on_the_written_tables_way).
+                sources.Add((source, below with
+                {
+                    Columns = [.. below.Columns.Select(c => c with { From = c.From with { Path = [source, .. c.From.Path] }, Queries = applied ? [] : c.Queries })],
+                }));
             }
 
             if (sources.Count == 0)
@@ -251,12 +257,15 @@ public sealed partial class Binder
         }
     }
 
-    // The sources a FROM reads: each side of a join or APPLY, and each source of a list.
-    private static IEnumerable<TableReference> Joined(IEnumerable<TableReference> references) => references.SelectMany(r => r switch
+    // The sources a FROM reads, each side of a join or APPLY and each source of a list, and whether each is on an APPLY's
+    // right side.
+    private static IEnumerable<(TableReference Source, bool Applied)> Joined(IEnumerable<TableReference> references, bool applied) => references.SelectMany(r => r switch
     {
-        JoinTableReference join => Joined([join.FirstTableReference, join.SecondTableReference]),
-        JoinParenthesisTableReference parenthesis => Joined([parenthesis.Join]),
-        _ => [r],
+        UnqualifiedJoin { UnqualifiedJoinType: UnqualifiedJoinType.CrossApply or UnqualifiedJoinType.OuterApply } apply =>
+            Joined([apply.FirstTableReference], applied).Concat(Joined([apply.SecondTableReference], applied: true)),
+        JoinTableReference join => Joined([join.FirstTableReference, join.SecondTableReference], applied),
+        JoinParenthesisTableReference parenthesis => Joined([parenthesis.Join], applied),
+        _ => [(r, applied)],
     });
 
     private static ScalarExpression WithoutParentheses(ScalarExpression expression)

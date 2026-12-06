@@ -940,7 +940,7 @@ it on the stack of calls.
   `MERGE` through such a source writes past it, so stays many
   (`Top_1_caps_the_output_of_a_write_and_of_an_update_or_delete_through_a_cte_but_not_an_insert_or_merge_through_it`).
   Through a join only a query on the way down to the table written counts: one over the join, or on that table's side,
-  limits it; one on another source's side doesn't. A row joined to many is written, and returned, once
+  limits it; one on another source's side doesn't, nor one on an `APPLY`'s right side, read again for each row of its left. A row joined to many is written, and returned, once
   (`A_row_joined_to_many_is_output_once_and_top_1_limits_only_on_the_written_tables_way`).
 - It is read as a select list over the write's `FROM` sources (`MERGE`'s `USING` source), filtered by its `WHERE`, with two
   relations added: `inserted`, the target after the write, and `deleted`, before it. For a permanent table they are its

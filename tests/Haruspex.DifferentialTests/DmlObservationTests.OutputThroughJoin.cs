@@ -89,6 +89,10 @@ public partial class DmlObservationTests
         Assert.Equal("id: 1;2", (await Run(ItemsAndNotes,
             "WITH c AS (SELECT i.id, i.qty, n.text FROM dbo.obs_note AS n FULL JOIN dbo.obs_item AS i ON n.id = i.id) UPDATE c SET qty = 7 OUTPUT inserted.id;")).ToString());
 
+        // Through OUTER APPLY too: a note without an item has no row of it to write.
+        Assert.Equal("id,label: 1,o;2,o", (await Run(ItemsAndNotes,
+            "WITH c AS (SELECT n.text, x.id, x.label FROM dbo.obs_note AS n OUTER APPLY (SELECT TOP (1) i.id, i.label FROM dbo.obs_item AS i WHERE i.id = n.id ORDER BY i.id) AS x) UPDATE c SET label = N'o' OUTPUT inserted.id, inserted.label;")).ToString());
+
         // The other source's column in deleted is null where the outer join extends it, qty int NOT NULL included.
         Assert.Equal("id,qty: 1,1;2,2;3,null", (await Run(ItemsAndNotes,
             "WITH c AS (SELECT n.id, n.text, i.qty FROM dbo.obs_note AS n LEFT JOIN dbo.obs_item AS i ON i.id = n.id) UPDATE c SET text = N'o' OUTPUT inserted.id, deleted.qty;")).ToString());
@@ -117,5 +121,10 @@ public partial class DmlObservationTests
             "WITH c AS (SELECT i.id, i.qty, n.text FROM (SELECT TOP (1) * FROM dbo.obs_item ORDER BY id) AS i JOIN dbo.obs_note AS n ON n.id >= i.id) UPDATE c SET qty = 5 OUTPUT inserted.id"))).ToString());
         Assert.Equal("n,d: 2,2", (await Run(ItemsAndNotes, string.Format(System.Globalization.CultureInfo.InvariantCulture, Count,
             "WITH c AS (SELECT i.id, i.qty FROM dbo.obs_item AS i JOIN (SELECT TOP (1) * FROM dbo.obs_note ORDER BY id) AS n ON n.id <= i.id) UPDATE c SET qty = 5 OUTPUT inserted.id"))).ToString());
+
+        // A TOP (1) on the applied side of an APPLY limits the rows for each outer row, not the write: every note applies an
+        // item, so both items are written.
+        Assert.Equal("n,d: 2,2", (await Run(ItemsAndNotes, string.Format(System.Globalization.CultureInfo.InvariantCulture, Count,
+            "WITH c AS (SELECT n.text, x.id, x.qty FROM dbo.obs_note AS n CROSS APPLY (SELECT TOP (1) i.id, i.qty FROM dbo.obs_item AS i WHERE i.id <= n.id ORDER BY i.id DESC) AS x) UPDATE c SET qty = 5 OUTPUT inserted.id"))).ToString());
     }
 }

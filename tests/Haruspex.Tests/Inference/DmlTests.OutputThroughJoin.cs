@@ -145,9 +145,13 @@ public partial class DmlTests
     [InlineData("WITH a AS (SELECT i.id, i.qty FROM dbo.item AS i JOIN dbo.note AS n ON n.id >= i.id), b AS (SELECT TOP (1) * FROM a ORDER BY id) UPDATE b SET qty = 5 OUTPUT inserted.id;", IrCardinality.AtMostOne)]
     [InlineData("WITH c AS (SELECT i.id, i.qty FROM dbo.item AS i JOIN (SELECT TOP (1) * FROM dbo.note ORDER BY id) AS n ON n.id <= i.id) UPDATE c SET qty = 5 OUTPUT inserted.id;", IrCardinality.Many)]
     [InlineData("WITH c AS (SELECT i.id, i.qty FROM dbo.item AS i JOIN dbo.note AS n ON n.id >= i.id) UPDATE c SET qty = 5 OUTPUT inserted.id;", IrCardinality.Many)]
+    [InlineData("WITH c AS (SELECT n.text, x.id, x.qty FROM dbo.note AS n CROSS APPLY (SELECT TOP (1) i.id, i.qty FROM dbo.item AS i WHERE i.id <= n.id ORDER BY i.id DESC) AS x) UPDATE c SET qty = 5 OUTPUT inserted.id;", IrCardinality.Many)]
+    [InlineData("WITH c AS (SELECT n.text, x.id, x.qty FROM dbo.note AS n OUTER APPLY (SELECT TOP (1) i.id, i.qty FROM dbo.item AS i WHERE i.id = n.id ORDER BY i.id) AS x) UPDATE c SET qty = 5 OUTPUT inserted.id;", IrCardinality.Many)]
+    [InlineData("WITH c AS (SELECT TOP (1) n.text, x.id, x.qty FROM dbo.note AS n CROSS APPLY (SELECT i.id, i.qty FROM dbo.item AS i WHERE i.id <= n.id) AS x ORDER BY n.id) UPDATE c SET qty = 5 OUTPUT inserted.id;", IrCardinality.AtMostOne)]
     public void Top_1_limits_a_write_through_a_join_only_on_the_written_tables_way(string write, IrCardinality rows)
     {
-        // Observed: A_row_joined_to_many_is_output_once_and_top_1_limits_only_on_the_written_tables_way.
+        // Observed: A_row_joined_to_many_is_output_once_and_top_1_limits_only_on_the_written_tables_way. A TOP (1) on an APPLY's
+        // applied side limits the rows for each outer row, so it doesn't count.
         var doc = Doc(("p", $"CREATE PROCEDURE dbo.p AS {write}"));
 
         Assert.Equal(rows, Assert.Single(Results(doc)).Cardinality);
