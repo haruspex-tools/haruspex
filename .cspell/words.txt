@@ -30,6 +30,7 @@ datetimefromparts
 datetimeoffset
 datetimeoffsetfromparts
 datetrunc
+dbaccess
 dbcc
 dbts
 dflt
@@ -73,6 +74,7 @@ keyset
 langid
 listextendedproperty
 localname
+loginproperty
 ltrim
 maxvalue
 minvalue
@@ -105,6 +107,8 @@ parseonly
 patindex
 preparedocument
 procoption
+pwdcompare
+pwdencrypt
 quotename
 raiserror
 readcommitted
@@ -118,6 +122,7 @@ removedocument
 remserver
 repeatableread
 replacer
+rolemember
 roundabort
 rowcount
 rowguid
@@ -140,6 +145,7 @@ smallmoney
 sname
 spid
 sqlaudit
+srvrolemember
 stdev
 stdevp
 switchoffset

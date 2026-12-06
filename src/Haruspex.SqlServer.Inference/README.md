@@ -3015,7 +3015,7 @@ unit tests are `XmlTests`, `XmlExpressionTests` and `XmlSchemaTests`, and the fi
 
 Each is a row of the function table, `Typer.FunctionTable.cs`, the one path a call is typed by, keyed by the
 catalogue of functions in Semantics (`BuiltInFunctions`); [the guide](../../docs/internals/08-the-sql-server-type-system-as-data.md#functions)
-says how. `Typer.Functions.cs`, `Typer.DateFunctions.cs`, `Typer.StringFunctions.cs`, `Typer.Names.cs`, `Typer.Session.cs`, `Typer.Catalogue.cs`, `Typer.RegularExpressions.cs`, `Typer.Formatting.cs`, `Typer.JsonPaths.cs`, `Typer.FuzzyMatching.cs` and `Typer.Extremes.cs` hold their typing
+says how. `Typer.Functions.cs`, `Typer.DateFunctions.cs`, `Typer.StringFunctions.cs`, `Typer.Names.cs`, `Typer.Session.cs`, `Typer.Catalogue.cs`, `Typer.Security.cs`, `Typer.RegularExpressions.cs`, `Typer.Formatting.cs`, `Typer.JsonPaths.cs`, `Typer.FuzzyMatching.cs` and `Typer.Extremes.cs` hold their typing
 methods, with the numeric ones in `Typer.Numeric.cs`. Every rule is observed in `FunctionObservationTests`, and the `funcs` fixture's
 runs and `DescribedTypeTests` check them on data. Each is null when an argument it reads is (its reasons), unless said
 otherwise; a value it computes has its type's facets only (`LOWER` of a `CHECK`ed column has no set). An argument of a type
@@ -3300,7 +3300,9 @@ renamed, or hidden from the caller, so a lookup of it is nullable too. Observed 
 - **An id is converted to `int`**, but a filegroup's id and `INDEXKEY_PROPERTY`'s key position to `smallint`, so a wider integer
   may overflow (`arithmetic-overflow`). A name given where an id is read, or a number where a name is, is not modelled: the
   server converts it, which inference doesn't follow
-  (`An_id_given_to_a_lookup_is_converted_to_int_or_smallint_and_may_overflow`).
+  (`An_id_given_to_a_lookup_is_converted_to_int_or_smallint_and_may_overflow`). `NULL` written bare where a name is read is a
+  NULL name, with its own reason: every lookup takes it, and gives NULL
+  (`A_bare_null_where_a_lookup_or_a_check_reads_a_name_is_a_null_name`).
 - **`DB_ID()`** is `smallint`, never null: the current database's, to a user granted nothing too, as `DB_NAME()` is.
   **`SCHEMA_ID()`** (`int`) and **`SCHEMA_NAME()`** (`nvarchar(128)`) are the caller's default schema's, `session-state`: NULL
   for a user whose default schema doesn't exist
@@ -3322,6 +3324,47 @@ renamed, or hidden from the caller, so a lookup of it is nullable too. Observed 
   can't connect without naming one (`Original_db_name_is_the_database_a_login_named_or_empty_and_never_null`, and the
   session functions' never-null and startup observations).
 - Each is there at every compatibility level from 100 (`The_catalogue_functions_are_there_at_every_compatibility_level`).
+
+### Security functions
+
+The membership and permission checks, `USER_ID`, `PERMISSIONS`, `PWDENCRYPT`, `PWDCOMPARE` and `LOGINPROPERTY`
+(`Typer.Security.cs`) have the type the server fixes, and are nullable unless they are never NULL in any state. A check names a
+role, a login, a user, a database, a securable or a permission, which may not exist, or may be hidden from the caller, when the
+procedure runs. So a check is typed as a catalogue lookup is, by the same method, and is `out-of-range` whatever the project
+defines ([decision 0174](../../docs/decisions/0174-a-catalogue-lookup-is-nullable-whatever-the-project-defines.md)). Observed in
+`FunctionObservationTests.Security.cs`, with users and logins the tests make and drop.
+
+- **`IS_MEMBER(role)`**, **`IS_ROLEMEMBER(role [, principal])`**, **`IS_SRVROLEMEMBER(role [, login])`**, **`HAS_DBACCESS(database)`**
+  and **`HAS_PERMS_BY_NAME(securable, class, permission [, column, class])`** are `int`, 1 or 0, and `out-of-range`: NULL for a
+  role, a principal, a login or a database that names nothing, a server role where a database role is read and the other way
+  round, a permission or class that isn't one, a permission of another class, and a column without its class
+  (`A_membership_or_permission_check_is_null_for_a_name_that_resolves_to_nothing_and_for_a_null_argument`).
+  `IS_ROLEMEMBER` is NULL for another principal's membership the caller can't see as well
+  (`A_membership_or_permission_check_is_null_for_what_the_caller_cannot_see`). `HAS_PERMS_BY_NAME` gives 0, not NULL, for a
+  securable or a column that names nothing, and a NULL securable of the server or the current database names it, so the
+  common `HAS_PERMS_BY_NAME(NULL, NULL, permission)` is still `out-of-range` and keeps the bare NULLs' reasons; no value set is
+  claimed.
+- **`PERMISSIONS(id [, column])`** is `int`, a bitmap, `out-of-range`: NULL for an id or a column that names nothing. Its id is
+  converted to `int`, so a wider integer may overflow (`arithmetic-overflow`,
+  `An_id_given_to_a_lookup_is_converted_to_int_or_smallint_and_may_overflow`). **`USER_ID(name)`** is `smallint`,
+  `out-of-range`: NULL for a name that is no user's or role's.
+- **`USER_ID()`** and **`PERMISSIONS()`** read the caller's own user, as `DATABASE_PRINCIPAL_ID()` does, and are not modelled
+  until a login through a Windows group is observed ([decision
+  0173](../../docs/decisions/0173-a-session-or-server-value-is-typed-as-observed-in-every-state-a-client-can-make.md)). Every
+  state made here gave a value.
+- **`PWDENCRYPT(password)`** is `varbinary(128)`, as the server describes it, NULL only for a NULL password: an empty one has a
+  hash, and one longer than 128 characters is an error (6607), under any options. Its hash is 70 bytes on SQL Server 2025, but
+  no length is claimed below the type's. Its salt is random, so it isn't read twice as one value
+  (`Pwdencrypt_is_varbinary_128_and_null_only_for_a_null_password`).
+- **`PWDCOMPARE(password, hash [, version])`** is `int`, 1 or 0, NULL only for a NULL password or hash: a hash that is no hash,
+  or another password's, gives 0. A NULL version, or one that overflows under the caller's options, is read as none, so the
+  version's reasons are not the call's (`Pwdcompare_is_int_and_null_only_for_a_null_password_or_hash`).
+- **`LOGINPROPERTY`** gives `sql_variant`, whose value's type depends on the property asked for, so it is unknown as
+  `unsupported-sql-type`
+  (`The_security_functions_are_typed_as_the_server_describes_them_and_loginproperty_is_sql_variant`).
+- A name where an id is read, a number where a name is, a password that is not a string, a hash that is not binary, or a
+  version that is not an integer, is not modelled: the server converts it, which inference doesn't follow.
+- Each is there at every compatibility level from 100 (`The_security_functions_are_there_at_every_compatibility_level`).
 
 ### Formatting, checksums and tests
 

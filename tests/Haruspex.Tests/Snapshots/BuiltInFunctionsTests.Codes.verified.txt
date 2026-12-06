@@ -185,6 +185,16 @@ scalar.serverproperty
 scalar.assemblyproperty
 scalar.fulltextcatalogproperty
 scalar.fulltextserviceproperty
+scalar.is_member
+scalar.is_rolemember
+scalar.is_srvrolemember
+scalar.has_perms_by_name
+scalar.has_dbaccess
+scalar.permissions
+scalar.user_id
+scalar.pwdencrypt
+scalar.pwdcompare
+scalar.loginproperty
 scalar.regexp_replace
 scalar.regexp_substr
 scalar.regexp_instr

@@ -171,6 +171,16 @@ internal sealed partial class Typer
     // Full-text search is not on the test server; a property function of it is left unknown until a server with it is observed.
     private const string FullTextNotObserved = "it has not been observed on a server with full-text search, so it is not modelled.";
 
+    private const string SecurityTypes = "The_security_functions_are_typed_as_the_server_describes_them_and_loginproperty_is_sql_variant";
+
+    private const string SecurityLevels = "The_security_functions_are_there_at_every_compatibility_level";
+
+    private const string Checks = "A_membership_or_permission_check_is_null_for_a_name_that_resolves_to_nothing_and_for_a_null_argument";
+
+    private const string ChecksHidden = "A_membership_or_permission_check_is_null_for_what_the_caller_cannot_see";
+
+    private const string BareNull = "A_bare_null_where_a_lookup_or_a_check_reads_a_name_is_a_null_name";
+
     private const string OtherAggregates = "Checksum_agg_grouping_id_and_approx_count_distinct_are_aggregates_that_make_one_row";
 
     private static FunctionTyping Typing(
@@ -466,6 +476,18 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.DatabasePropertyExtended, null, "not modelled: sql_variant", [], [CatalogueTypes], (a, e, s) => a.Variant(e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.ServerProperty, null, "not modelled: sql_variant", [], [CatalogueTypes], (a, e, s) => a.Variant(e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.AssemblyProperty, null, "not modelled: sql_variant", [], [CatalogueTypes], (a, e, s) => a.Variant(e), readsOnlyItsArguments: false),
+
+        // ---- security (Typer.Security.cs; the checks are typed as the catalogue's lookups are) ----
+        Typing(ScalarFunctions.IsMember, (1, 1), "int", [OutOfRange], [Checks, ChecksHidden, SecurityTypes, SecurityLevels], (a, e, s) => a.Lookup(Call(e), s, ScalarType.Of(BuiltInType.Int), "NULL for a group or role that doesn't resolve", Looked.Name), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.IsRoleMember, (1, 2), "int", [OutOfRange], [Checks, ChecksHidden, SecurityTypes, SecurityLevels], (a, e, s) => a.Lookup(Call(e), s, ScalarType.Of(BuiltInType.Int), "NULL for a role or principal that doesn't resolve, or a membership the caller can't see", Looked.Name, Looked.Name), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.IsSrvRoleMember, (1, 2), "int", [OutOfRange], [Checks, ChecksHidden, SecurityTypes, SecurityLevels], (a, e, s) => a.Lookup(Call(e), s, ScalarType.Of(BuiltInType.Int), "NULL for a server role or login that doesn't resolve", Looked.Name, Looked.Name), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.HasPermsByName, (3, 5), "int", [OutOfRange], [Checks, ChecksHidden, BareNull, SecurityTypes, SecurityLevels], (a, e, s) => a.Lookup(Call(e), s, ScalarType.Of(BuiltInType.Int), "NULL for a class or permission that doesn't resolve, or a column without its class", Looked.Name, Looked.Name, Looked.Name, Looked.Name, Looked.Name), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.HasDbAccess, (1, 1), "int", [OutOfRange], [Checks, ChecksHidden, SecurityTypes, SecurityLevels], (a, e, s) => a.Lookup(Call(e), s, ScalarType.Of(BuiltInType.Int), "NULL for a database that doesn't resolve", Looked.Name), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.Permissions, (0, 2), "int, of an id; not modelled without one: a login through a Windows group, not observed", [OutOfRange, ArithmeticOverflow], [Checks, ChecksHidden, WideIds, SecurityTypes, SecurityLevels], (a, e, s) => Call(e).Parameters.Count == 0 ? a.NotModelled(e, LoginNotObserved) : a.Lookup(Call(e), s, ScalarType.Of(BuiltInType.Int), Looked.Id, Looked.Name), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.UserId, (0, 1), "smallint, of a name; not modelled without one: a login through a Windows group, not observed", [OutOfRange], [Checks, ChecksHidden, SecurityTypes, SecurityLevels], (a, e, s) => Call(e).Parameters.Count == 0 ? a.NotModelled(e, LoginNotObserved) : a.Lookup(Call(e), s, ScalarType.Of(BuiltInType.SmallInt), Looked.Name), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.PwdEncrypt, (1, 1), "varbinary(128)", [], ["Pwdencrypt_is_varbinary_128_and_null_only_for_a_null_password", SecurityTypes, SecurityLevels], (a, e, s) => a.PasswordHash(Call(e), s), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.PwdCompare, (2, 3), "int, NULL only for a NULL password or hash", [], ["Pwdcompare_is_int_and_null_only_for_a_null_password_or_hash", SecurityTypes, SecurityLevels], (a, e, s) => a.PasswordMatches(Call(e), s)),
+        Typing(ScalarFunctions.LoginProperty, null, "not modelled: sql_variant", [], [SecurityTypes], (a, e, s) => a.Variant(e), readsOnlyItsArguments: false),
 
         // ---- rowsets, typed by the relation readers ----
         Typing(RowsetFunctions.GenerateSeries, (2, 3), "one column, value, of its arguments' type, never null", [], ["Generate_series_gives_value_of_its_arguments_type_never_null_and_no_rows_for_a_null_argument"], null, readsOnlyItsArguments: false),
