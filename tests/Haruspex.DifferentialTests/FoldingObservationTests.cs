@@ -24,7 +24,8 @@ public partial class FoldingObservationTests(SqlServerFixture server)
     /// <summary>
     /// Invented tables: two products, the first with two tags and a reference, the second with none, no credits and no JSON;
     /// two months of working days; a one-row table whose CHECK pins its value; two labels whose nullable code a CHECK keeps
-    /// from NULL; views of a constant and of a table; and inline functions with a CASE over JSON.
+    /// from NULL; a kind of product with columns of many types, one of a collation other than the database's, and a view
+    /// of it whose column folds; views of a constant and of a table; and inline functions with a CASE over JSON.
     /// </summary>
     private static readonly string[] Schema =
     [
@@ -42,6 +43,13 @@ public partial class FoldingObservationTests(SqlServerFixture server)
         INSERT k2.one_row VALUES (1, 5);
         INSERT k2.label VALUES (1, 10), (2, 20);
         """,
+        """
+        CREATE TABLE k2.kind (id int NOT NULL PRIMARY KEY, kind_name varchar(11) NOT NULL, serial varchar(20) NULL, note nvarchar(40) NULL,
+                              price decimal(19,4) NOT NULL, qty int NULL, big bigint NULL, tag varbinary(16) NULL, fixed char(4) NULL,
+                              wide nchar(4) NULL, amount money NULL, at datetime2(3) NULL, code varchar(11) COLLATE Latin1_General_BIN2 NULL);
+        INSERT k2.kind VALUES (1, 'kettle', 'S-1', N'blue', 12.5, 3, 9, 0x01, 'ab', N'cd', 1.5, '20260101', 'X');
+        """,
+        "CREATE VIEW k2.folded_kind AS SELECT k.id, CASE WHEN 0 > 0 THEN k.serial ELSE k.kind_name END AS folded FROM k2.kind AS k;",
         "CREATE VIEW k2.days21 AS SELECT 21 AS days;",
         "CREATE VIEW k2.constant_json AS SELECT JSON_QUERY(N'[1]') AS j;",
         "CREATE VIEW k2.tag_view AS SELECT t.product_id, t.name FROM k2.tag AS t;",
