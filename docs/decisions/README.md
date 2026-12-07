@@ -152,6 +152,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0179](0179-a-case-over-json-is-typed-where-it-nests-as-one-thing-in-that-place.md) | 6 Dec 2026 | A CASE over JSON is typed where it nests as one thing in that place |
 | [0180](0180-a-write-through-a-join-is-typed-from-the-one-table-its-columns-name.md) | 6 Dec 2026 | A write through a join is typed from the one table its columns name |
 | [0181](0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md) | 7 Dec 2026 | A parameter's JSON is inferred from what the procedure reads |
+| [0182](0182-a-case-or-coalesce-the-server-folds-is-typed-as-the-result-it-folds-to.md) | 7 Dec 2026 | A CASE or COALESCE the server folds is typed as the result it folds to |
 
 ## Writing a record
 

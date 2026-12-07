@@ -118,6 +118,10 @@ internal sealed partial class Typer
         // What the filters prove may leave some branches, or no branch at all, never taken (Reached); the type is still the
         // CASE's, over every result (observed: A_case_decided_by_a_filter_keeps_the_type_of_every_result).
         var reached = Reached([.. whens.Select(w => w.When)], scope);
+
+        // Where constants decide the result taken, no row takes another, folded or not: the condition's truth is fixed (CaseFolding).
+        if (CaseFolding(at) is { Kind: Folds.Known, Result: var taken } && reached[taken])
+            reached = [.. reached.Select((_, i) => i == taken)];
         var unmatched = otherwise is null && reached[^1] ? (EquatableArray<IrNullReason>)[new IrNullReason(IrNullRule.NoBranchMatched, At(at).ToString())] : [];
         return Results(at, results, unmatched, scope, otherwise is null ? reached[..^1] : reached);
     }
@@ -248,8 +252,13 @@ internal sealed partial class Typer
 
         var where = At(at);
         var combined = Chained([.. given.Select(r => (r.Value, r.Expression, where))]);
-        if (combined.Type is not { } type)
+        if (combined.Type is not { } over)
             return NotModelled(at, combined.Why!); // Never null: a chain without a type says why (Chained).
+
+        // Folded to one result, it may keep that result's own type (FoldedType); CHOOSE is never folded here.
+        var folded = FoldedType(at is FunctionCall ? Folding.None : CaseFolding(at), results, over, scope);
+        if (folded.Type is not { } type)
+            return NotModelled(at, folded.Why!); // Never null: an unknown folded type says why (FoldedType).
 
         // A result no row takes adds nothing it may be NULL for, its conversion included.
         var because = taken.Select(r => r.Value.NullableBecause)

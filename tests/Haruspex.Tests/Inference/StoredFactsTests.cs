@@ -430,7 +430,7 @@ public class StoredFactsTests
     {
         var doc = Procedure(
             $"{declare}; INSERT {table} (k, n) EXEC dbo.q; SELECT t.k, t.n FROM {table} AS t;",
-            "CREATE PROCEDURE dbo.q AS SELECT IIF(1 = 1, 'G', 'carriage') AS a, IIF(1 = 1, 7, 12345) AS b;");
+            "CREATE PROCEDURE dbo.q @which int = 1 AS SELECT IIF(@which = 1, 'G', 'carriage') AS a, IIF(@which = 1, 7, 12345) AS b;");
 
         Holds(doc, "k", IrValueMatch.Exact, "carr", "G   ");
         Holds(doc, "n", IrValueMatch.Exact, "7");

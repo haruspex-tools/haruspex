@@ -1,0 +1,228 @@
+using Haruspex.Ir;
+
+namespace Haruspex.DifferentialTests.QueryMaker;
+
+/// <summary>The query maker's own tests, which need no server: they run with the rest of the suite.</summary>
+public class QueryMakerTests
+{
+    [Fact]
+    public void The_same_seed_gives_the_same_procedures_and_data_byte_for_byte()
+    {
+        var first = Enumerable.Range(1, 50).Select(new Generator(7).Procedure).Select(p => p.Text).ToList();
+        var again = Enumerable.Range(1, 50).Select(new Generator(7).Procedure).Select(p => p.Text).ToList();
+        var other = Enumerable.Range(1, 50).Select(new Generator(8).Procedure).Select(p => p.Text).ToList();
+
+        Assert.Equal(first, again);
+        Assert.NotEqual(first, other);
+        Assert.Equal(DataMaker.Sets(7).Select(s => s.Script), DataMaker.Sets(7).Select(s => s.Script));
+        Assert.NotEqual(DataMaker.Sets(7).Select(s => s.Script), DataMaker.Sets(8).Select(s => s.Script));
+    }
+
+    [Fact]
+    public void A_procedure_does_not_depend_on_the_ones_made_before_it()
+    {
+        var generator = new Generator(11);
+        var alone = generator.Procedure(9).Text;
+        foreach (var i in Enumerable.Range(1, 8))
+            _ = generator.Procedure(i);
+
+        Assert.Equal(alone, generator.Procedure(9).Text);
+    }
+
+    [Fact]
+    public void Haruspex_reads_every_generated_procedure_without_an_error()
+    {
+        var scratch = Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N"));
+        var refused = Enumerable.Range(1, 100)
+            .Select(new Generator(3).Procedure)
+            .Select(p => (p, Inference.Infer(p.Text, Path.Combine(scratch, p.Name))))
+            .Where(r => r.Item2.Refusal is not null)
+            .Select(r => $"{r.p.Name}: {r.Item2.Refusal}\n{r.p.Text}")
+            .ToList();
+
+        Assert.True(refused.Count == 0, "haruspex refused generated procedures:\n" + string.Join("\n", refused));
+    }
+
+    [Fact]
+    public void A_share_of_procedures_uses_a_form_haruspex_does_not_model()
+    {
+        var share = Enumerable.Range(1, 400).Select(new Generator(5).Procedure).Count(p => p.Unmodelled) / 400.0;
+
+        Assert.InRange(share, Generator.UnmodelledShare - 0.05, Generator.UnmodelledShare + 0.05);
+    }
+
+    [Fact]
+    public void The_schema_the_generator_knows_is_the_one_the_script_creates()
+    {
+        // Each table read whole, as haruspex reads the script: the same columns, in order, of the same types; and every column
+        // the generator thinks NOT NULL and not computed is never null.
+        var scratch = Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N"));
+        foreach (var table in Schema.Tables)
+        {
+            var inferred = Inference.Infer($"CREATE PROCEDURE qm.read_all AS SELECT * FROM {table.Name};", scratch);
+            var ir = inferred.Ir ?? throw new InvalidOperationException(inferred.Refusal);
+            var row = (IrRef)((IrArray)inferred.Object!.Results![0].Type).Items;
+            var fields = ir.Types[row.Name].Fields;
+
+            Assert.Equal(table.Columns.Select(c => c.Name), fields.Select(f => f.Name));
+            Assert.Equal(table.Columns.Select(c => c.Type.Replace(" ", "", StringComparison.Ordinal)),
+                // A json column is JSON text, with no SQL type of its own in the IR.
+                fields.Select(f => f.Type is IrJsonText ? "json" : ((IrScalar)f.Type).Sql!.Replace(" ", "", StringComparison.Ordinal)));
+            foreach (var (column, field) in table.Columns.Zip(fields))
+            {
+                if (!column.Computed)
+                    Assert.True(column.Nullable == (field.NullableBecause.Count > 0), $"{table.Name}.{column.Name}");
+            }
+        }
+    }
+
+    [Fact]
+    public void Every_data_set_keeps_the_schema_s_keys_and_foreign_keys()
+    {
+        foreach (var set in DataMaker.Sets(13).Concat(DataMaker.Sets(14)))
+        {
+            var stations = set.Rows.Where(r => r.Table == Schema.Station).Select(r => r["station_id"]).ToList();
+            var instruments = set.Rows.Where(r => r.Table == Schema.Instrument).Select(r => r["instrument_id"]).ToList();
+            Assert.Equal(stations.Count, stations.Distinct().Count());
+            Assert.Equal(instruments.Count, instruments.Distinct().Count());
+            Assert.All(set.Rows.Where(r => r.Table == Schema.Instrument), r => Assert.True(r["station_id"] == "NULL" || stations.Contains(r["station_id"])));
+            Assert.All(set.Rows.Where(r => r.Table == Schema.Reading), r => Assert.Contains(r["instrument_id"], instruments));
+        }
+    }
+
+    [Fact]
+    public void A_claim_broken_in_two_rows_or_columns_is_one_finding()
+    {
+        var first = new Validation.Violation("qm.p0001", "results[0][3].c2", "a value that is never null", "null");
+        var second = new Validation.Violation("qm.p0007", "results[0][11].c5", "a value that is never null", "null");
+        var elsewhere = new Validation.Violation("qm.p0001", "results[1][0].c2", "a value that is never null", "null");
+
+        Assert.Equal(Batch.Signature(first), Batch.Signature(second));
+        Assert.NotEqual(Batch.Signature(first), Batch.Signature(elsewhere));
+    }
+
+    [Fact]
+    public async Task The_shrinker_keeps_only_what_the_failure_needs()
+    {
+        // A planted failure: any body that still calls LEN fails, whatever the data.
+        var procedure = Enumerable.Range(1, 200).Select(new Generator(21).Procedure).First(p => p.Text.Contains("LEN(", StringComparison.Ordinal) && p.Text.Length > 400);
+        var data = DataMaker.Sets(21)[1];
+        static Task<bool> Fails(Node body, DataSet _) => Task.FromResult(body.ToString().Contains("LEN(", StringComparison.Ordinal));
+
+        var (body, shrunk, _) = await Shrinker.ShrinkAsync(procedure.Body, data, Fails, budget: 5000);
+
+        Assert.Contains("LEN(", body.ToString(), StringComparison.Ordinal);
+        Assert.True(body.ToString().Length < 120, body.ToString());
+        Assert.Empty(shrunk.Rows);
+    }
+
+    [Theory]
+    // The shapes the server's folding gave in the first batches (row QM1-a): narrower, or numeric spelled decimal.
+    [InlineData("nvarchar(11)", "nvarchar(1)", true)]
+    [InlineData("varbinary(16)", "varbinary(1)", true)]
+    [InlineData("nvarchar(4000)", "nvarchar(40)", true)]
+    [InlineData("nvarchar(max)", "nvarchar(40)", true)]
+    [InlineData("numeric(19,4)", "decimal(19,4)", true)]
+    [InlineData("numeric(20,4)", "decimal(19,4)", true)]
+    [InlineData("varchar(12)", "char(4)", true)]
+    // Anything else is still a finding: the server's type wider, another type, or more whole digits.
+    [InlineData("nvarchar(1)", "nvarchar(11)", false)]
+    [InlineData("nvarchar(40)", "nvarchar(max)", false)]
+    [InlineData("varchar(20)", "nvarchar(20)", false)]
+    [InlineData("decimal(38,10)", "numeric(38,10)", true)]
+    [InlineData("char(4)", "varchar(4)", false)]
+    [InlineData("int", "bigint", false)]
+    [InlineData("decimal(10,4)", "decimal(10,0)", false)]
+    [InlineData("decimal(10,4)", "decimal(10,6)", false)]
+    public void Only_a_difference_of_the_folding_s_shape_is_set_aside(string ours, string theirs, bool setAside) =>
+        Assert.Equal(setAside, KnownDifferences.Of(ours, theirs) is not null);
+
+    [Fact]
+    public void Every_CTE_a_generated_procedure_defines_is_read()
+    {
+        // The server refuses a CTE that nothing reads (422).
+        foreach (var procedure in Enumerable.Range(1, 400).Select(new Generator(17).Procedure))
+        {
+            var text = procedure.Text;
+            foreach (System.Text.RegularExpressions.Match defined in System.Text.RegularExpressions.Regex.Matches(text, @"\b(q\d+) AS \("))
+                Assert.True(text.Contains($"{defined.Groups[1].Value} AS r", StringComparison.Ordinal), $"{procedure.Name} defines {defined.Groups[1].Value} and never reads it:\n{text}");
+        }
+    }
+
+    [Fact]
+    public async Task The_shrinker_drops_a_form_appended_to_the_only_statement()
+    {
+        // The unmodelled form goes on the last statement when no place came up for it; it is optional, so a failure elsewhere
+        // shrinks without it.
+        var procedure = Enumerable.Range(1, 400).Select(new Generator(23).Procedure)
+            .First(p => p.Text.Contains("BIT_COUNT(s.station_id)", StringComparison.Ordinal) && p.Text.Contains("SELECT ", StringComparison.Ordinal));
+        static Task<bool> Fails(Node body, DataSet _) => Task.FromResult(body.ToString().Contains("SELECT", StringComparison.Ordinal));
+
+        var (body, _, _) = await Shrinker.ShrinkAsync(procedure.Body, DataMaker.Sets(23)[0], Fails, budget: 5000);
+
+        Assert.DoesNotContain("BIT_COUNT", body.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Some_writes_have_as_their_target_an_applied_query_of_one_row()
+    {
+        // A_row_joined_to_many_is_output_once_and_top_1_limits_only_on_the_written_tables_way (DmlObservationTests): the TOP (1)
+        // on an APPLY's right side limits the rows for each row of its left, not the write, so a write whose target is that
+        // query may change many rows. A TOP (1) beside the written table never tests it.
+        var shape = new System.Text.RegularExpressions.Regex(@"^(UPDATE|DELETE) (a\d+)\b[\s\S]*\n(CROSS|OUTER) APPLY \(SELECT TOP \(1\) [\s\S]*\) AS \2\b", System.Text.RegularExpressions.RegexOptions.Multiline);
+        var writes = Enumerable.Range(1, 400).Select(new Generator(23).Procedure).Where(p => shape.IsMatch(p.Text)).ToList();
+
+        Assert.Contains(writes, p => p.Text.Contains("UPDATE a", StringComparison.Ordinal));
+        Assert.Contains(writes, p => p.Text.Contains("DELETE a", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_shrinker_puts_a_branch_in_place_of_its_if()
+    {
+        var procedure = Enumerable.Range(1, 400).Select(new Generator(23).Procedure)
+            .First(p => p.Forms.Contains("flow:if-else") && !p.Text.Contains("RETURN", StringComparison.Ordinal));
+        static Task<bool> Fails(Node body, DataSet _) => Task.FromResult(body.ToString().Contains("SELECT", StringComparison.Ordinal));
+
+        var (body, _, _) = await Shrinker.ShrinkAsync(procedure.Body, DataMaker.Sets(23)[0], Fails, budget: 5000);
+
+        Assert.DoesNotContain("IF ", body.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Several_values_of_json_are_set_aside_only_where_the_ir_claims_no_bound_on_the_rows()
+    {
+        var scratch = Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N"));
+        var many = Inference.Infer("CREATE PROCEDURE qm.p AS SELECT s.name AS c1 FROM qm.station AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", Path.Combine(scratch, "many"));
+        var one = Inference.Infer("CREATE PROCEDURE qm.p AS SELECT TOP (1) s.name AS c1 FROM qm.station AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", Path.Combine(scratch, "one"));
+        var several = new Validation.Violation("qm.p", "results[0]", "valid JSON", "{\"c1\":\"a\"},{\"c1\":\"b\"} (',' is invalid after a single JSON value. Expected end of data.)");
+        var broken = several with { Value = "{\"c1\": (Expected a value.)" };
+
+        Assert.NotNull(KnownDifferences.Of(several, many.Object!));
+        Assert.Null(KnownDifferences.Of(several, one.Object!));
+        Assert.Null(KnownDifferences.Of(broken, many.Object!));
+    }
+
+    [Theory]
+    [InlineData("claim results[1][].c*: never null", "claim results[0][].c*: never null", true)]
+    [InlineData("claim results[1][].c*: never null", "claim results[1][].c*: at most one row", false)]
+    [InlineData("claim results[0]: valid JSON", "claim results[0][].c*: a string holding JSON", false)]
+    [InlineData("claim results: 2 result set(s)", "claim results: 2 result set(s)", true)]
+    public void The_shrinker_takes_a_claim_broken_in_another_result_set_for_the_same(string one, string other, bool same) =>
+        Assert.Equal(same, Batch.SameClaim(one, other));
+
+    [Theory]
+    [InlineData("\"{\\\"c1\\\":false},{\\\"c1\\\":true}\"", true)]
+    [InlineData("\"{\\\"c1\\\":false}\"", false)]
+    [InlineData("\"{\\\"c1\\\":false},1\"", false)]
+    [InlineData("\"{\\\"c1\\\":fal\"", false)]
+    [InlineData("\"x\"", false)]
+    [InlineData("42", false)]
+    public void Only_a_column_s_text_of_several_objects_is_set_aside_as_without_array_wrapper(string value, bool setAside)
+    {
+        var scratch = Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N"));
+        var target = Inference.Infer("CREATE PROCEDURE qm.p AS SELECT (SELECT s.active AS c1 FROM qm.station AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS c1;", scratch).Object!;
+        var violation = new Validation.Violation("qm.p", "results[0][0].c1", "a string holding JSON", value);
+
+        Assert.Equal(setAside, KnownDifferences.Of(violation, target) is not null);
+    }
+}
