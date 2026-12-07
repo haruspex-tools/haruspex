@@ -65,11 +65,12 @@ internal sealed partial class Generator
 
         private Node Write() => Roll() switch
         {
-            < 0.2 => InsertValues(),
-            < 0.35 => InsertSelect(),
-            < 0.5 => Update(),
-            < 0.65 => UpdateThrough(),
-            < 0.8 => Delete(),
+            < 0.17 => InsertValues(),
+            < 0.3 => InsertSelect(),
+            < 0.43 => Update(),
+            < 0.56 => UpdateThrough(),
+            < 0.72 => ThroughApply(),
+            < 0.86 => Delete(),
             _ => Merge(),
         };
 
@@ -207,8 +208,10 @@ internal sealed partial class Generator
 
             var context = new Context(new Scope(through, null), Mode.Row, [], false, false, true, 0);
             var set = Node.List("\nSET ", ", ", "", settable.Select(c => Node.Of(Role.Fixed, null, $"{c.Name} = ", Value(c, context, name))));
+            // The joined table's column is no column of the table written, so neither inserted nor deleted has it (404).
+            // inserted.* and deleted.* through a join take the joined column in too, so a write through one names its columns.
             var written = through.Where(s => s.Name != "x1").ToList();
-            var output = Output(Pseudo("inserted", written), Pseudo("deleted", through), [], merge: false);
+            var output = Output(Pseudo("inserted", written), Pseudo("deleted", written), [], merge: false, stars: written.Count == through.Count);
             if (Roll() < 0.6)
             {
                 Use("write:update-through-cte");
@@ -226,6 +229,86 @@ internal sealed partial class Generator
                 && c.Name is not ("code" or "taken_at")).ToList();
             var count = 1 + Next(Math.Min(3, settable.Count));
             return [.. settable.OrderBy(_ => Next(1000)).Take(count).OrderBy(c => table.Columns.ToList().IndexOf(c))];
+        }
+
+        // ---- through an APPLY ---------------------------------------------------------------------
+
+        /// <summary>
+        /// A write through an <c>APPLY</c> of a parent's children: the rows an applied query returns as the target, whose
+        /// <c>TOP</c> limits the rows for each parent row and not the write
+        /// (<c>A_row_joined_to_many_is_output_once_and_top_1_limits_only_on_the_written_tables_way</c>); a CTE holding the <c>APPLY</c>, written
+        /// through, whose own <c>TOP</c> limits the write; or a <c>TOP</c> derived table as the target with an <c>APPLY</c> of its
+        /// parent on its right, whose <c>TOP</c> limits the write too. Only the child is written, and deleted only where no table
+        /// refers to it (547); a DELETE through a CTE of a join is refused (4405), so it is only the first.
+        /// </summary>
+        private Node ThroughApply()
+        {
+            var (parent, child) = Roll() < 0.5 ? (Schema.Station, Schema.Instrument) : (Schema.Instrument, Schema.Reading);
+            var key = child.ForeignKeys.First(k => k.Parent == parent.Name);
+            var outer = Alias("t");
+            var inner = Alias("c");
+            var name = Alias("a");
+            var delete = child == Schema.Reading && Roll() < 0.35;
+            var settable = SetColumns(child);
+            if (delete)
+                settable.Clear();
+            var columns = child.Columns.Where(c => !c.Computed && (c == child.Columns[0] || c.Name == key.Column || settable.Contains(c) || Roll() < 0.3)).ToList();
+            var selected = string.Join(", ", columns.Select(c => $"{inner}.{c.Name}"));
+            var kind = Roll() < 0.7 ? "CROSS APPLY" : "OUTER APPLY";
+            var link = $"{inner}.{key.Column} {(Roll() < 0.7 ? "=" : Pick(["<=", ">="]))} {outer}.{key.Key}";
+            var order = $" ORDER BY {inner}.{child.Columns[0].Name}{(Roll() < 0.5 ? " DESC" : "")}";
+
+            Node Set(IReadOnlyList<Scoped> scoped, string target, string prefix)
+            {
+                var context = new Context(new Scope(scoped, null), Mode.Row, [], false, false, true, 0);
+                return Node.List("\nSET ", ", ", "", settable.Select(c => Node.Of(Role.Fixed, null, $"{prefix}{c.Name} = ", Value(c, context, target))));
+            }
+
+            var roll = Roll();
+            if (delete || roll < 0.6)
+            {
+                Use("write:through-apply");
+                var top = Roll() < 0.8 ? "TOP (1) " : "TOP (2) ";
+                var through = columns.Select(c => new Scoped(name, c.Name, c.Family)).ToList();
+                var others = TableScope(parent, outer);
+                List<Scoped> scoped = [.. others, .. through];
+                var source = $"\nFROM {parent.Name} AS {outer}\n{kind} (SELECT {top}{selected} FROM {child.Name} AS {inner} WHERE {link}{order}) AS {name}";
+                var context = new Context(new Scope(scoped, null), Mode.Row, [], false, false, true, 0);
+                var where = Roll() < 0.3 ? Node.Optional("\nWHERE ", Predicate(context, 0)) : Node.Empty;
+                if (delete)
+                {
+                    Use("write:delete-through-apply");
+                    return Node.Of(Role.Statement, null, $"DELETE {name}", Output([], Pseudo("deleted", through), others, merge: false), source, where, ";");
+                }
+
+                var set = Set(scoped, name, $"{name}.");
+                return Node.Of(Role.Statement, null, $"UPDATE {name}", set, Output(Pseudo("inserted", through), Pseudo("deleted", through), others, merge: false), source, where, ";");
+            }
+
+            if (roll < 0.8)
+            {
+                Use("write:through-cte-of-apply");
+                var cte = Alias("w");
+                var outerTop = Roll() < 0.6;
+                var innerTop = Roll() < 0.5;
+                var query = $"SELECT {(outerTop ? "TOP (1) " : "")}{string.Join(", ", columns.Select(c => $"{name}.{c.Name}"))} FROM {parent.Name} AS {outer}"
+                    + $" {kind} (SELECT {(innerTop ? "TOP (1) " : "")}{selected} FROM {child.Name} AS {inner} WHERE {link}{(innerTop ? order : "")}) AS {name}"
+                    + (outerTop ? $" ORDER BY {outer}.{key.Key}" : "");
+                var through = columns.Select(c => new Scoped(cte, c.Name, c.Family)).ToList();
+                return Node.Of(Role.Statement, null, $"WITH {cte} AS ({query})\nUPDATE {cte}", Set(through, cte, ""),
+                    Output(Pseudo("inserted", through), Pseudo("deleted", through), [], merge: false), ";");
+            }
+
+            Use("write:top-target-beside-apply");
+            var right = Alias("k");
+            var read = Pick(parent.Columns.Where(c => !c.Computed).ToList());
+            var target = columns.Select(c => new Scoped(name, c.Name, c.Family)).ToList();
+            var beside = new List<Scoped> { new(right, "k1", read.Family) };
+            List<Scoped> all = [.. target, .. beside];
+            return Node.Of(Role.Statement, null, $"UPDATE {name}", Set(all, name, $"{name}."),
+                Output(Pseudo("inserted", target), Pseudo("deleted", target), beside, merge: false),
+                $"\nFROM (SELECT TOP (1) {selected} FROM {child.Name} AS {inner}{order}) AS {name}",
+                $"\n{kind} (SELECT {outer}.{read.Name} AS k1 FROM {parent.Name} AS {outer} WHERE {outer}.{key.Key} = {name}.{key.Column}) AS {right};");
         }
 
         // ---- DELETE -------------------------------------------------------------------------------
@@ -317,6 +400,8 @@ internal sealed partial class Generator
                 actions.Add(Node.Optional($"\nWHEN NOT MATCHED THEN INSERT ({string.Join(", ", columns.Select(c => c.Name))}) VALUES ({string.Join(", ", values)})"));
             }
 
+            // A MERGE whose only action is BY SOURCE joins no source row, so its OUTPUT can't read the source (4104).
+            var readsSource = actions.Count > 0;
             if (Roll() < 0.15)
             {
                 Use("write:merge-by-source");
@@ -324,10 +409,13 @@ internal sealed partial class Generator
             }
 
             if (actions.Count == 0)
+            {
                 actions.Add(Node.Optional($"\nWHEN MATCHED THEN UPDATE SET {target}.{column.Name} = src.v"));
+                readsSource = true;
+            }
 
             var through = throughCte ? [new Scoped(target, key.Name, key.Family), new Scoped(target, column.Name, column.Family)] : TableScope(table, target);
-            var output = Output(Pseudo("inserted", through), Pseudo("deleted", through), [new Scoped("src", "k", key.Family)], merge: true);
+            var output = Output(Pseudo("inserted", through), Pseudo("deleted", through), readsSource ? [new Scoped("src", "k", key.Family)] : [], merge: true);
             var top = WriteTop();
             if (throughCte)
             {
@@ -353,7 +441,10 @@ internal sealed partial class Generator
             return Node.Optional(roll < 0.18 ? "TOP (1) " : $"TOP ({(2 + Next(3)).ToString(CultureInfo.InvariantCulture)}) ");
         }
 
-        /// <summary>Now and then an APPLY of one row on the write's sources, which limits nothing it writes (each row of its left reads it again).</summary>
+        /// <summary>
+        /// Now and then an APPLY of one row beside the written table, which limits nothing it writes (each row of its left reads
+        /// it again). The applied query as what is written is <see cref="ThroughApply"/>'s.
+        /// </summary>
         private (Node Node, IReadOnlyList<Scoped> Columns) MaybeApplyTop1(Node source, IReadOnlyList<Scoped> scoped)
         {
             if (Roll() >= 0.3)
@@ -389,7 +480,7 @@ internal sealed partial class Generator
         }
 
         /// <summary>The OUTPUT of a write, or now and then none: columns of inserted, deleted and the write's other sources.</summary>
-        private Node Output(IReadOnlyList<Scoped> inserted, IReadOnlyList<Scoped> deleted, IReadOnlyList<Scoped> others, bool merge)
+        private Node Output(IReadOnlyList<Scoped> inserted, IReadOnlyList<Scoped> deleted, IReadOnlyList<Scoped> others, bool merge, bool stars = true)
         {
             if (!merge && Roll() < 0.1)
             {
@@ -398,15 +489,15 @@ internal sealed partial class Generator
             }
 
             Use("write:output");
-            var stars = new List<string>();
+            var star = new List<string>();
             if (inserted.Count > 0)
-                stars.Add("inserted.*");
+                star.Add("inserted.*");
             if (deleted.Count > 0)
-                stars.Add("deleted.*");
-            if (!merge && Roll() < 0.15)
+                star.Add("deleted.*");
+            if (!merge && Roll() < 0.15 && stars)
             {
                 Use("write:output-star");
-                return Node.Optional("\nOUTPUT " + Pick(stars));
+                return Node.Optional("\nOUTPUT " + Pick(star));
             }
 
             var readable = inserted.Concat(deleted).Concat(others).ToList();

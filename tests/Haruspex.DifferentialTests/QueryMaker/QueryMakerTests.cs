@@ -164,6 +164,19 @@ public class QueryMakerTests
     }
 
     [Fact]
+    public void Some_writes_have_as_their_target_an_applied_query_of_one_row()
+    {
+        // A_row_joined_to_many_is_output_once_and_top_1_limits_only_on_the_written_tables_way (DmlObservationTests): the TOP (1)
+        // on an APPLY's right side limits the rows for each row of its left, not the write, so a write whose target is that
+        // query may change many rows. A TOP (1) beside the written table never tests it.
+        var shape = new System.Text.RegularExpressions.Regex(@"^(UPDATE|DELETE) (a\d+)\b[\s\S]*\n(CROSS|OUTER) APPLY \(SELECT TOP \(1\) [\s\S]*\) AS \2\b", System.Text.RegularExpressions.RegexOptions.Multiline);
+        var writes = Enumerable.Range(1, 400).Select(new Generator(23).Procedure).Where(p => shape.IsMatch(p.Text)).ToList();
+
+        Assert.Contains(writes, p => p.Text.Contains("UPDATE a", StringComparison.Ordinal));
+        Assert.Contains(writes, p => p.Text.Contains("DELETE a", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task The_shrinker_puts_a_branch_in_place_of_its_if()
     {
         var procedure = Enumerable.Range(1, 400).Select(new Generator(23).Procedure)
@@ -188,6 +201,14 @@ public class QueryMakerTests
         Assert.Null(KnownDifferences.Of(several, one.Object!));
         Assert.Null(KnownDifferences.Of(broken, many.Object!));
     }
+
+    [Theory]
+    [InlineData("claim results[1][].c*: never null", "claim results[0][].c*: never null", true)]
+    [InlineData("claim results[1][].c*: never null", "claim results[1][].c*: at most one row", false)]
+    [InlineData("claim results[0]: valid JSON", "claim results[0][].c*: a string holding JSON", false)]
+    [InlineData("claim results: 2 result set(s)", "claim results: 2 result set(s)", true)]
+    public void The_shrinker_takes_a_claim_broken_in_another_result_set_for_the_same(string one, string other, bool same) =>
+        Assert.Equal(same, Batch.SameClaim(one, other));
 
     [Theory]
     [InlineData("\"{\\\"c1\\\":false},{\\\"c1\\\":true}\"", true)]

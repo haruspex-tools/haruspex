@@ -211,6 +211,16 @@ internal static partial class Batch
         return "claim " + ColumnName().Replace(path, ".c*") + ": " + violation.Claim;
     }
 
+    /// <summary>
+    /// Whether two signatures name the same claim, whichever result set breaks it: dropping a statement before the one that
+    /// fails moves its result set up, and the shrinker would otherwise keep a statement that plays no part.
+    /// </summary>
+    public static bool SameClaim(string one, string other) =>
+        string.Equals(ResultIndex().Replace(one, "results[*]"), ResultIndex().Replace(other, "results[*]"), StringComparison.Ordinal);
+
+    [GeneratedRegex(@"\bresults\[\d+\]")]
+    private static partial Regex ResultIndex();
+
     [GeneratedRegex(@"(^results\[\d+\])|\[\d+\]")]
     private static partial Regex RowIndex();
 
@@ -447,7 +457,7 @@ internal static partial class Batch
             var (results, error, _) = await CallAsync(session, finding.Procedure, Arguments.For(finding.Procedure, seed)).ConfigureAwait(false);
             if (error is not null)
                 return false;
-            var violation = IrValidator.Validate(ir, finding.Procedure.Name, results!).Violations.FirstOrDefault(v => Signature(v) == finding.Signature);
+            var violation = IrValidator.Validate(ir, finding.Procedure.Name, results!).Violations.FirstOrDefault(v => SameClaim(Signature(v), finding.Signature));
             Message = violation is null ? Message : violation.ToString();
             return violation is not null;
         }

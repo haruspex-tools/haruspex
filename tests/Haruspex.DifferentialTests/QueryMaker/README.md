@@ -57,10 +57,13 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   subquery, `JSON_VALUE`, `JSON_QUERY`, `JSON_MODIFY`, `ISJSON`, `JSON_PATH_EXISTS`, `OPENJSON` with and without `WITH`, the
   constructors and their aggregates, and a `CASE` of JSON or text, over a column of JSON text, a json column and a
   parameter of JSON. And writes with `OUTPUT` ([`Generator.Writes.cs`](Generator.Writes.cs)): `INSERT … VALUES` and
-  `INSERT … SELECT`, `UPDATE` and `DELETE` over joins and `APPLY` (one of one row, `CROSS APPLY (SELECT TOP (1) …)`, among
-  them), through a CTE or a derived table, of one table or a join, with `TOP`, and `MERGE` with each action, `$action` and
-  a source of matching or fresh keys. What the server refuses (4405, 4406, 271, 8672 and the like) is avoided by
-  construction, and keys are made fresh, so nearly every write runs. And control flow, in a fifth of procedures: an `IF` with or without `ELSE`,
+  `INSERT … SELECT`, `UPDATE` and `DELETE` over joins and `APPLY`, through a CTE or a derived table, of one table or a
+  join, with `TOP`, and `MERGE` with each action, `$action` and a source of matching or fresh keys. An `APPLY (SELECT TOP (1)
+  …)` comes both beside the table written, where it limits nothing written, and as what is written, a parent's children
+  applied to it, where its `TOP` limits the rows for each parent row and so not the write; and a CTE holding the `APPLY`
+  and a `TOP` derived table with one on its right, whose `TOP` does limit it. What the server refuses (4405, 4406, 271,
+  8672, `inserted.*` through a join (404), a `MERGE`'s source in an `OUTPUT` when only `BY SOURCE` runs (4104), and the
+  like) is avoided by construction, and keys are made fresh, so nearly every write runs. And control flow, in a fifth of procedures: an `IF` with or without `ELSE`,
   an `IF … RETURN` between two statements, or several result sets, with conditions over the parameters and the tables, so
   which result sets arrive differs between data sets.
 - **Weighted towards what haruspex models**, with 15% of procedures given one form it doesn't (`GROUP BY ALL`, `FOR XML`,
