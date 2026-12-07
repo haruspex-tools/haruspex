@@ -66,7 +66,7 @@ public partial class FoldingObservationTests(SqlServerFixture server)
     /// Runs <paramref name="queries"/> everywhere: each is SQL text with <c>{0}</c> where the plan's option goes (replaced, not formatted, so JSON's braces stay), and returns one
     /// string. Gives each query's answer, alone when every level and plan agree, or as <c>answer @ 130, 140 recompile | …</c>.
     /// </summary>
-    private async Task<string[]> Everywhere(Func<DbConnection, string, Task<string>> answer, IReadOnlyList<string> queries)
+    private async Task<string[]> Everywhere(Func<DbConnection, string, Task<string>> answer, IReadOnlyList<string> queries, IReadOnlyList<int>? levels = null)
     {
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
@@ -74,10 +74,11 @@ public partial class FoldingObservationTests(SqlServerFixture server)
             await scratch.ExecuteAsync(batch, token);
 
         var seen = queries.Select(_ => new List<(string Where, string Answer)>()).ToArray();
-        foreach (var level in Levels)
+        foreach (var level in levels ?? Levels)
         {
             await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level.ToString(CultureInfo.InvariantCulture)};", token);
             await using var connection = await scratch.OpenAsync(token);
+            Assert.Equal($"{level} {(level < 170 ? "195" : "ok")}", await LevelInForce(connection));
             for (var i = 0; i < queries.Count; i++)
             {
                 foreach (var (plan, option) in Plans)
@@ -88,6 +89,18 @@ public partial class FoldingObservationTests(SqlServerFixture server)
         return [.. seen.Select(s => s.Select(x => x.Answer).Distinct(StringComparer.Ordinal).Count() == 1
             ? s[0].Answer
             : string.Join(" | ", s.GroupBy(x => x.Answer, StringComparer.Ordinal).Select(g => $"{g.Key} @ {string.Join(", ", g.Select(x => x.Where))}")))];
+    }
+
+    /// <summary>
+    /// The level the connection's statements are compiled at, as the database gives it and as the server shows it in compiling:
+    /// <c>REGEXP_LIKE</c> is there only from 170, and raises 195 below it (Haruspex.SqlServer.Inference's README.md, "Regular
+    /// expressions"). Both are read on the connection that describes, so each level is known to be in force.
+    /// </summary>
+    private static async Task<string> LevelInForce(DbConnection connection)
+    {
+        await using var level = Command(connection, "SELECT CONCAT(compatibility_level, ' ', ISNULL(CAST((SELECT TOP (1) error_number FROM sys.dm_exec_describe_first_result_set(@q, NULL, 0)) AS varchar(9)), 'ok')) FROM sys.databases WHERE database_id = DB_ID();",
+            "SELECT 1 AS v WHERE REGEXP_LIKE('abc', 'b');");
+        return (string)(await level.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
     }
 
     /// <summary>Runs a query through <c>sp_executesql</c> with the parameters, and gives its first value as text.</summary>

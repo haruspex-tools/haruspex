@@ -1683,9 +1683,12 @@ types"), leaving the conversion out where it changes nothing
   k.id > 0 …` is typed over every result). A `COALESCE` passes over NULL constants and is folded to the next argument where
   it is a literal other than NULL or the only one left. No row takes another result, so only this one's reasons to be NULL
   count: `IIF(1 = 0, NULL, kind_name)` is never NULL.
-- **Never folded**: a condition or first argument that reads a column, a variable or a subquery, under any operator, cast or
-  function, NULL beside it or not, that no constant decides past (`k.id + NULL IS NULL`, `ISNULL(k.qty, 1) = 1`,
-  `@b = 1` under `OPTION (RECOMPILE)` too). The type is the chain's.
+- **Never folded**: a condition or first argument that reads a column, a variable or a subquery, under any operator, cast,
+  function or predicate, NULL beside it or not, that no constant decides past (`k.id + NULL IS NULL`, `ISNULL(k.qty, 1) = 1`,
+  `@b = 1` under `OPTION (RECOMPILE)` too, `NOT REGEXP_LIKE(TRIM(k.note), N'^a')`, `k.name LIKE NULL`, `k.serial IS DISTINCT
+  FROM 'x'`); and `EXISTS`, `IN`, `ANY` and `ALL` over a subquery, even `1 IN (SELECT 1)`. A comparison is the exception:
+  `k.id = NULL` is UNKNOWN, and folds. A full-text predicate is taken as never folded without an observation (the test
+  server has no full-text search), since it reads a table's columns. The type is the chain's.
 - **May be folded**: anything else. The server folds `LEN(N'') = 0`, `CAST('1' AS int) = 1` and `'a' = 'A'` (by the
   database's collation), but not `UPPER('a') = 'A'`, `$1.00001 = 1`, `0x01 = 0x0100`, nor a constant that raises
   (`1 / 0 > 0`, which fails when run). None of these is evaluated here, so where folding to each result and not folding give

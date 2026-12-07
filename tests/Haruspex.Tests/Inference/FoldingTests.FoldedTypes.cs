@@ -161,7 +161,42 @@ public partial class FoldingTests
         ])
         {
             Assert.True(KindType(expression) == "varchar(20)", expression);
+            Assert.True(KindNulls(expression) != "never", expression);
         }
+    }
+
+    [Fact]
+    public void A_predicate_over_a_column_a_variable_or_a_subquery_never_folds()
+    {
+        foreach (var expression in (string[])[
+            "IIF(REGEXP_LIKE(k.note, N'^a'), k.kind_name, k.serial)", "IIF(NOT REGEXP_LIKE(TRIM(k.note), N'^[a-z]+@[a-z]+$'), k.kind_name, k.serial)",
+            "IIF(REGEXP_LIKE(@a1, N'^a'), k.kind_name, k.serial)", "IIF(REGEXP_LIKE(N'abc', k.note), k.kind_name, k.serial)",
+            "IIF(REGEXP_LIKE(k.note, NULL), k.serial, k.kind_name)", "IIF(REGEXP_LIKE(k.note, N'^a', NULL), k.serial, k.kind_name)",
+            "IIF(REGEXP_LIKE(k.note, N'^a', 'i'), k.kind_name, k.serial)", "IIF(REGEXP_LIKE(k.note, N'^a') AND 1 = 1, k.kind_name, k.serial)",
+            "IIF(k.kind_name LIKE NULL, k.serial, k.kind_name)", "IIF('abc' LIKE k.serial, k.kind_name, k.serial)",
+            "IIF(NOT (k.kind_name LIKE k.serial), k.kind_name, k.serial)", "IIF(TRIM(k.kind_name) LIKE 'a%' ESCAPE '!', k.kind_name, k.serial)",
+            "IIF(EXISTS (SELECT 1 FROM dbo.kind AS i WHERE i.id = k.id), k.kind_name, k.serial)", "IIF(NOT EXISTS (SELECT 1), k.serial, k.kind_name)",
+            "IIF(k.id IN (SELECT i.id FROM dbo.kind AS i), k.kind_name, k.serial)", "IIF(1 IN (SELECT 1), k.kind_name, k.serial)",
+            "IIF(k.id NOT IN (SELECT i.id FROM dbo.kind AS i), k.kind_name, k.serial)", "IIF(k.id = ANY (SELECT i.id FROM dbo.kind AS i), k.kind_name, k.serial)",
+            "IIF(1 = ANY (SELECT 1), k.kind_name, k.serial)", "IIF(NULL = ANY (SELECT i.id FROM dbo.kind AS i), k.serial, k.kind_name)",
+            "IIF(k.id > ALL (SELECT i.id FROM dbo.kind AS i), k.kind_name, k.serial)", "IIF(k.serial IS DISTINCT FROM 'x', k.kind_name, k.serial)",
+            "IIF(k.serial IS NOT DISTINCT FROM NULL, k.serial, k.kind_name)", "IIF(@s IS DISTINCT FROM NULL, k.kind_name, k.serial)",
+            "IIF(PARSE(CAST(k.id AS varchar(11)) AS int) > 0, k.kind_name, k.serial)", "IIF(TRY_PARSE(k.serial AS int) > 0, k.kind_name, k.serial)",
+            "IIF(k.at AT TIME ZONE 'UTC' IS NULL, k.kind_name, k.serial)",
+        ])
+        {
+            Assert.True(KindType(expression) == "varchar(20)", expression);
+            Assert.True(KindNulls(expression) != "never", expression);
+        }
+
+        // A constant beside one still decides OR; the same predicates over literals alone may fold, and aren't evaluated.
+        Assert.Equal("varchar(11)", KindType("IIF(REGEXP_LIKE(k.note, N'^a') OR 1 = 1, k.kind_name, k.serial)"));
+        foreach (var expression in (string[])["IIF(REGEXP_LIKE(N'abc', N'^a'), k.kind_name, k.serial)", "IIF('abc' LIKE 'a%', k.kind_name, k.serial)", "IIF(1 IS DISTINCT FROM 2, k.kind_name, k.serial)"])
+            Assert.StartsWith("unknown: ", KindType(expression), StringComparison.Ordinal);
+
+        // Three literals of different lengths, every condition reading a column: the type over every result.
+        Assert.Equal("nvarchar(25)", KindType(
+            "CASE WHEN k.note IS NULL OR NOT REGEXP_LIKE(TRIM(k.note), N'^[a-z]+@[a-z]+$') THEN N'missing or malformed note' WHEN k.id > 1 THEN N'abc' ELSE N'fine' END"));
     }
 
     [Fact]

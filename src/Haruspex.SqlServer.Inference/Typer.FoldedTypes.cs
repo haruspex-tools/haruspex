@@ -304,6 +304,9 @@ internal sealed partial class Typer
         ConvertCall convert => NeverFolded(convert.Parameter),
         TryCastCall cast => NeverFolded(cast.Parameter),
         TryConvertCall convert => NeverFolded(convert.Parameter),
+        ParseCall parse => NeverFolded(parse.StringValue) || (parse.Culture is { } culture && NeverFolded(culture)),
+        TryParseCall parse => NeverFolded(parse.StringValue) || (parse.Culture is { } culture && NeverFolded(culture)),
+        AtTimeZoneCall atTimeZone => NeverFolded(atTimeZone.DateValue) || NeverFolded(atTimeZone.TimeZone),
         NullIfExpression nullIf => NeverFolded(nullIf.FirstExpression),
         CoalesceExpression coalesce => CoalesceFoldingAsWritten([.. coalesce.Expressions]).Kind == Folds.Never,
         SearchedCaseExpression or SimpleCaseExpression or IIfCall => CaseFoldingAsWritten(Strip(expression)).Kind == Folds.Never,
@@ -318,10 +321,13 @@ internal sealed partial class Typer
     };
 
     /// <summary>
-    /// Whether the server never folds <paramref name="condition"/> to TRUE or FALSE when it derives a type: a comparison,
-    /// <c>IS NULL</c>, <c>IN</c>, <c>LIKE</c> or <c>BETWEEN</c> over a value never folded (<see cref="NeverFolded(ScalarExpression)"/>)
-    /// and others never folded or literals other than NULL, <c>IN</c> a subquery, <c>EXISTS</c>, and <c>NOT</c>, <c>AND</c> and
-    /// <c>OR</c> of such conditions.
+    /// Whether the server never folds <paramref name="condition"/> to TRUE or FALSE when it derives a type: a comparison, <c>IS
+    /// NULL</c>, <c>IN</c> a list or <c>BETWEEN</c> over a value never folded (<see cref="NeverFolded(ScalarExpression)"/>) and
+    /// others never folded or literals other than NULL; <c>LIKE</c>, <c>REGEXP_LIKE</c> and <c>IS [NOT] DISTINCT FROM</c> with any
+    /// operand never folded, NULL beside it or not; any predicate over a subquery (<c>EXISTS</c>, <c>IN</c>, <c>ANY</c>, <c>ALL</c>),
+    /// even of constants; a full-text predicate; and <c>NOT</c>, <c>AND</c> and <c>OR</c> of such conditions (observed:
+    /// <c>A_predicate_over_a_column_a_variable_or_a_subquery_never_folds</c> and
+    /// <c>Regexp_like_over_a_column_or_a_variable_never_folds</c>).
     /// </summary>
     private static bool NeverFolded(BooleanExpression condition) => condition switch
     {
@@ -330,13 +336,18 @@ internal sealed partial class Typer
         BooleanBinaryExpression binary => NeverFolded(binary.FirstExpression) && NeverFolded(binary.SecondExpression),
         BooleanComparisonExpression comparison => NotNullOperandNeverFolded(comparison.FirstExpression, comparison.SecondExpression),
         BooleanIsNullExpression isNull => NeverFolded(isNull.Expression),
-        InPredicate { Subquery: not null } inSubquery => NeverFolded(inSubquery.Expression),
+        InPredicate { Subquery: not null } or SubqueryComparisonPredicate or ExistsPredicate => true,
         InPredicate inList => NeverFolded(inList.Expression) && inList.Values.All(NeverFoldedOrNotNullLiteral),
-        LikePredicate like => NeverFolded(like.FirstExpression) && NeverFoldedOrNotNullLiteral(like.SecondExpression)
-            && (like.EscapeExpression is null || NeverFoldedOrNotNullLiteral(like.EscapeExpression)),
+        LikePredicate like => NeverFolded(like.FirstExpression) || NeverFolded(like.SecondExpression)
+            || (like.EscapeExpression is { } escape && NeverFolded(escape)),
+        RegexpLikePredicate regexp => NeverFolded(regexp.Text) || NeverFolded(regexp.Pattern) || (regexp.Flags is { } flags && NeverFolded(flags)),
+        DistinctPredicate distinct => NeverFolded(distinct.FirstExpression) || NeverFolded(distinct.SecondExpression),
         BooleanTernaryExpression between => NeverFolded(between.FirstExpression) && NeverFoldedOrNotNullLiteral(between.SecondExpression)
             && NeverFoldedOrNotNullLiteral(between.ThirdExpression),
-        ExistsPredicate => true,
+
+        // Not observed: the test server has no full-text search. Its first operand is always a table's columns, never a
+        // constant, so the type over every result, as for every CASE before folding was modelled, is the only one it can have.
+        FullTextPredicate => true,
         _ => false,
     };
 

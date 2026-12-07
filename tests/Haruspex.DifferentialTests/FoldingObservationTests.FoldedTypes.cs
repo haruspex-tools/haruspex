@@ -20,7 +20,10 @@ public partial class FoldingObservationTests
     /// The type of <c>SELECT {expression} AS v {from}</c> after <see cref="Variables"/>, as the server describes it, with whether
     /// it may be NULL, and as <c>SELECT … INTO</c> stores it, which must agree; an error's number where running it fails.
     /// </summary>
-    private async Task<string[]> FoldedTypes(string from, params string[] expressions) =>
+    private async Task<string[]> FoldedTypes(string from, params string[] expressions) => await FoldedTypesAt(null, from, expressions);
+
+    /// <summary><see cref="FoldedTypes"/> at <paramref name="levels"/> only, or at every level where null.</summary>
+    private async Task<string[]> FoldedTypesAt(IReadOnlyList<int>? levels, string from, params string[] expressions) =>
         await Everywhere(async (connection, query) =>
         {
             var parts = query.Split('\u0001');
@@ -29,7 +32,7 @@ public partial class FoldingObservationTests
             if (described == stored)
                 return described;
             return stored.StartsWith("error", StringComparison.Ordinal) ? $"{described}, run {stored}" : $"described {described}, stored {stored}";
-        }, [.. expressions.Select(e => $"{Variables} SELECT {e} AS v {from}{{0}}\u0001{Variables} SELECT {e} AS v INTO #folded {from}{{0}};")]);
+        }, [.. expressions.Select(e => $"{Variables} SELECT {e} AS v {from}{{0}}\u0001{Variables} SELECT {e} AS v INTO #folded {from}{{0}};")], levels);
 
     private static async Task<string> DescribedWithNulls(DbConnection connection, string batch)
     {
@@ -192,6 +195,55 @@ public partial class FoldingObservationTests
         ];
         var types = await FoldedTypes(Kinds, [.. folded, .. unfolded]);
         Assert.Equal([.. folded.Select(_ => "varchar(11) not null"), .. unfolded.Select(_ => "varchar(20) null")], types);
+    }
+
+    [Fact]
+    public async Task A_predicate_over_a_column_a_variable_or_a_subquery_never_folds()
+    {
+        // LIKE and IS [NOT] DISTINCT FROM with any operand a column or a variable, NULL beside it or not (unlike a comparison:
+        // k.id = NULL is UNKNOWN); EXISTS, IN, ANY and ALL over a subquery, even of constants; PARSE, TRY_PARSE and AT TIME
+        // ZONE of a column. Each gives serial's varchar(20), and the same predicates over literals alone fold.
+        string[] unfolded =
+        [
+            "IIF(k.kind_name LIKE NULL, k.serial, k.kind_name)", "IIF('abc' LIKE k.serial, k.kind_name, k.serial)",
+            "IIF(NOT (k.kind_name LIKE k.serial), k.kind_name, k.serial)", "IIF(TRIM(k.kind_name) LIKE 'a%' ESCAPE '!', k.kind_name, k.serial)",
+            "IIF(EXISTS (SELECT 1 FROM k2.kind AS i WHERE i.id = k.id), k.kind_name, k.serial)", "IIF(NOT EXISTS (SELECT 1), k.serial, k.kind_name)",
+            "IIF(k.id IN (SELECT i.id FROM k2.kind AS i), k.kind_name, k.serial)", "IIF(1 IN (SELECT 1), k.kind_name, k.serial)",
+            "IIF(k.id NOT IN (SELECT i.id FROM k2.kind AS i), k.kind_name, k.serial)", "IIF(k.id = ANY (SELECT i.id FROM k2.kind AS i), k.kind_name, k.serial)",
+            "IIF(1 = ANY (SELECT 1), k.kind_name, k.serial)", "IIF(NULL = ANY (SELECT i.id FROM k2.kind AS i), k.serial, k.kind_name)",
+            "IIF(k.id > ALL (SELECT i.id FROM k2.kind AS i), k.kind_name, k.serial)", "IIF(k.serial IS DISTINCT FROM 'x', k.kind_name, k.serial)",
+            "IIF(k.serial IS NOT DISTINCT FROM NULL, k.serial, k.kind_name)", "IIF(@s IS DISTINCT FROM NULL, k.kind_name, k.serial)",
+            "IIF(PARSE(CAST(k.id AS varchar(11)) AS int) > 0, k.kind_name, k.serial)", "IIF(TRY_PARSE(k.serial AS int) > 0, k.kind_name, k.serial)",
+            "IIF(k.at AT TIME ZONE 'UTC' IS NULL, k.kind_name, k.serial)",
+        ];
+        string[] folded = ["IIF('abc' LIKE 'a%', k.kind_name, k.serial)", "IIF(1 IS DISTINCT FROM 2, k.kind_name, k.serial)"];
+        var types = await FoldedTypes(Kinds, [.. unfolded, .. folded]);
+        Assert.Equal([.. unfolded.Select(_ => "varchar(20) null"), .. folded.Select(_ => "varchar(11) not null")], types);
+    }
+
+    [Fact]
+    public async Task Regexp_like_over_a_column_or_a_variable_never_folds()
+    {
+        // At 170 only: REGEXP_LIKE raises 195 below it (Haruspex.SqlServer.Inference's README.md, "Regular expressions"). With
+        // a column or a variable as any operand, NULL beside it or not, it never folds; a constant beside it still decides OR;
+        // over literals alone it folds.
+        string[] unfolded =
+        [
+            "IIF(REGEXP_LIKE(k.note, N'^a'), k.kind_name, k.serial)", "IIF(NOT REGEXP_LIKE(TRIM(k.note), N'^[a-z]+@[a-z]+$'), k.kind_name, k.serial)",
+            "IIF(REGEXP_LIKE(@a1, N'^a'), k.kind_name, k.serial)", "IIF(REGEXP_LIKE(N'abc', k.note), k.kind_name, k.serial)",
+            "IIF(REGEXP_LIKE(k.note, NULL), k.serial, k.kind_name)", "IIF(REGEXP_LIKE(k.note, N'^a', NULL), k.serial, k.kind_name)",
+            "IIF(REGEXP_LIKE(k.note, N'^a', 'i'), k.kind_name, k.serial)", "IIF(REGEXP_LIKE(k.note, N'^a') AND 1 = 1, k.kind_name, k.serial)",
+        ];
+        string[] folded = ["IIF(REGEXP_LIKE(k.note, N'^a') OR 1 = 1, k.kind_name, k.serial)", "IIF(REGEXP_LIKE(N'abc', N'^a'), k.kind_name, k.serial)"];
+        var types = await FoldedTypesAt([170], Kinds, [.. unfolded, .. folded]);
+        Assert.Equal([.. unfolded.Select(_ => "varchar(20) null"), .. folded.Select(_ => "varchar(11) not null")], types);
+
+        // Three literals of different lengths, every condition reading a column: the type over every result.
+        Assert.Equal(
+            ["nvarchar(25) not null"],
+            await FoldedTypesAt([170], Kinds,
+                "CASE WHEN k.note IS NULL OR NOT REGEXP_LIKE(TRIM(k.note), N'^[a-z]+@[a-z]+$') THEN N'missing or malformed note' " +
+                "WHEN k.id > 1 THEN N'abc' ELSE N'fine' END"));
     }
 
     [Fact]

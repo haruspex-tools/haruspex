@@ -21,7 +21,8 @@ nothing, so the result keeps its own type. Each such expression is now typed in 
    first are passed over, and the next argument is the result where it is a literal other than NULL or the only one left.
    No row takes any other result, so only this result's reasons to be NULL count.
 2. **Never folded**, as observed: a condition or a first argument that reads a column, a variable or a subquery, under any
-   operator, cast or function, NULL beside it or not, that no constant decides past. The type is the chain's, as before.
+   operator, cast, function or predicate (`LIKE`, `REGEXP_LIKE`, `IS DISTINCT FROM`), NULL beside it or not, that no constant
+   decides past; and `EXISTS`, `IN`, `ANY` and `ALL` over a subquery, even of constants. The type is the chain's, as before.
 3. **May be folded**: anything else, such as `LEN(N'') = 0`, a string comparison (decided by the database's collation), a
    cast of a literal, or a constant that raises (`1 / 0 > 0`, which the server does not fold when it derives the type and
    which fails when run). Where folding to each possible result and not folding give one type, that is the type. Elsewhere
