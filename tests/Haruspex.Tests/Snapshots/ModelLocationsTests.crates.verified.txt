@@ -1,0 +1,18 @@
+column crate.item.sku varchar(20) at tables/item.sql:3:5
+column crate.item.title nvarchar(40) at tables/item.sql:4:5
+key crate.item unnamed (sku) at tables/item.sql:3:33
+parameter crate.check_manifest @manifest at procedures/check_manifest.sql:2:39
+parameter crate.first_line @lines at procedures/first_line.sql:2:35
+parameter crate.first_sku @lines at procedures/first_sku.sql:2:34
+parameter crate.label_crate @label at procedures/label_crate.sql:3:36
+parameter crate.place_lines @lines at procedures/place_lines.sql:3:36
+parameter crate.read_totals @counts at procedures/read_totals.sql:2:36
+parameter crate.set_mode @options at procedures/set_mode.sql:2:33
+procedure crate.check_manifest at procedures/check_manifest.sql:2:1
+procedure crate.first_line at procedures/first_line.sql:2:1
+procedure crate.first_sku at procedures/first_sku.sql:2:1
+procedure crate.label_crate at procedures/label_crate.sql:3:1
+procedure crate.place_lines at procedures/place_lines.sql:3:1
+procedure crate.read_totals at procedures/read_totals.sql:2:1
+procedure crate.set_mode at procedures/set_mode.sql:2:1
+table crate.item at tables/item.sql:1:1

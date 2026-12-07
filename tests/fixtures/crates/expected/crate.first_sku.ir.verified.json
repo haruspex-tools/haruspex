@@ -1,0 +1,84 @@
+{
+  "irVersion": "0.49",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/first_sku.sql": "98ba93f1e5906a381e46352793420f472276bbe8c983531f41b3a157ec0aa182"
+    }
+  },
+  "objects": [
+    {
+      "id": "crate.first_sku",
+      "name": "FirstSku",
+      "kind": "procedure",
+      "at": "procedures/first_sku.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@lines",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "contentNotInferred": {
+            "because": "path-not-read",
+            "detail": "The path '$[0].sku' has an array index, which a path of keys alone doesn't.",
+            "at": "procedures/first_sku.sql:4:8"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "FirstSkuRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "FirstSkuRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.first_sku",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(4000)",
+            "maxLength": {
+              "value": 4000,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(4000)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/first_sku.sql:4:8"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

@@ -27,6 +27,14 @@ public static class IrWireNames
         IrScalarKind.Xml => "xml",
     };
 
+    /// <summary>Why a parameter's JSON isn't inferred (<c>contentNotInferred.because</c>, 0.49).</summary>
+    public static string Of(IrNotInferredBecause value) => value switch
+    {
+        IrNotInferredBecause.OtherUse => "other-use",
+        IrNotInferredBecause.IsJsonTest => "isjson-test",
+        IrNotInferredBecause.PathNotRead => "path-not-read",
+    };
+
     /// <summary>A scalar's format (<c>format</c>).</summary>
     public static string Of(IrFormat value) => value switch
     {
@@ -226,6 +234,9 @@ public static class IrWireNames
     /// <summary>The member of how many rows a result set has that <paramref name="name"/> names, or false when it names none.</summary>
     public static bool TryParse(string name, out IrCardinality value) => Cardinalities.TryGetValue(name, out value);
 
+    /// <summary>The member of why a parameter's JSON isn't inferred that <paramref name="name"/> names, or false when it names none.</summary>
+    public static bool TryParse(string name, out IrNotInferredBecause value) => NotInferredReasons.TryGetValue(name, out value);
+
     /// <summary>The member of whether a field is always there that <paramref name="name"/> names, or false when it names none.</summary>
     public static bool TryParse(string name, out IrPresence value) => Presences.TryGetValue(name, out value);
 
@@ -281,6 +292,8 @@ public static class IrWireNames
     private static readonly FrozenDictionary<string, IrCardinality> Cardinalities = Inverse<IrCardinality>(Of);
 
     private static readonly FrozenDictionary<string, IrPresence> Presences = Inverse<IrPresence>(Of);
+
+    private static readonly FrozenDictionary<string, IrNotInferredBecause> NotInferredReasons = Inverse<IrNotInferredBecause>(Of);
 
     private static readonly FrozenDictionary<string, IrNullRule> NullRules = Inverse<IrNullRule>(Of);
 

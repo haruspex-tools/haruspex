@@ -101,7 +101,7 @@ public class CoverageBarTests
 
     /// <summary>Figures with these counts: fields and how many are typed, procedures and how many can't be described.</summary>
     private static CorpusFigures Figures(int fields, int typed, int procedures, int notDescribed, int returningFields = 1, int fullyTyped = 1) =>
-        new(procedures, procedures - notDescribed - returningFields, notDescribed, 0, 0, returningFields, fullyTyped, fields, typed, 0, 0, returningFields, 0, []);
+        new(procedures, procedures - notDescribed - returningFields, notDescribed, 0, 0, returningFields, fullyTyped, fields, typed, 0, 0, 0, 0, returningFields, 0, []);
 
     private static CoverageBar.Today Today(string name, CorpusFigures figures, bool application = true, string commit = Pin) => new(name, commit, application, figures);
 

@@ -65,6 +65,27 @@ public sealed record IrParameter(string Name, IrType Type, bool HasDefault, IrPa
     public IrType? Content { get; init; }
 
     /// <summary>
+    /// For a parameter no declaration covers, whose every use the body makes is a read of it as JSON the inference follows (0.49),
+    /// what a non-null value of it parses to, as those reads take it: a value is refused only where a read certain to run fails on
+    /// it, or no read keeps it. Proven from the body, not declared, so never beside <see cref="Content"/>, and listed in no
+    /// declaration or override. Null for every other parameter. Why:
+    /// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md.
+    /// </summary>
+    public IrType? InferredContent { get; init; }
+
+    /// <summary>
+    /// For a parameter the body reads as JSON but whose JSON isn't inferred (0.49), the first use that stops it; null for every other
+    /// parameter, so never beside <see cref="Content"/> or <see cref="InferredContent"/>.
+    /// </summary>
+    public IrContentNotInferred? ContentNotInferred { get; init; }
+
+    /// <summary>
+    /// What a non-null value of the parameter parses to, declared (<see cref="Content"/>) or inferred (<see cref="InferredContent"/>):
+    /// the JSON a caller sends, which every reader of the types a parameter reaches walks; null when it has neither.
+    /// </summary>
+    public IrType? JsonContent => Content ?? InferredContent;
+
+    /// <summary>
     /// What a NULL argument does (0.43): an input parameter's (<see cref="IrPassedIn.Null"/>), and untested for an <c>OUTPUT</c> or
     /// table-valued one, which holds none.
     /// </summary>

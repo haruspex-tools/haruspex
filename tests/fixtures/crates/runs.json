@@ -1,0 +1,23 @@
+// The runs of the crates fixture against SQL Server, found by the differential tests. tests/fixtures/README.md says what each
+// key means. Each JSON parameter is given as the text the generated function would send: JSON.stringify of a value its schema
+// takes.
+{
+  "runs": [
+    { "name": "place_lines, an array, one line unknown and one at sku's full length", "procedure": "crate.place_lines", "parameters": { "@lines": "[{\"sku\":\"BOX-S\",\"qty\":2,\"packing\":{\"wrap\":\"paper\"}},{\"sku\":\"BOX-LLLLLLLLLLLLLLLL\",\"qty\":-32768},{\"sku\":\"NOT-STOCKED\",\"qty\":32767,\"packing\":[1,2]},{\"sku\":\"BOX-S\"}]" } },
+    { "name": "place_lines, one object, qty as its digits", "procedure": "crate.place_lines", "parameters": { "@lines": "{\"sku\":\"BOX-S\",\"qty\":\"7\"}" } },
+    { "name": "place_lines, no lines", "procedure": "crate.place_lines", "parameters": { "@lines": "[]" } },
+    { "name": "place_lines, null", "procedure": "crate.place_lines", "parameters": { "@lines": null } },
+    { "name": "first_line, a later line without a sku", "procedure": "crate.first_line", "parameters": { "@lines": "[{\"sku\":\"BOX-S\"},{}]" } },
+    { "name": "first_line, a line with a null sku", "procedure": "crate.first_line", "parameters": { "@lines": "[{\"sku\":null}]" } },
+    { "name": "set_mode, a mode and limits", "procedure": "crate.set_mode", "parameters": { "@options": "{\"mode\":\"fast\",\"limits\":{\"weight\":40}}" } },
+    { "name": "set_mode, a numeric mode and no limits", "procedure": "crate.set_mode", "parameters": { "@options": "{\"mode\":3}" } },
+    { "name": "set_mode, a null mode", "procedure": "crate.set_mode", "parameters": { "@options": "{\"mode\":null,\"limits\":[1]}" } },
+    { "name": "read_totals, numbers and a bigint as its digits", "procedure": "crate.read_totals", "parameters": { "@counts": "[{\"total\":\"9223372036854775807\",\"weight\":9999999.99,\"fragile\":true,\"packed\":\"2026-12-07\",\"crateId\":\"6f9619ff-8b86-d011-b42d-00c04fc964ff\"},{\"total\":-9007199254740991,\"weight\":\"-9999999.99\",\"fragile\":0,\"packed\":20261207},{}]" } },
+    { "name": "label_crate, five é and ten a under UTF-8", "procedure": "crate.label_crate", "parameters": { "@label": "[{\"label\":\"ééééé\"},{\"label\":\"aaaaaaaaaa\"},{\"label\":null}]" } },
+    { "name": "check_manifest, JSON", "procedure": "crate.check_manifest", "parameters": { "@manifest": "{\"ref\":\"M-1\"}" } },
+    { "name": "check_manifest, no ref", "procedure": "crate.check_manifest", "parameters": { "@manifest": "{}" } },
+    { "name": "check_manifest, not JSON", "procedure": "crate.check_manifest", "parameters": { "@manifest": "not json" } },
+    { "name": "first_sku", "procedure": "crate.first_sku", "parameters": { "@lines": "[{\"sku\":\"BOX-S\"}]" } },
+    { "name": "first_sku, none", "procedure": "crate.first_sku", "parameters": { "@lines": "[]" } }
+  ]
+}

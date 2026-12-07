@@ -262,15 +262,20 @@ internal static class ZodLowering
         // A rowset's row as the mssql driver keys it: its columns without a name under one key, "" (IrKeyedRow, decision 0159).
         // The key of unnamed columns the driver hands over row by row otherwise is unknown with no IR unknown of its own: its
         // comment says why (IrFieldText.Keyed), so the note every unknown has, pointing at the IR's unknowns, is left out.
+        var inferred = plan.InferredTypes.Contains(named.Name);
+        var lowering = inferred ? types.Sending : types;
         var properties = IrKeyedRow.Fields(named.Type).Select(field => new ZodProperty(
             field.Name ?? IrKeyedRow.Key,
-            (field is { Name: IrKeyedRow.Key, Type: IrUnknownType } ? Z("unknown") : types.Field(field, named.Encoding)).Described(field.Description),
+            (field is { Name: IrKeyedRow.Key, Type: IrUnknownType } ? Z("unknown") : lowering.Field(field, named.Encoding)).Described(field.Description),
             Getter: IrTypeTree.References(field.Type).Any(reference => plan.Graph.OnOneCycle(named.Name, reference)))
         {
             Explanation = explained ? [.. IrFieldText.Keyed(plan.Document, named.Name, field, plan.Options.Comments)] : [],
             Description = field.Description,
         });
-        return new ZodDeclaration(named.Name, null, new ObjectSchema([.. properties], plan.Options.Objects == ZodObjects.Strict && !named.Type.Open) { Loose = named.Type.Open });
+        // A closed type a parameter's inferred JSON reaches is strict whatever the setting: the key it refuses is one the body
+        // never reads, which a caller would otherwise lose without a word (decision 0181).
+        var strict = !named.Type.Open && (plan.Options.Objects == ZodObjects.Strict || inferred);
+        return new ZodDeclaration(named.Name, null, new ObjectSchema([.. properties], strict) { Loose = named.Type.Open });
     }
 
     /// <summary>

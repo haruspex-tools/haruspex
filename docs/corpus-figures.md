@@ -34,6 +34,7 @@ floor is lowered only by an entry in the bar that says why. Here:
 - **A result of unknown shape** has an unknown in its type outside the named types it refers to, or is JSON text whose content isn't known. A result whose whole shape is unknown has no fields, so it adds nothing to the fields counted: the procedures it leaves with no fields are counted apart, and the headline says how many procedures are not described at all.
 - **The procedures** fall into five rows that add up to all of them: those that return fields, those whose results have no fields because a result's shape is unknown, those whose results can't be listed (the IR's `results` is null), those that return no result set, and those whose known results have no fields. **Not described** are the second and third. A procedure that returns fields is **fully typed** when every field its results reach is typed and none of its results is of unknown shape.
 - **Unknowns by reason** count unknown fields by the reason in their type, results of unknown shape, procedures whose results can't be listed, by the reason the IR's `unknowns` gives for their `results`, and parameters whose type is unknown. A field or parameter unknown for two reasons is counted under each.
+- **A parameter's JSON**, inferred from the procedure's reads of it, is what a caller sends, as a table type's row is, so the fields of the types only it reaches are not counted. The parameters whose JSON is inferred, and those the body reads as JSON whose JSON isn't, which stay strings, are shown where there are any.
 
 ## AdventureWorks
 
@@ -91,6 +92,8 @@ An SSDT project, `WideWorldImporters.sqlproj`, and its scripts. The figures read
 | Fields typed as JSON text whose content isn't known | 0 |
 | Results | 35 |
 | Results of unknown shape | 0 |
+| Parameters whose JSON is inferred from the reads of it | 36 |
+| Parameters read as JSON whose JSON isn't inferred | 1 |
 
 ### Unknowns by reason
 

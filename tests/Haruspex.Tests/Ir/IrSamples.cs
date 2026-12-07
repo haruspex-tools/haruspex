@@ -23,6 +23,9 @@ internal static class IrSamples
 
     private static readonly IrScalar Note = new(IrScalarKind.String, null, "nvarchar(40)", new IrFacets(Length: new IrLength(40, IsFixed: false, IrLengthUnit.Utf16, IrByteEncoding.Unknown, FromType)));
 
+    /// <summary>A parameter's text a body may read as JSON (0.49).</summary>
+    private static readonly IrScalar Text = new(IrScalarKind.String, null, "nvarchar(max)");
+
     /// <summary>The document.</summary>
     public static IrDocument Everything { get; } = new(
         new IrSource("tsql")
@@ -680,6 +683,43 @@ internal static class IrSamples
             ["GeoClr"] = new("1.0.0.0", Hash('3'), IrPermissionSet.Safe, ["GeoCore"], "types/point.sql:1:1"),
             ["GeoCore"] = new("2.1.0.0", Hash('4'), IrPermissionSet.ExternalAccess, [], "types/core.sql:1:1"),
         }.ToEquatableMap(t => t.Key, t => t.Value),
+    };
+
+    /// <summary>
+    /// <see cref="UserTypes"/> with what 0.49 added: a parameter whose JSON is inferred from the body's reads, of a closed object
+    /// type with a required key and a nullable optional one, and a parameter the body reads as JSON whose JSON isn't inferred, with
+    /// the use that stops it, so that it holds every property and value the format has. It is labelled 0.49.
+    /// </summary>
+    public static IrDocument Inferred { get; } = UserTypes with
+    {
+        Objects = [.. UserTypes.Objects.Select(o => o.Id != "sales.get_order" ? o : o with
+        {
+            Parameters =
+            [
+                .. o.Parameters,
+                new IrParameter("@items", Text, HasDefault: false, Passing: new IrPassedIn())
+                {
+                    InferredContent = new IrUnion([new IrRef("GetOrderItemsJson"), new IrArray(new IrRef("GetOrderItemsJson"))]),
+                },
+                new IrParameter("@notes", Text, HasDefault: true, Passing: new IrPassedIn())
+                {
+                    ContentNotInferred = new IrContentNotInferred(IrNotInferredBecause.OtherUse, "@notes is passed to sales.log_notes.", "procedures/get_order.sql:12:5"),
+                },
+                new IrParameter("@tags", Text, HasDefault: true, Passing: new IrPassedIn())
+                {
+                    ContentNotInferred = new IrContentNotInferred(IrNotInferredBecause.PathNotRead, "The path in JSON_VALUE(@tags, @path) is not a literal.", "procedures/get_order.sql:13:12"),
+                },
+            ],
+        })],
+        Types = new Dictionary<string, IrObjectType>(UserTypes.Types)
+        {
+            ["GetOrderItemsJson"] = new IrObjectType(
+            [
+                new IrField("sku", new IrScalar(IrScalarKind.String, null, "varchar(20)", new IrFacets(Length: new IrLength(20, IsFixed: false, IrLengthUnit.Utf16, IrByteEncoding.Unknown, new IrFactSource(IrFactSourceKind.Type, "varchar(20)")))), IrPresence.Always, []),
+                new IrField("qty", new IrUnion([new IrScalar(IrScalarKind.Number, IrFormat.Int16, "smallint"), new IrScalar(IrScalarKind.String, null, null)]), IrPresence.Optional,
+                    [new IrNullReason(IrNullRule.Parameter, "procedures/get_order.sql:10:5") { Detail = "OPENJSON(@items) WITH (qty smallint '$.qty') reads JSON null as NULL." }]),
+            ]),
+        },
     };
 
     /// <summary>A SHA-256 as the IR writes one, made of one digit: a sample needs its form, not a real file's.</summary>

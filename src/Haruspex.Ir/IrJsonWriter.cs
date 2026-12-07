@@ -519,6 +519,22 @@ public static class IrJsonWriter
                 WriteType(json, content);
             }
 
+            // Inferred from the body's reads (0.49), never beside a declaration's content; or why it isn't, where the body reads it as JSON.
+            if (parameter.InferredContent is { } inferred)
+            {
+                json.WritePropertyName("inferredContent");
+                WriteType(json, inferred);
+            }
+
+            if (parameter.ContentNotInferred is { } notInferred)
+            {
+                json.WriteStartObject("contentNotInferred");
+                json.WriteString("because", IrWireNames.Of(notInferred.Because));
+                json.WriteString("detail", notInferred.Detail);
+                json.WriteString("at", notInferred.At);
+                json.WriteEndObject();
+            }
+
             json.WriteBoolean("hasDefault", parameter.HasDefault);
             json.WriteBoolean("output", parameter.IsOutput);
 

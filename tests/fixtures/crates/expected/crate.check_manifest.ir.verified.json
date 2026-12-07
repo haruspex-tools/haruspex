@@ -1,0 +1,90 @@
+{
+  "irVersion": "0.49",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/check_manifest.sql": "f805435ab7306b51ab13a426a2b24de501eae2a6562247f262d76e2426669831"
+    }
+  },
+  "objects": [
+    {
+      "id": "crate.check_manifest",
+      "name": "CheckManifest",
+      "kind": "procedure",
+      "at": "procedures/check_manifest.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@manifest",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "contentNotInferred": {
+            "because": "isjson-test",
+            "detail": "ISJSON tests @manifest here, so the procedure may handle text that isn't JSON, which a function taking a JSON value can't send: IF ISJSON(@manifest) = 0 RETURN;",
+            "at": "procedures/check_manifest.sql:4:11"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "CheckManifestRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": true,
+          "missingBecause": [
+            {
+              "rule": "not-run",
+              "at": "procedures/check_manifest.sql:6:1"
+            }
+          ],
+          "cardinality": "one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "CheckManifestRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.check_manifest",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "ref",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(4000)",
+            "maxLength": {
+              "value": 4000,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(4000)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/check_manifest.sql:6:8"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

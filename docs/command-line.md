@@ -370,11 +370,15 @@ key, and for the baseline whether it says where its fields came from, `derived`)
 its `waysOut`. Without a field, `fields`
 lists the surprises and `unknowns` the object's (`path`, `reason`, `detail`, `at`); a parameter gives `parameter` (`name`,
 `value`, `sql`, `hasDefault`, `output`, `refusesNull`, and `refusedBy`, each with its `at`, `error` and `line` when at hand, and
-`defaultRefused` when its default is a NULL it refuses, or `acceptedBecause` as a field's `nullableBecause`) instead. A parameter a NULL argument fails
+`defaultRefused` when its default is a NULL it refuses, or `acceptedBecause` as a field's `nullableBecause`, and
+`inferredContent`, the JSON inferred from what the body reads, in words, or `contentNotInferred`, its `because`, `detail`, `at`
+and `line` when at hand) instead. A parameter a NULL argument fails
 every call of is printed with each error that refuses it ([decision 0158](decisions/0158-a-parameter-a-guard-refuses-null-is-required.md)),
 and says that it may not be left out when its default is NULL
 ([decision 0161](decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)); one the body tests for NULL that is
-still accepted is printed with the reason, `null-accepted`. The vocabulary is the IR's: its codes, its paths and its locations.
+still accepted is printed with the reason, `null-accepted`. A parameter the body reads as JSON whose JSON isn't inferred is printed
+with the first use that stops it, its line and what to change
+([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)). The vocabulary is the IR's: its codes, its paths and its locations.
 
 `check` points here: a change of a field's claim ends with the `explain` command for it, once `generate` has written the new
 IR, and with a baseline given as an IR file, the command that explains the field there too (`--ir`).

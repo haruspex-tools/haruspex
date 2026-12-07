@@ -1,0 +1,122 @@
+using Haruspex.DifferentialTests.Server;
+
+namespace Haruspex.DifferentialTests;
+
+/// <summary>
+/// A parameter whose JSON is inferred from what the procedure reads, through the generated function: the schema refuses a value
+/// only where a read certain to run fails on it, or no read keeps it, and every value it accepts reaches the server as the caller
+/// wrote it (docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md).
+/// </summary>
+public partial class MssqlFunctionTests
+{
+    private const string PlaceLines = """
+        CREATE PROCEDURE outlet.place_lines @lines nvarchar(max) AS
+        SET NOCOUNT ON;
+        DECLARE @kept TABLE (order_id int NULL, sku varchar(20) NOT NULL, qty smallint NULL);
+        INSERT @kept (order_id, sku, qty)
+        SELECT order_id, sku, qty FROM OPENJSON(@lines) WITH (order_id int '$.orderId', sku varchar(20) 'strict $.sku', qty smallint '$.qty');
+        SELECT COUNT(*) AS kept FROM @kept;
+        """;
+
+    private static Dictionary<string, object?> Line(string sku, int? qty = null) =>
+        qty is null ? Params(("sku", sku)) : Params(("sku", sku), ("qty", qty));
+
+    [Fact]
+    public async Task An_inferred_parameter_takes_an_object_or_an_array_of_objects_and_the_empty_array()
+    {
+        var responses = await Run(Module(PlaceLines), [PlaceLines],
+            new GeneratedFunctions.Call("array", "placeLines", Params(("lines", new[] { Line("a", 2), Line("b") }))),
+            new GeneratedFunctions.Call("object", "placeLines", Params(("lines", Line("a")))),
+            new GeneratedFunctions.Call("empty array", "placeLines", Params(("lines", Array.Empty<object>()))));
+
+        Assert.All(responses, r => Assert.Null(r.Error));
+        Assert.Equal([2, 1, 0], responses.Select(r => r.Value!.Value[0].GetProperty("kept").GetInt32()));
+    }
+
+    [Fact]
+    public async Task An_inferred_parameter_refuses_what_a_read_certain_to_run_fails_on_or_no_read_keeps()
+    {
+        // {} fails the strict read of sku (13608), which runs for every row; orderID is not orderId, which no read names (keys are
+        // case-sensitive); and a boolean fails the smallint column's conversion (245).
+        var responses = await Run(Module(PlaceLines), [PlaceLines],
+            new GeneratedFunctions.Call("no sku", "placeLines", Params(("lines", Params())), Db: "untouchable"),
+            new GeneratedFunctions.Call("a key in another case", "placeLines", Params(("lines", Params(("sku", "a"), ("orderID", 3)))), Db: "untouchable"),
+            new GeneratedFunctions.Call("a boolean quantity", "placeLines", Params(("lines", Params(("sku", "a"), ("qty", true)))), Db: "untouchable"));
+
+        Assert.All(responses, r => Assert.Equal("HaruspexParameterError", r.Error?.Name));
+    }
+
+    [Fact]
+    public async Task A_strict_read_under_top_requires_nothing_and_the_server_agrees()
+    {
+        const string FirstSku = """
+            CREATE PROCEDURE outlet.first_sku @lines nvarchar(max) AS
+            SELECT TOP (1) sku FROM OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku');
+            """;
+
+        // Observed: TOP (1) stops before the second row, whose sku is missing, so the strict read never fails on it.
+        var response = Assert.Single(await Run(Module(FirstSku), [FirstSku], new GeneratedFunctions.Call("second lacks sku", "firstSku", Params(("lines", new object[] { Line("a"), Params() })))));
+
+        Assert.Null(response.Error);
+        Assert.Equal("a", response.Value!.Value[0].GetProperty("sku").GetString());
+    }
+
+    [Fact]
+    public async Task Lax_reads_alone_take_the_empty_object_and_the_empty_array()
+    {
+        const string ReadText = """
+            CREATE PROCEDURE outlet.read_text @note nvarchar(max) AS
+            SELECT text FROM OPENJSON(@note) WITH (text nvarchar(20) '$.text');
+            """;
+
+        var responses = await Run(Module(ReadText), [ReadText],
+            new GeneratedFunctions.Call("empty object", "readText", Params(("note", Params()))),
+            new GeneratedFunctions.Call("empty array", "readText", Params(("note", Array.Empty<object>()))));
+
+        Assert.All(responses, r => Assert.Null(r.Error));
+    }
+
+    private const string ReadTotal = """
+        CREATE PROCEDURE outlet.read_total @counts nvarchar(max) AS
+        SELECT CONVERT(varchar(30), total) AS total FROM OPENJSON(@counts) WITH (total bigint '$.total');
+        """;
+
+    [Fact]
+    public async Task A_bigint_past_two_to_the_53_is_refused_as_a_number_and_taken_as_its_digits()
+    {
+        // 2^53 + 1 is no JavaScript number: parsed, it is 2^53, which JSON.stringify would send as another value. As a string of its
+        // digits, the column converts it exactly (observed in A_with_column_converts_a_value_from_its_json_text).
+        var responses = await Run(Module(ReadTotal), [ReadTotal],
+            new GeneratedFunctions.Call("number", "readTotal", Params(("counts", Params(("total", 9007199254740993L)))), Db: "untouchable"),
+            new GeneratedFunctions.Call("digits", "readTotal", Params(("counts", Params(("total", "9007199254740993"))))),
+            new GeneratedFunctions.Call("largest safe", "readTotal", Params(("counts", Params(("total", 9007199254740991L))))));
+
+        Assert.Equal("HaruspexParameterError", responses[0].Error?.Name);
+        Assert.Null(responses[1].Error);
+        Assert.Equal("9007199254740993", responses[1].Value!.Value[0].GetProperty("total").GetString());
+        Assert.Null(responses[2].Error);
+        Assert.Equal("9007199254740991", responses[2].Value!.Value[0].GetProperty("total").GetString());
+    }
+
+    /// <summary>Five of <c>é</c>, ten bytes in UTF-8.</summary>
+    private const string FiveE = "\u00e9\u00e9\u00e9\u00e9\u00e9";
+
+    [Fact]
+    public async Task A_utf8_varchar_column_s_strings_it_keeps_are_never_refused()
+    {
+        const string ReadLabel = """
+            CREATE PROCEDURE outlet.read_label @label nvarchar(max) AS
+            SELECT label, DATALENGTH(label) AS bytes FROM OPENJSON(@label) WITH (label varchar(10) COLLATE Latin1_General_100_CI_AS_SC_UTF8 '$.label');
+            """;
+
+        // varchar(10) counts bytes: five é are ten bytes of UTF-8, kept whole, and ten a are ten. maxLength 10 counts UTF-16 units,
+        // so it takes both; it also takes ten é, which the column cuts, which only moves that loss to the server.
+        var responses = await Run(Module(ReadLabel), [ReadLabel],
+            new GeneratedFunctions.Call("five é", "readLabel", Params(("label", Params(("label", FiveE))))),
+            new GeneratedFunctions.Call("ten a", "readLabel", Params(("label", Params(("label", "aaaaaaaaaa"))))));
+
+        Assert.All(responses, r => Assert.Null(r.Error));
+        Assert.Equal([FiveE, "aaaaaaaaaa"], responses.Select(r => r.Value!.Value[0].GetProperty("label").GetString()));
+        Assert.Equal([10, 10], responses.Select(r => r.Value!.Value[0].GetProperty("bytes").GetInt32()));
+    }
+}

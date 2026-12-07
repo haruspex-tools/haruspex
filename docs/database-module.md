@@ -100,6 +100,10 @@ The schema checks:
   an emoji as its two surrogates' escapes), which the code page keeps and the server reads back as the character, and the escaped
   text is what is checked. Keys are sent as written, since a path never finds a key written as an escape ([decision 0145](decisions/0145-varchar-json-is-read-through-its-code-page.md)). The parameters' type is then what the schema takes (`z.input`), the value, while the function sends the text
   ([decision 0143](decisions/0143-a-parameter-s-json-may-be-declared.md)).
+- **JSON inferred for a parameter** from the procedure's reads of it, taken and sent the same way. Its objects are strict
+  whatever the `objects` setting, since a key no read names is one the procedure loses, and a `bigint` past 2^53 is taken only as
+  the string of its digits, since `JSON.stringify` would send such a number as another
+  ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 
 Each value is then sent with the driver's type for the declared one: `nvarchar(40)` as `sql.NVarChar(40)`, a decimal with its
 precision and scale, `binary(32)` as `sql.VarBinary(32)`, which the server pads to its length. Every parameter accepts `null`, since a procedure can't declare one `NOT NULL`. One with a default may be

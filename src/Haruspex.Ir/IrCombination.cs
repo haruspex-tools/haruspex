@@ -244,6 +244,17 @@ public static partial class IrCombination
         }
 
         /// <summary>
+        /// Whether both procedures read a parameter's JSON alike: the same inferred content (0.49), reaching types the same in both
+        /// documents. Only then is it kept. Inferred, it refuses only values that procedure is certain to fail on or to lose, and the
+        /// combined function talks to either, so a value only one of them refuses may be one the other handles; without it, the
+        /// parameter is the string it was before 0.49, which refuses nothing more. Why:
+        /// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md.
+        /// </summary>
+        private bool SameInferred(IrParameter was, IrParameter now) =>
+            now.InferredContent is { } content && content == was.InferredContent
+            && IrTypeGraph.Of(candidate).ReachableFrom([content]).All(name => baseline.Types.TryGetValue(name, out var type) && type == candidate.Types[name]);
+
+        /// <summary>
         /// The parameters the combined function sends: those both procedures have, each of the narrower type and with a default
         /// only where both have one; null when one can't be bridged, which is reported. One only one procedure has is left out
         /// when it has a default there, since the other procedure refuses it (error 8144) and this one fills it in; without a
@@ -305,6 +316,8 @@ public static partial class IrCombination
                     ClrType = type is IrUnknownType ? KeptClrType(old.ClrType, parameter.ClrType) : null,
                     HasDefault = old.HasDefault && parameter.HasDefault,
                     Description = Same(old.Description, parameter.Description),
+                    InferredContent = SameInferred(old, parameter) ? parameter.InferredContent : null,
+                    ContentNotInferred = old.InferredContent is null && parameter.InferredContent is null ? parameter.ContentNotInferred : null,
                     Passing = old.IsOutput && parameter.IsOutput
                         ? new IrPassedOut()
                         : new IrPassedIn((parameter.Null, old.Null) switch

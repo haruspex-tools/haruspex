@@ -61,7 +61,7 @@ public partial class IrJsonReaderTests
         var e = RefusedUserTypes(json => json["irVersion"] = label);
 
         Assert.Equal("$.xmlSchemaCollections", e.Path);
-        Assert.Equal($"$.xmlSchemaCollections is given, which a document holds only labelled 0.48, and this one is labelled {label}.", e.Message);
+        Assert.Equal($"$.xmlSchemaCollections is given, which a document holds only labelled 0.48 or later, and this one is labelled {label}.", e.Message);
     }
 
     [Fact]

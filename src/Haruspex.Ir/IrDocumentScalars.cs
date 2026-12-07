@@ -29,6 +29,8 @@ internal static class IrDocumentScalars
                     yield return node;
                 foreach (var node in parameter.Content is { } content ? Within(content, $"$.objects[{i}].parameters[{j}].content") : [])
                     yield return node;
+                foreach (var node in parameter.InferredContent is { } inferred ? Within(inferred, $"$.objects[{i}].parameters[{j}].inferredContent") : [])
+                    yield return node;
             }
 
             foreach (var (result, k) in (obj.Results ?? []).Select((r, k) => (r, k)))

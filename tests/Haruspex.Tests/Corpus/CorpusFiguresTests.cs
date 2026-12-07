@@ -201,6 +201,37 @@ public class CorpusFiguresTests
     }
 
     [Fact]
+    public void A_parameter_s_json_is_counted_apart_from_the_fields_and_shown_only_where_there_is_some()
+    {
+        // A parameter's JSON is what a caller sends, as a table type's row is: its types' fields aren't fields a result returns,
+        // but a type a result reaches too is still counted (decision 0181).
+        var text = new IrScalar(IrScalarKind.String, null, "nvarchar(max)");
+        var procedure = Procedure("s.p", [Rowset("Row")]) with
+        {
+            Parameters =
+            [
+                new IrParameter("@lines", text, false, new IrPassedIn()) { InferredContent = new IrArray(new IrRef("Line")) },
+                new IrParameter("@same", text, false, new IrPassedIn()) { InferredContent = new IrRef("Row") },
+                new IrParameter("@notes", text, false, new IrPassedIn()) { ContentNotInferred = new(IrNotInferredBecause.OtherUse, "@notes is used here other than by a JSON read: EXEC s.q @notes;", "p.sql:3:9") },
+                new IrParameter("@tags", text, false, new IrPassedIn()) { ContentNotInferred = new(IrNotInferredBecause.PathNotRead, "The path '$[0]' has an array index, which a path of keys alone doesn't.", "p.sql:4:9") },
+                new IrParameter("@id", Int, false, new IrPassedIn()),
+            ],
+        };
+        var document = new IrDocument(
+            new IrSource("tsql"),
+            [procedure],
+            new Dictionary<string, IrObjectType> { ["Row"] = new([Field("id", Int)]), ["Line"] = new([Field("sku", text), Field("qty", Int)]) },
+            []);
+
+        var figures = CorpusFigures.Count(document);
+
+        Assert.Equal((1, 1), (figures.Fields, figures.FieldsTyped));
+        Assert.Equal((2, 2), (figures.ParametersOfInferredJson, figures.ParametersOfJsonNotInferred));
+        Assert.Contains("| Parameters whose JSON is inferred from the reads of it | 2 |\n| Parameters read as JSON whose JSON isn't inferred | 2 |\n", CorpusFiguresPage.FigureRows(figures), StringComparison.Ordinal);
+        Assert.DoesNotContain("Parameters whose JSON", CorpusFiguresPage.FigureRows(figures with { ParametersOfInferredJson = 0, ParametersOfJsonNotInferred = 0 }), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Json_text_of_unknown_content_is_typed_and_counted_apart()
     {
         var document = new IrDocument(

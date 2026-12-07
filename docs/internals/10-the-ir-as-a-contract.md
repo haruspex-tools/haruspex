@@ -170,7 +170,7 @@ The version is read first, before anything else in the file. A file of a version
 a message that names the file's version, the versions the reader reads and where:
 
 ```text
-$.irVersion is "0.15", and this reader reads IR 0.46, 0.47 and 0.48 only. Write the file again from its source with haruspex generate, which writes one of them.
+$.irVersion is "0.15", and this reader reads IR 0.46, 0.47, 0.48 and 0.49 only. Write the file again from its source with haruspex generate, which writes one of them.
 ```
 
 The alternative was to migrate: to read an older file by mapping its differences onto the current version. It was rejected

@@ -155,7 +155,7 @@ internal static class CorpusFiguresPage
         | Fields typed | {N(f.FieldsTyped)} |
         | Fields typed as JSON text whose content isn't known | {N(f.FieldsOfJsonText)} |
         {(f.FieldsOfAnyJson > 0 ? $"| Fields typed as any JSON, declared so | {N(f.FieldsOfAnyJson)} |\n" : "")}| Results | {N(f.Results)} |
-        | Results of unknown shape | {N(f.ResultsUnknown)} |
+        | Results of unknown shape | {N(f.ResultsUnknown)} |{(f.ParametersOfInferredJson + f.ParametersOfJsonNotInferred > 0 ? $"\n| Parameters whose JSON is inferred from the reads of it | {N(f.ParametersOfInferredJson)} |\n| Parameters read as JSON whose JSON isn't inferred | {N(f.ParametersOfJsonNotInferred)} |" : "")}
 
         """);
 

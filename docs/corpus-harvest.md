@@ -184,6 +184,8 @@ From [its repository](https://github.com/microsoft/sql-server-samples) at commit
 | Fields typed as JSON text whose content isn't known | 1 |
 | Results | 3 |
 | Results of unknown shape | 0 |
+| Parameters whose JSON is inferred from the reads of it | 6 |
+| Parameters read as JSON whose JSON isn't inferred | 1 |
 
 #### Unknowns by reason
 
@@ -213,6 +215,8 @@ From [its repository](https://github.com/ProfilesRNS/ProfilesRNS) at commit `5f6
 | Fields typed as JSON text whose content isn't known | 0 |
 | Results | 213 |
 | Results of unknown shape | 0 |
+| Parameters whose JSON is inferred from the reads of it | 1 |
+| Parameters read as JSON whose JSON isn't inferred | 5 |
 
 #### Unknowns by reason
 
@@ -316,6 +320,8 @@ From [its repository](https://github.com/bitwarden/server) at commit `341acc9d3d
 | Fields typed as JSON text whose content isn't known | 0 |
 | Results | 390 |
 | Results of unknown shape | 0 |
+| Parameters whose JSON is inferred from the reads of it | 20 |
+| Parameters read as JSON whose JSON isn't inferred | 1 |
 
 #### Unknowns by reason
 

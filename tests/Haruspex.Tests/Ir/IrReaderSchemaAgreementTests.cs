@@ -24,7 +24,7 @@ public class IrReaderSchemaAgreementTests
     /// <summary>A key no object of the format has.</summary>
     private const string Stranger = "notInTheFormat";
 
-    private static readonly string File = IrJsonWriter.Write(IrSamples.UserTypes);
+    private static readonly string File = IrJsonWriter.Write(IrSamples.Inferred);
 
     /// <summary>Every property of every object in the sample's file, as the JSON Pointer of the object and the key.</summary>
     public static TheoryData<string, string> Properties { get; } = [.. PropertyLocations()];
@@ -319,6 +319,16 @@ public class IrReaderSchemaAgreementTests
         ["an assembly no CLR type needs"] = (UserTypes, json => json["assemblies"]!["GeoClr"]!["references"] = new JsonArray(), NamesNothing),
         ["an assembly referenced twice"] = (UserTypes, json => json["assemblies"]!["GeoClr"]!["references"] = new JsonArray("GeoCore", "GeoCore".ToLowerInvariant()), NamedTwice),
 
+        // A parameter's inferred content, or why it isn't inferred (0.49): only under 0.49, and 0.49 only with one; never beside a
+        // declared content or each other, and only for a reason the format names.
+        ["inferred content in a document labelled 0.48"] = (Inferred, json => json["irVersion"] = "0.48", null),
+        ["a document labelled 0.49 that holds no inferred content"] = (UserTypes, json => json["irVersion"] = "0.49", null),
+        ["inferred content beside declared content"] = (Inferred, json => InferredParameter(json, "@items")["content"] = JsonNode.Parse("""{ "kind": "string" }"""), null),
+        ["inferred content beside why it isn't inferred"] = (Inferred, json => InferredParameter(json, "@items")["contentNotInferred"] = InferredParameter(json, "@notes")["contentNotInferred"]!.DeepClone(), null),
+        ["why it isn't inferred beside declared content"] = (Inferred, json => InferredParameter(json, "@notes")["content"] = JsonNode.Parse("""{ "kind": "string" }"""), null),
+        ["a reason not inferred the format doesn't name"] = (Inferred, json => InferredParameter(json, "@notes")["contentNotInferred"]!["because"] = "guessed", null),
+        ["inferred content of a type the document doesn't have"] = (Inferred, json => InferredParameter(json, "@items")["inferredContent"] = JsonNode.Parse("""{ "ref": "Nowhere" }"""), NamesNothing),
+
         // A column without a name (0.44) says so in its name's place, and only in a rowset's row.
         ["a field both named and unnamed"] = (Unnamed, json => UnnamedField(json)["name"] = "extra", null),
         ["a field neither named nor unnamed"] = (Unnamed, json => UnnamedField(json).Remove("unnamed"), null),
@@ -501,6 +511,11 @@ public class IrReaderSchemaAgreementTests
     private static string NullDefault() => IrJsonWriter.Write(IrSamples.NullDefault);
 
     private static string UserTypes() => IrJsonWriter.Write(IrSamples.UserTypes);
+
+    private static string Inferred() => IrJsonWriter.Write(IrSamples.Inferred);
+
+    /// <summary>A parameter of the 0.49 sample's <c>sales.get_order</c>, by name.</summary>
+    private static JsonObject InferredParameter(JsonNode json, string name) => UserTypeParameter(json, name);
 
     /// <summary>A parameter of the 0.48 sample's <c>sales.get_order</c>, by name.</summary>
     private static JsonObject UserTypeParameter(JsonNode json, string name) =>

@@ -19,15 +19,22 @@ public sealed record IrDocument(
     EquatableArray<IrUnknown> Unknowns)
 {
     /// <summary>
-    /// The IR format's newest version, which labels a document holding what it added: the definition of an <c>xml</c> schema
-    /// collection, a CLR type or an assembly (<see cref="HoldsUserTypeDefinitions"/>). The IR is versioned separately from the tool,
-    /// because it is a file that other programs read: a change a reader would notice changes this. 0.46 is the format reset before
-    /// haruspex's first release (<see cref="ResetVersion"/>); a later version is labelled by content, so that a reader of an earlier
-    /// one goes on reading every document that uses nothing newer (<see cref="Version"/>).
-    /// Why: docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md, docs/decisions/0166-a-side-may-say-optional.md and
-    /// docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md.
+    /// The IR format's newest version, which labels a document holding what it added: a parameter's JSON inferred from the body's
+    /// reads, or why it isn't (<see cref="HoldsInferredContent"/>). Provisional until the maintainer settles it. The IR is versioned
+    /// separately from the tool, because it is a file that other programs read: a change a reader would notice changes this. 0.46 is
+    /// the format reset before haruspex's first release (<see cref="ResetVersion"/>); a later version is labelled by content, so that
+    /// a reader of an earlier one goes on reading every document that uses nothing newer (<see cref="Version"/>).
+    /// Why: docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md, docs/decisions/0166-a-side-may-say-optional.md,
+    /// docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md and
+    /// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md.
     /// </summary>
-    public const string CurrentVersion = "0.48";
+    public const string CurrentVersion = "0.49";
+
+    /// <summary>
+    /// The version that added the definitions of <c>xml</c> schema collections, CLR types and assemblies, which labels a document
+    /// holding one and no inferred parameter content. Why: docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md.
+    /// </summary>
+    public const string UserTypesVersion = "0.48";
 
     /// <summary>
     /// The version that added a field's side saying <see cref="IrPresence.Optional"/>, which labels a document holding one and no
@@ -42,21 +49,42 @@ public sealed record IrDocument(
     public const string ResetVersion = "0.46";
 
     /// <summary>
-    /// The versions a reader reads, oldest first: <see cref="ResetVersion"/>, <see cref="OptionalSideVersion"/> and
-    /// <see cref="CurrentVersion"/>, since a document of each is a document of the next that holds nothing the next added, and means
-    /// the same. A document of any other is refused, with a message that says to write it again from its source. Why:
-    /// docs/decisions/0024-an-ir-reader-reads-only-versions-whose-documents-mean-what-its-own-do.md.
+    /// The versions a reader reads, oldest first: <see cref="ResetVersion"/>, <see cref="OptionalSideVersion"/>,
+    /// <see cref="UserTypesVersion"/> and <see cref="CurrentVersion"/>, since a document of each is a document of the next that holds
+    /// nothing the next added, and means the same. A document of any other is refused, with a message that says to write it again
+    /// from its source. Why: docs/decisions/0024-an-ir-reader-reads-only-versions-whose-documents-mean-what-its-own-do.md.
     /// </summary>
-    public static IReadOnlyList<string> ReadableVersions { get; } = [ResetVersion, OptionalSideVersion, CurrentVersion];
+    public static IReadOnlyList<string> ReadableVersions { get; } = [ResetVersion, OptionalSideVersion, UserTypesVersion, CurrentVersion];
 
     /// <summary>
-    /// The version the document is labelled with: the oldest that says all it says. <see cref="CurrentVersion"/> when it holds the
-    /// definition of a user's type, else <see cref="OptionalSideVersion"/> when a field's side says <see cref="IrPresence.Optional"/>,
-    /// else <see cref="ResetVersion"/>, so that a document holding neither is written byte for byte as before 0.47. Why:
-    /// docs/decisions/0166-a-side-may-say-optional.md and
-    /// docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md.
+    /// The version the document is labelled with: the oldest that says all it says. <see cref="CurrentVersion"/> when it holds a
+    /// parameter's inferred content or why it isn't inferred, else <see cref="UserTypesVersion"/> when it holds the definition of a
+    /// user's type, else <see cref="OptionalSideVersion"/> when a field's side says <see cref="IrPresence.Optional"/>, else
+    /// <see cref="ResetVersion"/>, so that a document holding none of them is written byte for byte as before 0.47. Why:
+    /// docs/decisions/0166-a-side-may-say-optional.md,
+    /// docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md and
+    /// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md.
     /// </summary>
-    public string Version => HoldsUserTypeDefinitions ? CurrentVersion : HoldsOptionalSide ? OptionalSideVersion : ResetVersion;
+    public string Version => HoldsInferredContent ? CurrentVersion : HoldsUserTypeDefinitions ? UserTypesVersion : HoldsOptionalSide ? OptionalSideVersion : ResetVersion;
+
+    /// <summary>Whether a parameter holds inferred content, or why it isn't inferred (0.49).</summary>
+    internal bool HoldsInferredContent => FirstInferredContent(this) is not null;
+
+    /// <summary>The path of the first parameter that holds inferred content or why it isn't inferred (0.49), or null when none does.</summary>
+    internal static string? FirstInferredContent(IrDocument document)
+    {
+        for (var i = 0; i < document.Objects.Count; i++)
+        {
+            for (var j = 0; j < document.Objects[i].Parameters.Count; j++)
+            {
+                var parameter = document.Objects[i].Parameters[j];
+                if (parameter.InferredContent is not null || parameter.ContentNotInferred is not null)
+                    return $"$.objects[{i}].parameters[{j}].{(parameter.InferredContent is not null ? "inferredContent" : "contentNotInferred")}";
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>Whether it holds the definition of an <c>xml</c> schema collection, a CLR type or an assembly (0.48).</summary>
     internal bool HoldsUserTypeDefinitions => XmlSchemaCollections.Count > 0 || ClrTypes.Count > 0 || Assemblies.Count > 0;

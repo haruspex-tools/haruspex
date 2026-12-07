@@ -31,6 +31,15 @@ internal sealed record ParameterShape(string Name, Shape Type, bool HasDefault, 
     public Shape? Content { get; init; }
 
     /// <summary>
+    /// For an undeclared parameter whose every use is a JSON read the inference follows, what a non-null value of it parses to, as
+    /// those reads take it; null otherwise (docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md).
+    /// </summary>
+    public Shape? InferredContent { get; init; }
+
+    /// <summary>For a parameter the body reads as JSON whose JSON isn't inferred, the first use that stops it; null otherwise.</summary>
+    public IrContentNotInferred? ContentNotInferred { get; init; }
+
+    /// <summary>
     /// For an input parameter of a procedure whose body was read, what a NULL argument does to the call
     /// (<see cref="Walker.NullArguments"/>); null otherwise, when nothing is known of it.
     /// </summary>

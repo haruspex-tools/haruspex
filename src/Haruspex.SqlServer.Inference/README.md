@@ -113,7 +113,8 @@ digits and range, an integer's range, in the database's default collation, which
 the conversion cuts a string short or rounds a decimal without an error, they are the rule a client checks a value against
 before sending it ([decision 0054](../../docs/decisions/0054-a-parameter-is-checked-against-its-declared-type.md)). What the
 server and the mssql driver do with a value outside them is observed, type by type, in `ParameterObservationTests`; the
-fixture is `tests/fixtures/till`. A `json` parameter is JSON text whose shape isn't typed yet. Nothing a body proves narrows a
+fixture is `tests/fixtures/till`. A `json` parameter is JSON text whose shape is typed only by a declaration or by the reads of
+it ("JSON inferred for a parameter"). Nothing a body proves narrows a
 parameter's type: a guard says what the procedure does with a value, not what a caller may send. The one thing a guard does say
 to the caller is that a NULL argument fails every call, and then the parameter is refused NULL ("Parameters a guard refuses
 NULL").
@@ -2652,6 +2653,32 @@ claimed to send it, until it is assigned ([decision 0143](../../docs/decisions/0
   one, or reaches a body that does, lists a `parameter-json` override naming it in `via`. Which value a result holds is not followed
   back to the parameter, so the claim is listed whether or not the results read it, which says no less than they rest on. The
   document lists only the declarations its objects take or rest on (`parameters`).
+
+## JSON inferred for a parameter
+
+The code is `ParameterReads.cs`, called from `ProcedureCalls.Walk`; observed in `ParameterReadObservationTests`, and tested in
+`ParameterReadTests` and, through the generated function, `MssqlFunctionTests`. The fixture is
+`tests/fixtures/crates`. Why: [decision 0181](../../docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md).
+A procedure's input parameter of a string type or `json`, with no declared content and not table-valued, whose every use is an
+`OPENJSON`, `JSON_VALUE` or `JSON_QUERY` read of it at a literal path of keys, or an `IS NULL` test, takes the JSON those reads
+accept. The schema refuses a value only where a read certain to run fails on it, or no read keeps it:
+
+- **What each read keeps** is a tree of the paths read (`ParameterReads.Node`): each place keeps the kinds some read of it gives back unchanged,
+  with their facets (a string's length, a number's range), and fails on the kinds a read certain to run fails on there. A `WITH`
+  column keeps what converts from its JSON text by its type (`OpenJsonRead.Converted`, from the observed table of conversions); a string where
+  only some strings convert is kept, since a pattern would have to match the server's conversion exactly.
+- **Certain to run**: a statement of the body's own list, with nothing before it that may end the body quietly
+  (`ParameterReads.MayEndQuietly`), whose read is either `OPENJSON` as its query's only source with no `WHERE`, `TOP`, `OFFSET` or CTE
+  (`ParameterReads.OnlySource`), or the whole value of a `SET`, a `DECLARE` or a select list with no `FROM` (`ParameterReads.WholeValue`). A strict read certain
+  to run makes its key required.
+- **The shape.** Each place gives the variants it keeps, less those it fails on: a string, a number, a boolean, an object of the
+  keys read (closed, unless a read keeps it whole), an array of the row object. A root read by `OPENJSON … WITH` is the object
+  or an array of it. A place that keeps `null` is nullable, with the reason `parameter` naming the read.
+- **What stays a string.** Any other use of the parameter, the first in the body (`IrNotInferredBecause.OtherUse`); a test of it
+  by `ISJSON` (`IrNotInferredBecause.IsJsonTest`), which lets the procedure handle text that isn't JSON; and a path that isn't a
+  literal or has an index step (`IrNotInferredBecause.PathNotRead`). Where the body reads the parameter as JSON anywhere, the IR
+  parameter's `contentNotInferred` says which stops it and where, and `explain` names what to change.
+- **What a caller sends.** `ParameterShape.InferredContent`, written as the IR parameter's `inferredContent`.
 
 ## Calls to REST endpoints
 

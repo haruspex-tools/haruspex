@@ -213,7 +213,7 @@ public class BaselineCheckTests
         var (exitCode, _, error) = Run(folder, "check", "--baseline", "release/haruspex.ir.json");
 
         Assert.Equal(1, exitCode);
-        Assert.Contains($"error HAR6030: the baseline release/haruspex.ir.json is IR {version}, and this haruspex reads IR 0.46, 0.47 and 0.48,", error, StringComparison.Ordinal);
+        Assert.Contains($"error HAR6030: the baseline release/haruspex.ir.json is IR {version}, and this haruspex reads IR 0.46, 0.47, 0.48 and 0.49,", error, StringComparison.Ordinal);
         Assert.DoesNotContain("HAR6026", error, StringComparison.Ordinal);
     }
 

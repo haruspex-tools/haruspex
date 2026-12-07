@@ -101,6 +101,13 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
             .NullArguments(procedure.Parameters, ((SqlBody)procedure.Body).Statements);
         parameters = [.. parameters.Select(p => nulls.TryGetValue(new LocalName(p.Name), out var found) ? p with { Null = found } : p)];
 
+        // What the body reads of each undeclared input parameter of a string type or json (0.49), from the definition that runs.
+        var inferred = ParameterReads.Infer(model, procedure, procedure.Parameters.Zip(parameters)
+            .Where(p => !p.First.IsOutput && p.Second.Content is null && p.Second.TableType is null
+                && SchemaRules.ResolveType(model, p.First.Type)?.Type?.Family is TypeFamily.String or TypeFamily.Json)
+            .Select(p => p.First.Name));
+        parameters = [.. parameters.Select(p => inferred.TryGetValue(new LocalName(p.Name), out var found) ? p with { InferredContent = found.Content, ContentNotInferred = found.NotInferred } : p)];
+
         var walked = Run(procedure, CallContext.Top, summaries);
         if (walked.Blocker is { } blocker)
             return new ProcedureAnalysis([.. parameters], null, blocker, walked.Declared);

@@ -293,7 +293,7 @@ public static partial class IrCombination
 
         /// <summary>The types each of <paramref name="objects"/> starts from: its parameters' and its results'.</summary>
         private static List<IrType> Roots(IEnumerable<IrObject> objects) =>
-            [.. objects.SelectMany(o => o.Parameters.Select(p => p.Type).Concat(o.Parameters.Select(p => p.Content).OfType<IrType>()).Concat(o.Results?.Select(r => r.Type) ?? []))];
+            [.. objects.SelectMany(o => o.Parameters.Select(p => p.Type).Concat(o.Parameters.Select(p => p.JsonContent).OfType<IrType>()).Concat(o.Results?.Select(r => r.Type) ?? []))];
 
         /// <summary>
         /// The object types of the combined document: each reachable from its objects, the candidate's widened by the baseline's

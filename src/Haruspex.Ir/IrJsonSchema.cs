@@ -69,10 +69,10 @@ public static class IrJsonSchema
         ("$schema", "https://json-schema.org/draft/2020-12/schema"),
         ("$id", Id),
         ("title", "haruspex.ir.json"),
-        ("description", $"An IR file of version {IrDocument.CurrentVersion}, {IrDocument.OptionalSideVersion} or {IrDocument.ResetVersion}: the shapes haruspex inferred for a set of database objects, of one database or combining two, (0.47) a combined field's side that says optional, and (0.48) the definitions of the xml schema collections, CLR types and assemblies its parameters take. The format is described in src/Haruspex.Ir/README.md."),
+        ("description", $"An IR file of version {IrDocument.CurrentVersion}, {IrDocument.UserTypesVersion}, {IrDocument.OptionalSideVersion} or {IrDocument.ResetVersion}: the shapes haruspex inferred for a set of database objects, of one database or combining two, (0.47) a combined field's side that says optional, (0.48) the definitions of the xml schema collections, CLR types and assemblies its parameters take, and (0.49) a parameter's JSON inferred from what the body reads. The format is described in src/Haruspex.Ir/README.md."),
         ("type", "object"),
         ("properties", Node(
-            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document holding the definition of an xml schema collection, a CLR type or an assembly, else {IrDocument.OptionalSideVersion} for one in which a field's side says optional, else {IrDocument.ResetVersion}."), ("enum", Names(IrDocument.ResetVersion, IrDocument.OptionalSideVersion, IrDocument.CurrentVersion)))),
+            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document in which a parameter has inferred content or says why it hasn't, else {IrDocument.UserTypesVersion} for one holding the definition of an xml schema collection, a CLR type or an assembly, else {IrDocument.OptionalSideVersion} for one in which a field's side says optional, else {IrDocument.ResetVersion}."), ("enum", Names(IrDocument.ResetVersion, IrDocument.OptionalSideVersion, IrDocument.UserTypesVersion, IrDocument.CurrentVersion)))),
             ("source", Source(
                 "Where the shapes were inferred from.",
                 ("baseline", Source("For a document combining two databases (0.24), where the other, the baseline, was read from.")))),
@@ -114,12 +114,14 @@ public static class IrJsonSchema
         // A document of one database says nothing only a combined one says; one combining two names its baseline (Shapes).
         ("anyOf", new JsonArray(Shape(combined: false), Shape(combined: true))),
 
-        // Labelled by content: a definition of a user's type exactly in a document labelled 0.48, and a side that says optional in
-        // one labelled 0.47 or 0.48 and in every one labelled 0.47 (Labelled).
+        // Labelled by content: inferred parameter content exactly in a document labelled 0.49, a definition of a user's type in every
+        // one labelled 0.48 and in none before, and a side that says optional in every one labelled 0.47 and in none labelled 0.46
+        // (Labelled).
         ("allOf", new JsonArray(
-            Labelled(IrDocument.ResetVersion, Node(("allOf", new JsonArray(NoOptionalSide(), NoDefinitions())))),
-            Labelled(IrDocument.OptionalSideVersion, Node(("allOf", new JsonArray(Node(("not", NoOptionalSide())), NoDefinitions())))),
-            Labelled(IrDocument.CurrentVersion, Node(("not", NoDefinitions()))))),
+            Labelled(IrDocument.ResetVersion, Node(("allOf", new JsonArray(NoOptionalSide(), NoDefinitions(), NoInferredContent())))),
+            Labelled(IrDocument.OptionalSideVersion, Node(("allOf", new JsonArray(Node(("not", NoOptionalSide())), NoDefinitions(), NoInferredContent())))),
+            Labelled(IrDocument.UserTypesVersion, Node(("allOf", new JsonArray(Node(("not", NoDefinitions())), NoInferredContent())))),
+            Labelled(IrDocument.CurrentVersion, Node(("not", NoInferredContent()))))),
         ("$defs", Definitions()));
 
     /// <summary>What a document labelled <paramref name="version"/> must be.</summary>
@@ -132,6 +134,17 @@ public static class IrJsonSchema
     /// is, and one labelled 0.48 isn't (docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md).
     /// </summary>
     private static JsonObject NoDefinitions() => Lacking("xmlSchemaCollections", "clrTypes", "assemblies");
+
+    /// <summary>
+    /// A document in which no parameter has inferred content or says why it hasn't: what a document labelled before 0.49 is, and one
+    /// labelled 0.49 isn't (docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md).
+    /// </summary>
+    private static JsonObject NoInferredContent()
+    {
+        var parameter = Lacking("inferredContent", "contentNotInferred");
+        var obj = Node(("type", "object"), ("properties", Node(("parameters", Node(("type", "array"), ("items", parameter))))));
+        return Node(("type", "object"), ("properties", Node(("objects", Node(("type", "array"), ("items", obj))))));
+    }
 
     /// <summary>
     /// A document in which no field's side says <c>optional</c>: what a document labelled 0.46 is, and one labelled 0.47 isn't
@@ -260,6 +273,10 @@ public static class IrJsonSchema
             ("content", Node(
                 ("description", "For a parameter declared to hold JSON of a schema (0.37), what a non-null value of it parses to, as declared; left out for any other."),
                 ("$ref", "#/$defs/type"))),
+            ("inferredContent", Node(
+                ("description", "For a parameter no declaration covers whose every use is a read of it as JSON that inference follows (0.49), what a non-null value of it parses to, as those reads take it; never beside content, and left out for any other."),
+                ("$ref", "#/$defs/type"))),
+            ("contentNotInferred", Ref("contentNotInferred")),
             ("hasDefault", Flag("Whether the caller may omit it.")),
             ("output", Flag("Whether it is an output parameter.")),
             ("refusesNull", Node(("description", "True when a NULL argument fails every call (0.43), given with refusedBy, and never written false: left out, the parameter may be NULL."), ("const", true))),
@@ -369,6 +386,12 @@ public static class IrJsonSchema
                 ("type", "array"),
                 ("minItems", 1),
                 ("items", Ref("xmlSchema")))))),
+        ("contentNotInferred", Closed(
+            "For a parameter the body reads as JSON whose JSON isn't inferred (0.49), the first use that stops it; never beside content or inferredContent, and left out for any other.",
+            ["because", "detail", "at"],
+            ("because", Node(("description", "What kind of use it is."), ("enum", Names(IrWireNames.Of(IrNotInferredBecause.OtherUse), IrWireNames.Of(IrNotInferredBecause.IsJsonTest), IrWireNames.Of(IrNotInferredBecause.PathNotRead))))),
+            ("detail", Text("The use, in words.")),
+            ("at", Text("Where it is, as path:line:column.")))),
         ("xmlSchema", Closed(
             "One schema document of a collection (0.48).",
             ["targetNamespace", "sha256"],
@@ -807,6 +830,8 @@ public static class IrJsonSchema
                 ("properties", Node(("output", Node(("const", false))))),
                 ("not", AnyHaving(["refusesNull", "acceptedBecause", "clrType"])))),
             ("xmlSchemaCollection", TypedXml()),
+            ("inferredContent", Lacking("content", "contentNotInferred")),
+            ("contentNotInferred", Lacking("content")),
             ("clrType", Node(
                 ("type", "object"),
                 ("properties", Node(("type", Ref("unknownType")))),

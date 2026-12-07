@@ -98,12 +98,15 @@ public static class IrFieldText
         const string Parameters = "the schema a parameter is declared to hold doesn't require the key";
         // A CLR function's declared JSON (0.40) is what its .NET code returns, which may leave out a key its schema doesn't require.
         const string Functions = "the schema a CLR function is declared to return doesn't require the key";
+        // A parameter's inferred JSON (0.49) is a value a caller sends, which may leave out a key no read certain to run requires.
+        const string Inferred = "no read of a parameter's JSON certain to run requires the key";
         var declarations = document.Declarations;
         List<string> why =
         [
             .. declarations.Columns.Count > 0 ? [Columns] : (string[])[],
             .. declarations.Parameters.Count > 0 ? [Parameters] : (string[])[],
             .. declarations.Functions.Count > 0 ? [Functions] : (string[])[],
+            .. document.Objects.Any(o => o.Parameters.Any(p => p.InferredContent is not null)) ? [Inferred] : (string[])[],
         ];
         if (declarations.Endpoints.Count > 0 || (fallback && why.Count == 0))
             why.Add(Rest);

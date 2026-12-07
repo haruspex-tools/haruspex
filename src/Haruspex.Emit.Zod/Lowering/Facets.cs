@@ -140,7 +140,10 @@ internal static partial class Facets
     private static string CodePoints(int count) => count == 1 ? "1 code point" : $"{Count(count).Value} code points";
 
     /// <summary>A number as it arrives in <paramref name="json"/> or a row, with its range, step and value set as checks.</summary>
-    public static ZodExpression Number(IrScalar scalar, bool json)
+    /// <param name="scalar">The number.</param>
+    /// <param name="json">Whether it is read from JSON, rather than a row.</param>
+    /// <param name="sent">Whether it is JSON a caller sends as a parameter's inferred content.</param>
+    public static ZodExpression Number(IrScalar scalar, bool json, bool sent = false)
     {
         var facets = scalar.Facets;
         switch (scalar.Format)
@@ -169,6 +172,17 @@ internal static partial class Facets
                 if (facets?.Values is { Match: IrValueMatch.Exact } strings && strings.Items.All(i => !i.IsString))
                     return strings.Items.Count == 0 ? Z("never") : Z("enum", new ArrayLiteral([.. strings.Items.Select(i => new Text(i.Text))]));
                 return BigIntText(IntegerBound(facets?.Min, lower: true) ?? long.MinValue, IntegerBound(facets?.Max, lower: false) ?? long.MaxValue, received: true);
+
+            case IrFormat.Int64 when sent:
+            {
+                // Sent, a bigint is a safe integer, which z.int() checks: a JavaScript number past 2^53 isn't the integer its caller
+                // wrote, and JSON.stringify would send the one it is. A larger value is sent as the string of its digits, which the
+                // inferred content allows beside it (decision 0181).
+                var code = Z("int");
+                code = Lower(code, facets?.Min is { } lower && BigInteger.Parse(lower.Value, CultureInfo.InvariantCulture) > -SafeInteger ? lower : null, 0, exclusiveAllowed: false);
+                code = Upper(code, facets?.Max is { } upper && BigInteger.Parse(upper.Value, CultureInfo.InvariantCulture) < SafeInteger ? upper : null, 0, exclusiveAllowed: false);
+                return new Noted(code, new ZodNote("A bigint sent as a JavaScript number, which holds an integer exactly only up to 2^53: send a larger one as the string of its digits.", ZodCaveat.Doubles));
+            }
 
             case IrFormat.Int64:
             {

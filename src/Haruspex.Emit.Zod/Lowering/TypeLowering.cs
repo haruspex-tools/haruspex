@@ -12,8 +12,16 @@ namespace Haruspex.Emit.Zod.Lowering;
 /// </summary>
 /// <param name="types">The document's named types, whose keys a union's variants are told apart by.</param>
 /// <param name="schemaOf">The binding each named type's schema is declared under: its own, or that of the shape it shares.</param>
-internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> types, Func<string, string> schemaOf)
+/// <param name="sent">
+/// Whether the values are JSON a caller sends as a parameter's inferred content, which <c>JSON.stringify</c> writes: a
+/// <c>bigint</c> is then a safe integer, since a JavaScript number past 2^53 isn't the integer its caller wrote
+/// (docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md).
+/// </param>
+internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> types, Func<string, string> schemaOf, bool sent = false)
 {
+    /// <summary>The same lowering for JSON a caller sends as a parameter's inferred content (<c>sent</c>).</summary>
+    public TypeLowering Sending => sent ? this : field ??= new TypeLowering(types, schemaOf, sent: true);
+
     /// <summary>The schema of a value of <paramref name="type"/> that is not null, as <paramref name="encoding"/> delivers it.</summary>
     public ZodExpression Type(IrType type, IrEncoding encoding) => type switch
     {
@@ -209,7 +217,7 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     /// JSON (<see cref="Facets.Bytes"/>).
     /// </para>
     /// </remarks>
-    private static ZodExpression Scalar(IrScalar scalar, IrEncoding encoding)
+    private ZodExpression Scalar(IrScalar scalar, IrEncoding encoding)
     {
         var json = encoding == IrEncoding.Json;
         return scalar.Kind switch
@@ -230,7 +238,7 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
                 null => Z("string"),
                 _ => throw new ArgumentOutOfRangeException(nameof(scalar), scalar.Format, "A date and time's format is local or offset."),
             },
-            IrScalarKind.Number => Facets.Number(scalar, json),
+            IrScalarKind.Number => Facets.Number(scalar, json, sent),
             IrScalarKind.Bytes => Facets.Bytes(scalar, json),
             IrScalarKind.Xml => Xml,
             _ => throw new ArgumentOutOfRangeException(nameof(scalar), scalar.Kind, "A scalar kind outside the IR's closed set."),

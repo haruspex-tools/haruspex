@@ -44,6 +44,17 @@ public class IrWireNamesTests
         Names<IrColumnGeneration>(IrWireNames.Of));
 
     [Fact]
+    public void Reasons_not_inferred_keep_their_names_and_read_back()
+    {
+        Assert.Equal(["other-use", "isjson-test", "path-not-read"], Names<IrNotInferredBecause>(IrWireNames.Of));
+        Assert.All(Enum.GetValues<IrNotInferredBecause>(), because =>
+        {
+            Assert.True(IrWireNames.TryParse(IrWireNames.Of(because), out IrNotInferredBecause read));
+            Assert.Equal(because, read);
+        });
+    }
+
+    [Fact]
     public void Encodings_keep_their_names() => Assert.Equal(
         ["rowset", "json"],
         Names<IrEncoding>(IrWireNames.Of));

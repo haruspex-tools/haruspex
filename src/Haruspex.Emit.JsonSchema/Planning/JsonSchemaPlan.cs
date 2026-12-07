@@ -20,4 +20,11 @@ internal sealed class JsonSchemaPlan(IrDocument document, JsonSchemaOptions opti
 
     /// <summary>The definitions, in order.</summary>
     public EquatableArray<JsonSchemaPlanEntry> Entries { get; } = entries;
+
+    /// <summary>
+    /// The named types a parameter's inferred JSON reaches (0.49): what a caller sends, where a key no read of the body names is
+    /// lost, so a closed one forbids a key it doesn't list whatever the objects setting says
+    /// (docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md, after decision 0009).
+    /// </summary>
+    public IReadOnlySet<string> InferredTypes => field ??= IrTypeGraph.Of(Document).ReachableFrom(Document.Objects.SelectMany(o => o.Parameters).Select(p => p.InferredContent).OfType<IrType>());
 }

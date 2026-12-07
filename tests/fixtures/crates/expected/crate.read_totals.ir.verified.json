@@ -1,0 +1,511 @@
+{
+  "irVersion": "0.49",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/read_totals.sql": "4ffad0ce494adf5b848f33de66e65d86bafc94bc90dcd367f8f187739063df83"
+    }
+  },
+  "objects": [
+    {
+      "id": "crate.read_totals",
+      "name": "ReadTotals",
+      "kind": "procedure",
+      "at": "procedures/read_totals.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@counts",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "inferredContent": {
+            "kind": "union",
+            "variants": [
+              {
+                "ref": "ReadTotalsCounts"
+              },
+              {
+                "kind": "array",
+                "items": {
+                  "ref": "ReadTotalsCounts2"
+                },
+                "itemsNullable": true,
+                "itemsNullableBecause": [
+                  {
+                    "rule": "parameter",
+                    "at": "procedures/read_totals.sql:5:6",
+                    "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+                  }
+                ]
+              }
+            ]
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "ReadTotalsRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "ReadTotalsCounts": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.read_totals",
+        "path": "parameters.@counts<json>"
+      },
+      "fields": [
+        {
+          "name": "total",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "number",
+                "format": "int64",
+                "sql": "bigint",
+                "min": {
+                  "value": -9223372036854775808,
+                  "inclusive": true,
+                  "from": {
+                    "type": "bigint"
+                  }
+                },
+                "max": {
+                  "value": 9223372036854775807,
+                  "inclusive": true,
+                  "from": {
+                    "type": "bigint"
+                  }
+                }
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/read_totals.sql:5:6",
+              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "weight",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "number",
+                "format": "decimal",
+                "sql": "decimal(9,2)",
+                "digits": {
+                  "precision": 9,
+                  "scale": 2,
+                  "from": {
+                    "type": "decimal(9,2)"
+                  }
+                },
+                "min": {
+                  "value": -9999999.99,
+                  "inclusive": true,
+                  "from": {
+                    "type": "decimal(9,2)"
+                  }
+                },
+                "max": {
+                  "value": 9999999.99,
+                  "inclusive": true,
+                  "from": {
+                    "type": "decimal(9,2)"
+                  }
+                }
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/read_totals.sql:5:6",
+              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "fragile",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/read_totals.sql:5:6",
+              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "packed",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "number"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/read_totals.sql:5:6",
+              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "crateId",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/read_totals.sql:5:6",
+              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+            }
+          ]
+        }
+      ]
+    },
+    "ReadTotalsCounts2": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.read_totals",
+        "path": "parameters.@counts<json>[]"
+      },
+      "fields": [
+        {
+          "name": "total",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "number",
+                "format": "int64",
+                "sql": "bigint",
+                "min": {
+                  "value": -9223372036854775808,
+                  "inclusive": true,
+                  "from": {
+                    "type": "bigint"
+                  }
+                },
+                "max": {
+                  "value": 9223372036854775807,
+                  "inclusive": true,
+                  "from": {
+                    "type": "bigint"
+                  }
+                }
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/read_totals.sql:5:6",
+              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "weight",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "number",
+                "format": "decimal",
+                "sql": "decimal(9,2)",
+                "digits": {
+                  "precision": 9,
+                  "scale": 2,
+                  "from": {
+                    "type": "decimal(9,2)"
+                  }
+                },
+                "min": {
+                  "value": -9999999.99,
+                  "inclusive": true,
+                  "from": {
+                    "type": "decimal(9,2)"
+                  }
+                },
+                "max": {
+                  "value": 9999999.99,
+                  "inclusive": true,
+                  "from": {
+                    "type": "decimal(9,2)"
+                  }
+                }
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/read_totals.sql:5:6",
+              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "fragile",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/read_totals.sql:5:6",
+              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "packed",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "number"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/read_totals.sql:5:6",
+              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "crateId",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/read_totals.sql:5:6",
+              "detail": "OPENJSON(@counts) WITH ( total bigint '$.total', weight decimal(9, 2) '$.weig... reads JSON null as NULL."
+            }
+          ]
+        }
+      ]
+    },
+    "ReadTotalsRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.read_totals",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "total",
+          "type": {
+            "kind": "number",
+            "format": "int64",
+            "sql": "bigint",
+            "min": {
+              "value": -9223372036854775808,
+              "inclusive": true,
+              "from": {
+                "type": "bigint"
+              }
+            },
+            "max": {
+              "value": 9223372036854775807,
+              "inclusive": true,
+              "from": {
+                "type": "bigint"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/read_totals.sql:6:5"
+            }
+          ]
+        },
+        {
+          "name": "weight",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(9,2)",
+            "digits": {
+              "precision": 9,
+              "scale": 2,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            },
+            "min": {
+              "value": -9999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            },
+            "max": {
+              "value": 9999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/read_totals.sql:7:5"
+            },
+            {
+              "rule": "precision-loss",
+              "at": "procedures/read_totals.sql:7:5"
+            }
+          ]
+        },
+        {
+          "name": "fragile",
+          "type": {
+            "kind": "boolean",
+            "sql": "bit"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/read_totals.sql:8:5"
+            }
+          ]
+        },
+        {
+          "name": "packed",
+          "type": {
+            "kind": "date",
+            "sql": "date"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/read_totals.sql:9:5"
+            }
+          ]
+        },
+        {
+          "name": "crate_id",
+          "type": {
+            "kind": "uuid",
+            "sql": "uniqueidentifier"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/read_totals.sql:10:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

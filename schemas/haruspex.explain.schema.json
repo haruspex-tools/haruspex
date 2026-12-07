@@ -240,10 +240,26 @@
             "additionalProperties": false
           }
         },
-        "acceptedBecause": { "description": "Why a NULL argument isn't refused where the body tests for one.", "$ref": "#/$defs/reasons", "type": "array", "minItems": 1 }
+        "acceptedBecause": { "description": "Why a NULL argument isn't refused where the body tests for one.", "$ref": "#/$defs/reasons", "type": "array", "minItems": 1 },
+        "inferredContent": { "description": "The JSON it holds, in words, as inferred from what the body reads (IR 0.49).", "type": "string", "minLength": 1 },
+        "contentNotInferred": {
+          "description": "Why the JSON the body reads it as isn't inferred (IR 0.49): the first use that stops it, and where.",
+          "type": "object",
+          "required": ["because", "detail", "at"],
+          "properties": {
+            "because": { "enum": ["other-use", "isjson-test", "path-not-read"] },
+            "detail": { "type": "string", "minLength": 1 },
+            "at": { "type": "string", "minLength": 1 },
+            "line": { "$ref": "#/$defs/line" }
+          },
+          "additionalProperties": false
+        }
       },
       "additionalProperties": false,
-      "dependentSchemas": { "defaultRefused": { "properties": { "hasDefault": { "const": true } } } },
+      "dependentSchemas": {
+        "defaultRefused": { "properties": { "hasDefault": { "const": true } } },
+        "inferredContent": { "not": { "properties": { "contentNotInferred": true }, "required": ["contentNotInferred"] } }
+      },
       "if": { "properties": { "refusesNull": { "const": true } } },
       "then": { "properties": { "refusedBy": true }, "required": ["refusedBy"], "not": { "properties": { "acceptedBecause": true }, "required": ["acceptedBecause"] } },
       "else": { "not": { "anyOf": [{ "properties": { "refusedBy": true }, "required": ["refusedBy"] }, { "properties": { "defaultRefused": true }, "required": ["defaultRefused"] }] } }

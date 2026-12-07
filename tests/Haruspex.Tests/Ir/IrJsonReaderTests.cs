@@ -209,7 +209,7 @@ public partial class IrJsonReaderTests
     {
         // Their claims are not the current version's: 0.17's never null a decimal 0.18 says may lose precision, and 0.19's call
         // a set compared under a known collation what 0.20 may call canonical, and 0.20's may claim the written text of a literal a
-        // deployment replaces, and 0.21's don't say whether a procedure returns a code; and the reader reads 0.46, 0.47 and 0.48 alone
+        // deployment replaces, and 0.21's don't say whether a procedure returns a code; and the reader reads 0.46, 0.47, 0.48 and 0.49 alone
         // (IrDocument.ReadableVersions).
         var e = Refused(json => json["irVersion"] = version);
 
@@ -309,7 +309,7 @@ public partial class IrJsonReaderTests
         });
 
         Assert.Equal("$.irVersion", e.Path);
-        Assert.Equal("is \"0.14\", and this reader reads IR 0.46, 0.47 and 0.48 only. Write the file again from its source with haruspex generate, which writes one of them.", e.Problem);
+        Assert.Equal("is \"0.14\", and this reader reads IR 0.46, 0.47, 0.48 and 0.49 only. Write the file again from its source with haruspex generate, which writes one of them.", e.Problem);
     }
 
     [Fact]

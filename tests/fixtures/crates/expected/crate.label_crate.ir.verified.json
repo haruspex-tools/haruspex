@@ -1,0 +1,217 @@
+{
+  "irVersion": "0.49",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/label_crate.sql": "3619fb63591a5dac1455e9ff304736a9acb9c5e4ac538af72311fe1995fd758f"
+    }
+  },
+  "objects": [
+    {
+      "id": "crate.label_crate",
+      "name": "LabelCrate",
+      "kind": "procedure",
+      "at": "procedures/label_crate.sql:3:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@label",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "inferredContent": {
+            "kind": "union",
+            "variants": [
+              {
+                "ref": "LabelCrateLabel"
+              },
+              {
+                "kind": "array",
+                "items": {
+                  "ref": "LabelCrateLabel2"
+                },
+                "itemsNullable": true,
+                "itemsNullableBecause": [
+                  {
+                    "rule": "parameter",
+                    "at": "procedures/label_crate.sql:6:6",
+                    "detail": "OPENJSON(@label) WITH (label varchar(10) COLLATE Latin1_General_100_CI_AS_SC_... reads JSON null as NULL."
+                  }
+                ]
+              }
+            ]
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "LabelCrateRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "LabelCrateLabel": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.label_crate",
+        "path": "parameters.@label<json>"
+      },
+      "fields": [
+        {
+          "name": "label",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(10)",
+                "maxLength": {
+                  "value": 10,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(10)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/label_crate.sql:6:6",
+              "detail": "OPENJSON(@label) WITH (label varchar(10) COLLATE Latin1_General_100_CI_AS_SC_... reads JSON null as NULL."
+            }
+          ]
+        }
+      ]
+    },
+    "LabelCrateLabel2": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.label_crate",
+        "path": "parameters.@label<json>[]"
+      },
+      "fields": [
+        {
+          "name": "label",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(10)",
+                "maxLength": {
+                  "value": 10,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(10)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/label_crate.sql:6:6",
+              "detail": "OPENJSON(@label) WITH (label varchar(10) COLLATE Latin1_General_100_CI_AS_SC_... reads JSON null as NULL."
+            }
+          ]
+        }
+      ]
+    },
+    "LabelCrateRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.label_crate",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "label",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(10)",
+            "maxLength": {
+              "value": 10,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(10)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/label_crate.sql:6:29"
+            }
+          ]
+        },
+        {
+          "name": "bytes",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/label_crate.sql:6:29"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

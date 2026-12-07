@@ -87,11 +87,12 @@ public class GeneratedFunctionTests(SqlServerFixture server)
             procedure.Parameters.Count == 0 ? null : run.Parameters.ToDictionary(p => p.Key.TrimStart('@'), p => Argument(procedure.Parameters.Single(d => d.Name.Equals(p.Key, StringComparison.OrdinalIgnoreCase)), p.Value.Value)));
 
     /// <summary>
-    /// A run's argument in the form the parameters' schema takes for <paramref name="parameter"/>: for one declared to hold JSON, the
-    /// value its text holds, which the function serialises again (docs/decisions/0143-a-parameter-s-json-may-be-declared.md).
+    /// A run's argument in the form the parameters' schema takes for <paramref name="parameter"/>: for one declared to hold JSON, or
+    /// whose JSON is inferred from the procedure's reads, the value its text holds, which the function serialises again
+    /// (docs/decisions/0143-a-parameter-s-json-may-be-declared.md, docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md).
     /// </summary>
     private static object? Argument(IrParameter parameter, object? value) =>
-        parameter.Content is not null && value is string text ? JsonDocument.Parse(text).RootElement.Clone() : Argument(parameter.Type, value);
+        parameter.JsonContent is not null && value is string text ? JsonDocument.Parse(text).RootElement.Clone() : Argument(parameter.Type, value);
 
     /// <summary>A run's argument in the form the parameters' schema takes for <paramref name="type"/>.</summary>
     private static object? Argument(IrType type, object? value) => value switch

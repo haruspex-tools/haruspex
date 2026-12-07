@@ -39,4 +39,11 @@ internal sealed class ZodPlan(
 
     /// <summary>The schemas declared, in order.</summary>
     public EquatableArray<ZodPlanEntry> Entries { get; } = entries;
+
+    /// <summary>
+    /// The named types a parameter's inferred JSON reaches (0.49): what a caller sends, where a key no read of the body names is
+    /// lost, so a closed one refuses a key it doesn't list whatever the objects setting says
+    /// (docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md, after decision 0009).
+    /// </summary>
+    public IReadOnlySet<string> InferredTypes => field ??= Graph.ReachableFrom(Document.Objects.SelectMany(o => o.Parameters).Select(p => p.InferredContent).OfType<IrType>());
 }

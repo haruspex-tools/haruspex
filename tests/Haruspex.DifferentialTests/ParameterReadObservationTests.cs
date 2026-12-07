@@ -3,9 +3,10 @@ using Haruspex.DifferentialTests.Server;
 namespace Haruspex.DifferentialTests;
 
 /// <summary>
-/// What a procedure's reads of a JSON parameter keep, refuse and lose, observed and kept as tests: what a schema inferred from
-/// those reads would rest on. Such a schema may refuse only a value a read certain to run fails on, or one no read keeps, so each
-/// rule below is one of those: what a read keeps, what it fails on, and when a read is certain to run. Observed on SQL Server 2025 RTM-CU10, at compatibility levels 160 and 170 alike.
+/// What a procedure's reads of a JSON parameter keep, refuse and lose, observed and kept as tests: what the schema inferred from
+/// those reads rests on (docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md). The schema refuses
+/// only a value a read certain to run fails on, or one no read keeps, so each rule below is one of those: what a read keeps, what it
+/// fails on, and when a read is certain to run. Observed on SQL Server 2025 RTM-CU10, at compatibility levels 160 and 170 alike.
 /// </summary>
 public class ParameterReadObservationTests(SqlServerFixture server)
 {
@@ -248,6 +249,17 @@ public class ParameterReadObservationTests(SqlServerFixture server)
 
         Assert.Equal("a: x | b: y | c: z | a: replaced", await Run("""EXEC dbo.obs_outer N'{"a":"x","b":"y","c":"z"}';""", setup));
     }
+
+    /// <summary>
+    /// A body can't declare a variable or a table variable of its parameter's name, in any case where names are compared without
+    /// case (134): so every reference of that name in the body is the parameter, and the reads are found by the name alone.
+    /// </summary>
+    [Theory]
+    [InlineData("DECLARE @p int;")]
+    [InlineData("DECLARE @P int;")]
+    [InlineData("DECLARE @p TABLE (a int);")]
+    public async Task A_body_can_t_declare_its_parameter_s_name_again(string declare) =>
+        Assert.Equal(134, (await ObservedCall.Run(server, [], $"EXEC sys.sp_executesql N'CREATE PROCEDURE dbo.obs_again @p nvarchar(max) AS {declare}';")).Error);
 
     /// <summary>A procedure of the parameters <c>@p</c> and <c>@f</c> whose body declares <c>@v</c> and <c>@t</c>, then runs <paramref name="statement"/>.</summary>
     private static string Body(string statement) => $"""

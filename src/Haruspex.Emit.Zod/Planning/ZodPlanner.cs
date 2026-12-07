@@ -57,9 +57,10 @@ internal static class ZodPlanner
                 declared.Add(row);
             }
 
-            // What a parameter is declared to hold as JSON is checked before it is sent, as JSON, so its types are declared too.
+            // What a parameter is declared or inferred to hold as JSON is checked before it is sent, as JSON, so its types are
+            // declared too.
             var returned = graph.ReachableFrom(obj.Results?.Select(r => r.Type) ?? []);
-            var reached = returned.Concat(graph.ReachableFrom(obj.Parameters.Select(p => p.Content).OfType<IrType>()))
+            var reached = returned.Concat(graph.ReachableFrom(obj.Parameters.Select(p => p.JsonContent).OfType<IrType>()))
                 .Distinct(StringComparer.Ordinal)
                 .Where(name => !declared.Contains(name))
                 .OrderBy(name => position[name])

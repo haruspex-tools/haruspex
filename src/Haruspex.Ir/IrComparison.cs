@@ -259,6 +259,20 @@ public static class IrComparison
             void Parameter(IrPathSegment[] path, IrParameter before, IrParameter after)
             {
                 Type(path, before.Type, after.Type);
+
+                // What a caller may send as JSON, inferred from the body's reads (0.49), is a claim like the type that bounds its text.
+                switch (before.InferredContent, after.InferredContent)
+                {
+                    case ({ } old, { } inferred):
+                        Type([.. path, new IrPathJson()], old, inferred);
+                        break;
+                    case (null, null):
+                        break;
+                    case var (old, inferred):
+                        Add(IrChangeKind.TypeChanged, [.. path, new IrPathJson()], old is null ? "no JSON inferred" : IrClaimText.Type(old), inferred is null ? "no JSON inferred" : IrClaimText.Type(inferred));
+                        break;
+                }
+
                 if (TableTypeOf(Before, before) is var was && TableTypeOf(After, after) is var now && !(was is null ? now is null : now is not null && was.Defines(now)))
                     Add(IrChangeKind.TableTypeChanged, path, was is null ? null : IrClaimText.TableType(was), now is null ? null : IrClaimText.TableType(now));
                 UserTypes(path, before.XmlSchemaCollection, after.XmlSchemaCollection, before.ClrType, after.ClrType);

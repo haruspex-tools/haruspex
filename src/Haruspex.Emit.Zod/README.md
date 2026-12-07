@@ -132,7 +132,9 @@ Objects strip unknown keys by default (`z.object`), so a database deployed ahead
 breaking them
 ([decision 0008](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0008-objects-strip-unknown-keys-by-default.md)).
 `ZodObjects.Strict` makes them `z.strictObject`. The setting governs the objects of results and named types only: the
-parameters, a table-valued parameter's rows and a procedure's named result sets are always strict, the object of what its
+parameters, a table-valued parameter's rows, the objects of JSON inferred for a parameter (a key no read names is lost;
+[decision 0181](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md))
+and a procedure's named result sets are always strict, the object of what its
 `OUTPUT` parameters hold is never strict (`z.object`), and an open type's object accepts any key (`z.looseObject`). The output is deterministic, with stable ordering and LF line endings, so
 a CI check can compare it byte for byte.
 

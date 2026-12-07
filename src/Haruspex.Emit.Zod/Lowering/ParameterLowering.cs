@@ -34,7 +34,7 @@ internal static class ParameterLowering
         return new ZodDeclaration(ZodModule.ParametersOf(obj.Name), $"{obj.Id}: its parameters, checked before anything is sent.", new ObjectSchema([.. properties], Strict: true))
         {
             Description = obj.Description,
-            Input = obj.Parameters.Any(p => p.Content is not null),
+            Input = obj.Parameters.Any(p => p.JsonContent is not null),
         };
     }
 
@@ -81,7 +81,7 @@ internal static class ParameterLowering
     {
         if (parameter is { TableType: { } tableType, Type: IrArray { Items: IrRef row } })
             return TableValued(tableType, row);
-        var value = parameter.Content is { } content ? Sent(content, parameter.Type, types) : Value(parameter.Type, types);
+        var value = parameter.JsonContent is { } content ? Sent(content, parameter.Type, types, inferred: parameter.Content is null) : Value(parameter.Type, types);
         if (parameter.Type is not IrUnknownType && !parameter.RefusesNull)
             value = value.Then("nullable");
         if (parameter.MayBeLeftOut || parameter.IsOutput)
@@ -99,17 +99,20 @@ internal static class ParameterLowering
     /// <c>char</c> or <c>varchar</c> parameter's text escapes every character past ASCII in a string value, which its code page would
     /// otherwise change, keys as written, since a path never finds an escaped key,
     /// and the escaped text is what is checked (the maintainer's choice, 28 Nov 2026; docs/decisions/0145-varchar-json-is-read-through-its-code-page.md).
-    /// The IR's <c>Sql</c> is the base type, an alias type's too, so it says which.
+    /// The IR's <c>Sql</c> is the base type, an alias type's too, so it says which. JSON <paramref name="inferred"/> from the procedure's
+    /// reads is sent the same way, its content lowered as it is sent (<see cref="TypeLowering.Sending"/>): its objects strict, and a
+    /// number only one <c>JSON.stringify</c> writes as itself (docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md).
     /// </summary>
-    private static Noted Sent(IrType content, IrType type, TypeLowering types)
+    private static Noted Sent(IrType content, IrType type, TypeLowering types, bool inferred)
     {
+        var what = inferred ? "JSON inferred from what the procedure reads" : "JSON the parameter is declared to hold";
         var text = type is IrScalar { Kind: IrScalarKind.String } scalar ? Text(scalar, inTable: false) : Z("string");
         var escaped = type is IrScalar { Sql: { } sql } && (sql.StartsWith("varchar", StringComparison.OrdinalIgnoreCase) || sql.StartsWith("char", StringComparison.OrdinalIgnoreCase));
         return new Noted(
-            new JsonSent(types.Type(content, IrEncoding.Json), text, escaped),
+            new JsonSent((inferred ? types.Sending : types).Type(content, IrEncoding.Json), text, escaped),
             new ZodNote(escaped
-                ? "JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, every character past ASCII in a string value escaped so that the code page keeps it, and that text must fit the parameter's type."
-                : "JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type."));
+                ? what + ": the value is checked against its schema, then sent as its JSON text, every character past ASCII in a string value escaped so that the code page keeps it, and that text must fit the parameter's type."
+                : what + ": the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type."));
     }
 
     /// <summary>

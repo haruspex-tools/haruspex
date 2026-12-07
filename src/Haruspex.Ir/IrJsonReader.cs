@@ -188,7 +188,7 @@ public static class IrJsonReader
         {
             throw new IrFormatException(
                 json.PathOf("irVersion"),
-                $"is \"{version}\", and this reader reads IR {IrDocument.ResetVersion}, {IrDocument.OptionalSideVersion} and {IrDocument.CurrentVersion} only. Write the file again from its source with haruspex generate, which writes one of them.");
+                $"is \"{version}\", and this reader reads IR {IrDocument.ResetVersion}, {IrDocument.OptionalSideVersion}, {IrDocument.UserTypesVersion} and {IrDocument.CurrentVersion} only. Write the file again from its source with haruspex generate, which writes one of them.");
         }
 
         var source = json.Object("source");
@@ -229,23 +229,36 @@ public static class IrJsonReader
     }
 
     /// <summary>
-    /// Refuses a label that says more or less than the document (decisions 0024 and 0162: labelled by content): the definition of a
-    /// user's type in a document labelled 0.46 or 0.47, by its map's path, and a document labelled 0.48 that holds none, by its label's;
-    /// a side that says <c>optional</c> in a document labelled 0.46, by the side's path, and a document labelled 0.47 in which no side
-    /// does, by its label's. Why: docs/decisions/0166-a-side-may-say-optional.md and
-    /// docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md.
+    /// Refuses a label that says more or less than the document (decisions 0024 and 0162: labelled by content): a parameter's inferred
+    /// content, or why it isn't inferred, in a document labelled before 0.49, by its path, and a document labelled 0.49 that holds
+    /// neither, by its label's; the definition of a user's type in a document labelled 0.46 or 0.47, by its map's path, and a document
+    /// labelled 0.48 that holds none, by its label's; a side that says <c>optional</c> in a document labelled 0.46, by the side's path,
+    /// and a document labelled 0.47 in which no side does, by its label's. Why: docs/decisions/0166-a-side-may-say-optional.md,
+    /// docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md and
+    /// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md.
     /// </summary>
     private static void AsLabelled(IrDocument document, string version)
     {
         if (version == document.Version)
             return;
+
+        // Inferred content (0.49) first: a document holding it is labelled 0.49 whatever else it holds.
+        if (IrDocument.FirstInferredContent(document) is { } inferred)
+            throw new IrFormatException(inferred, $"is given, which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
+        if (version == IrDocument.CurrentVersion)
+        {
+            throw new IrFormatException(
+                "$.irVersion",
+                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, and in this one none does. One in which none does is labelled {document.Version}.");
+        }
+
         if (document.HoldsUserTypeDefinitions)
         {
             var map = document.XmlSchemaCollections.Count > 0 ? "xmlSchemaCollections" : document.ClrTypes.Count > 0 ? "clrTypes" : "assemblies";
-            throw new IrFormatException("$." + map, $"is given, which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
+            throw new IrFormatException("$." + map, $"is given, which a document holds only labelled {IrDocument.UserTypesVersion} or later, and this one is labelled {version}.");
         }
 
-        if (version == IrDocument.CurrentVersion)
+        if (version == IrDocument.UserTypesVersion)
         {
             throw new IrFormatException(
                 "$.irVersion",
@@ -765,13 +778,39 @@ public static class IrJsonReader
             throw new IrFormatException(json.PathOf("output"), "is true for a table-valued parameter, which SQL Server can't declare OUTPUT (error 352: it must be READONLY, and READONLY OUTPUT is a syntax error).");
         var description = Description(json);
         var content = json.Optional("content") is null ? null : Type(json.Object("content"));
+        var inferred = json.Optional("inferredContent") is null ? null : Type(json.Object("inferredContent"));
+        var notInferred = json.Optional("contentNotInferred") is null ? null : NotInferred(json.Object("contentNotInferred"));
+
+        // One of the three at most (0.49): a declaration's content, an inferred one, or why none is inferred.
+        if (content is not null && inferred is not null)
+            throw new IrFormatException(json.PathOf("inferredContent"), "is given beside content: a declared parameter's JSON is never inferred.");
+        if (notInferred is not null && (content is not null || inferred is not null))
+            throw new IrFormatException(json.PathOf("contentNotInferred"), $"is given beside {(content is not null ? "content" : "inferredContent")}: it says why a parameter has neither.");
         var untestedAs = output ? "an OUTPUT" : tableType is not null ? "a table-valued" : null;
         var nullArgument = NullArgument(json, hasDefault, untestedAs);
         IrPassing passing = output ? new IrPassedOut() : tableType is not null ? new IrPassedTable(tableType) : new IrPassedIn(nullArgument);
         var collection = json.OptionalString("xmlSchemaCollection");
         var clrType = json.OptionalString("clrType");
         json.End();
-        return new IrParameter(name, type, hasDefault, passing) { Description = description, Content = content, XmlSchemaCollection = collection, ClrType = clrType };
+        return new IrParameter(name, type, hasDefault, passing)
+        {
+            Description = description,
+            Content = content,
+            InferredContent = inferred,
+            ContentNotInferred = notInferred,
+            XmlSchemaCollection = collection,
+            ClrType = clrType,
+        };
+    }
+
+    /// <summary>Why a parameter read as JSON has no inferred content (0.49).</summary>
+    private static IrContentNotInferred NotInferred(IrJsonObject json)
+    {
+        var because = json.Name<IrNotInferredBecause>("because", IrWireNames.TryParse, "a reason a parameter's JSON isn't inferred");
+        var detail = json.String("detail");
+        var at = json.String("at");
+        json.End();
+        return new IrContentNotInferred(because, detail, at);
     }
 
     /// <summary>

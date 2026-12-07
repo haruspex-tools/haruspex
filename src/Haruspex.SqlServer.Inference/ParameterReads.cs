@@ -1,0 +1,683 @@
+using Haruspex.Collections;
+using Haruspex.Diagnostics;
+using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
+using Haruspex.SqlServer.Semantics;
+using Haruspex.SqlServer.Syntax;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
+
+namespace Haruspex.SqlServer.Inference;
+
+/// <summary>
+/// What a procedure's parameter holds as JSON, inferred from how the body reads it (0.49): a value is refused only where a read
+/// certain to run fails on it, or where no read keeps it. Why, and each rule's observation:
+/// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A parameter is inferred only when every use the body makes of it is one this reads: <c>OPENJSON(@p[, path])</c> with or without
+/// <c>WITH</c> as a source, <c>JSON_VALUE(@p, path)</c>, <c>JSON_QUERY(@p[, path])</c>, and <c>@p IS [NOT] NULL</c>, each path a
+/// literal of keys alone. Any other use (an assignment, a call, a comparison, <c>ISJSON</c>, dynamic SQL) may keep keys no read
+/// names, or handle text that isn't JSON, so the parameter stays a string, with the use that stops it.
+/// </para>
+/// <para>
+/// A read is certain to run when its statement is in the body's own list (through <c>BEGIN</c> and <c>END</c>, but not inside
+/// <c>IF</c>, <c>WHILE</c> or <c>TRY</c>), with nothing before it that may end the call without an error, and the read itself is
+/// either <c>OPENJSON</c> as the only source of the statement's own query, with no <c>WHERE</c>, <c>TOP</c> or <c>OFFSET</c>, or
+/// the whole value of a <c>SET</c>, a <c>DECLARE</c>'s initial value, or a select list with no <c>FROM</c> or <c>WHERE</c>.
+/// Observed in <c>ParameterReadObservationTests</c>: a strict read that doesn't run doesn't fail.
+/// </para>
+/// </remarks>
+internal static class ParameterReads
+{
+    /// <summary>What is inferred of one parameter: its content, or why there is none; neither when the body reads it as no JSON.</summary>
+    internal sealed record Inferred(Shape? Content, IrContentNotInferred? NotInferred);
+
+    /// <summary>The kinds of JSON value a read keeps, or fails the call on.</summary>
+    [Flags]
+    private enum Kinds
+    {
+        None = 0,
+        String = 1,
+        Number = 2,
+        Boolean = 4,
+        Null = 8,
+        Object = 16,
+        Array = 32,
+
+        /// <summary>The key isn't there.</summary>
+        Missing = 64,
+
+        Scalars = String | Number | Boolean,
+    }
+
+    /// <summary>
+    /// What the body reads of each of <paramref name="candidates"/>: input parameters of a string type or <c>json</c> that no
+    /// declaration covers. A parameter the body reads as no JSON is left out.
+    /// </summary>
+    public static Dictionary<LocalName, Inferred> Infer(DatabaseModel model, Procedure procedure, IEnumerable<string> candidates)
+    {
+        var names = candidates.Select(c => new LocalName(c)).ToHashSet();
+        var results = new Dictionary<LocalName, Inferred>();
+        if (names.Count == 0 || procedure.Body is not SqlBody body)
+            return results;
+
+        var uses = new Uses(model, procedure, names);
+        var blocked = false;
+        foreach (var statement in Flattened(body.Statements.Statements))
+        {
+            uses.Read(statement, certain: !blocked);
+            blocked |= MayEndQuietly(statement);
+        }
+
+        foreach (var name in names)
+        {
+            var reads = uses.Reads.GetValueOrDefault(name) ?? [];
+            if (uses.Stopped.TryGetValue(name, out var stop))
+            {
+                if (reads.Count > 0 || uses.ReadAsJson.Contains(name) || stop.Because == IrNotInferredBecause.PathNotRead)
+                    results[name] = new Inferred(null, stop);
+                continue;
+            }
+
+            if (reads.Count == 0)
+                continue;
+            var root = new Node();
+            foreach (var read in reads)
+                read.Apply(root);
+            if (Root(root) is { } content)
+                results[name] = new Inferred(content, null);
+        }
+
+        return results;
+    }
+
+    // ---- where a read is certain to run ---------------------------------------------------------------------------------
+
+    /// <summary>The body's own statements, with each <c>BEGIN … END</c> block's opened in its place, since a block runs whole.</summary>
+    private static IEnumerable<TSqlStatement> Flattened(IEnumerable<TSqlStatement> statements)
+    {
+        foreach (var statement in statements)
+        {
+            if (statement is BeginEndBlockStatement block)
+            {
+                foreach (var inner in Flattened(block.StatementList?.Statements ?? []))
+                    yield return inner;
+            }
+            else
+            {
+                yield return statement;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="statement"/> holds anything that may end the call, or skip what follows, without an error:
+    /// <c>RETURN</c>, <c>GOTO</c>, <c>BREAK</c>, <c>CONTINUE</c>, <c>WAITFOR</c>, or <c>SET NOEXEC</c> or <c>FMTONLY</c>. A
+    /// statement that fails ends the call with an error, which a refusal only moves, so it is no reason.
+    /// </summary>
+    private static bool MayEndQuietly(TSqlStatement statement)
+    {
+        var finder = new QuietEnds();
+        statement.Accept(finder);
+        return finder.Found;
+    }
+
+    private sealed class QuietEnds : TSqlFragmentVisitor
+    {
+        public bool Found { get; private set; }
+
+        public override void Visit(ReturnStatement node) => Found = true;
+
+        public override void Visit(GoToStatement node) => Found = true;
+
+        public override void Visit(BreakStatement node) => Found = true;
+
+        public override void Visit(ContinueStatement node) => Found = true;
+
+        public override void Visit(WaitForStatement node) => Found = true;
+
+        public override void Visit(PredicateSetStatement node) =>
+            Found |= node.IsOn && (node.Options & (SetOptions.NoExec | SetOptions.FmtOnly)) != 0;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="reference"/> is the only source of <paramref name="statement"/>'s own query, which reads every row
+    /// (observed: a strict column the query never selects fails the call): a <c>SELECT</c>, <c>SELECT … INTO</c> or
+    /// <c>INSERT … SELECT</c> with no CTE, <c>WHERE</c>, <c>TOP</c> or <c>OFFSET</c>.
+    /// </summary>
+    private static bool OnlySource(TSqlStatement statement, OpenJsonTableReference reference)
+    {
+        var own = statement switch
+        {
+            SelectStatement { WithCtesAndXmlNamespaces: null, QueryExpression: QuerySpecification query } => query,
+            InsertStatement { WithCtesAndXmlNamespaces: null, InsertSpecification: { TopRowFilter: null, InsertSource: SelectInsertSource { Select: QuerySpecification query } } } => query,
+            _ => null,
+        };
+        return own is { WhereClause: null, TopRowFilter: null, OffsetClause: null, FromClause.TableReferences: [var only] } && ReferenceEquals(only, reference);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="call"/> is the whole value of <paramref name="statement"/>, evaluated once: a <c>SET</c>'s, a
+    /// <c>DECLARE</c>'s initial value, or a select list's with no <c>FROM</c>, <c>WHERE</c> or <c>TOP</c>.
+    /// </summary>
+    private static bool WholeValue(TSqlStatement statement, FunctionCall call)
+    {
+        bool Is(ScalarExpression? e) => e is ParenthesisExpression p ? Is(p.Expression) : ReferenceEquals(e, call);
+        return statement switch
+        {
+            SetVariableStatement set => Is(set.Expression),
+            DeclareVariableStatement declare => declare.Declarations.Any(d => Is(d.Value)),
+            SelectStatement { WithCtesAndXmlNamespaces: null, QueryExpression: QuerySpecification { FromClause: null, WhereClause: null, HavingClause: null, TopRowFilter: null, OffsetClause: null } query } =>
+                query.SelectElements.Any(e => e switch
+                {
+                    SelectSetVariable variable => Is(variable.Expression),
+                    SelectScalarExpression scalar => Is(scalar.Expression),
+                    _ => false,
+                }),
+            _ => false,
+        };
+    }
+
+    // ---- the uses of each parameter --------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Every use of the candidates in the body, read statement by statement: the reads understood, and the first use that stops a
+    /// parameter's inference. A reference a read takes is marked, so that every other reference is a use of another kind.
+    /// </summary>
+    private sealed class Uses(DatabaseModel model, Procedure procedure, HashSet<LocalName> candidates) : TSqlFragmentVisitor
+    {
+        private readonly HashSet<VariableReference> taken = new(ReferenceEqualityComparer.Instance);
+        private TSqlStatement? statement;
+
+        /// <summary>The statement being read: set by <c>Read</c> before any use is visited.</summary>
+        private TSqlStatement Current() => statement ?? throw new InvalidOperationException("A use is visited only inside Read.");
+        private bool certain;
+
+        public Dictionary<LocalName, List<Read>> Reads { get; } = [];
+
+        public Dictionary<LocalName, IrContentNotInferred> Stopped { get; } = [];
+
+        /// <summary>
+        /// The candidates the body reads as JSON in a way this doesn't follow: inside the document argument of a JSON function or
+        /// <c>OPENJSON</c>, but not as the whole of it (<c>JSON_VALUE(@p + N'', …)</c>, <c>ISJSON(@p)</c>), so that why each stays a
+        /// string is said.
+        /// </summary>
+        public HashSet<LocalName> ReadAsJson { get; } = [];
+
+        private static readonly HashSet<BuiltInFunction> JsonFunctions = [ScalarFunctions.JsonValue, ScalarFunctions.JsonQuery, ScalarFunctions.JsonModify, ScalarFunctions.IsJson, ScalarFunctions.JsonPathExists];
+
+        /// <summary>Notes each candidate <paramref name="document"/> names as read as JSON.</summary>
+        private void Touched(TSqlFragment? document)
+        {
+            if (document is null)
+                return;
+            var found = new References();
+            document.Accept(found);
+            foreach (var reference in found.Found.Where(candidates.Contains))
+                ReadAsJson.Add(reference);
+        }
+
+        private sealed class References : TSqlFragmentVisitor
+        {
+            public List<LocalName> Found { get; } = [];
+
+            public override void Visit(VariableReference node) => Found.Add(new LocalName(node.Name));
+        }
+
+        public void Read(TSqlStatement own, bool certain)
+        {
+            (statement, this.certain) = (own, certain);
+            own.Accept(this);
+        }
+
+        private SourceLocation At(TSqlFragment fragment) => procedure.Span.At(fragment);
+
+        private LocalName? Candidate(ScalarExpression? expression) =>
+            expression is VariableReference v && candidates.Contains(new LocalName(v.Name)) ? new LocalName(v.Name) : null;
+
+        private void Stop(LocalName name, IrNotInferredBecause because, string detail, TSqlFragment at) =>
+            Stopped.TryAdd(name, new IrContentNotInferred(because, detail, At(at).ToString()));
+
+        private void Add(LocalName name, Read read) =>
+            (Reads.TryGetValue(name, out var list) ? list : Reads[name] = []).Add(read);
+
+        public override void Visit(VariableReference node)
+        {
+            if (!taken.Contains(node) && candidates.Contains(new LocalName(node.Name)))
+                Stop(new LocalName(node.Name), IrNotInferredBecause.OtherUse, $"{node.Name} is used here other than by a JSON read: {FragmentText.OneLine(Current())}", node);
+        }
+
+        public override void Visit(BooleanIsNullExpression node)
+        {
+            // Testing for NULL keeps nothing of the value and fails on none.
+            if (Candidate(node.Expression) is not null)
+                taken.Add((VariableReference)node.Expression);
+        }
+
+        public override void Visit(OpenJsonTableReference node)
+        {
+            Touched(node.Variable);
+            if (Candidate(node.Variable) is not { } name)
+                return;
+            taken.Add((VariableReference)node.Variable);
+            var text = FragmentText.OneLine(node);
+            if (node.RowPattern is not (null or StringLiteral))
+            {
+                Stop(name, IrNotInferredBecause.PathNotRead, $"The path in {text} is not a literal.", node.RowPattern);
+                return;
+            }
+
+            if (Path((node.RowPattern as StringLiteral)?.Value ?? "$", name, node) is not { } path)
+                return;
+
+            List<Column>? columns = null;
+            if (node.SchemaDeclarationItems.Count > 0)
+            {
+                columns = [];
+                foreach (var item in node.SchemaDeclarationItems)
+                {
+                    var column = item.ColumnDefinition;
+                    var mapping = item.Mapping is StringLiteral literal ? literal.Value : $"$.\"{column.ColumnIdentifier.Value.Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
+                    if (Path(mapping, name, item) is not { } at)
+                        return;
+                    columns.Add(new Column(at, item.AsJson, SyntaxReader.Type(column.DataType, procedure.Name.Schema)));
+                }
+            }
+
+            Add(name, new OpenJsonRead(path, certain && OnlySource(Current(), node), At(node), text, columns is null ? null : [.. columns], model));
+        }
+
+        public override void Visit(FunctionCall node)
+        {
+            var function = BuiltInFunctions.Named(node.FunctionName.Value, FunctionForm.Scalar);
+            // ISJSON lets a procedure handle text that isn't JSON (decision 0181): said as its own reason, where it is the first use.
+            if (node.CallTarget is null && function == ScalarFunctions.IsJson && node.Parameters.Count > 0 && Candidate(node.Parameters[0]) is { } tested)
+                Stop(tested, IrNotInferredBecause.IsJsonTest, $"ISJSON tests {tested} here, so the procedure may handle text that isn't JSON, which a function taking a JSON value can't send: {FragmentText.OneLine(Current())}", node.Parameters[0]);
+            if (node.CallTarget is null && function is not null && JsonFunctions.Contains(function) && node.Parameters.Count > 0)
+                Touched(node.Parameters[0]);
+            var value = function == ScalarFunctions.JsonValue;
+            if ((!value && function != ScalarFunctions.JsonQuery)
+                || node.CallTarget is not null || node.ReturnType is { Count: > 0 } || node.WithArrayWrapper
+                || node.Parameters.Count is 0 or > 2 || (value && node.Parameters.Count != 2)
+                || Candidate(node.Parameters[0]) is not { } name)
+            {
+                return;
+            }
+
+            taken.Add((VariableReference)node.Parameters[0]);
+            var pattern = node.Parameters.Count == 1 ? "$" : node.Parameters[1] is StringLiteral literal ? literal.Value : null;
+            if (pattern is null)
+            {
+                Stop(name, IrNotInferredBecause.PathNotRead, $"The path in {FragmentText.OneLine(node)} is not a literal.", node.Parameters[1]);
+                return;
+            }
+
+            if (Path(pattern, name, node) is not { } path)
+                return;
+            var whole = certain && WholeValue(Current(), node);
+            Add(name, value ? new ValueRead(path, whole, At(node), FragmentText.OneLine(node)) : new QueryRead(path, whole, At(node), FragmentText.OneLine(node)));
+        }
+
+        /// <summary>A path of keys alone, read as SQL Server reads it; null, with the parameter stopped, for any other.</summary>
+        private JsonPath? Path(string text, LocalName name, TSqlFragment at)
+        {
+            var path = JsonPath.Parse(text, out var why);
+            if (path is null)
+                Stop(name, IrNotInferredBecause.PathNotRead, $"The path '{text}' isn't read: {why}", at);
+            else if (path.Steps.Any(s => s is not JsonPath.Key))
+                Stop(name, IrNotInferredBecause.PathNotRead, $"The path '{text}' has an array index, which a path of keys alone doesn't.", at);
+            else
+                return path;
+            return null;
+        }
+    }
+
+    // ---- what each read keeps, and fails on ------------------------------------------------------------------------------
+
+    /// <summary>A WITH column: its path, whether it is <c>AS JSON</c>, and its declared type.</summary>
+    private sealed record Column(JsonPath Path, bool AsJson, SqlType? Type);
+
+    /// <summary>One read of the parameter, at its path: whether it is certain to run, where it is and how it is written.</summary>
+    private abstract record Read(JsonPath Path, bool Certain, SourceLocation At, string Text)
+    {
+        /// <summary>What it keeps and fails on, added to the tree from <paramref name="root"/>.</summary>
+        public abstract void Apply(Node root);
+
+        /// <summary>Why a value it reads may be null: JSON <c>null</c>, which it reads as NULL, as it does a missing key.</summary>
+        protected IrNullReason Because => new(IrNullRule.Parameter, At.ToString()) { Detail = $"{Text} reads JSON null as NULL." };
+
+        /// <summary>
+        /// The node at <paramref name="path"/> from <paramref name="from"/>, each node on the way an object that keeps its key; under
+        /// a strict path certain to run, each must be there and an object (observed: below a missing, scalar, null or array parent,
+        /// a strict path fails), and so must <paramref name="from"/> unless it is the root, which is only ever an object or array.
+        /// </summary>
+        protected Node Follow(Node from, JsonPath path, bool fromRoot)
+        {
+            var node = from;
+            for (var i = 0; i < path.Steps.Count; i++)
+            {
+                if (Certain && path.Strict)
+                    node.Fails |= i == 0 && fromRoot ? Kinds.Array : Kinds.Missing | Kinds.Scalars | Kinds.Null | Kinds.Array;
+                node.KeepsObject = true;
+                var key = ((JsonPath.Key)path.Steps[i]).Name;
+                if (!node.Fields.TryGetValue(key, out var next))
+                    node.Fields[key] = next = new Node();
+                next.NullBecause ??= Because;
+                next.Keep(Kinds.Null);
+                node = next;
+            }
+
+            return node;
+        }
+    }
+
+    /// <summary><c>JSON_VALUE</c>: a scalar, a string of at most 4,000 UTF-16 units (observed: 4,001 is NULL under lax).</summary>
+    private sealed record ValueRead(JsonPath Path, bool Certain, SourceLocation At, string Text) : Read(Path, Certain, At, Text)
+    {
+        public override void Apply(Node root)
+        {
+            var node = Follow(root, Path, fromRoot: true);
+            if (Path.Steps.Count == 0)
+                return;
+            node.Keep(Kinds.String | Kinds.Number | Kinds.Boolean | Kinds.Null);
+            node.Strings.Add(Text4000);
+            node.Numbers.Add(AnyNumber);
+            if (Certain && Path.Strict)
+                node.Fails |= Kinds.Missing | Kinds.Object | Kinds.Array;
+        }
+    }
+
+    /// <summary><c>JSON_QUERY</c>: an object or array, kept whole.</summary>
+    private sealed record QueryRead(JsonPath Path, bool Certain, SourceLocation At, string Text) : Read(Path, Certain, At, Text)
+    {
+        public override void Apply(Node root)
+        {
+            var node = Follow(root, Path, fromRoot: true);
+            node.NullBecause ??= Because;
+            node.KeepWhole();
+            if (Path.Steps.Count > 0)
+            {
+                node.Keep(Kinds.Null);
+                if (Certain && Path.Strict)
+                    node.Fails |= Kinds.Missing | Kinds.Scalars;
+            }
+        }
+    }
+
+    /// <summary>
+    /// <c>OPENJSON</c> at its path: without <c>WITH</c>, an object or array kept whole; with it, an object, or an array of objects,
+    /// each of which its columns read (observed: an item that isn't an object is a row of NULLs under lax paths).
+    /// </summary>
+    private sealed record OpenJsonRead(JsonPath Path, bool Certain, SourceLocation At, string Text, EquatableArray<Column>? Columns, DatabaseModel Model)
+        : Read(Path, Certain, At, Text)
+    {
+        public override void Apply(Node root)
+        {
+            var node = Follow(root, Path, fromRoot: true);
+            if (Path.Steps.Count > 0)
+            {
+                node.Keep(Kinds.Null);
+                // A strict row path fails where it finds nothing, null or a scalar (observed: 13611).
+                if (Certain && Path.Strict)
+                    node.Fails |= Kinds.Missing | Kinds.Scalars | Kinds.Null;
+            }
+
+            if (Columns is null)
+            {
+                node.NullBecause ??= Because;
+                node.KeepWhole();
+                return;
+            }
+
+            node.KeepsObject = node.KeepsArray = true;
+            node.Row ??= new Node { NullBecause = Because };
+            foreach (var column in Columns)
+                Read(node.Row, column);
+        }
+
+        private void Read(Node row, Column column)
+        {
+            var strict = Certain && column.Path.Strict;
+            if (strict)
+                row.Fails |= Kinds.Null; // observed: a null item is 13608 under a strict column
+            var node = Follow(row, column.Path, fromRoot: false);
+            if (column.Path.Steps.Count == 0)
+                return;
+            if (column.AsJson)
+            {
+                node.KeepWhole();
+                node.Keep(Kinds.Null);
+                if (strict)
+                    node.Fails |= Kinds.Missing | Kinds.Scalars;
+                return;
+            }
+
+            node.Keep(Kinds.Null);
+            var (keeps, fails) = Converted(column.Type, node);
+            node.Keep(keeps);
+            if (Certain)
+                node.Fails |= fails;
+            if (strict)
+                node.Fails |= Kinds.Missing | Kinds.Object | Kinds.Array;
+        }
+
+        /// <summary>
+        /// What a column of <paramref name="declared"/> keeps of the JSON value converted from its text, and the kinds every value of
+        /// fails the call (observed in <c>A_with_column_converts_a_value_from_its_json_text</c>). A string where only some strings
+        /// convert is kept, with no pattern for which, as a kind only some of whose values fail is never refused.
+        /// </summary>
+        private (Kinds Keeps, Kinds Fails) Converted(SqlType? declared, Node node)
+        {
+            var type = SchemaRules.ResolveType(Model, declared);
+            var scalar = SqlTypes.ToParameterShape(Model, declared, At) is ScalarShape { Type: var s } ? s : null;
+            switch (type?.Type?.Family)
+            {
+                case TypeFamily.Integer or TypeFamily.Decimal or TypeFamily.Money when scalar is not null:
+                    node.Numbers.Add(scalar);
+                    node.Strings.Add(AnyString);
+                    return (Kinds.Number | Kinds.String, Kinds.Boolean);
+                case TypeFamily.Approximate:
+                    node.Numbers.Add(scalar ?? AnyNumber);
+                    node.Strings.Add(AnyString);
+                    return (Kinds.Number | Kinds.String, Kinds.Boolean);
+                case TypeFamily.Bit:
+                    node.Numbers.Add(AnyNumber);
+                    node.Strings.Add(AnyString);
+                    return (Kinds.Scalars, Kinds.None);
+                case TypeFamily.DateAndTime:
+                    // A number whose text is a date converts (2024, 20240131); a boolean never does.
+                    node.Numbers.Add(AnyNumber);
+                    node.Strings.Add(AnyString);
+                    return (Kinds.Number | Kinds.String, Kinds.Boolean);
+                case TypeFamily.Uuid:
+                    node.Strings.Add(AnyString);
+                    return (Kinds.String, Kinds.Number | Kinds.Boolean);
+                case TypeFamily.String:
+                    // Every scalar converts as its text, cut to n without an error: a string longer is lost.
+                    node.Strings.Add(StringOf(type.BuiltIn));
+                    node.Numbers.Add(AnyNumber);
+                    return (Kinds.Scalars, Kinds.None);
+                default:
+                    // Binary, sql_variant, an alias or user type not resolved: any scalar may be kept, none is refused.
+                    node.Strings.Add(AnyString);
+                    node.Numbers.Add(AnyNumber);
+                    return (Kinds.Scalars, Kinds.None);
+            }
+        }
+    }
+
+    // ---- the tree of what is kept and what fails -------------------------------------------------------------------------
+
+    /// <summary>
+    /// A place in the parameter's JSON: what the reads of it keep, and what the reads certain to run fail on. The allowed values
+    /// are the kept less the failing; a key with <see cref="Kinds.Missing"/> among its failures is required.
+    /// </summary>
+    private sealed class Node
+    {
+        public Dictionary<string, Node> Fields { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>The object each row of an <c>OPENJSON … WITH</c> here is read from: this node as an object, or each item of it as an array.</summary>
+        public Node? Row { get; set; }
+
+        public Kinds Keeps { get; private set; }
+
+        public Kinds Fails { get; set; }
+
+        public bool KeepsObject { get => (Keeps & Kinds.Object) != 0; set => Keeps = value ? Keeps | Kinds.Object : Keeps & ~Kinds.Object; }
+
+        public bool KeepsArray { get => (Keeps & Kinds.Array) != 0; set => Keeps = value ? Keeps | Kinds.Array : Keeps & ~Kinds.Array; }
+
+        /// <summary>Whether a read keeps it whole, any object or array, so an object here may hold keys no read names.</summary>
+        public bool Whole { get; private set; }
+
+        public List<IrScalar> Strings { get; } = [];
+
+        public List<IrScalar> Numbers { get; } = [];
+
+        public IrNullReason? NullBecause { get; set; }
+
+        public void Keep(Kinds kinds) => Keeps |= kinds;
+
+        public void KeepWhole()
+        {
+            Whole = true;
+            Keeps |= Kinds.Object | Kinds.Array;
+        }
+
+        /// <summary>Two nodes read as one: an object read by its own paths and as an <c>OPENJSON … WITH</c> row.</summary>
+        public static Node Merge(Node a, Node? b)
+        {
+            if (b is null)
+                return a;
+            var merged = new Node { Keeps = a.Keeps | b.Keeps, Fails = a.Fails | b.Fails, Whole = a.Whole || b.Whole, NullBecause = a.NullBecause ?? b.NullBecause };
+            merged.Strings.AddRange([.. a.Strings, .. b.Strings]);
+            merged.Numbers.AddRange([.. a.Numbers, .. b.Numbers]);
+            merged.Row = a.Row is null ? b.Row : b.Row is null ? a.Row : Merge(a.Row, b.Row);
+            foreach (var (key, node) in a.Fields)
+                merged.Fields[key] = b.Fields.TryGetValue(key, out var other) ? Merge(node, other) : node;
+            foreach (var (key, node) in b.Fields)
+                merged.Fields.TryAdd(key, node);
+            return merged;
+        }
+    }
+
+    /// <summary>The parameter's whole value: an object or array, never a scalar or null (observed: 13609 at the root).</summary>
+    private static Shape? Root(Node root)
+    {
+        var variants = Variants(root, root: true);
+        return variants.Count switch
+        {
+            0 => null,
+            1 => variants[0],
+            _ => new UnionShape([.. variants]),
+        };
+    }
+
+    /// <summary>
+    /// The shapes a node allows, but null, which its field says: what it keeps less what fails. Where that leaves nothing, every
+    /// kind kept is allowed: a contradiction claims nothing, and allowing more only moves a failure to the server.
+    /// </summary>
+    private static List<Shape> Variants(Node node, bool root)
+    {
+        var allowed = node.Keeps & ~node.Fails & ~Kinds.Null;
+        if (root)
+            allowed &= Kinds.Object | Kinds.Array;
+        if (allowed == Kinds.None)
+            allowed = node.Keeps & ~Kinds.Null & (root ? Kinds.Object | Kinds.Array : ~Kinds.None);
+
+        var variants = new List<Shape>();
+        if ((allowed & Kinds.String) != 0)
+            variants.Add(new ScalarShape(Join(node.Strings, AnyString), null));
+        if ((allowed & Kinds.Number) != 0)
+            variants.Add(new ScalarShape(Join(node.Numbers, AnyNumber), null));
+        if ((allowed & Kinds.Boolean) != 0)
+            variants.Add(new ScalarShape(new IrScalar(IrScalarKind.Boolean, null, null), null));
+
+        var whole = node.Whole && node.Fields.Count == 0 && node.Row is null;
+        if (whole && (allowed & (Kinds.Object | Kinds.Array)) == (Kinds.Object | Kinds.Array))
+        {
+            variants.Add(new AnyJsonShape(ObjectOrArray: true));
+            return variants;
+        }
+
+        if ((allowed & Kinds.Object) != 0 && Object(Node.Merge(node, node.Row), open: node.Whole) is { } obj)
+            variants.Add(obj);
+        if ((allowed & Kinds.Array) != 0)
+        {
+            if (node.Whole)
+                variants.Add(new ArrayShape(new AnyJsonShape(), node.NullBecause is { } because ? [because] : []));
+            else if (node.Row is { } row && Object(row, open: false) is { } item)
+                variants.Add(new ArrayShape(item, (row.Fails & Kinds.Null) != 0 || row.NullBecause is null ? [] : [row.NullBecause]));
+        }
+
+        return variants;
+    }
+
+    /// <summary>
+    /// The object a node is read as: each key a read names, required where a strict read certain to run is, and nullable where its
+    /// value may be JSON null. Closed unless a read keeps it whole (decision 0009: a key no read names is lost). Null when a key it
+    /// requires allows nothing, so no object is.
+    /// </summary>
+    private static ObjectShape? Object(Node node, bool open)
+    {
+        var fields = new List<FieldShape>();
+        foreach (var (key, child) in node.Fields)
+        {
+            var required = (child.Fails & Kinds.Missing) != 0;
+            var because = (child.Keeps & Kinds.Null) != 0 && (child.Fails & Kinds.Null) == 0 ? child.NullBecause : null;
+            var nullable = because is not null;
+            var variants = Variants(child, root: false);
+            if (variants.Count == 0 && !nullable)
+            {
+                if (required)
+                    return null;
+                continue;
+            }
+
+            var type = variants.Count switch
+            {
+                0 => new AnyJsonShape(),
+                1 => variants[0],
+                _ => new UnionShape([.. variants]),
+            };
+            fields.Add(new FieldShape(key, type, required ? IrPresence.Always : IrPresence.Optional, because is { } reason ? [reason] : []));
+        }
+
+        return new ObjectShape([.. fields]) { Open = open };
+    }
+
+    /// <summary>Scalars of one kind as one: the one they all are, else the widest, else <paramref name="any"/>.</summary>
+    private static IrScalar Join(List<IrScalar> scalars, IrScalar any)
+    {
+        var distinct = scalars.Distinct().ToList();
+        if (distinct.Count == 1)
+            return distinct[0];
+        if (distinct.Count == 0 || distinct.Any(s => s.Facets?.Length is null))
+            return any;
+
+        // Strings of lengths alone: the longest keeps every one the others do.
+        return distinct.MaxBy(s => s.Facets?.Length?.Value ?? 0) ?? any;
+    }
+
+    /// <summary>Any string: what a column that converts it, and may fail on some, keeps.</summary>
+    private static readonly IrScalar AnyString = new(IrScalarKind.String, null, null);
+
+    /// <summary>Any number.</summary>
+    private static readonly IrScalar AnyNumber = new(IrScalarKind.Number, null, null);
+
+    /// <summary><c>JSON_VALUE</c>'s string: at most 4,000 UTF-16 units, past which it is NULL under lax.</summary>
+    private static readonly IrScalar Text4000 = new(IrScalarKind.String, null, null, new IrFacets(Length: new IrLength(4000, IsFixed: false, IrLengthUnit.Utf16, IrByteEncoding.Unknown, new IrFactSource(IrFactSourceKind.Engine, "JSON_VALUE"))));
+
+    /// <summary>
+    /// A string column's: at most n UTF-16 units, longer being cut, or any string for <c>max</c>. n counts bytes for
+    /// <c>char</c> and <c>varchar</c>, and a character the column keeps is at least one byte for each UTF-16 unit, so n units never
+    /// refuse a string the column keeps; it accepts some the column cuts, which moves the loss to the server.
+    /// </summary>
+    private static IrScalar StringOf(SqlType declared)
+    {
+        if (declared.Arguments is not [var argument] || !int.TryParse(argument, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n))
+            return AnyString;
+        return new IrScalar(IrScalarKind.String, null, declared.ToString(), new IrFacets(Length: new IrLength(n, IsFixed: false, IrLengthUnit.Utf16, IrByteEncoding.Unknown, new IrFactSource(IrFactSourceKind.Type, declared.ToString()))));
+    }
+}

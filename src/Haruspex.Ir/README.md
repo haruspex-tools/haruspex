@@ -1,8 +1,9 @@
-# Haruspex.Ir: the IR format, version 0.48
+# Haruspex.Ir: the IR format, version 0.49
 
 This is the specification of haruspex's intermediate representation (the IR) in its file form, `haruspex.ir.json`, at
-version 0.48, which reads 0.46, the format reset before haruspex's first release, labels a document 0.47 only when a field's
-side says `optional`, and labels it 0.48 only when it holds the definition of an `xml` schema collection or a CLR type
+version 0.49, which reads 0.46, the format reset before haruspex's first release, labels a document 0.47 only when a field's
+side says `optional`, labels it 0.48 only when it holds the definition of an `xml` schema collection or a CLR type, and labels it
+0.49, provisional until the maintainer settles it at the merge, only when a parameter's JSON is inferred or says why it isn't
 ("Changelog", below): what a document holds,
 what each part claims, and what a program that writes or reads one must do. *Must*,
 *must not* and *may* have their usual meanings. The format's JSON Schema, generated from the model, is
@@ -157,7 +158,7 @@ of program handle one.
 - may leave out any property this page marks optional, which then means what this page says its absence means.
 
 **A reader**:
-- must read `irVersion` first and must refuse a document of any version but 0.46, 0.47 and 0.48, older or newer, without reading
+- must read `irVersion` first and must refuse a document of any version but 0.46, 0.47, 0.48 and 0.49, older or newer, without reading
   further. It must refuse a document whose label is newer than every version it reads, by the label's path (`$.irVersion`),
   before it reads anything else in the document, and must not skip what it doesn't know
   ([decision 0168](../../docs/decisions/0168-from-1-0-a-minor-version-of-the-ir-only-adds.md));
@@ -1039,6 +1040,24 @@ sends a value ([decision 0143](../../docs/decisions/0143-a-parameter-s-json-may-
   "files": { "schemas/order.schema.json": "…" } }] }
 ```
 
+## Parameters whose JSON is inferred
+
+A parameter may have `inferredContent` (0.49) beside its `type`: what a non-null value of it parses to, as the procedure's reads of
+it accept, with its object types in `types`. A value it refuses is one a read certain to run fails on, or one no read keeps; an
+object it holds is closed, since a key no read names is lost. It is proven from the body, not declared, so no declaration or
+override names it. A parameter the body reads as JSON whose JSON isn't inferred has `contentNotInferred` instead, `{ "because",
+"detail", "at" }`: `because` is `other-use` (a use of the parameter that isn't an understood read, the first in the body), `isjson-test` (a test
+of it by `ISJSON`, which lets the procedure handle text that isn't JSON) or
+`path-not-read` (a path that isn't a literal of keys), `detail` says which, and `at` is where. A parameter has at most one of
+`content`, `inferredContent` and `contentNotInferred`
+([decision 0181](../../docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
+
+```jsonc
+"parameters": [{ "name": "@lines", "type": { "kind": "string", "sql": "nvarchar(max)" },
+  "inferredContent": { "kind": "union", "variants": [{ "ref": "PlaceLinesLines" }, { "kind": "array", "items": { "ref": "PlaceLinesLines2" } }] },
+  "hasDefault": false, "output": false }]
+```
+
 ## Function declarations
 
 `declarations.functions` (0.40) lists the CLR functions' values and table functions' columns declared to return JSON of a schema
@@ -1072,6 +1091,13 @@ a minor version only adds, and anything else is 2.0
 A version says which properties a document uses, not whose rules made its claims: a fix to a rule may change a claim without
 changing the format. From 0.30 a document names the build that wrote it (`source.writtenBy`), which says that; a document labelled
 before 0.30 names none, and its label says only which properties it uses.
+
+**0.49** (7 Dec 2026, a parameter's JSON inferred from what the procedure reads; provisional until the maintainer settles it at
+the merge). A parameter's `inferredContent` and `contentNotInferred` ("Parameters whose JSON is inferred", above; [decision
+0181](../../docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)). Only a document in which a
+parameter has one is labelled 0.49: a document in which none has is written as before, labelled 0.48 or earlier by what else it
+says, and means what it meant: this reader reads it. A reader refuses either in a document labelled before 0.49, and the label
+0.49 on a document that holds neither.
 
 *Widened in place* (5 Dec 2026, in 0.48). The null rule `out-of-range` ("Null reasons", above) says that it covers a name or an
 id that resolves to nothing, or to something the caller isn't allowed to see, as well as an index, a code or a position outside

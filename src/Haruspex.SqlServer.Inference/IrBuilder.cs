@@ -61,6 +61,8 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
                 {
                     Description = name is { } procedure ? descriptions.Of(procedure, p.Name) : null,
                     Content = p.Content is { } content ? Convert(content, owner, id, $"parameters.{p.Name}<json>") : null,
+                    InferredContent = p.InferredContent is { } inferred ? Convert(inferred, owner, id, $"parameters.{p.Name}<json>") : null,
+                    ContentNotInferred = p.ContentNotInferred,
                     XmlSchemaCollection = p.XmlSchemaCollection,
                     ClrType = p.ClrType,
                 })

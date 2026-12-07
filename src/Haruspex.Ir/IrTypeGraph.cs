@@ -65,10 +65,11 @@ public sealed class IrTypeGraph
         foreach (var target in results.SelectMany(r => IrTypeTree.References(r.Type)).Where(t => !document.Types.ContainsKey(t)))
             throw new ArgumentException($"A result refers to {target}, which names no type in the document.", nameof(document));
 
-        // A parameter declared to hold JSON (0.37) refers to the types of what it parses to, which are JSON, as it is sent.
-        var contents = IrDocumentOrder.Objects(document).SelectMany(o => o.Parameters).Select(p => p.Content).OfType<IrType>().ToList();
+        // A parameter declared to hold JSON (0.37), or whose JSON is inferred (0.49), refers to the types of what it parses to, which
+        // are JSON, as it is sent.
+        var contents = IrDocumentOrder.Objects(document).SelectMany(o => o.Parameters).Select(p => p.JsonContent).OfType<IrType>().ToList();
         foreach (var target in contents.SelectMany(IrTypeTree.References).Where(t => !document.Types.ContainsKey(t)))
-            throw new ArgumentException($"A parameter's declared JSON refers to {target}, which names no type in the document.", nameof(document));
+            throw new ArgumentException($"A parameter's JSON refers to {target}, which names no type in the document.", nameof(document));
 
         var search = new Search(references);
         foreach (var root in results.SelectMany(r => IrTypeTree.References(r.Type)).Concat(contents.SelectMany(IrTypeTree.References)).Concat(names))

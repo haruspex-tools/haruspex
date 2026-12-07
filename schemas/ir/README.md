@@ -9,7 +9,10 @@ in `irVersion` every version its reader reads: up to 0.45, the current one and t
 ([decision 0162](../../docs/decisions/0162-the-ir-is-reset-at-0-46-and-read-alone.md)); 0.47's, 0.46 and 0.47, each held to what
 its document holds ([decision 0166](../../docs/decisions/0166-a-side-may-say-optional.md)); 0.48's, 0.46, 0.47 and 0.48, the
 last only for a document that holds a user type's definition
-([decision 0170](../../docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md)). Each IR haruspex writes is checked
+([decision 0170](../../docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md)); 0.49's,
+0.46 to 0.49, the last only for a document in which a parameter's JSON is inferred from what the procedure reads, or says why it
+isn't ([decision 0181](../../docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)). 0.49 is
+provisional until the maintainer settles it at the merge. Each IR haruspex writes is checked
 against the schema of the document's own label, so a document labelled 0.46 is checked against `0.46.schema.json`.
 
 - **The current version's file** is generated from the model by `IrJsonSchema` and never edited by hand

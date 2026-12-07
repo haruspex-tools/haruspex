@@ -53,20 +53,21 @@ public class IrVersionTests
     [Fact]
     public void The_reader_reads_the_reset_and_the_labels_after_it()
     {
-        Assert.Equal(["0.46", "0.47", "0.48"], IrDocument.ReadableVersions);
+        Assert.Equal(["0.46", "0.47", "0.48", "0.49"], IrDocument.ReadableVersions);
 
         // 0.1 was a label of 9 Nov 2026, with other claims: the reset took one no file of an earlier format holds.
         Assert.Equal("0.46", IrDocument.ResetVersion);
         Assert.Equal("0.47", IrDocument.OptionalSideVersion);
-        Assert.Equal("0.48", IrDocument.CurrentVersion);
+        Assert.Equal("0.48", IrDocument.UserTypesVersion);
+        Assert.Equal("0.49", IrDocument.CurrentVersion);
     }
 
     [Fact]
-    public void A_document_is_labelled_by_what_it_holds_0_47_with_a_side_that_says_optional_and_0_48_with_a_definition() =>
+    public void A_document_is_labelled_by_what_it_holds_0_47_with_a_side_that_says_optional_0_48_with_a_definition_and_0_49_with_inferred_content() =>
         Assert.All(
-            [IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.NullDefault, IrSamples.OptionalSide, IrSamples.UserTypes],
+            [IrSamples.Everything, IrSamples.Combined, IrSamples.Derived, IrSamples.Whole, IrSamples.Binary, IrSamples.Declared, IrSamples.Stamped, IrSamples.NullDefault, IrSamples.OptionalSide, IrSamples.UserTypes, IrSamples.Inferred],
             document => Assert.StartsWith(
-                $"{{\n  \"irVersion\": \"{(document == IrSamples.UserTypes ? "0.48" : document == IrSamples.OptionalSide ? "0.47" : "0.46")}\",\n",
+                $"{{\n  \"irVersion\": \"{(document == IrSamples.Inferred ? "0.49" : document == IrSamples.UserTypes ? "0.48" : document == IrSamples.OptionalSide ? "0.47" : "0.46")}\",\n",
                 IrJsonWriter.Write(document),
                 StringComparison.Ordinal));
 
@@ -93,7 +94,7 @@ public class IrVersionTests
     /// property (which the schema would refuse whatever the label).
     /// </summary>
     [Theory]
-    [InlineData("0.49")]
+    [InlineData("0.50")]
     [InlineData("1.0")]
     [InlineData("2.0")]
     public void A_newer_label_is_refused_by_its_path_before_anything_else_is_read(string version)
@@ -108,7 +109,7 @@ public class IrVersionTests
 
         Assert.Equal("$.irVersion", e.Path);
         Assert.Equal(
-            $"$.irVersion is \"{version}\", and this reader reads IR 0.46, 0.47 and 0.48 only. Write the file again from its source with haruspex generate, which writes one of them.",
+            $"$.irVersion is \"{version}\", and this reader reads IR 0.46, 0.47, 0.48 and 0.49 only. Write the file again from its source with haruspex generate, which writes one of them.",
             e.Message);
         json.Remove("addedByANewerVersion");
         Assert.StartsWith("/irVersion: ", Assert.Single(SchemaErrors.Of(HaruspexSchema.Ir, json.ToJsonString())), StringComparison.Ordinal);
@@ -122,7 +123,7 @@ public class IrVersionTests
 
         Assert.Equal("$.irVersion", e.Path);
         Assert.Equal(
-            $"$.irVersion is \"{version}\", and this reader reads IR 0.46, 0.47 and 0.48 only. Write the file again from its source with haruspex generate, which writes one of them.",
+            $"$.irVersion is \"{version}\", and this reader reads IR 0.46, 0.47, 0.48 and 0.49 only. Write the file again from its source with haruspex generate, which writes one of them.",
             e.Message);
     }
 

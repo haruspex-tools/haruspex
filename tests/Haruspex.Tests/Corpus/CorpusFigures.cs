@@ -19,6 +19,8 @@ namespace Haruspex.Tests.Corpus;
 /// <param name="FieldsTyped">Of those, the ones with no unknown in them.</param>
 /// <param name="FieldsOfJsonText">Of the typed ones, those that hold JSON text whose content isn't known.</param>
 /// <param name="FieldsOfAnyJson">Of the typed ones, those that hold any JSON, which a column's declaration says (0.28).</param>
+/// <param name="ParametersOfInferredJson">Parameters whose JSON is inferred from the procedure's reads of it (0.49).</param>
+/// <param name="ParametersOfJsonNotInferred">Parameters the body reads as JSON whose JSON isn't inferred, which stay strings (0.49).</param>
 /// <param name="Results">Result sets of the procedures whose results are listed.</param>
 /// <param name="ResultsUnknown">Of those, the ones whose shape is unknown, outside the named types they refer to.</param>
 /// <param name="Unknowns">Everything unknown, by reason, in ordinal order of the reason.</param>
@@ -34,6 +36,8 @@ internal sealed record CorpusFigures(
     int FieldsTyped,
     int FieldsOfJsonText,
     int FieldsOfAnyJson,
+    int ParametersOfInferredJson,
+    int ParametersOfJsonNotInferred,
     int Results,
     int ResultsUnknown,
     IReadOnlyList<CorpusFigures.Reason> Unknowns)
@@ -60,7 +64,10 @@ internal sealed record CorpusFigures(
         "results is of unknown shape.\n" +
         "- **Unknowns by reason** count unknown fields by the reason in their type, results of unknown shape, procedures " +
         "whose results can't be listed, by the reason the IR's `unknowns` gives for their `results`, and parameters whose type " +
-        "is unknown. A field or parameter unknown for two reasons is counted under each.";
+        "is unknown. A field or parameter unknown for two reasons is counted under each.\n" +
+        "- **A parameter's JSON**, inferred from the procedure's reads of it, is what a caller sends, as a table type's row is, so " +
+        "the fields of the types only it reaches are not counted. The parameters whose JSON is inferred, and those the body " +
+        "reads as JSON whose JSON isn't, which stay strings, are shown where there are any.";
 
     /// <summary>Procedures haruspex can't describe at all: results that can't be listed, or with no known shape.</summary>
     public int ProceduresNotDescribed => ProceduresWithUnlistedResults + ProceduresWithUnknownResults;
@@ -79,10 +86,13 @@ internal sealed record CorpusFigures(
         }
 
         // The type table: each leaf field once. A table type's row is what a client sends, a parameter's, not a field a result
-        // returns, so it isn't counted here; its parameter is counted among the parameters.
+        // returns, so it isn't counted here; its parameter is counted among the parameters. So is a type only a parameter's JSON
+        // reaches.
+        var sent = new HashSet<string>(graph.ReachableFrom(document.Objects.SelectMany(o => o.Parameters).Select(p => p.JsonContent).OfType<IrType>()), StringComparer.Ordinal);
+        sent.ExceptWith(graph.ReachableFrom(document.Objects.SelectMany(o => o.Results ?? []).Select(r => r.Type)));
         var untypedTypes = new HashSet<string>(StringComparer.Ordinal);
         int fields = 0, typed = 0, jsonText = 0, anyJson = 0;
-        foreach (var (name, type) in document.Types.Where(t => t.Value.Identity?.Owner != IrTypeOwner.TableType))
+        foreach (var (name, type) in document.Types.Where(t => t.Value.Identity?.Owner != IrTypeOwner.TableType && !sent.Contains(t.Key)))
         {
             foreach (var field in type.Fields.Where(f => IsField(f.Type)))
             {
@@ -171,6 +181,8 @@ internal sealed record CorpusFigures(
             typed,
             jsonText,
             anyJson,
+            document.Objects.Sum(o => o.Parameters.Count(p => p.InferredContent is not null)),
+            document.Objects.Sum(o => o.Parameters.Count(p => p.ContentNotInferred is not null)),
             results,
             resultsUnknown,
             [.. byReason.Values]);
@@ -200,6 +212,8 @@ internal sealed record CorpusFigures(
             Total(f => f.FieldsTyped),
             Total(f => f.FieldsOfJsonText),
             Total(f => f.FieldsOfAnyJson),
+            Total(f => f.ParametersOfInferredJson),
+            Total(f => f.ParametersOfJsonNotInferred),
             Total(f => f.Results),
             Total(f => f.ResultsUnknown),
             [.. reasons]);
