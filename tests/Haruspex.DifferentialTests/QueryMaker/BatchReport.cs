@@ -50,7 +50,7 @@ internal sealed class BatchReport(int seed)
 
     public SortedDictionary<string, int> Forms { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>Type differences of a known cause (<see cref="KnownDifferences"/>), counted by cause and signature instead of reported.</summary>
+    /// <summary>Differences and broken claims of a known cause (<see cref="KnownDifferences"/>), counted by cause and signature instead of reported.</summary>
     public SortedDictionary<string, int> SetAside { get; } = new(StringComparer.Ordinal);
 
     public List<Finding> Findings { get; } = [];
@@ -69,7 +69,7 @@ internal sealed class BatchReport(int seed)
         Section(text, "rows the server refused, by table and data set", RowsRefused);
         Section(text, "claims checked, by kind (once for each call validated)", ClaimsChecked);
         Section(text, "unknowns the server describes, by reason", UnknownsDescribed);
-        Section(text, "type differences of a known cause, set aside (columns, by cause and signature)", SetAside);
+        Section(text, "known causes, set aside (each column or claim, by cause and signature)", SetAside);
         Section(text, "forms generated (procedures using each)", Forms);
         text.Append(CultureInfo.InvariantCulture, $"findings {Findings.Count}\n");
         foreach (var finding in Findings)

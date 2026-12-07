@@ -118,7 +118,7 @@ internal sealed class Generator(int seed)
         [
             ("int", Family.Int), ("bigint", Family.Int), ("smallint", Family.Int), ("nvarchar(40)", Family.String),
             ("varchar(12)", Family.String), ("date", Family.Date), ("datetime2(3)", Family.DateTime2), ("decimal(9,4)", Family.Decimal),
-            ("bit", Family.Bit), ("uniqueidentifier", Family.Guid), ("float", Family.Float),
+            ("bit", Family.Bit), ("uniqueidentifier", Family.Guid), ("float", Family.Float), ("nvarchar(max)", Family.Json),
         ];
 
         // Forms haruspex leaves unknown (docs/coverage.md): a clause, a statement's ending or a function.
@@ -217,7 +217,8 @@ internal sealed class Generator(int seed)
         }
 
         /// <param name="scalar">Whether the query must return at most one row, as a scalar subquery must (512).</param>
-        private Query Select(Context outer, IReadOnlyList<Family>? want, int queryDepth, bool ordered, bool setOperand, bool scalar = false)
+        /// <param name="forJson">Whether the query ends with FOR JSON, as a subquery that gives JSON must.</param>
+        private Query Select(Context outer, IReadOnlyList<Family>? want, int queryDepth, bool ordered, bool setOperand, bool scalar = false, bool forJson = false)
         {
             // FROM: a source of one to MaxSources tables, or none.
             var outerScope = outer.Mode == Mode.Row && queryDepth > 0 ? outer.Scope : null;
@@ -240,7 +241,9 @@ internal sealed class Generator(int seed)
                 where = Node.Optional("\nWHERE ", Predicate(row, 0));
 
             // GROUP BY, or one group of every row, or each row.
-            var mode = scoped.Count == 0 ? Mode.Row
+            // JSON is never a key: the json type can't be grouped (13636).
+            var keyColumns = scoped.Where(c => c.Family != Family.Json).ToList();
+            var mode = keyColumns.Count == 0 ? Mode.Row
                 : scalar ? (Roll() < 0.5 ? Mode.Aggregate : Mode.Row)
                 : Roll() switch { < 0.2 => Mode.Grouped, < 0.3 => Mode.Aggregate, _ => Mode.Row };
             var groupBy = Node.Empty;
@@ -248,7 +251,7 @@ internal sealed class Generator(int seed)
             var keys = new List<Scoped>();
             if (mode == Mode.Grouped)
             {
-                keys.AddRange(Distinct(Enumerable.Range(0, 1 + Next(3)).Select(_ => Pick(scoped))));
+                keys.AddRange(Distinct(Enumerable.Range(0, 1 + Next(3)).Select(_ => Pick(keyColumns))));
                 var keyNodes = keys.Select(k => k.Reference);
                 var all = unmodelled == "group-by-all" && Roll() < 0.5;
                 if (all)
@@ -283,17 +286,26 @@ internal sealed class Generator(int seed)
 
             // The select list: the families asked for, or one to MaxItems of any.
             // Mostly a few columns, sometimes up to MaxItems: a shrunk case is quicker to reach from a small one.
-            var families = want ?? [.. Enumerable.Range(0, Roll() < 0.8 ? 1 + Next(3) : 1 + Next(MaxItems)).Select(_ => PickFamily())];
+            // FOR JSON: asked for, or now and then at the top, where the procedure's result set is then JSON. AUTO needs a table;
+            // PATH may nest the first columns under a key by their names, which must come together (13601).
+            var json = forJson || (queryDepth == 0 && !setOperand && !scalar && unmodelled != "for-xml-raw" && Roll() < 0.12);
+            // AUTO needs a table among the sources when it runs, not only OPENJSON (13600).
+            var auto = json && scoped.Any(c => c.Origin is not null) && Roll() < 0.35;
+            var dotted = json && !auto && Roll() < 0.3 ? 1 + Next(2) : 0;
+
+            // Now and then a column of JSON, except in a set operation's operand, which compares its rows.
+            var families = want ?? [.. Enumerable.Range(0, Roll() < 0.8 ? 1 + Next(3) : 1 + Next(MaxItems))
+                .Select(_ => !setOperand && Roll() < 0.1 ? Family.Json : PickFamily())];
             var selected = new List<(string, Family)>();
             var itemNodes = new List<Node>();
             foreach (var (family, i) in families.Select((f, i) => (f, i)))
             {
-                var name = $"c{i + 1}";
+                var name = i < dotted ? $"[o.c{i + 1}]" : $"c{i + 1}";
                 itemNodes.Add(Node.Of(Role.Fixed, null, Expression(items, family, 0), $" AS {name}"));
                 selected.Add((name, family));
             }
 
-            var distinct = Roll() < 0.12 ? Node.Optional("DISTINCT ") : Node.Empty;
+            var distinct = Roll() < 0.12 && !families.Contains(Family.Json) ? Node.Optional("DISTINCT ") : Node.Empty;
             if (!distinct.IsEmpty)
                 Use("distinct");
 
@@ -332,14 +344,49 @@ internal sealed class Generator(int seed)
             if (!forXml.IsEmpty)
                 forXml = Node.Optional(" FOR XML RAW, BINARY BASE64"); // RAW refuses binary without BASE64 (6829).
 
+            var forJsonNode = json ? ForJson(auto, dotted > 0, subquery: forJson) : Node.Empty;
             var list = Node.List("", ", ", "", itemNodes);
             return new Query(
-                Node.Of(Role.Query, null, "SELECT ", distinct, top, list, from, where, groupBy, having, order, forXml),
+                Node.Of(Role.Query, null, "SELECT ", distinct, top, list, from, where, groupBy, having, order, forXml, forJsonNode),
                 selected);
         }
 
-        private Node OrderBy(IReadOnlyList<(string Name, Family Family)> columns, bool required)
+        /// <summary>A FOR JSON clause and its options; ROOT and WITHOUT_ARRAY_WRAPPER can't be used together (13620).</summary>
+        private Node ForJson(bool auto, bool dotted, bool subquery)
         {
+            Use(auto ? "json:for-json-auto" : "json:for-json-path");
+            Use(subquery ? "json:for-json-subquery" : "json:for-json-result");
+            if (dotted)
+                Use("json:for-json-nested-names");
+            var options = new List<Node>();
+            var roll = Roll();
+            if (roll < 0.25)
+            {
+                Use("json:root");
+                options.Add(Node.Optional(", ROOT('r')"));
+            }
+            else if (roll < 0.5)
+            {
+                Use("json:without-array-wrapper");
+                options.Add(Node.Optional(", WITHOUT_ARRAY_WRAPPER"));
+            }
+
+            if (Roll() < 0.4)
+            {
+                Use("json:include-null-values");
+                options.Add(Node.Optional(", INCLUDE_NULL_VALUES"));
+            }
+
+            var clause = Node.Of(Role.Fixed, null, auto ? " FOR JSON AUTO" : " FOR JSON PATH", Node.List("", "", "", options));
+            return subquery ? clause : Node.Optional(clause);
+        }
+
+        private Node OrderBy(IReadOnlyList<(string Name, Family Family)> all, bool required)
+        {
+            // JSON is never a key: the json type can't be sorted (13636).
+            var columns = all.Where(c => c.Family != Family.Json).ToList();
+            if (columns.Count == 0)
+                return required ? Node.Text("\nORDER BY (SELECT NULL)") : Node.Empty;
             var count = 1 + Next(Math.Min(2, columns.Count));
             var keys = Distinct(Enumerable.Range(0, count).Select(_ => Pick(columns).Name))
                 .Select(n => Node.Text(n + (Roll() < 0.3 ? " DESC" : "")));
@@ -357,6 +404,18 @@ internal sealed class Generator(int seed)
             {
                 budget--;
                 var roll = Roll();
+                var jsonColumns = leftColumns.Where(c => c.Family == Family.Json).ToList();
+                if (roll < 0.08 && jsonColumns.Count > 0)
+                {
+                    // OPENJSON over a column of the left side, row by row.
+                    var kind = Roll() < 0.5 ? "CROSS APPLY" : "OUTER APPLY";
+                    Use("apply:" + kind);
+                    var (rowset, rowsetColumns) = OpenJson(Pick(jsonColumns).Reference);
+                    left = Node.Of(Role.Source, null, left, $"\n{kind} ", rowset);
+                    leftColumns = [.. leftColumns, .. rowsetColumns];
+                    continue;
+                }
+
                 if (roll < 0.15 && queryDepth < MaxQueryDepth)
                 {
                     // APPLY: a query that reads the left side's columns, row by row.
@@ -398,7 +457,7 @@ internal sealed class Generator(int seed)
                          from r in right
                          where Follows(l, r) || Follows(r, l)
                          select (l, r)).ToList();
-            var paired = (from l in left from r in right where l.Family == r.Family select (l, r)).ToList();
+            var paired = (from l in left from r in right where l.Family == r.Family && l.Family != Family.Json select (l, r)).ToList();
             Node condition;
             if (keyed.Count > 0 && Roll() < 0.8)
             {
@@ -454,11 +513,44 @@ internal sealed class Generator(int seed)
                     [.. families.Select((f, i) => new Scoped(alias, names[i], f))]);
             }
 
+            if (roll < 0.29)
+            {
+                var given = parameters.Where(p => p.Family == Family.Json).ToList();
+                return OpenJson(given.Count > 0 && Roll() < 0.5 ? Node.Expr(Family.Json, Pick(given).Name) : Literal(Family.Json));
+            }
+
             var table = Pick(Schema.Tables);
             var tableAlias = Alias("t");
             return (Node.Of(Role.Source, null, $"{table.Name} AS {tableAlias}"),
                 [.. table.Columns.Select(c => new Scoped(tableAlias, c.Name, c.Family, (table, c)))]);
         }
+
+        /// <summary>OPENJSON over <paramref name="json"/>: its key, value and type, or the columns a WITH declares.</summary>
+        private (Node Node, IReadOnlyList<Scoped> Columns) OpenJson(Node json)
+        {
+            var alias = Alias("j");
+            var path = Roll() < 0.3 ? Node.Optional(", ", Node.Text(Pick(["'$.arr'", "'$.o'", "'$[0]'", "'lax $.s'"]))) : Node.Empty;
+            if (Roll() < 0.5)
+            {
+                Use("json:openjson");
+                return (Node.Of(Role.Source, null, "OPENJSON(", json, path, $") AS {alias}"),
+                    // key has a binary collation, which a comparison with the database's columns can't resolve (468).
+                    [new(alias, "[key] COLLATE DATABASE_DEFAULT", Family.String), new(alias, "value", Family.String), new(alias, "type", Family.Int)]);
+            }
+
+            // The keys the data's JSON holds; a string longer than its column is cut short, and a value that isn't a number is
+            // an error the batch counts.
+            Use("json:openjson-with");
+            return (Node.Of(Role.Source, null, "OPENJSON(", json, path,
+                    $") WITH (n float '$.n', s nvarchar(20) '$.s', a int '$.a', o nvarchar(max) '$.o' AS JSON) AS {alias}"),
+                [new(alias, "n", Family.Float), new(alias, "s", Family.String), new(alias, "a", Family.Int), new(alias, "o", Family.Json)]);
+        }
+
+        // The paths the JSON functions read: keys the data and the literals hold, and some they don't.
+        private static readonly string[] JsonPaths = ["'$'", "'$.a'", "'$.s'", "'$.n'", "'$.o'", "'$.o.b'", "'$.arr'", "'$.arr[1]'", "'$[0]'", "'$.c1'", "'$.o.c1'", "'$.r'"];
+
+        // JSON_MODIFY refuses '$' (13619).
+        private static readonly string[] ModifyPaths = ["'$.a'", "'$.s'", "'$.o.b'", "'$.arr[0]'", "'append $.arr'", "'$.c1'", "'$.z'"];
 
         private string Alias(string prefix) => prefix + (++aliases).ToString(CultureInfo.InvariantCulture);
 
@@ -573,13 +665,14 @@ internal sealed class Generator(int seed)
                 return Node.Expr(family, Node.List("COALESCE(", ", ", ")", arguments));
             }
 
-            if (roll < 0.83)
+            // ISNULL converts to its first argument's type, and the json type converts to text only explicitly (257).
+            if (roll < 0.83 && family != Family.Json)
             {
                 Use("isnull");
                 return Node.Expr(family, "ISNULL(", Expression(context, family, depth + 1), ", ", Expression(context, family, depth + 1), ")");
             }
 
-            if (roll < 0.85)
+            if (roll < 0.85 && family != Family.Json)
             {
                 using var _ = Nest();
                 Use("nullif");
@@ -631,6 +724,14 @@ internal sealed class Generator(int seed)
                 return Node.Expr(family, "PRODUCT(", Argument(family), ")");
             }
 
+            if (family == Family.Json)
+            {
+                var value = Pick(Families.All);
+                return Roll() < 0.5
+                    ? Use("json:arrayagg", Node.Expr(family, "JSON_ARRAYAGG(", Argument(value), ")"))
+                    : Use("json:objectagg", Node.Expr(family, "JSON_OBJECTAGG(CONCAT(N'k', ", Argument(Family.Int), ") : ", Argument(value), ")"));
+            }
+
             return family switch
             {
                 Family.Int => Next(6) switch
@@ -666,10 +767,11 @@ internal sealed class Generator(int seed)
             // A window function's arguments and keys read the row, and hold no other window function, aggregate or subquery.
             var rows = context with { Aggregates = false, Windows = false, Subqueries = false };
             // A window's keys are columns: SQL Server refuses a constant there (5309), which an expression could fold to.
-            if (context.Scope.Columns.Count == 0)
+            var keyed = context.Scope.Columns.Where(c => c.Family != Family.Json).ToList();
+            if (keyed.Count == 0)
                 return null;
             // A string key is cut to 450 characters: a max type may not order a RANGE frame (8728), which an ORDER BY with no frame is.
-            Node Key() => Pick(context.Scope.Columns) is var c && c.Family == Family.String
+            Node Key() => Pick(keyed) is var c && c.Family == Family.String
                 ? Node.Expr(Family.String, "CAST(", c.Reference, " AS nvarchar(450))")
                 : c.Reference;
             Node Over(bool ordered) => Node.Of(Role.Fixed, null, " OVER (",
@@ -718,7 +820,7 @@ internal sealed class Generator(int seed)
 
             return family switch
             {
-                Family.Int => Next(12) switch
+                Family.Int => Next(13) switch
                 {
                     0 => Node.Expr(family, "(", E(family), " + ", E(family), ")"),
                     1 => Node.Expr(family, "(", E(family), " - ", E(family), ")"),
@@ -731,6 +833,9 @@ internal sealed class Generator(int seed)
                     8 => Node.Expr(family, Pick(["YEAR(", "MONTH(", "DAY("]), AnyDate(), ")"),
                     9 => DateDiff(),
                     10 => Node.Expr(family, "CAST(", E(Family.Bit), " AS int)"),
+                    11 => Use("json:functions", Roll() < 0.5
+                        ? Node.Expr(family, "ISJSON(", E(Family.Json), ")")
+                        : Node.Expr(family, "JSON_PATH_EXISTS(", E(Family.Json), $", {Pick(JsonPaths)})")),
                     _ => Node.Expr(family, "CAST(", E(family), " AS bigint)"),
                 },
                 Family.Decimal => Next(7) switch
@@ -766,6 +871,7 @@ internal sealed class Generator(int seed)
                     4 => Node.Expr(family, "SUBSTRING(", E(family), $", {Next(1, 6).ToString(CultureInfo.InvariantCulture)}, {Next(0, 12).ToString(CultureInfo.InvariantCulture)})"),
                     5 => Node.Expr(family, "REPLACE(", E(family), ", N'a', N'bb')"),
                     6 => Node.Expr(family, "QUOTENAME(", E(family), ")"),
+                    7 => Use("json:functions", Node.Expr(family, "JSON_VALUE(", E(Family.Json), $", {Pick(JsonPaths)})")),
                     _ => Node.Expr(family, "CAST(", E(Pick(Families.All.Where(f => f != Family.String).ToList())), " AS nvarchar(4000))"),
                 },
                 Family.Date => Next(4) switch
@@ -792,6 +898,7 @@ internal sealed class Generator(int seed)
                     1 => Node.Expr(family, "CAST(", E(Family.DateTimeOffset), " AS time(2))"),
                     _ => Node.Expr(family, $"DATEADD(second, {Small()}, ", E(family), ")"),
                 },
+                Family.Json => Json(),
                 Family.Binary => Next(2) switch
                 {
                     0 => Node.Expr(family, "CAST(", E(Family.String), " AS varbinary(40))"),
@@ -799,6 +906,60 @@ internal sealed class Generator(int seed)
                 },
                 _ => null,
             };
+
+            Node Json()
+            {
+                switch (Next(6))
+                {
+                    case 0 when context.Subqueries:
+                        var query = Select(Inner(context), null, context.QueryDepth + 1, ordered: false, setOperand: false, forJson: true);
+                        return Node.Expr(Family.Json, "(", query.Node, ")");
+                    case 1:
+                    {
+                        Use("json:object");
+                        var count = Next(4);
+                        var pairs = Enumerable.Range(0, count).Select(k => Node.Of(Role.Fixed, null, $"'c{(k + 1).ToString(CultureInfo.InvariantCulture)}': ", E(Pick(Families.All))));
+                        return Node.Expr(Family.Json, Node.List("JSON_OBJECT(", ", ", ConstructorOptions(count) + ")", pairs));
+                    }
+
+                    case 2:
+                    {
+                        Use("json:array");
+                        var count = Next(4);
+                        var values = Enumerable.Range(0, count).Select(_ => E(Pick(Families.All)));
+                        return Node.Expr(Family.Json, Node.List("JSON_ARRAY(", ", ", ConstructorOptions(count) + ")", values));
+                    }
+
+                    case 3:
+                        Use("json:query");
+                        return Node.Expr(Family.Json, "JSON_QUERY(", E(Family.Json), Roll() < 0.5 ? ")" : $", {Pick(JsonPaths)})");
+                    case 4:
+                    {
+                        Use("json:modify");
+                        var family = Pick(Families.All.Where(f => f.IsJsonModifyValue()).ToList());
+                        // JSON as text, which it writes as a string, or made JSON again by JSON_QUERY, which it nests.
+                        var value = family != Family.Json ? E(family)
+                            : Roll() < 0.5 ? Node.Expr(Family.Json, "JSON_QUERY(CAST(", E(Family.Json), " AS nvarchar(max)))")
+                            : Node.Expr(Family.String, "CAST(", E(Family.Json), " AS nvarchar(max))");
+                        return Node.Expr(Family.Json, "JSON_MODIFY(", E(Family.Json), $", {Pick(ModifyPaths)}, ", value, ")");
+                    }
+
+                    default:
+                        if (conditionals >= MaxConditionals)
+                            return Node.Expr(Family.Json, "JSON_QUERY(", E(Family.Json), ")");
+
+                        // JSON in one branch and text in the other: whether the result nests as JSON depends on the branch taken.
+                        using (Nest())
+                        {
+                            Use("json:case-json-or-text");
+                            return Node.Expr(Family.Json, "CASE WHEN ", Predicate(context, depth + 1), " THEN ", E(Family.Json), " ELSE ", E(Family.String), " END");
+                        }
+                }
+            }
+
+            // An empty constructor takes no options (156); the rest keep or drop NULLs, and some return the json type.
+            string ConstructorOptions(int count) => count == 0 ? "" : (Roll() switch { < 0.3 => " NULL ON NULL", < 0.6 => " ABSENT ON NULL", _ => "" })
+                + (Roll() < 0.2 ? " RETURNING json" : "");
 
             Node DateDiff()
             {

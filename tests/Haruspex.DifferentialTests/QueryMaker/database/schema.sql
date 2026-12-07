@@ -47,13 +47,15 @@ CREATE TABLE qm.reading
 );
 GO
 
--- A heap with no key and no constraint: duplicate rows, a table often left empty.
+-- A heap with no key: duplicate rows, a table often left empty. And JSON, as text a CHECK holds to JSON and as the json type.
 CREATE TABLE qm.memo
 (
     memo_id  int             NOT NULL,
     body     varchar(max)    NULL,
     at       time(0)         NULL,
     weight   decimal(38, 10) NULL,
-    ord      bigint          NULL
+    ord      bigint          NULL,
+    doc      nvarchar(max)   NULL CONSTRAINT ck_memo_doc CHECK (ISJSON(doc) = 1),
+    spec     json            NULL
 );
 GO

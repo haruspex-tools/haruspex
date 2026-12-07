@@ -94,6 +94,12 @@ internal static class Arguments
                 return new(parameter.Name, new RunArgument(v, SqlDbType.Float), v.ToString("R", CultureInfo.InvariantCulture) + (v.ToString("R", CultureInfo.InvariantCulture).Contains('E', StringComparison.Ordinal) ? "" : "e0"));
             }
 
+            case "nvarchar(max)":
+            {
+                var v = Pick(["{}", "[]", "{\"a\":1,\"s\":\"x\"}", "[{\"a\":1},{\"a\":null}]", "{\"o\":{\"b\":true},\"arr\":[1,\"two\"]}"]);
+                return new(parameter.Name, new RunArgument(v, SqlDbType.NVarChar, -1), "N'" + v + "'");
+            }
+
             default:
                 throw new InvalidOperationException($"No arguments for {parameter.Type}.");
         }
@@ -112,6 +118,7 @@ internal static class Arguments
         "bit" => new(null, SqlDbType.Bit),
         "uniqueidentifier" => new(null, SqlDbType.UniqueIdentifier),
         "float" => new(null, SqlDbType.Float),
+        "nvarchar(max)" => new(null, SqlDbType.NVarChar, -1),
         _ => throw new InvalidOperationException($"No arguments for {type}."),
     };
 

@@ -28,6 +28,9 @@ internal static class Literals
         [Family.Time] = ["CAST('00:00:00' AS time(0))", "CAST('23:59:59.9999999' AS time(7))", "CAST('12:34:56' AS time(0))"],
         [Family.Guid] = ["CAST('00000000-0000-0000-0000-000000000000' AS uniqueidentifier)", "CAST('FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF' AS uniqueidentifier)"],
         [Family.Binary] = ["0x", "0x00", "0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF", "0x41"],
+        // JSON_QUERY of a literal is JSON; the literal alone is text, which FOR JSON and the constructors write as a string.
+        [Family.Json] = ["JSON_QUERY(N'{}')", "JSON_QUERY(N'[]')", "JSON_QUERY(N'{\"a\":1,\"s\":\"x\"}')", "JSON_QUERY(N'[1,null,\"two\"]')",
+            "N'{\"a\":1}'", "CAST(N'{\"o\":{\"b\":true},\"arr\":[1,2]}' AS json)", "JSON_OBJECT()", "JSON_ARRAY()"],
     };
 
     public static IReadOnlyList<string> For(Family family) => ByFamily[family];

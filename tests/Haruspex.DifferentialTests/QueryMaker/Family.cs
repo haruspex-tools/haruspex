@@ -21,4 +21,10 @@ internal enum Family
     Time,
     Guid,
     Binary,
+
+    /// <summary>
+    /// A JSON document, as text or the json type. Never compared, grouped, ordered or made distinct, which the json type refuses
+    /// (13636): only read by the JSON functions, nested by <c>FOR JSON</c> and the constructors, and returned.
+    /// </summary>
+    Json,
 }

@@ -21,10 +21,12 @@ SQLsmith do for database engines; here the oracle is the engine itself, and what
    next, not a failure. A difference of a cause already known and recorded as a bug of its own
    ([`KnownDifferences`](KnownDifferences.cs)) is counted apart, by cause and signature, instead of reported: so far only
    row QM1-a's, a type the server describes narrower because it folds a constant `CASE`, `IIF` or `COALESCE`. Only a
-   difference of that shape is set aside (the same type, or numeric for decimal, no longer and with no more digits than the
-   IR's); any other is still a finding.
+   difference of that shape is set aside (the same type, numeric spelled decimal or the other way, or a varying type the
+   fixed one; no longer and with no more digits than the IR's); any other is still a finding.
 5. **Runs** every procedure on every data set and validates each call's output. A call that raises an error (an overflow, a
-   timeout) is counted and not validated, since the IR describes calls that succeed.
+   timeout) is counted and not validated, since the IR describes calls that succeed. One broken claim is set aside the same
+   way, as a limit the Inference README documents: a `FOR JSON … WITHOUT_ARRAY_WRAPPER` result the IR doesn't bound to one
+   row is claimed as one object, and over several rows its text is several values, which no parser accepts.
 6. **Shrinks** the first few failures ([`Shrinker`](Shrinker.cs)): the body first, then the data, keeping each change while
    the case still breaks the same claim at the same place. The finding's message is then the shrunk case's, not the first
    procedure's.
@@ -39,7 +41,15 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   without an error a value could cause, and only expressions of one family are combined. A value changes family only through
   an explicit `CAST` on a route no value can make fail. So nearly every procedure compiles, and a run error is the data's
   (an overflow), not the generator's. The schema's columns, as the generator knows them, are held to the script by
-  `The_schema_the_generator_knows_is_the_one_the_script_creates`.
+  `The_schema_the_generator_knows_is_the_one_the_script_creates`. JSON is a family of its own, since the json type can't
+  be compared, grouped, ordered or made distinct: it is only read by the JSON functions and `OPENJSON`, nested by
+  `FOR JSON` and the constructors, and returned.
+- **What it generates.** `SELECT` with joins of each kind, `APPLY`, derived tables, CTEs, `VALUES`, `CASE`, `IIF`,
+  `COALESCE`, `NULLIF`, aggregates, `GROUP BY`, `HAVING`, windows, `TOP`, `OFFSET`, set operations and subqueries; and JSON:
+  `FOR JSON` (`PATH` with nested names, `AUTO`, `ROOT`, `WITHOUT_ARRAY_WRAPPER`, `INCLUDE_NULL_VALUES`) as the result or a
+  subquery, `JSON_VALUE`, `JSON_QUERY`, `JSON_MODIFY`, `ISJSON`, `JSON_PATH_EXISTS`, `OPENJSON` with and without `WITH`, the
+  constructors and their aggregates, and a `CASE` of JSON or text, over a column of JSON text, a json column and a
+  parameter of JSON.
 - **Weighted towards what haruspex models**, with 15% of procedures given one form it doesn't (`GROUP BY ALL`, `FOR XML`,
   `WITH XMLNAMESPACES`, `CUME_DIST`, `BIT_COUNT`, `TRY_PARSE`, `PRODUCT`), so the count of unknowns the server describes
   means something.

@@ -167,9 +167,27 @@ internal static class DataMaker
                     ("at", Value("at", true, () => Clock(0), ["00:00:00", "23:59:59"], s => $"'{s}'")),
                     ("weight", Value("weight", true, () => Decimal(10, 10, negative: true),
                         ["9999999999999999999999999999.9999999999", "-9999999999999999999999999999.9999999999", "0.0000000001"], s => s)),
-                    ("ord", Value("ord", true, () => Next(0, 1000).ToString(CultureInfo.InvariantCulture), ["-9223372036854775808", "9223372036854775807"], s => s)));
+                    ("ord", Value("ord", true, () => Next(0, 1000).ToString(CultureInfo.InvariantCulture), ["-9223372036854775808", "9223372036854775807"], s => s)),
+                    ("doc", Value("doc", true, Json, JsonEdges, s => Text(s, unicode: true))),
+                    ("spec", Value("spec", true, Json, JsonEdges, s => Text(s, unicode: true))));
             }
         }
+
+        // JSON a column may hold: objects and arrays only, which is all the json type takes; the keys the generator's paths read
+        // (a, s, n, o, o.b, arr), a key twice, JSON null against SQL NULL, nesting, the largest double and a long string.
+        private static readonly string[] JsonEdges =
+        [
+            "{}", "[]", "{\"a\":null}", "[{\"a\":1},{\"a\":2,\"s\":\"x\"}]", "{\"a\":1,\"a\":2}",
+            "{\"o\":{\"b\":true,\"o\":{\"b\":false}},\"arr\":[1,\"two\",null,1.5e300]}",
+            "{\"s\":\"crème café\",\"n\":-1.7976931348623157e308}", "[[[[[]]]]]", "{\"s\":\"" + new string('x', 5000) + "\"}",
+        ];
+
+        private string Json() => Next(3) switch
+        {
+            0 => $"{{\"a\":{Next(100).ToString(CultureInfo.InvariantCulture)},\"s\":\"{Letters(3)}\"}}",
+            1 => $"[{Next(10).ToString(CultureInfo.InvariantCulture)},\"{Letters(2)}\",null]",
+            _ => $"{{\"o\":{{\"b\":{(Next(2) == 0 ? "true" : "false")}}},\"arr\":[{Next(10).ToString(CultureInfo.InvariantCulture)}]}}",
+        };
 
         private void Add(Table table, params (string Column, string Value)[] values) => rows.Add(new Row(table, values));
 

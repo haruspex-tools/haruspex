@@ -122,7 +122,12 @@ internal static partial class Batch
                     foreach (var claim in Claims.Of(ir, target))
                         BatchReport.Count(report.ClaimsChecked, claim);
                     foreach (var violation in IrValidator.Validate(ir, procedure.Name, results!).Violations)
-                        Note(report, new Finding(Signature(violation), violation.ToString(), procedure, procedure.Body, set, arguments));
+                    {
+                        if (KnownDifferences.Of(violation, target) is { } known)
+                            BatchReport.Count(report.SetAside, $"{known}; {Signature(violation)}");
+                        else
+                            Note(report, new Finding(Signature(violation), violation.ToString(), procedure, procedure.Body, set, arguments));
+                    }
                 }
             }
 

@@ -66,7 +66,8 @@ public class QueryMakerTests
 
             Assert.Equal(table.Columns.Select(c => c.Name), fields.Select(f => f.Name));
             Assert.Equal(table.Columns.Select(c => c.Type.Replace(" ", "", StringComparison.Ordinal)),
-                fields.Select(f => ((IrScalar)f.Type).Sql!.Replace(" ", "", StringComparison.Ordinal)));
+                // A json column is JSON text, with no SQL type of its own in the IR.
+                fields.Select(f => f.Type is IrJsonText ? "json" : ((IrScalar)f.Type).Sql!.Replace(" ", "", StringComparison.Ordinal)));
             foreach (var (column, field) in table.Columns.Zip(fields))
             {
                 if (!column.Computed)
@@ -123,10 +124,13 @@ public class QueryMakerTests
     [InlineData("nvarchar(max)", "nvarchar(40)", true)]
     [InlineData("numeric(19,4)", "decimal(19,4)", true)]
     [InlineData("numeric(20,4)", "decimal(19,4)", true)]
+    [InlineData("varchar(12)", "char(4)", true)]
     // Anything else is still a finding: the server's type wider, another type, or more whole digits.
     [InlineData("nvarchar(1)", "nvarchar(11)", false)]
     [InlineData("nvarchar(40)", "nvarchar(max)", false)]
     [InlineData("varchar(20)", "nvarchar(20)", false)]
+    [InlineData("decimal(38,10)", "numeric(38,10)", true)]
+    [InlineData("char(4)", "varchar(4)", false)]
     [InlineData("int", "bigint", false)]
     [InlineData("decimal(10,4)", "decimal(10,0)", false)]
     [InlineData("decimal(10,4)", "decimal(10,6)", false)]
@@ -157,5 +161,19 @@ public class QueryMakerTests
         var (body, _, _) = await Shrinker.ShrinkAsync(procedure.Body, DataMaker.Sets(23)[0], Fails, budget: 5000);
 
         Assert.DoesNotContain("BIT_COUNT", body.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Several_values_of_json_are_set_aside_only_where_the_ir_claims_no_bound_on_the_rows()
+    {
+        var scratch = Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N"));
+        var many = Inference.Infer("CREATE PROCEDURE qm.p AS SELECT s.name AS c1 FROM qm.station AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", Path.Combine(scratch, "many"));
+        var one = Inference.Infer("CREATE PROCEDURE qm.p AS SELECT TOP (1) s.name AS c1 FROM qm.station AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;", Path.Combine(scratch, "one"));
+        var several = new Validation.Violation("qm.p", "results[0]", "valid JSON", "{\"c1\":\"a\"},{\"c1\":\"b\"} (',' is invalid after a single JSON value. Expected end of data.)");
+        var broken = several with { Value = "{\"c1\": (Expected a value.)" };
+
+        Assert.NotNull(KnownDifferences.Of(several, many.Object!));
+        Assert.Null(KnownDifferences.Of(several, one.Object!));
+        Assert.Null(KnownDifferences.Of(broken, many.Object!));
     }
 }

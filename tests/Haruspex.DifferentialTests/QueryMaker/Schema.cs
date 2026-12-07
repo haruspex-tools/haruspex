@@ -52,6 +52,8 @@ internal static class Schema
         new("at", "time(0)", Family.Time, true),
         new("weight", "decimal(38,10)", Family.Decimal, true),
         new("ord", "bigint", Family.Int, true),
+        new("doc", "nvarchar(max)", Family.Json, true),
+        new("spec", "json", Family.Json, true),
     ], []);
 
     /// <summary>Every table, parents before the tables that refer to them, which is the order rows are inserted in.</summary>

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Haruspex.Ir;
 
 namespace Haruspex.DifferentialTests.QueryMaker;
 
@@ -12,8 +13,9 @@ internal static class KnownDifferences
     /// <summary>
     /// QM1-a, recorded as a bug of its own: SQL Server folds a <c>CASE</c> or <c>IIF</c> whose condition is a constant, and a
     /// <c>COALESCE</c> whose first argument is one, to the branch that survives, and describes that branch's type alone, where
-    /// the IR gives the type of every branch combined. Folding keeps the precedence type, so it changes only the length and
-    /// digits, never wider than the IR's, and the spelling of numeric as decimal.
+    /// the IR gives the type of every branch combined. Folding keeps the family of the precedence type, so it changes only the
+    /// length and digits, never wider than the IR's, the spelling of numeric and decimal (a literal's is numeric, a column's
+    /// decimal, so it follows the branch left), and a varying type to the fixed one of a branch (varchar(12) to char(4)).
     /// </summary>
     public const string Folding = "QM1-a: the server folds a constant CASE, IIF or COALESCE and describes a narrower type";
 
@@ -22,7 +24,7 @@ internal static class KnownDifferences
     {
         var (ourName, ourSizes) = Parse(ours);
         var (theirName, theirSizes) = Parse(theirs);
-        if (!(ourName == theirName || (IsDecimal(ourName) && IsDecimal(theirName))) || ourSizes.Length != theirSizes.Length)
+        if (!(ourName == theirName || Folds.Contains((ourName, theirName))) || ourSizes.Length != theirSizes.Length)
             return null;
         if (ourSizes.Zip(theirSizes).Any(p => p.Second > p.First))
             return null;
@@ -34,6 +36,31 @@ internal static class KnownDifferences
     }
 
     private static bool IsDecimal(string name) => name is "DECIMAL" or "NUMERIC";
+
+    // The IR's type, then the server's, where folding changes the name. A fixed type in the IR and a varying one from the
+    // server was never seen, and is still reported.
+    private static readonly HashSet<(string, string)> Folds =
+        [("NUMERIC", "DECIMAL"), ("DECIMAL", "NUMERIC"), ("VARCHAR", "CHAR"), ("NVARCHAR", "NCHAR"), ("VARBINARY", "BINARY")];
+
+    /// <summary>
+    /// A documented limit (the Inference README's claims, on <c>WITHOUT_ARRAY_WRAPPER</c>): a <c>FOR JSON</c> result without
+    /// its array wrapper is claimed as one object even where the query may return several rows, whose text is then several
+    /// values, which no parser accepts, so the claim can't be silently wrong.
+    /// </summary>
+    public const string WithoutArrayWrapper = "documented: FOR JSON WITHOUT_ARRAY_WRAPPER over several rows is several values";
+
+    /// <summary>The known cause of a broken claim, or null: only JSON text that is several values, where the IR claims no bound on the rows.</summary>
+    public static string? Of(Validation.Violation violation, IrObject target)
+    {
+        if (violation.Claim != "valid JSON" || !violation.Value.Contains("is invalid after a single JSON value", StringComparison.Ordinal))
+            return null;
+        var index = violation.Path.StartsWith("results[", StringComparison.Ordinal) && violation.Path.EndsWith(']')
+            && int.TryParse(violation.Path["results[".Length..^1], NumberStyles.None, CultureInfo.InvariantCulture, out var i) ? i : -1;
+        return target.Results is { } results && index >= 0 && index < results.Count
+            && results[index] is { Encoding: IrEncoding.Json, Cardinality: IrCardinality.Many }
+            ? WithoutArrayWrapper
+            : null;
+    }
 
     /// <summary>A type's name and the numbers in its parentheses, with <c>max</c> as the largest.</summary>
     private static (string Name, long[] Sizes) Parse(string type)
