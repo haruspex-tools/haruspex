@@ -90,6 +90,7 @@ internal static partial class Batch
             foreach (var set in sets)
             {
                 await LoadAsync(database, set, report, cancel).ConfigureAwait(false);
+                var loaded = await NextIdentityAsync(session).ConfigureAwait(false);
                 foreach (var procedure in created)
                 {
                     if (clock.Elapsed > options.Limit)
@@ -102,17 +103,32 @@ internal static partial class Batch
                         continue;
                     var arguments = Arguments.For(procedure, seed);
                     report.Calls++;
-                    var (results, error) = await CallAsync(session, procedure, arguments).ConfigureAwait(false);
+                    var (results, error, nested) = await CallAsync(session, procedure, arguments).ConfigureAwait(false);
+                    if (nested)
+                        report.NestedTransactions++;
+                    foreach (var form in procedure.Forms.Where(f => f.StartsWith("write:", StringComparison.Ordinal)))
+                    {
+                        BatchReport.Count(report.WriteCalls, form);
+                        if (error is not null)
+                            BatchReport.Count(report.WriteErrors, form);
+                    }
+
                     if (error is not null)
                     {
                         BatchReport.Count(report.RunErrors, error);
                         if (error.StartsWith("timeout", StringComparison.Ordinal) || error.StartsWith("connection", StringComparison.Ordinal))
                         {
-                            // A call that timed out may leave its connection unusable: the next calls get a new one.
+                            // A call that timed out may leave its connection unusable: the next calls get a new one. A write's
+                            // transaction is rolled back with the connection, but not its identity: the set is loaded again.
                             await session.DisposeAsync().ConfigureAwait(false);
 #pragma warning disable CA2000 // Disposed in the finally below, as the session it replaces was.
                             session = await database.SessionAsync(cancel).ConfigureAwait(false);
 #pragma warning restore CA2000
+                            if (procedure.Writes)
+                            {
+                                await LoadAsync(database, set, null, cancel).ConfigureAwait(false);
+                                loaded = await NextIdentityAsync(session).ConfigureAwait(false);
+                            }
                         }
 
                         continue;
@@ -129,6 +145,15 @@ internal static partial class Batch
                             Note(report, new Finding(Signature(violation), violation.ToString(), procedure, procedure.Body, set, arguments));
                     }
                 }
+
+                // Every write was rolled back and the identity put back: the next reading_id is the one a fresh load gives,
+                // one past the rows loaded, and the same as straight after the load.
+                var rows = set.Rows.Count(r => r.Table == Schema.Reading);
+                var after = await NextIdentityAsync(session).ConfigureAwait(false);
+                var refused = report.RowsRefused.Keys.Any(k => k.StartsWith($"qm.reading in {set.Name} ", StringComparison.Ordinal));
+                report.IdentityChecks++;
+                if (after != loaded || (!refused && loaded != rows + 1))
+                    report.IdentityFailures.Add($"{set.Name}: next reading_id {after} after the calls, {loaded} after the load, {rows + 1} for a fresh load of {rows} rows");
             }
 
             // Shrinking, within what is left of the budget: broken claims of values first, as the likelier soundness bugs.
@@ -226,8 +251,93 @@ internal static partial class Batch
         return refused;
     }
 
-    /// <summary>Calls the procedure and reads every result set, or says why the call failed.</summary>
-    public static async Task<(IReadOnlyList<ObservedResultSet>? Results, string? Error)> CallAsync(ScratchSession session, GeneratedProcedure procedure, IReadOnlyList<Argument> arguments)
+    // qm.reading's IDENTITY: its last value given, NULL when none has been since the table was made or truncated.
+    private const string LastIdentity = "SELECT CAST(last_value AS bigint) FROM sys.identity_columns WHERE object_id = OBJECT_ID(N'qm.reading');";
+
+    /// <summary>
+    /// Calls the procedure and reads every result set, or says why the call failed. A procedure that writes runs in a
+    /// transaction always rolled back after it, so the next call sees the data set as loaded; whether the rollback found more
+    /// than one level of transaction open is <c>Nested</c>.
+    /// </summary>
+    public static async Task<(IReadOnlyList<ObservedResultSet>? Results, string? Error, bool Nested)> CallAsync(ScratchSession session, GeneratedProcedure procedure, IReadOnlyList<Argument> arguments)
+    {
+        if (!procedure.Writes)
+        {
+            var (results, error) = await ReadAsync(session, procedure, arguments).ConfigureAwait(false);
+            return (results, error, false);
+        }
+
+        try
+        {
+            var before = await ScalarAsync(session, LastIdentity).ConfigureAwait(false);
+            await ExecuteAsync(session, "BEGIN TRANSACTION;").ConfigureAwait(false);
+            (IReadOnlyList<ObservedResultSet>? Results, string? Error) call = (null, null);
+            var nested = false;
+            try
+            {
+                call = await ReadAsync(session, procedure, arguments).ConfigureAwait(false);
+            }
+            finally
+            {
+                // A call that failed part way may leave the transaction doomed, or another opened: all are rolled back.
+                nested = await ScalarAsync(session, "SELECT CAST(@@TRANCOUNT AS bigint);").ConfigureAwait(false) > 1;
+                await ExecuteAsync(session, "IF @@TRANCOUNT > 0 ROLLBACK;").ConfigureAwait(false);
+                await RestoreIdentityAsync(session, before).ConfigureAwait(false);
+            }
+
+            return (call.Results, call.Error, nested);
+        }
+        catch (SqlException e)
+        {
+            return (null, "connection: " + Describe(e), false);
+        }
+        catch (InvalidOperationException e)
+        {
+            return (null, "connection: " + e.Message, false);
+        }
+    }
+
+    /// <summary>
+    /// Puts qm.reading's IDENTITY back as it was, which a rollback doesn't. RESEED gives <c>n</c> itself next when no row has
+    /// been inserted since the table was made or truncated, and <c>n + 1</c> otherwise, and a rolled-back insert counts as one
+    /// (observed): so it is reseeded only when a call moved it, to its value before, or to 0 when it had none, which makes the
+    /// next 1, as after a fresh load.
+    /// </summary>
+    private static async Task RestoreIdentityAsync(ScratchSession session, long? before)
+    {
+        var after = await ScalarAsync(session, LastIdentity).ConfigureAwait(false);
+        if (after != before)
+            await ExecuteAsync(session, $"DBCC CHECKIDENT ('qm.reading', RESEED, {(before ?? 0).ToString(CultureInfo.InvariantCulture)}) WITH NO_INFOMSGS;").ConfigureAwait(false);
+    }
+
+    /// <summary>The reading_id the next insert gets, from an insert rolled back, with the identity put back after it.</summary>
+    public static async Task<long?> NextIdentityAsync(ScratchSession session)
+    {
+        var before = await ScalarAsync(session, LastIdentity).ConfigureAwait(false);
+        var next = await ScalarAsync(session, """
+            BEGIN TRANSACTION;
+            INSERT INTO qm.instrument (instrument_id, kind, tag) VALUES (4242424242, 1, CAST('00000000-0000-0000-0000-000000000000' AS uniqueidentifier));
+            INSERT INTO qm.reading (instrument_id, taken_at, flag) VALUES (4242424242, CAST('2032-02-02T02:02:02.02+00:00' AS datetimeoffset(2)), 'A');
+            SELECT CAST(SCOPE_IDENTITY() AS bigint);
+            ROLLBACK;
+            """).ConfigureAwait(false);
+        await RestoreIdentityAsync(session, before).ConfigureAwait(false);
+        return next;
+    }
+
+    private static async Task<long?> ScalarAsync(DatabaseSession session, string sql)
+    {
+        await using var command = session.Command(sql);
+        return await command.ExecuteScalarAsync().ConfigureAwait(false) is long value ? value : null;
+    }
+
+    private static async Task ExecuteAsync(DatabaseSession session, string sql)
+    {
+        await using var command = session.Command(sql);
+        await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+    }
+
+    private static async Task<(IReadOnlyList<ObservedResultSet>? Results, string? Error)> ReadAsync(ScratchSession session, GeneratedProcedure procedure, IReadOnlyList<Argument> arguments)
     {
         var run = new ProcedureRun(procedure.Name, "qm", procedure.Name, arguments.ToDictionary(a => a.Name, a => a.Run, StringComparer.Ordinal));
         try
@@ -334,7 +444,7 @@ internal static partial class Batch
                 loaded = data;
             }
 
-            var (results, error) = await CallAsync(session, finding.Procedure, Arguments.For(finding.Procedure, seed)).ConfigureAwait(false);
+            var (results, error, _) = await CallAsync(session, finding.Procedure, Arguments.For(finding.Procedure, seed)).ConfigureAwait(false);
             if (error is not null)
                 return false;
             var violation = IrValidator.Validate(ir, finding.Procedure.Name, results!).Violations.FirstOrDefault(v => Signature(v) == finding.Signature);

@@ -15,4 +15,7 @@ internal sealed record GeneratedProcedure(string Name, IReadOnlyList<Parameter> 
 
     /// <summary>Whether the procedure uses a form haruspex doesn't model, put there on purpose (<see cref="Generator.UnmodelledShare"/>).</summary>
     public bool Unmodelled => Forms.Any(f => f.StartsWith("unmodelled:", StringComparison.Ordinal));
+
+    /// <summary>Whether the procedure writes, so a call runs in a transaction rolled back after it (<see cref="Batch"/>).</summary>
+    public bool Writes => Forms.Any(f => f.StartsWith("write:", StringComparison.Ordinal));
 }

@@ -15,7 +15,7 @@ namespace Haruspex.DifferentialTests.QueryMaker;
 /// The bounds keep a batch quick and its queries small enough to read once shrunk: <see cref="MaxDepth"/>,
 /// <see cref="MaxQueryDepth"/>, <see cref="MaxSources"/> and <see cref="MaxItems"/>.
 /// </remarks>
-internal sealed class Generator(int seed)
+internal sealed partial class Generator(int seed)
 {
     public const int MaxDepth = 3;
     public const int MaxQueryDepth = 2;
@@ -80,7 +80,7 @@ internal sealed class Generator(int seed)
     /// <summary>A CTE the statement defines, readable as a table.</summary>
     private sealed record Cte(string Name, IReadOnlyList<(string Name, Family Family)> Columns);
 
-    private sealed class Build(Random random)
+    private sealed partial class Build(Random random)
     {
         private readonly List<string> forms = [];
         private readonly List<Parameter> parameters = [];
@@ -130,6 +130,11 @@ internal sealed class Generator(int seed)
         private Node Statement()
         {
             ctes.Clear();
+
+            // A write with OUTPUT, now and then (Generator.Writes.cs).
+            if (Roll() < WriteShare)
+                return Write();
+
             var defined = new List<Node>();
             if (Roll() < 0.25)
             {
@@ -396,10 +401,11 @@ internal sealed class Generator(int seed)
 
         // ---- sources ------------------------------------------------------------------------------
 
-        private (Node Node, IReadOnlyList<Scoped> Columns) Source(Scope? outer, int queryDepth, ref int budget)
+        /// <param name="first">The source to start from, a write's target, say; one of <see cref="Single"/>'s otherwise.</param>
+        private (Node Node, IReadOnlyList<Scoped> Columns) Source(Scope? outer, int queryDepth, ref int budget, (Node Node, IReadOnlyList<Scoped> Columns)? first = null)
         {
             budget--;
-            var (left, leftColumns) = Single(queryDepth);
+            var (left, leftColumns) = first ?? Single(queryDepth);
             while (budget > 0)
             {
                 budget--;

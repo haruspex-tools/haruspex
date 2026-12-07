@@ -55,6 +55,19 @@ internal sealed class BatchReport(int seed)
 
     public List<Finding> Findings { get; } = [];
 
+    /// <summary>Calls of procedures with each write form, and those that raised a run error, so a form that keeps failing shows.</summary>
+    public SortedDictionary<string, int> WriteCalls { get; } = new(StringComparer.Ordinal);
+
+    public SortedDictionary<string, int> WriteErrors { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Calls whose rollback found more than one level of transaction open.</summary>
+    public int NestedTransactions { get; set; }
+
+    /// <summary>Data sets after whose calls the identity was checked against a fresh load's, and those where it differed.</summary>
+    public int IdentityChecks { get; set; }
+
+    public List<string> IdentityFailures { get; } = [];
+
     public string Summary()
     {
         var text = new StringBuilder();
@@ -71,6 +84,16 @@ internal sealed class BatchReport(int seed)
         Section(text, "unknowns the server describes, by reason", UnknownsDescribed);
         Section(text, "known causes, set aside (each column or claim, by cause and signature)", SetAside);
         Section(text, "forms generated (procedures using each)", Forms);
+        text.Append("write forms, calls and run errors:");
+        if (WriteCalls.Count == 0)
+            text.Append(" none");
+        foreach (var (form, calls) in WriteCalls)
+            text.Append(CultureInfo.InvariantCulture, $"\n  {form}: {calls} calls, {WriteErrors.GetValueOrDefault(form)} errors");
+        text.Append('\n');
+        text.Append(CultureInfo.InvariantCulture, $"writes whose rollback found nested transactions: {NestedTransactions}\n");
+        text.Append(CultureInfo.InvariantCulture, $"identity after each data set's calls, as a fresh load gives it: {IdentityChecks - IdentityFailures.Count} of {IdentityChecks}\n");
+        foreach (var failure in IdentityFailures)
+            text.Append("  differs: ").Append(failure).Append('\n');
         text.Append(CultureInfo.InvariantCulture, $"findings {Findings.Count}\n");
         foreach (var finding in Findings)
             text.Append("  ").Append(finding.Signature).Append('\n');

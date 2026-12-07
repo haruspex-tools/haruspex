@@ -24,12 +24,14 @@ public class QueryMakerBatchTests
         Assert.True(QueryMakerServer.Server is not null, $"{SqlServerFixture.ServerVariable} must name the server the batches run on.");
         var output = TestContext.Current.TestOutputHelper!;
         var findings = new List<string>();
+        var identity = new List<string>();
         for (var i = 0; i < batches; i++)
         {
             if (dump is not null)
                 Batch.Dump(seed + i, procedures, Path.Combine(dump, (seed + i).ToString(CultureInfo.InvariantCulture)));
             var report = await Batch.RunAsync(seed + i, new BatchOptions(procedures), TestContext.Current.CancellationToken);
             output.WriteLine(report.Summary());
+            identity.AddRange(report.IdentityFailures.Select(f => $"seed {report.Seed}, {f}"));
             foreach (var (finding, n) in report.Findings.Select((f, n) => (f, n + 1)))
             {
                 var block = $"==== QM1 finding {n}, seed {report.Seed}: {finding.Signature}\n{finding.Script(report.Seed)}==== end of finding {n}, seed {report.Seed}\n";
@@ -38,6 +40,8 @@ public class QueryMakerBatchTests
             }
         }
 
+        // A write left behind would make every later call's data, and so the batch, depend on the order of the calls.
+        Assert.True(identity.Count == 0, "The identity after the calls differs from a fresh load's:\n" + string.Join("\n", identity));
         Assert.True(findings.Count == 0, $"{findings.Count} finding(s); each is printed in full above, as a script.");
     }
 

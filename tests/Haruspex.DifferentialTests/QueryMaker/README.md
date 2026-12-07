@@ -23,8 +23,14 @@ SQLsmith do for database engines; here the oracle is the engine itself, and what
    row QM1-a's, a type the server describes narrower because it folds a constant `CASE`, `IIF` or `COALESCE`. Only a
    difference of that shape is set aside (the same type, numeric spelled decimal or the other way, or a varying type the
    fixed one; no longer and with no more digits than the IR's); any other is still a finding.
-5. **Runs** every procedure on every data set and validates each call's output. A call that raises an error (an overflow, a
-   timeout) is counted and not validated, since the IR describes calls that succeed. One broken claim is set aside the same
+5. **Runs** every procedure on every data set and validates each call's output, an `OUTPUT` as any other result set. A call
+   that raises an error (an overflow, a timeout) is counted and not validated, since the IR describes calls that succeed. A
+   procedure that writes runs in a transaction rolled back after it, whatever happened, so every call sees the data set as
+   loaded; `qm.reading`'s identity, which a rollback doesn't undo, is put back with `DBCC CHECKIDENT`, only when the call
+   moved it, since a reseed gives the value itself next on a table no row has been inserted into since it was emptied, and
+   the next value otherwise (observed: a rolled-back insert counts). After each data set's calls the batch checks that the
+   next identity is the one a fresh load gives, and fails if not; it counts calls whose rollback found more than one
+   transaction open, and each write form's calls and run errors. One broken claim is set aside the same
    way, as a limit the Inference README documents: a `FOR JSON … WITHOUT_ARRAY_WRAPPER` result the IR doesn't bound to one
    row is claimed as one object, and over several rows its text is several values, which no parser accepts.
 6. **Shrinks** the first few failures ([`Shrinker`](Shrinker.cs)): the body first, then the data, keeping each change while
@@ -49,7 +55,11 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   `FOR JSON` (`PATH` with nested names, `AUTO`, `ROOT`, `WITHOUT_ARRAY_WRAPPER`, `INCLUDE_NULL_VALUES`) as the result or a
   subquery, `JSON_VALUE`, `JSON_QUERY`, `JSON_MODIFY`, `ISJSON`, `JSON_PATH_EXISTS`, `OPENJSON` with and without `WITH`, the
   constructors and their aggregates, and a `CASE` of JSON or text, over a column of JSON text, a json column and a
-  parameter of JSON.
+  parameter of JSON. And writes with `OUTPUT` ([`Generator.Writes`](Generator.Writes.cs)): `INSERT … VALUES` and
+  `INSERT … SELECT`, `UPDATE` and `DELETE` over joins and `APPLY` (one of one row, `CROSS APPLY (SELECT TOP (1) …)`, among
+  them), through a CTE or a derived table, of one table or a join, with `TOP`, and `MERGE` with each action, `$action` and
+  a source of matching or fresh keys. What the server refuses (4405, 4406, 271, 8672 and the like) is avoided by
+  construction, and keys are made fresh, so nearly every write runs.
 - **Weighted towards what haruspex models**, with 15% of procedures given one form it doesn't (`GROUP BY ALL`, `FOR XML`,
   `WITH XMLNAMESPACES`, `CUME_DIST`, `BIT_COUNT`, `TRY_PARSE`, `PRODUCT`), so the count of unknowns the server describes
   means something.
