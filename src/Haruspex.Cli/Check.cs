@@ -36,7 +36,7 @@ internal static class Check
         var withOut = !request.FitOnly;
         if (withOut)
             progress.Step($"comparing with {DisplayPath.From(request.WorkingDirectory, module.Out)}");
-        var compared = Compared(module, withOut);
+        var compared = Compared(module, withOut, module.Baseline is { } given ? DisplayPath.From(request.WorkingDirectory, given.Path) : null);
         IReadOnlyList<Diagnostic> fit = [];
         if (module.Baseline is { } baseline)
         {
@@ -61,20 +61,21 @@ internal static class Check
     /// What would fail the check: the module incomplete, and, when <paramref name="withOut"/>, its differences from the files in the
     /// output folder. The two don't depend on each other, so each is said whatever the other finds.
     /// </summary>
-    private static List<Diagnostic> Compared(EmittedModule module, bool withOut) => withOut ? [.. Incomplete(module), .. Differences(module)] : [.. Incomplete(module)];
+    private static List<Diagnostic> Compared(EmittedModule module, bool withOut, string? baseline) => withOut ? [.. Incomplete(module, baseline), .. Differences(module)] : [.. Incomplete(module, baseline)];
 
     /// <summary>
     /// A selected procedure whose result sets can't be listed and aren't declared: being selected is a claim that it is an
-    /// interface, which the module can't check. And, when <c>check.unknowns</c> is <c>fail</c>, any unknown.
+    /// interface, which the module can't check. And, when <c>check.unknowns</c> is <c>fail</c>, any unknown. With a baseline,
+    /// shown as <paramref name="baseline"/>, the remedy is one that works for it (<see cref="Remedy"/>).
     /// </summary>
-    private static IEnumerable<Diagnostic> Incomplete(EmittedModule module)
+    private static IEnumerable<Diagnostic> Incomplete(EmittedModule module, string? baseline)
     {
         var file = module.Config.File.Length == 0 ? HaruspexConfig.FileName : Path.GetFileName(module.Config.File);
         foreach (var obj in module.Document.Objects.Where(o => o.Results is null).OrderBy(o => o.Id, StringComparer.Ordinal))
         {
             yield return At(module, obj, CliCodes.ResultsUnknown, obj.Kind == IrObjectKind.Query
                 ? $"{obj.Id}: its result sets are unknown, and check passes a query file only when they are known. Write it so that they can be inferred, or leave it out of \"queries\"."
-                : $"{obj.Id}: its result sets are unknown, and check passes a selected procedure only when they are known or declared. Declare them in {file} under procedures[\"{obj.Id}\"].results, as \"none\" or a JSON Schema, or leave the procedure out of the selection.");
+                : Remedy(module, obj.Id, file, baseline));
         }
 
         var unknowns = module.Document.Unknowns.Count;
@@ -83,6 +84,40 @@ internal static class Check
             yield return CliCodes.UnknownsFail.At(module.Config.Location,
                 $"{unknowns} unknown{(unknowns == 1 ? "" : "s")} in the module, each said above, and \"check\": {{ \"unknowns\": \"fail\" }} fails the check on any. Type each (an override, declared results), or set it to \"report\".");
         }
+    }
+
+    /// <summary>
+    /// What HAR6016 says of a procedure whose combined results can't be listed: a remedy that works for the baseline given. Where
+    /// the release lists them, only the baseline can't: a source baseline is read with the config file, so a declaration there
+    /// lists its results; an IR baseline isn't, so a declaration lists them only once it is given as its source, and one already
+    /// there isn't asked for again. Where the release can't list them either, the declaration is the release's remedy as in a
+    /// plain run, and an IR baseline still can't take it. Leaving the procedure out of the selection always works, and the baseline
+    /// moving on does too, so no remedy is the only one where it does nothing.
+    /// Why: docs/decisions/0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md.
+    /// </summary>
+    private static string Remedy(EmittedModule module, string id, string file, string? shown)
+    {
+        const string Head = "its result sets are unknown";
+        const string Passes = "and check passes a selected procedure only when they are known or declared.";
+        var plain = $"{id}: {Head}, {Passes} Declare them in {file} under procedures[\"{id}\"].results, as \"none\" or a JSON Schema, or leave the procedure out of the selection.";
+        if (module.Baseline is not { } baseline || shown is null)
+            return plain;
+        var fromIr = baseline.IsIr;
+        if (module.Database.Objects.FirstOrDefault(o => o.Id == id) is not { Results: not null })
+        {
+            return fromIr && baseline.Document.Objects.FirstOrDefault(o => o.Id == id) is { Results: null }
+                ? $"{plain} The baseline {shown} is an IR file, to which the config file isn't applied, so its result sets stay unknown until it is given as its source (a .dacpac, a .sqlproj or a folder), which is read with the declaration, or moves on to a release whose results can be listed."
+                : plain;
+        }
+
+        const string Otherwise = "Or leave the procedure out of the selection; otherwise they are known once the baseline moves on to a release whose results can be listed.";
+        var declared = module.Config.Procedures.OfType<DeclaredResultsOverride>().Any(p => p.Procedure.ToString() == id);
+        var remedy = !fromIr
+            ? $"Declare them in {file} under procedures[\"{id}\"].results, as \"none\" or a JSON Schema: the baseline {shown} is read with the config file, whose declaration lists them."
+            : declared
+                ? $"The baseline {shown} is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the declaration in {file}, which lists them."
+                : $"The baseline {shown} is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the config file, where a declaration under procedures[\"{id}\"].results lists them.";
+        return $"{id}: {Head}, since the baseline's can't be listed, {Passes} {remedy} {Otherwise}";
     }
 
     /// <summary>

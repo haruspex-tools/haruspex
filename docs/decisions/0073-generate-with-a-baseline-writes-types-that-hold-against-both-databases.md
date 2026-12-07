@@ -181,7 +181,16 @@ baseline: an unknown with no note of its own that only the baseline has, which H
 baseline only", and the listing of what changed since the last run names a new one so too. The JSON report, which counts by
 reason, is unchanged, and so is a plain run.
 
-**In the code:** `IrCombination`, `IrCombined`, `IrCombinationFinding`; `CombinedTypes`, `Baseline` and `ModuleRun` in the CLI;
+**Amended** (7 Dec 2026, CM22). `check --baseline` fails a selected procedure whose combined results can't be listed
+([HAR6016](../diagnostics/HAR6016.md)), and its message asked for a declaration in the config file whatever the baseline was.
+That does nothing for an IR baseline, which isn't read with the config file, and where the declaration was already there it
+asked for what exists. The message now gives a remedy that works for the baseline given: where only the baseline's results can't
+be listed, a declaration for a source baseline, which is read with it, and for an IR baseline, giving it as its source, which
+then takes the declaration (one already there isn't asked for again); where the release's can't be listed either, the declaration
+as in a plain run, adding that an IR baseline still can't take it. Leaving the procedure out of the selection and the baseline's
+moving on are said beside it, so no remedy is the only one where it does nothing. A plain check is unchanged.
+
+**In the code:** `IrCombination`, `IrCombined`, `IrCombinationFinding`; `CombinedTypes`, `Baseline`, `ModuleRun` and `Check` in the CLI;
 `HaruspexConfig.AppliedToBaseline`, `ProcedureSelection`, `ConfigApplying` and `OverrideApplier`; `IrCombinationTests`, `GenerateBaselineTests`,
 `ConfigApplicationTests` and, on the server, `CombinedTypesTests`; [HAR6033](../diagnostics/HAR6033.md) to
 [HAR6036](../diagnostics/HAR6036.md), and [HAR6048](../diagnostics/HAR6048.md).
