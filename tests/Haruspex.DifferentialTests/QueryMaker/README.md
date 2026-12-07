@@ -47,7 +47,7 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   is the server's to say.
 - **Bounded.** Expressions nest at most three deep, queries two, CASE-like expressions four (the server refuses more than ten
   across subqueries), a FROM has at most three sources and a list at most six columns; each call may run ten seconds and a
-  batch fifteen minutes, shrinking included.
+  batch fifteen minutes, shrinking included, which tries at most 500 candidates for each of the first five failures.
 - **Explicit.** The batch test is `[Fact(Explicit = true)]`, so CI and the gates never run it; the generator's own tests
   (`QueryMakerTests`) need no server and run with the rest of the suite.
 

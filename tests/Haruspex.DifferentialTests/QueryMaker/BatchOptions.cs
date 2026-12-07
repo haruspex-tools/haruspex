@@ -5,7 +5,7 @@ namespace Haruspex.DifferentialTests.QueryMaker;
 /// <param name="Budget">How long it may run before it stops calling procedures, shrinking included.</param>
 /// <param name="Shrinks">How many distinct failures it shrinks; the rest are listed unshrunk.</param>
 /// <param name="ShrinkTries">How many candidates the shrinker may run for one failure.</param>
-internal sealed record BatchOptions(int Procedures = 200, TimeSpan? Budget = null, int Shrinks = 5, int ShrinkTries = 300)
+internal sealed record BatchOptions(int Procedures = 200, TimeSpan? Budget = null, int Shrinks = 5, int ShrinkTries = 500)
 {
     public TimeSpan Limit => Budget ?? TimeSpan.FromMinutes(15);
 }

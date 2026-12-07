@@ -121,7 +121,10 @@ internal static partial class Batch
                 }
             }
 
-            // Shrinking, within what is left of the budget.
+            // Shrinking, within what is left of the budget: broken claims of values first, as the likelier soundness bugs.
+            var ordered = report.Findings.OrderBy(f => f.Signature.StartsWith("claim", StringComparison.Ordinal) ? 0 : 1).ToList();
+            report.Findings.Clear();
+            report.Findings.AddRange(ordered);
             for (var i = 0; i < report.Findings.Count && i < options.Shrinks && clock.Elapsed < options.Limit; i++)
             {
                 var finding = report.Findings[i];
@@ -155,8 +158,11 @@ internal static partial class Batch
     /// <summary>Keeps the first finding of each signature: the rest break the same claim at the same place.</summary>
     private static void Note(BatchReport report, Finding finding)
     {
+        // A broken claim of a value is kept from up to three procedures, which shows whether one cause has several shapes; a type
+        // the server describes differently from one, since the first batches found many of one cause (the server's folding).
+        var most = finding.Signature.StartsWith("claim", StringComparison.Ordinal) ? 3 : 1;
         if (!report.Findings.Any(f => f.Signature == finding.Signature && f.Procedure.Name == finding.Procedure.Name)
-            && report.Findings.Count(f => f.Signature == finding.Signature) < 3)
+            && report.Findings.Count(f => f.Signature == finding.Signature) < most)
         {
             report.Findings.Add(finding);
         }
