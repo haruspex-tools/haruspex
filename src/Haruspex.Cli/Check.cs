@@ -90,7 +90,7 @@ internal static class Check
     /// What HAR6016 says of a procedure whose combined results can't be listed: a remedy that works for the baseline given. Where
     /// the release lists them, only the baseline can't: a source baseline is read with the config file, so a declaration there
     /// lists its results; an IR baseline isn't, so a declaration lists them only once it is given as its source, and one already
-    /// there isn't asked for again. Where the release can't list them either, the declaration is the release's remedy as in a
+    /// there, the procedure's or the callee's its results rest on, isn't asked for again. Where the release can't list them either, the declaration is the release's remedy as in a
     /// plain run, and an IR baseline still can't take it. Leaving the procedure out of the selection always works, and the baseline
     /// moving on does too, so no remedy is the only one where it does nothing.
     /// Why: docs/decisions/0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md.
@@ -111,12 +111,20 @@ internal static class Check
         }
 
         const string Otherwise = "Or leave the procedure out of the selection; otherwise they are known once the baseline moves on to a release whose results can be listed.";
+        // The release's results may rest on a declaration already there: the procedure's own, or a callee's its results are.
         var declared = module.Config.Procedures.OfType<DeclaredResultsOverride>().Any(p => p.Procedure.ToString() == id);
+        // A callee's declared in the release's SQL (decision 0152) isn't the config file's, which alone a baseline is read with.
+        var through = module.Database.Overrides
+            .Where(o => o.Object == id && o.Path == "results" && o.Setting == IrOverrideSetting.Results && o.Via is not null)
+            .Select(o => o.Via)
+            .FirstOrDefault(via => module.Config.Procedures.OfType<DeclaredResultsOverride>().Any(p => string.Equals(p.Procedure.ToString(), via, StringComparison.OrdinalIgnoreCase)));
         var remedy = !fromIr
             ? $"Declare them in {file} under procedures[\"{id}\"].results, as \"none\" or a JSON Schema: the baseline {shown} is read with the config file, whose declaration lists them."
             : declared
                 ? $"The baseline {shown} is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the declaration in {file}, which lists them."
-                : $"The baseline {shown} is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the config file, where a declaration under procedures[\"{id}\"].results lists them.";
+                : through is not null
+                    ? $"The baseline {shown} is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the declaration in {file} of {through}'s results, which lists them."
+                    : $"The baseline {shown} is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the config file, where a declaration under procedures[\"{id}\"].results lists them.";
         return $"{id}: {Head}, since the baseline's can't be listed, {Passes} {remedy} {Otherwise}";
     }
 

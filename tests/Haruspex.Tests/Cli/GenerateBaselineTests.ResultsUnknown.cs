@@ -86,4 +86,19 @@ public partial class GenerateBaselineTests
         Assert.Equal(0, Run(folder, "generate").ExitCode);
         Assert.Equal(Plain, Assert.Single(Run(folder, "check").Error.Split('\n'), l => l.Contains("HAR6016", StringComparison.Ordinal)));
     }
+
+    [Fact]
+    public void A_callee_s_declaration_already_there_is_named_where_an_ir_baseline_can_t_take_it()
+    {
+        // The release's caller lists its results through its callee's declared results; the IR baseline was written without the
+        // declaration, so neither lists them there. Given as its source, the baseline is read with the callee's declaration.
+        using var folder = Project(CallsDynamically, CallsDynamically, CallerAlone);
+        Assert.Equal(0, Run(folder, "generate", "release/db", "--out", "release").ExitCode);
+        folder.File("haruspex.json", CallerAlone[..^1] + DeclaredOrder);
+
+        Assert.Equal(
+            NotCombined.Replace("procedures.sql:1:1", "procedures.sql:4:1", StringComparison.Ordinal).Replace("shop.get_order:", "shop.show_order:", StringComparison.Ordinal)
+                + " The baseline release/haruspex.ir.json is an IR file, to which the config file isn't applied: given as its source (a .dacpac, a .sqlproj or a folder), it is read with the declaration in haruspex.json of shop.get_order's results, which lists them." + Otherwise,
+            ResultsUnknownSaid(folder, "release/haruspex.ir.json"));
+    }
 }

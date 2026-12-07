@@ -186,7 +186,7 @@ reason, is unchanged, and so is a plain run.
 That does nothing for an IR baseline, which isn't read with the config file, and where the declaration was already there it
 asked for what exists. The message now gives a remedy that works for the baseline given: where only the baseline's results can't
 be listed, a declaration for a source baseline, which is read with it, and for an IR baseline, giving it as its source, which
-then takes the declaration (one already there isn't asked for again); where the release's can't be listed either, the declaration
+then takes the declaration (one already there, the procedure's or a callee's its results rest on, isn't asked for again); where the release's can't be listed either, the declaration
 as in a plain run, adding that an IR baseline still can't take it. Leaving the procedure out of the selection and the baseline's
 moving on are said beside it, so no remedy is the only one where it does nothing. A plain check is unchanged.
 
