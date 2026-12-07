@@ -16,10 +16,10 @@ public class QueryMakerBatchTests
         var seed = Read("HARUSPEX_QM_SEED", 1);
         var batches = Read("HARUSPEX_QM_BATCHES", 1);
 
-        // A smaller batch, for trying a change to the generator; scarab-run.sh doesn't pass it, so a batch on a scarab has 200.
+        // A smaller batch, for trying a change to the generator; a batch has 200 procedures when it is unset.
         var procedures = Read("HARUSPEX_QM_PROCEDURES", 200);
-        // A folder to write each batch's procedures and data sets to, for reading or comparing two runs; a scarab's container
-        // is removed after its run, so this is for a run on the machine itself.
+        // A folder to write each batch's procedures and data sets to, for reading or comparing two runs; it is written on the
+        // machine the test runs on.
         var dump = Environment.GetEnvironmentVariable("HARUSPEX_QM_DUMP") is { Length: > 0 } folder ? folder : null;
         Assert.True(QueryMakerServer.Server is not null, $"{SqlServerFixture.ServerVariable} must name the server the batches run on.");
         var output = TestContext.Current.TestOutputHelper!;

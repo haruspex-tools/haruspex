@@ -84,20 +84,18 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
 
 ## Running a batch
 
-On a scarab, from the worktree, with the gates' runner, which passes the seed and the number of batches on:
+A batch runs by hand against a test server, with `HARUSPEX_TEST_SQLSERVER` naming it, as the other differential tests do:
 
 ```sh
 HARUSPEX_QM_SEED=1 HARUSPEX_QM_BATCHES=1 \
-TEST_ARGS='--project tests/Haruspex.DifferentialTests --filter-class Haruspex.DifferentialTests.QueryMaker.QueryMakerBatchTests --explicit only --output detailed' \
-~/Source/haruspex/haruspex-notes/tools/scarab/scarab-run.sh scarab-01 build test 2>&1 | tee ~/.cache/qm1-impl/seed-1.log
+dotnet test --project tests/Haruspex.DifferentialTests -c Release \
+  --filter-class Haruspex.DifferentialTests.QueryMaker.QueryMakerBatchTests --explicit only --output detailed
 ```
 
-Batch `n` of a run has the seed `HARUSPEX_QM_SEED + n`. On a machine of your own, with `HARUSPEX_TEST_SQLSERVER` set, the same
-test runs with `dotnet test`; there `HARUSPEX_QM_PROCEDURES` makes a smaller batch and `HARUSPEX_QM_DUMP` names a folder to
-write each batch's procedures and data sets to. `HARUSPEX_QM_PREFIX` names another prefix for the batch's databases (`hx`
-and up to ten lowercase letters, digits or underscores; `hxqm1_` when unset), so a reviewer's are told from the
-implementer's; the runner passes it on only if it is added to the variables it passes. The scarabs are shared: run a few
-batches at a time, never continuously.
+Batch `n` of a run has the seed `HARUSPEX_QM_SEED + n`. `HARUSPEX_QM_PROCEDURES` makes a smaller batch (200 procedures when
+unset), and `HARUSPEX_QM_DUMP` names a folder to write each batch's procedures and data sets to. `HARUSPEX_QM_PREFIX` names
+another prefix for the batch's databases (`hx` and up to ten lowercase letters, digits or underscores; `hxqm1_` when unset),
+so two people's batches on one server are told apart. Run a few batches at a time, never continuously and never in CI.
 
 ## Reading a finding
 
