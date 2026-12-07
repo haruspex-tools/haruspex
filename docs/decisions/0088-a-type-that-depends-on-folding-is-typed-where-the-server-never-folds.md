@@ -6,6 +6,10 @@
 `CASE` or `IIF` over JSON is typed by the place it nests, and `IS NOT NULL` counts as never folded only at a level known to be
 160 or above.
 
+**Amended** by [decision 0182](0182-a-case-or-coalesce-the-server-folds-is-typed-as-the-result-it-folds-to.md) (7 Dec 2026): a
+`CASE`, `IIF` or `COALESCE` the server folds to one result haruspex works out is typed as that result, and one it may fold is
+unknown only where folding changes the type.
+
 **Decision.** Where a type depends on whether SQL Server folds part of an expression to a constant, haruspex types it only
 where the server never folds that part, at every compatibility level from 130 to 170, with and without `OPTION (RECOMPILE)`,
 and leaves it unknown elsewhere, saying what the server does. That covers two questions, each with its own rule:
