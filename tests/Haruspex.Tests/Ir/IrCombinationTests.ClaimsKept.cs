@@ -121,4 +121,43 @@ public partial class IrCombinationTests
             "the claims declared of its results aren't in effect where the baseline's values are wider (its declared results, where the baseline infers its own)",
             finding.What);
     }
+
+    /// <summary>A caller of <see cref="GetOrder"/>, whose results are the callee's.</summary>
+    private const string ShowOrder = "CREATE PROCEDURE shop.show_order AS EXEC shop.get_order @order_id = 1;";
+
+    /// <summary>A document whose caller's results rest on its callee's declared results, as inference records the claim.</summary>
+    private static IrDocument Inherited(IrDocument document) => document with
+    {
+        Overrides = [new IrOverride("shop.show_order", "results", IrOverrideSetting.Results, "It returns the order's id and status.") { Via = "shop.get_order" }],
+    };
+
+    [Fact]
+    public void Results_a_caller_inherits_through_a_declaration_are_said_out_of_effect_where_the_baseline_infers_its_own()
+    {
+        // The caller's results rest on its callee's declaration in the release, and the deployed caller's on what its callee
+        // infers: the combined results take the baseline's inference too, so "declared, not inferred, through" the callee isn't
+        // true of what the deployed database returns.
+        var baseline = Infer(GetOrder + "\nGO\n" + ShowOrder);
+        var candidate = Inherited(Infer(GetOrder + "\nGO\n" + ShowOrder));
+
+        var combined = Combine(baseline, candidate);
+
+        Assert.Empty(combined.Document.Overrides);
+        Assert.Equal(
+            ["claims out of effect: shop.show_order results: the claims declared of its results aren't in effect where the baseline's values are wider (its results declared through shop.get_order, where the baseline infers its own)"],
+            combined.Findings.Select(f => f.ToString()));
+    }
+
+    [Fact]
+    public void Results_a_caller_inherits_through_a_declaration_the_baseline_rests_on_too_are_kept()
+    {
+        // The deployed caller's results rest on the same declaration (an IR file written with it, or a source read with it), so the
+        // combined results do too.
+        var document = Inherited(Infer(GetOrder + "\nGO\n" + ShowOrder));
+
+        var combined = Combine(document, document);
+
+        Assert.Empty(combined.Findings);
+        Assert.Equal(document.Overrides, combined.Document.Overrides);
+    }
 }

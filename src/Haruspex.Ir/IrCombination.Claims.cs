@@ -8,7 +8,8 @@ public static partial class IrCombination
     {
         /// <summary>
         /// The candidate's claims declared of a place in results both list (a field's not-null, type or exact values), and its
-        /// declared results where the baseline infers its own, that the combined value no longer rests on, each said, once for the
+        /// declared results, or a callee's declared results that its results are, where the baseline infers its own, that the
+        /// combined value no longer rests on, each said, once for the
         /// object: the baseline's value there is wider, so the widened one holds of both databases without the claim, and keeping
         /// the claim would say a declaration is in effect that isn't.
         /// The baseline was an IR file written before the claim, or a source whose procedure couldn't take it, where the config
@@ -49,6 +50,19 @@ public static partial class IrCombination
                 {
                     widened.Add(declared);
                     claims.Add("its declared results, where the baseline infers its own");
+                }
+
+                // A caller's results that rest on a callee's declared results (inference's claim, through the callee) rest on it
+                // only where the callee's results can't be listed. A baseline whose caller makes no such claim lists the results by
+                // inference, so the combined results take what it infers too, and the claim through the callee isn't true of them.
+                foreach (var inherited in candidate.Overrides.Where(o => o.Object == obj.Id && o.Via is not null && o.Path == "results" && o.Setting == IrOverrideSetting.Results))
+                {
+                    if (baseline.Objects.FirstOrDefault(o => o.Id == obj.Id) is { Results: not null }
+                        && !baseline.Overrides.Any(o => o.Object == obj.Id && o.Via == inherited.Via && o.Path == "results" && o.Setting == IrOverrideSetting.Results))
+                    {
+                        widened.Add(inherited);
+                        claims.Add($"its results declared through {inherited.Via}, where the baseline infers its own");
+                    }
                 }
 
                 if (claims.Count > 0)

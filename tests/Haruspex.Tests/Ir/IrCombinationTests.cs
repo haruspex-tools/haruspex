@@ -559,9 +559,11 @@ public partial class IrCombinationTests
     }
 
     [Fact]
-    public void Where_both_list_the_results_the_candidate_s_unknowns_and_claims_in_them_stay()
+    public void Where_both_list_the_results_the_candidate_s_unknowns_and_the_claims_both_rest_on_stay()
     {
-        var baseline = Infer(GetOrder);
+        // The baseline's results rest on the same declared callee, so the claim through it holds of both; where the baseline's
+        // rest on none, the claim is left out and said (IrCombinationTests.ClaimsKept).
+        var baseline = Claimed(Infer(GetOrder));
         var candidate = Claimed(Infer(Edit(GetOrder, "o.status FROM", "o.state AS status FROM")));
 
         var combined = Combine(baseline, candidate).Document;

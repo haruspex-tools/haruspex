@@ -130,7 +130,11 @@ widened). A claim on a key only the release returns is kept: the baseline never 
 adds is said by HAR6035. Nor are a release's declared results kept where the baseline infers its own, whether it infers them
 otherwise or alike: the combined results take the baseline's inference too, so "declared, not inferred" isn't true of what the
 deployed database returns, and the generated schema would say it of a key only the baseline sends. They are kept where the
-baseline declares its results as well. This closes a hole that was already there for an IR baseline written before a claim: the combined IR kept
+baseline declares its results as well. Nor, for the same reason, is a caller's claim that its results are a callee's declared
+results (made by inference, through the callee) kept where the baseline's caller makes no such claim: its callee's results are
+inferred there, so the combined results take that inference too, and the generated schema would say "declared, not inferred,
+through" the callee of a row with a key only the baseline sends. The warning names it for the caller (amended 7 Dec 2026, CM18),
+whether or not the callee is selected. This closes a hole that was already there for an IR baseline written before a claim: the combined IR kept
 the claim, though the combined type had widened it away (a not-null claim on a nullable value, for one).
 
 `check --baseline` reads the baseline the same way, so it judges by the same rules
