@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Haruspex.Ir;
 
 namespace Haruspex.DifferentialTests.QueryMaker;
@@ -49,9 +51,21 @@ internal static class KnownDifferences
     /// </summary>
     public const string WithoutArrayWrapper = "documented: FOR JSON WITHOUT_ARRAY_WRAPPER over several rows is several values";
 
-    /// <summary>The known cause of a broken claim, or null: only JSON text that is several values, where the IR claims no bound on the rows.</summary>
+    /// <summary>
+    /// The same limit reached through a column: a <c>FOR JSON … WITHOUT_ARRAY_WRAPPER</c> subquery is JSON text, claimed as
+    /// one object, and over several rows its text is several objects, which no parser accepts either. The README words the
+    /// limit for a query's result; its reason, that the claim can't be silently wrong, holds for the column too.
+    /// </summary>
+    public const string WithoutArrayWrapperColumn = "documented, through a column: a FOR JSON WITHOUT_ARRAY_WRAPPER subquery over several rows is several values";
+
+    /// <summary>
+    /// The known cause of a broken claim, or null: only JSON text that is several values, as a result the IR claims no bound
+    /// on the rows of, or as a column's text that is objects separated by commas, two or more, and nothing else.
+    /// </summary>
     public static string? Of(Validation.Violation violation, IrObject target)
     {
+        if (violation.Claim == "a string holding JSON" && SeveralObjects(violation.Value))
+            return WithoutArrayWrapperColumn;
         if (violation.Claim != "valid JSON" || !violation.Value.Contains("is invalid after a single JSON value", StringComparison.Ordinal))
             return null;
         var index = violation.Path.StartsWith("results[", StringComparison.Ordinal) && violation.Path.EndsWith(']')
@@ -60,6 +74,31 @@ internal static class KnownDifferences
             && results[index] is { Encoding: IrEncoding.Json, Cardinality: IrCardinality.Many }
             ? WithoutArrayWrapper
             : null;
+    }
+
+    // Whether a violation's value, written as a JSON string and not cut short, holds text that is not JSON but in brackets is
+    // an array of two or more objects: what WITHOUT_ARRAY_WRAPPER writes over several rows.
+    private static bool SeveralObjects(string value)
+    {
+        try
+        {
+            if (JsonNode.Parse(value) is not JsonValue quoted || !quoted.TryGetValue<string>(out var text))
+                return false;
+            try
+            {
+                JsonNode.Parse(text);
+                return false;
+            }
+            catch (JsonException)
+            {
+            }
+
+            return JsonNode.Parse("[" + text + "]") is JsonArray { Count: >= 2 } items && items.All(i => i is JsonObject);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     /// <summary>A type's name and the numbers in its parentheses, with <c>max</c> as the largest.</summary>

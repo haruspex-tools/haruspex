@@ -32,7 +32,8 @@ SQLsmith do for database engines; here the oracle is the engine itself, and what
    next identity is the one a fresh load gives, and fails if not; it counts calls whose rollback found more than one
    transaction open, and each write form's calls and run errors. One broken claim is set aside the same
    way, as a limit the Inference README documents: a `FOR JSON … WITHOUT_ARRAY_WRAPPER` result the IR doesn't bound to one
-   row is claimed as one object, and over several rows its text is several values, which no parser accepts.
+   row is claimed as one object, and over several rows its text is several values, which no parser accepts; and the same
+   text in a column, from such a subquery, counted under a cause of its own since the README words the limit for a result.
 6. **Shrinks** the first few failures ([`Shrinker`](Shrinker.cs)): the body first, then the data, keeping each change while
    the case still breaks the same claim at the same place. The finding's message is then the shrunk case's, not the first
    procedure's.
@@ -55,7 +56,7 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   `FOR JSON` (`PATH` with nested names, `AUTO`, `ROOT`, `WITHOUT_ARRAY_WRAPPER`, `INCLUDE_NULL_VALUES`) as the result or a
   subquery, `JSON_VALUE`, `JSON_QUERY`, `JSON_MODIFY`, `ISJSON`, `JSON_PATH_EXISTS`, `OPENJSON` with and without `WITH`, the
   constructors and their aggregates, and a `CASE` of JSON or text, over a column of JSON text, a json column and a
-  parameter of JSON. And writes with `OUTPUT` ([`Generator.Writes`](Generator.Writes.cs)): `INSERT … VALUES` and
+  parameter of JSON. And writes with `OUTPUT` ([`Generator.Writes.cs`](Generator.Writes.cs)): `INSERT … VALUES` and
   `INSERT … SELECT`, `UPDATE` and `DELETE` over joins and `APPLY` (one of one row, `CROSS APPLY (SELECT TOP (1) …)`, among
   them), through a CTE or a derived table, of one table or a join, with `TOP`, and `MERGE` with each action, `$action` and
   a source of matching or fresh keys. What the server refuses (4405, 4406, 271, 8672 and the like) is avoided by

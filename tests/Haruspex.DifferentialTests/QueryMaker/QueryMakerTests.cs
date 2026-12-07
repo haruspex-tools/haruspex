@@ -188,4 +188,20 @@ public class QueryMakerTests
         Assert.Null(KnownDifferences.Of(several, one.Object!));
         Assert.Null(KnownDifferences.Of(broken, many.Object!));
     }
+
+    [Theory]
+    [InlineData("\"{\\\"c1\\\":false},{\\\"c1\\\":true}\"", true)]
+    [InlineData("\"{\\\"c1\\\":false}\"", false)]
+    [InlineData("\"{\\\"c1\\\":false},1\"", false)]
+    [InlineData("\"{\\\"c1\\\":fal\"", false)]
+    [InlineData("\"x\"", false)]
+    [InlineData("42", false)]
+    public void Only_a_column_s_text_of_several_objects_is_set_aside_as_without_array_wrapper(string value, bool setAside)
+    {
+        var scratch = Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N"));
+        var target = Inference.Infer("CREATE PROCEDURE qm.p AS SELECT (SELECT s.active AS c1 FROM qm.station AS s FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS c1;", scratch).Object!;
+        var violation = new Validation.Violation("qm.p", "results[0][0].c1", "a string holding JSON", value);
+
+        Assert.Equal(setAside, KnownDifferences.Of(violation, target) is not null);
+    }
 }
