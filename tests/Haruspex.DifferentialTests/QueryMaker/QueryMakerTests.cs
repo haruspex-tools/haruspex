@@ -1,0 +1,117 @@
+using Haruspex.Ir;
+
+namespace Haruspex.DifferentialTests.QueryMaker;
+
+/// <summary>The query maker's own tests, which need no server: they run with the rest of the suite.</summary>
+public class QueryMakerTests
+{
+    [Fact]
+    public void The_same_seed_gives_the_same_procedures_and_data_byte_for_byte()
+    {
+        var first = Enumerable.Range(1, 50).Select(new Generator(7).Procedure).Select(p => p.Text).ToList();
+        var again = Enumerable.Range(1, 50).Select(new Generator(7).Procedure).Select(p => p.Text).ToList();
+        var other = Enumerable.Range(1, 50).Select(new Generator(8).Procedure).Select(p => p.Text).ToList();
+
+        Assert.Equal(first, again);
+        Assert.NotEqual(first, other);
+        Assert.Equal(DataMaker.Sets(7).Select(s => s.Script), DataMaker.Sets(7).Select(s => s.Script));
+        Assert.NotEqual(DataMaker.Sets(7).Select(s => s.Script), DataMaker.Sets(8).Select(s => s.Script));
+    }
+
+    [Fact]
+    public void A_procedure_does_not_depend_on_the_ones_made_before_it()
+    {
+        var generator = new Generator(11);
+        var alone = generator.Procedure(9).Text;
+        foreach (var i in Enumerable.Range(1, 8))
+            _ = generator.Procedure(i);
+
+        Assert.Equal(alone, generator.Procedure(9).Text);
+    }
+
+    [Fact]
+    public void Haruspex_reads_every_generated_procedure_without_an_error()
+    {
+        var scratch = Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N"));
+        var refused = Enumerable.Range(1, 100)
+            .Select(new Generator(3).Procedure)
+            .Select(p => (p, Inference.Infer(p.Text, Path.Combine(scratch, p.Name))))
+            .Where(r => r.Item2.Refusal is not null)
+            .Select(r => $"{r.p.Name}: {r.Item2.Refusal}\n{r.p.Text}")
+            .ToList();
+
+        Assert.True(refused.Count == 0, "haruspex refused generated procedures:\n" + string.Join("\n", refused));
+    }
+
+    [Fact]
+    public void A_share_of_procedures_uses_a_form_haruspex_does_not_model()
+    {
+        var share = Enumerable.Range(1, 400).Select(new Generator(5).Procedure).Count(p => p.Unmodelled) / 400.0;
+
+        Assert.InRange(share, Generator.UnmodelledShare - 0.05, Generator.UnmodelledShare + 0.05);
+    }
+
+    [Fact]
+    public void The_schema_the_generator_knows_is_the_one_the_script_creates()
+    {
+        // Each table read whole, as haruspex reads the script: the same columns, in order, of the same types; and every column
+        // the generator thinks NOT NULL and not computed is never null.
+        var scratch = Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N"));
+        foreach (var table in Schema.Tables)
+        {
+            var inferred = Inference.Infer($"CREATE PROCEDURE qm.read_all AS SELECT * FROM {table.Name};", scratch);
+            var ir = inferred.Ir ?? throw new InvalidOperationException(inferred.Refusal);
+            var row = (IrRef)((IrArray)inferred.Object!.Results![0].Type).Items;
+            var fields = ir.Types[row.Name].Fields;
+
+            Assert.Equal(table.Columns.Select(c => c.Name), fields.Select(f => f.Name));
+            Assert.Equal(table.Columns.Select(c => c.Type.Replace(" ", "", StringComparison.Ordinal)),
+                fields.Select(f => ((IrScalar)f.Type).Sql!.Replace(" ", "", StringComparison.Ordinal)));
+            foreach (var (column, field) in table.Columns.Zip(fields))
+            {
+                if (!column.Computed)
+                    Assert.True(column.Nullable == (field.NullableBecause.Count > 0), $"{table.Name}.{column.Name}");
+            }
+        }
+    }
+
+    [Fact]
+    public void Every_data_set_keeps_the_schema_s_keys_and_foreign_keys()
+    {
+        foreach (var set in DataMaker.Sets(13).Concat(DataMaker.Sets(14)))
+        {
+            var stations = set.Rows.Where(r => r.Table == Schema.Station).Select(r => r["station_id"]).ToList();
+            var instruments = set.Rows.Where(r => r.Table == Schema.Instrument).Select(r => r["instrument_id"]).ToList();
+            Assert.Equal(stations.Count, stations.Distinct().Count());
+            Assert.Equal(instruments.Count, instruments.Distinct().Count());
+            Assert.All(set.Rows.Where(r => r.Table == Schema.Instrument), r => Assert.True(r["station_id"] == "NULL" || stations.Contains(r["station_id"])));
+            Assert.All(set.Rows.Where(r => r.Table == Schema.Reading), r => Assert.Contains(r["instrument_id"], instruments));
+        }
+    }
+
+    [Fact]
+    public void A_claim_broken_in_two_rows_or_columns_is_one_finding()
+    {
+        var first = new Validation.Violation("qm.p0001", "results[0][3].c2", "a value that is never null", "null");
+        var second = new Validation.Violation("qm.p0007", "results[0][11].c5", "a value that is never null", "null");
+        var elsewhere = new Validation.Violation("qm.p0001", "results[1][0].c2", "a value that is never null", "null");
+
+        Assert.Equal(Batch.Signature(first), Batch.Signature(second));
+        Assert.NotEqual(Batch.Signature(first), Batch.Signature(elsewhere));
+    }
+
+    [Fact]
+    public async Task The_shrinker_keeps_only_what_the_failure_needs()
+    {
+        // A planted failure: any body that still calls LEN fails, whatever the data.
+        var procedure = Enumerable.Range(1, 200).Select(new Generator(21).Procedure).First(p => p.Text.Contains("LEN(", StringComparison.Ordinal) && p.Text.Length > 400);
+        var data = DataMaker.Sets(21)[1];
+        static Task<bool> Fails(Node body, DataSet _) => Task.FromResult(body.ToString().Contains("LEN(", StringComparison.Ordinal));
+
+        var (body, shrunk, _) = await Shrinker.ShrinkAsync(procedure.Body, data, Fails, budget: 5000);
+
+        Assert.Contains("LEN(", body.ToString(), StringComparison.Ordinal);
+        Assert.True(body.ToString().Length < 120, body.ToString());
+        Assert.Empty(shrunk.Rows);
+    }
+}

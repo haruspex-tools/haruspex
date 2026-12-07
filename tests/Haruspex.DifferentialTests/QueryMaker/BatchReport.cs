@@ -1,0 +1,87 @@
+using System.Globalization;
+using System.Text;
+
+namespace Haruspex.DifferentialTests.QueryMaker;
+
+/// <summary>What a batch did, counted.</summary>
+internal sealed class BatchReport(int seed)
+{
+    public int Seed { get; } = seed;
+
+    public int Generated { get; set; }
+
+    public int Unmodelled { get; set; }
+
+    /// <summary>The SHA-256 of every procedure's text and every data set's script, so two runs of a seed can be compared at a glance.</summary>
+    public string Digest { get; set; } = "";
+
+    public int Created { get; set; }
+
+    public int Inferred { get; set; }
+
+    /// <summary>Procedures whose result sets haruspex lists, with every column typed.</summary>
+    public int Typed { get; set; }
+
+    /// <summary>Procedures whose result sets haruspex lists, with some column unknown.</summary>
+    public int PartlyUnknown { get; set; }
+
+    public int Calls { get; set; }
+
+    public int Validated { get; set; }
+
+    public bool StoppedAtBudget { get; set; }
+
+    public TimeSpan Elapsed { get; set; }
+
+    public SortedDictionary<string, int> Refused { get; } = new(StringComparer.Ordinal);
+
+    public SortedDictionary<string, int> CreateErrors { get; } = new(StringComparer.Ordinal);
+
+    public SortedDictionary<string, int> RunErrors { get; } = new(StringComparer.Ordinal);
+
+    public SortedDictionary<string, int> RowsRefused { get; } = new(StringComparer.Ordinal);
+
+    public SortedDictionary<string, int> RowsInserted { get; } = new(StringComparer.Ordinal);
+
+    public SortedDictionary<string, int> ClaimsChecked { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Procedures haruspex leaves partly or wholly unknown whose first result set the server describes, by reason.</summary>
+    public SortedDictionary<string, int> UnknownsDescribed { get; } = new(StringComparer.Ordinal);
+
+    public SortedDictionary<string, int> Forms { get; } = new(StringComparer.Ordinal);
+
+    public List<Finding> Findings { get; } = [];
+
+    public string Summary()
+    {
+        var text = new StringBuilder();
+        text.Append(CultureInfo.InvariantCulture, $"== QM1 batch, seed {Seed}: {Elapsed.TotalSeconds:F0} s{(StoppedAtBudget ? ", stopped at its time budget" : "")}\n");
+        text.Append(CultureInfo.InvariantCulture, $"digest {Digest}\n");
+        text.Append(CultureInfo.InvariantCulture, $"generated {Generated} ({Unmodelled} with a form haruspex doesn't model); created on the server {Created}; inferred by haruspex {Inferred} (results listed and every column typed {Typed}, partly unknown {PartlyUnknown})\n");
+        text.Append(CultureInfo.InvariantCulture, $"calls {Calls}, validated {Validated}\n");
+        Section(text, "haruspex refused", Refused);
+        Section(text, "server refused CREATE, by error (generator faults)", CreateErrors);
+        Section(text, "run errors, by error (generator faults or data, never validated)", RunErrors);
+        Section(text, "rows inserted, by table and data set", RowsInserted);
+        Section(text, "rows the server refused, by table and data set", RowsRefused);
+        Section(text, "claims checked, by kind (once for each call validated)", ClaimsChecked);
+        Section(text, "unknowns the server describes, by reason", UnknownsDescribed);
+        Section(text, "forms generated (procedures using each)", Forms);
+        text.Append(CultureInfo.InvariantCulture, $"findings {Findings.Count}\n");
+        foreach (var finding in Findings)
+            text.Append("  ").Append(finding.Signature).Append('\n');
+        return text.ToString();
+    }
+
+    private static void Section(StringBuilder text, string title, SortedDictionary<string, int> counts)
+    {
+        text.Append(title).Append(':');
+        if (counts.Count == 0)
+            text.Append(" none");
+        foreach (var (key, count) in counts)
+            text.Append(CultureInfo.InvariantCulture, $"\n  {key}: {count}");
+        text.Append('\n');
+    }
+
+    public static void Count(SortedDictionary<string, int> counts, string key) => counts[key] = counts.GetValueOrDefault(key) + 1;
+}
