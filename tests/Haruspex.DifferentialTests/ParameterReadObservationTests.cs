@@ -1,0 +1,259 @@
+using Haruspex.DifferentialTests.Server;
+
+namespace Haruspex.DifferentialTests;
+
+/// <summary>
+/// What a procedure's reads of a JSON parameter keep, refuse and lose, observed and kept as tests: what a schema inferred from
+/// those reads would rest on. Such a schema may refuse only a value a read certain to run fails on, or one no read keeps, so each
+/// rule below is one of those: what a read keeps, what it fails on, and when a read is certain to run. Observed on SQL Server 2025 RTM-CU10, at compatibility levels 160 and 170 alike.
+/// </summary>
+public class ParameterReadObservationTests(SqlServerFixture server)
+{
+    /// <summary>The outcome of <paramref name="call"/> after <paramref name="setup"/>, as <see cref="CallOutcome.ToString"/> writes it.</summary>
+    private async Task<string> Run(string call, params string[] setup) => (await ObservedCall.Run(server, setup, call)).ToString();
+
+    /// <summary>
+    /// <c>OPENJSON … WITH</c> converts a value from its JSON text, as a string is converted: so an integer column takes <c>"3"</c>
+    /// and <c>""</c>, and refuses <c>3.0</c> and <c>1e3</c>, which a cast of the number would take. An object or an array is NULL
+    /// under lax, and an error under strict, whatever the column's type.
+    /// </summary>
+    [Theory]
+    [InlineData("int", "3", "lax", "a: 3")]
+    [InlineData("int", "\"3\"", "lax", "a: 3")]
+    [InlineData("int", "\" 3 \"", "lax", "a: 3")]
+    [InlineData("int", "\"\"", "lax", "a: 0")]
+    [InlineData("int", "3.0", "lax", " ! 245")]
+    [InlineData("int", "1e3", "lax", " ! 245")]
+    [InlineData("int", "true", "lax", " ! 245")]
+    [InlineData("int", "\"abc\"", "lax", " ! 245")]
+    [InlineData("int", "2147483648", "lax", " ! 248")]
+    [InlineData("int", "-2147483648", "lax", "a: -2147483648")]
+    [InlineData("tinyint", "-1", "lax", " ! 244")]
+    [InlineData("int", "null", "strict", "a: null")]
+    [InlineData("int", "{\"x\":1}", "lax", "a: null")]
+    [InlineData("int", "[1]", "lax", "a: null")]
+    [InlineData("int", "{\"x\":1}", "strict", " ! 13624")]
+    [InlineData("bigint", "9007199254740993", "lax", "a: 9007199254740993")]
+    [InlineData("bigint", "\"9007199254740993\"", "lax", "a: 9007199254740993")]
+    [InlineData("bigint", "1e3", "lax", " ! 8114")]
+    [InlineData("bigint", "9223372036854775808", "lax", " ! 8115")]
+    [InlineData("bit", "true", "lax", "a: True")]
+    [InlineData("bit", "false", "lax", "a: False")]
+    [InlineData("bit", "3", "lax", "a: True")]
+    [InlineData("bit", "99999999999999999999", "lax", "a: True")]
+    [InlineData("bit", "\"true\"", "lax", "a: True")]
+    [InlineData("bit", "3.5", "lax", " ! 245")]
+    [InlineData("decimal(5,2)", "1.23456", "lax", "a: 1.23")]
+    [InlineData("decimal(5,2)", "\"3.5\"", "lax", "a: 3.50")]
+    [InlineData("decimal(5,2)", "999.994", "lax", "a: 999.99")]
+    // Rounded past its range: an error under this session's ARITHABORT on, NULL under a caller's ARITHABORT off. Lost either way.
+    [InlineData("decimal(5,2)", "999.995", "lax", " ! 8115")]
+    [InlineData("decimal(5,2)", "1000", "lax", " ! 8115")]
+    [InlineData("decimal(5,2)", "1e-7", "lax", " ! 8114")]
+    [InlineData("decimal(5,2)", "true", "lax", " ! 8114")]
+    [InlineData("money", "1e3", "lax", " ! 235")]
+    [InlineData("float", "1e3", "lax", "a: 1000")]
+    [InlineData("float", "\"3.5\"", "lax", "a: 3.5")]
+    [InlineData("float", "true", "lax", " ! 8114")]
+    [InlineData("date", "\"2024-01-31\"", "lax", "a: 01/31/2024 00:00:00")]
+    [InlineData("date", "\"2024-01-31T10:20:30\"", "lax", "a: 01/31/2024 00:00:00")]
+    [InlineData("date", "3", "lax", " ! 241")]
+    [InlineData("date", "true", "lax", " ! 241")]
+    // A number's text may be a date: 2024 and 20240131 are, 10 isn't. So a date column keeps some numbers.
+    [InlineData("datetime2", "20240131", "lax", "a: 01/31/2024 00:00:00")]
+    [InlineData("date", "2024", "lax", "a: 01/01/2024 00:00:00")]
+    [InlineData("time", "1200", "lax", "a: 00:00:00")]
+    [InlineData("date", "10", "lax", " ! 241")]
+    [InlineData("uniqueidentifier", "\"6f9619ff-8b86-d011-b42d-00c04fd430c8\"", "lax", "a: 6f9619ff-8b86-d011-b42d-00c04fd430c8")]
+    [InlineData("uniqueidentifier", "3", "lax", " ! 8169")]
+    [InlineData("uniqueidentifier", "12345678901234567890123456789012", "lax", " ! 8169")]
+    [InlineData("uniqueidentifier", "true", "lax", " ! 8169")]
+    [InlineData("nvarchar(5)", "\"abcdefgh\"", "lax", "a: abcde")]
+    [InlineData("nvarchar(5)", "1e3", "lax", "a: 1e3")]
+    [InlineData("nvarchar(5)", "true", "lax", "a: true")]
+    [InlineData("nvarchar(5)", "123456", "lax", "a: 12345")]
+    [InlineData("nvarchar(max)", "{\"x\":1}", "lax", "a: null")]
+    public async Task A_with_column_converts_a_value_from_its_json_text(string type, string value, string mode, string outcome) =>
+        Assert.Equal(outcome, await Run($"DECLARE @p nvarchar(max) = N'{{\"a\":{value}}}'; SELECT a FROM OPENJSON(@p) WITH (a {type} '{mode} $.a');"));
+
+    /// <summary>
+    /// A <c>varchar(n)</c> column counts bytes of its collation's code page, so under UTF-8 a string of n characters may be cut, and
+    /// one it keeps whole is never more than n characters long: a maximum of n characters never refuses a string it keeps.
+    /// </summary>
+    [Theory]
+    [InlineData("\"éé\"", "a,b: éé,4")]
+    [InlineData("\"ééé\"", "a,b: éé,4")]
+    [InlineData("\"abcde\"", "a,b: abcde,5")]
+    public async Task A_varchar_column_counts_bytes_so_a_string_it_keeps_has_at_most_n_characters(string value, string outcome) =>
+        Assert.Equal(outcome, await Run($$"""
+            DECLARE @p nvarchar(max) = N'{"a":{{value}}}';
+            SELECT a, DATALENGTH(a) AS b FROM OPENJSON(@p) WITH (a varchar(5) COLLATE Latin1_General_100_CI_AS_SC_UTF8 '$.a');
+            """));
+
+    /// <summary>
+    /// <c>JSON_VALUE</c> keeps a scalar's text, and gives NULL under lax, or an error under strict, for an object or an array;
+    /// <c>JSON_QUERY</c> and an <c>AS JSON</c> column keep an object or an array and give NULL, or an error, for a scalar.
+    /// </summary>
+    [Theory]
+    [InlineData("JSON_VALUE(@p, '$.a')", "{\"a\":1e3}", "a: 1e3")]
+    [InlineData("JSON_VALUE(@p, '$.a')", "{\"a\":true}", "a: true")]
+    [InlineData("JSON_VALUE(@p, '$.a')", "{\"a\":{\"x\":1}}", "a: null")]
+    [InlineData("JSON_VALUE(@p, 'strict $.a')", "{\"a\":[1]}", " ! 13623")]
+    [InlineData("JSON_VALUE(@p, 'strict $.a')", "{\"a\":null}", "a: null")]
+    [InlineData("JSON_QUERY(@p, '$.a')", "{\"a\":\"x\"}", "a: null")]
+    [InlineData("JSON_QUERY(@p, 'strict $.a')", "{\"a\":3}", " ! 13624")]
+    [InlineData("JSON_QUERY(@p, '$.a')", "{\"a\":[1,{\"y\":2}]}", "a: [1,{\"y\":2}]")]
+    [InlineData("(SELECT a FROM OPENJSON(@p) WITH (a nvarchar(max) '$.a' AS JSON))", "{\"a\":3}", "a: null")]
+    [InlineData("(SELECT a FROM OPENJSON(@p) WITH (a nvarchar(max) 'strict $.a' AS JSON))", "{\"a\":3}", " ! 13624")]
+    [InlineData("(SELECT a FROM OPENJSON(@p) WITH (a nvarchar(max) '$.a' AS JSON))", "{\"a\":{}}", "a: {}")]
+    public async Task Json_value_keeps_a_scalar_and_json_query_an_object_or_array(string read, string json, string outcome) =>
+        Assert.Equal(outcome, await Run($"DECLARE @p nvarchar(max) = N'{json}'; SELECT {read} AS a;"));
+
+    /// <summary>
+    /// <c>OPENJSON</c> reads only an object or an array: any other text fails the call, under a parameter of each type, and NULL
+    /// gives no rows. A <c>json</c> parameter refuses a scalar as soon as it is given one. With <c>WITH</c>, an array's items are
+    /// rows, an object is one row, and an empty array or object is no row, so a strict column never fails on it.
+    /// </summary>
+    [Theory]
+    [InlineData("nvarchar(max)", "N'[{\"a\":1},{\"a\":2}]'", "a: 1;2")]
+    [InlineData("nvarchar(max)", "N'{\"a\":1}'", "a: 1")]
+    [InlineData("nvarchar(max)", "N'[]'", "a: ")]
+    [InlineData("nvarchar(max)", "N'{}'", "a: ")]
+    [InlineData("nvarchar(max)", "N'3'", " ! 13609")]
+    [InlineData("nvarchar(max)", "N'\"x\"'", " ! 13609")]
+    [InlineData("nvarchar(max)", "N'null'", " ! 13609")]
+    [InlineData("nvarchar(max)", "NULL", "a: ")]
+    [InlineData("varchar(max)", "'3'", " ! 13609")]
+    [InlineData("json", "N'[{\"a\":1}]'", "a: 1")]
+    [InlineData("json", "N'3'", " ! 13609")]
+    [InlineData("json", "N'null'", " ! 13609")]
+    public async Task Openjson_with_reads_an_object_or_an_array_of_objects_and_fails_on_anything_else(string type, string argument, string outcome) =>
+        Assert.Equal(outcome, await Run(
+            $"EXEC dbo.obs_lines @p = {argument};",
+            $"CREATE PROCEDURE dbo.obs_lines @p {type} AS SELECT a FROM OPENJSON(@p) WITH (a int 'strict $.a');"));
+
+    /// <summary>
+    /// Under a lax path an item of the array that isn't an object is a row of NULLs, so whatever it held is lost; under a strict one
+    /// it fails the call.
+    /// </summary>
+    [Theory]
+    [InlineData("lax", "a: 1;null;null;null")]
+    [InlineData("strict", " ! 13608")]
+    public async Task An_item_that_is_not_an_object_is_a_row_of_nulls_under_lax_and_an_error_under_strict(string mode, string outcome) =>
+        Assert.Equal(outcome, await Run($"DECLARE @p nvarchar(max) = N'[{{\"a\":1}},3,[1],null]'; SELECT a FROM OPENJSON(@p) WITH (a int '{mode} $.a');"));
+
+    /// <summary>
+    /// A key is found only as it is cased, and of two keys alike the first is read, by every read and under strict without an
+    /// error. A <c>WITH</c> column with no path reads the key spelled as the column is named.
+    /// </summary>
+    [Theory]
+    [InlineData("{\"Sku\":\"a\"}", "SELECT JSON_VALUE(@p, '$.sku') AS a;", "a: null")]
+    [InlineData("{\"Sku\":\"a\"}", "SELECT JSON_VALUE(@p, 'strict $.sku') AS a;", " ! 13608")]
+    [InlineData("{\"Sku\":\"a\",\"sku\":\"b\"}", "SELECT JSON_VALUE(@p, '$.sku') AS a;", "a: b")]
+    [InlineData("{\"a\":1,\"a\":2}", "SELECT JSON_VALUE(@p, 'strict $.a') AS a;", "a: 1")]
+    [InlineData("{\"a\":\"x\",\"a\":{\"y\":1}}", "SELECT JSON_QUERY(@p, '$.a') AS a;", "a: null")]
+    [InlineData("{\"a\":1,\"a\":2}", "SELECT a FROM OPENJSON(@p) WITH (a int 'strict $.a');", "a: 1")]
+    [InlineData("{\"Qty\":7,\"qty\":8}", "SELECT qty AS a FROM OPENJSON(@p) WITH (qty int);", "a: 8")]
+    [InlineData("{\"order id\":7}", "SELECT [order id] AS a FROM OPENJSON(@p) WITH ([order id] int);", "a: 7")]
+    [InlineData("{\"a.b\":7,\"a\":{\"b\":8}}", "SELECT JSON_VALUE(@p, '$.\"a.b\"') AS a;", "a: 7")]
+    public async Task A_key_is_found_as_it_is_cased_and_the_first_of_two_is_read(string json, string read, string outcome) =>
+        Assert.Equal(outcome, await Run($"DECLARE @p nvarchar(max) = N'{json}'; {read}"));
+
+    /// <summary>
+    /// A strict read that runs fails the call when its key is missing: each form the inference takes as certain to run, given
+    /// <c>{"b":1}</c>, or <c>[{"a":1},{"b":1}]</c> for a row source.
+    /// </summary>
+    [Theory]
+    [InlineData("SET @v = JSON_VALUE(@p, 'strict $.a');")]
+    [InlineData("SET @v = JSON_QUERY(@p, 'strict $.a');")]
+    [InlineData("DECLARE @w nvarchar(100) = JSON_VALUE(@p, 'strict $.a');")]
+    [InlineData("SELECT @v = JSON_VALUE(@p, 'strict $.a');")]
+    [InlineData("SELECT JSON_VALUE(@p, 'strict $.a') AS a;")]
+    [InlineData("SELECT a FROM OPENJSON(@p) WITH (a int 'strict $.a');")]
+    [InlineData("SELECT b FROM OPENJSON(@p) WITH (a int 'strict $.a', b int '$.b');")]
+    [InlineData("SELECT COUNT(*) AS n FROM OPENJSON(@p) WITH (a int 'strict $.a');")]
+    [InlineData("INSERT @t (a) SELECT a FROM OPENJSON(@p) WITH (a int 'strict $.a');")]
+    [InlineData("SELECT a INTO #t FROM OPENJSON(@p) WITH (a int 'strict $.a');")]
+    [InlineData("SELECT a FROM OPENJSON(@p, '$.lines') WITH (a int 'strict $.a');", "{\"lines\":[{\"a\":1},{\"b\":1}]}")]
+    public async Task A_strict_read_certain_to_run_fails_on_a_missing_key(string statement, string json = "[{\"a\":1},{\"b\":1}]") =>
+        Assert.Equal(13608, (await ObservedCall.Run(server, [Body(statement)], $"EXEC dbo.obs_reads @p = N'{json}', @f = 0;")).Error);
+
+    /// <summary>
+    /// A strict read that doesn't run doesn't fail: a branch not taken, a loop not entered, a statement after <c>RETURN</c> or
+    /// skipped by <c>GOTO</c>, a <c>CASE</c> branch not taken, a second argument of
+    /// <c>ISNULL</c> or <c>COALESCE</c>, and <c>OPENJSON</c> under <c>TOP</c>, a <c>WHERE</c> that keeps no row, <c>EXISTS</c>, or
+    /// a join or an <c>APPLY</c> from an empty table. None is certain to run, so none makes a key required.
+    /// </summary>
+    [Theory]
+    [InlineData("IF @f = 1 SET @v = JSON_VALUE(@p, 'strict $.a');")]
+    [InlineData("WHILE @f = 1 BEGIN SET @v = JSON_VALUE(@p, 'strict $.a'); SET @f = 0; END;")]
+    [InlineData("RETURN; SET @v = JSON_VALUE(@p, 'strict $.a');")]
+    [InlineData("GOTO done; SET @v = JSON_VALUE(@p, 'strict $.a'); done: SET @v = N'x';")]
+    [InlineData("SET @v = CASE WHEN @f = 1 THEN JSON_VALUE(@p, 'strict $.a') END;")]
+    [InlineData("SET @v = ISNULL(N'x', JSON_VALUE(@p, 'strict $.a'));")]
+    [InlineData("SET @v = COALESCE(N'x', JSON_VALUE(@p, 'strict $.a'));")]
+    [InlineData("SELECT TOP (1) a FROM OPENJSON(@p) WITH (a int 'strict $.a');")]
+    [InlineData("SELECT a FROM OPENJSON(@p) WITH (a int 'strict $.a') WHERE 1 = 0;")]
+    [InlineData("IF EXISTS (SELECT 1 FROM OPENJSON(@p) WITH (a int 'strict $.a')) SET @v = N'x';")]
+    [InlineData("SELECT j.a FROM @t AS t CROSS JOIN OPENJSON(@p) WITH (a int 'strict $.a') AS j;")]
+    [InlineData("SELECT j.a FROM @t AS t CROSS APPLY OPENJSON(@p) WITH (a int 'strict $.a') AS j;")]
+    public async Task A_strict_read_that_does_not_run_does_not_fail(string statement) =>
+        Assert.Null((await ObservedCall.Run(server, [Body(statement)], "EXEC dbo.obs_reads @p = N'[{\"a\":1},{\"b\":1}]', @f = 0;")).Error);
+
+    /// <summary>
+    /// A strict read inside <c>TRY</c> fails, but its <c>CATCH</c> takes the error, so the procedure may handle a missing key: a read
+    /// there isn't certain to fail the call. (The test's own transaction can't then commit, 3998, which a caller outside one doesn't
+    /// meet.)
+    /// </summary>
+    [Fact]
+    public async Task A_strict_read_inside_try_is_caught_by_its_catch()
+    {
+        var outcome = await ObservedCall.Run(
+            server,
+            [Body("BEGIN TRY SET @v = JSON_VALUE(@p, 'strict $.a'); END TRY BEGIN CATCH SELECT ERROR_NUMBER() AS caught; END CATCH;")],
+            "EXEC dbo.obs_reads @p = N'{\"b\":1}', @f = 0;");
+
+        Assert.Equal(["caught: 13608"], outcome.Sets);
+    }
+
+    /// <summary>
+    /// A conversion a <c>WITH</c> column fails fails the call when the column isn't selected, or a <c>WHERE</c> removes its row, as
+    /// long as the row source runs.
+    /// </summary>
+    [Theory]
+    [InlineData("SELECT b FROM OPENJSON(@p) WITH (a int '$.a', b int '$.b');")]
+    [InlineData("SELECT b FROM OPENJSON(@p) WITH (a int '$.a', b int '$.b') WHERE b = 2;")]
+    public async Task A_conversion_that_fails_fails_the_call_whether_or_not_its_column_is_read(string statement) =>
+        Assert.Equal(245, (await ObservedCall.Run(server, [Body(statement)], "EXEC dbo.obs_reads @p = N'[{\"a\":\"abc\",\"b\":1},{\"a\":1,\"b\":2}]', @f = 0;")).Error);
+
+    /// <summary>
+    /// A parameter passed on, or to dynamic SQL, is read there by keys no read in the procedure names, without an error: so a
+    /// procedure that does either can't be said to lose a key it doesn't read itself. Assigned, it holds another value after.
+    /// </summary>
+    [Fact]
+    public async Task A_parameter_passed_on_or_assigned_is_read_beyond_what_the_procedure_reads()
+    {
+        string[] setup =
+        [
+            "CREATE PROCEDURE dbo.obs_inner @q nvarchar(max) AS SELECT JSON_VALUE(@q, '$.b') AS b;",
+            """
+            CREATE PROCEDURE dbo.obs_outer @p nvarchar(max) AS
+            SELECT JSON_VALUE(@p, '$.a') AS a;
+            EXEC dbo.obs_inner @p;
+            EXEC sp_executesql N'SELECT JSON_VALUE(@d, ''$.c'') AS c', N'@d nvarchar(max)', @d = @p;
+            SET @p = N'{"a":"replaced"}';
+            SELECT JSON_VALUE(@p, '$.a') AS a;
+            """,
+        ];
+
+        Assert.Equal("a: x | b: y | c: z | a: replaced", await Run("""EXEC dbo.obs_outer N'{"a":"x","b":"y","c":"z"}';""", setup));
+    }
+
+    /// <summary>A procedure of the parameters <c>@p</c> and <c>@f</c> whose body declares <c>@v</c> and <c>@t</c>, then runs <paramref name="statement"/>.</summary>
+    private static string Body(string statement) => $"""
+        CREATE PROCEDURE dbo.obs_reads @p nvarchar(max), @f bit AS
+        DECLARE @v nvarchar(max);
+        DECLARE @t TABLE (a int);
+        {statement}
+        """;
+}

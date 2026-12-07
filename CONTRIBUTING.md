@@ -269,6 +269,7 @@ split into parts along the constructs it covers. The families today:
 | Calls to REST endpoints | `RestEndpointTests` | `RestEndpointObservationTests` | `tests/fixtures/tariffs` | "Calls to REST endpoints", [decision 0140](docs/decisions/0140-a-rest-response-is-typed-from-a-schema-declared-for-its-endpoint.md) |
 | JSON Schema named in the SQL | `ColumnAnnotationTests`, with `PackagePropertiesTests` in `tests/Haruspex.Tests/Sources` | `ColumnAnnotationObservationTests` | `tests/fixtures/parcels` (`route`) | [decision 0141](docs/decisions/0141-a-column-s-json-schema-may-be-named-in-the-sql.md) |
 | JSON declared for a parameter | `ParameterDeclarationTests` | `ParameterJsonObservationTests` | `tests/fixtures/parcels` (`quote_options`) | "JSON declared for a parameter", [decision 0143](docs/decisions/0143-a-parameter-s-json-may-be-declared.md) |
+| JSON read from a parameter | | `ParameterReadObservationTests` | | |
 | JSON declared for a CLR function | `ClrFunctionJsonTests` | `ClrJsonObservationTests` | `tests/fixtures/relays` | "CLR functions", [decision 0151](docs/decisions/0151-json-a-clr-function-returns-may-be-declared.md) |
 | Results declared in the SQL | `ResultsAnnotationTests` | `ClrResultsObservationTests` | | [decision 0152](docs/decisions/0152-a-procedure-s-results-may-be-declared-in-the-sql.md) |
 | JSON in `varchar` text, through its code page | `CodePageReadTests`, `CodePageTextTests` | `CodePageObservationTests` | none | "JSON declared for a column", [decision 0145](docs/decisions/0145-varchar-json-is-read-through-its-code-page.md) |
