@@ -6,6 +6,7 @@
     { "name": "place_lines, an array, one line unknown and one at sku's full length", "procedure": "crate.place_lines", "parameters": { "@lines": "[{\"sku\":\"BOX-S\",\"qty\":2,\"packing\":{\"wrap\":\"paper\"}},{\"sku\":\"BOX-LLLLLLLLLLLLLLLL\",\"qty\":-32768},{\"sku\":\"NOT-STOCKED\",\"qty\":32767,\"packing\":[1,2]},{\"sku\":\"BOX-S\"}]" } },
     { "name": "place_lines, one object, qty as its digits", "procedure": "crate.place_lines", "parameters": { "@lines": "{\"sku\":\"BOX-S\",\"qty\":\"7\"}" } },
     { "name": "place_lines, no lines", "procedure": "crate.place_lines", "parameters": { "@lines": "[]" } },
+    { "name": "place_lines, an empty object", "procedure": "crate.place_lines", "parameters": { "@lines": "{}" } },
     { "name": "place_lines, null", "procedure": "crate.place_lines", "parameters": { "@lines": null } },
     { "name": "first_line, a later line without a sku", "procedure": "crate.first_line", "parameters": { "@lines": "[{\"sku\":\"BOX-S\"},{}]" } },
     { "name": "first_line, a line with a null sku", "procedure": "crate.first_line", "parameters": { "@lines": "[{\"sku\":null}]" } },

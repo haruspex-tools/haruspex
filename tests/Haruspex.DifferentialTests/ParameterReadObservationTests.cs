@@ -202,6 +202,33 @@ public class ParameterReadObservationTests(SqlServerFixture server)
         Assert.Null((await ObservedCall.Run(server, [Body(statement)], "EXEC dbo.obs_reads @p = N'[{\"a\":1},{\"b\":1}]', @f = 0;")).Error);
 
     /// <summary>
+    /// <c>SET ROWCOUNT</c> stops a query after its rows, from a literal or a variable, so neither a strict read nor a conversion of a
+    /// later item runs: it ends what is certain to run, as <c>TOP</c> does. A caller's own session's <c>SET ROWCOUNT</c> reaches
+    /// inside the procedure the same way, which the inference doesn't follow: it assumes the caller's session runs with
+    /// <c>ROWCOUNT</c> 0, as the generated function's does, as it assumes <c>ARITHABORT</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("SET ROWCOUNT 1; SELECT a FROM OPENJSON(@p) WITH (a int 'strict $.a');", "[{\"a\":1},{\"b\":1}]")]
+    [InlineData("DECLARE @n int = 1; SET ROWCOUNT @n; SELECT a FROM OPENJSON(@p) WITH (a int 'strict $.a');", "[{\"a\":1},{\"b\":1}]")]
+    [InlineData("SET ROWCOUNT 1; INSERT @t (a) SELECT a FROM OPENJSON(@p) WITH (a int 'strict $.a');", "[{\"a\":1},{\"b\":1}]")]
+    [InlineData("SET ROWCOUNT 1; SELECT a FROM OPENJSON(@p) WITH (a int '$.a', q int '$.q');", "[{\"a\":1},{\"q\":true}]")]
+    public async Task Set_rowcount_stops_openjson_before_a_later_item_fails(string statement, string json) =>
+        Assert.Null((await ObservedCall.Run(server, [Body(statement)], $"EXEC dbo.obs_reads @p = N'{json}', @f = 0;")).Error);
+
+    /// <summary>
+    /// The empty object gives <c>OPENJSON … WITH</c> no row, at the root or at a lax row path, so its strict columns never run on it;
+    /// an object with any other key gives a row, and an array's empty object is a row too. So the empty object is allowed where the
+    /// rows require a key, and nothing else that lacks it.
+    /// </summary>
+    [Theory]
+    [InlineData("SELECT a FROM OPENJSON(@p) WITH (a int 'strict $.a');", "{}", null)]
+    [InlineData("SELECT a FROM OPENJSON(@p, '$.items') WITH (a int 'strict $.a');", "{\"items\":{}}", null)]
+    [InlineData("SELECT a FROM OPENJSON(@p) WITH (a int 'strict $.a');", "{\"b\":1}", 13608)]
+    [InlineData("SELECT a FROM OPENJSON(@p) WITH (a int 'strict $.a');", "[{}]", 13608)]
+    public async Task An_empty_object_gives_openjson_with_no_row_and_its_strict_columns_never_fail(string statement, string json, int? error) =>
+        Assert.Equal(error, (await ObservedCall.Run(server, [Body(statement)], $"EXEC dbo.obs_reads @p = N'{json}', @f = 0;")).Error);
+
+    /// <summary>
     /// A strict read inside <c>TRY</c> fails, but its <c>CATCH</c> takes the error, so the procedure may handle a missing key: a read
     /// there isn't certain to fail the call. (The test's own transaction can't then commit, 3998, which a caller outside one doesn't
     /// meet.)

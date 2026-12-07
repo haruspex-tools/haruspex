@@ -28,9 +28,12 @@
                 "ref": "PlaceLinesLines"
               },
               {
+                "ref": "PlaceLinesLines2"
+              },
+              {
                 "kind": "array",
                 "items": {
-                  "ref": "PlaceLinesLines2"
+                  "ref": "PlaceLinesLines3"
                 }
               }
             ]
@@ -155,6 +158,14 @@
       ]
     },
     "PlaceLinesLines2": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.place_lines",
+        "path": "parameters.@lines<json>"
+      },
+      "fields": []
+    },
+    "PlaceLinesLines3": {
       "kind": "object",
       "identity": {
         "procedure": "crate.place_lines",

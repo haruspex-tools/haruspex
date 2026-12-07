@@ -2670,10 +2670,12 @@ accept. The schema refuses a value only where a read certain to run fails on it,
 - **Certain to run**: a statement of the body's own list, with nothing before it that may end the body quietly
   (`ParameterReads.MayEndQuietly`), whose read is either `OPENJSON` as its query's only source with no `WHERE`, `TOP`, `OFFSET` or CTE
   (`ParameterReads.OnlySource`), or the whole value of a `SET`, a `DECLARE` or a select list with no `FROM` (`ParameterReads.WholeValue`). A strict read certain
-  to run makes its key required.
+  to run makes its key required. A `SET ROWCOUNT` before it, of a literal or a variable, may stop the query before the item a
+  strict read fails on, so it ends what is certain; the caller's own session is taken to run with `ROWCOUNT` 0.
 - **The shape.** Each place gives the variants it keeps, less those it fails on: a string, a number, a boolean, an object of the
   keys read (closed, unless a read keeps it whole), an array of the row object. A root read by `OPENJSON … WITH` is the object
-  or an array of it. A place that keeps `null` is nullable, with the reason `parameter` naming the read.
+  or an array of it, and where its rows require a key, the empty object too: `OPENJSON … WITH` reads no row from `{}`, so the
+  key is never read there. A read of the object's own key that fails on `{}` takes that variant away. A place that keeps `null` is nullable, with the reason `parameter` naming the read.
 - **What stays a string.** Any other use of the parameter, the first in the body (`IrNotInferredBecause.OtherUse`); a test of it
   by `ISJSON` (`IrNotInferredBecause.IsJsonTest`), which lets the procedure handle text that isn't JSON; and a path that isn't a
   literal or has an index step (`IrNotInferredBecause.PathNotRead`). Where the body reads the parameter as JSON anywhere, the IR

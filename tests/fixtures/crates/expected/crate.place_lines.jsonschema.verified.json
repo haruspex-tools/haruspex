@@ -71,6 +71,12 @@
       "additionalProperties": false
     },
     "PlaceLinesLines2": {
+      "description": "The type at parameters.@lines<json> in crate.place_lines.",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "PlaceLinesLines3": {
       "description": "The type at parameters.@lines<json>[] in crate.place_lines.",
       "type": "object",
       "properties": {
@@ -94,7 +100,7 @@
           ]
         },
         "qty": {
-          "description": "May be null: parameter (procedures/place_lines.sql:9:6). May be left out whatever its value. May be left out: no read of a parameter's JSON certain to run requires the key. Why: haruspex explain PlaceLinesLines2 qty",
+          "description": "May be null: parameter (procedures/place_lines.sql:9:6). May be left out whatever its value. May be left out: no read of a parameter's JSON certain to run requires the key. Why: haruspex explain PlaceLinesLines3 qty",
           "anyOf": [
             {
               "type": "string"
@@ -111,7 +117,7 @@
           ]
         },
         "packing": {
-          "description": "Any JSON object or array. May be null: parameter (procedures/place_lines.sql:9:6). May be left out whatever its value. May be left out: no read of a parameter's JSON certain to run requires the key. Why: haruspex explain PlaceLinesLines2 packing",
+          "description": "Any JSON object or array. May be null: parameter (procedures/place_lines.sql:9:6). May be left out whatever its value. May be left out: no read of a parameter's JSON certain to run requires the key. Why: haruspex explain PlaceLinesLines3 packing",
           "anyOf": [
             {
               "type": "object"

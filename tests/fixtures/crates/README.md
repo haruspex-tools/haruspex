@@ -11,7 +11,7 @@ JSON each run sends, so the runs carry the edges: a `smallint` at both its bound
 
 | Procedure | Covers |
 |---|---|
-| `crate.place_lines` | `INSERT … SELECT … FROM OPENJSON(@lines) WITH (…)`, certain to run over every row: an object or an array of closed objects, `sku` required by its strict path, `qty` lax, `packing` kept whole `AS JSON` |
+| `crate.place_lines` | `INSERT … SELECT … FROM OPENJSON(@lines) WITH (…)`, certain to run over every row: an object or an array of closed objects, or the empty object, from which `OPENJSON` reads no row; `sku` required by its strict path, `qty` lax, `packing` kept whole `AS JSON` |
 | `crate.first_line` | the same strict read under `TOP (1)`, which stops at the first row: nothing is required, and an item may be null |
 | `crate.set_mode` | `JSON_VALUE(@options, 'strict $.mode')` and `JSON_QUERY(@options, '$.limits')` as variables' initial values, certain to run: an object only, `mode` a required scalar, `limits` an optional object or array |
 | `crate.read_totals` | `bigint`, `decimal`, `bit`, `date` and `uniqueidentifier` columns, each converting its value from the JSON text: what each keeps |

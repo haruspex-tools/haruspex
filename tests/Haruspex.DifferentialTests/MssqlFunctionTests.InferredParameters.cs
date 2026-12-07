@@ -22,24 +22,28 @@ public partial class MssqlFunctionTests
         qty is null ? Params(("sku", sku)) : Params(("sku", sku), ("qty", qty));
 
     [Fact]
-    public async Task An_inferred_parameter_takes_an_object_or_an_array_of_objects_and_the_empty_array()
+    public async Task An_inferred_parameter_takes_an_object_or_an_array_of_objects_and_the_empty_array_and_object()
     {
+        // The empty object gives OPENJSON no row, so the strict read of sku never runs on it, and it keeps nothing.
         var responses = await Run(Module(PlaceLines), [PlaceLines],
             new GeneratedFunctions.Call("array", "placeLines", Params(("lines", new[] { Line("a", 2), Line("b") }))),
             new GeneratedFunctions.Call("object", "placeLines", Params(("lines", Line("a")))),
-            new GeneratedFunctions.Call("empty array", "placeLines", Params(("lines", Array.Empty<object>()))));
+            new GeneratedFunctions.Call("empty array", "placeLines", Params(("lines", Array.Empty<object>()))),
+            new GeneratedFunctions.Call("empty object", "placeLines", Params(("lines", Params()))));
 
         Assert.All(responses, r => Assert.Null(r.Error));
-        Assert.Equal([2, 1, 0], responses.Select(r => r.Value!.Value[0].GetProperty("kept").GetInt32()));
+        Assert.Equal([2, 1, 0, 0], responses.Select(r => r.Value!.Value[0].GetProperty("kept").GetInt32()));
     }
 
     [Fact]
     public async Task An_inferred_parameter_refuses_what_a_read_certain_to_run_fails_on_or_no_read_keeps()
     {
-        // {} fails the strict read of sku (13608), which runs for every row; orderID is not orderId, which no read names (keys are
+        // An object with a key but no sku makes a row, which fails the strict read of sku (13608); so does an array's empty object;
+        // orderID is not orderId, which no read names (keys are
         // case-sensitive); and a boolean fails the smallint column's conversion (245).
         var responses = await Run(Module(PlaceLines), [PlaceLines],
-            new GeneratedFunctions.Call("no sku", "placeLines", Params(("lines", Params())), Db: "untouchable"),
+            new GeneratedFunctions.Call("no sku", "placeLines", Params(("lines", Params(("qty", 1)))), Db: "untouchable"),
+            new GeneratedFunctions.Call("an empty line", "placeLines", Params(("lines", new[] { Params() })), Db: "untouchable"),
             new GeneratedFunctions.Call("a key in another case", "placeLines", Params(("lines", Params(("sku", "a"), ("orderID", 3)))), Db: "untouchable"),
             new GeneratedFunctions.Call("a boolean quantity", "placeLines", Params(("lines", Params(("sku", "a"), ("qty", true)))), Db: "untouchable"));
 

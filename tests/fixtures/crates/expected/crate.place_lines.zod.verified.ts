@@ -41,19 +41,23 @@ const shape25f91f = z.strictObject({
 export const PlaceLinesLinesSchema = shape25f91f
 export type PlaceLinesLines = z.infer<typeof PlaceLinesLinesSchema>
 
+export const PlaceLinesLines2Schema = z.strictObject({
+})
+export type PlaceLinesLines2 = z.infer<typeof PlaceLinesLines2Schema>
+
 /**
  * qty: May be left out: no read of a parameter's JSON certain to run requires the key.
- * qty: Why: haruspex explain PlaceLinesLines2 qty
+ * qty: Why: haruspex explain PlaceLinesLines3 qty
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
- * packing: Why: haruspex explain PlaceLinesLines2 packing
+ * packing: Why: haruspex explain PlaceLinesLines3 packing
  */
-export const PlaceLinesLines2Schema = shape25f91f
-export type PlaceLinesLines2 = z.infer<typeof PlaceLinesLines2Schema>
+export const PlaceLinesLines3Schema = shape25f91f
+export type PlaceLinesLines3 = z.infer<typeof PlaceLinesLines3Schema>
 
 /** crate.place_lines: its parameters, checked before anything is sent. */
 export const PlaceLinesParamsSchema = z.strictObject({
   /** JSON inferred from what the procedure reads: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: z.union([PlaceLinesLinesSchema, z.array(PlaceLinesLines2Schema)]).transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  lines: z.union([PlaceLinesLinesSchema, z.array(PlaceLinesLines3Schema), PlaceLinesLines2Schema.extend({ sku: z.never().optional(), qty: z.never().optional(), packing: z.never().optional() })]).transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
 })
 export type PlaceLinesParams = z.input<typeof PlaceLinesParamsSchema>
 

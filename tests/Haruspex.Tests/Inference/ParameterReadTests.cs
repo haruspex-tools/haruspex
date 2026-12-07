@@ -47,11 +47,14 @@ public class ParameterReadTests
             FROM OPENJSON(@p) WITH (order_id int '$.orderId', sku varchar(20) 'strict $.sku', qty smallint '$.qty', note nvarchar(200) '$.note');
             """);
 
+        // The empty object gives OPENJSON no row, so the strict read of sku never runs on it (observed): it is a variant of its own.
         var content = Assert.IsType<IrUnion>(Parameter(document).InferredContent);
         Assert.Collection(
             content.Variants,
             v => Assert.IsType<IrRef>(v),
+            v => Assert.Empty(document.Types[Assert.IsType<IrRef>(v).Name].Fields),
             v => Assert.IsType<IrRef>(Assert.IsType<IrArray>(v).Items));
+        Assert.False(document.Types[((IrRef)content.Variants[1]).Name].Open);
         var row = Root(document);
         Assert.False(row.Open);
         Assert.Equal(["orderId", "sku", "qty", "note"], row.Fields.Select(f => f.Name));
@@ -92,8 +95,33 @@ public class ParameterReadTests
     [InlineData("SELECT v FROM OPENJSON(@p) WITH (v nvarchar(20) 'strict $.mode') WHERE 1 = 0;")]
     [InlineData("SELECT j.v FROM dbo.lines CROSS APPLY OPENJSON(@p) WITH (v nvarchar(20) 'strict $.mode') AS j;")]
     [InlineData("WITH r AS (SELECT v FROM OPENJSON(@p) WITH (v nvarchar(20) 'strict $.mode')) SELECT v FROM r;")]
+    [InlineData("SET ROWCOUNT 1; SELECT v FROM OPENJSON(@p) WITH (v nvarchar(20) 'strict $.mode');")]
+    [InlineData("DECLARE @n int = 1; SET ROWCOUNT @n; SELECT v FROM OPENJSON(@p) WITH (v nvarchar(20) 'strict $.mode');")]
     public void A_strict_read_that_may_not_run_requires_nothing(string body) =>
         Assert.Equal(IrPresence.Optional, Field(Infer(body), "mode").Presence);
+
+    [Fact]
+    public void A_row_path_s_empty_object_is_allowed_where_its_rows_require_a_key()
+    {
+        // OPENJSON(@p, '$.items') over {"items":{}} reads no row, so nothing fails (observed); {"items":{"b":1}} fails.
+        var document = Infer("SELECT sku FROM OPENJSON(@p, '$.items') WITH (sku varchar(20) 'strict $.sku');");
+
+        var items = Assert.IsType<IrUnion>(Field(document, "items").Type);
+        Assert.Contains(items.Variants, v => v is IrRef r && document.Types[r.Name].Fields.Count == 0);
+        Assert.Contains(items.Variants, v => v is IrRef r && document.Types[r.Name].Fields.Any(f => f.Name == "sku" && f.Presence == IrPresence.Always));
+    }
+
+    [Fact]
+    public void An_object_whose_own_strict_read_fails_on_it_empty_has_no_empty_variant()
+    {
+        var document = Infer("""
+            DECLARE @mode nvarchar(10) = JSON_VALUE(@p, 'strict $.mode');
+            SELECT sku FROM OPENJSON(@p) WITH (sku varchar(20) 'strict $.sku');
+            """);
+
+        Assert.IsType<IrRef>(Parameter(document).InferredContent);
+        Assert.Equal(IrPresence.Always, Field(document, "mode").Presence);
+    }
 
     [Fact]
     public void A_strict_path_through_a_key_requires_it_to_be_an_object()

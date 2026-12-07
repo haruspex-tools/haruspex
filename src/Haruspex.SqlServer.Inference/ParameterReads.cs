@@ -113,7 +113,7 @@ internal static class ParameterReads
 
     /// <summary>
     /// Whether <paramref name="statement"/> holds anything that may end the call, or skip what follows, without an error:
-    /// <c>RETURN</c>, <c>GOTO</c>, <c>BREAK</c>, <c>CONTINUE</c>, <c>WAITFOR</c>, or <c>SET NOEXEC</c> or <c>FMTONLY</c>. A
+    /// <c>RETURN</c>, <c>GOTO</c>, <c>BREAK</c>, <c>CONTINUE</c>, <c>WAITFOR</c>, <c>SET ROWCOUNT</c>, or <c>SET NOEXEC</c> or <c>FMTONLY</c>. A
     /// statement that fails ends the call with an error, which a refusal only moves, so it is no reason.
     /// </summary>
     private static bool MayEndQuietly(TSqlStatement statement)
@@ -136,6 +136,10 @@ internal static class ParameterReads
         public override void Visit(ContinueStatement node) => Found = true;
 
         public override void Visit(WaitForStatement node) => Found = true;
+
+        // SET ROWCOUNT stops a query after n rows, so a strict read of a later item never runs (observed in
+        // Set_rowcount_stops_openjson_before_a_later_item_fails); a value from a variable is the same.
+        public override void Visit(SetRowCountStatement node) => Found = true;
 
         public override void Visit(PredicateSetStatement node) =>
             Found |= node.IsOn && (node.Options & (SetOptions.NoExec | SetOptions.FmtOnly)) != 0;
@@ -602,7 +606,15 @@ internal static class ParameterReads
         }
 
         if ((allowed & Kinds.Object) != 0 && Object(Node.Merge(node, node.Row), open: node.Whole) is { } obj)
+        {
             variants.Add(obj);
+
+            // The empty object gives OPENJSON … WITH no row, so a key its rows require is never read there (observed in
+            // An_empty_object_gives_openjson_with_no_row_and_its_strict_columns_never_fail). Unless a read of the object's own fails on
+            // it, the empty object is allowed, as a variant of its own: one key or more still makes a row that must hold them.
+            if (node.Row is { } row && row.Fields.Values.Any(f => (f.Fails & Kinds.Missing) != 0) && !node.Fields.Values.Any(f => (f.Fails & Kinds.Missing) != 0))
+                variants.Add(new ObjectShape([]) { Open = false });
+        }
         if ((allowed & Kinds.Array) != 0)
         {
             if (node.Whole)

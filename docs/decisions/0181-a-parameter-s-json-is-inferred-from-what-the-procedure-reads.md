@@ -26,14 +26,17 @@ refuses, which only moves the failure to the server.
    for which: a pattern would have to match SQL Server's conversion exactly. `null` is kept wherever a value is read. A key no
    read names is lost, so an object is closed.
 3. **Certain to run** is exactly this, and nothing is added to it by inference: a statement in the body's own list (`BEGIN …
-   END` opened), not inside `IF`, `WHILE`, `TRY` or `CATCH`, with no `RETURN`, `GOTO`, `BREAK`, `CONTINUE`, `WAITFOR`, or
-   `SET NOEXEC` or `FMTONLY` on, before it; and in it, either `OPENJSON` as the only source of the statement's own query
+   END` opened), not inside `IF`, `WHILE`, `TRY` or `CATCH`, with no `RETURN`, `GOTO`, `BREAK`, `CONTINUE`, `WAITFOR`,
+   `SET ROWCOUNT`, or `SET NOEXEC` or `FMTONLY` on, before it; and in it, either `OPENJSON` as the only source of the statement's own query
    (`SELECT` or `INSERT … SELECT`) with no CTE, `WHERE`, `TOP` or `OFFSET`, or `JSON_VALUE` or `JSON_QUERY` as the whole value
    of a `SET`, a `DECLARE`'s initial value or a select list with no `FROM`. A strict read certain to run makes its key
-   required and refuses what it fails on; any other read only keeps.
+   required and refuses what it fails on; any other read only keeps. The caller's session is taken to run with `ROWCOUNT` 0,
+   as the generated function's does: a caller that sets it may stop a strict read before the item it fails on.
 4. **Merging reads.** At each path, the values allowed are those some read keeps, less those a read certain to run fails on.
    Facets of one kind join to the wider. A root read by `OPENJSON … WITH` is the union of an object and an array of that same
-   object, and `[]` and `{}` are both accepted where no strict read certain to run fails on them.
+   object, and `[]` and `{}` are both accepted where no strict read certain to run fails on them. `OPENJSON … WITH` reads no
+   row from `{}`, at the root or at a lax row path, so a key its rows require is never read there: `{}` is accepted unless a
+   read of the object's own key fails on it, while `[{}]` and an object with some other key are refused.
 5. **A declaration wins.** A declared parameter (0143) is never inferred.
 
 **The IR, 0.49, provisional.** `IrParameter.InferredContent` (`inferredContent`) holds the content, with its object types in
@@ -48,7 +51,7 @@ checks that against the parameter's type. An inferred object is `z.strictObject`
 **Context.** Every read was observed on SQL Server 2025 RTM-CU10 at levels 160 and 170, with the same outcomes
 (`ParameterReadObservationTests`): what each read keeps, converts and fails on at the root and below it, that keys are
 case-sensitive, and which forms of a strict read run and which don't (`TOP (1)` with a later row lacking the key, a
-`WHERE`, a branch not taken). An order's lines read by `insert … select … from openjson(@lines) with (…)`, is certain to run, so
+`WHERE`, a branch not taken, a `SET ROWCOUNT` before it, and `{}` read by `OPENJSON … WITH`). An order's lines read by `insert … select … from openjson(@lines) with (…)`, is certain to run, so
 `{"orderID": 3}` against a read of `$.orderId` is refused: no read keeps `orderID`.
 
 Two consequences of the rule, each accepting rather than refusing:
