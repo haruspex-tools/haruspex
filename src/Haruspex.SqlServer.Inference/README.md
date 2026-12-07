@@ -1229,7 +1229,9 @@ characters the code page has depends on the database's collation. It is a string
   the overflows. An aggregate is computed once for its group and is safe to read twice (the same test). An argument that reads
   a column the server may compute again is read twice the same way, and is `computed-again`, naming the call ("CLR functions"
   below). Both are what `Typer.EvaluationsOf` says, the one rule for what may differ when an expression is evaluated again. A `NULL`
-  literal adds nothing but its place.
+  literal adds nothing but its place. Where its first argument (after NULL constants) is a literal, or the only one left, the
+  server folds it to that argument, which may keep its own type and is its only value ("The type of what it folds to",
+  under "What the server folds").
 - **`ISNULL(a, b)`** is `a`'s type (`b`'s when `a` is the `NULL` literal), to which `b` is converted, a longer string cut short
   (`Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short`). It reads `a` once: never null when `a` is
   never null (then it is `a`, with its facets), or when `b` is never null and converts to `a`'s type without overflow
@@ -1477,7 +1479,8 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   a CASE or IIF of `NULL` results only is error 8133 and CHOOSE of them an `int` NULL, neither modelled
   (`A_case_whose_results_are_all_null_is_an_error_but_choose_of_nulls_is_null`). A result that may overflow the type when
   converted to it gives `arithmetic-overflow`. Types SQL Server refuses to
-  combine are unknown, the reason naming them.
+  combine are unknown, the reason naming them. Where constants decide the result every row takes, the server folds it to
+  that result, which may keep its own type ("The type of what it folds to", under "What the server folds").
 - **What makes it NULL.** A result that may be (with that result's reasons), a `NULL` result (`null-literal`, at it), no
   `ELSE` (`no-branch-matched`: NULL when no `WHEN` holds), and for `CHOOSE` an index that is NULL (its reasons) or below 1 or above the
   count (`out-of-range`; a decimal index is truncated, a string one converted)
@@ -1656,6 +1659,43 @@ result JSON or NULL, is JSON there however the plan folds it
 a `UNION` of `json_query` of constants is JSON in every row (text beside it is written in as it is), `INTERSECT` and `EXCEPT`
 keep the first query's form, `NULLIF` over live JSON is text in `FOR JSON` but JSON in `json_object`, and so is a `COALESCE`
 whose last result is JSON built here (`json_array()`, a `FOR JSON` subquery, `json_object`), and a `CASE` like it elsewhere.
+
+**The type of what it folds to.** When the server derives the type of a `CASE`, `IIF` or `COALESCE`, it folds it to one result
+where constants alone decide the result every row takes, and gives that result converted to the chain's type ("Combining
+types"), leaving the conversion out where it changes nothing
+([decision 0182](../../docs/decisions/0182-a-case-or-coalesce-the-server-folds-is-typed-as-the-result-it-folds-to.md);
+`FoldingObservationTests.FoldedTypes`, every level and plan, described and stored). `Typer.FoldedTypes.cs` holds the rules.
+
+- **A result keeps its own type** where converting it changes nothing: a string or binary value, fixed or varying, beside a
+  longer varying type of its kind, not `max` (`IIF(1 = 1, kind_name, serial)` over `varchar(11)` and `varchar(20)` is
+  `varchar(11)`; `COALESCE(N'', kind_name)` is `nvarchar(1)`; a `char(4)` beside a `varchar(11)` stays `char(4)`), and a
+  decimal beside one of the same digits, named as it is (`IIF(0 > 0, 0.0, CAST(NULL AS decimal(19, 4)))` is `decimal(19,4)`,
+  where the chain is `numeric(19,4)`). Padding (`char(2)` beside `char(5)`), national text, `max`, a collation, other digits
+  and another type keep the conversion, so the type is the chain's; the kind of value always is the chain's
+  (`IIF(1 = 1, 'abc', 5)` is `int`, and fails when run). A string keeps its own type only where no collation can differ (no
+  `COLLATE`, and only permanent tables' columns declared without one); elsewhere, where the two types differ, it is
+  unknown.
+- **Which result is taken**, where haruspex works it out: comparisons of integer, decimal and `money` literals (`money` of at
+  most four places), of binary literals of one length, and of anything with a NULL constant (UNKNOWN, even of a column);
+  `IS NULL`, `BETWEEN` and `IN` over these; `NOT`, `AND` and `OR`, where `AND` with FALSE and `OR` with TRUE decide whatever
+  the other side. A CASE is folded to the first result whose condition is TRUE where every one before it is FALSE or
+  UNKNOWN, or to its ELSE; a condition never folded stops it, even after constant ones (`CASE WHEN 1 = 0 THEN … WHEN
+  k.id > 0 …` is typed over every result). A `COALESCE` passes over NULL constants and is folded to the next argument where
+  it is a literal other than NULL or the only one left. No row takes another result, so only this one's reasons to be NULL
+  count: `IIF(1 = 0, NULL, kind_name)` is never NULL.
+- **Never folded**: a condition or first argument that reads a column, a variable or a subquery, under any operator, cast,
+  function or predicate, NULL beside it or not, that no constant decides past (`k.id + NULL IS NULL`, `ISNULL(k.qty, 1) = 1`,
+  `@b = 1` under `OPTION (RECOMPILE)` too, `NOT REGEXP_LIKE(TRIM(k.note), N'^a')`, `k.name LIKE NULL`, `k.serial IS DISTINCT
+  FROM 'x'`); and `EXISTS`, `IN`, `ANY` and `ALL` over a subquery, even `1 IN (SELECT 1)`. A comparison is the exception:
+  `k.id = NULL` is UNKNOWN, and folds. A full-text predicate is taken as never folded without an observation (the test
+  server has no full-text search), since it reads a table's columns. The type is the chain's.
+- **May be folded**: anything else. The server folds `LEN(N'') = 0`, `CAST('1' AS int) = 1` and `'a' = 'A'` (by the
+  database's collation), but not `UPPER('a') = 'A'`, `$1.00001 = 1`, `0x01 = 0x0100`, nor a constant that raises
+  (`1 / 0 > 0`, which fails when run). None of these is evaluated here, so where folding to each result and not folding give
+  one type, that is the type, and elsewhere it is unknown, naming what the server may fold.
+
+Under `ANSI_NULLS` off, as a procedure was made, nothing is taken as worked out. `ISNULL`, `NULLIF` and `CHOOSE` keep their
+types: folding changes none of them. The rule for an int's digits above keeps its own, narrower test of what is never folded.
 
 Where the plan folds a value, the server's reach differs by place. Only `OPTION (RECOMPILE)` folds a parameter's or a
 variable's value: a procedure `WITH RECOMPILE`, `EXEC … WITH RECOMPILE`, a statement recompiled when a temporary table appears
@@ -2363,10 +2403,9 @@ where folding did).
   expression over it shows; `COALESCE` and `CASE` do not
   (`A_set_operations_overflow_under_the_callers_options_is_null_on_the_server_and_misread_by_sqlclient`). The claim is the
   server's; `bazaar.lenient` reads such columns through a `CONVERT` to their own type.
-- **Not this rule:** the server folds `COALESCE` whose first argument is a string literal, beside a string that would not make
-  it national or `max`, to that literal, and types it by the literal alone
-  (`Coalesce_of_a_string_literal_first_is_folded_to_it_beside_a_string`: `COALESCE('abc', varchar(10))` is `varchar(3)`).
-  The inference gives the wider type, which holds every value.
+- **Not this rule:** a `CASE`, `IIF` or `COALESCE` the server folds to one result may take that result's own type
+  (`Coalesce_of_a_string_literal_first_is_folded_to_it_beside_a_string`: `COALESCE('abc', varchar(10))` is `varchar(3)`), by
+  the rules in "The type of what it folds to", under "What the server folds".
 - `GENERATE_SERIES` keeps its own rule: decimals only when each converts to their common type without overflow.
 
 ## CROSS JOIN and FULL OUTER JOIN

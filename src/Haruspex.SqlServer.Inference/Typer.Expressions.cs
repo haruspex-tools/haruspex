@@ -314,12 +314,21 @@ internal sealed partial class Typer
         // and for COALESCE in PrecisionLossObservationTests).
         var at = At(coalesce);
         var combined = Chained([.. values.Select((v, i) => (v, arguments[i], at))]);
-        if (combined.Type is not { } type)
+        if (combined.Type is not { } over)
             return NotModelled(coalesce, combined.Why!); // Never null: a chain without a type says why (Chained).
+
+        // Folded to one argument, it may keep that argument's own type (FoldedType), and only that argument is ever its value.
+        var folding = CoalesceFolding(arguments);
+        var folded = FoldedType(folding, [.. arguments.Select((a, i) => (a, (Value?)values[i]))], over, scope);
+        if (folded.Type is not { } type)
+            return NotModelled(coalesce, folded.Why!); // Never null: an unknown folded type says why (FoldedType).
+        var reasons = folding is { Kind: Folds.Known, Result: var taken }
+            ? NullReasons.Join(values[taken].NullableBecause, type == over ? combined.Converted[taken] : [])
+            : combined.Converted.Aggregate(because, NullReasons.Join);
 
         // COALESCE(NULL, 1) is folded to 1 and counts its digits (observed: An_int_constant_counts_its_own_digits_beside_a_decimal);
         // one whose first argument is never constant is never folded (Only_expressions_over_literals_are_folded_when_a_type_is_derived).
-        return Typed(type, combined.Converted.Aggregate(because, NullReasons.Join), coalesce) with
+        return Typed(type, reasons, coalesce) with
         {
             Digits = type.Type == BuiltInType.Int && !NeverConstant(arguments[0]) ? IntDigits.Foldable(values.Select(v => v.Digits)) : IntDigits.OfType,
             Pieces = EitherPieces(arguments, values, type),

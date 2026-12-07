@@ -10,7 +10,7 @@ namespace Haruspex.Tests.Inference;
 /// observation in the differential tests' <c>FoldingObservationTests</c>, made at every compatibility level from 130 to 170,
 /// named where it matters (Haruspex.SqlServer.Inference's README.md, "What the server folds"; decision 0088).
 /// </summary>
-public class FoldingTests
+public partial class FoldingTests
 {
     private const string Tables = """
         CREATE TABLE dbo.sale (
