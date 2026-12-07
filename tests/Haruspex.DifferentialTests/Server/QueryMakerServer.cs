@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests.Server;
@@ -13,6 +14,17 @@ internal static class QueryMakerServer
     /// <summary>The prefix of every database a batch creates, so a leftover one is recognisable.</summary>
     public const string DatabasePrefix = "hxqm1_";
 
+    /// <summary>Names another prefix, so a reviewer's databases are told from the implementer's: <c>hx</c>, then letters, digits or underscores.</summary>
+    public const string PrefixVariable = "HARUSPEX_QM_PREFIX";
+
+    /// <summary>The prefix this run uses: <see cref="PrefixVariable"/>'s, or <see cref="DatabasePrefix"/>.</summary>
+    public static string Prefix =>
+        Environment.GetEnvironmentVariable(PrefixVariable) is { Length: > 0 } prefix
+            ? Regex.IsMatch(prefix, "^hx[a-z0-9_]{1,10}$")
+                ? prefix
+                : throw new InvalidOperationException($"{PrefixVariable} is '{prefix}': it must be hx and then one to ten lowercase letters, digits or underscores.")
+            : DatabasePrefix;
+
     /// <summary>How long one call may run: a generated query with four sources over thirty rows each takes well under a second.</summary>
     public static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(10);
 
@@ -23,7 +35,7 @@ internal static class QueryMakerServer
     public static async Task<ScratchDatabase> CreateAsync(int seed)
     {
         var server = Server ?? throw new InvalidOperationException($"{SqlServerFixture.ServerVariable} is not set: the query maker needs a server of its own to run on.");
-        var name = $"{DatabasePrefix}{seed.ToString(CultureInfo.InvariantCulture).Replace('-', 'm')}_{Guid.NewGuid():N}"[..40];
+        var name = $"{Prefix}{seed.ToString(CultureInfo.InvariantCulture).Replace('-', 'm')}_{Guid.NewGuid():N}"[..40];
         await ExecuteOnMasterAsync(server, $"CREATE DATABASE [{name}];").ConfigureAwait(false);
         var connection = new SqlConnectionStringBuilder(server)
         {

@@ -20,6 +20,8 @@ internal sealed record Finding(string Signature, string Message, GeneratedProced
         var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"-- Query maker (QM1), seed {seed}, {Procedure.Name}, data set {Data.Name}{(Shrunk ? $", shrunk in {Tries} tries" : ", not shrunk")}.\n");
         text.Append(CultureInfo.InvariantCulture, $"-- {Message}\n");
+        // The schema's persisted computed column needs QUOTED_IDENTIFIER on, which plain sqlcmd leaves off (1934).
+        text.Append("SET QUOTED_IDENTIFIER ON;\nGO\n");
         text.Append(Schema.Script.TrimEnd()).Append('\n');
         foreach (var row in Data.Rows)
             text.Append(row.Insert).Append('\n');

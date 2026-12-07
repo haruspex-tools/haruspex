@@ -77,8 +77,13 @@ internal static partial class Batch
                 {
                     foreach (var reason in unknowns)
                         BatchReport.Count(report.UnknownsDescribed, reason.ToString());
-                    foreach (var (signature, message) in TypeDifferences(ir, target, described))
-                        Note(report, new Finding(signature, message, procedure, procedure.Body, sets[0], Arguments.For(procedure, seed)));
+                    foreach (var (signature, message, known) in TypeDifferences(ir, target, described))
+                    {
+                        if (known is not null)
+                            BatchReport.Count(report.SetAside, $"{known}; {signature}");
+                        else
+                            Note(report, new Finding(signature, message, procedure, procedure.Body, sets[0], Arguments.For(procedure, seed)));
+                    }
                 }
             }
 
@@ -130,7 +135,8 @@ internal static partial class Batch
                 var finding = report.Findings[i];
                 var shrink = new ShrinkRun(database, finding, seed, Path.Combine(scratch, "shrink"));
                 var (body, data, tries) = await Shrinker.ShrinkAsync(finding.Body, finding.Data, shrink.FailsAsync, options.ShrinkTries).ConfigureAwait(false);
-                report.Findings[i] = finding with { Body = body, Data = data, Shrunk = true, Tries = tries };
+                // The message of the last candidate that failed, which is the case shrunk: the first one's columns and types may be gone.
+                report.Findings[i] = finding with { Body = body, Data = data, Shrunk = true, Tries = tries, Message = shrink.Message ?? finding.Message };
             }
         }
         finally
@@ -258,7 +264,8 @@ internal static partial class Batch
     }
 
     /// <summary>Each column of the first rowset whose SQL type the IR gives differently from the server, as <c>DescribedTypeTests</c> checks the fixtures.</summary>
-    public static IEnumerable<(string Signature, string Message)> TypeDifferences(IrDocument ir, IrObject target, Dictionary<string, string> described)
+    /// <remarks>Each difference comes with its known cause (<see cref="KnownDifferences"/>), or null when it has none.</remarks>
+    public static IEnumerable<(string Signature, string Message, string? Known)> TypeDifferences(IrDocument ir, IrObject target, Dictionary<string, string> described)
     {
         if (target.Results is not [{ Encoding: IrEncoding.Rowset, Type: IrArray { Items: IrRef row } }, ..] || !ir.Types.TryGetValue(row.Name, out var type))
             yield break;
@@ -272,7 +279,7 @@ internal static partial class Batch
                 var signature = string.Equals(ours, theirs, StringComparison.OrdinalIgnoreCase)
                     ? $"type {ours}: the IR's length or digits differ from SQL Server's"
                     : $"type: the IR says {ours}, SQL Server describes {theirs}";
-                yield return (signature, $"results[0][].{key}: the IR says {sql}, SQL Server describes {server}");
+                yield return (signature, $"results[0][].{key}: the IR says {sql}, SQL Server describes {server}", KnownDifferences.Of(sql, server));
             }
         }
     }
@@ -282,6 +289,9 @@ internal static partial class Batch
     {
         private DataSet? loaded;
         private int attempt;
+
+        /// <summary>What the last candidate that failed broke, as the report words it.</summary>
+        public string? Message { get; private set; }
 
         public async Task<bool> FailsAsync(Node body, DataSet data)
         {
@@ -303,7 +313,9 @@ internal static partial class Batch
             if (finding.Signature.StartsWith("type", StringComparison.Ordinal))
             {
                 var described = await DescribeAsync(session, finding.Procedure.Name, CancellationToken.None).ConfigureAwait(false);
-                return TypeDifferences(ir, target, described).Any(d => d.Signature == finding.Signature);
+                var difference = TypeDifferences(ir, target, described).FirstOrDefault(d => d.Signature == finding.Signature);
+                Message = difference.Signature is null ? Message : difference.Message;
+                return difference.Signature is not null;
             }
 
             if (!ReferenceEquals(loaded, data))
@@ -318,7 +330,11 @@ internal static partial class Batch
             }
 
             var (results, error) = await CallAsync(session, finding.Procedure, Arguments.For(finding.Procedure, seed)).ConfigureAwait(false);
-            return error is null && IrValidator.Validate(ir, finding.Procedure.Name, results!).Violations.Any(v => Signature(v) == finding.Signature);
+            if (error is not null)
+                return false;
+            var violation = IrValidator.Validate(ir, finding.Procedure.Name, results!).Violations.FirstOrDefault(v => Signature(v) == finding.Signature);
+            Message = violation is null ? Message : violation.ToString();
+            return violation is not null;
         }
     }
 }

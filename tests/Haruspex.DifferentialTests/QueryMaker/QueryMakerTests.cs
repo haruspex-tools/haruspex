@@ -114,4 +114,48 @@ public class QueryMakerTests
         Assert.True(body.ToString().Length < 120, body.ToString());
         Assert.Empty(shrunk.Rows);
     }
+
+    [Theory]
+    // The shapes the server's folding gave in the first batches (row QM1-a): narrower, or numeric spelled decimal.
+    [InlineData("nvarchar(11)", "nvarchar(1)", true)]
+    [InlineData("varbinary(16)", "varbinary(1)", true)]
+    [InlineData("nvarchar(4000)", "nvarchar(40)", true)]
+    [InlineData("nvarchar(max)", "nvarchar(40)", true)]
+    [InlineData("numeric(19,4)", "decimal(19,4)", true)]
+    [InlineData("numeric(20,4)", "decimal(19,4)", true)]
+    // Anything else is still a finding: the server's type wider, another type, or more whole digits.
+    [InlineData("nvarchar(1)", "nvarchar(11)", false)]
+    [InlineData("nvarchar(40)", "nvarchar(max)", false)]
+    [InlineData("varchar(20)", "nvarchar(20)", false)]
+    [InlineData("int", "bigint", false)]
+    [InlineData("decimal(10,4)", "decimal(10,0)", false)]
+    [InlineData("decimal(10,4)", "decimal(10,6)", false)]
+    public void Only_a_difference_of_the_folding_s_shape_is_set_aside(string ours, string theirs, bool setAside) =>
+        Assert.Equal(setAside, KnownDifferences.Of(ours, theirs) is not null);
+
+    [Fact]
+    public void Every_CTE_a_generated_procedure_defines_is_read()
+    {
+        // The server refuses a CTE that nothing reads (422).
+        foreach (var procedure in Enumerable.Range(1, 400).Select(new Generator(17).Procedure))
+        {
+            var text = procedure.Text;
+            foreach (System.Text.RegularExpressions.Match defined in System.Text.RegularExpressions.Regex.Matches(text, @"\b(q\d+) AS \("))
+                Assert.True(text.Contains($"{defined.Groups[1].Value} AS r", StringComparison.Ordinal), $"{procedure.Name} defines {defined.Groups[1].Value} and never reads it:\n{text}");
+        }
+    }
+
+    [Fact]
+    public async Task The_shrinker_drops_a_form_appended_to_the_only_statement()
+    {
+        // The unmodelled form goes on the last statement when no place came up for it; it is optional, so a failure elsewhere
+        // shrinks without it.
+        var procedure = Enumerable.Range(1, 400).Select(new Generator(23).Procedure)
+            .First(p => p.Text.Contains("BIT_COUNT(s.station_id)", StringComparison.Ordinal) && p.Text.Contains("SELECT ", StringComparison.Ordinal));
+        static Task<bool> Fails(Node body, DataSet _) => Task.FromResult(body.ToString().Contains("SELECT", StringComparison.Ordinal));
+
+        var (body, _, _) = await Shrinker.ShrinkAsync(procedure.Body, DataMaker.Sets(23)[0], Fails, budget: 5000);
+
+        Assert.DoesNotContain("BIT_COUNT", body.ToString(), StringComparison.Ordinal);
+    }
 }

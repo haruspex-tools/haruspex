@@ -18,11 +18,16 @@ SQLsmith do for database engines; here the oracle is the engine itself, and what
 4. **Compares** the SQL type the IR gives each column of a procedure's first result set with the one
    `sys.dm_exec_describe_first_result_set_for_object` describes, as `DescribedTypeTests` does for the fixtures, and counts, by
    reason, the procedures haruspex leaves partly unknown that the server describes: a pointer to where inference could reach
-   next, not a failure.
+   next, not a failure. A difference of a cause already known and recorded as a bug of its own
+   ([`KnownDifferences`](KnownDifferences.cs)) is counted apart, by cause and signature, instead of reported: so far only
+   row QM1-a's, a type the server describes narrower because it folds a constant `CASE`, `IIF` or `COALESCE`. Only a
+   difference of that shape is set aside (the same type, or numeric for decimal, no longer and with no more digits than the
+   IR's); any other is still a finding.
 5. **Runs** every procedure on every data set and validates each call's output. A call that raises an error (an overflow, a
    timeout) is counted and not validated, since the IR describes calls that succeed.
 6. **Shrinks** the first few failures ([`Shrinker`](Shrinker.cs)): the body first, then the data, keeping each change while
-   the case still breaks the same claim at the same place.
+   the case still breaks the same claim at the same place. The finding's message is then the shrunk case's, not the first
+   procedure's.
 
 The report counts what was generated, created, inferred and run, the errors by kind, the claims checked by kind and the forms
 used, and prints each failure as a script between `==== QM1 finding` and `==== end of finding` lines. Its digest is a hash of
@@ -63,10 +68,14 @@ TEST_ARGS='--project tests/Haruspex.DifferentialTests --filter-class Haruspex.Di
 
 Batch `n` of a run has the seed `HARUSPEX_QM_SEED + n`. On a machine of your own, with `HARUSPEX_TEST_SQLSERVER` set, the same
 test runs with `dotnet test`; there `HARUSPEX_QM_PROCEDURES` makes a smaller batch and `HARUSPEX_QM_DUMP` names a folder to
-write each batch's procedures and data sets to. The scarabs are shared: run a few batches at a time, never continuously.
+write each batch's procedures and data sets to. `HARUSPEX_QM_PREFIX` names another prefix for the batch's databases (`hx`
+and up to ten lowercase letters, digits or underscores; `hxqm1_` when unset), so a reviewer's are told from the
+implementer's; the runner passes it on only if it is added to the variables it passes. The scarabs are shared: run a few
+batches at a time, never continuously.
 
 ## Reading a finding
 
-A finding is a claim a call broke, or a type the IR gives that the server describes differently. It is a bug in haruspex only
+A finding is a claim a call broke, or a type the IR gives that the server describes differently. Its script starts with
+`SET QUOTED_IDENTIFIER ON`, which the schema's persisted computed column needs and plain `sqlcmd` leaves off. It is a bug in haruspex only
 once the shrunk script, run by hand on the server, shows the server doing what the IR says it can't: a finding may be the
 generator's fault instead (a form the validator misreads, say). Each real one becomes an observation test and a fix of its own.

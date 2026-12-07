@@ -106,7 +106,7 @@ internal sealed class Generator(int seed)
             if (unmodelled is { } left)
             {
                 // A form whose place never came up goes on the last statement, so the share holds.
-                statements[^1] = Node.Of(Role.Statement, null, statements[^1], Unmodelled(left));
+                statements[^1] = Node.Of(Role.Statement, null, statements[^1], Node.Optional(Unmodelled(left)));
             }
 
             return new GeneratedProcedure(name, parameters, Node.List("", "\n", "", statements), [.. forms.Distinct().Order(StringComparer.Ordinal)]);
@@ -130,10 +130,9 @@ internal sealed class Generator(int seed)
         private Node Statement()
         {
             ctes.Clear();
-            var with = Node.Empty;
+            var defined = new List<Node>();
             if (Roll() < 0.25)
             {
-                var defined = new List<Node>();
                 var count = 1 + Next(2);
                 for (var i = 0; i < count; i++)
                 {
@@ -142,9 +141,27 @@ internal sealed class Generator(int seed)
                     defined.Add(Node.Of(Role.Fixed, null, $"{cte.Name} AS (", query.Node, ")"));
                     ctes.Add(cte);
                 }
+            }
 
+            var body = AnyQuery(Root(), null, queryDepth: 0, ordered: true);
+
+            // A CTE no later part reads is refused (422), so only those read are kept: the last first, since an earlier one may be
+            // read only by a later one.
+            var reads = body.Node.ToString();
+            var kept = new List<Node>();
+            for (var i = defined.Count - 1; i >= 0; i--)
+            {
+                if (!reads.Contains($"{ctes[i].Name} AS r", StringComparison.Ordinal))
+                    continue;
+                kept.Insert(0, defined[i]);
+                reads += defined[i].ToString();
+            }
+
+            var with = Node.Empty;
+            if (kept.Count > 0)
+            {
                 Use("cte");
-                with = Node.List("WITH ", ",\n", "\n", defined);
+                with = Node.List("WITH ", ",\n", "\n", kept);
             }
 
             if (unmodelled == "xmlnamespaces")
@@ -157,7 +174,6 @@ internal sealed class Generator(int seed)
                     : Node.Of(Role.Optional, null, "WITH XMLNAMESPACES ('urn:qm' AS q), ", with with { Parts = with.Parts.SetItem(0, "") });
             }
 
-            var body = AnyQuery(Root(), null, queryDepth: 0, ordered: true);
             return Node.Of(Role.Statement, null, with, body.Node, ";");
         }
 
@@ -294,7 +310,8 @@ internal sealed class Generator(int seed)
                     0 or 1 => ("TOP (1) ", "top:1"),
                     2 => ($"TOP ({Next(4).ToString(CultureInfo.InvariantCulture)}) ", "top:n"),
                     3 => ("TOP (50) PERCENT ", "top:percent"),
-                    _ => (parameters.FirstOrDefault(p => p.Family == Family.Int) is { } p ? $"TOP ({p.Name}) " : "TOP (2) ", "top:variable"),
+                    // A parameter may be NULL or negative, which TOP refuses (1014, 127): masked to 0 to 7, which no value can fail.
+                    _ => (parameters.FirstOrDefault(p => p.Family == Family.Int) is { } p ? $"TOP (ISNULL({p.Name}, 2) & 7) " : "TOP (2) ", "top:variable"),
                 };
                 Use(form);
                 top = Node.Optional(text);
@@ -313,7 +330,7 @@ internal sealed class Generator(int seed)
 
             var forXml = unmodelled == "for-xml-raw" && queryDepth == 0 && !setOperand ? Unmodelled("for-xml-raw") : Node.Empty;
             if (!forXml.IsEmpty)
-                forXml = Node.Optional(" FOR XML RAW");
+                forXml = Node.Optional(" FOR XML RAW, BINARY BASE64"); // RAW refuses binary without BASE64 (6829).
 
             var list = Node.List("", ", ", "", itemNodes);
             return new Query(
@@ -651,7 +668,10 @@ internal sealed class Generator(int seed)
             // A window's keys are columns: SQL Server refuses a constant there (5309), which an expression could fold to.
             if (context.Scope.Columns.Count == 0)
                 return null;
-            Node Key() => Pick(context.Scope.Columns).Reference;
+            // A string key is cut to 450 characters: a max type may not order a RANGE frame (8728), which an ORDER BY with no frame is.
+            Node Key() => Pick(context.Scope.Columns) is var c && c.Family == Family.String
+                ? Node.Expr(Family.String, "CAST(", c.Reference, " AS nvarchar(450))")
+                : c.Reference;
             Node Over(bool ordered) => Node.Of(Role.Fixed, null, " OVER (",
                 Roll() < 0.5 ? Node.Optional("PARTITION BY ", Key(), ordered ? " " : "") : Node.Empty,
                 ordered ? Node.Of(Role.Fixed, null, "ORDER BY ", Key()) : Node.Empty, ")");
@@ -686,7 +706,7 @@ internal sealed class Generator(int seed)
             {
                 Use("unmodelled:bit-count");
                 unmodelled = null;
-                return Node.Expr(family, Roll() < 0.5 ? "BIT_COUNT(" : "LEFT_SHIFT(", E(Family.Int), Roll() < 0.5 ? ")" : ", 1)");
+                return Roll() < 0.5 ? Node.Expr(family, "BIT_COUNT(", E(Family.Int), ")") : Node.Expr(family, "LEFT_SHIFT(", E(Family.Int), ", 1)");
             }
 
             if (unmodelled == "try-parse" && family == Family.Float)
