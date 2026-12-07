@@ -1,0 +1,465 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using Haruspex.DifferentialTests.Server;
+using Haruspex.DifferentialTests.Validation;
+using Haruspex.Ir;
+using Microsoft.Data.SqlClient;
+
+namespace Haruspex.DifferentialTests.QueryMaker;
+
+/// <summary>
+/// One batch of the query maker: generates procedures and data from a seed, deploys them into a database of the batch's own,
+/// infers each procedure with haruspex, runs it on every data set and checks the output against the IR with
+/// <see cref="IrValidator"/>, then shrinks what broke. README.md says how to run one and how to read its report.
+/// </summary>
+internal static partial class Batch
+{
+    public static async Task<BatchReport> RunAsync(int seed, BatchOptions options, CancellationToken cancel)
+    {
+        var clock = Stopwatch.StartNew();
+        var report = new BatchReport(seed);
+        var generator = new Generator(seed);
+        var procedures = Enumerable.Range(1, options.Procedures).Select(generator.Procedure).ToList();
+        var sets = DataMaker.Sets(seed);
+        report.Generated = procedures.Count;
+        report.Unmodelled = procedures.Count(p => p.Unmodelled);
+        report.Digest = Digest(procedures, sets);
+        foreach (var form in procedures.SelectMany(p => p.Forms))
+            BatchReport.Count(report.Forms, form);
+
+        var scratch = Path.Combine(Path.GetTempPath(), "hxqm1-" + Guid.NewGuid().ToString("N"));
+        var inferred = procedures.ToDictionary(p => p.Name, p => Inference.Infer(p.Text, Path.Combine(scratch, p.Name)), StringComparer.Ordinal);
+        foreach (var (_, result) in inferred)
+        {
+            if (result.Refusal is { } why)
+                BatchReport.Count(report.Refused, why);
+        }
+
+        await using var database = await QueryMakerServer.CreateAsync(seed).ConfigureAwait(false);
+        foreach (var batch in Deployer.Batches(Schema.Script))
+            await database.ExecuteAsync(batch, cancel).ConfigureAwait(false);
+
+        var created = new List<GeneratedProcedure>();
+        foreach (var procedure in procedures)
+        {
+            try
+            {
+                await database.ExecuteAsync(procedure.Text, cancel).ConfigureAwait(false);
+                created.Add(procedure);
+            }
+            catch (SqlException e)
+            {
+                BatchReport.Count(report.CreateErrors, Describe(e));
+            }
+        }
+
+        report.Created = created.Count;
+        var session = await database.SessionAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            // What haruspex claims of each, and what the server describes of its first result set.
+            foreach (var procedure in created)
+            {
+                if (inferred[procedure.Name] is not { Ir: { } ir, Object: { } target })
+                    continue;
+                report.Inferred++;
+                var unknowns = ir.Unknowns.Where(u => u.Object == procedure.Name).Select(u => u.Reason).Distinct().ToList();
+                if (target.Results is not null && unknowns.Count == 0)
+                    report.Typed++;
+                else if (target.Results is not null)
+                    report.PartlyUnknown++;
+
+                var described = await DescribeAsync(session, procedure.Name, cancel).ConfigureAwait(false);
+                if (described.Count > 0)
+                {
+                    foreach (var reason in unknowns)
+                        BatchReport.Count(report.UnknownsDescribed, reason.ToString());
+                    foreach (var (signature, message, known) in TypeDifferences(ir, target, described))
+                    {
+                        if (known is not null)
+                            BatchReport.Count(report.SetAside, $"{known}; {signature}");
+                        else
+                            Note(report, new Finding(signature, message, procedure, procedure.Body, sets[0], Arguments.For(procedure, seed)));
+                    }
+                }
+            }
+
+            foreach (var set in sets)
+            {
+                await LoadAsync(database, set, report, cancel).ConfigureAwait(false);
+                var loaded = await NextIdentityAsync(session).ConfigureAwait(false);
+                foreach (var procedure in created)
+                {
+                    if (clock.Elapsed > options.Limit)
+                    {
+                        report.StoppedAtBudget = true;
+                        break;
+                    }
+
+                    if (inferred[procedure.Name] is not { Ir: { } ir, Object: { } target })
+                        continue;
+                    var arguments = Arguments.For(procedure, seed);
+                    report.Calls++;
+                    var (results, error, nested) = await CallAsync(session, procedure, arguments).ConfigureAwait(false);
+                    if (nested)
+                        report.NestedTransactions++;
+                    foreach (var form in procedure.Forms.Where(f => f.StartsWith("write:", StringComparison.Ordinal)))
+                    {
+                        BatchReport.Count(report.WriteCalls, form);
+                        if (error is not null)
+                            BatchReport.Count(report.WriteErrors, form);
+                    }
+
+                    if (error is not null)
+                    {
+                        BatchReport.Count(report.RunErrors, error);
+                        if (error.StartsWith("timeout", StringComparison.Ordinal) || error.StartsWith("connection", StringComparison.Ordinal))
+                        {
+                            // A call that timed out may leave its connection unusable: the next calls get a new one. A write's
+                            // transaction is rolled back with the connection, but not its identity: the set is loaded again.
+                            await session.DisposeAsync().ConfigureAwait(false);
+#pragma warning disable CA2000 // Disposed in the finally below, as the session it replaces was.
+                            session = await database.SessionAsync(cancel).ConfigureAwait(false);
+#pragma warning restore CA2000
+                            if (procedure.Writes)
+                            {
+                                await LoadAsync(database, set, null, cancel).ConfigureAwait(false);
+                                loaded = await NextIdentityAsync(session).ConfigureAwait(false);
+                            }
+                        }
+
+                        continue;
+                    }
+
+                    report.Validated++;
+                    foreach (var claim in Claims.Of(ir, target))
+                        BatchReport.Count(report.ClaimsChecked, claim);
+                    foreach (var violation in IrValidator.Validate(ir, procedure.Name, results!).Violations)
+                    {
+                        if (KnownDifferences.Of(violation, target) is { } known)
+                            BatchReport.Count(report.SetAside, $"{known}; {Signature(violation)}");
+                        else
+                            Note(report, new Finding(Signature(violation), violation.ToString(), procedure, procedure.Body, set, arguments));
+                    }
+                }
+
+                // Every write was rolled back and the identity put back: the next reading_id is the one a fresh load gives,
+                // one past the rows loaded, and the same as straight after the load.
+                var rows = set.Rows.Count(r => r.Table == Schema.Reading);
+                var after = await NextIdentityAsync(session).ConfigureAwait(false);
+                var refused = report.RowsRefused.Keys.Any(k => k.StartsWith($"qm.reading in {set.Name} ", StringComparison.Ordinal));
+                report.IdentityChecks++;
+                if (after != loaded || (!refused && loaded != rows + 1))
+                    report.IdentityFailures.Add($"{set.Name}: next reading_id {after} after the calls, {loaded} after the load, {rows + 1} for a fresh load of {rows} rows");
+            }
+
+            // Shrinking, within what is left of the budget: broken claims of values first, as the likelier soundness bugs.
+            var ordered = report.Findings.OrderBy(f => f.Signature.StartsWith("claim", StringComparison.Ordinal) ? 0 : 1).ToList();
+            report.Findings.Clear();
+            report.Findings.AddRange(ordered);
+            for (var i = 0; i < report.Findings.Count && i < options.Shrinks && clock.Elapsed < options.Limit; i++)
+            {
+                var finding = report.Findings[i];
+                var shrink = new ShrinkRun(database, finding, seed, Path.Combine(scratch, "shrink"));
+                var (body, data, tries) = await Shrinker.ShrinkAsync(finding.Body, finding.Data, shrink.FailsAsync, options.ShrinkTries).ConfigureAwait(false);
+                // The message of the last candidate that failed, which is the case shrunk: the first one's columns and types may be gone.
+                report.Findings[i] = finding with { Body = body, Data = data, Shrunk = true, Tries = tries, Message = shrink.Message ?? finding.Message };
+            }
+        }
+        finally
+        {
+            await session.DisposeAsync().ConfigureAwait(false);
+            if (Directory.Exists(scratch))
+                Directory.Delete(scratch, recursive: true);
+        }
+
+        report.Elapsed = clock.Elapsed;
+        return report;
+    }
+
+    /// <summary>Writes a batch's procedures and data sets to <paramref name="folder"/>, one file each.</summary>
+    public static void Dump(int seed, int procedures, string folder)
+    {
+        Directory.CreateDirectory(folder);
+        var generator = new Generator(seed);
+        foreach (var procedure in Enumerable.Range(1, procedures).Select(generator.Procedure))
+            File.WriteAllText(Path.Combine(folder, procedure.Name + ".sql"), procedure.Text);
+        foreach (var set in DataMaker.Sets(seed))
+            File.WriteAllText(Path.Combine(folder, "data." + set.Name + ".sql"), set.Script);
+    }
+
+    /// <summary>Keeps the first finding of each signature: the rest break the same claim at the same place.</summary>
+    private static void Note(BatchReport report, Finding finding)
+    {
+        // A broken claim of a value is kept from up to three procedures, which shows whether one cause has several shapes; a type
+        // the server describes differently from one, since the first batches found many of one cause (the server's folding).
+        var most = finding.Signature.StartsWith("claim", StringComparison.Ordinal) ? 3 : 1;
+        if (!report.Findings.Any(f => f.Signature == finding.Signature && f.Procedure.Name == finding.Procedure.Name)
+            && report.Findings.Count(f => f.Signature == finding.Signature) < most)
+        {
+            report.Findings.Add(finding);
+        }
+    }
+
+    /// <summary>A violation's claim and place, with each row's index, the column's name and the procedure's name left out.</summary>
+    public static string Signature(Violation violation)
+    {
+        var path = RowIndex().Replace(violation.Path, m => m.Groups[1].Success ? m.Value : "[]");
+        return "claim " + ColumnName().Replace(path, ".c*") + ": " + violation.Claim;
+    }
+
+    /// <summary>
+    /// Whether two signatures name the same claim, whichever result set breaks it: dropping a statement before the one that
+    /// fails moves its result set up, and the shrinker would otherwise keep a statement that plays no part.
+    /// </summary>
+    public static bool SameClaim(string one, string other) =>
+        string.Equals(ResultIndex().Replace(one, "results[*]"), ResultIndex().Replace(other, "results[*]"), StringComparison.Ordinal);
+
+    [GeneratedRegex(@"\bresults\[\d+\]")]
+    private static partial Regex ResultIndex();
+
+    [GeneratedRegex(@"(^results\[\d+\])|\[\d+\]")]
+    private static partial Regex RowIndex();
+
+    // The generator names its columns c1, c2 and so on, at every level.
+    [GeneratedRegex(@"\.c\d+\b")]
+    private static partial Regex ColumnName();
+
+    private static string Digest(IEnumerable<GeneratedProcedure> procedures, IEnumerable<DataSet> sets)
+    {
+        var text = string.Join("\n", procedures.Select(p => p.Text).Concat(sets.Select(s => s.Script)));
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
+    }
+
+    /// <summary>Empties the tables and inserts the set's rows one by one, counting those the server refuses.</summary>
+    public static async Task<int> LoadAsync(ScratchDatabase database, DataSet set, BatchReport? report, CancellationToken cancel)
+    {
+        // reading and memo are referred to by no key, so TRUNCATE empties them and restarts reading's IDENTITY, which keeps each
+        // data set's reading_id the same whatever ran before it; the parents are emptied with DELETE.
+        await database.ExecuteAsync("TRUNCATE TABLE qm.reading; TRUNCATE TABLE qm.memo; DELETE FROM qm.instrument; DELETE FROM qm.station;", cancel).ConfigureAwait(false);
+        var refused = 0;
+        foreach (var row in set.Rows)
+        {
+            var key = $"{row.Table.Name} in {set.Name}";
+            try
+            {
+                await database.ExecuteAsync(row.Insert, cancel).ConfigureAwait(false);
+                if (report is not null)
+                    BatchReport.Count(report.RowsInserted, key);
+            }
+            catch (SqlException e)
+            {
+                refused++;
+                if (report is not null)
+                    BatchReport.Count(report.RowsRefused, $"{key} ({Describe(e)})");
+            }
+        }
+
+        return refused;
+    }
+
+    // qm.reading's IDENTITY: its last value given, NULL when none has been since the table was made or truncated.
+    private const string LastIdentity = "SELECT CAST(last_value AS bigint) FROM sys.identity_columns WHERE object_id = OBJECT_ID(N'qm.reading');";
+
+    /// <summary>
+    /// Calls the procedure and reads every result set, or says why the call failed. A procedure that writes runs in a
+    /// transaction always rolled back after it, so the next call sees the data set as loaded; whether the rollback found more
+    /// than one level of transaction open is <c>Nested</c>.
+    /// </summary>
+    public static async Task<(IReadOnlyList<ObservedResultSet>? Results, string? Error, bool Nested)> CallAsync(ScratchSession session, GeneratedProcedure procedure, IReadOnlyList<Argument> arguments)
+    {
+        if (!procedure.Writes)
+        {
+            var (results, error) = await ReadAsync(session, procedure, arguments).ConfigureAwait(false);
+            return (results, error, false);
+        }
+
+        try
+        {
+            var before = await ScalarAsync(session, LastIdentity).ConfigureAwait(false);
+            await ExecuteAsync(session, "BEGIN TRANSACTION;").ConfigureAwait(false);
+            (IReadOnlyList<ObservedResultSet>? Results, string? Error) call = (null, null);
+            var nested = false;
+            try
+            {
+                call = await ReadAsync(session, procedure, arguments).ConfigureAwait(false);
+            }
+            finally
+            {
+                // A call that failed part way may leave the transaction doomed, or another opened: all are rolled back.
+                nested = await ScalarAsync(session, "SELECT CAST(@@TRANCOUNT AS bigint);").ConfigureAwait(false) > 1;
+                await ExecuteAsync(session, "IF @@TRANCOUNT > 0 ROLLBACK;").ConfigureAwait(false);
+                await RestoreIdentityAsync(session, before).ConfigureAwait(false);
+            }
+
+            return (call.Results, call.Error, nested);
+        }
+        catch (SqlException e)
+        {
+            return (null, "connection: " + Describe(e), false);
+        }
+        catch (InvalidOperationException e)
+        {
+            return (null, "connection: " + e.Message, false);
+        }
+    }
+
+    /// <summary>
+    /// Puts qm.reading's IDENTITY back as it was, which a rollback doesn't. RESEED gives <c>n</c> itself next when no row has
+    /// been inserted since the table was made or truncated, and <c>n + 1</c> otherwise, and a rolled-back insert counts as one
+    /// (observed): so it is reseeded only when a call moved it, to its value before, or to 0 when it had none, which makes the
+    /// next 1, as after a fresh load.
+    /// </summary>
+    private static async Task RestoreIdentityAsync(ScratchSession session, long? before)
+    {
+        var after = await ScalarAsync(session, LastIdentity).ConfigureAwait(false);
+        if (after != before)
+            await ExecuteAsync(session, $"DBCC CHECKIDENT ('qm.reading', RESEED, {(before ?? 0).ToString(CultureInfo.InvariantCulture)}) WITH NO_INFOMSGS;").ConfigureAwait(false);
+    }
+
+    /// <summary>The reading_id the next insert gets, from an insert rolled back, with the identity put back after it.</summary>
+    public static async Task<long?> NextIdentityAsync(ScratchSession session)
+    {
+        var before = await ScalarAsync(session, LastIdentity).ConfigureAwait(false);
+        var next = await ScalarAsync(session, """
+            BEGIN TRANSACTION;
+            INSERT INTO qm.instrument (instrument_id, kind, tag) VALUES (4242424242, 1, CAST('00000000-0000-0000-0000-000000000000' AS uniqueidentifier));
+            INSERT INTO qm.reading (instrument_id, taken_at, flag) VALUES (4242424242, CAST('2032-02-02T02:02:02.02+00:00' AS datetimeoffset(2)), 'A');
+            SELECT CAST(SCOPE_IDENTITY() AS bigint);
+            ROLLBACK;
+            """).ConfigureAwait(false);
+        await RestoreIdentityAsync(session, before).ConfigureAwait(false);
+        return next;
+    }
+
+    private static async Task<long?> ScalarAsync(DatabaseSession session, string sql)
+    {
+        await using var command = session.Command(sql);
+        return await command.ExecuteScalarAsync().ConfigureAwait(false) is long value ? value : null;
+    }
+
+    private static async Task ExecuteAsync(DatabaseSession session, string sql)
+    {
+        await using var command = session.Command(sql);
+        await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+    }
+
+    private static async Task<(IReadOnlyList<ObservedResultSet>? Results, string? Error)> ReadAsync(ScratchSession session, GeneratedProcedure procedure, IReadOnlyList<Argument> arguments)
+    {
+        var run = new ProcedureRun(procedure.Name, "qm", procedure.Name, arguments.ToDictionary(a => a.Name, a => a.Run, StringComparer.Ordinal));
+        try
+        {
+            return (await ProcedureRunner.RunAsync(session, run).ConfigureAwait(false), null);
+        }
+        catch (SqlException e)
+        {
+            return (null, Describe(e));
+        }
+        catch (InvalidOperationException e)
+        {
+            return (null, "connection: " + e.Message);
+        }
+    }
+
+    /// <summary>An error as the counts name it: its number and the start of its message, or a timeout.</summary>
+    private static string Describe(SqlException e)
+    {
+        if (e.Number == -2)
+            return "timeout";
+        var message = e.Message.Split('\n')[0];
+        message = Regex.Replace(message, @"'[^']*'|""[^""]*""|\b\d+\b", "…");
+        return $"{e.Number.ToString(CultureInfo.InvariantCulture)} {(message.Length > 90 ? message[..90] : message)}";
+    }
+
+    /// <summary>The first result set's columns as the server describes them, by name; empty when it can't describe them.</summary>
+    public static async Task<Dictionary<string, string>> DescribeAsync(DatabaseSession session, string procedure, CancellationToken cancel)
+    {
+        var described = new Dictionary<string, string>(StringComparer.Ordinal);
+        await using var command = session.Command(
+            "SELECT ISNULL(name, CONCAT('[#', column_ordinal, ']')), system_type_name " +
+            "FROM sys.dm_exec_describe_first_result_set_for_object(OBJECT_ID(@name), 0) WHERE system_type_name IS NOT NULL;");
+        command.Parameters.AddWithValue("@name", procedure);
+        await using var reader = await command.ExecuteReaderAsync(cancel).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancel).ConfigureAwait(false))
+            described.TryAdd(reader.GetString(0), reader.GetString(1));
+        return described;
+    }
+
+    /// <summary>Each column of the first rowset whose SQL type the IR gives differently from the server, as <c>DescribedTypeTests</c> checks the fixtures.</summary>
+    /// <remarks>Each difference comes with its known cause (<see cref="KnownDifferences"/>), or null when it has none.</remarks>
+    public static IEnumerable<(string Signature, string Message, string? Known)> TypeDifferences(IrDocument ir, IrObject target, Dictionary<string, string> described)
+    {
+        if (target.Results is not [{ Encoding: IrEncoding.Rowset, Type: IrArray { Items: IrRef row } }, ..] || !ir.Types.TryGetValue(row.Name, out var type))
+            yield break;
+        foreach (var (field, i) in type.Fields.Select((f, i) => (f, i)))
+        {
+            var key = IrValidator.KeyOf(field, i);
+            if (field.Type is IrScalar { Sql: { } sql } && described.TryGetValue(key, out var server) && !string.Equals(sql, server, StringComparison.OrdinalIgnoreCase))
+            {
+                // Told apart by the two types' names, not their lengths or digits: decimal(20,4) for numeric(20,4) is one difference.
+                var (ours, theirs) = (sql.Split('(')[0], server.Split('(')[0]);
+                var signature = string.Equals(ours, theirs, StringComparison.OrdinalIgnoreCase)
+                    ? $"type {ours}: the IR's length or digits differ from SQL Server's"
+                    : $"type: the IR says {ours}, SQL Server describes {theirs}";
+                yield return (signature, $"results[0][].{key}: the IR says {sql}, SQL Server describes {server}", KnownDifferences.Of(sql, server));
+            }
+        }
+    }
+
+    /// <summary>Runs a candidate of the shrinker: whether it still breaks the finding's claim.</summary>
+    private sealed class ShrinkRun(ScratchDatabase database, Finding finding, int seed, string scratch)
+    {
+        private DataSet? loaded;
+        private int attempt;
+
+        /// <summary>What the last candidate that failed broke, as the report words it.</summary>
+        public string? Message { get; private set; }
+
+        public async Task<bool> FailsAsync(Node body, DataSet data)
+        {
+            var text = finding.Procedure.Create(body);
+            var inferred = Inference.Infer(text, Path.Combine(scratch, (++attempt).ToString(CultureInfo.InvariantCulture)));
+            if (inferred is not { Ir: { } ir, Object: { } target })
+                return false;
+            try
+            {
+                await database.ExecuteAsync($"DROP PROCEDURE IF EXISTS {finding.Procedure.Name};", CancellationToken.None).ConfigureAwait(false);
+                await database.ExecuteAsync(text, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (SqlException)
+            {
+                return false;
+            }
+
+            await using var session = await database.SessionAsync(CancellationToken.None).ConfigureAwait(false);
+            if (finding.Signature.StartsWith("type", StringComparison.Ordinal))
+            {
+                var described = await DescribeAsync(session, finding.Procedure.Name, CancellationToken.None).ConfigureAwait(false);
+                var difference = TypeDifferences(ir, target, described).FirstOrDefault(d => d.Signature == finding.Signature);
+                Message = difference.Signature is null ? Message : difference.Message;
+                return difference.Signature is not null;
+            }
+
+            if (!ReferenceEquals(loaded, data))
+            {
+                if (await LoadAsync(database, data, null, CancellationToken.None).ConfigureAwait(false) > 0)
+                {
+                    loaded = null;
+                    return false;
+                }
+
+                loaded = data;
+            }
+
+            var (results, error, _) = await CallAsync(session, finding.Procedure, Arguments.For(finding.Procedure, seed)).ConfigureAwait(false);
+            if (error is not null)
+                return false;
+            var violation = IrValidator.Validate(ir, finding.Procedure.Name, results!).Violations.FirstOrDefault(v => SameClaim(Signature(v), finding.Signature));
+            Message = violation is null ? Message : violation.ToString();
+            return violation is not null;
+        }
+    }
+}

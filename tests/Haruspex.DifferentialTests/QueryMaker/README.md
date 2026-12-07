@@ -1,0 +1,105 @@
+# The query maker
+
+A random query maker, used as a soundness oracle (spike QM1). It generates procedures and data over an invented schema from a
+seed, runs each procedure on a real SQL Server and checks what comes back against the IR haruspex inferred for it, with the
+same validator the fixtures are held to ([`IrValidator`](../Validation/IrValidator.cs)). A claim that a value breaks is
+shrunk to a small case, written out as one script, ready to become an observation test.
+
+The idea is differential testing with generated programs, as random program generators do for C compilers and SQLancer and
+SQLsmith do for database engines; here the oracle is the engine itself, and what is tested is haruspex's claims about it.
+
+## What a batch does
+
+1. **Generates** 200 procedures from the seed ([`Generator`](Generator.cs)) and four data sets ([`DataMaker`](DataMaker.cs)):
+   every table empty, edge values, few values repeated with a table left empty, and ordinary values.
+2. **Infers** each procedure with haruspex, alone, from a folder holding the schema and the procedure ([`Inference`](Inference.cs)).
+3. **Deploys** the schema and the procedures into a database of the batch's own, named `hxqm1_` with the seed
+   ([`QueryMakerServer`](../Server/QueryMakerServer.cs)), and dropped at the end.
+4. **Compares** the SQL type the IR gives each column of a procedure's first result set with the one
+   `sys.dm_exec_describe_first_result_set_for_object` describes, as `DescribedTypeTests` does for the fixtures, and counts, by
+   reason, the procedures haruspex leaves partly unknown that the server describes: a pointer to where inference could reach
+   next, not a failure. A difference of a cause already known and recorded as a bug of its own
+   ([`KnownDifferences`](KnownDifferences.cs)) is counted apart, by cause and signature, instead of reported: so far only
+   row QM1-a's, a type the server describes narrower because it folds a constant `CASE`, `IIF` or `COALESCE`. Only a
+   difference of that shape is set aside (the same type, numeric spelled decimal or the other way, or a varying type the
+   fixed one; no longer and with no more digits than the IR's); any other is still a finding.
+5. **Runs** every procedure on every data set and validates each call's output, an `OUTPUT` as any other result set. A call
+   that raises an error (an overflow, a timeout) is counted and not validated, since the IR describes calls that succeed. A
+   procedure that writes runs in a transaction rolled back after it, whatever happened, so every call sees the data set as
+   loaded; `qm.reading`'s identity, which a rollback doesn't undo, is put back with `DBCC CHECKIDENT`, only when the call
+   moved it, since a reseed gives the value itself next on a table no row has been inserted into since it was emptied, and
+   the next value otherwise (observed: a rolled-back insert counts). After each data set's calls the batch checks that the
+   next identity is the one a fresh load gives, and fails if not; it counts calls whose rollback found more than one
+   transaction open, and each write form's calls and run errors. One broken claim is set aside the same
+   way, as a limit the Inference README documents: a `FOR JSON … WITHOUT_ARRAY_WRAPPER` result the IR doesn't bound to one
+   row is claimed as one object, and over several rows its text is several values, which no parser accepts; and the same
+   text in a column, from such a subquery, counted under a cause of its own since the README words the limit for a result.
+6. **Shrinks** the first few failures ([`Shrinker`](Shrinker.cs)): the body first, then the data, keeping each change while
+   the case still breaks the same claim at the same place. The finding's message is then the shrunk case's, not the first
+   procedure's.
+
+The report counts what was generated, created, inferred and run, the errors by kind, the claims checked by kind and the forms
+used, and prints each failure as a script between `==== QM1 finding` and `==== end of finding` lines. Its digest is a hash of
+every procedure and data set, so two runs of a seed can be compared at a glance.
+
+## Why it is built this way
+
+- **Typed by construction.** Every expression is built for a [`Family`](Family.cs) of types that convert into one another
+  without an error a value could cause, and only expressions of one family are combined. A value changes family only through
+  an explicit `CAST` on a route no value can make fail. So nearly every procedure compiles, and a run error is the data's
+  (an overflow), not the generator's. The schema's columns, as the generator knows them, are held to the script by
+  `The_schema_the_generator_knows_is_the_one_the_script_creates`. JSON is a family of its own, since the json type can't
+  be compared, grouped, ordered or made distinct: it is only read by the JSON functions and `OPENJSON`, nested by
+  `FOR JSON` and the constructors, and returned.
+- **What it generates.** `SELECT` with joins of each kind, `APPLY`, derived tables, CTEs, `VALUES`, `CASE`, `IIF`,
+  `COALESCE`, `NULLIF`, aggregates, `GROUP BY`, `HAVING`, windows, `TOP`, `OFFSET`, set operations and subqueries; and JSON:
+  `FOR JSON` (`PATH` with nested names, `AUTO`, `ROOT`, `WITHOUT_ARRAY_WRAPPER`, `INCLUDE_NULL_VALUES`) as the result or a
+  subquery, `JSON_VALUE`, `JSON_QUERY`, `JSON_MODIFY`, `ISJSON`, `JSON_PATH_EXISTS`, `OPENJSON` with and without `WITH`, the
+  constructors and their aggregates, and a `CASE` of JSON or text, over a column of JSON text, a json column and a
+  parameter of JSON. And writes with `OUTPUT` ([`Generator.Writes.cs`](Generator.Writes.cs)): `INSERT … VALUES` and
+  `INSERT … SELECT`, `UPDATE` and `DELETE` over joins and `APPLY`, through a CTE or a derived table, of one table or a
+  join, with `TOP`, and `MERGE` with each action, `$action` and a source of matching or fresh keys. An `APPLY (SELECT TOP (1)
+  …)` comes both beside the table written, where it limits nothing written, and as what is written, a parent's children
+  applied to it, where its `TOP` limits the rows for each parent row and so not the write; and a CTE holding the `APPLY`
+  and a `TOP` derived table with one on its right, whose `TOP` does limit it. What the server refuses (4405, 4406, 271,
+  8672, `inserted.*` through a join (404), a `MERGE`'s source in an `OUTPUT` when only `BY SOURCE` runs (4104), and the
+  like) is avoided by construction, and keys are made fresh, so nearly every write runs. And control flow, in a fifth of procedures: an `IF` with or without `ELSE`,
+  an `IF … RETURN` between two statements, or several result sets, with conditions over the parameters and the tables, so
+  which result sets arrive differs between data sets.
+- **Weighted towards what haruspex models**, with 15% of procedures given one form it doesn't (`GROUP BY ALL`, `FOR XML`,
+  `WITH XMLNAMESPACES`, `CUME_DIST`, `BIT_COUNT`, `TRY_PARSE`, `PRODUCT`), so the count of unknowns the server describes
+  means something.
+- **Reproducible from the seed alone.** .NET's random number generator, seeded, gives the same sequence on every platform and .NET version, each
+  procedure has a generator of its own seeded from the batch's seed and its index, and every number is written with the
+  invariant culture. Nothing the server does feeds back into what is generated.
+- **A generic tree.** A procedure is a tree of text with holes ([`Node`](Node.cs)), each node marked with its role. The
+  shrinker knows only the roles: it drops an optional clause or a list item, or puts a child, a NULL or a literal of the
+  family in a node's place, or a branch in its `IF`'s. Each move makes the text shorter, so the search ends; whether the smaller procedure is still valid
+  is the server's to say.
+- **Bounded.** Expressions nest at most three deep, queries two, CASE-like expressions four (the server refuses more than ten
+  across subqueries), a FROM has at most three sources and a list at most six columns; each call may run ten seconds and a
+  batch fifteen minutes, shrinking included, which tries at most 500 candidates for each of the first five failures.
+- **Explicit.** The batch test is `[Fact(Explicit = true)]`, so CI and the gates never run it; the generator's own tests
+  (`QueryMakerTests`) need no server and run with the rest of the suite.
+
+## Running a batch
+
+A batch runs by hand against a test server, with `HARUSPEX_TEST_SQLSERVER` naming it, as the other differential tests do:
+
+```sh
+HARUSPEX_QM_SEED=1 HARUSPEX_QM_BATCHES=1 \
+dotnet test --project tests/Haruspex.DifferentialTests -c Release \
+  --filter-class Haruspex.DifferentialTests.QueryMaker.QueryMakerBatchTests --explicit only --output detailed
+```
+
+Batch `n` of a run has the seed `HARUSPEX_QM_SEED + n`. `HARUSPEX_QM_PROCEDURES` makes a smaller batch (200 procedures when
+unset), and `HARUSPEX_QM_DUMP` names a folder to write each batch's procedures and data sets to. `HARUSPEX_QM_PREFIX` names
+another prefix for the batch's databases (`hx` and up to ten lowercase letters, digits or underscores; `hxqm1_` when unset),
+so two people's batches on one server are told apart. Run a few batches at a time, never continuously and never in CI.
+
+## Reading a finding
+
+A finding is a claim a call broke, or a type the IR gives that the server describes differently. Its script starts with
+`SET QUOTED_IDENTIFIER ON`, which the schema's persisted computed column needs and plain `sqlcmd` leaves off. It is a bug in haruspex only
+once the shrunk script, run by hand on the server, shows the server doing what the IR says it can't: a finding may be the
+generator's fault instead (a form the validator misreads, say). Each real one becomes an observation test and a fix of its own.
