@@ -111,17 +111,4 @@ public partial class GenerateBaselineTests
         Assert.Equal(["shop.show_order results results shop.get_order"], Claims(folder));
         Assert.Contains("Declared, not inferred (results, through shop.get_order)", Written(folder, "haruspex.jsonschema.json"), StringComparison.Ordinal);
     }
-
-    [Fact]
-    public void A_caller_selected_alone_still_stops_a_source_baseline_on_its_callee_s_declaration()
-    {
-        // Not changed here: the declaration of a callee that isn't selected is checked on the baseline, and the deployed callee
-        // infers other results (HAR4201).
-        using var folder = InheritedProject(CallerAlone);
-
-        var (exitCode, _, error) = Run(folder, "generate", "--baseline", "release/db");
-
-        Assert.Equal(2, exitCode);
-        Assert.Contains("error HAR4201: procedures[\"shop.get_order\"]", error, StringComparison.Ordinal);
-    }
 }

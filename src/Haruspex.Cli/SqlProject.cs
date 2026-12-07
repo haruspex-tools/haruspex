@@ -68,6 +68,12 @@ internal sealed class SqlProject
     public IReadOnlyList<ObjectName> Procedures { get; }
 
     /// <summary>
+    /// The config file's declarations the last <see cref="Infer"/> left out, where it was applied to a baseline
+    /// (<see cref="HaruspexConfig.AppliedToBaseline"/>): what the baseline's project can't hold, or declares otherwise in its SQL.
+    /// </summary>
+    public IReadOnlyList<BaselineLeftOut> LeftOutOfBaseline { get; private set; } = [];
+
+    /// <summary>
     /// Reads every <c>*.sql</c> file under <paramref name="directory"/>, whose database's default collation is
     /// <paramref name="collation"/> (the config file's), since a folder doesn't say; null when not known.
     /// </summary>
@@ -260,7 +266,8 @@ internal sealed class SqlProject
 
         // The SQL may declare a procedure's results too (haruspex.results), as the config file does, so that from here on the two
         // are one declaration under every rule; where both do, they must say the same (decision 0152).
-        var (merged, resultsProblems) = ResultsAnnotations.Merge(config, model);
+        var leftOut = new List<BaselineLeftOut>();
+        var (merged, resultsProblems) = ResultsAnnotations.Merge(config, model, leftOut);
         if (resultsProblems.Any(d => d.IsError))
             return new Failed<IrDocument>([.. resultsProblems]);
         config = merged;
@@ -278,7 +285,16 @@ internal sealed class SqlProject
         // (decisions 0141, 0143). A CLR function's value or table function's column declared to return JSON is what every call or
         // read of it holds (decision 0151).
         IReadOnlyList<string> ViewSources(ObjectName view, string column) => IrInference.ViewColumnSources(model, view, column);
-        var (declaredColumns, declaredParameters, declaredFunctions, annotationProblems) = JsonSchemaAnnotations.Merge(config, model, ViewSources);
+
+        // A baseline read from its source is read with the release's config file, so a declaration its project can't hold is left
+        // out of it, and its own inference stands (decision 0073); a plain run refuses it below.
+        if (config.AppliedToBaseline)
+        {
+            (config, var notHeld) = BaselineDeclarations.Taken(config, model, ViewSources);
+            leftOut.AddRange(notHeld);
+        }
+
+        var (declaredColumns, declaredParameters, declaredFunctions, annotationProblems) = JsonSchemaAnnotations.Merge(config, model, ViewSources, leftOut);
         var columnProblems = ColumnDeclarationCheck.Check(config.Columns, model, ViewSources);
         var parameterProblems = ParameterDeclarationCheck.Check(config.Parameters, model);
         var functionProblems = FunctionDeclarationCheck.Check(config.Functions, model);
@@ -303,7 +319,6 @@ internal sealed class SqlProject
             Operation = e.Operation,
         })];
 
-        var inferred = IrInference.Infer(model, selected, declarations, config.Session, Queries, columns, endpoints, parameters, functions).Select(d => d with { Source = recorded(d.Source) });
         var others = declarations.Keys
             .Select(name => model.FindProcedure(name)?.Name)
             .OfType<ObjectName>()
@@ -312,7 +327,26 @@ internal sealed class SqlProject
             .ToList();
 
         // Inferred only to check their declarations against: what inference couldn't check of them is not this run's to report.
-        var declaredDocument = others.Count == 0 ? null : IrInference.Infer(model, others, declarations, config.Session, columns: columns, endpoints: endpoints, parameters: parameters, functions: functions).Value;
+        IrDocument? Declared() => others.Count == 0 ? null : IrInference.Infer(model, others, declarations, config.Session, columns: columns, endpoints: endpoints, parameters: parameters, functions: functions).Value;
+        var declaredDocument = Declared();
+
+        // On a baseline, a declaration of a callee that isn't selected, whose results it infers otherwise, is left out before its
+        // callers are inferred, so that none rests on it (decision 0073); a plain run refuses it (HAR4201).
+        if (config.AppliedToBaseline && declaredDocument is not null)
+        {
+            (config, var callees) = BaselineDeclarations.TakenOfCallees(config, declaredDocument);
+            if (callees.Count > 0)
+            {
+                leftOut.AddRange(callees);
+                foreach (var callee in callees)
+                    declarations.Remove(declarations.Keys.First(k => string.Equals(k.ToString(), callee.Via, StringComparison.OrdinalIgnoreCase)));
+                others = [.. others.Where(declarations.ContainsKey)];
+                declaredDocument = Declared();
+            }
+        }
+
+        LeftOutOfBaseline = leftOut;
+        var inferred = IrInference.Infer(model, selected, declarations, config.Session, Queries, columns, endpoints, parameters, functions).Select(d => d with { Source = recorded(d.Source) });
         // Each script the locations point into is recorded with its hash, for explain to match a file against before it shows a line.
         var applied = inferred.Then(document => ConfigApplication.Apply(document, config, Procedures, selectedByFile, outputDirectory, declaredDocument, Queries))
             .Select(document => document with { Source = document.Source with { Files = ScriptFiles.Of(document, folderOf) } });

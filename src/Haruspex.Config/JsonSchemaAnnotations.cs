@@ -25,7 +25,12 @@ public static class JsonSchemaAnnotations
     /// <param name="config">The config file, whose <c>columns</c>, <c>parameters</c> and folder (the schema's path is relative to it) are used.</param>
     /// <param name="model">The project, with every extended property its source sets.</param>
     /// <param name="viewSources">The table columns a view's column reads, as <see cref="ColumnDeclarationCheck"/> takes them.</param>
-    public static (IReadOnlyList<ColumnDeclaration> Columns, IReadOnlyList<ParameterDeclaration> Parameters, IReadOnlyList<FunctionDeclaration> Functions, IReadOnlyList<Diagnostic> Diagnostics) Merge(HaruspexConfig config, DatabaseModel model, Func<ObjectName, string, IReadOnlyList<string>> viewSources)
+    /// <param name="leftOut">
+    /// Where the config file is applied to a baseline (<see cref="HaruspexConfig.AppliedToBaseline"/>), each of its declarations that
+    /// the baseline's SQL names another schema for: the SQL's stands, as the deployed database's own, and the config file's, which
+    /// describes the release, is left out and added here rather than refused (HAR4114).
+    /// </param>
+    public static (IReadOnlyList<ColumnDeclaration> Columns, IReadOnlyList<ParameterDeclaration> Parameters, IReadOnlyList<FunctionDeclaration> Functions, IReadOnlyList<Diagnostic> Diagnostics) Merge(HaruspexConfig config, DatabaseModel model, Func<ObjectName, string, IReadOnlyList<string>> viewSources, ICollection<BaselineLeftOut>? leftOut = null)
     {
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(model);
@@ -75,9 +80,23 @@ public static class JsonSchemaAnnotations
             // The config file's declaration of the same column, found through the model, so that its spelling doesn't matter.
             var configured = config.Columns.FirstOrDefault(c => ReferenceEquals(ColumnDeclarationCheck.Find(c.Table, c.Column, model), column));
             if (configured is null)
+            {
                 columns.Add(declared);
+            }
             else if (Disagreement(key, declared.Record.Schema, declared.Record.Pointer, configured.Record.Schema, configured.Record.Pointer, configured.At, property.At) is { } disagreement)
-                problems.Add(disagreement);
+            {
+                if (config.AppliedToBaseline)
+                {
+                    columns.Remove(configured);
+                    columns.Add(declared);
+                    leftOut?.Add(new BaselineLeftOut(BaselineDeclarations.Entry(configured.At, $"columns[\"{key}\"]"), configured.Record.Column, Ir.IrOverrideSetting.ColumnJson,
+                        $"its SQL declares {key} to hold JSON of {Named(declared.Record.Schema, declared.Record.Pointer)}", Present: true));
+                }
+                else
+                {
+                    problems.Add(disagreement);
+                }
+            }
         }
 
         foreach (var (parameter, (owner, adds)) in foundParameters)
@@ -90,9 +109,23 @@ public static class JsonSchemaAnnotations
             // The config file's declaration of the same parameter, found through the model, so that its spelling doesn't matter.
             var configured = config.Parameters.FirstOrDefault(p => ReferenceEquals(ParameterDeclarationCheck.Find(p.Owner, p.Parameter, model).Found, parameter));
             if (configured is null)
+            {
                 parameters.Add(declared);
+            }
             else if (Disagreement(declared.Record.Parameter, declared.Record.Schema, declared.Record.Pointer, configured.Record.Schema, configured.Record.Pointer, configured.At, property.At) is { } disagreement)
-                problems.Add(disagreement);
+            {
+                if (config.AppliedToBaseline)
+                {
+                    parameters.Remove(configured);
+                    parameters.Add(declared);
+                    leftOut?.Add(new BaselineLeftOut(BaselineDeclarations.Entry(configured.At, $"parameters[\"{declared.Record.Parameter}\"]"), configured.Record.Parameter, Ir.IrOverrideSetting.ParameterJson,
+                        $"its SQL declares {declared.Record.Parameter} to hold JSON of {Named(declared.Record.Schema, declared.Record.Pointer)}", Present: true));
+                }
+                else
+                {
+                    problems.Add(disagreement);
+                }
+            }
         }
 
         foreach (var (function, adds) in foundFunctions)
@@ -105,9 +138,23 @@ public static class JsonSchemaAnnotations
             // The config file's declaration of the same function, found through the model, so that its spelling doesn't matter.
             var configured = config.Functions.FirstOrDefault(f => ReferenceEquals(model.FindFunction(f.Function), function));
             if (configured is null)
+            {
                 functions.Add(declared);
+            }
             else if (Disagreement(declared.Record.Function, declared.Record.Schema, declared.Record.Pointer, configured.Record.Schema, configured.Record.Pointer, configured.At, property.At) is { } disagreement)
-                problems.Add(disagreement);
+            {
+                if (config.AppliedToBaseline)
+                {
+                    functions.Remove(configured);
+                    functions.Add(declared);
+                    leftOut?.Add(new BaselineLeftOut(BaselineDeclarations.Entry(configured.At, $"functions[\"{declared.Record.Function}\"]"), configured.Record.Declared, Ir.IrOverrideSetting.FunctionJson,
+                        $"its SQL declares {declared.Record.Function} to return JSON of {Named(declared.Record.Schema, declared.Record.Pointer)}", Present: true));
+                }
+                else
+                {
+                    problems.Add(disagreement);
+                }
+            }
         }
 
         // A CLR table function's column is declared as a column is, and recorded as what its function returns: its key names a

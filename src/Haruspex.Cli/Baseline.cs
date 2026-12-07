@@ -22,6 +22,12 @@ internal sealed class Baseline(string path, IrDocument document, bool isIr)
     /// <summary>Whether it was given as an IR file, which holds each query file's text as the application was built with it.</summary>
     public bool IsIr { get; } = isIr;
 
+    /// <summary>
+    /// The config file's declarations a baseline read from its source left out (<see cref="BaselineDeclarations"/>); empty for an IR
+    /// file, to which the config file isn't applied.
+    /// </summary>
+    public IReadOnlyList<BaselineLeftOut> LeftOut { get; init; } = [];
+
     /// <summary>The baseline the run names, full: the command line's over the config file's; null when neither names one.</summary>
     public static string? Named(RunRequest request, HaruspexConfig config) =>
         request.Baseline is { } given ? request.Resolve(given) : config.Baseline;
@@ -39,8 +45,9 @@ internal sealed class Baseline(string path, IrDocument document, bool isIr)
         var isIr = File.Exists(path) && string.Equals(System.IO.Path.GetExtension(path), ".json", StringComparison.OrdinalIgnoreCase);
         progress.Step($"reading the baseline {shown}");
         // An IR file is the baseline's source as the config file names it, which the combined IR labels the baseline's side with.
-        return (isIr ? ReadIr(path, shown).Then(d => WhoseClaims(request.Build, d, shown)).Select(d => d with { Source = d.Source with { Path = System.IO.Path.GetRelativePath(config.Directory, path).Replace('\\', '/') } }) : Inferred(request, path, progress))
-            .Select(document => new Baseline(path, document, isIr));
+        return isIr
+            ? ReadIr(path, shown).Then(d => WhoseClaims(request.Build, d, shown)).Select(d => new Baseline(path, d with { Source = d.Source with { Path = System.IO.Path.GetRelativePath(config.Directory, path).Replace('\\', '/') } }, isIr))
+            : Inferred(request, path, progress).Select(inferred => new Baseline(path, inferred.Document, isIr) { LeftOut = inferred.LeftOut });
     }
 
     /// <summary>
@@ -84,10 +91,10 @@ internal sealed class Baseline(string path, IrDocument document, bool isIr)
     /// same procedures and applies the same overrides and names, and reads the query files as they are now. Only its errors are
     /// said: a warning is about the old source, which nobody is changing.
     /// </summary>
-    private static Outcome<IrDocument> Inferred(RunRequest request, string baseline, Progress progress) =>
+    private static Outcome<(IrDocument Document, IReadOnlyList<BaselineLeftOut> LeftOut)> Inferred(RunRequest request, string baseline, Progress progress) =>
         ModuleRun.InferredAsBaseline(request with { Sources = [baseline], Baseline = null }, progress) switch
         {
-            Succeeded<IrDocument> { Value: var document } => new Succeeded<IrDocument>(document),
-            var failed => new Failed<IrDocument>([.. failed.Diagnostics.Where(d => d.IsError)]),
+            Succeeded<(IrDocument, IReadOnlyList<BaselineLeftOut>)> { Value: var inferred } => new Succeeded<(IrDocument, IReadOnlyList<BaselineLeftOut>)>(inferred),
+            var failed => new Failed<(IrDocument, IReadOnlyList<BaselineLeftOut>)>([.. failed.Diagnostics.Where(d => d.IsError)]),
         };
 }

@@ -178,7 +178,9 @@ public sealed record HaruspexConfig
     /// Its entries describe the source's procedures, so one the baseline's procedure can't take isn't an error there, and the
     /// baseline's inference stands at its place: a selection pattern that matches only what the release adds, a procedure the
     /// baseline lacks, a path override its results can't take (whole, with nothing of it left behind), declared results that
-    /// differ from those it infers, and <c>sets</c> for results it can't list. Where it returns another number of sets, they take
+    /// differ from those it infers (a selected procedure's, or one there for its callers), <c>sets</c> for results it can't list, a
+    /// column's, parameter's or function's JSON its project lacks or can't hold, and an entry its own SQL declares otherwise, whose
+    /// declaration stands (<see cref="BaselineDeclarations"/>). Where it returns another number of sets, they take
     /// the list's first names where it returns fewer, and none where it returns more. The combination then says each claim that
     /// isn't in effect. Set by the command line, never read from the file.
     /// Why: docs/decisions/0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md.

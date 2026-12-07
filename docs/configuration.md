@@ -1237,7 +1237,10 @@ is combined, not refused.
 A source baseline is read with this config file, which describes the release, so an entry the baseline's procedure can't take is
 not applied there, and its own inference stands at that place: an entry for a procedure the release adds, a path override whose
 path its results don't have or whose claim its value can't take (the entry whole), declared results that differ from those it
-infers, and `sets` for results it can't list. A claim declared of the release's results is kept in the combined output only where
+infers, and `sets` for results it can't list. So is a declaration its project can't hold: a callee's declared results that it
+infers otherwise, a column's, a parameter's or a function's JSON where it lacks what the entry names or can't hold JSON there, and
+an entry its own SQL declares otherwise, whose declaration stands. Where it has what such an entry names, the combined values take
+what it returns as well, and the run says so (HAR6048); where it lacks it, nothing changes. A claim declared of the release's results is kept in the combined output only where
 it holds of both databases: not where the baseline's results can't be listed, nor where the baseline's value at its place may be
 null, isn't known to be exact or is of another type. A claim on a key only the release returns is kept. Each claim left out is said
 (HAR6048). Generated on its own, the baseline refuses such an entry as ever.

@@ -53,13 +53,14 @@ internal static class ModuleRun
     /// (<see cref="HaruspexConfig.AppliedToBaseline"/>), without emitting it: so that the two are selected, overridden and named
     /// alike, and a procedure whose named sets the change adds to or takes from doesn't stop the run.
     /// </summary>
-    public static Outcome<IrDocument> InferredAsBaseline(RunRequest request, Progress progress) =>
+    /// <returns>The document, with the config file's declarations its project can't hold or declares otherwise, which it left out.</returns>
+    public static Outcome<(IrDocument Document, IReadOnlyList<BaselineLeftOut> LeftOut)> InferredAsBaseline(RunRequest request, Progress progress) =>
         Settle(request)
             .Select(plan => new Plan(new Settings(plan.Config with { AppliedToBaseline = true }, plan.Settings.Path), plan.Sources, plan.Out, plan.Include, plan.Build) { Named = plan.Named })
             .Then(plan => Said(progress, Reading(request, plan), plan).Then(ReadProject))
             .Then(Select)
             .Then(selection => Said(progress, Inferring(selection), selection).Then(Infer))
-            .Select(inferred => inferred.Database);
+            .Select(inferred => (inferred.Database, inferred.Project.LeftOutOfBaseline));
 
     /// <summary>The value, once <paramref name="what"/> has been said as the run's step.</summary>
     private static Succeeded<T> Said<T>(Progress progress, string what, T value)

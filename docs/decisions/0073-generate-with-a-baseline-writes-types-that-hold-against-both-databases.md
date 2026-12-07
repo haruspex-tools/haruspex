@@ -190,8 +190,28 @@ then takes the declaration (one already there isn't asked for again); where the 
 as in a plain run, adding that an IR baseline still can't take it. Leaving the procedure out of the selection and the baseline's
 moving on are said beside it, so no remedy is the only one where it does nothing. A plain check is unchanged.
 
+**Amended** (7 Dec 2026, CM19). The rule of 5 Dec 2026, that an entry a source baseline can't take is left out of it and its
+inference stands, now covers the declarations checked before inference too. A declaration of a column's, a parameter's or a
+function's JSON that the baseline's project lacks or can't hold there ([HAR4113](../diagnostics/HAR4113.md),
+[HAR4117](../diagnostics/HAR4117.md), [HAR4118](../diagnostics/HAR4118.md)); an entry the baseline's own SQL declares otherwise,
+whose declaration stands, as the deployed database's own ([HAR4114](../diagnostics/HAR4114.md), results and JSON alike); and the
+declared results of a callee that isn't selected, where the baseline infers others ([HAR4201](../diagnostics/HAR4201.md)). A
+callee's declaration was kept checked on the ground that the baseline's callers would otherwise rest on a declaration their callee
+disagrees with, but inference stands a callee's declaration in for its results only where a call's results can't be inferred;
+left out before the callers are inferred, none rests on it, and a call that can't be inferred is unknown, saying why. Leaving a
+declaration out can only make the baseline's inference less specific, never claim more than its database returns. Where the
+baseline has what the entry names, that changes the combined values, which take what the baseline returns as well, and
+[HAR6048](../diagnostics/HAR6048.md) says so once at each procedure whose results rest on the entry, naming it; a callee's is said
+by the claims' warning at each caller whose claim through it is left out. Where the baseline lacks what the entry names (a column,
+parameter or function the release adds), nothing in it reads what the declaration types, so nothing changes and nothing is said,
+as an IR baseline written before the entry says nothing. No message asks for the entry to change, since it is right for the
+release. A claim through a column's or function's declaration is kept where the combined value is a union of the declared JSON and
+the baseline's other type: unlike declared results, it says only that what of the results is that JSON rests on the declaration,
+which stays true of the union's JSON variant. `check --baseline` reads the same rules (decision 0068), and a plain run of the
+deployed database refuses each entry as ever.
+
 **In the code:** `IrCombination`, `IrCombined`, `IrCombinationFinding`; `CombinedTypes`, `Baseline`, `ModuleRun` and `Check` in the CLI;
-`HaruspexConfig.AppliedToBaseline`, `ProcedureSelection`, `ConfigApplying` and `OverrideApplier`; `IrCombinationTests`, `GenerateBaselineTests`,
+`HaruspexConfig.AppliedToBaseline`, `ProcedureSelection`, `ConfigApplying`, `OverrideApplier` and `BaselineDeclarations`; `IrCombinationTests`, `GenerateBaselineTests`,
 `ConfigApplicationTests` and, on the server, `CombinedTypesTests`; [HAR6033](../diagnostics/HAR6033.md) to
 [HAR6036](../diagnostics/HAR6036.md), and [HAR6048](../diagnostics/HAR6048.md).
 

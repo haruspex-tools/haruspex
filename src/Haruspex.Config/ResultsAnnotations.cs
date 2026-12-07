@@ -23,7 +23,12 @@ public static class ResultsAnnotations
     /// </summary>
     /// <param name="config">The config file, whose <c>procedures</c> and folder (the file's path is relative to it) are used.</param>
     /// <param name="model">The project, with every extended property its source sets.</param>
-    public static (HaruspexConfig Config, IReadOnlyList<Diagnostic> Diagnostics) Merge(HaruspexConfig config, DatabaseModel model)
+    /// <param name="leftOut">
+    /// Where the config file is applied to a baseline (<see cref="HaruspexConfig.AppliedToBaseline"/>), each of its declarations that
+    /// the baseline's SQL declares otherwise: the SQL's stands, as the deployed database's own, and the config file's, which describes
+    /// the release, is left out and added here rather than refused.
+    /// </param>
+    public static (HaruspexConfig Config, IReadOnlyList<Diagnostic> Diagnostics) Merge(HaruspexConfig config, DatabaseModel model, ICollection<BaselineLeftOut>? leftOut = null)
     {
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(model);
@@ -79,6 +84,17 @@ public static class ResultsAnnotations
                         DeclaredAt = property.At,
                         DeclaredBy = by,
                     };
+                    break;
+                case DeclaredResultsOverride both when !Same(both.Results, declared) && config.AppliedToBaseline:
+                    procedures[index] = new DeclaredResultsOverride(both.Procedure, both.Key, both.Name, declared, both.At, both.NameAt)
+                    {
+                        Sets = both.Sets,
+                        SetsAt = both.SetsAt,
+                        DeclaredAt = property.At,
+                        DeclaredBy = by,
+                    };
+                    leftOut?.Add(new BaselineLeftOut(BaselineDeclarations.Entry(both.Results.At, $"procedures[\"{both.Key}\"].results"), procedure.Name.ToString(),
+                        Ir.IrOverrideSetting.Results, $"its SQL declares the results of {procedure.Name} differently, in {files.Relative(declared.At.File)}", Present: true));
                     break;
                 case DeclaredResultsOverride both when !Same(both.Results, declared):
                     problems.Add(ConfigCodes.AnnotationDisagrees.At(

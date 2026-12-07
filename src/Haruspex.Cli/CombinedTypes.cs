@@ -27,7 +27,44 @@ internal static class CombinedTypes
 
         var combined = IrCombination.Of(baseline.Document, own, new IrFitOptions { StrictObjects = config.Objects == ObjectsPolicy.Strict });
         return new Succeeded<(IrDocument, EquatableArray<Diagnostic>)>((combined.Document,
-            [.. combined.Findings.Select(f => Said(f, own, project, baseline.IsIr, shown)), .. ValuesUnknown(own, combined.Document, project, baseline.IsIr, shown)]));
+            [
+                .. combined.Findings.Select(f => Said(f, own, project, baseline.IsIr, shown)),
+                .. ValuesUnknown(own, combined.Document, project, baseline.IsIr, shown),
+                .. LeftOut(own, combined.Document, baseline, config, project, shown),
+            ]));
+    }
+
+    /// <summary>
+    /// The release's claims that rest on a declaration the baseline, read from its source, left out (<see cref="Baseline.LeftOut"/>),
+    /// where the baseline has what the declaration names: a column of a type that can't hold JSON text, a T-SQL function, or one its
+    /// SQL declares otherwise. The baseline's own inference stood there, so the combined values take what it returns as well as what
+    /// the declaration types; one warning for each object whose results are listed, naming each declaration. Where the baseline lacks
+    /// what the declaration names (a column the release adds), nothing in it reads what the declaration types, so leaving it out
+    /// changes nothing and nothing is said. A left-out callee's declaration is said by the claims' own warning, at each caller whose
+    /// claim through it goes (<c>IrCombination</c>). Nothing is asked of the user: the entry is right for the release, and the
+    /// baseline takes it once it moves on to a release that holds it.
+    /// Why: docs/decisions/0073-generate-with-a-baseline-writes-types-that-hold-against-both-databases.md.
+    /// </summary>
+    private static IEnumerable<Diagnostic> LeftOut(IrDocument own, IrDocument combined, Baseline baseline, HaruspexConfig config, SqlProject project, string shown)
+    {
+        if (baseline.LeftOut.Count == 0)
+            yield break;
+        var file = config.File.Length == 0 ? HaruspexConfig.FileName : Path.GetFileName(config.File);
+        foreach (var obj in combined.Objects.Where(o => o.Results is not null).OrderBy(o => o.Id, StringComparer.Ordinal))
+        {
+            var entries = baseline.LeftOut
+                .Where(left => left.Present && own.Overrides.Any(o => o.Object == obj.Id && o.Setting == left.Setting && (left.Setting == IrOverrideSetting.Results
+                    ? o.Via is null && o.Path == "results" && string.Equals(obj.Id, left.Via, StringComparison.OrdinalIgnoreCase)
+                    : string.Equals(o.Via, left.Via, StringComparison.OrdinalIgnoreCase))))
+                .Select(left => $"at {left.Entry} ({left.Why.TrimEnd('.')})")
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+            if (entries.Count == 0)
+                continue;
+            var one = entries.Count == 1;
+            var message = $"{obj.Id} results: the {(one ? "declaration" : "declarations")} in {file} {string.Join(" and ", entries)} {(one ? "isn't" : "aren't")} applied to the baseline {shown}, which is read with the config file, so the combined values take what the baseline returns there as well, until it moves on to a release that holds {(one ? "it" : "them")}.";
+            yield return ModuleRun.Rooted(CliCodes.ClaimsOutOfEffect.At(SourceLocation.TryParse(obj.At, out var place) ? place : null, message), project);
+        }
     }
 
     /// <summary>

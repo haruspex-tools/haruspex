@@ -83,7 +83,8 @@ internal sealed class ConfigApplying
         var index = document.Objects.ToList().FindIndex(o => target.Any(t => t.ToString() == o.Id));
         if (index < 0 && onlyDeclared)
         {
-            // Not selected: checked against what is inferred of it, and otherwise there for its callers.
+            // Not selected: checked against what is inferred of it, and otherwise there for its callers. A baseline never has one
+            // that disagrees here: it was left out before inference (BaselineDeclarations.TakenOfCallees).
             if (entry is DeclaredResultsOverride { Results: var declared } && declaredDocument?.Objects.FirstOrDefault(o => target.Any(t => t.ToString() == o.Id)) is { Results: { } inferred } checkedObject)
                 Check(entry, declared, checkedObject.Id, inferred, declaredDocument.Types);
             else
