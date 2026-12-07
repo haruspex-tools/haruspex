@@ -109,10 +109,65 @@ internal sealed partial class Generator(int seed)
                 statements[^1] = Node.Of(Role.Statement, null, statements[^1], Node.Optional(Unmodelled(left)));
             }
 
+            if (Roll() < FlowShare)
+                statements = Flow(statements);
+
             return new GeneratedProcedure(name, parameters, Node.List("", "\n", "", statements), [.. forms.Distinct().Order(StringComparer.Ordinal)]);
         }
 
         private string? unmodelled;
+
+        // The share of procedures given control flow: a branch, an early RETURN or several result sets.
+        private const double FlowShare = 0.2;
+
+        /// <summary>
+        /// The statements with control flow around them: an <c>IF</c> with or without <c>ELSE</c>, an <c>IF … RETURN</c> between
+        /// two statements, or more statements, so more result sets. A condition reads only the parameters and the tables, so
+        /// whether a branch runs differs between data sets and arguments, and a result set a branch skips moves the later ones up.
+        /// </summary>
+        private List<Node> Flow(List<Node> statements)
+        {
+            var roll = Roll();
+            if (roll < 0.4)
+            {
+                var otherwise = Node.Empty;
+                if (Roll() < 0.6)
+                {
+                    Use("flow:if-else");
+                    otherwise = Node.Optional("\nELSE\nBEGIN\n", Statement(), "\nEND");
+                }
+                else
+                {
+                    Use("flow:if");
+                }
+
+                // A Statement, so the shrinker can put the branch in its place.
+                statements[0] = Node.Of(Role.Statement, null, "IF ", Condition(), "\nBEGIN\n", statements[0], "\nEND", otherwise, ";");
+                return statements;
+            }
+
+            if (roll < 0.7)
+            {
+                Use("flow:return");
+                if (statements.Count == 1)
+                    statements.Add(Statement());
+                statements.Insert(1, Node.Optional("IF ", Condition(), " RETURN;"));
+                return statements;
+            }
+
+            Use("flow:several");
+            var more = 1 + Next(2);
+            for (var i = 0; i < more; i++)
+                statements.Add(Statement());
+            return statements;
+        }
+
+        /// <summary>A condition for a branch, over the parameters and the tables.</summary>
+        private Node Condition()
+        {
+            ctes.Clear();
+            return Predicate(Root(), 0);
+        }
 
         private static readonly (string Type, Family Family)[] ParameterTypes =
         [

@@ -164,6 +164,18 @@ public class QueryMakerTests
     }
 
     [Fact]
+    public async Task The_shrinker_puts_a_branch_in_place_of_its_if()
+    {
+        var procedure = Enumerable.Range(1, 400).Select(new Generator(23).Procedure)
+            .First(p => p.Forms.Contains("flow:if-else") && !p.Text.Contains("RETURN", StringComparison.Ordinal));
+        static Task<bool> Fails(Node body, DataSet _) => Task.FromResult(body.ToString().Contains("SELECT", StringComparison.Ordinal));
+
+        var (body, _, _) = await Shrinker.ShrinkAsync(procedure.Body, DataMaker.Sets(23)[0], Fails, budget: 5000);
+
+        Assert.DoesNotContain("IF ", body.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Several_values_of_json_are_set_aside_only_where_the_ir_claims_no_bound_on_the_rows()
     {
         var scratch = Path.Combine(Path.GetTempPath(), "hxqm1-test-" + Guid.NewGuid().ToString("N"));

@@ -102,6 +102,11 @@ internal static class Shrinker
                 foreach (var d in Inside(node, n => n.Role == Role.Query))
                     yield return d;
                 break;
+            case Role.Statement:
+                // A branch in place of its IF.
+                foreach (var d in Inside(node, n => n.Role == Role.Statement))
+                    yield return d;
+                break;
             default:
                 break;
         }

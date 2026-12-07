@@ -59,7 +59,9 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   `INSERT … SELECT`, `UPDATE` and `DELETE` over joins and `APPLY` (one of one row, `CROSS APPLY (SELECT TOP (1) …)`, among
   them), through a CTE or a derived table, of one table or a join, with `TOP`, and `MERGE` with each action, `$action` and
   a source of matching or fresh keys. What the server refuses (4405, 4406, 271, 8672 and the like) is avoided by
-  construction, and keys are made fresh, so nearly every write runs.
+  construction, and keys are made fresh, so nearly every write runs. And control flow, in a fifth of procedures: an `IF` with or without `ELSE`,
+  an `IF … RETURN` between two statements, or several result sets, with conditions over the parameters and the tables, so
+  which result sets arrive differs between data sets.
 - **Weighted towards what haruspex models**, with 15% of procedures given one form it doesn't (`GROUP BY ALL`, `FOR XML`,
   `WITH XMLNAMESPACES`, `CUME_DIST`, `BIT_COUNT`, `TRY_PARSE`, `PRODUCT`), so the count of unknowns the server describes
   means something.
@@ -68,7 +70,7 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   invariant culture. Nothing the server does feeds back into what is generated.
 - **A generic tree.** A procedure is a tree of text with holes ([`Node`](Node.cs)), each node marked with its role. The
   shrinker knows only the roles: it drops an optional clause or a list item, or puts a child, a NULL or a literal of the
-  family in a node's place. Each move makes the text shorter, so the search ends; whether the smaller procedure is still valid
+  family in a node's place, or a branch in its `IF`'s. Each move makes the text shorter, so the search ends; whether the smaller procedure is still valid
   is the server's to say.
 - **Bounded.** Expressions nest at most three deep, queries two, CASE-like expressions four (the server refuses more than ten
   across subqueries), a FROM has at most three sources and a list at most six columns; each call may run ten seconds and a
