@@ -1,3 +1,4 @@
+using System.Globalization;
 using Haruspex.SqlServer.Inference.Lattice;
 using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -17,7 +18,8 @@ internal sealed partial class Typer
     /// maximum distance is an integer, converted to int, so a bigint may overflow. The function table gives each its range. A SQL
     /// collation is refused (9847), which inference doesn't track: a call it refuses gives no value, so it is typed as one it
     /// accepts. Anything else the server refuses is not modelled
-    /// (The_fuzzy_matching_functions_refuse_max_strings_of_two_kinds_other_types_and_a_sql_collation).
+    /// (The_fuzzy_matching_functions_refuse_max_strings_of_two_kinds_other_types_and_a_sql_collation). What the maximum bounds is
+    /// <see cref="EditDistanceMost"/>.
     /// </summary>
     private Value FuzzyMatch(FunctionCall call, ReadScope scope, ScalarType type)
     {
@@ -34,4 +36,22 @@ internal sealed partial class Typer
         var wide = Strip(call.Parameters[2]) is not NullLiteral && !FitsInt(values[2], call.Parameters[2]);
         return Typed(type, wide ? NullReasons.Join(Reasons(values), Overflow(call)) : Reasons(values), call);
     }
+
+    /// <summary>
+    /// The most <c>EDIT_DISTANCE</c> may give: past a maximum m from 0 it gives m + 1, so a literal m, read through parentheses
+    /// and one sign (-0 is 0), bounds it at m + 1. A negative maximum is ignored, a NULL one makes the call NULL, and m = int's
+    /// largest value leaves one more than it outside int, so each keeps int's bound. A variable, a parameter, a column or an
+    /// expression behaves as its value does when it runs, but only a literal's value is known here. Observed on SQL Server 2025
+    /// RTM-CU10, the build the tests pin; earlier builds, on which the functions were in preview, may differ
+    /// (Edit_distance_past_a_maximum_from_0_is_one_more_than_it_and_a_negative_one_is_ignored).
+    /// </summary>
+    private static long EditDistanceMost(FunctionCall call) =>
+        call.Parameters.Count == 3
+        && IntegerLiteralOf(call.Parameters[2]) is { } read
+        && LiteralOf(call.Parameters[2]) is not null
+        && long.TryParse(read.Literal.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var m)
+        && (m == 0 || !read.Negative)
+        && m < int.MaxValue
+            ? m + 1
+            : int.MaxValue;
 }

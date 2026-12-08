@@ -3617,8 +3617,13 @@ over pairs of strings at their edges, empty, as long as a string may be, and wit
 reference gives (`The_fuzzy_matching_functions_stay_within_their_ranges_over_strings_at_their_edges`).
 
 - **`EDIT_DISTANCE(a, b [, maximum])`**: `int`, from 0 (`min` 0 `from` `{ "engine": "EDIT_DISTANCE" }`). The maximum distance is
-  an integer, converted to `int`, so a `bigint` may overflow (`arithmetic-overflow`); it bounds nothing, since past it the result
-  is more than it, and a negative one is ignored.
+  an integer, converted to `int`, so a `bigint` may overflow (`arithmetic-overflow`). Past a maximum m from 0 the result is
+  m + 1, so a literal m, read through parentheses and one sign (`-0` is 0), gives `max` m + 1 from the same source: with
+  `EDIT_DISTANCE(p.name, @search, 2)` the result is 0 to 3. A negative maximum is ignored and a NULL one makes the result NULL,
+  so neither bounds it, nor does 2147483647, one more than which isn't an `int`. A variable, a parameter, a column or an
+  expression bounds it the same way when the query runs, but inference reads only a literal's value, so it claims no bound
+  from one (`Edit_distance_past_a_maximum_from_0_is_one_more_than_it_and_a_negative_one_is_ignored`). This is observed on
+  SQL Server 2025 RTM-CU10, the build the tests pin; earlier builds, on which the functions were in preview, may differ.
 - **`EDIT_DISTANCE_SIMILARITY(a, b)`** and **`JARO_WINKLER_SIMILARITY(a, b)`**: `int`, 0 to 100.
 - **`JARO_WINKLER_DISTANCE(a, b)`**: `float`, 0 to 1. A `float` is written into JSON with 16 significant digits, which can't
   carry a value past an inclusive bound of 0 or 1, so the range holds wherever it is read.
