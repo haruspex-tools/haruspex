@@ -24,7 +24,7 @@ public partial class ParameterReadTests
     }
 
     private static string[] Converts(ParameterReads.Node? tree, string key) =>
-        [.. (tree?.Row ?? tree)?.Fields[key].Converts.Select(c => c.BuiltIn.ToString()) ?? []];
+        [.. (tree?.Row ?? tree)?.Fields[key].Converts.Select(c => c.Type.BuiltIn.ToString()) ?? []];
 
     [Fact]
     public void A_with_column_certain_to_run_records_the_type_that_converts_its_key()

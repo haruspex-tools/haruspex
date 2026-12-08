@@ -422,6 +422,19 @@ internal static partial class ParameterReads
     private sealed record Column(JsonPath Path, bool AsJson, SqlType? Type);
 
     /// <summary>
+    /// The read a failure is put down to: where it is, and how it is written. A callee's read is put down to the call, which is where
+    /// the caller can see it, written with the callee's read after it.
+    /// </summary>
+    internal sealed record Cause(SourceLocation At, string Text)
+    {
+        /// <summary><paramref name="inner"/>, a read of the callee this call runs, as the caller sees it.</summary>
+        public Cause Through(Cause inner) => this with { Text = $"{Text}, whose {inner.Text}" };
+    }
+
+    /// <summary>A <c>WITH</c> column certain to run that converts the value at a node: its type, and the read it is in.</summary>
+    internal sealed record Conversion(ResolvedType Type, Cause By);
+
+    /// <summary>
     /// One use of the parameter that keeps and may fail: a read in the body, or a callee's reads of it. An interface, not a base
     /// record, since a callee's reads hold its tree, a working class that nothing compares.
     /// </summary>
@@ -437,6 +450,20 @@ internal static partial class ParameterReads
         /// <summary>Why a value it reads may be null: JSON <c>null</c>, which it reads as NULL, as it does a missing key.</summary>
         protected IrNullReason Because => new(IrNullRule.Parameter, At.ToString()) { Detail = $"{Text} reads JSON null as NULL." };
 
+        /// <summary>It, as the read a failure is put down to.</summary>
+        protected Cause Cause => new(At, Text);
+
+        /// <summary>
+        /// Notes that the parameter's whole value fails it where it is a scalar or <c>null</c>: every read of the parameter's text fails
+        /// on text that is neither an object nor an array (observed: 13609), which a read certain to run makes a failure of the call.
+        /// The schema's root is only ever an object or an array already, so this changes nothing inferred.
+        /// </summary>
+        protected void FailsOnScalarRoot(Node root)
+        {
+            if (Certain)
+                root.Fail(Kinds.Scalars | Kinds.Null, Cause);
+        }
+
         /// <inheritdoc/>
         public abstract void Apply(Node root);
 
@@ -451,7 +478,7 @@ internal static partial class ParameterReads
             for (var i = 0; i < path.Steps.Count; i++)
             {
                 if (Certain && path.Strict)
-                    node.Fails |= i == 0 && fromRoot ? Kinds.Array : Kinds.Missing | Kinds.Scalars | Kinds.Null | Kinds.Array;
+                    node.Fail(i == 0 && fromRoot ? Kinds.Array : Kinds.Missing | Kinds.Scalars | Kinds.Null | Kinds.Array, Cause);
                 node.KeepsObject = true;
                 var key = ((JsonPath.Key)path.Steps[i]).Name;
                 if (!node.Fields.TryGetValue(key, out var next))
@@ -473,11 +500,12 @@ internal static partial class ParameterReads
             var node = Follow(root, Path, fromRoot: true);
             if (Path.Steps.Count == 0)
                 return;
+            FailsOnScalarRoot(root);
             node.Keep(Kinds.String | Kinds.Number | Kinds.Boolean | Kinds.Null);
             node.Strings.Add(Text4000);
             node.Numbers.Add(AnyNumber);
             if (Certain && Path.Strict)
-                node.Fails |= Kinds.Missing | Kinds.Object | Kinds.Array;
+                node.Fail(Kinds.Missing | Kinds.Object | Kinds.Array, Cause);
         }
     }
 
@@ -487,13 +515,14 @@ internal static partial class ParameterReads
         public override void Apply(Node root)
         {
             var node = Follow(root, Path, fromRoot: true);
+            FailsOnScalarRoot(root);
             node.NullBecause ??= Because;
             node.KeepWhole();
             if (Path.Steps.Count > 0)
             {
                 node.Keep(Kinds.Null);
                 if (Certain && Path.Strict)
-                    node.Fails |= Kinds.Missing | Kinds.Scalars;
+                    node.Fail(Kinds.Missing | Kinds.Scalars, Cause);
             }
         }
     }
@@ -508,12 +537,13 @@ internal static partial class ParameterReads
         public override void Apply(Node root)
         {
             var node = Follow(root, Path, fromRoot: true);
+            FailsOnScalarRoot(root);
             if (Path.Steps.Count > 0)
             {
                 node.Keep(Kinds.Null);
                 // A strict row path fails where it finds nothing, null or a scalar (observed: 13611).
                 if (Certain && Path.Strict)
-                    node.Fails |= Kinds.Missing | Kinds.Scalars | Kinds.Null;
+                    node.Fail(Kinds.Missing | Kinds.Scalars | Kinds.Null, Cause);
             }
 
             if (Columns is null)
@@ -533,7 +563,7 @@ internal static partial class ParameterReads
         {
             var strict = Certain && column.Path.Strict;
             if (strict)
-                row.Fails |= Kinds.Null; // observed: a null item is 13608 under a strict column
+                row.Fail(Kinds.Null, Cause); // observed: a null item is 13608 under a strict column
             var node = Follow(row, column.Path, fromRoot: false);
             if (column.Path.Steps.Count == 0)
                 return;
@@ -542,7 +572,7 @@ internal static partial class ParameterReads
                 node.KeepWhole();
                 node.Keep(Kinds.Null);
                 if (strict)
-                    node.Fails |= Kinds.Missing | Kinds.Scalars;
+                    node.Fail(Kinds.Missing | Kinds.Scalars, Cause);
                 return;
             }
 
@@ -551,15 +581,16 @@ internal static partial class ParameterReads
             node.Keep(keeps);
             if (Certain)
             {
-                node.Fails |= fails;
+                node.Fail(fails, Cause);
 
                 // Which column converts it, for what fails on some values of a kind rather than all (a string that isn't a number,
                 // a number with a fraction at an integer type): the schema doesn't refuse those, but a warning may name one.
                 if (SchemaRules.ResolveType(Model, column.Type) is { } resolved)
-                    node.Converts.Add(resolved);
+                    node.Converts.Add(new Conversion(resolved, Cause));
             }
+
             if (strict)
-                node.Fails |= Kinds.Missing | Kinds.Object | Kinds.Array;
+                node.Fail(Kinds.Missing | Kinds.Object | Kinds.Array, Cause);
         }
 
         /// <summary>
@@ -641,9 +672,23 @@ internal static partial class ParameterReads
         /// The types of the <c>WITH</c> columns certain to run that convert the value here. Only a warning reads them: what is
         /// inferred is decided by <see cref="Keeps"/> and <see cref="Fails"/> alone, so recording them changes no schema.
         /// </summary>
-        public List<ResolvedType> Converts { get; } = [];
+        public List<Conversion> Converts { get; } = [];
+
+        /// <summary>The read each kind in <see cref="Fails"/> is put down to: the first to fail on it.</summary>
+        public Dictionary<Kinds, Cause> Causes { get; } = [];
 
         public void Keep(Kinds kinds) => Keeps |= kinds;
+
+        /// <summary>Notes that <paramref name="kinds"/> fail the call here, each put down to <paramref name="cause"/> unless one already is.</summary>
+        public void Fail(Kinds kinds, Cause cause)
+        {
+            Fails |= kinds;
+            foreach (var kind in Single.Where(k => (kinds & k) != 0))
+                Causes.TryAdd(kind, cause);
+        }
+
+        /// <summary>Each kind of one flag alone, in the order a warning names them.</summary>
+        public static readonly Kinds[] Single = [Kinds.Missing, Kinds.Null, Kinds.Boolean, Kinds.Number, Kinds.String, Kinds.Object, Kinds.Array];
 
         public void KeepWhole()
         {
@@ -654,26 +699,29 @@ internal static partial class ParameterReads
         /// <summary>
         /// Adds what <paramref name="other"/> keeps, in a copy that shares none of its nodes, and what it fails on only where
         /// <paramref name="failures"/>: a callee's tree, taken where its call is certain to run, or kept alone where it may not be.
+        /// Each failure taken is put down to <paramref name="call"/>, through the callee's own read.
         /// </summary>
-        public void Absorb(Node other, bool failures)
+        public void Absorb(Node other, bool failures, Cause call)
         {
             Keeps |= other.Keeps;
             if (failures)
             {
                 Fails |= other.Fails;
-                Converts.AddRange(other.Converts);
+                foreach (var (kind, cause) in other.Causes)
+                    Causes.TryAdd(kind, call.Through(cause));
+                Converts.AddRange(other.Converts.Select(c => c with { By = call.Through(c.By) }));
             }
             Whole |= other.Whole;
             NullBecause ??= other.NullBecause;
             Strings.AddRange(other.Strings);
             Numbers.AddRange(other.Numbers);
             if (other.Row is { } row)
-                (Row ??= new Node()).Absorb(row, failures);
+                (Row ??= new Node()).Absorb(row, failures, call);
             foreach (var (key, node) in other.Fields)
             {
                 if (!Fields.TryGetValue(key, out var mine))
                     Fields[key] = mine = new Node();
-                mine.Absorb(node, failures);
+                mine.Absorb(node, failures, call);
             }
         }
 
@@ -686,6 +734,8 @@ internal static partial class ParameterReads
             merged.Strings.AddRange([.. a.Strings, .. b.Strings]);
             merged.Numbers.AddRange([.. a.Numbers, .. b.Numbers]);
             merged.Converts.AddRange([.. a.Converts, .. b.Converts]);
+            foreach (var (kind, cause) in a.Causes.Concat(b.Causes))
+                merged.Causes.TryAdd(kind, cause);
             merged.Row = a.Row is null ? b.Row : b.Row is null ? a.Row : Merge(a.Row, b.Row);
             foreach (var (key, node) in a.Fields)
                 merged.Fields[key] = b.Fields.TryGetValue(key, out var other) ? Merge(node, other) : node;

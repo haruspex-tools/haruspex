@@ -301,7 +301,7 @@ internal sealed class SqlProject
         if (columnProblems.Count > 0 || parameterProblems.Count > 0 || functionProblems.Count > 0 || annotationProblems.Any(d => d.IsError))
             return new Failed<IrDocument>([.. columnProblems, .. parameterProblems, .. functionProblems, .. annotationProblems]);
         List<DeclaredColumn> columns = [.. declaredColumns.Select(c => new DeclaredColumn(c.Table, c.Column, c.Content, c.Types, c.Record))];
-        List<DeclaredParameter> parameters = [.. declaredParameters.Select(p => new DeclaredParameter(p.Owner, p.Parameter, p.Content, p.Types, p.Record))];
+        List<DeclaredParameter> parameters = [.. declaredParameters.Select(p => new DeclaredParameter(p.Owner, p.Parameter, p.Content, p.Types, p.Record) { Allows = p.Allows })];
         List<DeclaredFunction> functions = [.. declaredFunctions.Select(f => new DeclaredFunction(f.Function, f.Column, f.Content, f.Types, f.Record))];
 
         // An endpoint's URL is a template the inference matches calls against; one it can't read stops the run. An operation of a

@@ -49,6 +49,16 @@ internal static partial class ParameterReads
             return outcomes.GetValueOrDefault(local) is { Stop: null, Root: { } root } ? root : null;
         }
 
+        /// <summary>The type of <paramref name="procedure"/>'s parameter <paramref name="name"/>, with an alias type resolved; null where unknown.</summary>
+        public ScalarType? ParameterType(Procedure procedure, string name)
+        {
+            var local = new LocalName(name);
+            return procedure.Parameters.FirstOrDefault(p => new LocalName(p.Name) == local) is { } parameter
+                && SchemaRules.ResolveType(model, parameter.Type)?.BuiltIn is { } builtIn
+                ? ScalarType.Of(builtIn)
+                : null;
+        }
+
         /// <summary>
         /// Whether <paramref name="parameter"/> of a routine is one whose JSON may be inferred: an input parameter of a string type or
         /// <c>json</c>, not declared.
@@ -172,9 +182,9 @@ internal static partial class ParameterReads
     /// A callee's reads of the parameter: what they keep, and, where the call is certain to run, what its reads certain to run fail
     /// on. A call that may not run fails on nothing, so it makes nothing required.
     /// </summary>
-    private sealed class CalleeRead(Node tree, bool certain) : IReading
+    private sealed class CalleeRead(Node tree, bool certain, Cause call) : IReading
     {
-        public void Apply(Node root) => root.Absorb(tree, certain);
+        public void Apply(Node root) => root.Absorb(tree, certain, call);
     }
 
     private sealed partial class Uses
@@ -290,7 +300,7 @@ internal static partial class ParameterReads
                     Stop(name, stop.Because, stop.Detail, at);
                     break;
                 case { Root: { } tree }:
-                    Add(name, new CalleeRead(tree, whole));
+                    Add(name, new CalleeRead(tree, whole, new Cause(At(at), $"{FragmentText.OneLine(Current()).TrimEnd(';')}, which passes it to {callee.Name}")));
                     break;
             }
         }

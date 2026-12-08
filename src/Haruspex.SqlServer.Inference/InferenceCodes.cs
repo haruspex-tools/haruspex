@@ -46,6 +46,13 @@ public static class InferenceCodes
     /// </summary>
     public static DiagnosticCode UnnamedColumns { get; } = new(2106, DiagnosticSeverity.Warning, "A result column the mssql driver keys by an empty name");
 
+    /// <summary>
+    /// A procedure's parameter declared to hold JSON of a schema that allows a value a read certain to run fails on: a key it leaves
+    /// optional that a strict read requires, a kind a strict read fails on, or a value a column can't convert. The message quotes the
+    /// value, which the schema as written allows. The declaration still types the parameter.
+    /// </summary>
+    public static DiagnosticCode DeclaredJsonRefused { get; } = new(2107, DiagnosticSeverity.Warning, "A declared JSON parameter the procedure refuses");
+
     /// <summary>An unknown for <see cref="IrUnknownReason.UnsupportedStatement"/>.</summary>
     public static DiagnosticCode UnsupportedStatement { get; } = Unknown(2001, "A statement that isn't modelled yet");
 

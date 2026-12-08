@@ -1,0 +1,53 @@
+function ship.line_count at functions/line_count.sql:2:1
+named function ship.line_count
+parameter ship.book_slot @slot at procedures/book_slot.sql:2:33
+parameter ship.closed_route @route at procedures/closed_route.sql:2:36
+parameter ship.coded_lines @lines at procedures/coded_lines.sql:2:35
+parameter ship.count_boxes @load at procedures/count_boxes.sql:2:35
+parameter ship.dated_slot @slot at procedures/dated_slot.sql:2:34
+parameter ship.dispatch @order at procedures/dispatch.sql:2:32
+parameter ship.early_exit @lines at procedures/early_exit.sql:2:34
+parameter ship.find_parcel @query at procedures/find_parcel.sql:2:35
+parameter ship.first_depot @depots at procedures/first_depot.sql:2:35
+parameter ship.line_count @lines at functions/line_count.sql:2:33
+parameter ship.list_stops @trip at procedures/list_stops.sql:2:34
+parameter ship.load_lines @lines at procedures/load_lines.sql:2:34
+parameter ship.maybe_manifest @check at procedures/maybe_manifest.sql:2:63
+parameter ship.maybe_manifest @manifest at procedures/maybe_manifest.sql:2:38
+parameter ship.maybe_route @check at procedures/maybe_route.sql:2:57
+parameter ship.maybe_route @route at procedures/maybe_route.sql:2:35
+parameter ship.narrow_lines @lines at procedures/narrow_lines.sql:2:36
+parameter ship.open_lines @lines at procedures/open_lines.sql:2:34
+parameter ship.patterned_lines @lines at procedures/patterned_lines.sql:2:39
+parameter ship.place_lines @lines at procedures/place_lines.sql:3:35
+parameter ship.price_parcel @quote at procedures/price_parcel.sql:2:36
+parameter ship.read_manifest @manifest at procedures/read_manifest.sql:2:37
+parameter ship.reassigned @route at procedures/reassigned.sql:2:34
+parameter ship.set_route @route at procedures/set_route.sql:2:33
+parameter ship.tag_parcel @labels at procedures/tag_parcel.sql:2:34
+parameter ship.top_line @lines at procedures/top_line.sql:2:32
+parameter ship.weigh @parcel at procedures/weigh.sql:2:29
+procedure ship.book_slot at procedures/book_slot.sql:2:1
+procedure ship.closed_route at procedures/closed_route.sql:2:1
+procedure ship.coded_lines at procedures/coded_lines.sql:2:1
+procedure ship.count_boxes at procedures/count_boxes.sql:2:1
+procedure ship.dated_slot at procedures/dated_slot.sql:2:1
+procedure ship.dispatch at procedures/dispatch.sql:2:1
+procedure ship.early_exit at procedures/early_exit.sql:2:1
+procedure ship.find_parcel at procedures/find_parcel.sql:2:1
+procedure ship.first_depot at procedures/first_depot.sql:2:1
+procedure ship.list_stops at procedures/list_stops.sql:2:1
+procedure ship.load_lines at procedures/load_lines.sql:2:1
+procedure ship.maybe_manifest at procedures/maybe_manifest.sql:2:1
+procedure ship.maybe_route at procedures/maybe_route.sql:2:1
+procedure ship.narrow_lines at procedures/narrow_lines.sql:2:1
+procedure ship.open_lines at procedures/open_lines.sql:2:1
+procedure ship.patterned_lines at procedures/patterned_lines.sql:2:1
+procedure ship.place_lines at procedures/place_lines.sql:3:1
+procedure ship.price_parcel at procedures/price_parcel.sql:2:1
+procedure ship.read_manifest at procedures/read_manifest.sql:2:1
+procedure ship.reassigned at procedures/reassigned.sql:2:1
+procedure ship.set_route at procedures/set_route.sql:2:1
+procedure ship.tag_parcel at procedures/tag_parcel.sql:2:1
+procedure ship.top_line at procedures/top_line.sql:2:1
+procedure ship.weigh at procedures/weigh.sql:2:1

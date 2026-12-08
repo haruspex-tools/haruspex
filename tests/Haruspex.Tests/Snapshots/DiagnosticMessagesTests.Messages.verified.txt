@@ -142,6 +142,9 @@ db/p2.sql:1:27: warning HAR2105: EXEC lib.q WITH RESULT SETS declares 2 result s
 HAR2106
 db/p1.sql:1:40: warning HAR2106: The result's column 2, (b.id + 1), has no name, so the mssql driver hands it over under the key "": give it an alias to name it.
 
+HAR2107
+db/p1.sql:1:68: warning HAR2107: lib.place's @lines is declared to allow [{}], which the procedure fails on: OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku') reads $[].sku strict, and the declaration leaves "sku" optional there. Add "sku" to "required" in the declaration, or make that read lax if the procedure can do without it.
+
 HAR3001
 haruspex.json:1:134: error HAR3001: procedures["lib.get_book"].results.rowset: cannot read the schema schemas: …
 

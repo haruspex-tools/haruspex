@@ -104,6 +104,16 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         // What the body reads of each undeclared input parameter of a string type or json (0.49), and what the procedures and
         // functions it passes one to whole read of it (6n-b), from the definition that runs.
         var inferred = summaries.ParameterContents.Infer(procedure);
+
+        // Where a parameter's declaration allows a value a read certain to run fails on, the declaration still types it, and a warning
+        // quotes the value (decision 0183). Only a procedure's: whether a function's read runs depends on how it is called.
+        foreach (var parameter in procedure.Parameters)
+        {
+            if (summaries.DeclaredParameters.Declared(parameter) is not { } declared)
+                continue;
+            foreach (var refusal in ParameterReads.Refusals(summaries.ParameterContents, procedure, declared).Refusals)
+                summaries.Warn(InferenceCodes.DeclaredJsonRefused.At(refusal.By.At, refusal.Message));
+        }
         parameters = [.. parameters.Select(p => inferred.TryGetValue(new LocalName(p.Name), out var found) ? p with { InferredContent = found.Content, ContentNotInferred = found.NotInferred } : p)];
 
         var walked = Run(procedure, CallContext.Top, summaries);
