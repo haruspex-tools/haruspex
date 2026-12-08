@@ -39,8 +39,8 @@ public partial class FunctionObservationTests
     public async Task The_fuzzy_matching_functions_stay_within_their_ranges_over_strings_at_their_edges()
     {
         // EDIT_DISTANCE from 0, the similarities from 0 to 100 and JARO_WINKLER_DISTANCE from 0 to 1, over pairs of strings from
-        // the same and the opposite, empty and as long as a string may be, surrogate pairs among them. A maximum distance is no
-        // bound: past it the result is more than it, and a negative one is ignored.
+        // the same and the opposite, empty and as long as a string may be, surrogate pairs among them. What a maximum distance
+        // bounds is in Edit_distance_past_a_maximum_from_0_is_one_more_than_it_and_a_negative_one_is_ignored.
         Assert.Equal(
             "least,most,low,high,jl,jh,sl,sh: 0,8000,0,100,0,1,0,100",
             (await Run([], $"""
@@ -59,6 +59,44 @@ public partial class FunctionObservationTests
         // A maximum distance past int overflows: an error by default, NULL under the caller's options.
         Assert.Equal(8115, (await Run([], $"SELECT EDIT_DISTANCE('abc' {Windows}, 'xyz', CAST(9999999999 AS bigint)) AS a;")).Error);
         Assert.Equal("a: null", (await Run([], $"SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; SELECT EDIT_DISTANCE('abc' {Windows}, 'xyz', CAST(9999999999 AS bigint)) AS a;")).ToString());
+    }
+
+    [Fact]
+    public async Task Edit_distance_past_a_maximum_from_0_is_one_more_than_it_and_a_negative_one_is_ignored()
+    {
+        // Over pairs 0, 1, 2, 3, 6 and 8000 apart: with a maximum m from 0, the distance where it is at most m and m + 1 past
+        // it, so never more than m + 1. A literal is read through parentheses and one sign, and -0 is 0. A negative maximum is
+        // ignored and a NULL one makes the result NULL. A variable behaves as its value does, which inference doesn't claim:
+        // it reads only a literal.
+        const string Pairs = $"""
+            WITH p AS (SELECT a {Windows} AS a, b FROM (VALUES ('abc', 'abc'), ('abc', 'abd'), ('abc', 'axy'), ('abc', 'xyz'), ('abcdef', 'xyz'),
+                                                               (CAST(REPLICATE('a', 8000) AS varchar(8000)), '')) AS x (a, b))
+            """;
+        Assert.Equal(
+            "two: 0,1,2,3,3,3 | m0,m1,m1000,most,plus,minus0,neg,least,nul,var: 1,2,1001,8000,3,1,8000,8000,null,3",
+            (await Run([], $"""
+                DECLARE @m int = 2;
+                {Pairs}
+                SELECT STRING_AGG(CAST(EDIT_DISTANCE(a, b, 2) AS varchar(10)), ',') WITHIN GROUP (ORDER BY EDIT_DISTANCE(a, b)) AS two FROM p;
+                {Pairs}
+                SELECT MAX(EDIT_DISTANCE(a, b, 0)) AS m0, MAX(EDIT_DISTANCE(a, b, 1)) AS m1, MAX(EDIT_DISTANCE(a, b, 1000)) AS m1000,
+                       MAX(EDIT_DISTANCE(a, b, 2147483647)) AS most, MAX(EDIT_DISTANCE(a, b, (+2))) AS plus, MAX(EDIT_DISTANCE(a, b, -0)) AS minus0,
+                       MAX(EDIT_DISTANCE(a, b, -1)) AS neg, MAX(EDIT_DISTANCE(a, b, -2147483648)) AS least, MAX(EDIT_DISTANCE(a, b, NULL)) AS nul,
+                       MAX(EDIT_DISTANCE(a, b, @m)) AS var
+                FROM p;
+                """)).ToString());
+
+        // Over every pair of a few short strings and every maximum from 0 to 11: the distance at most m, m + 1 past it.
+        Assert.Equal(
+            "calls,other,past: 1452,0,516",
+            (await Run([], $"""
+                WITH w AS (SELECT v FROM (VALUES (N''), (N'a'), (N'ab'), (N'ba'), (N'abc'), (N'xyz'), (N'kitten'), (N'sitting'), (N'saturday'), (N'sunday'), (N'😀a')) AS x (v)),
+                     m AS (SELECT value AS m FROM GENERATE_SERIES(0, 11)),
+                     d AS (SELECT m.m, EDIT_DISTANCE(a.v {Windows}, b.v) AS whole, EDIT_DISTANCE(a.v {Windows}, b.v, m.m) AS cut FROM w AS a CROSS JOIN w AS b CROSS JOIN m)
+                SELECT COUNT(*) AS calls, SUM(CASE WHEN cut <> CASE WHEN whole <= m THEN whole ELSE m + 1 END THEN 1 ELSE 0 END) AS other,
+                       SUM(CASE WHEN whole > m THEN 1 ELSE 0 END) AS past
+                FROM d;
+                """)).ToString());
     }
 
     [Fact]

@@ -30,6 +30,35 @@ public partial class FunctionTests
     }
 
     [Fact]
+    public void Edit_distance_with_a_literal_maximum_from_0_is_at_most_one_more_than_it()
+    {
+        // Edit_distance_past_a_maximum_from_0_is_one_more_than_it_and_a_negative_one_is_ignored: past m the result is m + 1.
+        // Only a literal is read, through parentheses and one sign; -0 is 0. A maximum of int's largest value keeps int's
+        // bound, since one more doesn't fit; a negative one, NULL and anything that isn't a literal bound nothing more, though
+        // a variable, a column or an expression behaves the same when it runs.
+        var doc = Procedure("""
+            DECLARE @m int = 2;
+            SELECT EDIT_DISTANCE(s, 'ab', 0) AS a, EDIT_DISTANCE(s, 'ab', 2) AS b, EDIT_DISTANCE(s, 'ab', (+2)) AS c, EDIT_DISTANCE(s, 'ab', -0) AS d,
+                   EDIT_DISTANCE(s, 'ab', 1000) AS e, EDIT_DISTANCE(s, 'ab', 2147483646) AS f, EDIT_DISTANCE(s, 'ab', 2147483647) AS g,
+                   EDIT_DISTANCE(s, 'ab', -1) AS h, EDIT_DISTANCE(s, 'ab', NULL) AS k, EDIT_DISTANCE(s, 'ab', @m) AS l, EDIT_DISTANCE(s, 'ab', n) AS o,
+                   EDIT_DISTANCE(s, 'ab', CAST(2 AS smallint)) AS p, EDIT_DISTANCE(s, 'ab', 1 + 1) AS q, EDIT_DISTANCE(s, 'ab', CAST(2 AS bigint)) AS r,
+                   EDIT_DISTANCE(s, 'ab', -(2)) AS u
+            FROM dbo.t;
+            """);
+        Assert.Equal(("0", "1", "EDIT_DISTANCE"), Range(doc, "a"));
+        Assert.Equal(("0", "3", "EDIT_DISTANCE"), Range(doc, "b"));
+        Assert.Equal(("0", "3", "EDIT_DISTANCE"), Range(doc, "c"));
+        Assert.Equal(("0", "1", "EDIT_DISTANCE"), Range(doc, "d"));
+        Assert.Equal(("0", "1001", "EDIT_DISTANCE"), Range(doc, "e"));
+        Assert.Equal(("0", "2147483647", "EDIT_DISTANCE"), Range(doc, "f"));
+        foreach (var name in new[] { "g", "h", "k", "l", "o", "p", "q", "r", "u" })
+            Assert.Equal((name, ("0", "2147483647", "EDIT_DISTANCE")), (name, Range(doc, name)));
+        Assert.Equal("int", Typed(doc, "b"));
+        Assert.Equal("int null-literal", Typed(doc, "k"));
+        Assert.Equal("int arithmetic-overflow", Typed(doc, "r"));
+    }
+
+    [Fact]
     public void A_fuzzy_matching_call_the_server_refuses_when_it_is_created_is_not_modelled()
     {
         // The_fuzzy_matching_functions_refuse_max_strings_of_two_kinds_other_types_and_a_sql_collation: a SQL collation, which
