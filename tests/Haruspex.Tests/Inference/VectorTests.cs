@@ -206,6 +206,25 @@ public class VectorTests
         Assert.Equal([IrNullRule.NullLiteral], Rules(doc, "f"));
     }
 
+    [Fact]
+    public void A_null_metric_or_norm_literal_makes_a_vector_function_null_whether_or_not_an_overflow_is_an_error()
+    {
+        // The_vector_functions_are_null_only_for_a_null_argument: the NULL literal as the metric or the norm gives NULL. Where an
+        // overflow is an error, that is the one reason; by default the overflow reason joins it.
+        const string Body = """
+            SELECT VECTOR_NORM(p.place, NULL) AS a, VECTOR_DISTANCE(NULL, p.place, p.place) AS b, VECTOR_NORMALIZE(p.place, NULL) AS c
+            FROM shop.product AS p;
+            """;
+        var on = InferProcedure.Infer("shop.p", new SessionOptions(AnsiWarnings: true), ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE shop.p AS\n{Body}"));
+        var unknown = Procedure(Body);
+
+        foreach (var name in new[] { "a", "b", "c" })
+        {
+            Assert.Equal((name, "NullLiteral"), (name, string.Join(" ", Rules(on, name))));
+            Assert.Equal((name, "ArithmeticOverflow NullLiteral"), (name, string.Join(" ", Rules(unknown, name).Select(r => r.ToString()).Order(StringComparer.Ordinal))));
+        }
+    }
+
     [Theory]
     [InlineData("VECTOR_NORMALIZE(p.place, 'norm2')", "text 3", true)]
     [InlineData("VECTOR_NORMALIZE(p.hint, 'NORMINF')", "text 5", false)]

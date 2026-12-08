@@ -1,4 +1,4 @@
-# A `vector` is JSON text holding its dimensions' reals
+# A `vector` is JSON text holding its dimensions' reals, and `AI_GENERATE_CHUNKS`' columns are never NULL
 
 **Date:** 8 Dec 2026
 
