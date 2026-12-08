@@ -550,7 +550,14 @@ internal static partial class ParameterReads
             var (keeps, fails) = Converted(column.Type, node);
             node.Keep(keeps);
             if (Certain)
+            {
                 node.Fails |= fails;
+
+                // Which column converts it, for what fails on some values of a kind rather than all (a string that isn't a number,
+                // a number with a fraction at an integer type): the schema doesn't refuse those, but a warning may name one.
+                if (SchemaRules.ResolveType(Model, column.Type) is { } resolved)
+                    node.Converts.Add(resolved);
+            }
             if (strict)
                 node.Fails |= Kinds.Missing | Kinds.Object | Kinds.Array;
         }
@@ -630,6 +637,12 @@ internal static partial class ParameterReads
 
         public IrNullReason? NullBecause { get; set; }
 
+        /// <summary>
+        /// The types of the <c>WITH</c> columns certain to run that convert the value here. Only a warning reads them: what is
+        /// inferred is decided by <see cref="Keeps"/> and <see cref="Fails"/> alone, so recording them changes no schema.
+        /// </summary>
+        public List<ResolvedType> Converts { get; } = [];
+
         public void Keep(Kinds kinds) => Keeps |= kinds;
 
         public void KeepWhole()
@@ -646,7 +659,10 @@ internal static partial class ParameterReads
         {
             Keeps |= other.Keeps;
             if (failures)
+            {
                 Fails |= other.Fails;
+                Converts.AddRange(other.Converts);
+            }
             Whole |= other.Whole;
             NullBecause ??= other.NullBecause;
             Strings.AddRange(other.Strings);
@@ -669,6 +685,7 @@ internal static partial class ParameterReads
             var merged = new Node { Keeps = a.Keeps | b.Keeps, Fails = a.Fails | b.Fails, Whole = a.Whole || b.Whole, NullBecause = a.NullBecause ?? b.NullBecause };
             merged.Strings.AddRange([.. a.Strings, .. b.Strings]);
             merged.Numbers.AddRange([.. a.Numbers, .. b.Numbers]);
+            merged.Converts.AddRange([.. a.Converts, .. b.Converts]);
             merged.Row = a.Row is null ? b.Row : b.Row is null ? a.Row : Merge(a.Row, b.Row);
             foreach (var (key, node) in a.Fields)
                 merged.Fields[key] = b.Fields.TryGetValue(key, out var other) ? Merge(node, other) : node;

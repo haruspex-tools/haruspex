@@ -31,6 +31,25 @@ internal static partial class ParameterReads
         public Dictionary<LocalName, Inferred> Infer(Procedure procedure) => Inferences(Of(procedure) ?? []);
 
         /// <summary>
+        /// What <paramref name="procedure"/>'s body reads of its input parameter <paramref name="name"/> of a string type or <c>json</c>,
+        /// declared or not: the tree of what its reads keep and fail on, or null where it has none, or a use stops it. Nothing is
+        /// inferred from it, so a declaration still wins.
+        /// </summary>
+        public Node? Tree(Procedure procedure, string name)
+        {
+            var local = new LocalName(name);
+            if (procedure is not { Body: SqlBody body }
+                || procedure.Parameters.FirstOrDefault(p => new LocalName(p.Name) == local) is not { IsOutput: false } parameter
+                || SchemaRules.ResolveType(model, parameter.Type)?.Type?.Family is not (TypeFamily.String or TypeFamily.Json))
+            {
+                return null;
+            }
+
+            var outcomes = ReadBody(this, procedure, procedure.Parameters, [local], Form.Statements, body.Statements.Statements);
+            return outcomes.GetValueOrDefault(local) is { Stop: null, Root: { } root } ? root : null;
+        }
+
+        /// <summary>
         /// Whether <paramref name="parameter"/> of a routine is one whose JSON may be inferred: an input parameter of a string type or
         /// <c>json</c>, not declared.
         /// </summary>
