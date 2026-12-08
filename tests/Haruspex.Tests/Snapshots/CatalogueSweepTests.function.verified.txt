@@ -7436,8 +7436,8 @@ EDIT_DISTANCE(f COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-e
 EDIT_DISTANCE(r COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: r COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE(f24 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: f24 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE(f25 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: f25 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
-EDIT_DISTANCE(c3 COLLATE Latin1_General_100_CI_AS, 'ab') -> int number/int32 {[0 2147483647]}
-EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab') -> int number/int32 {[0 2147483647]}
+EDIT_DISTANCE(c3 COLLATE Latin1_General_100_CI_AS, 'ab') -> int number/int32 {[0 3]}
+EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab') -> int number/int32 {[0 10]}
 EDIT_DISTANCE(vx COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: EDIT_DISTANCE(vx COLLATE Latin1_General_100_CI_AS, 'ab'): SQL Server refuses a value that is not a string, a max string, and a varchar beside an nvarchar.
 EDIT_DISTANCE(nc3 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: EDIT_DISTANCE(nc3 COLLATE Latin1_General_100_CI_AS, 'ab'): SQL Server refuses a value that is not a string, a max string, and a varchar beside an nvarchar.
 EDIT_DISTANCE(nv10 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: EDIT_DISTANCE(nv10 COLLATE Latin1_General_100_CI_AS, 'ab'): SQL Server refuses a value that is not a string, a max string, and a varchar beside an nvarchar.
@@ -7462,10 +7462,10 @@ EDIT_DISTANCE(N'ab' COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupport
 EDIT_DISTANCE(1e0 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: 1e0 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE($1 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown unsupported-expression: $1 COLLATE Latin1_General_100_CI_AS: COLLATE of a value that is not a string is not modelled.
 EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', bt) -> unknown unsupported-expression: EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', bt): SQL Server refuses a maximum distance that is not an integer.
-EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', ti) -> int number/int32 {[0 2147483647]}
-EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', si) -> int number/int32 {[0 2147483647]}
-EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', i) -> int number/int32 {[0 2147483647]}
-EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', bi) -> int number/int32 null:arithmetic-overflow {[0 2147483647]}
+EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', ti) -> int number/int32 {[0 10]}
+EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', si) -> int number/int32 {[0 10]}
+EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', i) -> int number/int32 {[0 10]}
+EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', bi) -> int number/int32 null:arithmetic-overflow {[0 10]}
 EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', d52) -> unknown unsupported-expression: EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', d52): SQL Server refuses a maximum distance that is not an integer.
 EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', d380) -> unknown unsupported-expression: EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', d380): SQL Server refuses a maximum distance that is not an integer.
 EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', d3838) -> unknown unsupported-expression: EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', d3838): SQL Server refuses a maximum distance that is not an integer.
@@ -7495,7 +7495,7 @@ EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', x) -> unknown unsuppor
 EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
 EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', j) -> unknown (no unknown recorded)
 EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', 1) -> int number/int32 {[0 2]}
-EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', 12345) -> int number/int32 {[0 12346]}
+EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', 12345) -> int number/int32 {[0 10]}
 EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', 2.50) -> unknown unsupported-expression: EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', 2.50): SQL Server refuses a maximum distance that is not an integer.
 EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', 'ab') -> unknown unsupported-expression: EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', 'ab'): SQL Server refuses a maximum distance that is not an integer.
 EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', N'ab') -> unknown unsupported-expression: EDIT_DISTANCE(v10 COLLATE Latin1_General_100_CI_AS, 'ab', N'ab'): SQL Server refuses a maximum distance that is not an integer.

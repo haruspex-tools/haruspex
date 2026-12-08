@@ -100,6 +100,47 @@ public partial class FunctionObservationTests
     }
 
     [Fact]
+    public async Task Edit_distance_is_never_more_than_the_longer_declared_length_of_its_strings()
+    {
+        // Strings filled to their declared lengths with characters of every width: UTF-8 of 1 to 4 bytes, double-byte, and
+        // nvarchar of surrogate pairs, beside shorter declared lengths and the empty string. Over every pair, the distance
+        // reaches the longer declared length and never passes it; n bytes or n UTF-16 code units hold at most n characters.
+        // A fixed-length string's trailing spaces aren't counted.
+        string[] setup =
+        [
+            """
+            CREATE TABLE dbo.obs_fuzzy_length (id int NOT NULL PRIMARY KEY,
+                u varchar(8) COLLATE Latin1_General_100_CI_AS_SC_UTF8 NOT NULL, uc char(8) COLLATE Latin1_General_100_CI_AS_SC_UTF8 NOT NULL,
+                u3 varchar(3) COLLATE Latin1_General_100_CI_AS_SC_UTF8 NOT NULL,
+                j varchar(8) COLLATE Japanese_XJIS_140_CI_AS NOT NULL, j3 varchar(3) COLLATE Japanese_XJIS_140_CI_AS NOT NULL,
+                n nvarchar(8) COLLATE Latin1_General_100_CI_AS_SC NOT NULL, nc nchar(8) COLLATE Latin1_General_100_CI_AS_SC NOT NULL,
+                n3 nvarchar(3) COLLATE Latin1_General_100_CI_AS_SC NOT NULL);
+            """,
+            """
+            INSERT dbo.obs_fuzzy_length VALUES
+                (1, '', '', '', '', '', N'', N'', N''),
+                (2, 'aaaaaaaa', 'aaaaaaaa', 'aaa', 'aaaaaaaa', 'aaa', N'aaaaaaaa', N'aaaaaaaa', N'aaa'),
+                (3, REPLICATE(N'é', 4), REPLICATE(N'é', 4), N'é', N'ああああ', N'あ', N'😀😀😀😀', N'😀😀😀😀', N'😀'),
+                (4, N'中中', N'中中', N'中', N'アアアア', N'ア', N'b😀😀😀', N'😀😀😀b', N'b😀'),
+                (5, N'😀😀', N'😀😀', N'é', N'aあああ', N'aあ', REPLICATE(N'z', 8), N'z', N'zzz'),
+                (6, N'é😀a', N'a', N'ab', REPLICATE(N'z', 8), N'zz', N'😀😀😀a', N'a', N'z');
+            """,
+        ];
+        Assert.Equal(
+            "ub,jb,nb,u_u,uc_uc,u_u3,u3_uc,j_j,j3_j,n_n,nc_n,n3_nc,n3_n3: 8,8,16,8,8,8,8,8,8,8,8,8,3",
+            (await Run(setup, """
+                SELECT MAX(DATALENGTH(a.u)) AS ub, MAX(DATALENGTH(a.j)) AS jb, MAX(DATALENGTH(a.n)) AS nb,
+                       MAX(EDIT_DISTANCE(a.u, b.u)) AS u_u, MAX(EDIT_DISTANCE(a.uc, b.uc)) AS uc_uc, MAX(EDIT_DISTANCE(a.u, b.u3)) AS u_u3, MAX(EDIT_DISTANCE(a.u3, b.uc)) AS u3_uc,
+                       MAX(EDIT_DISTANCE(a.j, b.j)) AS j_j, MAX(EDIT_DISTANCE(a.j3, b.j)) AS j3_j,
+                       MAX(EDIT_DISTANCE(a.n, b.n)) AS n_n, MAX(EDIT_DISTANCE(a.nc, b.n)) AS nc_n, MAX(EDIT_DISTANCE(a.n3, b.nc)) AS n3_nc, MAX(EDIT_DISTANCE(a.n3, b.n3)) AS n3_n3
+                FROM dbo.obs_fuzzy_length AS a CROSS JOIN dbo.obs_fuzzy_length AS b;
+                """)).ToString());
+        Assert.Equal(
+            "uc,nc: 1,1",
+            (await Run(setup, "SELECT EDIT_DISTANCE(uc, '' COLLATE Latin1_General_100_CI_AS_SC_UTF8) AS uc, EDIT_DISTANCE(nc, N'' COLLATE Latin1_General_100_CI_AS_SC) AS nc FROM dbo.obs_fuzzy_length WHERE id = 6;")).ToString());
+    }
+
+    [Fact]
     public async Task The_fuzzy_matching_functions_refuse_max_strings_of_two_kinds_other_types_and_a_sql_collation()
     {
         // When the procedure is created (8116): a max string, a varchar beside an nvarchar, a value that isn't a string, and a

@@ -19,11 +19,22 @@ internal sealed partial class Typer
     /// collation is refused (9847), which inference doesn't track: a call it refuses gives no value, so it is typed as one it
     /// accepts. Anything else the server refuses is not modelled
     /// (The_fuzzy_matching_functions_refuse_max_strings_of_two_kinds_other_types_and_a_sql_collation). What the maximum bounds is
-    /// <see cref="EditDistanceMost"/>.
+    /// <see cref="EditDistanceMost"/>, and what the strings' lengths bound is <see cref="EditDistanceLongest"/>.
     /// </summary>
-    private Value FuzzyMatch(FunctionCall call, ReadScope scope, ScalarType type)
+    private Value FuzzyMatch(FunctionCall call, ReadScope scope, ScalarType type) => FuzzyMatch(call, scope, type, out _);
+
+    /// <summary><c>EDIT_DISTANCE</c>: as <see cref="FuzzyMatch(FunctionCall, ReadScope, ScalarType)"/>, from 0 to the smaller of <see cref="EditDistanceMost"/> and <see cref="EditDistanceLongest"/>.</summary>
+    private Value EditDistance(FunctionCall call, ReadScope scope)
+    {
+        var value = FuzzyMatch(call, scope, ScalarType.Of(BuiltInType.Int), out var values);
+        var longest = values is null ? int.MaxValue : EditDistanceLongest(call, values);
+        return Within(value, 0, Math.Min(EditDistanceMost(call), longest), "EDIT_DISTANCE");
+    }
+
+    private Value FuzzyMatch(FunctionCall call, ReadScope scope, ScalarType type, out IReadOnlyList<Value>? read)
     {
         var (values, unknown) = Arguments(call.Parameters, scope);
+        read = unknown is null ? values : null;
         if (unknown is not null)
             return unknown;
         var strings = call.Parameters.Take(2).Zip(values, (p, v) => Strip(p) is NullLiteral ? null : StringOf(v) ?? ScalarType.Of(BuiltInType.Int)).ToList();
@@ -54,4 +65,51 @@ internal sealed partial class Typer
         && m < int.MaxValue
             ? m + 1
             : int.MaxValue;
+
+    /// <summary>
+    /// The most <c>EDIT_DISTANCE</c> may give for its strings' lengths: the longer declared length of the two, since a string of
+    /// n characters is at most n edits from any other no longer, and a declared length of n holds at most n characters,
+    /// whatever the collation: n bytes of varchar or char, UTF-8 or double-byte, or n UTF-16 code units of nvarchar or nchar,
+    /// a surrogate pair being one character or two. Trailing spaces of a fixed-length string aren't counted, which only makes
+    /// the distance less (Edit_distance_is_never_more_than_the_longer_declared_length_of_its_strings).
+    /// <para>
+    /// A length is read only where it is declared: a column, a variable or parameter, a string literal, or a <c>CAST</c>,
+    /// <c>CONVERT</c> or their <c>TRY_</c> forms to a type of a stated length, each through parentheses. A <c>COLLATE</c> on
+    /// any of them is part of the same node, so it is no matter; one on parentheses keeps them, which then aren't read. Of
+    /// anything else only the longest string the call accepts is known: 8000, or 4000 when both strings are national. A NULL
+    /// literal makes the call NULL, so it bounds nothing.
+    /// </para>
+    /// </summary>
+    private static long EditDistanceLongest(FunctionCall call, IReadOnlyList<Value> values)
+    {
+        var lengths = new List<int>();
+        var national = true;
+        for (var i = 0; i < 2 && i < values.Count; i++)
+        {
+            var argument = Strip(call.Parameters[i]);
+            if (argument is NullLiteral)
+                continue;
+            var type = StringOf(values[i]);
+            national &= type is { IsNational: true };
+            if (type is { IsMax: false, Length: > 0 } && Declared(argument))
+                lengths.Add(type.Length);
+            else
+                lengths.Add(-1);
+        }
+        if (lengths.Count == 0 || lengths.Contains(-1))
+            return national && lengths.Count > 0 ? 4000 : 8000;
+        return lengths.Max();
+
+        static bool Declared(ScalarExpression argument) => argument switch
+        {
+            ColumnReferenceExpression or VariableReference or StringLiteral => true,
+            CastCall cast => Sized(cast.DataType),
+            ConvertCall convert => Sized(convert.DataType),
+            TryCastCall cast => Sized(cast.DataType),
+            TryConvertCall convert => Sized(convert.DataType),
+            _ => false,
+        };
+
+        static bool Sized(DataTypeReference type) => type is SqlDataTypeReference { Parameters.Count: > 0 };
+    }
 }

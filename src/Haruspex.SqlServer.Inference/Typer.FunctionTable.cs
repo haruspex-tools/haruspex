@@ -94,6 +94,8 @@ internal sealed partial class Typer
 
     private const string FuzzyMaximum = "Edit_distance_past_a_maximum_from_0_is_one_more_than_it_and_a_negative_one_is_ignored";
 
+    private const string FuzzyLength = "Edit_distance_is_never_more_than_the_longer_declared_length_of_its_strings";
+
     private const string RegexpTables = "Regexp_matches_and_regexp_split_to_table_have_fixed_columns_never_null_and_no_rows_for_a_null_argument";
 
     private const string RegexpTableNumbers = "Regexp_matches_and_regexp_split_to_table_number_their_rows_from_1_within_each_call";
@@ -350,7 +352,7 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.Unistr, (1, 2), "the string's length, varying", [], ["Unistr_keeps_its_strings_type_and_length_varying_and_is_null_only_for_a_null_argument", PathLevels], (a, e, s) => a.Unistr(Call(e), s)),
 
         // ---- fuzzy matching (Typer.FuzzyMatching.cs) ----
-        Typing(ScalarFunctions.EditDistance, (2, 3), "int, from 0; at most m + 1 for a literal maximum m from 0", [ArithmeticOverflow], [Fuzzy, FuzzyRanges, FuzzyMaximum, FuzzyRefusals, FuzzyLevels], (a, e, s) => Within(a.FuzzyMatch(Call(e), s, ScalarType.Of(BuiltInType.Int)), 0, EditDistanceMost(Call(e)), "EDIT_DISTANCE")),
+        Typing(ScalarFunctions.EditDistance, (2, 3), "int, from 0; at most the longer declared length of its strings, and m + 1 for a literal maximum m from 0", [ArithmeticOverflow], [Fuzzy, FuzzyRanges, FuzzyMaximum, FuzzyLength, FuzzyRefusals, FuzzyLevels], (a, e, s) => a.EditDistance(Call(e), s)),
         Typing(ScalarFunctions.EditDistanceSimilarity, (2, 2), "int, 0 to 100", [], [Fuzzy, FuzzyRanges, FuzzyRefusals, FuzzyLevels], (a, e, s) => Within(a.FuzzyMatch(Call(e), s, ScalarType.Of(BuiltInType.Int)), 0, 100, "EDIT_DISTANCE_SIMILARITY")),
         Typing(ScalarFunctions.JaroWinklerDistance, (2, 2), "float, 0 to 1", [], [Fuzzy, FuzzyRanges, FuzzyRefusals, FuzzyLevels], (a, e, s) => Within(a.FuzzyMatch(Call(e), s, ScalarType.Of(BuiltInType.Float)), 0, 1, "JARO_WINKLER_DISTANCE")),
         Typing(ScalarFunctions.JaroWinklerSimilarity, (2, 2), "int, 0 to 100", [], [Fuzzy, FuzzyRanges, FuzzyRefusals, FuzzyLevels], (a, e, s) => Within(a.FuzzyMatch(Call(e), s, ScalarType.Of(BuiltInType.Int)), 0, 100, "JARO_WINKLER_SIMILARITY")),

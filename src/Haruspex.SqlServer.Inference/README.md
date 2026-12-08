@@ -3650,6 +3650,17 @@ reference gives (`The_fuzzy_matching_functions_stay_within_their_ranges_over_str
   expression bounds it the same way when the query runs, but inference reads only a literal's value, so it claims no bound
   from one (`Edit_distance_past_a_maximum_from_0_is_one_more_than_it_and_a_negative_one_is_ignored`). This is observed on
   SQL Server 2025 RTM-CU10, the build the tests pin; earlier builds, on which the functions were in preview, may differ.
+
+  The result is also never more than the longer declared length of its two strings: a string of n characters is at most n
+  edits from any other no longer, and a declared length of n holds at most n characters in every collation, n bytes of
+  UTF-8 or double-byte `varchar`, or n code units of `nvarchar`, surrogate pairs among them. A fixed-length string's trailing
+  spaces aren't counted, which only makes the distance less
+  (`Edit_distance_is_never_more_than_the_longer_declared_length_of_its_strings`). The length is read only where it is
+  declared: a column, a variable or parameter, a string literal, or a `CAST`, `CONVERT` or their `TRY_` forms to a type of a
+  stated length, each through parentheses and with or without its own `COLLATE`. Of anything else only the longest string
+  the function accepts is known, 8000, or 4000 when both strings are `nchar` or `nvarchar`. A NULL literal makes the result
+  NULL, so it bounds nothing. With a literal maximum too, the smaller bound is the one claimed: `EDIT_DISTANCE(p.name, 'ab')`
+  over a `varchar(40)` column is 0 to 40.
 - **`EDIT_DISTANCE_SIMILARITY(a, b)`** and **`JARO_WINKLER_SIMILARITY(a, b)`**: `int`, 0 to 100.
 - **`JARO_WINKLER_DISTANCE(a, b)`**: `float`, 0 to 1. A `float` is written into JSON with 16 significant digits, which can't
   carry a value past an inclusive bound of 0 or 1, so the range holds wherever it is read.
