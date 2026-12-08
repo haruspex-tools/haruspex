@@ -78,7 +78,8 @@ where nothing proves it absent, keeps the claim to what the declaration says.
 
 **What it costs.** A caller that sends JSON of another shape gets NULLs where the types say otherwise; the generated function's
 check is the guard, and callers outside the application have none. A procedure that takes a declared parameter lists the claim
-even when its results don't read it.
+even when its results don't read it. A declaration that allows a value a read certain to run fails on is warned of (HAR2107,
+[decision 0183](0183-a-declared-parameter-the-procedure-refuses-is-warned-of.md)), and still wins.
 
 **In the code:** `ParameterLowering.Sent` and `ZodExpression.JsonSent` in the Zod emitter; `ParameterDeclaration`, `ParameterDeclarationCheck`, `JsonSchemaAnnotations` and `ColumnSchema.DeclareParameter`
 in the config layer; `DeclaredParameter`, `DeclaredParameters`, `Walker.Walk`, `FunctionSummaries.Parameter` and

@@ -95,6 +95,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR2104](HAR2104.md) | warning | A declared result column narrower than the callee's |
 | [HAR2105](HAR2105.md) | warning | Declared result sets the callee never returns |
 | [HAR2106](HAR2106.md) | warning | A result column the mssql driver keys by an empty name |
+| [HAR2107](HAR2107.md) | warning | A declared JSON parameter the procedure refuses |
 
 ## Reading the config file
 

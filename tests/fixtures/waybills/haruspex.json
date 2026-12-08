@@ -1,0 +1,38 @@
+// The config file of an invented carrier's database whose procedures take JSON parameters declared by a schema: a project, so that
+// it is not deployed with the fixtures the differential tests share. DeclaredContradictionObservationTests creates each procedure
+// on a server of its own and calls it with the value each warning names. ship.place_lines is declared in the SQL; the others here.
+{
+  "$schema": "../../../schemas/haruspex.schema.json",
+  "source": "database",
+  "out": "generated",
+  "emit": ["zod", "json-schema"],
+  "schemas": {
+    "ship": { "include": ["*"] },
+  },
+  "parameters": {
+    "ship.set_route.@route": { "jsonSchema": "schemas/route.schema.json" },
+    "ship.weigh.@parcel": { "jsonSchema": "schemas/parcel.schema.json" },
+    "ship.list_stops.@trip": { "jsonSchema": "schemas/trip.schema.json" },
+    "ship.tag_parcel.@labels": { "jsonSchema": "schemas/labels.schema.json" },
+    "ship.find_parcel.@query": { "jsonSchema": "schemas/query.schema.json" },
+    "ship.book_slot.@slot": { "jsonSchema": "schemas/slot.schema.json" },
+    "ship.price_parcel.@quote": { "jsonSchema": "schemas/quote.schema.json" },
+    "ship.count_boxes.@load": { "jsonSchema": "schemas/load.schema.json" },
+    "ship.read_manifest.@manifest": { "jsonSchema": "schemas/manifest.schema.json" },
+    "ship.maybe_manifest.@manifest": { "jsonSchema": "schemas/manifest.schema.json" },
+    "ship.first_depot.@depots": { "jsonSchema": "schemas/depots.schema.json" },
+    "ship.register_parcel.@parcel": { "jsonSchema": "schemas/registration.schema.json" },
+    "ship.dispatch.@order": { "jsonSchema": "schemas/lines.schema.json" },
+    "ship.maybe_route.@route": { "jsonSchema": "schemas/route.schema.json" },
+    "ship.top_line.@lines": { "jsonSchema": "schemas/lines.schema.json" },
+    "ship.early_exit.@lines": { "jsonSchema": "schemas/skip.schema.json" },
+    "ship.open_lines.@lines": { "jsonSchema": "schemas/open-lines.schema.json" },
+    "ship.narrow_lines.@lines": { "jsonSchema": "schemas/narrow-lines.schema.json" },
+    "ship.coded_lines.@lines": { "jsonSchema": "schemas/coded-lines.schema.json" },
+    "ship.patterned_lines.@lines": { "jsonSchema": "schemas/patterned-lines.schema.json" },
+    "ship.reassigned.@route": { "jsonSchema": "schemas/route.schema.json" },
+    "ship.dated_slot.@slot": { "jsonSchema": "schemas/dated-slot.schema.json" },
+    "ship.closed_route.@route": { "jsonSchema": "schemas/closed-route.schema.json" },
+    "ship.line_count.@lines": { "jsonSchema": "schemas/lines.schema.json" },
+  },
+}

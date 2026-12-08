@@ -1,0 +1,405 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Haruspex.Collections;
+using Haruspex.Diagnostics;
+
+namespace Haruspex.Config;
+
+/// <summary>
+/// Whether a declared JSON Schema allows one JSON value, read from the schema as written rather than from the IR it is translated
+/// into: yes, no, or can't say. The IR is wider than the schema on purpose (<see cref="DeclaredSchema"/>: <c>integer</c> is any
+/// number, <c>pattern</c> and <c>minimum</c> aren't read), so only the schema can say that a value is one the declaration allows.
+/// The inference may ask it of a value a procedure fails on, and say so only on yes.
+/// </summary>
+/// <remarks>
+/// <para>
+/// It answers yes only where every keyword met on the way is one it checks exactly as draft 2020-12 does: <c>type</c>,
+/// <c>enum</c>, <c>const</c>, <c>properties</c>, <c>required</c>, <c>additionalProperties</c>, <c>minProperties</c>,
+/// <c>maxProperties</c>, <c>dependentRequired</c>, <c>items</c> (a schema), <c>prefixItems</c>, <c>minItems</c>, <c>maxItems</c>,
+/// <c>uniqueItems</c>, <c>minLength</c>, <c>maxLength</c> (in code points), <c>minimum</c>, <c>maximum</c>,
+/// <c>exclusiveMinimum</c>, <c>exclusiveMaximum</c> (numbers), <c>format</c> of a string as <c>date</c>, <c>date-time</c> or
+/// <c>uuid</c>, <c>allOf</c>, <c>anyOf</c>, <c>oneOf</c>, <c>not</c>, <c>if</c>, <c>then</c>, <c>else</c>, and <c>$ref</c> to a
+/// local file or pointer, as <see cref="DeclaredSchema"/> follows it. Annotations are ignored. Any other keyword where it
+/// applies, a <c>$ref</c> with keywords beside it (which older drafts ignore), a keyword written as an older draft writes it
+/// (<c>items</c> as an array, a boolean <c>exclusiveMinimum</c>), or a <c>$id</c> or <c>$anchor</c> below a document's root,
+/// is can't say. A no from one keyword is a no whatever the others say, since a schema's keywords all must hold.
+/// </para>
+/// <para>
+/// A keyword constrains only values of the type it is written for (<c>minLength</c> a string, <c>properties</c> an object), as
+/// the specification says, so a keyword it doesn't check is can't say only for a value of that type.
+/// </para>
+/// </remarks>
+/// <param name="Start">The document the declaration's schema is in.</param>
+/// <param name="Root">The schema: the document's root, or the value the declaration's pointer names.</param>
+/// <param name="RootPath">Where <paramref name="Root"/> is in its document.</param>
+/// <param name="Documents">Every document the translation read, by full path, which a <c>$ref</c> to another file reads.</param>
+internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonValue Root, string RootPath, EquatableMap<string, SchemaDocument> Documents)
+{
+    private static readonly HashSet<string> Annotations = new(StringComparer.Ordinal)
+    {
+        "$schema", "$comment", "$defs", "definitions", "title", "description", "examples", "default", "deprecated", "readOnly", "writeOnly",
+    };
+
+    /// <summary>The keywords that constrain only a value of one type, with that type; a keyword not listed applies to every value.</summary>
+    private static readonly Dictionary<string, string> Applies = new(StringComparer.Ordinal)
+    {
+        ["properties"] = "object",
+        ["required"] = "object",
+        ["additionalProperties"] = "object",
+        ["patternProperties"] = "object",
+        ["minProperties"] = "object",
+        ["maxProperties"] = "object",
+        ["propertyNames"] = "object",
+        ["dependentRequired"] = "object",
+        ["dependentSchemas"] = "object",
+        ["unevaluatedProperties"] = "object",
+        ["items"] = "array",
+        ["prefixItems"] = "array",
+        ["minItems"] = "array",
+        ["maxItems"] = "array",
+        ["uniqueItems"] = "array",
+        ["contains"] = "array",
+        ["minContains"] = "array",
+        ["maxContains"] = "array",
+        ["unevaluatedItems"] = "array",
+        ["additionalItems"] = "array",
+        ["minLength"] = "string",
+        ["maxLength"] = "string",
+        ["pattern"] = "string",
+        ["format"] = "string",
+        ["contentEncoding"] = "string",
+        ["contentMediaType"] = "string",
+        ["contentSchema"] = "string",
+        ["minimum"] = "number",
+        ["maximum"] = "number",
+        ["exclusiveMinimum"] = "number",
+        ["exclusiveMaximum"] = "number",
+        ["multipleOf"] = "number",
+    };
+
+    /// <summary>
+    /// Whether the schema allows the JSON text <paramref name="json"/>: true, false, or null where it can't say. Text that isn't
+    /// JSON is null: it is no value to ask about.
+    /// </summary>
+    public bool? Allows(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        return ConfigJson.Parse(Encoding.UTF8.GetBytes(json), "<value>") is Succeeded<JsonValue> { Value: var value }
+            ? new Walk(this).Check(Root, Start, value)
+            : null;
+    }
+
+    /// <summary>One question asked: the references followed, with the value each was followed for, so a cycle is seen.</summary>
+    private sealed class Walk(DeclaredSchemaCheck check)
+    {
+        private readonly List<(string Target, JsonValue Value)> following = [];
+
+        public bool? Check(JsonValue schema, SchemaDocument document, JsonValue value) => schema switch
+        {
+            JsonOtherValue { Kind: JsonTokenType.True } => true,
+            JsonOtherValue { Kind: JsonTokenType.False } => false,
+            JsonObjectValue keywords => Keywords(keywords, document, value),
+            _ => null,
+        };
+
+        private bool? Keywords(JsonObjectValue schema, SchemaDocument document, JsonValue value)
+        {
+            var members = Members(schema);
+            if (members.TryGetValue("$ref", out var reference))
+            {
+                // Draft 2020-12 applies a reference's siblings too; older drafts ignore them. Which one the author meant is not
+                // known, so a reference with siblings is can't say.
+                return members.Keys.Any(k => k != "$ref" && !Annotations.Contains(k)) ? null : Reference(reference, document, value);
+            }
+
+            var kind = Kind(value);
+            var results = new List<bool?>();
+            foreach (var (name, member) in members)
+            {
+                if (Annotations.Contains(name) || (Applies.TryGetValue(name, out var type) && type != kind))
+                    continue;
+
+                // A document's own $id names it; below its root, a $id or $anchor changes what a reference resolves to.
+                if (name == "$id" && ReferenceEquals(schema, document.Root))
+                    continue;
+                results.Add(Keyword(name, member.Value, members, document, value));
+            }
+
+            return All(results);
+        }
+
+        /// <summary>One keyword's verdict on a value of the type it applies to.</summary>
+        private bool? Keyword(string name, JsonValue argument, Dictionary<string, JsonMember> members, SchemaDocument document, JsonValue value) => name switch
+        {
+            "type" => Type(argument, value),
+            "enum" => argument is JsonArrayValue list ? Any([.. list.Items.Select(i => Same(i, value))]) : null,
+            "const" => Same(argument, value),
+            "properties" => Properties(argument, document, (JsonObjectValue)value),
+            "required" => argument is JsonArrayValue list && list.Items.All(i => i is JsonStringValue)
+                ? list.Items.Cast<JsonStringValue>().All(k => Has((JsonObjectValue)value, k.Value))
+                : null,
+            "additionalProperties" => Additional(argument, members, document, (JsonObjectValue)value),
+            "minProperties" => Count(argument) is { } least ? Keys((JsonObjectValue)value).Count >= least : null,
+            "maxProperties" => Count(argument) is { } most ? Keys((JsonObjectValue)value).Count <= most : null,
+            "dependentRequired" => DependentRequired(argument, (JsonObjectValue)value),
+
+            // Which keys a pattern matches isn't decided here (ECMA 262's regular expressions aren't .NET's); with no key, nothing is asked.
+            "patternProperties" or "propertyNames" => Keys((JsonObjectValue)value).Count == 0 ? true : null,
+            "items" => Items(argument, members, document, (JsonArrayValue)value),
+            "prefixItems" => Prefix(argument, document, (JsonArrayValue)value),
+            "minItems" => Count(argument) is { } least ? ((JsonArrayValue)value).Items.Count >= least : null,
+            "maxItems" => Count(argument) is { } most ? ((JsonArrayValue)value).Items.Count <= most : null,
+            "uniqueItems" => Unique(argument, (JsonArrayValue)value),
+            "minLength" => Count(argument) is { } least ? CodePoints((JsonStringValue)value) >= least : null,
+            "maxLength" => Count(argument) is { } most ? CodePoints((JsonStringValue)value) <= most : null,
+            "format" => Format(argument, (JsonStringValue)value),
+            "minimum" => Compare(argument, value, c => c >= 0),
+            "maximum" => Compare(argument, value, c => c <= 0),
+            "exclusiveMinimum" => Compare(argument, value, c => c > 0),
+            "exclusiveMaximum" => Compare(argument, value, c => c < 0),
+            "allOf" => argument is JsonArrayValue { Items.Count: > 0 } all ? All([.. all.Items.Select(s => Check(s, document, value))]) : null,
+            "anyOf" => argument is JsonArrayValue { Items.Count: > 0 } any ? Any([.. any.Items.Select(s => Check(s, document, value))]) : null,
+            "oneOf" => argument is JsonArrayValue { Items.Count: > 0 } one ? One([.. one.Items.Select(s => Check(s, document, value))]) : null,
+            "not" => Check(argument, document, value) is { } inner ? !inner : null,
+            "if" => Conditional(argument, members, document, value),
+            "then" or "else" => true, // read with "if": alone, each is ignored
+            _ => null,
+        };
+
+        private bool? Reference(JsonMember reference, SchemaDocument document, JsonValue value)
+        {
+            if (reference.Value is not JsonStringValue { Value: var target })
+                return null;
+            var hash = target.IndexOf('#', StringComparison.Ordinal);
+            var location = hash < 0 ? target : target[..hash];
+            var fragment = hash < 0 ? "" : target[(hash + 1)..];
+            if (DeclaredSchema.IsRemote(location))
+                return null;
+            var into = document;
+            if (location.Length > 0)
+            {
+                // A document with a $id resolves a relative reference against that, not its file, so it is can't say.
+                if (Members(document.Root).ContainsKey("$id"))
+                    return null;
+                var file = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(document.File) ?? "", Uri.UnescapeDataString(location)));
+                if (check.Documents.GetValueOrDefault(file) is not { } loaded)
+                    return null;
+                into = loaded;
+            }
+
+            // A fragment that isn't a pointer names an anchor ($anchor), which isn't followed.
+            if (JsonPointer.Resolve(into.Root, into.RootPath, fragment) is not var (schema, _))
+                return null;
+            var key = into.File + "#" + fragment;
+            if (following.Any(f => f.Target == key && ReferenceEquals(f.Value, value)))
+                return null;
+            following.Add((key, value));
+            try
+            {
+                return Check(schema, into, value);
+            }
+            finally
+            {
+                following.RemoveAt(following.Count - 1);
+            }
+        }
+
+        private static bool? Type(JsonValue argument, JsonValue value)
+        {
+            var names = argument switch
+            {
+                JsonStringValue one => [one.Value],
+                JsonArrayValue many when many.Items.All(i => i is JsonStringValue) => many.Items.Cast<JsonStringValue>().Select(i => i.Value).ToList(),
+                _ => null,
+            };
+            if (names is null)
+                return null;
+            var kind = Kind(value);
+            var integer = kind == "number" && Number(value) is { } n ? n == decimal.Truncate(n) : (bool?)null;
+            bool? result = false;
+            foreach (var name in names)
+            {
+                switch (name)
+                {
+                    case "integer" when kind == "number":
+                        if (integer is null)
+                            result = result == true ? true : null;
+                        else if (integer.Value)
+                            result = true;
+                        break;
+                    case "string" or "number" or "boolean" or "object" or "array" or "null":
+                        if (name == kind)
+                            result = true;
+                        break;
+                    case "integer":
+                        break;
+                    default:
+                        return null;
+                }
+            }
+
+            return result;
+        }
+
+        private bool? Properties(JsonValue argument, SchemaDocument document, JsonObjectValue value)
+        {
+            if (argument is not JsonObjectValue properties)
+                return null;
+            var named = Members(properties);
+            return All([.. Keys(value).Where(named.ContainsKey).Select(k => Check(named[k].Value, document, Member(value, k)))]);
+        }
+
+        private bool? Additional(JsonValue argument, Dictionary<string, JsonMember> members, SchemaDocument document, JsonObjectValue value)
+        {
+            // Which keys a pattern of patternProperties matches isn't decided here (ECMA 262's regular expressions are not .NET's).
+            var extra = Keys(value).Where(k => !(members.TryGetValue("properties", out var p) && p.Value is JsonObjectValue o && Members(o).ContainsKey(k))).ToList();
+            if (extra.Count == 0)
+                return true;
+            if (members.ContainsKey("patternProperties"))
+                return null;
+            return All([.. extra.Select(k => Check(argument, document, Member(value, k)))]);
+        }
+
+        private static bool? DependentRequired(JsonValue argument, JsonObjectValue value)
+        {
+            if (argument is not JsonObjectValue dependencies)
+                return null;
+            var results = new List<bool?>();
+            foreach (var dependency in dependencies.Members)
+            {
+                if (dependency.Value is not JsonArrayValue list || list.Items.Any(i => i is not JsonStringValue))
+                    return null;
+                results.Add(!Has(value, dependency.Name) || list.Items.Cast<JsonStringValue>().All(k => Has(value, k.Value)));
+            }
+
+            return All(results);
+        }
+
+        private bool? Items(JsonValue argument, Dictionary<string, JsonMember> members, SchemaDocument document, JsonArrayValue value)
+        {
+            // An array of schemas is a tuple in drafts before 2020-12, and not a schema in 2020-12.
+            if (argument is JsonArrayValue)
+                return null;
+            var skip = members.TryGetValue("prefixItems", out var prefix) && prefix.Value is JsonArrayValue p ? p.Items.Count : 0;
+            return All([.. value.Items.Skip(skip).Select(i => Check(argument, document, i))]);
+        }
+
+        private bool? Prefix(JsonValue argument, SchemaDocument document, JsonArrayValue value) =>
+            argument is JsonArrayValue schemas
+                ? All([.. value.Items.Take(schemas.Items.Count).Select((item, i) => Check(schemas.Items[i], document, item))])
+                : null;
+
+        private static bool? Unique(JsonValue argument, JsonArrayValue value) => argument switch
+        {
+            JsonOtherValue { Kind: JsonTokenType.False } => true,
+            JsonOtherValue { Kind: JsonTokenType.True } => All([.. value.Items.SelectMany((a, i) => value.Items.Skip(i + 1).Select(b => Same(a, b) is { } same ? !same : (bool?)null))]),
+            _ => null,
+        };
+
+        private bool? Conditional(JsonValue condition, Dictionary<string, JsonMember> members, SchemaDocument document, JsonValue value)
+        {
+            var branch = Check(condition, document, value) switch
+            {
+                true => "then",
+                false => "else",
+                _ => null,
+            };
+            if (branch is null)
+                return null;
+            return members.TryGetValue(branch, out var schema) ? Check(schema.Value, document, value) : true;
+        }
+
+        /// <summary>
+        /// A string's format, checked where the format's grammar is plain: <c>date</c> (RFC 3339's full-date), <c>date-time</c> and
+        /// <c>uuid</c>. Any other format is can't say, since validators differ on whether a format is asserted at all.
+        /// </summary>
+        private static bool? Format(JsonValue argument, JsonStringValue value)
+        {
+            if (argument is not JsonStringValue { Value: var format })
+                return null;
+            var text = value.Value;
+            return format switch
+            {
+                "date" => FullDate().IsMatch(text) && DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? true : null,
+                "uuid" => Uuid().IsMatch(text) ? true : null,
+                _ => null,
+            };
+        }
+
+        private static bool? Compare(JsonValue argument, JsonValue value, Func<int, bool> holds) =>
+            Number(argument) is { } bound && Number(value) is { } n ? holds(n.CompareTo(bound)) : null;
+    }
+
+    /// <summary>A JSON value's type, as <c>type</c> names it; a number is <c>number</c>, whether or not it is an integer.</summary>
+    private static string Kind(JsonValue value) => value switch
+    {
+        JsonObjectValue => "object",
+        JsonArrayValue => "array",
+        JsonStringValue => "string",
+        JsonOtherValue { Kind: JsonTokenType.Number } => "number",
+        JsonOtherValue { Kind: JsonTokenType.True or JsonTokenType.False } => "boolean",
+        _ => "null",
+    };
+
+    /// <summary>A number's value, or null where it is past what a decimal holds.</summary>
+    private static decimal? Number(JsonValue value) =>
+        value is JsonOtherValue { Kind: JsonTokenType.Number, Text: var text } && decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) ? n : null;
+
+    /// <summary>A count a keyword takes: a whole number, zero or more; null for anything else.</summary>
+    private static int? Count(JsonValue argument) =>
+        argument is JsonOtherValue { Kind: JsonTokenType.Number, Text: var text } && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
+
+    private static int CodePoints(JsonStringValue value) => value.Value.EnumerateRunes().Count();
+
+    /// <summary>Whether two JSON values are equal as JSON Schema compares them: numbers by value, objects whatever their keys' order.</summary>
+    private static bool? Same(JsonValue a, JsonValue b) => (a, b) switch
+    {
+        (JsonStringValue x, JsonStringValue y) => x.Value == y.Value,
+        (JsonOtherValue { Kind: JsonTokenType.Number }, JsonOtherValue { Kind: JsonTokenType.Number }) =>
+            Number(a) is { } x && Number(b) is { } y ? x == y : null,
+        (JsonOtherValue x, JsonOtherValue y) => x.Kind == y.Kind,
+        (JsonArrayValue x, JsonArrayValue y) => x.Items.Count == y.Items.Count ? All([.. x.Items.Zip(y.Items, Same)]) : false,
+        (JsonObjectValue x, JsonObjectValue y) => Keys(x).Count == Keys(y).Count && Keys(x).All(k => Has(y, k))
+            ? All([.. Keys(x).Select(k => Same(Member(x, k), Member(y, k)))])
+            : false,
+        _ => false,
+    };
+
+    /// <summary>Every verdict holds: no where one is no, else can't say where one is, else yes.</summary>
+    private static bool? All(List<bool?> verdicts) =>
+        verdicts.Contains(false) ? false : verdicts.Contains(null) ? null : true;
+
+    /// <summary>Some verdict holds: yes where one is yes, else can't say where one is, else no.</summary>
+    private static bool? Any(List<bool?> verdicts) =>
+        verdicts.Contains(true) ? true : verdicts.Contains(null) ? null : false;
+
+    /// <summary>Exactly one verdict holds; can't say wherever one is can't say.</summary>
+    private static bool? One(List<bool?> verdicts) =>
+        verdicts.Contains(null) ? null : verdicts.Count(v => v == true) == 1;
+
+    private static HashSet<string> Keys(JsonObjectValue value) => [.. value.Members.Select(m => m.Name)];
+
+    private static bool Has(JsonObjectValue value, string key) => value.Members.Any(m => m.Name == key);
+
+    private static JsonValue Member(JsonObjectValue value, string key) => value.Members.First(m => m.Name == key).Value;
+
+    private static Dictionary<string, JsonMember> Members(JsonValue schema)
+    {
+        var members = new Dictionary<string, JsonMember>(StringComparer.Ordinal);
+        if (schema is JsonObjectValue obj)
+        {
+            foreach (var member in obj.Members)
+                members[member.Name] = member;
+        }
+
+        return members;
+    }
+
+    [GeneratedRegex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", RegexOptions.CultureInvariant)]
+    private static partial Regex FullDate();
+
+    [GeneratedRegex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", RegexOptions.CultureInvariant)]
+    private static partial Regex Uuid();
+}

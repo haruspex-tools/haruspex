@@ -66,6 +66,9 @@ internal sealed class DeclaredParameters
         return entry.Read ??= Shape(entry.Declared, parameter, CodePageText.Read(entry.Declared.Content, entry.Declared.Types, entry.Collation));
     }
 
+    /// <summary>The declaration of <paramref name="parameter"/>, or null where it has none.</summary>
+    public DeclaredParameter? Declared(Parameter parameter) => byParameter.TryGetValue(parameter, out var entry) ? entry.Declared : null;
+
     /// <summary>What a non-null value of <paramref name="parameter"/> parses to, when it is declared, without recording a read: what a caller sends.</summary>
     public Shape? Content(Parameter parameter) =>
         byParameter.TryGetValue(parameter, out var entry) ? entry.Sent ??= Shape(entry.Declared, parameter, (entry.Declared.Content, entry.Declared.Types)) : null;

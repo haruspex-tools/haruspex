@@ -60,6 +60,9 @@ internal sealed class SchemaFiles(string directory, List<Diagnostic> problems)
         return [.. text];
     }
 
+    /// <summary>The file at <paramref name="fullPath"/> as it was read, or null when it wasn't, or couldn't be.</summary>
+    public SchemaDocument? Loaded(string fullPath) => read.TryGetValue(fullPath, out var known) ? known.Document : null;
+
     /// <summary>The SHA-256 of a file read, of its text with LF line endings and no byte order mark, as 64 lower-case hexadecimal digits.</summary>
     public string Sha256(string fullPath) => read[fullPath].Sha256 ?? throw new InvalidOperationException($"{fullPath} was not read.");
 

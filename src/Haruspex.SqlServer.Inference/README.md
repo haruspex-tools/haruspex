@@ -2733,6 +2733,31 @@ inferred the same way, for its callers. The schema refuses a value only where a 
 - **What a caller sends.** `ParameterShape.InferredContent`, written as the IR parameter's `inferredContent`. A function's
   parameters are inferred only for its callers: a function isn't an IR object.
 
+## A declared parameter the procedure refuses
+
+The code is `ParameterReads.Refusals.cs`, called from `ProcedureCalls`, with the schema asked by Haruspex.Config's
+`DeclaredSchemaCheck`; observed in `DeclaredContradictionObservationTests` and tested in `DeclaredContradictionTests` and
+`DeclaredSchemaCheckTests`. The fixture is `tests/fixtures/waybills`. Why:
+[decision 0183](../../docs/decisions/0183-a-declared-parameter-the-procedure-refuses-is-warned-of.md). Where a procedure's
+parameter is declared (above), its reads are still read into the tree of the section before (`Contents.Tree`), only to be
+consulted; the declaration types the parameter as before. HAR2107 is given where the declared schema allows a value that a read
+certain to run fails on:
+
+- **Where the tree fails.** Each place the tree fails on a kind, with the read that fails there (`Node.Causes`), and each `WITH`
+  column certain to run that converts the value there (`Node.Converts`), through a callee's tree as well, where the call is
+  certain to run. A failure on a kind every value of which the column refuses is told as the column's.
+- **The value.** Built to reach the place (`ParameterReads.Refusals`): an object for each key, a one-item array or the object itself
+  for each row, each key the declaration requires and each key a strict read on the way requires filled with a value the reads
+  there take, and at the place the value it fails on: a kind, `"x"` (repeated to the declaration's least length), or `0.5` at
+  an integer type.
+- **The schema says yes.** `DeclaredParameter.Allows` puts each value to the schema itself, not its IR, and a warning needs a yes;
+  can't say is silence. The first value allowed is named, written without spaces as a caller sends it.
+- **The remedy** at a column that converts the value names its range where JSON Schema can state it (`minimum` and `maximum` of
+  an integer type, a decimal or money), and a date type's in words.
+- **Silent.** A key a closed declared object never has (HAR2102 says so already), a function's parameter, a range, a number
+  written with a fraction of zero (`1.0`), whatever the schema can't say of, and, at a `char` or `varchar` parameter, a value
+  with a character past ASCII, which the code page may change on the way; and a value longer than the parameter.
+
 ## Calls to REST endpoints
 
 The code is `RestCalls.cs`, `Walker.Rest.cs` and `SentText.cs`; observed in `RestEndpointObservationTests`, on a server of its own

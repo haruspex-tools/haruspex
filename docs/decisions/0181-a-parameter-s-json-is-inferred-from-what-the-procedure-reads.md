@@ -115,5 +115,6 @@ requires a key is reported, but not refused. Judging it needs a check of one sch
 
 **Consequences.** WideWorldImporters' 36 procedures that insert or update rows from JSON take typed JSON; one, whose
 `ISJSON` guard lets other text through, stays a string. An
-`OUTPUT` parameter stays a string. Since 6n-b a parameter passed on to a callee of the project takes the callee's schema. No
-warning is given where an inference would contradict a declaration; a later slice may add one.
+`OUTPUT` parameter stays a string. Since 6n-b a parameter passed on to a callee of the project takes the callee's schema. Where a
+declaration allows a value a read certain to run fails on, HAR2107 says so
+([decision 0183](0183-a-declared-parameter-the-procedure-refuses-is-warned-of.md)).

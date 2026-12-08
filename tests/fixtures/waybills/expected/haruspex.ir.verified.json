@@ -1,0 +1,2940 @@
+{
+  "irVersion": "0.49",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-test",
+      "commit": "0000000000000000000000000000000000000000"
+    },
+    "path": "database",
+    "files": {
+      "procedures/book_slot.sql": "9877f5de967474e375b390d2067ff4986333a9820750df4b0ae3a93a033b6776",
+      "procedures/closed_route.sql": "716bc33bf399132b81b38a71121b9ae1c17204a8d9027b3d2ffb73adad19f3bc",
+      "procedures/coded_lines.sql": "83f095d7813b02016821a078bb4a3229fecd5d529bfa63561948e694131d49d6",
+      "procedures/count_boxes.sql": "935f3d29ce3bfa4d507b6b05476269d3663aa4586da28a7b1af3e56398a7142f",
+      "procedures/dated_slot.sql": "da40146d85392666ece915512ed51c7528959177b53587b4363a639bde713d32",
+      "procedures/dispatch.sql": "d4e83e25314eaa253670facac38ac324283575e45974323beb7e29c8d2d5a4b3",
+      "procedures/early_exit.sql": "d7188ae878d26ec7f34e3d5889852cebe426778aa2916d9d10ac811938e2f750",
+      "procedures/find_parcel.sql": "e708311cdf013b770683bd62abe2bc438aff407d1a78b7c96a20930553de5ea2",
+      "procedures/first_depot.sql": "e5b44a6cbf212d0dd79c6a2da44a6c031f12de17d6b4b9c9df4d96805fd8919a",
+      "procedures/list_stops.sql": "da8ce238bb45c4ac2ce06b7a028145d7292983552f6620bd81adcae51400ebe6",
+      "procedures/load_lines.sql": "21af817f9305b0682f422aa659958037067bcd702d08b2662a1e4d4d95e8e859",
+      "procedures/maybe_manifest.sql": "9018174aa18287fe2ce1f6fe4abfd7cdf0b482648607c1f16306ea757f03a39d",
+      "procedures/maybe_route.sql": "e29928d6f70fa9c8e165fc5be2dcf2429e9a36a9ecd7d974eb878e26ba55466f",
+      "procedures/narrow_lines.sql": "85766f7d4633d1a60ad7fbabcacd94d01c1dc1dbf405677d7a24d49b16162df0",
+      "procedures/open_lines.sql": "64e726bb0106b54401a2bfcb8e8f7cbb7a9c670eb2b3e8c738142e7d8b6469bd",
+      "procedures/patterned_lines.sql": "0897abb4fe98678135b3aea5725db729b514728cf170296beebf918261a88a4a",
+      "procedures/place_lines.sql": "350e1ece77a7e8deece6a0d766851351ae449d7a95b44ac1e8e9d9ceb3b7b72b",
+      "procedures/price_parcel.sql": "67db61758fe5a75d903e25f21fea5ed790ce5783acff3dd87e86bd58cf0e8b3a",
+      "procedures/read_manifest.sql": "49bbcd6599f2ba1bd9747fbed2fa1859e53e58c6b686dc346c69436bbc18ea16",
+      "procedures/reassigned.sql": "8db4328b097a46d7cd4236cc6aae1878e86c3975df1e2f782bc0aff49f5d9511",
+      "procedures/register_parcel.sql": "35a42ad665695e7181b00011433857803cc2d90f647277cb9ee9839d2179b0c9",
+      "procedures/set_route.sql": "93438ca6ff81351483c1e8542c8696006869ff6a5bb28b512aa241ba877406d8",
+      "procedures/tag_parcel.sql": "e4968a842d0de3a11185838a96cf2346e4cf718abc69773d963823719797c6dd",
+      "procedures/top_line.sql": "f6e97d98a17df9eef0b5e469890f25385c3d82b30978a7098898fdd1773797ce",
+      "procedures/weigh.sql": "32e1272d8f4bd54908688a5cfdd955233a69cc30d302a8719868c78774381167"
+    }
+  },
+  "objects": [
+    {
+      "id": "ship.book_slot",
+      "name": "BookSlot",
+      "kind": "procedure",
+      "at": "procedures/book_slot.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@slot",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "BookSlotSlot"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "BookSlotRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "ship.closed_route",
+      "name": "ClosedRoute",
+      "kind": "procedure",
+      "at": "procedures/closed_route.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@route",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "ClosedRouteRoute"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "ClosedRouteRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "one"
+        }
+      ]
+    },
+    {
+      "id": "ship.coded_lines",
+      "name": "CodedLines",
+      "kind": "procedure",
+      "at": "procedures/coded_lines.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@lines",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "kind": "array",
+            "items": {
+              "ref": "CodedLinesLines"
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "CodedLinesRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "ship.count_boxes",
+      "name": "CountBoxes",
+      "kind": "procedure",
+      "at": "procedures/count_boxes.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@load",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "CountBoxesLoad"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "CountBoxesRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "ship.dated_slot",
+      "name": "DatedSlot",
+      "kind": "procedure",
+      "at": "procedures/dated_slot.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@slot",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "DatedSlotSlot"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "DatedSlotRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "ship.dispatch",
+      "name": "Dispatch",
+      "kind": "procedure",
+      "at": "procedures/dispatch.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@order",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "kind": "array",
+            "items": {
+              "ref": "DispatchOrder"
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "DispatchRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "ship.early_exit",
+      "name": "EarlyExit",
+      "kind": "procedure",
+      "at": "procedures/early_exit.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@lines",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "EarlyExitLines"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "EarlyExitRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": true,
+          "missingBecause": [
+            {
+              "rule": "not-run",
+              "at": "procedures/early_exit.sql:4:1"
+            }
+          ],
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "ship.find_parcel",
+      "name": "FindParcel",
+      "kind": "procedure",
+      "at": "procedures/find_parcel.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@query",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "FindParcelQuery"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "FindParcelRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "ship.first_depot",
+      "name": "FirstDepot",
+      "kind": "procedure",
+      "at": "procedures/first_depot.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@depots",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "kind": "union",
+            "variants": [
+              {
+                "ref": "FirstDepotDepots"
+              },
+              {
+                "kind": "array",
+                "items": {
+                  "kind": "any-json"
+                }
+              }
+            ]
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "FirstDepotRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "one"
+        }
+      ]
+    },
+    {
+      "id": "ship.list_stops",
+      "name": "ListStops",
+      "kind": "procedure",
+      "at": "procedures/list_stops.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@trip",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "ListStopsTrip"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "ListStopsRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "ship.load_lines",
+      "name": "LoadLines",
+      "kind": "procedure",
+      "at": "procedures/load_lines.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@lines",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "inferredContent": {
+            "kind": "union",
+            "variants": [
+              {
+                "ref": "LoadLinesLines"
+              },
+              {
+                "ref": "LoadLinesLines2"
+              },
+              {
+                "kind": "array",
+                "items": {
+                  "ref": "LoadLinesLines3"
+                }
+              }
+            ]
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "LoadLinesRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "ship.maybe_manifest",
+      "name": "MaybeManifest",
+      "kind": "procedure",
+      "at": "procedures/maybe_manifest.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@manifest",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "kind": "union",
+            "variants": [
+              {
+                "ref": "MaybeManifestManifest"
+              },
+              {
+                "kind": "string"
+              }
+            ]
+          },
+          "hasDefault": false,
+          "output": false
+        },
+        {
+          "name": "@check",
+          "type": {
+            "kind": "boolean",
+            "sql": "bit"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "MaybeManifestRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": true,
+          "missingBecause": [
+            {
+              "rule": "not-run",
+              "at": "procedures/maybe_manifest.sql:4:5"
+            }
+          ],
+          "cardinality": "one"
+        }
+      ]
+    },
+    {
+      "id": "ship.maybe_route",
+      "name": "MaybeRoute",
+      "kind": "procedure",
+      "at": "procedures/maybe_route.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@route",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "MaybeRouteRoute"
+          },
+          "hasDefault": false,
+          "output": false
+        },
+        {
+          "name": "@check",
+          "type": {
+            "kind": "boolean",
+            "sql": "bit"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "MaybeRouteRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": true,
+          "missingBecause": [
+            {
+              "rule": "not-run",
+              "at": "procedures/maybe_route.sql:4:5"
+            }
+          ],
+          "cardinality": "one"
+        }
+      ]
+    },
+    {
+      "id": "ship.narrow_lines",
+      "name": "NarrowLines",
+      "kind": "procedure",
+      "at": "procedures/narrow_lines.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@lines",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "kind": "array",
+            "items": {
+              "ref": "NarrowLinesLines"
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "NarrowLinesRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "ship.open_lines",
+      "name": "OpenLines",
+      "kind": "procedure",
+      "at": "procedures/open_lines.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@lines",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "kind": "array",
+            "items": {
+              "ref": "OpenLinesLines"
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "OpenLinesRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "ship.patterned_lines",
+      "name": "PatternedLines",
+      "kind": "procedure",
+      "at": "procedures/patterned_lines.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@lines",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "kind": "array",
+            "items": {
+              "ref": "PatternedLinesLines"
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "PatternedLinesRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "ship.place_lines",
+      "name": "PlaceLines",
+      "kind": "procedure",
+      "at": "procedures/place_lines.sql:3:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@lines",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "kind": "array",
+            "items": {
+              "ref": "PlaceLinesLines"
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "PlaceLinesRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "ship.price_parcel",
+      "name": "PriceParcel",
+      "kind": "procedure",
+      "at": "procedures/price_parcel.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@quote",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "PriceParcelQuote"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "PriceParcelRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "ship.read_manifest",
+      "name": "ReadManifest",
+      "kind": "procedure",
+      "at": "procedures/read_manifest.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@manifest",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "kind": "union",
+            "variants": [
+              {
+                "ref": "ReadManifestManifest"
+              },
+              {
+                "kind": "string"
+              }
+            ]
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "ReadManifestRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "one"
+        }
+      ]
+    },
+    {
+      "id": "ship.reassigned",
+      "name": "Reassigned",
+      "kind": "procedure",
+      "at": "procedures/reassigned.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@route",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "ReassignedRoute"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "ReassignedRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "one"
+        }
+      ]
+    },
+    {
+      "id": "ship.register_parcel",
+      "name": "RegisterParcel",
+      "kind": "procedure",
+      "at": "procedures/register_parcel.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@parcel",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "RegisterParcelParcel"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "RegisterParcelRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "ship.set_route",
+      "name": "SetRoute",
+      "kind": "procedure",
+      "at": "procedures/set_route.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@route",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "SetRouteRoute"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "SetRouteRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "one"
+        }
+      ]
+    },
+    {
+      "id": "ship.tag_parcel",
+      "name": "TagParcel",
+      "kind": "procedure",
+      "at": "procedures/tag_parcel.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@labels",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "TagParcelLabels"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "TagParcelRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "one"
+        }
+      ]
+    },
+    {
+      "id": "ship.top_line",
+      "name": "TopLine",
+      "kind": "procedure",
+      "at": "procedures/top_line.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@lines",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "kind": "array",
+            "items": {
+              "ref": "TopLineLines"
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "TopLineRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "at-most-one"
+        }
+      ]
+    },
+    {
+      "id": "ship.weigh",
+      "name": "Weigh",
+      "kind": "procedure",
+      "at": "procedures/weigh.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@parcel",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "WeighParcel"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "WeighRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "BookSlotRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.book_slot",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "day",
+          "type": {
+            "kind": "date",
+            "sql": "date"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/book_slot.sql:3:39",
+              "detail": "`$.day` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    },
+    "BookSlotSlot": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.book_slot",
+        "path": "parameters.@slot<json>"
+      },
+      "fields": [
+        {
+          "name": "day",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "ClosedRouteRoute": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.closed_route",
+        "path": "parameters.@route<json>"
+      },
+      "fields": [
+        {
+          "name": "depot",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "ClosedRouteRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.closed_route",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "hub",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(4000)",
+            "maxLength": {
+              "value": 4000,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(4000)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "@route"
+            }
+          ]
+        }
+      ]
+    },
+    "CodedLinesLines": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.coded_lines",
+        "path": "parameters.@lines<json>[]"
+      },
+      "fields": [
+        {
+          "name": "qty",
+          "type": {
+            "kind": "string",
+            "values": {
+              "match": "exact",
+              "items": [
+                "1",
+                "2"
+              ],
+              "from": [
+                {
+                  "declared": "ship.coded_lines.@lines"
+                }
+              ]
+            }
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "CodedLinesRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.coded_lines",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "qty",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/coded_lines.sql:3:40",
+              "detail": "`$.qty` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    },
+    "CountBoxesLoad": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.count_boxes",
+        "path": "parameters.@load<json>"
+      },
+      "fields": [
+        {
+          "name": "boxes",
+          "type": {
+            "kind": "string",
+            "minLength": {
+              "value": 3,
+              "unit": "code-points",
+              "from": {
+                "declared": "ship.count_boxes.@load"
+              }
+            }
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "CountBoxesRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.count_boxes",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "boxes",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/count_boxes.sql:3:41",
+              "detail": "`$.boxes` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    },
+    "DatedSlotRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.dated_slot",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "day",
+          "type": {
+            "kind": "date",
+            "sql": "date"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/dated_slot.sql:3:39",
+              "detail": "`$.day` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    },
+    "DatedSlotSlot": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.dated_slot",
+        "path": "parameters.@slot<json>"
+      },
+      "fields": [
+        {
+          "name": "day",
+          "type": {
+            "kind": "date"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "DispatchOrder": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.dispatch",
+        "path": "parameters.@order<json>[]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "DispatchRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.dispatch",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(20)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/load_lines.sql:3:40"
+            }
+          ]
+        }
+      ]
+    },
+    "EarlyExitLines": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.early_exit",
+        "path": "parameters.@lines<json>"
+      },
+      "fields": [
+        {
+          "name": "skip",
+          "type": {
+            "kind": "number"
+          },
+          "presence": "optional",
+          "nullable": false
+        },
+        {
+          "name": "items",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "EarlyExitLinesItem"
+            }
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "EarlyExitLinesItem": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.early_exit",
+        "path": "parameters.@lines<json>.items[]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "EarlyExitRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.early_exit",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(20)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "FindParcelQuery": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.find_parcel",
+        "path": "parameters.@query<json>"
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "number"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "FindParcelRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.find_parcel",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "kind": "uuid",
+            "sql": "uniqueidentifier"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/find_parcel.sql:3:39",
+              "detail": "`$.id` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    },
+    "FirstDepotDepots": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.first_depot",
+        "path": "parameters.@depots<json>"
+      },
+      "fields": [
+        {
+          "name": "depot",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "FirstDepotRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.first_depot",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "depot",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(20)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "@depots"
+            }
+          ]
+        }
+      ]
+    },
+    "ListStopsRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.list_stops",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "code",
+          "type": {
+            "kind": "string",
+            "sql": "char(3)",
+            "length": {
+              "value": 3,
+              "unit": "bytes",
+              "from": {
+                "type": "char(3)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/list_stops.sql:3:58",
+              "detail": "`$.code` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    },
+    "ListStopsTrip": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.list_stops",
+        "path": "parameters.@trip<json>"
+      },
+      "fields": [
+        {
+          "name": "stops",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "ListStopsTripStop"
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "declared",
+              "at": "ship.list_stops.@trip"
+            }
+          ]
+        }
+      ]
+    },
+    "ListStopsTripStop": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.list_stops",
+        "path": "parameters.@trip<json>.stops[]"
+      },
+      "fields": [
+        {
+          "name": "code",
+          "type": {
+            "kind": "string",
+            "maxLength": {
+              "value": 3,
+              "unit": "code-points",
+              "from": {
+                "declared": "ship.list_stops.@trip"
+              }
+            }
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "LoadLinesLines": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.load_lines",
+        "path": "parameters.@lines<json>"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(20)",
+                "maxLength": {
+                  "value": 20,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(20)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/load_lines.sql:3:17",
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku') reads JSON null as NULL."
+            }
+          ]
+        }
+      ]
+    },
+    "LoadLinesLines2": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.load_lines",
+        "path": "parameters.@lines<json>"
+      },
+      "fields": []
+    },
+    "LoadLinesLines3": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.load_lines",
+        "path": "parameters.@lines<json>[]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(20)",
+                "maxLength": {
+                  "value": 20,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(20)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/load_lines.sql:3:17",
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku') reads JSON null as NULL."
+            }
+          ]
+        }
+      ]
+    },
+    "LoadLinesRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.load_lines",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(20)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/load_lines.sql:3:40"
+            }
+          ]
+        }
+      ]
+    },
+    "MaybeManifestManifest": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.maybe_manifest",
+        "path": "parameters.@manifest<json>"
+      },
+      "fields": [
+        {
+          "name": "ref",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "MaybeManifestRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.maybe_manifest",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "ref",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(4000)",
+            "maxLength": {
+              "value": 4000,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(4000)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "@manifest"
+            },
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/maybe_manifest.sql:4:12",
+              "detail": "`$.ref` may be left out, as the schema doesn't require it; `$.ref` is never there: `$` is a string; JSON_VALUE gives NULL for an object, an array or text longer than 4,000 characters there under a lax path"
+            }
+          ]
+        }
+      ]
+    },
+    "MaybeRouteRoute": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.maybe_route",
+        "path": "parameters.@route<json>"
+      },
+      "fields": [
+        {
+          "name": "depot",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "MaybeRouteRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.maybe_route",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "depot",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(4000)",
+            "maxLength": {
+              "value": 4000,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(4000)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "@route"
+            }
+          ]
+        }
+      ]
+    },
+    "NarrowLinesLines": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.narrow_lines",
+        "path": "parameters.@lines<json>[]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "qty",
+          "type": {
+            "kind": "number"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "NarrowLinesRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.narrow_lines",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(20)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "qty",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/narrow_lines.sql:3:77",
+              "detail": "`$.qty` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    },
+    "OpenLinesLines": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.open_lines",
+        "path": "parameters.@lines<json>[]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "OpenLinesRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.open_lines",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(20)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "PatternedLinesLines": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.patterned_lines",
+        "path": "parameters.@lines<json>[]"
+      },
+      "fields": [
+        {
+          "name": "qty",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "PatternedLinesRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.patterned_lines",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "qty",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/patterned_lines.sql:3:40",
+              "detail": "`$.qty` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    },
+    "PlaceLinesLines": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.place_lines",
+        "path": "parameters.@lines<json>[]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "PlaceLinesRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.place_lines",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(20)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "qty",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/place_lines.sql:4:77",
+              "detail": "`$.qty` is not a key the type lists, and the object may hold others of any value"
+            }
+          ]
+        }
+      ]
+    },
+    "PriceParcelQuote": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.price_parcel",
+        "path": "parameters.@quote<json>"
+      },
+      "fields": [
+        {
+          "name": "price",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "PriceParcelRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.price_parcel",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "price",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "money",
+            "digits": {
+              "precision": 19,
+              "scale": 4,
+              "from": {
+                "type": "money"
+              }
+            },
+            "min": {
+              "value": -922337203685477.5808,
+              "inclusive": true,
+              "from": {
+                "type": "money"
+              }
+            },
+            "max": {
+              "value": 922337203685477.5807,
+              "inclusive": true,
+              "from": {
+                "type": "money"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/price_parcel.sql:3:42",
+              "detail": "`$.price` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    },
+    "ReadManifestManifest": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.read_manifest",
+        "path": "parameters.@manifest<json>"
+      },
+      "fields": [
+        {
+          "name": "ref",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "ReadManifestRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.read_manifest",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "ref",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(4000)",
+            "maxLength": {
+              "value": 4000,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(4000)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "@manifest"
+            },
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/read_manifest.sql:3:8",
+              "detail": "`$.ref` may be left out, as the schema doesn't require it; `$.ref` is never there: `$` is a string; JSON_VALUE gives NULL for an object, an array or text longer than 4,000 characters there under a lax path"
+            }
+          ]
+        }
+      ]
+    },
+    "ReassignedRoute": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.reassigned",
+        "path": "parameters.@route<json>"
+      },
+      "fields": [
+        {
+          "name": "depot",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "ReassignedRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.reassigned",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "depot",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(4000)",
+            "maxLength": {
+              "value": 4000,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(4000)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/reassigned.sql:4:8"
+            }
+          ]
+        }
+      ]
+    },
+    "RegisterParcelParcel": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.register_parcel",
+        "path": "parameters.@parcel<json>"
+      },
+      "fields": [
+        {
+          "name": "sender",
+          "type": {
+            "kind": "string",
+            "minLength": {
+              "value": 2,
+              "unit": "code-points",
+              "from": {
+                "declared": "ship.register_parcel.@parcel"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "recipient",
+          "type": {
+            "kind": "string",
+            "minLength": {
+              "value": 2,
+              "unit": "code-points",
+              "from": {
+                "declared": "ship.register_parcel.@parcel"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "service",
+          "type": {
+            "kind": "string",
+            "values": {
+              "match": "exact",
+              "items": [
+                "express",
+                "standard"
+              ],
+              "from": [
+                {
+                  "declared": "ship.register_parcel.@parcel"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "reference",
+          "type": {
+            "kind": "string",
+            "minLength": {
+              "value": 16,
+              "unit": "code-points",
+              "from": {
+                "declared": "ship.register_parcel.@parcel"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "insured",
+          "type": {
+            "kind": "boolean"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "weight",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "string"
+              }
+            ]
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "RegisterParcelRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.register_parcel",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "weight",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(9,3)",
+            "digits": {
+              "precision": 9,
+              "scale": 3,
+              "from": {
+                "type": "decimal(9,3)"
+              }
+            },
+            "min": {
+              "value": -999999.999,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,3)"
+              }
+            },
+            "max": {
+              "value": 999999.999,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,3)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/register_parcel.sql:3:44"
+            },
+            {
+              "rule": "precision-loss",
+              "at": "procedures/register_parcel.sql:3:44"
+            }
+          ]
+        }
+      ]
+    },
+    "SetRouteRoute": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.set_route",
+        "path": "parameters.@route<json>"
+      },
+      "fields": [
+        {
+          "name": "depot",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "SetRouteRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.set_route",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "depot",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(20)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "@route"
+            }
+          ]
+        }
+      ]
+    },
+    "TagParcelLabels": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.tag_parcel",
+        "path": "parameters.@labels<json>"
+      },
+      "fields": [
+        {
+          "name": "tags",
+          "type": {
+            "kind": "any-json"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "TagParcelRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.tag_parcel",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "tags",
+          "type": {
+            "kind": "json-text",
+            "content": {
+              "kind": "any-json",
+              "objectOrArray": true
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "@labels"
+            },
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/tag_parcel.sql:3:31",
+              "detail": "`$.tags` may be left out, as the schema doesn't require it; `$.tags` may hold any JSON, null among it; json_query gives NULL for a scalar there under a lax path"
+            }
+          ]
+        }
+      ]
+    },
+    "TopLineLines": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.top_line",
+        "path": "parameters.@lines<json>[]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "TopLineRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.top_line",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(20)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "WeighParcel": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "ship.weigh",
+        "path": "parameters.@parcel<json>"
+      },
+      "fields": [
+        {
+          "name": "weight",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "record",
+                "values": {
+                  "kind": "any-json"
+                },
+                "valuesNullable": false
+              }
+            ]
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "WeighRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "ship.weigh",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "weight",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(9,3)",
+            "digits": {
+              "precision": 9,
+              "scale": 3,
+              "from": {
+                "type": "decimal(9,3)"
+              }
+            },
+            "min": {
+              "value": -999999.999,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,3)"
+              }
+            },
+            "max": {
+              "value": 999999.999,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,3)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "arithmetic-overflow",
+              "at": "procedures/weigh.sql:3:44"
+            },
+            {
+              "rule": "precision-loss",
+              "at": "procedures/weigh.sql:3:44"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "declarations": {
+    "parameters": [
+      {
+        "parameter": "ship.book_slot.@slot",
+        "schema": "schemas/slot.schema.json",
+        "files": {
+          "schemas/slot.schema.json": "10f57d4fb600f84f88024e2e0676e10a75e85610c9644049de0c836fe0553eb0"
+        }
+      },
+      {
+        "parameter": "ship.closed_route.@route",
+        "schema": "schemas/closed-route.schema.json",
+        "files": {
+          "schemas/closed-route.schema.json": "68e9f5b65871902d52cb596f022b9acfff412abe236c39cc5fe0ab54b0b6c5c2"
+        }
+      },
+      {
+        "parameter": "ship.coded_lines.@lines",
+        "schema": "schemas/coded-lines.schema.json",
+        "files": {
+          "schemas/coded-lines.schema.json": "2c7122b8500a407bba3243693f99bf53eb389c8e667b394216373709199b4b91"
+        }
+      },
+      {
+        "parameter": "ship.count_boxes.@load",
+        "schema": "schemas/load.schema.json",
+        "files": {
+          "schemas/load.schema.json": "f694a74eb5a002a31607bc674a164a4381f31d3324847440e1a0c0dd17f445b5"
+        }
+      },
+      {
+        "parameter": "ship.dated_slot.@slot",
+        "schema": "schemas/dated-slot.schema.json",
+        "files": {
+          "schemas/dated-slot.schema.json": "ba231a8ba310320bcca91649082a591aaef5ecc15165caf00007bb17280fd53a"
+        }
+      },
+      {
+        "parameter": "ship.dispatch.@order",
+        "schema": "schemas/lines.schema.json",
+        "files": {
+          "schemas/lines.schema.json": "07e3c09dd975c691b844d963c18c565aba9d5839eb2415cf7a7d4f677b43db37"
+        }
+      },
+      {
+        "parameter": "ship.early_exit.@lines",
+        "schema": "schemas/skip.schema.json",
+        "files": {
+          "schemas/skip.schema.json": "581ecafc76086198159d00dd95334863d6bf8bef01866b59873605b22d271fda"
+        }
+      },
+      {
+        "parameter": "ship.find_parcel.@query",
+        "schema": "schemas/query.schema.json",
+        "files": {
+          "schemas/query.schema.json": "e748f892ed8687378a51024b73c76ffa44e6f0831591df20d926c2b2d93414b0"
+        }
+      },
+      {
+        "parameter": "ship.first_depot.@depots",
+        "schema": "schemas/depots.schema.json",
+        "files": {
+          "schemas/depots.schema.json": "0fb1c49c40b44778b44fe7e1c67e5f6a0c993b9b7d43e36155b5551cd9ee4b76"
+        }
+      },
+      {
+        "parameter": "ship.list_stops.@trip",
+        "schema": "schemas/trip.schema.json",
+        "files": {
+          "schemas/trip.schema.json": "11b569f646ae7639b2ede8078389d292c579d1073c8d0e1c56ec598f7e20b32a"
+        }
+      },
+      {
+        "parameter": "ship.maybe_manifest.@manifest",
+        "schema": "schemas/manifest.schema.json",
+        "files": {
+          "schemas/manifest.schema.json": "ae71df3541b0ef55921e3eb24ff7933eedbda02eb6dacc1b5742b0132b32d2db"
+        }
+      },
+      {
+        "parameter": "ship.maybe_route.@route",
+        "schema": "schemas/route.schema.json",
+        "files": {
+          "schemas/route.schema.json": "9f773a30f353913b743d04f9f71e4713d37840aa3fc25ae09295d0fb6e6d0bd9"
+        }
+      },
+      {
+        "parameter": "ship.narrow_lines.@lines",
+        "schema": "schemas/narrow-lines.schema.json",
+        "files": {
+          "schemas/narrow-lines.schema.json": "6d8f61bd9e182c79a79707804297a93cf07f1c82861a88e85757557053d3ad71"
+        }
+      },
+      {
+        "parameter": "ship.open_lines.@lines",
+        "schema": "schemas/open-lines.schema.json",
+        "files": {
+          "schemas/open-lines.schema.json": "4c52436ee217568138ba7adaa082a8823c4ac071539afcb4becb3661fe71870b"
+        }
+      },
+      {
+        "parameter": "ship.patterned_lines.@lines",
+        "schema": "schemas/patterned-lines.schema.json",
+        "files": {
+          "schemas/patterned-lines.schema.json": "acfaa167fca88f3b1af405e95b0597b515b3b0f759456b76bea99237e9e4dd5c"
+        }
+      },
+      {
+        "parameter": "ship.place_lines.@lines",
+        "schema": "schemas/lines.schema.json",
+        "files": {
+          "schemas/lines.schema.json": "07e3c09dd975c691b844d963c18c565aba9d5839eb2415cf7a7d4f677b43db37"
+        }
+      },
+      {
+        "parameter": "ship.price_parcel.@quote",
+        "schema": "schemas/quote.schema.json",
+        "files": {
+          "schemas/quote.schema.json": "af652410dcb5773c124d48ff881167d59f0a8f747839ab67220f766160bbbb8a"
+        }
+      },
+      {
+        "parameter": "ship.read_manifest.@manifest",
+        "schema": "schemas/manifest.schema.json",
+        "files": {
+          "schemas/manifest.schema.json": "ae71df3541b0ef55921e3eb24ff7933eedbda02eb6dacc1b5742b0132b32d2db"
+        }
+      },
+      {
+        "parameter": "ship.reassigned.@route",
+        "schema": "schemas/route.schema.json",
+        "files": {
+          "schemas/route.schema.json": "9f773a30f353913b743d04f9f71e4713d37840aa3fc25ae09295d0fb6e6d0bd9"
+        }
+      },
+      {
+        "parameter": "ship.register_parcel.@parcel",
+        "schema": "schemas/registration.schema.json",
+        "files": {
+          "schemas/registration.schema.json": "8516dc618d034458c77ce086769a9186759e783398cffda977a14938edf50d2f"
+        }
+      },
+      {
+        "parameter": "ship.set_route.@route",
+        "schema": "schemas/route.schema.json",
+        "files": {
+          "schemas/route.schema.json": "9f773a30f353913b743d04f9f71e4713d37840aa3fc25ae09295d0fb6e6d0bd9"
+        }
+      },
+      {
+        "parameter": "ship.tag_parcel.@labels",
+        "schema": "schemas/labels.schema.json",
+        "files": {
+          "schemas/labels.schema.json": "85348b6535e294cc36bbbbe1d580799c24f582b1114aea9430aeed66b8b6fc6e"
+        }
+      },
+      {
+        "parameter": "ship.top_line.@lines",
+        "schema": "schemas/lines.schema.json",
+        "files": {
+          "schemas/lines.schema.json": "07e3c09dd975c691b844d963c18c565aba9d5839eb2415cf7a7d4f677b43db37"
+        }
+      },
+      {
+        "parameter": "ship.weigh.@parcel",
+        "schema": "schemas/parcel.schema.json",
+        "files": {
+          "schemas/parcel.schema.json": "19b8afa397a58466f51c5be9a3888df1b6f9f3b2a2887ae130dacd5ccd2268ce"
+        }
+      }
+    ]
+  },
+  "unknowns": [],
+  "overrides": [
+    {
+      "object": "ship.book_slot",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.book_slot.@slot"
+    },
+    {
+      "object": "ship.closed_route",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.closed_route.@route"
+    },
+    {
+      "object": "ship.coded_lines",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.coded_lines.@lines"
+    },
+    {
+      "object": "ship.count_boxes",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.count_boxes.@load"
+    },
+    {
+      "object": "ship.dated_slot",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.dated_slot.@slot"
+    },
+    {
+      "object": "ship.dispatch",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.dispatch.@order"
+    },
+    {
+      "object": "ship.early_exit",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.early_exit.@lines"
+    },
+    {
+      "object": "ship.find_parcel",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.find_parcel.@query"
+    },
+    {
+      "object": "ship.first_depot",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.first_depot.@depots"
+    },
+    {
+      "object": "ship.list_stops",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.list_stops.@trip"
+    },
+    {
+      "object": "ship.maybe_manifest",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.maybe_manifest.@manifest"
+    },
+    {
+      "object": "ship.maybe_route",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.maybe_route.@route"
+    },
+    {
+      "object": "ship.narrow_lines",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.narrow_lines.@lines"
+    },
+    {
+      "object": "ship.open_lines",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.open_lines.@lines"
+    },
+    {
+      "object": "ship.patterned_lines",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.patterned_lines.@lines"
+    },
+    {
+      "object": "ship.place_lines",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.place_lines.@lines"
+    },
+    {
+      "object": "ship.price_parcel",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.price_parcel.@quote"
+    },
+    {
+      "object": "ship.read_manifest",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.read_manifest.@manifest"
+    },
+    {
+      "object": "ship.reassigned",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.reassigned.@route"
+    },
+    {
+      "object": "ship.register_parcel",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.register_parcel.@parcel"
+    },
+    {
+      "object": "ship.set_route",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.set_route.@route"
+    },
+    {
+      "object": "ship.tag_parcel",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.tag_parcel.@labels"
+    },
+    {
+      "object": "ship.top_line",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.top_line.@lines"
+    },
+    {
+      "object": "ship.weigh",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "ship.weigh.@parcel"
+    }
+  ],
+  "folds": {}
+}

@@ -78,6 +78,48 @@ public class ParameterReadObservationTests(SqlServerFixture server)
         Assert.Equal(outcome, await Run($"DECLARE @p nvarchar(max) = N'{{\"a\":{value}}}'; SELECT a FROM OPENJSON(@p) WITH (a {type} '{mode} $.a');"));
 
     /// <summary>
+    /// A value a <c>WITH</c> column can't convert fails the call with the session's <c>ANSI_WARNINGS</c> and <c>ARITHABORT</c> on, and
+    /// again with both off, where an overflow would be NULL instead (decision 0038): a string that isn't a number, a date or a GUID,
+    /// at any length; a number with a fraction at an integer type; a boolean at a number, date or GUID type; and a number at a GUID.
+    /// <c>"-"</c> converts, to 0 at an integer type and to NULL at a <c>decimal</c> under both off, so a string that must not convert
+    /// is written in letters.
+    /// </summary>
+    [Theory]
+    [InlineData("int", "\"x\"", " ! 245")]
+    [InlineData("int", "\"xxxxx\"", " ! 245")]
+    [InlineData("int", "0.5", " ! 245")]
+    [InlineData("int", "true", " ! 245")]
+    [InlineData("smallint", "\"x\"", " ! 245")]
+    [InlineData("tinyint", "0.5", " ! 245")]
+    [InlineData("bigint", "\"x\"", " ! 8114")]
+    [InlineData("bigint", "0.5", " ! 8114")]
+    [InlineData("bigint", "true", " ! 8114")]
+    [InlineData("bit", "\"x\"", " ! 245")]
+    [InlineData("decimal(5,2)", "\"x\"", " ! 8114")]
+    [InlineData("decimal(5,2)", "true", " ! 8114")]
+    [InlineData("numeric(10,0)", "\"xx\"", " ! 8114")]
+    [InlineData("money", "\"x\"", " ! 235")]
+    [InlineData("money", "true", " ! 235")]
+    [InlineData("smallmoney", "\"x\"", " ! 293")]
+    [InlineData("float", "\"x\"", " ! 8114")]
+    [InlineData("real", "true", " ! 8114")]
+    [InlineData("date", "\"x\"", " ! 241")]
+    [InlineData("datetime", "\"x\"", " ! 241")]
+    [InlineData("datetime2", "true", " ! 241")]
+    [InlineData("datetimeoffset", "\"x\"", " ! 241")]
+    [InlineData("time", "\"x\"", " ! 241")]
+    [InlineData("uniqueidentifier", "\"x\"", " ! 8169")]
+    [InlineData("uniqueidentifier", "1", " ! 8169")]
+    [InlineData("uniqueidentifier", "true", " ! 8169")]
+    [InlineData("int", "\"-\"", "a: 0")]
+    public async Task A_value_a_with_column_can_t_convert_fails_whatever_the_session_s_options(string type, string value, string outcome)
+    {
+        var read = $"DECLARE @p nvarchar(max) = N'{{\"a\":{value}}}'; SELECT a FROM OPENJSON(@p) WITH (a {type} '$.a');";
+        Assert.Equal(outcome, await Run("SET ANSI_WARNINGS ON; SET ARITHABORT ON; " + read));
+        Assert.Equal(outcome, await Run("SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; " + read));
+    }
+
+    /// <summary>
     /// A <c>varchar(n)</c> column counts bytes of its collation's code page, so under UTF-8 a string of n characters may be cut, and
     /// one it keeps whole is never more than n characters long: a maximum of n characters never refuses a string it keeps.
     /// </summary>

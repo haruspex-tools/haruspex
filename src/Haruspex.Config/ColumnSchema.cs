@@ -39,8 +39,8 @@ internal static class ColumnSchema
     public static ParameterDeclaration? DeclareParameter(SchemaFiles files, string directory, ObjectName owner, string parameter, string reference, DiagnosticLocation at, List<Diagnostic> problems)
     {
         var key = ParameterDeclaration.Key(owner, parameter);
-        return Read(files, directory, key, reference, at, problems, DeclaredJson.Parameter) is var (content, types, schema, pointer, hashes)
-            ? new ParameterDeclaration(owner, parameter, content, types, new IrParameterDeclaration(key, schema, pointer, hashes), at)
+        return ReadChecked(files, directory, key, reference, at, problems, DeclaredJson.Parameter, out var check) is var (content, types, schema, pointer, hashes)
+            ? new ParameterDeclaration(owner, parameter, content, types, new IrParameterDeclaration(key, schema, pointer, hashes), at) { Check = check }
             : null;
     }
 
@@ -70,8 +70,17 @@ internal static class ColumnSchema
     /// <param name="what">What holds the JSON: a column, a parameter or an endpoint's response, whose tops differ.</param>
     /// <returns>The JSON's type, the object types it refers to, the schema file as recorded, the pointer, and every file's hash.</returns>
     public static (IrType Content, EquatableMap<string, IrObjectType> Types, string Schema, string? Pointer, EquatableMap<string, string> Files)? Read(
-        SchemaFiles files, string directory, string key, string reference, DiagnosticLocation at, List<Diagnostic> problems, DeclaredJson what)
+        SchemaFiles files, string directory, string key, string reference, DiagnosticLocation at, List<Diagnostic> problems, DeclaredJson what) =>
+        ReadChecked(files, directory, key, reference, at, problems, what, out _);
+
+    /// <summary>
+    /// As <see cref="Read"/>, with
+    /// <paramref name="check"/>, which asks the schema as written whether it allows a value; null where the schema isn't read.
+    /// </summary>
+    public static (IrType Content, EquatableMap<string, IrObjectType> Types, string Schema, string? Pointer, EquatableMap<string, string> Files)? ReadChecked(
+        SchemaFiles files, string directory, string key, string reference, DiagnosticLocation at, List<Diagnostic> problems, DeclaredJson what, out DeclaredSchemaCheck? check)
     {
+        check = null;
         var hash = reference.IndexOf('#', StringComparison.Ordinal);
         var schemaPath = hash < 0 ? reference : reference[..hash];
         var pointer = hash < 0 ? null : reference[(hash + 1)..];
@@ -102,6 +111,7 @@ internal static class ColumnSchema
         };
         if (content is null || problems.Count(p => p.IsError) != errors)
             return null;
+        check = new DeclaredSchemaCheck(document, root, rootPath, translator.Files.Select(files.Loaded).OfType<SchemaDocument>().ToEquatableMap(d => d.File, d => d));
         return (
             content,
             types.ToEquatableMap(t => t.Key, t => t.Value),

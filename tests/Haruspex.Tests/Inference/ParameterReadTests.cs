@@ -7,7 +7,7 @@ namespace Haruspex.Tests.Inference;
 /// objects are closed, what each read keeps, and why one isn't inferred. Each rule rests on an observation in
 /// <c>ParameterReadObservationTests</c>. Why: docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md.
 /// </summary>
-public class ParameterReadTests
+public partial class ParameterReadTests
 {
     private const string Lines = "CREATE TABLE dbo.lines (order_id int NULL, sku varchar(20) NOT NULL, qty smallint NULL, note nvarchar(200) NULL);\n";
 

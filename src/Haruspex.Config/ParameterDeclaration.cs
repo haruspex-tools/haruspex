@@ -20,6 +20,15 @@ namespace Haruspex.Config;
 /// <param name="At">Where the declaration is written: in the config file, or in the SQL (<see cref="JsonSchemaAnnotations"/>).</param>
 public sealed record ParameterDeclaration(ObjectName Owner, string Parameter, IrType Content, EquatableMap<string, IrObjectType> Types, IrParameterDeclaration Record, DiagnosticLocation At)
 {
+    /// <summary>The schema as written, which <see cref="Allows"/> asks; null where a declaration is built without one.</summary>
+    internal DeclaredSchemaCheck? Check { get; init; }
+
+    /// <summary>
+    /// Whether the declared schema, as written rather than as the IR reads it, allows the JSON text <paramref name="json"/>: true,
+    /// false, or null where it can't say (<see cref="DeclaredSchemaCheck"/>).
+    /// </summary>
+    public bool? Allows(string json) => Check?.Allows(json);
+
     /// <summary>
     /// The parameter a key of <c>parameters</c> names, as <c>schema.object.@name</c>, each part in brackets when it holds a dot or a
     /// bracket, as for <c>columns</c> (<see cref="ColumnDeclaration.TryParseKey"/>); or why the key is not one.

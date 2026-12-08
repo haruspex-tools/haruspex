@@ -296,6 +296,10 @@ public class DiagnosticMessagesTests
         (2104, () => Cli(["CREATE PROCEDURE lib.q AS SELECT b.id FROM lib.book AS b;", "CREATE PROCEDURE lib.p AS EXEC lib.q WITH RESULT SETS ((id varchar(3) NOT NULL));"])),
         (2105, () => Cli(["CREATE PROCEDURE lib.q AS SELECT b.id FROM lib.book AS b;", "CREATE PROCEDURE lib.p AS EXEC lib.q WITH RESULT SETS ((id int), (more int));"])),
         (2106, () => Cli(["CREATE PROCEDURE lib.p AS SELECT b.id, (b.id + 1) FROM lib.book AS b;"])),
+        (2107, () => Cli(
+            ["CREATE PROCEDURE lib.place @lines nvarchar(max) AS SELECT sku FROM OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku');"],
+            $$"""{ {{Plain}}, "parameters": { "lib.place.@lines": { "jsonSchema": "schemas/lines.schema.json" } } }""",
+            arrange: f => f.File("schemas/lines.schema.json", """{ "type": "array", "items": { "type": "object", "properties": { "sku": { "type": "string" } } } }"""))),
 
         (3001, () => Cli([GetBook], $"{{ {Plain}, \"procedures\": {{ \"lib.get_book\": {{ \"results\": {{ \"rowset\": \"schemas\" }}, \"why\": \"w\" }} }} }}", arrange: f => Directory.CreateDirectory(Path.Combine(f.Path, "schemas")))),
         (3002, () => Cli([GetBook], "{ \"source\": ")),

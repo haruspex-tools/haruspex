@@ -31,6 +31,35 @@ internal static partial class ParameterReads
         public Dictionary<LocalName, Inferred> Infer(Procedure procedure) => Inferences(Of(procedure) ?? []);
 
         /// <summary>
+        /// What <paramref name="procedure"/>'s body reads of its input parameter <paramref name="name"/> of a string type or <c>json</c>,
+        /// declared or not: the tree of what its reads keep and fail on, or null where it has none, or a use stops it. Nothing is
+        /// inferred from it, so a declaration still wins.
+        /// </summary>
+        public Node? Tree(Procedure procedure, string name)
+        {
+            var local = new LocalName(name);
+            if (procedure is not { Body: SqlBody body }
+                || procedure.Parameters.FirstOrDefault(p => new LocalName(p.Name) == local) is not { IsOutput: false } parameter
+                || SchemaRules.ResolveType(model, parameter.Type)?.Type?.Family is not (TypeFamily.String or TypeFamily.Json))
+            {
+                return null;
+            }
+
+            var outcomes = ReadBody(this, procedure, procedure.Parameters, [local], Form.Statements, body.Statements.Statements);
+            return outcomes.GetValueOrDefault(local) is { Stop: null, Root: { } root } ? root : null;
+        }
+
+        /// <summary>The type of <paramref name="procedure"/>'s parameter <paramref name="name"/>, with an alias type resolved; null where unknown.</summary>
+        public ScalarType? ParameterType(Procedure procedure, string name)
+        {
+            var local = new LocalName(name);
+            return procedure.Parameters.FirstOrDefault(p => new LocalName(p.Name) == local) is { } parameter
+                && SchemaRules.ResolveType(model, parameter.Type)?.BuiltIn is { } builtIn
+                ? ScalarType.Of(builtIn)
+                : null;
+        }
+
+        /// <summary>
         /// Whether <paramref name="parameter"/> of a routine is one whose JSON may be inferred: an input parameter of a string type or
         /// <c>json</c>, not declared.
         /// </summary>
@@ -153,9 +182,9 @@ internal static partial class ParameterReads
     /// A callee's reads of the parameter: what they keep, and, where the call is certain to run, what its reads certain to run fail
     /// on. A call that may not run fails on nothing, so it makes nothing required.
     /// </summary>
-    private sealed class CalleeRead(Node tree, bool certain) : IReading
+    private sealed class CalleeRead(Node tree, bool certain, Cause call) : IReading
     {
-        public void Apply(Node root) => root.Absorb(tree, certain);
+        public void Apply(Node root) => root.Absorb(tree, certain, call);
     }
 
     private sealed partial class Uses
@@ -271,7 +300,7 @@ internal static partial class ParameterReads
                     Stop(name, stop.Because, stop.Detail, at);
                     break;
                 case { Root: { } tree }:
-                    Add(name, new CalleeRead(tree, whole));
+                    Add(name, new CalleeRead(tree, whole, new Cause(At(at), $"{FragmentText.OneLine(Current()).TrimEnd(';')}, which passes it to {callee.Name}")));
                     break;
             }
         }
