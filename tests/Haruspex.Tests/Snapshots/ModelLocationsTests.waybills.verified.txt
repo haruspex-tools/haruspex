@@ -23,6 +23,7 @@ parameter ship.place_lines @lines at procedures/place_lines.sql:3:35
 parameter ship.price_parcel @quote at procedures/price_parcel.sql:2:36
 parameter ship.read_manifest @manifest at procedures/read_manifest.sql:2:37
 parameter ship.reassigned @route at procedures/reassigned.sql:2:34
+parameter ship.register_parcel @parcel at procedures/register_parcel.sql:2:39
 parameter ship.set_route @route at procedures/set_route.sql:2:33
 parameter ship.tag_parcel @labels at procedures/tag_parcel.sql:2:34
 parameter ship.top_line @lines at procedures/top_line.sql:2:32
@@ -47,6 +48,7 @@ procedure ship.place_lines at procedures/place_lines.sql:3:1
 procedure ship.price_parcel at procedures/price_parcel.sql:2:1
 procedure ship.read_manifest at procedures/read_manifest.sql:2:1
 procedure ship.reassigned at procedures/reassigned.sql:2:1
+procedure ship.register_parcel at procedures/register_parcel.sql:2:1
 procedure ship.set_route at procedures/set_route.sql:2:1
 procedure ship.tag_parcel at procedures/tag_parcel.sql:2:1
 procedure ship.top_line at procedures/top_line.sql:2:1

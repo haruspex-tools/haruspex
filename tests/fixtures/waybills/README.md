@@ -15,6 +15,7 @@ and `ARITHABORT` off, and holds that the call fails; then calls it with the decl
 | Procedure | What it shows |
 |---|---|
 | `ship.place_lines` | Two warnings at one read: each line's `sku` read strict and left optional, and `qty` converted to `int` and declared as anything |
+| `ship.register_parcel` | A declaration that requires six keys, one a string of at least 16 characters: the value named fills each, the longest here (112 characters) |
 | `ship.set_route` | A strict `JSON_VALUE` as the whole value of a `SET`, the key left optional |
 | `ship.weigh` | A strict `WITH` column of a scalar type, where the declaration allows an object |
 | `ship.list_stops` | A strict row path, where the declaration allows null |

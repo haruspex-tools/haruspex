@@ -21,6 +21,7 @@
     "ship.read_manifest.@manifest": { "jsonSchema": "schemas/manifest.schema.json" },
     "ship.maybe_manifest.@manifest": { "jsonSchema": "schemas/manifest.schema.json" },
     "ship.first_depot.@depots": { "jsonSchema": "schemas/depots.schema.json" },
+    "ship.register_parcel.@parcel": { "jsonSchema": "schemas/registration.schema.json" },
     "ship.dispatch.@order": { "jsonSchema": "schemas/lines.schema.json" },
     "ship.maybe_route.@route": { "jsonSchema": "schemas/route.schema.json" },
     "ship.top_line.@lines": { "jsonSchema": "schemas/lines.schema.json" },

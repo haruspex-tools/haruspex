@@ -622,6 +622,42 @@ export type ReassignedParams = z.input<typeof ReassignedParamsSchema>
 export const ReassignedSchema = z.array(ReassignedRowSchema).length(1, { error: "Expected exactly one row" })
 export type Reassigned = z.infer<typeof ReassignedSchema>
 
+/** A shape several types share, declared once; each is exported under its own name. */
+const shape6c05f6 = z.object({
+  weight: z.number().min(-999999.999).max(999999.999).multipleOf(1e-3).nullable(),
+})
+
+/**
+ * weight: May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
+ * weight: May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss).
+ * weight: To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
+ * weight: To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
+ * weight: Why: haruspex explain ship.register_parcel weight
+ */
+export const RegisterParcelRowSchema = shape6c05f6
+export type RegisterParcelRow = z.infer<typeof RegisterParcelRowSchema>
+
+export const RegisterParcelParcelSchema = z.looseObject({
+  sender: z.string().min(2),
+  recipient: z.string().min(2),
+  service: z.enum(["express", "standard"]),
+  reference: z.string().min(16),
+  insured: z.boolean(),
+  weight: z.union([z.number(), z.string()]),
+})
+export type RegisterParcelParcel = z.infer<typeof RegisterParcelParcelSchema>
+
+/** ship.register_parcel: its parameters, checked before anything is sent. */
+export const RegisterParcelParamsSchema = z.strictObject({
+  /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
+  parcel: RegisterParcelParcelSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+})
+export type RegisterParcelParams = z.input<typeof RegisterParcelParamsSchema>
+
+/** ship.register_parcel: returns rows. */
+export const RegisterParcelSchema = z.array(RegisterParcelRowSchema)
+export type RegisterParcel = z.infer<typeof RegisterParcelSchema>
+
 export const SetRouteRowSchema = shapef6cf28
 export type SetRouteRow = z.infer<typeof SetRouteRowSchema>
 
@@ -696,16 +732,14 @@ export type TopLineParams = z.input<typeof TopLineParamsSchema>
 export const TopLineSchema = z.array(TopLineRowSchema).max(1, { error: "Expected at most one row" })
 export type TopLine = z.infer<typeof TopLineSchema>
 
-export const WeighRowSchema = z.object({
-  /**
-   * May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
-   * May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss).
-   * To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
-   * To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
-   * Why: haruspex explain ship.weigh weight
-   */
-  weight: z.number().min(-999999.999).max(999999.999).multipleOf(1e-3).nullable(),
-})
+/**
+ * weight: May be null: arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (arithmetic-overflow).
+ * weight: May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss).
+ * weight: To change it: declare the callers' ANSI_WARNINGS or ARITHABORT on in the config file's "session", or wrap it in COALESCE or ISNULL.
+ * weight: To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
+ * weight: Why: haruspex explain ship.weigh weight
+ */
+export const WeighRowSchema = shape6c05f6
 export type WeighRow = z.infer<typeof WeighRowSchema>
 
 export const WeighParcelSchema = z.looseObject({

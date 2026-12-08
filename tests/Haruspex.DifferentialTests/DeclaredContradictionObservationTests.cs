@@ -42,6 +42,8 @@ public partial class DeclaredContradictionObservationTests(SqlServerFixture serv
         ("price_parcel", "@quote", """{"price":true}""", 235,
             "price_parcel", "CREATE PROCEDURE ship.price_parcel @quote nvarchar(max) AS SELECT TRY_CONVERT(money, price) AS price FROM OPENJSON(@quote) WITH (price nvarchar(4000) '$.price');"),
         ("read_manifest", "@manifest", "\"x\"", 13609, null, null),
+        ("register_parcel", "@parcel", """{"sender":"aa","recipient":"aa","service":"express","reference":"aaaaaaaaaaaaaaaa","insured":false,"weight":"x"}""", 8114,
+            "register_parcel", "CREATE PROCEDURE ship.register_parcel @parcel nvarchar(max) AS SELECT TRY_CONVERT(decimal(9,3), weight) AS weight FROM OPENJSON(@parcel) WITH (weight nvarchar(4000) '$.weight');"),
         ("set_route", "@route", "{}", 13608,
             "set_route", "CREATE PROCEDURE ship.set_route @route nvarchar(max) AS DECLARE @depot nvarchar(20); SET @depot = JSON_VALUE(@route, '$.depot'); SELECT @depot AS depot;"),
         ("tag_parcel", "@labels", "{}", 13608,

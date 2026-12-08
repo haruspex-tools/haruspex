@@ -28,7 +28,7 @@ says nothing.
    requires is filled, and so is each key a strict read on the way requires, with a value every read there takes, so the value
    fails where the warning says. A string that must not convert is `"x"`, repeated to the declaration's least length: no number,
    date or GUID is a string of `x` (a `"-"` converts to 0 at `int`, observed). The value is written as the observation test sends
-   it, without spaces, and never shortened: it is the smallest the declaration allows, and the fixture's longest is 23
+   it, without spaces, and never shortened: it is the smallest the declaration allows, and the fixture's longest is 112
    characters. At a `char` or `varchar` parameter, a value with a character past ASCII isn't named: the code page may turn it
    into another by best fit (`ŭ` into `u`) where a caller sends it as written, and a caller may send it so or escaped (0143), so
    it may reach the read as a value the read takes (observed). Nor is a value longer than the parameter, which is cut short and
