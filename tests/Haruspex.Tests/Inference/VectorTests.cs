@@ -1,0 +1,166 @@
+using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
+using static Haruspex.TestSupport.IrNavigation;
+
+namespace Haruspex.Tests.Inference;
+
+/// <summary>
+/// <c>vector(n)</c> values (decision 0184): JSON text holding an array of exactly n non-null <c>real</c> numbers where a rowset
+/// carries one, and that array, live, where <c>FOR JSON</c> or a constructor nests one. n is the declared type's. A procedure's
+/// parameter of the type stays unknown. Each claim rests on an observation in the differential tests' <c>VectorObservationTests</c>,
+/// named where it matters.
+/// </summary>
+public class VectorTests
+{
+    private const string Tables = """
+        CREATE TABLE shop.product (
+            product_id int NOT NULL PRIMARY KEY, name nvarchar(40) NOT NULL, place vector(3) NOT NULL, hint vector(5) NULL,
+            spec varchar(100) NULL);
+        GO
+        """;
+
+    private static IrDocument Procedure(string body) =>
+        InferProcedure.Infer("shop.p", ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE shop.p AS\n{body}"));
+
+    private static IrDocument Procedure(string parameters, string body) =>
+        InferProcedure.Infer("shop.p", ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE shop.p {parameters} AS\n{body}"));
+
+    /// <summary>
+    /// What a vector's type is: <c>text n</c> for JSON text holding n reals, <c>live n</c> for the array itself, <c>unknown</c> with
+    /// the reason's detail, or the type as it is for anything else.
+    /// </summary>
+    private static string Typed(IrDocument doc, IrField field) => field.Type switch
+    {
+        IrJsonText { Content: IrArray array } => "text " + Dimensions(array),
+        IrArray array => "live " + Dimensions(array),
+        IrUnknownType => "unknown: " + string.Join("; ", doc.Unknowns.Where(u => u.Path.EndsWith("." + field.Name, StringComparison.Ordinal)).Select(u => u.Detail)),
+        var other => other.ToString(),
+    };
+
+    private static string Typed(IrDocument doc, string name) => Typed(doc, Field(doc, name));
+
+    /// <summary>The number of items, asserting the array is one a vector is: exactly that many reals, none null.</summary>
+    private static string Dimensions(IrArray array)
+    {
+        var item = Assert.IsType<IrScalar>(array.Items);
+        Assert.Equal((IrScalarKind.Number, IrFormat.Float, "real"), (item.Kind, item.Format, item.Sql));
+        Assert.Empty(array.ItemsNullableBecause);
+        Assert.Equal(array.MinItems, array.MaxItems);
+        return array.MinItems?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "?";
+    }
+
+    /// <summary>The fields of the JSON object a <c>FOR JSON PATH, WITHOUT_ARRAY_WRAPPER</c> subquery's text holds.</summary>
+    private static IReadOnlyList<IrField> Nested(IrDocument doc, string name) =>
+        Fields(doc, Assert.IsType<IrJsonText>(Field(doc, name).Type).Content!);
+
+    [Fact]
+    public void A_vector_column_is_json_text_of_its_declared_number_of_reals_null_only_where_the_column_may_be()
+    {
+        // A_vector_reaches_the_driver_as_json_text_of_its_dimensions_finite_reals_and_nests_as_an_array.
+        var doc = Procedure("SELECT p.place, p.hint FROM shop.product AS p;");
+
+        Assert.Equal("text 3", Typed(doc, "place"));
+        Assert.Equal("text 5", Typed(doc, "hint"));
+        Assert.Empty(Field(doc, "place").NullableBecause);
+        Assert.Equal([IrNullRule.NullableColumn], Rules(doc, "hint"));
+    }
+
+    [Fact]
+    public void A_vector_variable_has_its_declared_dimensions_whatever_its_text_holds()
+    {
+        var doc = Procedure("DECLARE @v vector(4) = '[1,2,3,4]', @w vector(2); SELECT @v AS v, @w AS w;");
+
+        Assert.Equal("text 4", Typed(doc, "v"));
+        Assert.Equal("text 2", Typed(doc, "w"));
+        Assert.Equal([IrNullRule.Variable], Rules(doc, "w"));
+    }
+
+    [Fact]
+    public void A_conversion_to_a_vector_has_the_target_s_dimensions_and_only_the_try_forms_may_fail_to_null()
+    {
+        // A_conversion_to_a_vector_is_an_error_for_text_that_is_not_one_and_null_under_try_cast.
+        var doc = Procedure("""
+            SELECT CAST(p.spec AS vector(3)) AS a, CONVERT(vector(2), N'[1,2]') AS b, TRY_CAST(p.spec AS vector(3)) AS c,
+                   TRY_CONVERT(vector(3), p.name) AS d, CAST(p.place AS vector(3)) AS e
+            FROM shop.product AS p;
+            """);
+
+        Assert.Equal("text 3", Typed(doc, "a"));
+        Assert.Equal([IrNullRule.NullableColumn], Rules(doc, "a"));
+        Assert.Equal("text 2", Typed(doc, "b"));
+        Assert.Empty(Field(doc, "b").NullableBecause);
+        Assert.Equal("text 3", Typed(doc, "c"));
+        Assert.Contains(IrNullRule.FailedConversion, Rules(doc, "c"));
+        Assert.Equal([IrNullRule.FailedConversion], Rules(doc, "d"));
+        Assert.Equal("text 3", Typed(doc, "e"));
+        Assert.Empty(Field(doc, "e").NullableBecause);
+    }
+
+    [Fact]
+    public void A_vector_converted_to_json_keeps_its_items_only_where_an_overflow_is_an_error()
+    {
+        // A_vector_converts_to_text_or_json_and_to_nothing_else: json writes each item as a decimal, and an item past that range is
+        // an error by default but left out with ANSI_WARNINGS and ARITHABORT off.
+        const string Body = "SELECT CAST(p.place AS json) AS j FROM shop.product AS p;";
+        var on = InferProcedure.Infer("shop.p", new SessionOptions(AnsiWarnings: true), ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE shop.p AS\n{Body}"));
+        var unknown = Procedure(Body);
+
+        Assert.Equal("text 3", Typed(on, "j"));
+        var array = Assert.IsType<IrArray>(Assert.IsType<IrJsonText>(Field(unknown, "j").Type).Content);
+        Assert.Equal((null, 3), (array.MinItems, array.MaxItems));
+        Assert.Empty(array.ItemsNullableBecause);
+    }
+
+    [Fact]
+    public void A_conversion_the_server_refuses_to_or_from_a_vector_is_not_typed_as_one()
+    {
+        // A_conversion_to_a_vector_is_an_error_for_text_that_is_not_one_and_null_under_try_cast and
+        // A_vector_converts_to_text_or_json_and_to_nothing_else: an int is refused (529), and so is a vector to int.
+        var doc = Procedure("SELECT CAST(p.product_id AS vector(3)) AS a, CAST(p.place AS int) AS b FROM shop.product AS p;");
+
+        Assert.StartsWith("unknown: ", Typed(doc, "a"), StringComparison.Ordinal);
+        Assert.StartsWith("unknown: ", Typed(doc, "b"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_vector_nests_as_a_live_array_in_for_json_and_the_constructors()
+    {
+        // A_vector_reaches_the_driver_as_json_text_of_its_dimensions_finite_reals_and_nests_as_an_array.
+        var doc = Procedure("""
+            DECLARE @v vector(3) = '[1,2,3]';
+            SELECT (SELECT p.place AS place, p.hint AS hint, @v AS v FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS j,
+                   JSON_OBJECT('place': p.place) AS o
+            FROM shop.product AS p;
+            """);
+
+        var nested = Nested(doc, "j");
+        Assert.Equal("live 3", Typed(doc, Assert.Single(nested, f => f.Name == "place")));
+        Assert.Equal("live 5", Typed(doc, Assert.Single(nested, f => f.Name == "hint")));
+        Assert.Equal("live 3", Typed(doc, Assert.Single(nested, f => f.Name == "v")));
+        Assert.Equal("live 3", Typed(doc, Assert.Single(Nested(doc, "o"), f => f.Name == "place")));
+    }
+
+    [Fact]
+    public void A_vector_read_through_a_derived_table_or_a_table_variable_keeps_its_dimensions()
+    {
+        var doc = Procedure("""
+            DECLARE @t TABLE (place vector(3) NOT NULL);
+            INSERT INTO @t (place) SELECT p.place FROM shop.product AS p;
+            SELECT d.place AS a, t.place AS b FROM (SELECT p.place FROM shop.product AS p) AS d CROSS JOIN @t AS t;
+            """);
+
+        Assert.Equal("text 3", Typed(doc, "a"));
+        Assert.Equal("text 3", Typed(doc, "b"));
+    }
+
+    [Fact]
+    public void A_procedure_s_vector_parameter_stays_unknown_and_a_read_of_it_in_the_body_is_a_vector()
+    {
+        var doc = Procedure("@near vector(3)", "SELECT @near AS near;");
+
+        var parameter = Assert.Single(doc.Objects[0].Parameters);
+        Assert.IsType<IrUnknownType>(parameter.Type);
+        Assert.Contains(doc.Unknowns, u => u.Reason == IrUnknownReason.UnsupportedSqlType && u.Detail.Contains("vector(3)", StringComparison.Ordinal));
+        Assert.Equal("text 3", Typed(doc, "near"));
+    }
+}

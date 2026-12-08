@@ -48,6 +48,14 @@ public static class SyntaxReader
                 };
             case XmlDataTypeReference:
                 return null;
+
+            // vector(n) and vector(n, base): the base type is written only when it isn't float32, the default (observed:
+            // A_vector_of_float32_is_the_default_and_float16_needs_preview_features), so that vector(3, float32) is vector(3).
+            case VectorDataTypeReference { Dimension.Value: { } dimensions } vector:
+                return new SqlType(
+                    SqlTypeKind.BuiltIn,
+                    "vector",
+                    vector.BaseType?.Value is { } baseType && !baseType.Equals("float32", StringComparison.OrdinalIgnoreCase) ? [dimensions, baseType] : [dimensions]);
             case { Name.BaseIdentifier.Value: { } name }:
                 var arguments = (type as ParameterizedDataTypeReference)?.Parameters.Select(p => p.Value) ?? [];
                 return type.Name.SchemaIdentifier?.Value is { } schema

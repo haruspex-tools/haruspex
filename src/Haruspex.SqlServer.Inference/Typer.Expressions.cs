@@ -418,6 +418,8 @@ internal sealed partial class Typer
         var resolved = SchemaRules.ResolveType(model, type)?.Scalar;
         if (resolved?.Type == BuiltInType.Json && Strip(operand) is not NullLiteral)
             return JsonCast(operand, call, scope);
+        if (resolved?.Type == BuiltInType.Vector)
+            return ToVector(resolved, operand, call, scope, attempt);
         var to = SqlTypes.Modelled(resolved);
         if (to is { IsString: true } or { IsBinary: true } && type is { Kind: SqlTypeKind.BuiltIn, Arguments.Count: 0 })
             to = to with { Length = BuiltInType.LengthInConversion };
@@ -434,6 +436,8 @@ internal sealed partial class Typer
         var value = Expression(operand, scope);
         if (value.Shape is UnknownShape)
             return value;
+        if (DimensionsOf(value) is not null)
+            return FromVector(value, to, shape, call, attempt);
         if (value.IsLiveJson)
             return FromLiveJson(value, operand, to, shape, call, styled);
 

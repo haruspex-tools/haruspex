@@ -67,6 +67,8 @@ internal sealed partial class Typer
     private Value JsonCast(ScalarExpression operand, TSqlFragment call, ReadScope scope)
     {
         var value = Expression(operand, scope);
+        if (DimensionsOf(value) is not null)
+            return VectorToJson(value);
         if (value.Shape is UnknownShape || value.IsLiveJson)
             return value;
         if (value.Shape is JsonTextShape { Content: { } content })

@@ -3169,6 +3169,32 @@ unit tests are `XmlTests`, `XmlExpressionTests` and `XmlSchemaTests`, and the fi
   (`A_method_of_a_column_named_as_a_schema_with_a_function_of_that_name_is_refused_as_ambiguous`, `Typer.XmlMethodCall`). Both
   arguments must be literals (`Xml_methods_take_only_literal_arguments`); a method's name is read through `XmlMethods`.
 
+## Vectors
+
+A value of `vector(n)` is an array of exactly n reals, none null, live JSON, so that a rowset carries it as JSON text holding
+that array and `FOR JSON` and the JSON constructors nest it as the array
+([decision 0184](../../docs/decisions/0184-a-vector-is-json-text-holding-its-dimensions-reals.md); `Typer.Vectors.cs`). n is
+the declared type's: a column's, a variable's, a temporary table's or table variable's column's, and a conversion's target's,
+read from the script as written, `vector(3)` and `vector(3, float32)` alike. The pinned mssql driver doesn't negotiate the
+vector feature, so it receives each as text in the engine's own form, which the generated Zod parses and checks
+(`A_vector_reaches_the_driver_as_json_text_of_its_dimensions_finite_reals_and_nests_as_an_array`, which calls the driver
+itself). A column is null only where
+it may hold null, and a variable until it is assigned
+(`A_vector_is_null_only_where_its_column_or_variable_holds_null`).
+
+`CAST` and `CONVERT` to `vector(n)` of text or `json` are null only where the operand is, since text that isn't a vector of n
+is an error; the `TRY_` forms add `failed-conversion`. A vector of n converts to itself, and one of other dimensions is an
+error. A vector converted to text is that text, a `TRY_` form adding `failed-conversion` for text too long for the string,
+and to `json` the array. `json` writes each item as a decimal of 10 places, so an item past that range is an error by
+default, under `TRY_CAST` too, and is left out of the array with the caller's `ANSI_WARNINGS` and `ARITHABORT` off: there
+the array holds at most n items. Any other conversion to or from a vector is refused, and stays unknown
+(`A_conversion_to_a_vector_is_an_error_for_text_that_is_not_one_and_null_under_try_cast`,
+`A_vector_converts_to_text_or_json_and_to_nothing_else`).
+
+A procedure's parameter of the type stays unknown (`unsupported-sql-type`): what a client sends it, and how, is for a later
+change. `vector(n, float16)`, which needs `PREVIEW_FEATURES` on RTM-CU10
+(`A_vector_of_float32_is_the_default_and_float16_needs_preview_features`), is unknown wherever it is.
+
 ## Built-in functions
 
 Each is a row of the function table, `Typer.FunctionTable.cs`, the one path a call is typed by, keyed by the

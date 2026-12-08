@@ -624,6 +624,10 @@ internal sealed partial class Typer(
         // (docs/decisions/0093-a-column-s-json-is-part-of-its-type-completed-by-the-config.md). Only a table's column can be
         // declared, so a view's gets it from the table's, read through its query, and a computed column is never one.
         var json = !column.IsComputed && SchemaRules.ResolveType(model, column.Type)?.Type == BuiltInType.Json;
+
+        // A vector column is live JSON of its declared dimensions (Typer.Vectors.cs).
+        if (!column.IsComputed && VectorShape(SchemaRules.ResolveType(model, column.Type)?.Scalar, column.At) is { } vector)
+            return new Value(vector, [.. because], IsLiveJson: true);
         if (computed is null && summaries.DeclaredColumns.Content(column, this.source) is { } content)
         {
             return json

@@ -69,6 +69,13 @@ internal sealed partial class Typer
     /// <summary>A variable's or parameter's type: every value it holds has been converted to it, so the type's facets hold.</summary>
     internal Shape DeclaredShape(SqlType? type, SourceLocation at, LocalName name, out bool live)
     {
+        // A vector is live JSON of its declared dimensions (Typer.Vectors.cs).
+        if (VectorShape(SchemaRules.ResolveType(model, type)?.Scalar, at) is { } vector)
+        {
+            live = true;
+            return vector;
+        }
+
         // A json value nests as JSON (observed for variables and columns), and its shape is in the data.
         live = SchemaRules.ResolveType(model, type)?.Type == BuiltInType.Json;
         return live
@@ -128,6 +135,8 @@ internal sealed partial class Typer
 
         if (!column.IsComputed && SchemaRules.ResolveType(model, column.Type)?.Type == BuiltInType.Json)
             return new Value(Unsupported(IrUnknownReason.JsonShapeUnknown, $"{where} is a json column: its shape is in the data.", column.At), because, IsLiveJson: true);
+        if (!column.IsComputed && VectorShape(SchemaRules.ResolveType(model, column.Type)?.Scalar, column.At) is { } vector)
+            return new Value(vector, because, IsLiveJson: true);
 
         var shape = ColumnShape(table, table.Name, column);
         return shape is UnknownShape unknown ? Value.Unknown(unknown) : Value.Computed(shape, because);
