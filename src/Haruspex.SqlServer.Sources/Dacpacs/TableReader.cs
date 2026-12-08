@@ -106,7 +106,7 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
         var primaryKey = keys.FirstOrDefault(k => k.IsPrimaryKey)?.Columns ?? [];
         var table = new Table(name, PackageLocation.Whole(file, columnElements.Count + parts.Count), [.. columns], primaryKey, [.. checks], [.. keys])
         {
-            IsGraph = ModelXml.IsTrue(element, ModelXml.IsNode) || ModelXml.IsTrue(element, ModelXml.IsEdge),
+            Graph = ModelXml.IsTrue(element, ModelXml.IsNode) ? GraphKind.Node : ModelXml.IsTrue(element, ModelXml.IsEdge) ? GraphKind.Edge : GraphKind.None,
 
             // Written only when on, as for a module (ModuleTextReader).
             AnsiNullsOff = !ModelXml.IsTrue(element, ModelXml.IsAnsiNullsOn),

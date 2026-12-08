@@ -189,6 +189,21 @@ public class SqlScriptFolderTests
         Assert.Empty(follows.Columns);
     }
 
+    [Fact]
+    public void A_node_table_and_an_edge_table_are_read_as_their_kinds()
+    {
+        // Which pseudo-columns each has: $node_id a node table's, $edge_id, $from_id and $to_id an edge table's (Msg 207 otherwise,
+        // GraphTableObservationTests). Read as a package reads them (DacpacReaderTests, A_graph_tables_kind_is_read_from_its_package).
+        using var dir = new TempDirectory();
+        dir.File("graph.sql", "CREATE TABLE shop.depot (id int NOT NULL) AS NODE;\nGO\nCREATE TABLE shop.road (km int NULL) AS EDGE;\nGO\nCREATE TABLE shop.plain (id int NOT NULL);");
+
+        var model = SqlScriptFolder.Read(dir.Path).Model;
+
+        Assert.Equal(GraphKind.Node, model.FindTable(new ObjectName("shop", "depot"))!.Graph);
+        Assert.Equal(GraphKind.Edge, model.FindTable(new ObjectName("shop", "road"))!.Graph);
+        Assert.Equal(GraphKind.None, model.FindTable(new ObjectName("shop", "plain"))!.Graph);
+    }
+
     [Theory]
     [InlineData("CREATE TABLE shop.docs AS FILETABLE WITH (FILETABLE_DIRECTORY = 'docs');", "a FileTable")]
     [InlineData("CREATE TABLE shop.copy WITH (DISTRIBUTION = ROUND_ROBIN) AS SELECT 1 AS a;", "made from a query")]

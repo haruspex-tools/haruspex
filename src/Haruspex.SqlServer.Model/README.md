@@ -11,8 +11,8 @@ table has them; XML schema collections with the text of each schema and their de
 with their parameters, return types and options as data and their bodies as
 [ScriptDom](https://www.nuget.org/packages/Microsoft.SqlServer.TransactSql.ScriptDom) statements and expressions; synonyms
 with the name each stands for; sequences with their type; and foreign keys whose actions change the referencing table (`CascadingKey`). A column
-records whether it is `HIDDEN`, `SPARSE` or the table's column set, and a table whether it is a graph table, since each changes
-what `SELECT *` returns. Every
+records whether it is `HIDDEN`, `SPARSE` or the table's column set, and a table whether it is a node or an edge table
+(`GraphKind`), since each changes what `SELECT *` returns, and the kind decides which pseudo-columns it has. Every
 object knows where it was read (`SourceSpan`).
 
 Beside the schema, a `QueryFile` is a query file of an application: one batch it runs through `sp_executesql`, with its text and

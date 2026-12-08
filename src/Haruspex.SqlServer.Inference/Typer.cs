@@ -568,6 +568,7 @@ internal sealed partial class Typer(
             $"{Text(column)} names the table the write changes, which OUTPUT may read before or after the change; read inserted or deleted instead.",
             At(column))),
         TableColumn bound => FromColumn(bound, scope),
+        GraphColumn => Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The column reference {Text(column)} is not modelled yet.", At(column))),
         RelationColumn { Relation: XmlNodesCall } => NodeColumn(Text(column), At(column)),
         RelationColumn local => FromLocal(local.Source, local.Ordinal, scope, At(column)),
         UnlistedColumn unlisted => FromLocal(unlisted.Source, -1, scope, At(column)),

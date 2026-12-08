@@ -96,9 +96,14 @@ it gives a `Resolution`:
   When two sources of that scope have it, it is ambiguous (SQL Server's error 209), and nothing is claimed. When none is
   known to have it but a source of that scope may (its columns aren't known), it is taken to be that source's, as in the
   example: going outward past it could read the wrong table.
-- **What it gives**: a `TableColumn` (a column of a table of the schema), a `RelationColumn` (of a CTE, a derived table, a
+- **A graph table's pseudo-column** (`$node_id` of a node table; `$edge_id`, `$from_id` and `$to_id` of an edge table) is
+  qualified the same way, or, unqualified, is the one table of its kind in the innermost scope that has one, ambiguous with two
+  (209). One of a view, a derived table or any other relation, or unqualified beside one, is not modelled
+  (`A_graph_pseudo_column_binds_to_the_one_table_in_scope_of_its_kind`).
+- **What it gives**: a `TableColumn` (a column of a table of the schema), a `GraphColumn` (a pseudo-column of a node or edge
+  table), a `RelationColumn` (of a CTE, a derived table, a
   temporary table and the rest), an `UnlistedColumn` (one of a relation whose columns aren't known), or an `Unresolved` case
-  saying why: `AmbiguousColumn`, `MissingColumn`, `UnmodelledReference` (four-part names, pseudo-columns), `UnboundSource`
+  saying why: `AmbiguousColumn`, `MissingColumn`, `UnmodelledReference` (four-part names, other pseudo-columns), `UnboundSource`
   (a source that can't itself be bound, its problem moved to where the column is read). Every unresolved case becomes an
   unknown with its reason in the IR, never a guess.
 - **Names that differ only in case.** Names are matched ignoring case. Two columns of one source whose names differ only in

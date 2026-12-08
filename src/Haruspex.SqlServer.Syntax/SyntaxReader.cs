@@ -127,12 +127,12 @@ public static class SyntaxReader
     /// <param name="name">The name the table is known by.</param>
     /// <param name="definition">Its columns and constraints.</param>
     /// <param name="span">Where the statement that defines it is; its columns and constraints are positions in its file.</param>
-    /// <param name="isGraph">Whether it is declared <c>AS NODE</c> or <c>AS EDGE</c> (see <see cref="Table.IsGraph"/>).</param>
+    /// <param name="graph">Whether it is declared <c>AS NODE</c> or <c>AS EDGE</c> (see <see cref="Table.Graph"/>).</param>
     /// <param name="moduleSchema">
     /// For a table variable or a function's return table, the schema of the module it is declared in, where its columns' types
     /// are looked for (<see cref="Type"/>); null for any other table.
     /// </param>
-    public static Table Table(ObjectName name, TableDefinition definition, SourceSpan span, bool isGraph = false, string? moduleSchema = null)
+    public static Table Table(ObjectName name, TableDefinition definition, SourceSpan span, GraphKind graph = GraphKind.None, string? moduleSchema = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(span);
@@ -195,7 +195,7 @@ public static class SyntaxReader
             .Concat(definition.Indexes.Where(i => i.Unique && i.FilterPredicate is null).Select(i => IndexKey(i, null, span)))
             .ToList();
 
-        return new Table(name, span, [.. columns], [.. primaryKey], [.. checks], [.. keys]) { IsGraph = isGraph };
+        return new Table(name, span, [.. columns], [.. primaryKey], [.. checks], [.. keys]) { Graph = graph };
     }
 
     /// <summary>A primary key or unique constraint declared on a table, of a <c>CREATE TABLE</c> or an <c>ALTER TABLE … ADD</c>.</summary>
@@ -286,7 +286,7 @@ public static class SyntaxReader
         options.OfType<IgnoreDupKeyIndexOption>().Any(o => o.OptionState == OptionState.On);
 
     /// <summary>
-    /// Reads a table type's definition (<c>CREATE TYPE … AS TABLE</c>) as <see cref="Table(ObjectName, TableDefinition, SourceSpan, bool, string)"/>
+    /// Reads a table type's definition (<c>CREATE TYPE … AS TABLE</c>) as <see cref="Table(ObjectName, TableDefinition, SourceSpan, GraphKind, string)"/>
     /// reads a table's: its columns, keys and CHECK constraints are declared in the same grammar.
     /// </summary>
     /// <param name="name">The type's name.</param>
@@ -304,7 +304,7 @@ public static class SyntaxReader
 
     /// <summary>
     /// Reads the table a body declares for itself (<c>CREATE TABLE #t</c>, <c>DECLARE @t TABLE</c>, <c>ALTER TABLE #t ADD</c>, a
-    /// function's return table) as <see cref="Table(ObjectName, TableDefinition, SourceSpan, bool, string)"/> reads the schema's.
+    /// function's return table) as <see cref="Table(ObjectName, TableDefinition, SourceSpan, GraphKind, string)"/> reads the schema's.
     /// </summary>
     /// <param name="name">The name the body gives it, with its sigil.</param>
     /// <param name="definition">Its columns and constraints.</param>
