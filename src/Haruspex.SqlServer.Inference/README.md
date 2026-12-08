@@ -2752,9 +2752,11 @@ certain to run fails on:
   an integer type.
 - **The schema says yes.** `DeclaredParameter.Allows` puts each value to the schema itself, not its IR, and a warning needs a yes;
   can't say is silence. The first value allowed is named, written without spaces as a caller sends it.
-- **Silent.** A key a closed declared object never has (HAR2102 says so already), a function's parameter, a range, whatever
-  the schema can't say of, and, at a `char` or `varchar` parameter, a value with a character past ASCII, which the code page may
-  change on the way; and a value longer than the parameter.
+- **The remedy** at a column that converts the value names its range where JSON Schema can state it (`minimum` and `maximum` of
+  an integer type, a decimal or money), and a date type's in words.
+- **Silent.** A key a closed declared object never has (HAR2102 says so already), a function's parameter, a range, a number
+  written with a fraction of zero (`1.0`), whatever the schema can't say of, and, at a `char` or `varchar` parameter, a value
+  with a character past ASCII, which the code page may change on the way; and a value longer than the parameter.
 
 ## Calls to REST endpoints
 

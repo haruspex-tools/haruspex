@@ -206,19 +206,38 @@ internal static partial class ParameterReads
             Found.Add(new Refusal(by, path, [.. witnesses], $"{subject} is declared to allow {witnesses[0]}, which the procedure fails on: {message}"));
         }
 
-        /// <summary>What to declare where a column converts the value: a type every value of which it converts, but for its range.</summary>
+        /// <summary>
+        /// What to declare where a column converts the value: a type every value of which it converts. A range JSON Schema can state is
+        /// stated (an integer type's, a decimal's, money's, <c>real</c>'s and <c>float</c>'s, past which a value fails, 244, 248, 8115); a
+        /// date or time type's, which it can't, is named in words (<c>datetime</c> refuses a year before 1753, 242; <c>time</c> a
+        /// lower-case <c>z</c>, 241). Observed in
+        /// <c>DeclaredContradictionObservationTests</c>.
+        /// </summary>
         private static string Suggestion(Node node, string? type)
         {
-            var family = node.Converts.FirstOrDefault(c => c.Type.BuiltIn.ToString() == type)?.Type.Type;
-            return family?.Family switch
+            var column = node.Converts.FirstOrDefault(c => c.Type.BuiltIn.ToString() == type)?.Type.BuiltIn is { } builtIn ? ScalarType.Of(builtIn) : null;
+            return column?.Family switch
             {
-                TypeFamily.Integer => "\"integer\"",
+                TypeFamily.Integer or TypeFamily.Money when column.Type is { Least: { } least, Greatest: { } greatest } =>
+                    $"{(column.Family == TypeFamily.Integer ? "\"integer\"" : "\"number\"")} with \"minimum\": {least} and \"maximum\": {greatest}",
+                TypeFamily.Decimal when column.Precision > 0 => Bounded(column.Precision, column.Scale),
+                TypeFamily.Approximate when column.Type == BuiltInType.Real => "\"number\" with \"minimum\": -3.4028235e38 and \"maximum\": 3.4028235e38",
+                TypeFamily.Approximate => "\"number\" with \"minimum\": -1.7976931348623157e308 and \"maximum\": 1.7976931348623157e308",
                 TypeFamily.Bit => "\"boolean\"",
-                TypeFamily.DateAndTime when family.IsAnyOf(BuiltInType.Time) => "a string of \"format\": \"time\"",
-                TypeFamily.DateAndTime => "a string of \"format\": \"date\"",
+                TypeFamily.DateAndTime when column.Type == BuiltInType.Time => "a string of \"format\": \"time\", with an upper-case Z, an offset within ±14:00, no leap second and at most nine fractional digits",
+                TypeFamily.DateAndTime when column.Type == BuiltInType.DateTime => "a string of \"format\": \"date\", from 1753-01-01 on",
+                TypeFamily.DateAndTime when column.Type == BuiltInType.SmallDateTime => "a string of \"format\": \"date\", from 1900-01-01 to 2079-06-06",
+                TypeFamily.DateAndTime => "a string of \"format\": \"date\", from 0001-01-01 on",
                 TypeFamily.Uuid => "a string of \"format\": \"uuid\"",
                 _ => "\"number\"",
             };
+        }
+
+        /// <summary>A decimal of <paramref name="precision"/> and <paramref name="scale"/>'s range, as a JSON Schema number.</summary>
+        private static string Bounded(int precision, int scale)
+        {
+            var greatest = (precision > scale ? new string('9', precision - scale) : "0") + (scale > 0 ? "." + new string('9', scale) : "");
+            return $"\"number\" with \"minimum\": -{greatest} and \"maximum\": {greatest}";
         }
 
         // ---- building a witness --------------------------------------------------------------------------------------------

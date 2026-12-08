@@ -131,6 +131,51 @@ public partial class DeclaredContradictionObservationTests(SqlServerFixture serv
             "EXEC dbo.hx_count @p = N'{\"c\":\"xxxxxxxxxxxxxxxxxxxx\"}';")).ToString());
 
     /// <summary>
+    /// The range each remedy states: its ends convert, under default options and with <c>ANSI_WARNINGS</c> and <c>ARITHABORT</c> off;
+    /// a value past one end fails under default options (under them off, an overflow may be NULL instead, lost either way).
+    /// </summary>
+    [Theory]
+    [InlineData("tinyint", "0", "255", "-1", 244)]
+    [InlineData("int", "-2147483648", "2147483647", "2147483648", 248)]
+    [InlineData("decimal(9,3)", "-999999.999", "999999.999", "1000000", 8115)]
+    [InlineData("smallmoney", "-214748.3648", "214748.3647", "214748.3648", 8115)]
+    [InlineData("date", "\"0001-01-01\"", "\"9999-12-31\"", "\"0000-01-01\"", 241)]
+    [InlineData("real", "-3.4028235e38", "3.4028235e38", "1e39", 8115)]
+    [InlineData("float", "-1.7976931348623157e308", "1.7976931348623157e308", "1e309", 8115)]
+    [InlineData("time", "\"00:00:00-14:00\"", "\"23:59:59.999999999+14:00\"", "\"23:59:59+14:01\"", 241)]
+    [InlineData("datetime2", "\"0001-01-01\"", "\"9999-12-31\"", "\"0000-01-01\"", 241)]
+    [InlineData("datetimeoffset", "\"0001-01-01\"", "\"9999-12-31\"", "\"0000-01-01\"", 241)]
+    [InlineData("datetime", "\"1753-01-01\"", "\"9999-12-31\"", "\"1752-12-31\"", 242)]
+    [InlineData("smalldatetime", "\"1900-01-01\"", "\"2079-06-06\"", "\"2079-06-07\"", 242)]
+    public async Task The_range_a_remedy_states_converts_and_one_past_it_fails(string type, string least, string greatest, string past, int error)
+    {
+        string Read(string value, bool off) =>
+            $"{(off ? "SET ANSI_WARNINGS OFF; SET ARITHABORT OFF;" : "SET ANSI_WARNINGS ON; SET ARITHABORT ON;")} DECLARE @p nvarchar(max) = N'{{\"a\":{value}}}'; SELECT a FROM OPENJSON(@p) WITH (a {type} '$.a');";
+        foreach (var off in new[] { false, true })
+        {
+            Assert.DoesNotContain("!", (await ObservedCall.Run(server, [], Read(least, off))).ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("!", (await ObservedCall.Run(server, [], Read(greatest, off))).ToString(), StringComparison.Ordinal);
+        }
+
+        Assert.Equal($" ! {error}", (await ObservedCall.Run(server, [], Read(past, false))).ToString());
+    }
+
+    /// <summary>
+    /// What a <c>time</c> remedy names in words, as <c>"format": "time"</c> allows each: a lower-case <c>z</c>, a leap second and a
+    /// tenth fractional digit fail the conversion, under default options and with <c>ANSI_WARNINGS</c> and <c>ARITHABORT</c> off.
+    /// </summary>
+    [Theory]
+    [InlineData("\"10:20:30z\"")]
+    [InlineData("\"23:59:60Z\"")]
+    [InlineData("\"10:20:30.1234567890Z\"")]
+    public async Task A_time_column_refuses_forms_format_time_allows(string value)
+    {
+        var read = $"DECLARE @p nvarchar(max) = N'{{\"a\":{value}}}'; SELECT a FROM OPENJSON(@p) WITH (a time '$.a');";
+        Assert.Equal(" ! 241", (await ObservedCall.Run(server, [], "SET ANSI_WARNINGS ON; SET ARITHABORT ON; " + read)).ToString());
+        Assert.Equal(" ! 241", (await ObservedCall.Run(server, [], "SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; " + read)).ToString());
+    }
+
+    /// <summary>
     /// The fixture's schema and procedures, each batch alone, without its extended properties; with <paramref name="remedied"/>'s text
     /// replaced by <paramref name="remedy"/> when given.
     /// </summary>

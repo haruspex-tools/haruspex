@@ -53,7 +53,7 @@ public class DeclaredContradictionTests
         Assert.Equal(
             [
                 "dbo.p's @p is declared to allow [{}], which the procedure fails on: OPENJSON(@p) WITH (sku varchar(20) 'strict $.sku', qty int '$.qty') reads $[].sku strict, and the declaration leaves \"sku\" optional there. Add \"sku\" to \"required\" in the declaration, or make that read lax if the procedure can do without it.",
-                "dbo.p's @p is declared to allow [{\"sku\":\"\",\"qty\":true}], which the procedure fails on: OPENJSON(@p) WITH (sku varchar(20) 'strict $.sku', qty int '$.qty') converts $[].qty to int, which fails on a boolean, a string that doesn't convert to int and a number with a fraction, and the declaration allows them there. Declare $[].qty as \"integer\", or read it as a string type and convert it with TRY_CONVERT.",
+                "dbo.p's @p is declared to allow [{\"sku\":\"\",\"qty\":true}], which the procedure fails on: OPENJSON(@p) WITH (sku varchar(20) 'strict $.sku', qty int '$.qty') converts $[].qty to int, which fails on a boolean, a string that doesn't convert to int and a number with a fraction, and the declaration allows them there. Declare $[].qty as \"integer\" with \"minimum\": -2147483648 and \"maximum\": 2147483647, or read it as a string type and convert it with TRY_CONVERT.",
             ],
             Refused(run));
         Assert.All(run.Diagnostics.Where(d => d.Code.ToString() == "HAR2107"), d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
@@ -109,12 +109,17 @@ public class DeclaredContradictionTests
 
     [Theory]
     [InlineData("uniqueidentifier", """["string", "number"]""", "{\"c\":1}", "a number and a string that doesn't convert to uniqueidentifier", "a string of \"format\": \"uuid\"")]
-    [InlineData("date", "\"string\"", "{\"c\":\"x\"}", "a string that doesn't convert to date", "a string of \"format\": \"date\"")]
-    [InlineData("time", "\"string\"", "{\"c\":\"x\"}", "a string that doesn't convert to time", "a string of \"format\": \"time\"")]
+    [InlineData("date", "\"string\"", "{\"c\":\"x\"}", "a string that doesn't convert to date", "a string of \"format\": \"date\", from 0001-01-01 on")]
+    [InlineData("datetime", "\"string\"", "{\"c\":\"x\"}", "a string that doesn't convert to datetime", "a string of \"format\": \"date\", from 1753-01-01 on")]
+    [InlineData("smalldatetime", "\"string\"", "{\"c\":\"x\"}", "a string that doesn't convert to smalldatetime", "a string of \"format\": \"date\", from 1900-01-01 to 2079-06-06")]
+    [InlineData("time", "\"string\"", "{\"c\":\"x\"}", "a string that doesn't convert to time", "a string of \"format\": \"time\", with an upper-case Z, an offset within ±14:00, no leap second and at most nine fractional digits")]
+    [InlineData("real", "[\"number\", \"boolean\"]", "{\"c\":true}", "a boolean", "\"number\" with \"minimum\": -3.4028235e38 and \"maximum\": 3.4028235e38")]
+    [InlineData("float", "[\"number\", \"boolean\"]", "{\"c\":true}", "a boolean", "\"number\" with \"minimum\": -1.7976931348623157e308 and \"maximum\": 1.7976931348623157e308")]
     [InlineData("bit", "\"string\"", "{\"c\":\"x\"}", "a string that doesn't convert to bit", "\"boolean\"")]
-    [InlineData("decimal(9,2)", """["number", "boolean"]""", "{\"c\":true}", "a boolean", "\"number\"")]
-    [InlineData("int", "\"number\"", "{\"c\":0.5}", "a number with a fraction", "\"integer\"")]
-    [InlineData("smallmoney", "\"string\"", "{\"c\":\"x\"}", "a string that doesn't convert to smallmoney", "\"number\"")]
+    [InlineData("decimal(9,2)", """["number", "boolean"]""", "{\"c\":true}", "a boolean", "\"number\" with \"minimum\": -9999999.99 and \"maximum\": 9999999.99")]
+    [InlineData("int", "\"number\"", "{\"c\":0.5}", "a number with a fraction", "\"integer\" with \"minimum\": -2147483648 and \"maximum\": 2147483647")]
+    [InlineData("tinyint", "\"number\"", "{\"c\":0.5}", "a number with a fraction", "\"integer\" with \"minimum\": 0 and \"maximum\": 255")]
+    [InlineData("smallmoney", "\"string\"", "{\"c\":\"x\"}", "a string that doesn't convert to smallmoney", "\"number\" with \"minimum\": -214748.3648 and \"maximum\": 214748.3647")]
     public void A_value_a_with_column_can_t_convert_is_warned_of(string column, string type, string witness, string fails, string suggestion) =>
         Assert.Equal(
             $"dbo.p's @p is declared to allow {witness}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '$.c') converts $.c to {column}, which fails on {fails}, and the declaration allows them there. Declare $.c as {suggestion}, or read it as a string type and convert it with TRY_CONVERT.",
@@ -144,6 +149,13 @@ public class DeclaredContradictionTests
                 CREATE PROCEDURE dbo.p @p nvarchar(max) AS EXEC dbo.q @l = @p;
                 """,
                 Lines));
+
+    [Fact]
+    public void A_key_an_open_object_lacks_is_warned_of_where_a_strict_read_requires_it() =>
+        // Open: the object may lack the key, as it may hold anything there.
+        Assert.StartsWith(
+            "dbo.p's @p is declared to allow {}, which the procedure fails on: JSON_VALUE(@p, 'strict $.b') reads $.b strict, and the declaration leaves \"b\" optional there.",
+            Refused(Run("CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT JSON_VALUE(@p, 'strict $.b') AS b;", """{ "type": "object", "properties": { "a": { "type": "string" } } }"""))[0]);
 
     private const string Accented = """{ "type": "array", "items": { "type": "object", "properties": { "sku": { "type": "string" }, "sk\u016d": { "type": "string" } }, "required": ["sk\u016d"] } }""";
 
@@ -223,7 +235,7 @@ public class DeclaredContradictionTests
 
     [Theory]
     // Missing and conversion: what the declaration is told to say.
-    [InlineData(PlaceLines, """{ "type": "array", "items": { "type": "object", "properties": { "sku": { "type": "string" }, "qty": { "type": "integer" } }, "required": ["sku"] } }""")]
+    [InlineData(PlaceLines, """{ "type": "array", "items": { "type": "object", "properties": { "sku": { "type": "string" }, "qty": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 } }, "required": ["sku"] } }""")]
     // Missing: the read made lax; conversion: read as a string and converted with TRY_CONVERT.
     [InlineData("CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT sku, TRY_CONVERT(int, qty) AS qty FROM OPENJSON(@p) WITH (sku varchar(20) '$.sku', qty nvarchar(40) '$.qty');", Lines)]
     // A scalar at the top: an object declared there.

@@ -39,9 +39,17 @@ says nothing.
 5. **Certain to run covers the value.** A read certain to run is reached by every call that doesn't fail first, as nothing before
    it in the body can end the call without an error (0181's rule 3). A call that fails first, on another read of the value, still
    fails, and the fillers are chosen so that the reads before it take the value. So a value that reaches the read fails the call.
-6. **Whatever the session's options.** Each conversion counted fails the call under default options and again with
+6. **The remedies.** Each warning says what to declare, or how to relax the read. What to declare at a column that converts the
+   value is a type every value of which it converts, with the column's range where JSON Schema can state it: `"integer"` with
+   the integer type's `minimum` and `maximum` (`tinyint` refuses -1, 244; `int` 2147483648, 248), and `"number"` with a decimal's,
+   money's, `real`'s (±3.4028235e38) or `float`'s (±1.7976931348623157e308) (`decimal(9,3)` refuses 1000000, `real` 1e39,
+   8115). A date type's range is named in words, as JSON Schema can't state it on a
+   string: from 0001-01-01 at `date`, `datetime2` and `datetimeoffset`, from 1753-01-01 at `datetime`, and from 1900-01-01 to
+   2079-06-06 at `smalldatetime`; and `time`'s forms, as `"format": "time"` allows some the column refuses (241): an
+   upper-case `Z`, an offset within ±14:00, no leap second, and at most nine fractional digits (each observed). `bit` takes `"boolean"` and `uniqueidentifier` `"uuid"`, whole.
+7. **Whatever the session's options.** Each conversion counted fails the call under default options and again with
    `ANSI_WARNINGS` and `ARITHABORT` off (observed, `ParameterReadObservationTests`), so no warning rests on them.
-7. **What is left silent.**
+8. **What is left silent.**
    - Where the schema can't say: a `pattern`, a `format` other than `date` or `uuid`, `patternProperties` or `propertyNames`
      over an object with keys, a `$ref` beside other keywords, a `$id` below the document's root, or a keyword it doesn't know.
    - A string the declaration lists (`enum` or `const`), at a column that converts some strings: which strings convert isn't
@@ -52,6 +60,9 @@ says nothing.
    - A key a closed declared object never has: HAR2102 says so of the path already.
    - A function's parameter: its reads run only as its callers call it.
    - A read not certain to run, or a parameter assigned before it.
+   - A number written with a fraction of zero (`1.0`, `1e2`) at an integer type: JSON Schema's `"integer"` allows it, and the
+     column refuses it (245, observed), but `JSON.stringify` never writes it, so a caller through the generated code never sends
+     it, and no declaration could rule it out.
    - A value with a character past ASCII at a `char` or `varchar` parameter, and a value longer than the parameter (rule 3).
 
 **Consequences.** HAR2107 is given where a declaration and the procedure disagree. The fixture `tests/fixtures/waybills` holds each warning and
