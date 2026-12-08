@@ -39,6 +39,37 @@ refuses, which only moves the failure to the server.
    read of the object's own key fails on it, while `[{}]` and an object with some other key are refused.
 5. **A declaration wins.** A declared parameter (0143) is never inferred.
 
+**Amended** (6n-b, 8 Dec 2026). A parameter passed whole to a procedure or function of the project takes what that callee
+reads of it, and a function's parameter is inferred, for its callers' sake:
+
+6. **Passed on whole.** `EXEC dbo.callee @p` (or `@target = @p`), `INSERT … EXEC`, a table-valued function as a source and
+   a scalar function's call are a use of `@p` like a read: the callee's own tree for its parameter joins the caller's at the root.
+   What it keeps is always kept. What it fails on, and so a key it requires, is taken only where the call is certain to run,
+   by rule 3; so a key is required only by a certain call to a strict read certain within the callee, at every depth. Observed
+   link by link (`CalleeReadObservationTests`): a call in an `IF`, in `TRY`, or after `SET ROWCOUNT`, and a callee whose strict read
+   is in an `IF`, each keeps the key optional.
+7. **Functions.** A multi-statement table-valued function's body follows a procedure's rules. A scalar function's `RETURN`
+   value is certain only where that `RETURN` is the body's last statement, with no `IF`, `WHILE`, `TRY` or earlier `RETURN`
+   before it. An inline function's select list is never certain: the server may skip a column the caller doesn't read
+   (observed). On the caller's side a function in `FROM` is certain only as the only source with no `WHERE`, `TOP`, `OFFSET`,
+   join or CTE, as `OPENJSON` is, though one build was seen to run a multi-statement body under `WHERE 1=0`: one plan is no
+   claim. A function isn't an IR object, so its parameters' schemas are written nowhere; only its callers use them.
+8. **Conversions.** The callee's tree is taken where the argument converts to the target's type without changing its JSON:
+   the same family, `varchar` to `nvarchar`, a string to `json`, and a target shorter than the argument. A cut value is valid
+   JSON only where the cut takes trailing blanks away, so no key changes; and a cut value that is no longer JSON fails as a
+   read does, which only moves a refusal to the server. A string to `json` fails the call on a scalar or text that isn't JSON,
+   which the schema refuses already; a duplicate key, where the server keeps the first, is accepted (observed). Two stay
+   strings: `json` to a string type fails every call (257), and `nvarchar` or `nchar` to `varchar` or `char` replaces
+   characters outside the code page, in keys too.
+9. **What stays a string, with the reason `callee`.** A callee haruspex can't read (a system procedure, one outside the
+   project, a CLR or encrypted body, a name defined twice, an unknown name); an `OUTPUT` target; a target whose JSON is
+   declared, since the declaration is the user's claim about the callee, not the caller (the note says to declare the
+   caller's parameter); a target the callee doesn't infer, repeating its reason; and a cycle. A call to the same routine with
+   the same parameter in the same position adds nothing; every other cycle stops, rather than solving the cycle's union.
+   `explain` names the callee, and suggests declaring the caller's parameter, never the callee's where it isn't the project's.
+
+The IR value `callee` of `IrNotInferredBecause` joins 0.49, which is still provisional.
+
 **The IR, 0.49, provisional.** `IrParameter.InferredContent` (`inferredContent`) holds the content, with its object types in
 `types`; `IrParameter.ContentNotInferred` (`contentNotInferred`) says why a parameter the body reads as JSON stays a string.
 Neither is ever beside `content` or the other. A document that holds either is labelled 0.49, every other as before, so only
@@ -82,6 +113,6 @@ requires a key is reported, but not refused. Judging it needs a check of one sch
   combination's and the declarations' rules differ for the two.
 
 **Consequences.** WideWorldImporters' 36 procedures that insert or update rows from JSON take typed JSON; one, whose
-`ISJSON` guard lets other text through, stays a string. A function's parameter, an
-`OUTPUT` parameter, and a parameter passed on to a callee stay strings; a later slice may take a callee's inferred schema. No
-warning is given where an inference would contradict a declaration, for the same reason.
+`ISJSON` guard lets other text through, stays a string. An
+`OUTPUT` parameter stays a string. Since 6n-b a parameter passed on to a callee of the project takes the callee's schema. No
+warning is given where an inference would contradict a declaration; a later slice may add one.

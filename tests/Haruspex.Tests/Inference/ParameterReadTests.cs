@@ -201,7 +201,7 @@ public class ParameterReadTests
     // ---- what stays a string -------------------------------------------------------------------------------------------
 
     [Theory]
-    [InlineData("SELECT JSON_VALUE(@p, '$.a') AS a; EXEC dbo.p @p = @p, @f = 0;", "@p, @f")]
+    [InlineData("SELECT JSON_VALUE(@p, '$.a') AS a; PRINT @p;", "@p;")]
     [InlineData("SET @p = N'{}'; SELECT JSON_VALUE(@p, '$.a') AS a;", "@p = N")]
     [InlineData("SELECT JSON_VALUE(@p, '$.a') AS a, LEN(@p) AS n;", "@p) AS n")]
     [InlineData("SELECT JSON_VALUE(@p + N'', '$.a') AS a;", "@p + N")]
@@ -236,7 +236,7 @@ public class ParameterReadTests
     [Fact]
     public void An_isjson_test_after_another_use_is_not_the_one_named()
     {
-        var body = "EXEC dbo.p @p = @p, @f = 0; IF ISJSON(@p) = 0 RETURN; SELECT JSON_VALUE(@p, '$.a') AS a;";
+        var body = "PRINT @p; IF ISJSON(@p) = 0 RETURN; SELECT JSON_VALUE(@p, '$.a') AS a;";
 
         Assert.Equal(IrNotInferredBecause.OtherUse, Assert.IsType<IrContentNotInferred>(Parameter(Infer(body)).ContentNotInferred).Because);
     }

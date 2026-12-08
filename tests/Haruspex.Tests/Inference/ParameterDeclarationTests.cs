@@ -90,6 +90,18 @@ public class ParameterDeclarationTests
     // ---- what it declares ---------------------------------------------------------------------------------------
 
     [Fact]
+    public void A_caller_passing_its_parameter_to_a_declared_one_stays_a_string_and_is_told_to_declare_its_own()
+    {
+        // A declaration is a person's claim, and inferred content is proven (6n-b): the caller stays a string, with a note.
+        var doc = Run("CREATE PROCEDURE shop.caller @o nvarchar(max) AS SELECT json_value(@o, '$.x') AS x; EXEC shop.place_order @order = @o;", parameters: Configured).Expected();
+
+        var parameter = Object(doc, "shop.caller").Parameters.Single(p => p.Name == "@o");
+        Assert.Null(parameter.InferredContent);
+        Assert.Equal(IrNotInferredBecause.Callee, parameter.ContentNotInferred?.Because);
+        Assert.Contains("whose JSON is declared, not inferred: declare @o's too", parameter.ContentNotInferred?.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_declared_parameter_s_json_value_is_typed_from_its_schema_and_stays_nullable_as_the_parameter_may_be_null()
     {
         var doc = Run("", parameters: Configured).Expected();

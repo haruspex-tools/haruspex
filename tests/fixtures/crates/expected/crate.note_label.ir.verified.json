@@ -1,0 +1,124 @@
+{
+  "irVersion": "0.49",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/note_label.sql": "c5604abbd18cb48790798ed3a6af632235fe5d6c62636d9fb4f08d2d5ba4fa5d"
+    }
+  },
+  "objects": [
+    {
+      "id": "crate.note_label",
+      "name": "NoteLabel",
+      "kind": "procedure",
+      "at": "procedures/note_label.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@note",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(max)"
+          },
+          "inferredContent": {
+            "ref": "NoteLabelNote"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "NoteLabelRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "NoteLabelNote": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.note_label",
+        "path": "parameters.@note<json>"
+      },
+      "fields": [
+        {
+          "name": "text",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "maxLength": {
+                  "value": 4000,
+                  "unit": "utf16",
+                  "from": {
+                    "engine": "JSON_VALUE"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "procedures/note_label.sql:4:8",
+              "detail": "JSON_VALUE(@note, '$.text') reads JSON null as NULL."
+            }
+          ]
+        }
+      ]
+    },
+    "NoteLabelRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.note_label",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "text",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(4000)",
+            "maxLength": {
+              "value": 4000,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(4000)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/note_label.sql:4:8"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

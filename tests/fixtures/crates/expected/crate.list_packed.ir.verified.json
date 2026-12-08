@@ -1,0 +1,229 @@
+{
+  "irVersion": "0.49",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "functions/packed.sql": "bea5b93cb67f2c9b19f43f8bfb5cb7c7d68b70308123ace3a99242b9e862bbee",
+      "procedures/list_packed.sql": "ce8a538d3df55803961c3591703b5bb2e37d50d0047deb1222784ee11e3f9e59"
+    }
+  },
+  "objects": [
+    {
+      "id": "crate.list_packed",
+      "name": "ListPacked",
+      "kind": "procedure",
+      "at": "procedures/list_packed.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@lines",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "inferredContent": {
+            "kind": "union",
+            "variants": [
+              {
+                "ref": "ListPackedLines"
+              },
+              {
+                "kind": "array",
+                "items": {
+                  "ref": "ListPackedLines2"
+                },
+                "itemsNullable": true,
+                "itemsNullableBecause": [
+                  {
+                    "rule": "parameter",
+                    "at": "functions/packed.sql:7:30",
+                    "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', packing nvarchar(max) ... reads JSON null as NULL."
+                  }
+                ]
+              }
+            ]
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "ListPackedRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "ListPackedLines": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.list_packed",
+        "path": "parameters.@lines<json>"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(20)",
+                "maxLength": {
+                  "value": 20,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(20)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "functions/packed.sql:7:30",
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', packing nvarchar(max) ... reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "packing",
+          "type": {
+            "kind": "any-json",
+            "objectOrArray": true
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "functions/packed.sql:7:30",
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', packing nvarchar(max) ... reads JSON null as NULL."
+            }
+          ]
+        }
+      ]
+    },
+    "ListPackedLines2": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.list_packed",
+        "path": "parameters.@lines<json>[]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(20)",
+                "maxLength": {
+                  "value": 20,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(20)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "functions/packed.sql:7:30",
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', packing nvarchar(max) ... reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "packing",
+          "type": {
+            "kind": "any-json",
+            "objectOrArray": true
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "functions/packed.sql:7:30",
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', packing nvarchar(max) ... reads JSON null as NULL."
+            }
+          ]
+        }
+      ]
+    },
+    "ListPackedRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.list_packed",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(20)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "packing",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "crate.packed.packing"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

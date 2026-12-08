@@ -247,7 +247,7 @@
           "type": "object",
           "required": ["because", "detail", "at"],
           "properties": {
-            "because": { "enum": ["other-use", "isjson-test", "path-not-read"] },
+            "because": { "enum": ["other-use", "isjson-test", "path-not-read", "callee"] },
             "detail": { "type": "string", "minLength": 1 },
             "at": { "type": "string", "minLength": 1 },
             "line": { "$ref": "#/$defs/line" }

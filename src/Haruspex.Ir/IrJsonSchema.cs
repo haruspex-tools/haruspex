@@ -389,7 +389,7 @@ public static class IrJsonSchema
         ("contentNotInferred", Closed(
             "For a parameter the body reads as JSON whose JSON isn't inferred (0.49), the first use that stops it; never beside content or inferredContent, and left out for any other.",
             ["because", "detail", "at"],
-            ("because", Node(("description", "What kind of use it is."), ("enum", Names(IrWireNames.Of(IrNotInferredBecause.OtherUse), IrWireNames.Of(IrNotInferredBecause.IsJsonTest), IrWireNames.Of(IrNotInferredBecause.PathNotRead))))),
+            ("because", Node(("description", "What kind of use it is."), ("enum", Names(IrWireNames.Of(IrNotInferredBecause.OtherUse), IrWireNames.Of(IrNotInferredBecause.IsJsonTest), IrWireNames.Of(IrNotInferredBecause.PathNotRead), IrWireNames.Of(IrNotInferredBecause.Callee))))),
             ("detail", Text("The use, in words.")),
             ("at", Text("Where it is, as path:line:column.")))),
         ("xmlSchema", Closed(

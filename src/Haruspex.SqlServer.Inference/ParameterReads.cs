@@ -10,7 +10,8 @@ namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
 /// What a procedure's parameter holds as JSON, inferred from how the body reads it (0.49): a value is refused only where a read
-/// certain to run fails on it, or where no read keeps it. Why, and each rule's observation:
+/// certain to run fails on it, or where no read keeps it. A parameter passed whole to a procedure or function of the project takes
+/// what that callee reads of it (6n-b, <c>ParameterReads.Callees.cs</c>). Why, and each rule's observation:
 /// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md.
 /// </summary>
 /// <remarks>
@@ -28,14 +29,14 @@ namespace Haruspex.SqlServer.Inference;
 /// Observed in <c>ParameterReadObservationTests</c>: a strict read that doesn't run doesn't fail.
 /// </para>
 /// </remarks>
-internal static class ParameterReads
+internal static partial class ParameterReads
 {
     /// <summary>What is inferred of one parameter: its content, or why there is none; neither when the body reads it as no JSON.</summary>
     internal sealed record Inferred(Shape? Content, IrContentNotInferred? NotInferred);
 
     /// <summary>The kinds of JSON value a read keeps, or fails the call on.</summary>
     [Flags]
-    private enum Kinds
+    internal enum Kinds
     {
         None = 0,
         String = 1,
@@ -51,32 +52,62 @@ internal static class ParameterReads
         Scalars = String | Number | Boolean,
     }
 
-    /// <summary>
-    /// What the body reads of each of <paramref name="candidates"/>: input parameters of a string type or <c>json</c> that no
-    /// declaration covers. A parameter the body reads as no JSON is left out.
-    /// </summary>
-    public static Dictionary<LocalName, Inferred> Infer(DatabaseModel model, Procedure procedure, IEnumerable<string> candidates)
+    /// <summary>What a body comes to for one candidate: the reads of it, or the first use that stops it.</summary>
+    internal sealed class Outcome
     {
-        var names = candidates.Select(c => new LocalName(c)).ToHashSet();
-        var results = new Dictionary<LocalName, Inferred>();
-        if (names.Count == 0 || procedure.Body is not SqlBody body)
-            return results;
+        /// <summary>What every read keeps and fails on, when nothing stops it; never changed once read, since callers copy it.</summary>
+        public Node? Root { get; init; }
 
-        var uses = new Uses(model, procedure, names);
+        public IrContentNotInferred? Stop { get; init; }
+
+        /// <summary>Whether the body reads it as JSON at all: by a read, or in a way that isn't followed, or through a callee.</summary>
+        public bool ReadAsJson { get; init; }
+    }
+
+    /// <summary>How a routine's body runs, which decides where a read is certain to run.</summary>
+    private enum Form
+    {
+        /// <summary>A procedure's or a multi-statement table function's: statement by statement (observed: an unused read runs).</summary>
+        Statements,
+
+        /// <summary>
+        /// A scalar function's: an inlined one may skip a statement whose value its <c>RETURN</c> doesn't need, depending on how it is
+        /// called (observed), so only the value of a last <c>RETURN</c> is certain.
+        /// </summary>
+        Scalar,
+
+        /// <summary>An inline table function's query: a select-list column the caller doesn't read is skipped (observed).</summary>
+        Inline,
+    }
+
+    /// <summary>What <paramref name="routine"/>'s body reads of each of <paramref name="names"/>, in the form it runs.</summary>
+    private static Dictionary<LocalName, Outcome> ReadBody(Contents contents, Module routine, IReadOnlyList<Parameter> parameters, HashSet<LocalName> names, Form form, IList<TSqlStatement> statements)
+    {
+        var uses = new Uses(contents, routine, parameters, names, form);
+        List<TSqlStatement> flat = form == Form.Inline ? [.. statements] : [.. Flattened(statements)];
         var blocked = false;
-        foreach (var statement in Flattened(body.Statements.Statements))
+        for (var i = 0; i < flat.Count; i++)
         {
-            uses.Read(statement, certain: !blocked);
-            blocked |= MayEndQuietly(statement);
+            var statement = flat[i];
+            var certain = form switch
+            {
+                // A scalar function's RETURN is certain only as its last statement, with no branch, loop or earlier end before it.
+                Form.Scalar => !blocked && i == flat.Count - 1 && statement is ReturnStatement,
+                Form.Inline => true,
+                _ => !blocked,
+            };
+            uses.Read(statement, certain);
+            blocked |= MayEndQuietly(statement) || (form == Form.Scalar && statement is IfStatement or WhileStatement or TryCatchStatement);
         }
 
+        var results = new Dictionary<LocalName, Outcome>();
         foreach (var name in names)
         {
             var reads = uses.Reads.GetValueOrDefault(name) ?? [];
+            var readAsJson = reads.Count > 0 || uses.ReadAsJson.Contains(name);
             if (uses.Stopped.TryGetValue(name, out var stop))
             {
-                if (reads.Count > 0 || uses.ReadAsJson.Contains(name) || stop.Because == IrNotInferredBecause.PathNotRead)
-                    results[name] = new Inferred(null, stop);
+                results[name] = new Outcome { Stop = stop, ReadAsJson = readAsJson || stop.Because == IrNotInferredBecause.PathNotRead };
                 continue;
             }
 
@@ -85,8 +116,27 @@ internal static class ParameterReads
             var root = new Node();
             foreach (var read in reads)
                 read.Apply(root);
-            if (Root(root) is { } content)
+            results[name] = new Outcome { Root = root, ReadAsJson = true };
+        }
+
+        return results;
+    }
+
+    /// <summary>What is inferred of each outcome: a note where the body reads it as JSON and something stops it, else its content.</summary>
+    private static Dictionary<LocalName, Inferred> Inferences(Dictionary<LocalName, Outcome> outcomes)
+    {
+        var results = new Dictionary<LocalName, Inferred>();
+        foreach (var (name, outcome) in outcomes)
+        {
+            if (outcome.Stop is { } stop)
+            {
+                if (outcome.ReadAsJson)
+                    results[name] = new Inferred(null, stop);
+            }
+            else if (outcome.Root is { } root && Root(root) is { } content)
+            {
                 results[name] = new Inferred(content, null);
+            }
         }
 
         return results;
@@ -150,12 +200,16 @@ internal static class ParameterReads
     /// (observed: a strict column the query never selects fails the call): a <c>SELECT</c>, <c>SELECT … INTO</c> or
     /// <c>INSERT … SELECT</c> with no CTE, <c>WHERE</c>, <c>TOP</c> or <c>OFFSET</c>.
     /// </summary>
-    private static bool OnlySource(TSqlStatement statement, OpenJsonTableReference reference)
+    private static bool OnlySource(TSqlStatement statement, TableReference reference, Form form)
     {
         var own = statement switch
         {
             SelectStatement { WithCtesAndXmlNamespaces: null, QueryExpression: QuerySpecification query } => query,
             InsertStatement { WithCtesAndXmlNamespaces: null, InsertSpecification: { TopRowFilter: null, InsertSource: SelectInsertSource { Select: QuerySpecification query } } } => query,
+
+            // A scalar function's RETURN (SELECT … FROM OPENJSON(@p) WITH (…)) reads every row where its value is needed (observed:
+            // RETURN (SELECT COUNT(*) …) fails on a missing strict key).
+            ReturnStatement { Expression: var value } when form == Form.Scalar && Strip(value) is ScalarSubquery { QueryExpression: QuerySpecification query } => query,
             _ => null,
         };
         return own is { WhereClause: null, TopRowFilter: null, OffsetClause: null, FromClause.TableReferences: [var only] } && ReferenceEquals(only, reference);
@@ -165,9 +219,16 @@ internal static class ParameterReads
     /// Whether <paramref name="call"/> is the whole value of <paramref name="statement"/>, evaluated once: a <c>SET</c>'s, a
     /// <c>DECLARE</c>'s initial value, or a select list's with no <c>FROM</c>, <c>WHERE</c> or <c>TOP</c>.
     /// </summary>
-    private static bool WholeValue(TSqlStatement statement, FunctionCall call)
+    private static bool WholeValue(TSqlStatement statement, FunctionCall call, Form form)
     {
         bool Is(ScalarExpression? e) => e is ParenthesisExpression p ? Is(p.Expression) : ReferenceEquals(e, call);
+
+        // An inline function's select list is never certain: a column the caller doesn't read is skipped (observed). In a scalar
+        // function only RETURN's value is, as Read decides which statement.
+        if (form == Form.Inline)
+            return false;
+        if (form == Form.Scalar)
+            return statement is ReturnStatement { Expression: var value } && Is(value);
         return statement switch
         {
             SetVariableStatement set => Is(set.Expression),
@@ -183,14 +244,19 @@ internal static class ParameterReads
         };
     }
 
+    private static ScalarExpression? Strip(ScalarExpression? expression) =>
+        expression is ParenthesisExpression parenthesis ? Strip(parenthesis.Expression) : expression;
+
     // ---- the uses of each parameter --------------------------------------------------------------------------------------
 
     /// <summary>
     /// Every use of the candidates in the body, read statement by statement: the reads understood, and the first use that stops a
     /// parameter's inference. A reference a read takes is marked, so that every other reference is a use of another kind.
     /// </summary>
-    private sealed class Uses(DatabaseModel model, Procedure procedure, HashSet<LocalName> candidates) : TSqlFragmentVisitor
+    private sealed partial class Uses(Contents contents, Module routine, IReadOnlyList<Parameter> parameters, HashSet<LocalName> candidates, Form form) : TSqlFragmentVisitor
     {
+        private readonly DatabaseModel model = contents.Model;
+        private readonly Binder binder = new(contents.Model, routine.Span, SchemaSearch.Within(routine));
         private readonly HashSet<VariableReference> taken = new(ReferenceEqualityComparer.Instance);
         private TSqlStatement? statement;
 
@@ -198,7 +264,7 @@ internal static class ParameterReads
         private TSqlStatement Current() => statement ?? throw new InvalidOperationException("A use is visited only inside Read.");
         private bool certain;
 
-        public Dictionary<LocalName, List<Read>> Reads { get; } = [];
+        public Dictionary<LocalName, List<IReading>> Reads { get; } = [];
 
         public Dictionary<LocalName, IrContentNotInferred> Stopped { get; } = [];
 
@@ -235,7 +301,7 @@ internal static class ParameterReads
             own.Accept(this);
         }
 
-        private SourceLocation At(TSqlFragment fragment) => procedure.Span.At(fragment);
+        private SourceLocation At(TSqlFragment fragment) => routine.Span.At(fragment);
 
         private LocalName? Candidate(ScalarExpression? expression) =>
             expression is VariableReference v && candidates.Contains(new LocalName(v.Name)) ? new LocalName(v.Name) : null;
@@ -243,7 +309,7 @@ internal static class ParameterReads
         private void Stop(LocalName name, IrNotInferredBecause because, string detail, TSqlFragment at) =>
             Stopped.TryAdd(name, new IrContentNotInferred(because, detail, At(at).ToString()));
 
-        private void Add(LocalName name, Read read) =>
+        private void Add(LocalName name, IReading read) =>
             (Reads.TryGetValue(name, out var list) ? list : Reads[name] = []).Add(read);
 
         public override void Visit(VariableReference node)
@@ -291,15 +357,21 @@ internal static class ParameterReads
                     var mapping = item.Mapping is StringLiteral literal ? literal.Value : $"$.\"{column.ColumnIdentifier.Value.Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
                     if (Path(mapping, name, item) is not { } at)
                         return;
-                    columns.Add(new Column(at, item.AsJson, SyntaxReader.Type(column.DataType, procedure.Name.Schema)));
+                    columns.Add(new Column(at, item.AsJson, SyntaxReader.Type(column.DataType, routine.Name.Schema)));
                 }
             }
 
-            Add(name, new OpenJsonRead(path, certain && OnlySource(Current(), node), At(node), text, columns is null ? null : [.. columns], model));
+            Add(name, new OpenJsonRead(path, certain && OnlySource(Current(), node, form), At(node), text, columns is null ? null : [.. columns], model));
         }
 
         public override void Visit(FunctionCall node)
         {
+            if (FunctionSummaries.Callee(node) is { } callee)
+            {
+                Called(node, callee);
+                return;
+            }
+
             var function = BuiltInFunctions.Named(node.FunctionName.Value, FunctionForm.Scalar);
             // ISJSON lets a procedure handle text that isn't JSON (decision 0181): said as its own reason, where it is the first use.
             if (node.CallTarget is null && function == ScalarFunctions.IsJson && node.Parameters.Count > 0 && Candidate(node.Parameters[0]) is { } tested)
@@ -325,7 +397,7 @@ internal static class ParameterReads
 
             if (Path(pattern, name, node) is not { } path)
                 return;
-            var whole = certain && WholeValue(Current(), node);
+            var whole = certain && WholeValue(Current(), node, form);
             Add(name, value ? new ValueRead(path, whole, At(node), FragmentText.OneLine(node)) : new QueryRead(path, whole, At(node), FragmentText.OneLine(node)));
         }
 
@@ -348,14 +420,24 @@ internal static class ParameterReads
     /// <summary>A WITH column: its path, whether it is <c>AS JSON</c>, and its declared type.</summary>
     private sealed record Column(JsonPath Path, bool AsJson, SqlType? Type);
 
-    /// <summary>One read of the parameter, at its path: whether it is certain to run, where it is and how it is written.</summary>
-    private abstract record Read(JsonPath Path, bool Certain, SourceLocation At, string Text)
+    /// <summary>
+    /// One use of the parameter that keeps and may fail: a read in the body, or a callee's reads of it. An interface, not a base
+    /// record, since a callee's reads hold its tree, a working class that nothing compares.
+    /// </summary>
+    private interface IReading
     {
         /// <summary>What it keeps and fails on, added to the tree from <paramref name="root"/>.</summary>
-        public abstract void Apply(Node root);
+        void Apply(Node root);
+    }
 
+    /// <summary>One read of the parameter, at its path: whether it is certain to run, where it is and how it is written.</summary>
+    private abstract record Read(JsonPath Path, bool Certain, SourceLocation At, string Text) : IReading
+    {
         /// <summary>Why a value it reads may be null: JSON <c>null</c>, which it reads as NULL, as it does a missing key.</summary>
         protected IrNullReason Because => new(IrNullRule.Parameter, At.ToString()) { Detail = $"{Text} reads JSON null as NULL." };
+
+        /// <inheritdoc/>
+        public abstract void Apply(Node root);
 
         /// <summary>
         /// The node at <paramref name="path"/> from <paramref name="from"/>, each node on the way an object that keeps its key; under
@@ -523,7 +605,7 @@ internal static class ParameterReads
     /// A place in the parameter's JSON: what the reads of it keep, and what the reads certain to run fail on. The allowed values
     /// are the kept less the failing; a key with <see cref="Kinds.Missing"/> among its failures is required.
     /// </summary>
-    private sealed class Node
+    internal sealed class Node
     {
         public Dictionary<string, Node> Fields { get; } = new(StringComparer.Ordinal);
 
@@ -553,6 +635,29 @@ internal static class ParameterReads
         {
             Whole = true;
             Keeps |= Kinds.Object | Kinds.Array;
+        }
+
+        /// <summary>
+        /// Adds what <paramref name="other"/> keeps, in a copy that shares none of its nodes, and what it fails on only where
+        /// <paramref name="failures"/>: a callee's tree, taken where its call is certain to run, or kept alone where it may not be.
+        /// </summary>
+        public void Absorb(Node other, bool failures)
+        {
+            Keeps |= other.Keeps;
+            if (failures)
+                Fails |= other.Fails;
+            Whole |= other.Whole;
+            NullBecause ??= other.NullBecause;
+            Strings.AddRange(other.Strings);
+            Numbers.AddRange(other.Numbers);
+            if (other.Row is { } row)
+                (Row ??= new Node()).Absorb(row, failures);
+            foreach (var (key, node) in other.Fields)
+            {
+                if (!Fields.TryGetValue(key, out var mine))
+                    Fields[key] = mine = new Node();
+                mine.Absorb(node, failures);
+            }
         }
 
         /// <summary>Two nodes read as one: an object read by its own paths and as an <c>OPENJSON … WITH</c> row.</summary>

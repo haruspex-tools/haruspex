@@ -1,18 +1,54 @@
 column crate.item.sku varchar(20) at tables/item.sql:3:5
 column crate.item.title nvarchar(40) at tables/item.sql:4:5
+function crate.line_count at functions/line_count.sql:2:1
+function crate.lines_of at functions/lines_of.sql:2:1
+function crate.packed at functions/packed.sql:2:1
 key crate.item unnamed (sku) at tables/item.sql:3:33
+named function crate.line_count
+named function crate.lines_of
+named function crate.packed
 parameter crate.check_manifest @manifest at procedures/check_manifest.sql:2:39
+parameter crate.count_lines @lines at procedures/count_lines.sql:2:36
 parameter crate.first_line @lines at procedures/first_line.sql:2:35
 parameter crate.first_sku @lines at procedures/first_sku.sql:2:34
 parameter crate.label_crate @label at procedures/label_crate.sql:3:36
+parameter crate.label_note @note at procedures/label_note.sql:3:35
+parameter crate.line_count @lines at functions/line_count.sql:2:35
+parameter crate.lines_of @lines at functions/lines_of.sql:2:33
+parameter crate.list_lines @lines at procedures/list_lines.sql:2:35
+parameter crate.list_packed @lines at procedures/list_packed.sql:2:36
+parameter crate.maybe_place @confirm at procedures/maybe_place.sql:2:58
+parameter crate.maybe_place @lines at procedures/maybe_place.sql:2:36
+parameter crate.note_label @note at procedures/note_label.sql:2:35
+parameter crate.packed @lines at functions/packed.sql:2:31
+parameter crate.ping @doc at procedures/ping.sql:2:29
+parameter crate.place_later @lines at procedures/place_later.sql:2:36
 parameter crate.place_lines @lines at procedures/place_lines.sql:3:36
+parameter crate.place_order @order at procedures/place_order.sql:2:36
+parameter crate.pong @doc at procedures/pong.sql:1:29
 parameter crate.read_totals @counts at procedures/read_totals.sql:2:36
+parameter crate.restamp @options at procedures/restamp.sql:2:32
 parameter crate.set_mode @options at procedures/set_mode.sql:2:33
+parameter crate.stamp @doc at procedures/stamp.sql:2:30
+parameter crate.try_place @lines at procedures/try_place.sql:2:34
 procedure crate.check_manifest at procedures/check_manifest.sql:2:1
+procedure crate.count_lines at procedures/count_lines.sql:2:1
 procedure crate.first_line at procedures/first_line.sql:2:1
 procedure crate.first_sku at procedures/first_sku.sql:2:1
 procedure crate.label_crate at procedures/label_crate.sql:3:1
+procedure crate.label_note at procedures/label_note.sql:3:1
+procedure crate.list_lines at procedures/list_lines.sql:2:1
+procedure crate.list_packed at procedures/list_packed.sql:2:1
+procedure crate.maybe_place at procedures/maybe_place.sql:2:1
+procedure crate.note_label at procedures/note_label.sql:2:1
+procedure crate.ping at procedures/ping.sql:2:1
+procedure crate.place_later at procedures/place_later.sql:2:1
 procedure crate.place_lines at procedures/place_lines.sql:3:1
+procedure crate.place_order at procedures/place_order.sql:2:1
+procedure crate.pong at procedures/pong.sql:1:1
 procedure crate.read_totals at procedures/read_totals.sql:2:1
+procedure crate.restamp at procedures/restamp.sql:2:1
 procedure crate.set_mode at procedures/set_mode.sql:2:1
+procedure crate.stamp at procedures/stamp.sql:2:1
+procedure crate.try_place at procedures/try_place.sql:2:1
 table crate.item at tables/item.sql:1:1

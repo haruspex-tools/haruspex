@@ -1043,12 +1043,14 @@ sends a value ([decision 0143](../../docs/decisions/0143-a-parameter-s-json-may-
 ## Parameters whose JSON is inferred
 
 A parameter may have `inferredContent` (0.49) beside its `type`: what a non-null value of it parses to, as the procedure's reads of
-it accept, with its object types in `types`. A value it refuses is one a read certain to run fails on, or one no read keeps; an
+it, and those of the procedures and functions it passes it to whole, accept, with its object types in `types`. A value it refuses is one a read certain to run fails on, or one no read keeps; an
 object it holds is closed, since a key no read names is lost. It is proven from the body, not declared, so no declaration or
 override names it. A parameter the body reads as JSON whose JSON isn't inferred has `contentNotInferred` instead, `{ "because",
 "detail", "at" }`: `because` is `other-use` (a use of the parameter that isn't an understood read, the first in the body), `isjson-test` (a test
-of it by `ISJSON`, which lets the procedure handle text that isn't JSON) or
-`path-not-read` (a path that isn't a literal of keys), `detail` says which, and `at` is where. A parameter has at most one of
+of it by `ISJSON`, which lets the procedure handle text that isn't JSON),
+`path-not-read` (a path that isn't a literal of keys) or `callee` (it is passed whole to a procedure or function whose JSON for
+it can't be taken: one outside the project, an `OUTPUT` or declared target, a conversion that changes the JSON, a cycle, or a
+callee that doesn't infer it, with its reason), `detail` says which, and `at` is where. A parameter has at most one of
 `content`, `inferredContent` and `contentNotInferred`
 ([decision 0181](../../docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 
@@ -1097,7 +1099,8 @@ the merge). A parameter's `inferredContent` and `contentNotInferred` ("Parameter
 0181](../../docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)). Only a document in which a
 parameter has one is labelled 0.49: a document in which none has is written as before, labelled 0.48 or earlier by what else it
 says, and means what it meant: this reader reads it. A reader refuses either in a document labelled before 0.49, and the label
-0.49 on a document that holds neither.
+0.49 on a document that holds neither. The reason `callee` was added on 8 Dec 2026 (6n-b), within 0.49, and the content a callee's
+reads give.
 
 *Widened in place* (5 Dec 2026, in 0.48). The null rule `out-of-range` ("Null reasons", above) says that it covers a name or an
 id that resolves to nothing, or to something the caller isn't allowed to see, as well as an index, a code or a position outside

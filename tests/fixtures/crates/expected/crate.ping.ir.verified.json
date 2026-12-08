@@ -1,0 +1,47 @@
+{
+  "irVersion": "0.49",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/ping.sql": "8baf69bc45b3f8bb288b8fa9cc2c40298e3a3a9a5216884bf776603ada18d232"
+    }
+  },
+  "objects": [
+    {
+      "id": "crate.ping",
+      "name": "Ping",
+      "kind": "procedure",
+      "at": "procedures/ping.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@doc",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "contentNotInferred": {
+            "because": "callee",
+            "detail": "@doc is passed whole to crate.pong's @doc, whose JSON isn't inferred: @doc is passed whole to crate.ping's @doc, which calls back to crate.pong, directly or through others: a cycle is not followed.",
+            "at": "procedures/ping.sql:5:28"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": null
+    }
+  ],
+  "types": {},
+  "unknowns": [
+    {
+      "object": "crate.ping",
+      "path": "results",
+      "reason": "unresolved-recursion",
+      "detail": "crate.ping calls itself, directly or through other procedures, and the result sets it returns reached no fixed point in 20 walks: it may return more at each depth.",
+      "at": "procedures/ping.sql:2:1"
+    }
+  ],
+  "overrides": [],
+  "folds": {}
+}

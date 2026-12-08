@@ -1,0 +1,128 @@
+{
+  "irVersion": "0.49",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/label_note.sql": "f7659fac539a1062310cba951f7cbdf46d1d8aa7f4635886e5add4b4fa0bbbf5",
+      "procedures/note_label.sql": "c5604abbd18cb48790798ed3a6af632235fe5d6c62636d9fb4f08d2d5ba4fa5d"
+    }
+  },
+  "objects": [
+    {
+      "id": "crate.label_note",
+      "name": "LabelNote",
+      "kind": "procedure",
+      "at": "procedures/label_note.sql:3:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@note",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "contentNotInferred": {
+            "because": "callee",
+            "detail": "@note is passed whole to crate.note_label's @note, which is of varchar(max): the text is converted to its code page, which replaces each character outside it, in a key as in a value.",
+            "at": "procedures/label_note.sql:6:31"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "LabelNoteResult1Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "one"
+        },
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "LabelNoteResult2Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "LabelNoteResult1Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.label_note",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "style",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(4000)",
+            "maxLength": {
+              "value": 4000,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(4000)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/label_note.sql:5:8"
+            }
+          ]
+        }
+      ]
+    },
+    "LabelNoteResult2Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.label_note",
+        "path": "results[1][]"
+      },
+      "fields": [
+        {
+          "name": "text",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(4000)",
+            "maxLength": {
+              "value": 4000,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(4000)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/note_label.sql:4:8"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

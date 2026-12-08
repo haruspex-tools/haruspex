@@ -1,0 +1,84 @@
+{
+  "irVersion": "0.49",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/restamp.sql": "1ae39246a3479d2d0d2d1327bc3e01c66dbc4be0bd4e803adb86ec28ff24111a"
+    }
+  },
+  "objects": [
+    {
+      "id": "crate.restamp",
+      "name": "Restamp",
+      "kind": "procedure",
+      "at": "procedures/restamp.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@options",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "contentNotInferred": {
+            "because": "callee",
+            "detail": "@options is passed as OUTPUT here, so the procedure called may replace it: EXEC crate.stamp @doc = @options OUTPUT;",
+            "at": "procedures/restamp.sql:5:25"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "RestampRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "RestampRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.restamp",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "mode",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(4000)",
+            "maxLength": {
+              "value": 4000,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(4000)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/restamp.sql:4:8"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

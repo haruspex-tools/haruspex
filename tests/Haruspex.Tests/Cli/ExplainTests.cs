@@ -412,6 +412,24 @@ public class ExplainTests
     }
 
     [Fact]
+    public void A_parameter_passed_to_a_callee_whose_json_can_t_be_taken_names_the_callee_its_reason_and_what_to_change()
+    {
+        using var folder = Generated(OrderSummary + """
+
+            GO
+            CREATE PROCEDURE shop.read_notes @notes varchar(max) AS SELECT JSON_VALUE(@notes, '$.gift') AS gift;
+            GO
+            CREATE PROCEDURE shop.take_notes @notes nvarchar(max) AS SELECT JSON_VALUE(@notes, '$.mode') AS mode; EXEC shop.read_notes @notes = @notes;
+            """);
+
+        var output = Run(folder, "explain", "shop.take_notes", "@notes").Output;
+
+        Assert.Contains("isn't inferred (callee) at procedures.sql:", output, StringComparison.Ordinal);
+        Assert.Contains("@notes is passed whole to shop.read_notes's @notes, which is of varchar(max): the text is converted to its code page", output, StringComparison.Ordinal);
+        Assert.Contains("  to have it inferred, pass it whole only to procedures and functions of the project whose own JSON for it is inferred, as the note says, or declare its schema under \"parameters\" in the config file\n", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void An_output_parameter_is_said_to_be_one()
     {
         using var folder = Generated(OrderSummary + "\nGO\nCREATE PROCEDURE shop.count_lines @order_id int, @lines int OUTPUT AS SELECT @lines = count(*) FROM shop.order_line AS l WHERE l.order_id = @order_id;");

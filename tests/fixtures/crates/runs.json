@@ -19,6 +19,33 @@
     { "name": "check_manifest, no ref", "procedure": "crate.check_manifest", "parameters": { "@manifest": "{}" } },
     { "name": "check_manifest, not JSON", "procedure": "crate.check_manifest", "parameters": { "@manifest": "not json" } },
     { "name": "first_sku", "procedure": "crate.first_sku", "parameters": { "@lines": "[{\"sku\":\"BOX-S\"}]" } },
-    { "name": "first_sku, none", "procedure": "crate.first_sku", "parameters": { "@lines": "[]" } }
-  ]
+    { "name": "first_sku, none", "procedure": "crate.first_sku", "parameters": { "@lines": "[]" } },
+    { "name": "place_order, lines passed on to place_lines", "procedure": "crate.place_order", "parameters": { "@order": "[{\"sku\":\"BOX-S\",\"qty\":1,\"packing\":{\"wrap\":\"paper\"}},{\"sku\":\"NOT-STOCKED\"}]" } },
+    { "name": "place_order, an empty object", "procedure": "crate.place_order", "parameters": { "@order": "{}" } },
+    { "name": "place_order, null", "procedure": "crate.place_order", "parameters": { "@order": null } },
+    { "name": "maybe_place, not confirmed, a line without a sku", "procedure": "crate.maybe_place", "parameters": { "@lines": "[{\"qty\":1},null]", "@confirm": false } },
+    { "name": "maybe_place, confirmed, a line not stocked with its packing", "procedure": "crate.maybe_place", "parameters": { "@lines": "[{\"sku\":\"NOT-STOCKED\",\"qty\":3,\"packing\":{\"wrap\":\"paper\"}}]", "@confirm": true } },
+    { "name": "maybe_place, confirmed, a stocked line with no qty or packing", "procedure": "crate.maybe_place", "parameters": { "@lines": "[{\"sku\":\"BOX-S\"}]", "@confirm": true } },
+    { "name": "maybe_place, confirm null", "procedure": "crate.maybe_place", "parameters": { "@lines": "{\"sku\":\"BOX-S\"}", "@confirm": null } },
+    { "name": "count_lines, two lines", "procedure": "crate.count_lines", "parameters": { "@lines": "[{\"sku\":\"BOX-S\"},{\"sku\":\"BOX-LLLLLLLLLLLLLLLL\"}]" } },
+    { "name": "count_lines, an empty object", "procedure": "crate.count_lines", "parameters": { "@lines": "{}" } },
+    { "name": "count_lines, no lines", "procedure": "crate.count_lines", "parameters": { "@lines": "[]" } },
+    { "name": "list_lines, one object", "procedure": "crate.list_lines", "parameters": { "@lines": "{\"sku\":\"BOX-S\",\"qty\":-32768}" } },
+    { "name": "list_lines, a null sku and no qty", "procedure": "crate.list_lines", "parameters": { "@lines": "[{\"sku\":null}]" } },
+    { "name": "list_packed, a line and its packing", "procedure": "crate.list_packed", "parameters": { "@lines": "[{\"sku\":\"BOX-S\",\"packing\":[1]}]" } },
+    { "name": "list_packed, no packing", "procedure": "crate.list_packed", "parameters": { "@lines": "[{\"sku\":\"BOX-S\"}]" } },
+    { "name": "label_note", "procedure": "crate.label_note", "parameters": { "@note": "{\"style\":\"bold\",\"text\":\"fragile\"}" } },
+    { "name": "label_note, an empty object", "procedure": "crate.label_note", "parameters": { "@note": "{}" } },
+    { "name": "note_label", "procedure": "crate.note_label", "parameters": { "@note": "{\"text\":\"fragile\"}" } },
+    { "name": "note_label, an empty object", "procedure": "crate.note_label", "parameters": { "@note": "{}" } },
+    { "name": "restamp", "procedure": "crate.restamp", "parameters": { "@options": "{\"mode\":\"fast\"}" } },
+    { "name": "restamp, an empty object", "procedure": "crate.restamp", "parameters": { "@options": "{}" } },
+    { "name": "ping, no depth", "procedure": "crate.ping", "parameters": { "@doc": "{\"depth\":0}" } },
+    { "name": "pong, no depth", "procedure": "crate.pong", "parameters": { "@doc": "{\"depth\":0}" } },
+    { "name": "stamp", "procedure": "crate.stamp", "parameters": { "@doc": "{\"ref\":\"M-1\"}" } }
+  ],
+  "notRun": {
+    "crate.place_later": "It calls a procedure the fixture leaves out on purpose, so every call fails (2812).",
+    "crate.try_place": "The error it catches dooms the transaction the generated functions' runs share (3998), and without it no run reaches the missing result; CalleeReadObservationTests observes a call inside TRY."
+  }
 }

@@ -76,6 +76,9 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     /// <summary>The procedures' and functions' parameters declared to hold JSON of a schema.</summary>
     public DeclaredParameters DeclaredParameters => field ??= new(model, parameters, Reads);
 
+    /// <summary>What each procedure and function reads of its parameters as JSON (0.49), read once, a callee before its callers.</summary>
+    public ParameterReads.Contents ParameterContents => field ??= new(model, p => DeclaredParameters.Content(p) is not null);
+
     /// <summary>The CLR functions' values and table functions' columns declared to return JSON of a schema.</summary>
     public DeclaredFunctions DeclaredFunctions => field ??= new(model, declaredFunctions, Reads);
 

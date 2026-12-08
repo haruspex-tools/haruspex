@@ -18,3 +18,16 @@ JSON each run sends, so the runs carry the edges: a `smallint` at both its bound
 | `crate.label_crate` | a `varchar(10)` column under a UTF-8 collation, which counts bytes where the schema counts characters |
 | `crate.check_manifest` | `ISJSON(@manifest)`, a use other than a read, which lets text that isn't JSON through: the parameter stays a string |
 | `crate.first_sku` | a path with an index step, which isn't read: the parameter stays a string |
+| `crate.place_order` | the order passed whole to `crate.place_lines` by a call certain to run: it takes what `place_lines` reads, `sku` required |
+| `crate.maybe_place` | the same call in an `IF`, which may not run: the keys are taken, none required |
+| `crate.try_place` | the same call in `TRY`, whose `CATCH` takes a missing `sku`: none required |
+| `crate.count_lines` | the scalar function `crate.line_count` as the whole select list, its strict read in its last `RETURN`: `sku` required |
+| `crate.list_lines` | the inline function `crate.lines_of` as the only source, whose own query reads every row: `sku` required |
+| `crate.list_packed` | the multi-statement function `crate.packed` read under a `WHERE`, so not claimed certain: none required |
+| `crate.restamp` | the options passed as `OUTPUT` to `crate.stamp`, which may replace them: the parameter stays a string |
+| `crate.label_note` | an `nvarchar` note passed to `crate.note_label`'s `varchar` one, which replaces characters outside its code page: the parameter stays a string |
+| `crate.ping`, `crate.pong` | each passes the document to the other, a cycle, which isn't followed: each stays a string |
+| `crate.place_later` | a call of a procedure the project doesn't have, so every call fails (2812): the parameter stays a string |
+
+The functions `crate.line_count`, `crate.lines_of` and `crate.packed`, and the procedures `crate.stamp` and
+`crate.note_label`, are there to be called; a function's parameters are inferred only for its callers.

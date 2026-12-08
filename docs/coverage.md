@@ -629,7 +629,7 @@ Each construct as ScriptDom names it. What a modelled construct gives is explain
 
 | Syntax | Node | Claim | What it gives |
 |---|---|---|---|
-| `EXEC procedure` | `ExecutableProcedureReference` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#calls) | The procedure called, whose result sets arrive where it is called. |
+| `EXEC procedure` | `ExecutableProcedureReference` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#calls) | The procedure called, whose result sets arrive where it is called; a JSON parameter passed to it whole takes what it reads of it. |
 | `EXEC ( 'string' )` | `ExecutableStringList` | unknown, `dynamic-sql` | Dynamic SQL, which can't be read, so the results after it can't be listed. |
 | `EXEC … WITH RECOMPILE` | `ExecuteOption` | read, changing no result | Changes no result. |
 | `EXEC … WITH RESULT SETS` | `ResultSetsExecuteOption` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#result-sets-a-call-declares) | The declared result sets type the call whatever runs, dynamic SQL included, since the server enforces them: any other number of sets fails the call. NONE is no result set, and UNDEFINED is as no clause. |
@@ -812,7 +812,7 @@ And these 245 statements aren't modelled: each ends what haruspex can list, so t
 | `CROSS JOIN` | `UnqualifiedJoinType.CrossJoin` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#cross-join-and-full-outer-join) | Both sides' columns as they are. |
 | `CROSS APPLY` | `UnqualifiedJoinType.CrossApply` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#apply) | Both sides' columns as they are. |
 | `OUTER APPLY` | `UnqualifiedJoinType.OuterApply` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#apply) | The right side's columns may be NULL. |
-| `table-valued function` | `SchemaObjectFunctionTableReference` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#table-valued-functions) | A function of the project's returns its declared or inferred columns; t.c.nodes( … ) AS n (c) is XML's nodes(), read as XML values says. |
+| `table-valued function` | `SchemaObjectFunctionTableReference` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#table-valued-functions) | A function of the project's returns its declared or inferred columns, and a JSON parameter passed to it whole takes what it reads of it; t.c.nodes( … ) AS n (c) is XML's nodes(), read as XML values says. |
 | `GENERATE_SERIES, STRING_SPLIT, REGEXP_MATCHES, REGEXP_SPLIT_TO_TABLE` | `GlobalFunctionTableReference` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#generate_series) in part; otherwise unknown, [`unsupported-source`](diagnostics/HAR2006.md) | GENERATE_SERIES gives value, of its arguments' type; STRING_SPLIT value, of its string's type, and ordinal with 1; REGEXP_MATCHES its match_id, positions, match_value and substring_matches, and REGEXP_SPLIT_TO_TABLE value and ordinal, each never null; a form they refuse, such as STRING_SPLIT with an ordinal flag other than 0 or 1, isn't modelled. |
 | `OPENJSON` | `OpenJsonTableReference` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#openjson) | Its WITH columns as declared, or key, value and type. |
 | `( DELETE … OUTPUT ) AS t` | `DataModificationTableReference` | unknown, [`unsupported-statement`](diagnostics/HAR2001.md) | The nested write fires its own table's triggers, which aren't followed, so the INSERT it stands in ends what haruspex can list. |

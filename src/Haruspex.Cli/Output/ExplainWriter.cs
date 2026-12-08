@@ -307,7 +307,7 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
         if (parameter.Type is IrUnknownType unknown)
             Say(output, $"  unknown {IrWireNames.Of(unknown.Reason)}: {IrReasons.Text(unknown.Reason)}");
         if (parameter.InferredContent is { } content)
-            Say(output, $"  holds JSON inferred from what the body reads: {IrClaimText.Type(content)}; a value is refused only where a read certain to run fails on it, or no read keeps it");
+            Say(output, $"  holds JSON inferred from what the body reads, and what the procedures and functions it passes it to whole read: {IrClaimText.Type(content)}; a value is refused only where a read certain to run fails on it, or no read keeps it");
         if (parameter.ContentNotInferred is { } why)
         {
             Say(output, $"  the body reads it as JSON, but its JSON isn't inferred ({IrWireNames.Of(why.Because)}) at {why.At}: {why.Detail}");
@@ -315,6 +315,8 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
             Say(output, why.Because switch
             {
                 IrNotInferredBecause.OtherUse => "  to have it inferred, make every use of it a JSON read (OPENJSON, JSON_VALUE or JSON_QUERY with a literal path of keys), or declare its schema under \"parameters\" in the config file",
+                // The note names the callee and its own reason; a callee outside the project, or SQL Server's own, can't be changed.
+                IrNotInferredBecause.Callee => "  to have it inferred, pass it whole only to procedures and functions of the project whose own JSON for it is inferred, as the note says, or declare its schema under \"parameters\" in the config file",
                 IrNotInferredBecause.IsJsonTest => "  to have it inferred, remove the ISJSON test, since OPENJSON, JSON_VALUE and JSON_QUERY fail on text that isn't JSON themselves (13609), or declare its schema under \"parameters\" in the config file",
                 _ => "  to have it inferred, give each path into it as a literal of keys alone, or declare its schema under \"parameters\" in the config file",
             });

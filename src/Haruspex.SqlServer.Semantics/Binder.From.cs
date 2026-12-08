@@ -508,6 +508,14 @@ public sealed partial class Binder
     /// <summary>
     /// The function a call in FROM names. An unqualified name resolves as a table's does (<see cref="SchemaNames.Resolve"/>).
     /// </summary>
+    /// <summary>The function a table source names, as <c>FROM</c> binds it: one of the project, or why it isn't one.</summary>
+    /// <param name="name">The name as written.</param>
+    public Callee BindFunction(SchemaObjectName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Callee(name);
+    }
+
     private Callee Callee(SchemaObjectName name)
     {
         if (name.ServerIdentifier is not null || name.DatabaseIdentifier is not null)

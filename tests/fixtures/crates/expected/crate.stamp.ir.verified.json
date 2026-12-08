@@ -1,0 +1,34 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/stamp.sql": "7830718542ab9a47237f1c940fb4f1976423149883f46bb98728816ba7c74863"
+    }
+  },
+  "objects": [
+    {
+      "id": "crate.stamp",
+      "name": "Stamp",
+      "kind": "procedure",
+      "at": "procedures/stamp.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@doc",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "hasDefault": false,
+          "output": true
+        }
+      ],
+      "results": []
+    }
+  ],
+  "types": {},
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

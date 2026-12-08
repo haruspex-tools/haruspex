@@ -1,0 +1,199 @@
+{
+  "irVersion": "0.49",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "functions/line_count.sql": "da4bd9711e137e9b520e77492e71d54e7a5a681d2f8c74e905734407cf9a488b",
+      "procedures/count_lines.sql": "06e6b6404bca9d2cc18d357ba677429d696369427ea785bfb9a3aa4aa6c18080"
+    }
+  },
+  "objects": [
+    {
+      "id": "crate.count_lines",
+      "name": "CountLines",
+      "kind": "procedure",
+      "at": "procedures/count_lines.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@lines",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "inferredContent": {
+            "kind": "union",
+            "variants": [
+              {
+                "ref": "CountLinesLines"
+              },
+              {
+                "ref": "CountLinesLines2"
+              },
+              {
+                "kind": "array",
+                "items": {
+                  "ref": "CountLinesLines3"
+                }
+              }
+            ]
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "CountLinesRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "CountLinesLines": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.count_lines",
+        "path": "parameters.@lines<json>"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(20)",
+                "maxLength": {
+                  "value": 20,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(20)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "functions/line_count.sql:6:45",
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku') reads JSON null as NULL."
+            }
+          ]
+        }
+      ]
+    },
+    "CountLinesLines2": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.count_lines",
+        "path": "parameters.@lines<json>"
+      },
+      "fields": []
+    },
+    "CountLinesLines3": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.count_lines",
+        "path": "parameters.@lines<json>[]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(20)",
+                "maxLength": {
+                  "value": 20,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(20)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "functions/line_count.sql:6:45",
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku') reads JSON null as NULL."
+            }
+          ]
+        }
+      ]
+    },
+    "CountLinesRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.count_lines",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "lines",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "function-result",
+              "at": "procedures/count_lines.sql:4:8"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

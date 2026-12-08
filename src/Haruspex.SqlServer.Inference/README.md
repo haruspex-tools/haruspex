@@ -2695,8 +2695,9 @@ claimed to send it, until it is assigned ([decision 0143](../../docs/decisions/0
 
 ## JSON inferred for a parameter
 
-The code is `ParameterReads.cs`, called from `ProcedureCalls.Walk`; observed in `ParameterReadObservationTests`, and tested in
-`ParameterReadTests` and, through the generated function, `MssqlFunctionTests`. The fixture is
+The code is `ParameterReads.cs` and `ParameterReads.Callees.cs`, called from `ProcedureCalls.Walk`; observed in
+`ParameterReadObservationTests` and `CalleeReadObservationTests`, and tested in `ParameterReadTests`, `CalleeReadTests` and,
+through the generated function, `MssqlFunctionTests`. The fixture is
 `tests/fixtures/crates`. Why: [decision 0181](../../docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md).
 A procedure's input parameter of a string type or `json`, with no declared content and not table-valued, whose every use is an
 `OPENJSON`, `JSON_VALUE` or `JSON_QUERY` read of it at a literal path of keys, or an `IS NULL` test, takes the JSON those reads
@@ -2719,7 +2720,17 @@ accept. The schema refuses a value only where a read certain to run fails on it,
   by `ISJSON` (`IrNotInferredBecause.IsJsonTest`), which lets the procedure handle text that isn't JSON; and a path that isn't a
   literal or has an index step (`IrNotInferredBecause.PathNotRead`). Where the body reads the parameter as JSON anywhere, the IR
   parameter's `contentNotInferred` says which stops it and where, and `explain` names what to change.
-- **What a caller sends.** `ParameterShape.InferredContent`, written as the IR parameter's `inferredContent`.
+- **Passed on whole** to a procedure or function of the project (`EXEC`, `INSERT … EXEC`, a table-valued function in `FROM`, a
+  scalar function's call), the parameter takes what the callee reads of its own parameter (`ParameterReads.Contents.Passed`,
+  memoised per routine). The callee's tree joins the caller's root (`Node.Absorb`): what it keeps always, what it fails on only
+  where the call is certain to run, by the rules above. A function's body is read by its form (`ParameterReads.Form`): a
+  multi-statement table-valued function's as a procedure's; a scalar function's with only a last `RETURN`, after no `IF`,
+  `WHILE` or `TRY`, certain; an inline function's select list never certain. The argument's type must carry the JSON
+  unchanged to the target's (`Contents.Converted`). Where the callee can't be read, its target is `OUTPUT` or declared, it
+  doesn't infer the target, the types don't carry the JSON, or the calls form a cycle other than a routine calling itself with
+  the same parameter, the parameter stays a string with `IrNotInferredBecause.Callee`, saying which callee and why.
+- **What a caller sends.** `ParameterShape.InferredContent`, written as the IR parameter's `inferredContent`. A function's
+  parameters are inferred only for its callers: a function isn't an IR object.
 
 ## Calls to REST endpoints
 

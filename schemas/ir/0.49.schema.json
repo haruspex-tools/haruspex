@@ -1988,7 +1988,8 @@
           "enum": [
             "other-use",
             "isjson-test",
-            "path-not-read"
+            "path-not-read",
+            "callee"
           ]
         },
         "detail": {

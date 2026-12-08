@@ -33,6 +33,7 @@ public static class IrWireNames
         IrNotInferredBecause.OtherUse => "other-use",
         IrNotInferredBecause.IsJsonTest => "isjson-test",
         IrNotInferredBecause.PathNotRead => "path-not-read",
+        IrNotInferredBecause.Callee => "callee",
     };
 
     /// <summary>A scalar's format (<c>format</c>).</summary>

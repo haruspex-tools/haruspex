@@ -1,0 +1,47 @@
+{
+  "irVersion": "0.49",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/place_later.sql": "b67de20167b387df69c3d81c95a8ddd5ff3942129ce7b2f9f9b59a02359451d4"
+    }
+  },
+  "objects": [
+    {
+      "id": "crate.place_later",
+      "name": "PlaceLater",
+      "kind": "procedure",
+      "at": "procedures/place_later.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@lines",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "contentNotInferred": {
+            "because": "callee",
+            "detail": "@lines is passed whole here to a procedure whose JSON can't be taken: EXEC crate.not_built @lines = @lines runs crate.not_built, which is not a procedure of the project.",
+            "at": "procedures/place_later.sql:5:31"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": null
+    }
+  ],
+  "types": {},
+  "unknowns": [
+    {
+      "object": "crate.place_later",
+      "path": "results",
+      "reason": "missing-procedure",
+      "detail": "EXEC crate.not_built @lines = @lines runs crate.not_built, which is not a procedure of the project.",
+      "at": "procedures/place_later.sql:5:1"
+    }
+  ],
+  "overrides": [],
+  "folds": {}
+}

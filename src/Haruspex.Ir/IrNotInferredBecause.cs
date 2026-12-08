@@ -18,4 +18,11 @@ public enum IrNotInferredBecause
 
     /// <summary>A read whose path isn't a literal of keys alone: a variable, an index, a wildcard, or text the reader doesn't read.</summary>
     PathNotRead,
+
+    /// <summary>
+    /// Passed whole to a procedure or function whose own JSON for it can't be taken (6n-b): one outside the project, not found,
+    /// recursive, declared, taking it as <c>OUTPUT</c> or through a conversion that changes its text, or whose parameter is itself
+    /// not inferred. The detail names the callee and its reason.
+    /// </summary>
+    Callee,
 }

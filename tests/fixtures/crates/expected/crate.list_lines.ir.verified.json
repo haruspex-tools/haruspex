@@ -1,0 +1,299 @@
+{
+  "irVersion": "0.49",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "functions/lines_of.sql": "8d8e9435cbc9de0baf732f627ca0645558d7e04a781df902fcd254c1d94510ef",
+      "procedures/list_lines.sql": "7b7eddd43e47908d4c8732b5637d93de744b86696e747d61a66604dc7956e77a"
+    }
+  },
+  "objects": [
+    {
+      "id": "crate.list_lines",
+      "name": "ListLines",
+      "kind": "procedure",
+      "at": "procedures/list_lines.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@lines",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "inferredContent": {
+            "kind": "union",
+            "variants": [
+              {
+                "ref": "ListLinesLines"
+              },
+              {
+                "ref": "ListLinesLines2"
+              },
+              {
+                "kind": "array",
+                "items": {
+                  "ref": "ListLinesLines3"
+                }
+              }
+            ]
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "ListLinesRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "ListLinesLines": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.list_lines",
+        "path": "parameters.@lines<json>"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(20)",
+                "maxLength": {
+                  "value": 20,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(20)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "functions/lines_of.sql:5:29",
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty smallint '$.qty') reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "qty",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "number",
+                "format": "int16",
+                "sql": "smallint",
+                "min": {
+                  "value": -32768,
+                  "inclusive": true,
+                  "from": {
+                    "type": "smallint"
+                  }
+                },
+                "max": {
+                  "value": 32767,
+                  "inclusive": true,
+                  "from": {
+                    "type": "smallint"
+                  }
+                }
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "functions/lines_of.sql:5:29",
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty smallint '$.qty') reads JSON null as NULL."
+            }
+          ]
+        }
+      ]
+    },
+    "ListLinesLines2": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.list_lines",
+        "path": "parameters.@lines<json>"
+      },
+      "fields": []
+    },
+    "ListLinesLines3": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.list_lines",
+        "path": "parameters.@lines<json>[]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string",
+                "sql": "varchar(20)",
+                "maxLength": {
+                  "value": 20,
+                  "unit": "utf16",
+                  "from": {
+                    "type": "varchar(20)"
+                  }
+                }
+              },
+              {
+                "kind": "number"
+              },
+              {
+                "kind": "boolean"
+              }
+            ]
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "functions/lines_of.sql:5:29",
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty smallint '$.qty') reads JSON null as NULL."
+            }
+          ]
+        },
+        {
+          "name": "qty",
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "number",
+                "format": "int16",
+                "sql": "smallint",
+                "min": {
+                  "value": -32768,
+                  "inclusive": true,
+                  "from": {
+                    "type": "smallint"
+                  }
+                },
+                "max": {
+                  "value": 32767,
+                  "inclusive": true,
+                  "from": {
+                    "type": "smallint"
+                  }
+                }
+              }
+            ]
+          },
+          "presence": "optional",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "functions/lines_of.sql:5:29",
+              "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty smallint '$.qty') reads JSON null as NULL."
+            }
+          ]
+        }
+      ]
+    },
+    "ListLinesRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "crate.list_lines",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "kind": "string",
+            "sql": "varchar(20)",
+            "maxLength": {
+              "value": 20,
+              "unit": "bytes",
+              "from": {
+                "type": "varchar(20)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "functions/lines_of.sql:5:52"
+            }
+          ]
+        },
+        {
+          "name": "qty",
+          "type": {
+            "kind": "number",
+            "format": "int16",
+            "sql": "smallint",
+            "min": {
+              "value": -32768,
+              "inclusive": true,
+              "from": {
+                "type": "smallint"
+              }
+            },
+            "max": {
+              "value": 32767,
+              "inclusive": true,
+              "from": {
+                "type": "smallint"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "functions/lines_of.sql:5:84"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

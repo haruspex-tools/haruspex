@@ -28,7 +28,7 @@ public partial class IrComparisonTests
     public void A_parameter_whose_json_stops_being_inferred_is_a_change_and_another_use_that_stops_it_is_none()
     {
         var read = Infer(Place + "SELECT JSON_VALUE(@note, '$.text') AS text;");
-        var passed = Infer(Place + "SELECT JSON_VALUE(@note, '$.text') AS text;\nEXEC shop.place_note @note;");
+        var passed = Infer(Place + "SELECT JSON_VALUE(@note, '$.text') AS text;\nEXEC shop.not_built @note;");
         var printed = Infer(Place + "SELECT JSON_VALUE(@note, '$.text') AS text;\nPRINT @note;");
 
         var stopped = Assert.Single(IrComparison.Compare(read, passed), c => c.Path.StartsWith("parameters", StringComparison.Ordinal));
