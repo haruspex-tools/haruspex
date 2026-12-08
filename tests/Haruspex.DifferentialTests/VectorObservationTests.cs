@@ -189,6 +189,158 @@ public class VectorObservationTests(SqlServerFixture server)
         Assert.Equal("ok", await Outcome(scratch, "DECLARE @h vector(3, float16) = '[1,2,3]'; SELECT @h AS h;", token));
     }
 
+    /// <summary>
+    /// Vectors of 1998 items at <c>real</c>'s edges: @h every item real's largest, @g its most negative, @t its smallest above 0,
+    /// @z all 0. A sum over them passes real's range; a cosine or a largest item doesn't.
+    /// </summary>
+    private const string Edges = """
+        DECLARE @big nvarchar(max) = N'[' + REPLICATE(CAST(N'3.4028234e38,' AS nvarchar(max)), 1997) + N'3.4028234e38]';
+        DECLARE @neg nvarchar(max) = N'[' + REPLICATE(CAST(N'-3.4028234e38,' AS nvarchar(max)), 1997) + N'-3.4028234e38]';
+        DECLARE @tiny nvarchar(max) = N'[' + REPLICATE(CAST(N'1e-45,' AS nvarchar(max)), 1997) + N'1e-45]';
+        DECLARE @zero nvarchar(max) = N'[' + REPLICATE(CAST(N'0,' AS nvarchar(max)), 1997) + N'0]';
+        DECLARE @h vector(1998) = @big, @g vector(1998) = @neg, @t vector(1998) = @tiny, @z vector(1998) = @zero;
+        """;
+
+    private const string OptionsOff = "SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; ";
+
+    /// <summary>Whether a value is NULL, as the text <c>null</c> or <c>v</c>.</summary>
+    private static string IsNull(string expression, string name) => $"IIF(({expression}) IS NULL, 'null', 'v') AS {name}";
+
+    [Fact]
+    public async Task The_vector_functions_are_null_only_for_a_null_argument()
+    {
+        // A NULL vector, the NULL literal among them, or a NULL metric or norm, literal or variable, gives NULL. Anything else gives a
+        // value, a zero vector too, whose cosine distance is 1 and which VECTOR_NORMALIZE leaves as it is.
+        string[] nulls =
+        [
+            "VECTOR_DISTANCE('cosine', @v, @n)", "VECTOR_DISTANCE('dot', NULL, @v)", "VECTOR_DISTANCE(NULL, @v, @v)", "VECTOR_DISTANCE(@m, @v, @v)",
+            "VECTOR_NORM(@n, 'norm2')", "VECTOR_NORM(NULL, 'norm1')", "VECTOR_NORM(@v, NULL)", "VECTOR_NORM(@v, @m)",
+            "VECTOR_NORMALIZE(@n, 'norm2')", "VECTOR_NORMALIZE(NULL, 'norminf')", "VECTOR_NORMALIZE(@v, NULL)", "VECTOR_NORMALIZE(@v, @m)",
+        ];
+        string[] values =
+        [
+            "VECTOR_DISTANCE('cosine', @z, @z)", "VECTOR_DISTANCE('euclidean', @z, @v)", "VECTOR_DISTANCE('dot', @v, @v)",
+            "VECTOR_NORM(@z, 'norm1')", "VECTOR_NORM(@z, 'norm2')", "VECTOR_NORM(@z, 'norminf')",
+            "VECTOR_NORMALIZE(@z, 'norm1')", "VECTOR_NORMALIZE(@z, 'norm2')", "VECTOR_NORMALIZE(@z, 'norminf')",
+        ];
+        var declare = "DECLARE @v vector(3) = '[1,2,3]', @z vector(3) = '[0,0,0]', @n vector(3), @m varchar(10); ";
+        foreach (var (expression, expected) in nulls.Select(e => (e, "null")).Concat(values.Select(e => (e, "v"))))
+            Assert.Equal((expression, "a: " + expected), (expression, (await Run([], declare + "SELECT " + IsNull(expression, "a") + ";")).ToString()));
+        Assert.Equal(
+            "a,b,c: [0.0000000e+000,0.0000000e+000,0.0000000e+000],[0.0000000e+000,0.0000000e+000,0.0000000e+000],[0.0000000e+000,0.0000000e+000,0.0000000e+000]",
+            (await Run([], declare + """
+                SELECT CAST(VECTOR_NORMALIZE(@z, 'norm1') AS varchar(max)) AS a, CAST(VECTOR_NORMALIZE(@z, 'norm2') AS varchar(max)) AS b,
+                       CAST(VECTOR_NORMALIZE(@z, 'norminf') AS varchar(max)) AS c;
+                """)).ToString());
+    }
+
+    [Fact]
+    public async Task Vector_distance_and_vector_norm_are_float_and_overflow_past_real_only_where_they_sum()
+    {
+        Assert.Equal(
+            "a float, b float",
+            await Describe("DECLARE @v vector(3) = '[1,2,3]'; SELECT VECTOR_DISTANCE('cosine', @v, @v) AS a, VECTOR_NORM(@v, 'norm2') AS b"));
+
+        // A metric or norm that sums over the items overflows at real's edges: an error by default, and NULL with the caller's
+        // ANSI_WARNINGS and ARITHABORT off. VECTOR_NORMALIZE divides by the norm it sums, and overflows as VECTOR_NORM does.
+        string[] sums =
+        [
+            "VECTOR_DISTANCE('euclidean', @h, @g)", "VECTOR_DISTANCE('dot', @h, @h)", "VECTOR_DISTANCE('dot', @g, @h)",
+            "VECTOR_NORM(@h, 'norm1')", "VECTOR_NORM(@g, 'norm2')", "VECTOR_NORMALIZE(@h, 'norm1')", "VECTOR_NORMALIZE(@g, 'norm2')",
+        ];
+        foreach (var expression in sums)
+        {
+            Assert.Equal((expression, 8115), (expression, (await Run([], Edges + "SELECT " + IsNull(expression, "a") + ";")).Error));
+            Assert.Equal((expression, "a: null"), (expression, (await Run([], OptionsOff + Edges + "SELECT " + IsNull(expression, "a") + ";")).ToString()));
+        }
+
+        // The cosine metric and the norminf norm, read in any case (a metric with trailing spaces too), don't overflow at the edges, largest or
+        // smallest, of one sign or of two.
+        string[] bounded =
+        [
+            "VECTOR_DISTANCE('cosine', @h, @g)", "VECTOR_DISTANCE('cosine', @h, @h)", "VECTOR_DISTANCE('COSINE', @g, @g)",
+            "VECTOR_DISTANCE('cosine', @t, @t)", "VECTOR_DISTANCE('Cosine  ', @t, @h)", "VECTOR_DISTANCE('cosine', @t, @g)",
+            "VECTOR_NORM(@h, 'norminf')", "VECTOR_NORM(@g, 'NormInf')", "VECTOR_NORM(@t, 'norminf')",
+            "VECTOR_NORMALIZE(@h, 'norminf')", "VECTOR_NORMALIZE(@g, 'NORMINF')", "VECTOR_NORMALIZE(@t, 'norminf')",
+        ];
+        foreach (var expression in bounded)
+            Assert.Equal((expression, "a: v"), (expression, (await Run([], Edges + "SELECT " + IsNull(expression, "a") + ";")).ToString()));
+    }
+
+    [Fact]
+    public async Task A_vector_scaled_by_its_norm_keeps_its_dimensions_and_a_zero_vector_stays_zero()
+    {
+        // Stored, its type is the argument's vector(n); SqlClient, which negotiates vectors, is told so. Of a zero vector, the zero
+        // vector (above, The_vector_functions_are_null_only_for_a_null_argument).
+        Assert.Equal("a vector(3), b vector(1998)", await Describe("DECLARE @v vector(3) = '[3,4,0]', @w vector(1998); SELECT VECTOR_NORMALIZE(@v, 'norm2') AS a, VECTOR_NORMALIZE(@w, 'norm1') AS b"));
+        Assert.Equal(
+            "a,b,c: vector,3,float32;vector,2,float32",
+            (await Run([], """
+                DECLARE @v vector(3) = '[3,4,0]', @w vector(2) = '[1,1]';
+                SELECT VECTOR_NORMALIZE(@v, 'norm2') AS a, VECTOR_NORMALIZE(@w, 'norminf') AS b INTO dbo.obs_vec_normal;
+                SELECT TYPE_NAME(c.user_type_id) AS a, c.vector_dimensions AS b, c.vector_base_type_desc AS c
+                FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'dbo.obs_vec_normal') ORDER BY c.column_id;
+                """)).ToString());
+        Assert.Equal(
+            "a: [6.0000002e-001,8.0000001e-001,0.0000000e+000]",
+            (await Run([], "DECLARE @v vector(3) = '[3,4,0]'; SELECT CAST(VECTOR_NORMALIZE(@v, 'norm2') AS varchar(max)) AS a;")).ToString());
+    }
+
+    [Fact]
+    public async Task The_vector_functions_refuse_what_is_not_a_vector_vectors_of_two_dimensions_and_a_metric_they_do_not_know()
+    {
+        foreach (var (expression, error) in new[]
+        {
+            ("VECTOR_DISTANCE('cosine', @v, '[1,2,3]')", 8116), ("VECTOR_DISTANCE('cosine', @v, @j)", 8116), ("VECTOR_DISTANCE('cosine', 1, @v)", 8116),
+            ("VECTOR_DISTANCE(1, @v, @v)", 8116), ("VECTOR_DISTANCE('manhattan', @v, @v)", 42201), ("VECTOR_DISTANCE('cosine', @v, @w)", 42204),
+            ("VECTOR_NORM(N'[1,2,3]', 'norm2')", 8116), ("VECTOR_NORM(@v, 'norm3')", 42210), ("VECTOR_NORM(@v, 'norm2 ')", 42210),
+            ("VECTOR_NORM(@v, @mx)", 8116), ("VECTOR_DISTANCE(@mx, @v, @v)", 8116),
+            ("VECTOR_NORMALIZE(@j, 'norm2')", 8116), ("VECTOR_NORMALIZE(@v, 'cosine')", 42210),
+        })
+        {
+            Assert.Equal(
+                (expression, error),
+                (expression, (await Run([], "DECLARE @v vector(3) = '[1,2,3]', @w vector(2) = '[1,2]', @j json = '[1,2,3]', @mx nvarchar(max) = N'dot'; SELECT " + IsNull(expression, "a") + ";")).Error));
+        }
+    }
+
+    [Fact]
+    public async Task The_vector_functions_are_there_at_every_compatibility_level()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("ALTER DATABASE SCOPED CONFIGURATION SET PREVIEW_FEATURES = OFF;", token);
+        var outcomes = new List<string>();
+        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        {
+            await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
+            await scratch.ExecuteAsync("""
+                CREATE OR ALTER PROCEDURE dbo.obs_level AS
+                DECLARE @v vector(3) = '[1,2,3]';
+                SELECT VECTOR_DISTANCE('cosine', @v, @v) AS a, VECTOR_NORM(@v, 'norm2') AS b, VECTOR_NORMALIZE(@v, 'norminf') AS c,
+                       VECTORPROPERTY(@v, 'Dimensions') AS d;
+                """, token);
+            outcomes.Add($"{level}: {await Outcome(scratch, "EXEC dbo.obs_level;", token)}");
+        }
+
+        Assert.Equal(["100: ok", "110: ok", "120: ok", "130: ok", "140: ok", "150: ok", "160: ok", "170: ok"], outcomes);
+    }
+
+    [Fact]
+    public async Task Vectorproperty_is_sql_variant_and_null_for_a_property_it_does_not_know()
+    {
+        Assert.Equal("a sql_variant, b sql_variant", await Describe("DECLARE @v vector(3); SELECT VECTORPROPERTY(@v, 'Dimensions') AS a, VECTORPROPERTY(@v, 'BaseType') AS b"));
+        Assert.Equal(
+            "a,b,c,d,e,f: smallint,nvarchar,v,null,null,null",
+            (await Run([], """
+                DECLARE @v vector(3) = '[1,2,3]', @n vector(3), @p nvarchar(20);
+                SELECT CAST(SQL_VARIANT_PROPERTY(VECTORPROPERTY(@v, 'Dimensions'), 'BaseType') AS varchar(20)) AS a,
+                       CAST(SQL_VARIANT_PROPERTY(VECTORPROPERTY(@v, 'baseType'), 'BaseType') AS varchar(20)) AS b,
+                       IIF(VECTORPROPERTY(@v, 'Dimensions') IS NULL, 'null', 'v') AS c, IIF(VECTORPROPERTY(@n, 'Dimensions') IS NULL, 'null', 'v') AS d,
+                       IIF(VECTORPROPERTY(@v, 'Nonsense') IS NULL, 'null', 'v') AS e, IIF(VECTORPROPERTY(@v, @p) IS NULL, 'null', 'v') AS f;
+                """)).ToString());
+    }
+
     /// <summary>Whether a batch runs in a test's own database: <c>ok</c>, or the number of the error it gives.</summary>
     private static async Task<string> Outcome(ScratchDatabase scratch, string batch, CancellationToken token)
     {

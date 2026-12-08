@@ -15,8 +15,8 @@ type something, it claims nothing about it, and the unknown's reason links to wh
 | What | Count |
 |---|---:|
 | Built-in functions the reference documents | 340 |
-| In the catalogue | 243 |
-| Not in it, and unknown where they are called | 95 |
+| In the catalogue | 247 |
+| Not in it, and unknown where they are called | 91 |
 | Not in it, and read without an unknown, as a condition that proves nothing | 2 |
 | Constructs ScriptDom parses | 567 |
 | Modelled, wholly or in part | 183 |
@@ -580,15 +580,15 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### Vector functions
 
-0 of 5 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/vector-functions-transact-sql?view=sql-server-ver17).
+4 of 5 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/vector-functions-transact-sql?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
-| `VECTOR_DISTANCE` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `VECTOR_DISTANCE` | `scalar.vector_distance` | float; NULL past real's range unless the metric is the literal 'cosine' | `arithmetic-overflow` | [The_vector_functions_are_null_only_for_a_null_argument](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs), [Vector_distance_and_vector_norm_are_float_and_overflow_past_real_only_where_they_sum](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs), [The_vector_functions_refuse_what_is_not_a_vector_vectors_of_two_dimensions_and_a_metric_they_do_not_know](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs), [The_vector_functions_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs) |
 | `VECTOR_SEARCH` | | not modelled: unknown, [`unsupported-source`](diagnostics/HAR2006.md) | | |
-| `VECTOR_NORM` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `VECTOR_NORMALIZE` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `VECTORPROPERTY` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `VECTOR_NORM` | `scalar.vector_norm` | float; NULL past real's range unless the norm is the literal 'norminf' | `arithmetic-overflow` | [The_vector_functions_are_null_only_for_a_null_argument](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs), [Vector_distance_and_vector_norm_are_float_and_overflow_past_real_only_where_they_sum](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs), [The_vector_functions_refuse_what_is_not_a_vector_vectors_of_two_dimensions_and_a_metric_they_do_not_know](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs), [The_vector_functions_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs) |
+| `VECTOR_NORMALIZE` | `scalar.vector_normalize` | vector of its argument's dimensions, JSON text of reals; NULL past real's range unless the norm is the literal 'norminf' | `arithmetic-overflow` | [The_vector_functions_are_null_only_for_a_null_argument](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs), [A_vector_scaled_by_its_norm_keeps_its_dimensions_and_a_zero_vector_stays_zero](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs), [The_vector_functions_refuse_what_is_not_a_vector_vectors_of_two_dimensions_and_a_metric_they_do_not_know](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs), [The_vector_functions_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs) |
+| `VECTORPROPERTY` | `scalar.vectorproperty` | not modelled: sql_variant |  | [Vectorproperty_is_sql_variant_and_null_for_a_property_it_does_not_know](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs), [The_vector_functions_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs) |
 
 ### In the catalogue, not in the reference's list of functions
 

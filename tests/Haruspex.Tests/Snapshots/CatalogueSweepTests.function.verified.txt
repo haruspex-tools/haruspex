@@ -7621,6 +7621,206 @@ JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, 'ab') -> unknown 
 JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, N'ab') -> int number/int32 {[0 100]}
 JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, 1e0) -> unknown unsupported-expression: JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, 1e0): SQL Server refuses a value that is not a string, a max string, and a varchar beside an nvarchar.
 JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, $1) -> unknown unsupported-expression: JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, $1): SQL Server refuses a value that is not a string, a max string, and a varchar beside an nvarchar.
+VECTOR_DISTANCE(bt, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: bt: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(ti, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: ti: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(si, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: si: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(i, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: i: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(bi, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: bi: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(d52, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: d52: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(d380, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: d380: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(d3838, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: d3838: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(n102, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: n102: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(m, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: m: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(sm, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: sm: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(f, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: f: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(r, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: r: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(f24, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: f24: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(f25, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: f25: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(c3, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> float number/float null:arithmetic-overflow
+VECTOR_DISTANCE(v10, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> float number/float null:arithmetic-overflow
+VECTOR_DISTANCE(vx, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: vx: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(nc3, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> float number/float null:arithmetic-overflow
+VECTOR_DISTANCE(nv10, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> float number/float null:arithmetic-overflow
+VECTOR_DISTANCE(nvx, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: nvx: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(dt, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: dt: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(tm3, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: tm3: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(dtm, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: dtm: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(dt23, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: dt23: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(sdt, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: sdt: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(dto3, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: dto3: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(u, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: u: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(bin4, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: bin4: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(vb10, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: vb10: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(x, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: x: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(sv, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+VECTOR_DISTANCE(j, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown (no unknown recorded)
+VECTOR_DISTANCE(1, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: 1: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(12345, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: 12345: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE(2.50, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: 2.50: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE('ab', CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: 'ab': SQL Server refuses the metric 'ab'.
+VECTOR_DISTANCE(N'ab', CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: N'ab': SQL Server refuses the metric 'ab'.
+VECTOR_DISTANCE(1e0, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: 1e0: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE($1, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: $1: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_DISTANCE('cosine', bt, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', bt, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', ti, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', ti, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', si, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', si, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', i, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', i, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', bi, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', bi, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', d52, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', d52, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', d380, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', d380, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', d3838, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', d3838, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', n102, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', n102, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', m, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', m, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', sm, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', sm, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', f, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', f, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', r, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', r, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', f24, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', f24, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', f25, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', f25, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', c3, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', c3, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', v10, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', v10, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', vx, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', vx, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', nc3, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', nc3, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', nv10, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', nv10, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', nvx, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', nvx, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', dt, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', dt, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', tm3, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', tm3, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', dtm, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', dtm, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', dt23, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', dt23, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', sdt, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', sdt, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', dto3, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', dto3, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', u, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', u, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', bin4, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', bin4, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', vb10, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', vb10, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', x, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', x, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', sv, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+VECTOR_DISTANCE('cosine', j, CAST('[1,2,3]' AS vector(3))) -> unknown (no unknown recorded)
+VECTOR_DISTANCE('cosine', 1, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', 1, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', 12345, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', 12345, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', 2.50, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', 2.50, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', 'ab', CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', 'ab', CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', N'ab', CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', N'ab', CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', 1e0, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', 1e0, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_DISTANCE('cosine', $1, CAST('[1,2,3]' AS vector(3))) -> unknown unsupported-expression: VECTOR_DISTANCE('cosine', $1, CAST('[1,2,3]' AS vector(3))): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), bt) -> unknown unsupported-expression: bt: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), ti) -> unknown unsupported-expression: ti: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), si) -> unknown unsupported-expression: si: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), i) -> unknown unsupported-expression: i: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), bi) -> unknown unsupported-expression: bi: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), d52) -> unknown unsupported-expression: d52: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), d380) -> unknown unsupported-expression: d380: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), d3838) -> unknown unsupported-expression: d3838: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), n102) -> unknown unsupported-expression: n102: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), m) -> unknown unsupported-expression: m: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), sm) -> unknown unsupported-expression: sm: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), f) -> unknown unsupported-expression: f: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), r) -> unknown unsupported-expression: r: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), f24) -> unknown unsupported-expression: f24: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), f25) -> unknown unsupported-expression: f25: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), c3) -> float number/float null:arithmetic-overflow
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), v10) -> float number/float null:arithmetic-overflow
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), vx) -> unknown unsupported-expression: vx: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), nc3) -> float number/float null:arithmetic-overflow
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), nv10) -> float number/float null:arithmetic-overflow
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), nvx) -> unknown unsupported-expression: nvx: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), dt) -> unknown unsupported-expression: dt: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), tm3) -> unknown unsupported-expression: tm3: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), dtm) -> unknown unsupported-expression: dtm: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), dt23) -> unknown unsupported-expression: dt23: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), sdt) -> unknown unsupported-expression: sdt: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), dto3) -> unknown unsupported-expression: dto3: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), u) -> unknown unsupported-expression: u: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), bin4) -> unknown unsupported-expression: bin4: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), vb10) -> unknown unsupported-expression: vb10: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), x) -> unknown unsupported-expression: x: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), j) -> unknown (no unknown recorded)
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), 1) -> unknown unsupported-expression: 1: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), 12345) -> unknown unsupported-expression: 12345: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), 2.50) -> unknown unsupported-expression: 2.50: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), 'ab') -> unknown unsupported-expression: 'ab': SQL Server refuses the norm 'ab'.
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), N'ab') -> unknown unsupported-expression: N'ab': SQL Server refuses the norm 'ab'.
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), 1e0) -> unknown unsupported-expression: 1e0: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), $1) -> unknown unsupported-expression: $1: SQL Server refuses a metric or norm that is not a string or is a max string (8116).
+VECTOR_NORMALIZE(bt, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(bt, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(ti, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(ti, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(si, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(si, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(i, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(i, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(bi, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(bi, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(d52, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(d52, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(d380, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(d380, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(d3838, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(d3838, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(n102, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(n102, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(m, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(m, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(sm, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(sm, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(f, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(f, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(r, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(r, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(f24, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(f24, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(f25, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(f25, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(c3, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(c3, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(v10, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(v10, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(vx, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(vx, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(nc3, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(nc3, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(nv10, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(nv10, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(nvx, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(nvx, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(dt, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(dt, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(tm3, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(tm3, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(dtm, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(dtm, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(dt23, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(dt23, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(sdt, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(sdt, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(dto3, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(dto3, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(u, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(u, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(bin4, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(bin4, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(vb10, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(vb10, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(x, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(x, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(sv, 'norm2') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+VECTOR_NORMALIZE(j, 'norm2') -> unknown (no unknown recorded)
+VECTOR_NORMALIZE(1, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(1, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(12345, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(12345, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(2.50, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(2.50, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE('ab', 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE('ab', 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(N'ab', 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(N'ab', 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE(1e0, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE(1e0, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTOR_NORMALIZE($1, 'norm2') -> unknown unsupported-expression: VECTOR_NORMALIZE($1, 'norm2'): SQL Server refuses a value that is not a vector where it reads one.
+VECTORPROPERTY(bt, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(bt, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(ti, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(ti, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(si, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(si, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(i, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(i, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(bi, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(bi, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(d52, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(d52, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(d380, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(d380, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(d3838, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(d3838, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(n102, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(n102, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(m, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(m, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(sm, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(sm, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(f, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(f, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(r, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(r, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(f24, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(f24, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(f25, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(f25, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(c3, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(c3, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(v10, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(v10, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(vx, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(vx, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(nc3, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(nc3, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(nv10, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(nv10, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(nvx, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(nvx, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(dt, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(dt, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(tm3, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(tm3, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(dtm, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(dtm, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(dt23, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(dt23, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(sdt, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(sdt, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(dto3, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(dto3, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(u, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(u, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(bin4, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(bin4, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(vb10, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(vb10, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(x, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(x, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(sv, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(sv, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(j, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(j, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(1, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(1, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(12345, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(12345, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(2.50, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(2.50, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY('ab', 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY('ab', 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(N'ab', 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(N'ab', 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY(1e0, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(1e0, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+VECTORPROPERTY($1, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY($1, 'Dimensions'): its result is sql_variant, which is not modelled yet.
 CONCAT(bt, 'x') -> varchar(2) string {length<=2}
 CONCAT(ti, 'x') -> unknown unsupported-expression: CONCAT(ti, 'x'): an argument whose length as a string is not modelled yet.
 CONCAT(si, 'x') -> unknown unsupported-expression: CONCAT(si, 'x'): an argument whose length as a string is not modelled yet.

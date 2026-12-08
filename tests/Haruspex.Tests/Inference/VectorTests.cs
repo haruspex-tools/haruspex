@@ -163,4 +163,86 @@ public class VectorTests
         Assert.Contains(doc.Unknowns, u => u.Reason == IrUnknownReason.UnsupportedSqlType && u.Detail.Contains("vector(3)", StringComparison.Ordinal));
         Assert.Equal("text 3", Typed(doc, "near"));
     }
+
+    [Theory]
+    [InlineData("VECTOR_DISTANCE('euclidean', p.place, p.place)", true)]
+    [InlineData("VECTOR_DISTANCE('dot', p.place, p.place)", true)]
+    [InlineData("VECTOR_DISTANCE('cosine', p.place, p.place)", false)]
+    [InlineData("VECTOR_DISTANCE('COSINE', p.place, p.place)", false)]
+    [InlineData("VECTOR_DISTANCE('cosine  ', p.place, p.place)", false)]
+    [InlineData("VECTOR_DISTANCE(@metric, p.place, p.place)", true)]
+    [InlineData("VECTOR_NORM(p.place, 'norm1')", true)]
+    [InlineData("VECTOR_NORM(p.place, 'norm2')", true)]
+    [InlineData("VECTOR_NORM(p.place, 'NormInf')", false)]
+    public void A_vector_distance_or_norm_is_a_float_that_overflows_to_null_only_for_a_metric_or_norm_that_sums(string call, bool overflows)
+    {
+        // Vector_distance_and_vector_norm_are_float_and_overflow_past_real_only_where_they_sum.
+        var doc = Procedure($"DECLARE @metric varchar(10) = 'dot'; SELECT {call} AS d FROM shop.product AS p;");
+
+        var scalar = Assert.IsType<IrScalar>(Field(doc, "d").Type);
+        Assert.Equal((IrScalarKind.Number, "float"), (scalar.Kind, scalar.Sql));
+        Assert.Equal(overflows, Rules(doc, "d").Contains(IrNullRule.ArithmeticOverflow));
+        Assert.DoesNotContain(IrNullRule.NullableColumn, Rules(doc, "d"));
+    }
+
+    [Fact]
+    public void A_vector_function_is_null_where_a_vector_or_its_metric_may_be()
+    {
+        // The_vector_functions_are_null_only_for_a_null_argument.
+        var doc = Procedure("""
+            DECLARE @norm varchar(10);
+            SELECT VECTOR_DISTANCE('cosine', p.hint, p.hint) AS a, VECTOR_NORM(p.place, @norm) AS b,
+                VECTOR_NORMALIZE(p.place, 'norminf') AS c, VECTOR_NORMALIZE(p.hint, 'norminf') AS d,
+                VECTOR_DISTANCE('cosine', p.place, NULL) AS e, VECTOR_NORM(NULL, 'norminf') AS f
+            FROM shop.product AS p;
+            """);
+
+        Assert.Equal([IrNullRule.NullableColumn], Rules(doc, "a"));
+        Assert.Contains(IrNullRule.Variable, Rules(doc, "b"));
+        Assert.Empty(Field(doc, "c").NullableBecause);
+        Assert.Equal([IrNullRule.NullableColumn], Rules(doc, "d"));
+        Assert.Equal([IrNullRule.NullLiteral], Rules(doc, "e"));
+        Assert.Equal([IrNullRule.NullLiteral], Rules(doc, "f"));
+    }
+
+    [Theory]
+    [InlineData("VECTOR_NORMALIZE(p.place, 'norm2')", "text 3", true)]
+    [InlineData("VECTOR_NORMALIZE(p.hint, 'NORMINF')", "text 5", false)]
+    [InlineData("VECTOR_NORMALIZE(CAST(p.spec AS vector(7)), 'norm1')", "text 7", true)]
+    public void A_vector_scaled_by_its_norm_keeps_its_argument_s_dimensions(string call, string typed, bool overflows)
+    {
+        // A_vector_scaled_by_its_norm_keeps_its_dimensions_and_a_zero_vector_stays_zero.
+        var doc = Procedure($"SELECT {call} AS v FROM shop.product AS p;");
+
+        Assert.Equal(typed, Typed(doc, "v"));
+        Assert.Equal(overflows, Rules(doc, "v").Contains(IrNullRule.ArithmeticOverflow));
+    }
+
+    [Fact]
+    public void Vectorproperty_is_sql_variant_and_stays_unknown()
+    {
+        var doc = Procedure("SELECT VECTORPROPERTY(p.place, 'Dimensions') AS d FROM shop.product AS p;");
+
+        Assert.IsType<IrUnknownType>(Field(doc, "d").Type);
+        Assert.Contains(doc.Unknowns, u => u.Reason == IrUnknownReason.UnsupportedSqlType && u.Detail.Contains("sql_variant", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("VECTOR_DISTANCE('cosine', p.place, p.hint)")]
+    [InlineData("VECTOR_DISTANCE('cosine', p.place, p.spec)")]
+    [InlineData("VECTOR_DISTANCE('manhattan', p.place, p.place)")]
+    [InlineData("VECTOR_DISTANCE(1, p.place, p.place)")]
+    [InlineData("VECTOR_NORM(p.spec, 'norm2')")]
+    [InlineData("VECTOR_NORM(p.place, 'norm3')")]
+    [InlineData("VECTOR_NORM(p.place, 'norm2 ')")]
+    [InlineData("VECTOR_NORM(p.place, CAST(p.spec AS varchar(max)))")]
+    [InlineData("VECTOR_NORMALIZE(p.product_id, 'norm2')")]
+    [InlineData("VECTOR_NORMALIZE(NULL, 'norm2')")]
+    public void A_vector_function_call_the_server_refuses_is_not_typed(string call)
+    {
+        // The_vector_functions_refuse_what_is_not_a_vector_vectors_of_two_dimensions_and_a_metric_they_do_not_know.
+        var doc = Procedure($"SELECT {call} AS v FROM shop.product AS p;");
+
+        Assert.IsType<IrUnknownType>(Field(doc, "v").Type);
+    }
 }

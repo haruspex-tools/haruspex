@@ -185,6 +185,14 @@ internal sealed partial class Typer
 
     private const string OtherAggregates = "Checksum_agg_grouping_id_and_approx_count_distinct_are_aggregates_that_make_one_row";
 
+    private const string VectorNulls = "The_vector_functions_are_null_only_for_a_null_argument";
+
+    private const string VectorSums = "Vector_distance_and_vector_norm_are_float_and_overflow_past_real_only_where_they_sum";
+
+    private const string VectorRefusals = "The_vector_functions_refuse_what_is_not_a_vector_vectors_of_two_dimensions_and_a_metric_they_do_not_know";
+
+    private const string VectorLevels = "The_vector_functions_are_there_at_every_compatibility_level";
+
     private static FunctionTyping Typing(
         BuiltInFunction function, (int, int?)? arity, string rule, IrNullRule[] nulls, string[] observedIn,
         Func<Typer, ScalarExpression, ReadScope, Value>? type, bool readsOnlyItsArguments = true, OtherForms otherForms = OtherForms.FormNotModelled, Clause reads = Clause.None) =>
@@ -346,6 +354,12 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.EditDistanceSimilarity, (2, 2), "int, 0 to 100", [], [Fuzzy, FuzzyRanges, FuzzyRefusals, FuzzyLevels], (a, e, s) => Within(a.FuzzyMatch(Call(e), s, ScalarType.Of(BuiltInType.Int)), 0, 100, "EDIT_DISTANCE_SIMILARITY")),
         Typing(ScalarFunctions.JaroWinklerDistance, (2, 2), "float, 0 to 1", [], [Fuzzy, FuzzyRanges, FuzzyRefusals, FuzzyLevels], (a, e, s) => Within(a.FuzzyMatch(Call(e), s, ScalarType.Of(BuiltInType.Float)), 0, 1, "JARO_WINKLER_DISTANCE")),
         Typing(ScalarFunctions.JaroWinklerSimilarity, (2, 2), "int, 0 to 100", [], [Fuzzy, FuzzyRanges, FuzzyRefusals, FuzzyLevels], (a, e, s) => Within(a.FuzzyMatch(Call(e), s, ScalarType.Of(BuiltInType.Int)), 0, 100, "JARO_WINKLER_SIMILARITY")),
+
+        // ---- vectors (Typer.Vectors.cs) ----
+        Typing(ScalarFunctions.VectorDistance, (3, 3), "float; NULL past real's range unless the metric is the literal 'cosine'", [ArithmeticOverflow], [VectorNulls, VectorSums, VectorRefusals, VectorLevels], (a, e, s) => a.VectorFunction(Call(e), s, ScalarFunctions.VectorDistance)),
+        Typing(ScalarFunctions.VectorNorm, (2, 2), "float; NULL past real's range unless the norm is the literal 'norminf'", [ArithmeticOverflow], [VectorNulls, VectorSums, VectorRefusals, VectorLevels], (a, e, s) => a.VectorFunction(Call(e), s, ScalarFunctions.VectorNorm)),
+        Typing(ScalarFunctions.VectorNormalize, (2, 2), "vector of its argument's dimensions, JSON text of reals; NULL past real's range unless the norm is the literal 'norminf'", [ArithmeticOverflow], [VectorNulls, "A_vector_scaled_by_its_norm_keeps_its_dimensions_and_a_zero_vector_stays_zero", VectorRefusals, VectorLevels], (a, e, s) => a.VectorFunction(Call(e), s, ScalarFunctions.VectorNormalize)),
+        Typing(ScalarFunctions.VectorProperty, (2, 2), "not modelled: sql_variant", [], ["Vectorproperty_is_sql_variant_and_null_for_a_property_it_does_not_know", VectorLevels], (a, e, s) => a.Variant(e)),
 
         // ---- aggregates ----
         AggregateRow(AggregateFunctions.Count, (1, 1), "int", [CountOverflow], ["Count_over_more_rows_than_int_holds_is_null_under_the_callers_ansi_warnings_and_arithabort_off", OneRow, "Distinct_and_all_in_an_aggregate_keep_its_type_and_when_it_is_null"], (a, e, s) => a.Count(Call(e), s, big: false), reads: Clause.Distinct),

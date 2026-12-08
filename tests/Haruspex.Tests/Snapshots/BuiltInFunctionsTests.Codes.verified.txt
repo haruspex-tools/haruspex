@@ -211,6 +211,10 @@ scalar.edit_distance
 scalar.edit_distance_similarity
 scalar.jaro_winkler_distance
 scalar.jaro_winkler_similarity
+scalar.vector_distance
+scalar.vector_norm
+scalar.vector_normalize
+scalar.vectorproperty
 aggregate.count
 aggregate.count_big
 aggregate.sum

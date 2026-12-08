@@ -96,4 +96,67 @@ internal sealed partial class Typer
             return vector;
         return new Value(array with { MinItems = null }, vector.NullableBecause, IsLiveJson: true);
     }
+
+    /// <summary>
+    /// <c>VECTOR_DISTANCE(metric, a, b)</c>, <c>VECTOR_NORM(v, norm)</c> and <c>VECTOR_NORMALIZE(v, norm)</c>: a float, or for
+    /// <c>VECTOR_NORMALIZE</c> a vector of its argument's dimensions, NULL where a vector or the metric is (observed:
+    /// The_vector_functions_are_null_only_for_a_null_argument). Each sums over the items, as <c>float32</c>, except the
+    /// <c>cosine</c> metric and the <c>norminf</c> norm, so each else may overflow past <c>real</c>'s range: an error by default,
+    /// NULL with the caller's <c>ANSI_WARNINGS</c> and <c>ARITHABORT</c> off. Only a literal names the metric or norm here; a
+    /// variable or any other expression may name one that sums (observed:
+    /// Vector_distance_and_vector_norm_are_float_and_overflow_past_real_only_where_they_sum). <c>VECTOR_NORMALIZE</c> of a zero vector is that zero vector
+    /// (A_vector_scaled_by_its_norm_keeps_its_dimensions_and_a_zero_vector_stays_zero). The NULL literal is a NULL vector. A metric is read in
+    /// any case, with trailing spaces, and a norm in any case, without. An argument that isn't a vector, a metric or norm that
+    /// isn't a string or is a max one, vectors of two dimensions, and a literal metric or norm the server doesn't know are
+    /// refused, and are not modelled (The_vector_functions_refuse_what_is_not_a_vector_vectors_of_two_dimensions_and_a_metric_they_do_not_know).
+    /// </summary>
+    private Value VectorFunction(FunctionCall call, ReadScope scope, BuiltInFunction function)
+    {
+        var distance = function == ScalarFunctions.VectorDistance;
+        var named = distance ? call.Parameters[0] : call.Parameters[1];
+        var vectors = distance ? call.Parameters.Skip(1).ToList() : [call.Parameters[0]];
+        string[] known = distance ? ["cosine", "euclidean", "dot"] : ["norm1", "norm2", "norminf"];
+
+        var bare = vectors.Where(v => Strip(v) is NullLiteral).ToList();
+        var (values, unknown) = Arguments(vectors.Except(bare), scope);
+        if (unknown is not null)
+            return unknown;
+        var dimensions = values.Select(DimensionsOf).ToList();
+        if (dimensions.Any(n => n is null))
+            return NotModelled(call, "SQL Server refuses a value that is not a vector where it reads one.");
+        if (dimensions.Distinct().Count() > 1)
+            return NotModelled(call, "SQL Server refuses vectors of two dimensions (42204).");
+        if (values.Count == 0 && function == ScalarFunctions.VectorNormalize)
+            return NotModelled(call, "the dimensions of VECTOR_NORMALIZE of the NULL literal are not modelled.");
+
+        var because = NullReasons.Join(Reasons(values), [.. bare.Select(v => new IrNullReason(IrNullRule.NullLiteral, At(v).ToString()))]);
+        string? literal = null;
+        if (Strip(named) is NullLiteral)
+        {
+            because = NullReasons.Join(because, [new IrNullReason(IrNullRule.NullLiteral, At(named).ToString())]);
+        }
+        else
+        {
+            var (metric, metricUnknown) = Arguments([named], scope);
+            if (metricUnknown is not null)
+                return metricUnknown;
+            if (TypeOf(metric[0]) is not { IsString: true, IsMax: false })
+                return NotModelled(named, "SQL Server refuses a metric or norm that is not a string or is a max string (8116).");
+            if (LiteralOf(named) is ({ } text and StringLiteral, false))
+            {
+                var written = distance ? text.Value.TrimEnd(' ') : text.Value;
+                literal = known.FirstOrDefault(k => k.Equals(written, StringComparison.OrdinalIgnoreCase));
+                if (literal is null)
+                    return NotModelled(named, $"SQL Server refuses the {(distance ? "metric" : "norm")} '{text.Value}'.");
+            }
+
+            because = NullReasons.Join(because, metric[0].NullableBecause);
+        }
+
+        if (literal is not ("cosine" or "norminf"))
+            because = NullReasons.Join(because, Overflow(call));
+        if (function == ScalarFunctions.VectorNormalize)
+            return new Value(values[0].Shape, because, IsLiveJson: true);
+        return Typed(ScalarType.Of(BuiltInType.Float), because, call);
+    }
 }

@@ -142,6 +142,8 @@ internal static class AutoPlacement
         "IS_MEMBER(A.s)", "IS_ROLEMEMBER(A.s, B.s)", "IS_SRVROLEMEMBER(A.s)", "HAS_PERMS_BY_NAME(A.s, 'OBJECT', 'SELECT')",
         "HAS_DBACCESS(A.s)", "PERMISSIONS(A.n)", "PERMISSIONS()", "USER_ID(A.s)", "USER_ID()", "PWDENCRYPT(A.s)",
         "PWDCOMPARE(A.s, 0x0200)", "LOGINPROPERTY(A.s, 'IsLocked')",
+        "VECTOR_DISTANCE('cosine', CAST(A.mx AS vector(1)), CAST(B.mx AS vector(1)))", "VECTOR_NORM(CAST(A.mx AS vector(1)), 'norm2')",
+        "VECTOR_NORMALIZE(CAST(A.mx AS vector(1)), 'norminf')", "VECTORPROPERTY(CAST(A.mx AS vector(1)), 'Dimensions')",
     ];
 
     /// <summary>

@@ -3661,6 +3661,32 @@ collation, so a call is typed as where its collation is a Windows one, since any
 ([decision 0157](../../docs/decisions/0157-a-function-claims-what-holds-wherever-its-value-is-read.md);
 `The_fuzzy_matching_functions_refuse_max_strings_of_two_kinds_other_types_and_a_sql_collation`).
 
+### Vector functions
+
+SQL Server 2025's vector functions (`Typer.Vectors.cs`), observed in `VectorObservationTests`. They need no `PREVIEW_FEATURES`
+and are there at every compatibility level from 100 (`The_vector_functions_are_there_at_every_compatibility_level`). Each is
+NULL only where a vector, the metric or the norm is, the NULL literal among them, a zero vector giving a value
+(`The_vector_functions_are_null_only_for_a_null_argument`). A vector is read as it is declared (see "Vectors").
+
+- **`VECTOR_DISTANCE(metric, a, b)`** and **`VECTOR_NORM(v, norm)`**: `float`. Each sums over the items as `float32`, so past
+  `real`'s range it overflows: an error by default, and NULL with the caller's `ANSI_WARNINGS` and `ARITHABORT` off
+  (`arithmetic-overflow`). The `cosine` metric and the `norminf` norm don't sum, and don't overflow at `real`'s largest,
+  most negative and smallest items, so a literal `'cosine'` or `'norminf'`, in any case (and the metric with trailing spaces,
+  which a norm may not have), gives no such reason. A variable or any other expression may name a metric or norm that sums, so it keeps the reason
+  (`Vector_distance_and_vector_norm_are_float_and_overflow_past_real_only_where_they_sum`).
+- **`VECTOR_NORMALIZE(v, norm)`**: a vector of its argument's dimensions, as "Vectors" types one, which SQL Server stores as
+  that `vector(n)`. It divides by the norm, and overflows as `VECTOR_NORM` does; a zero vector stays the zero vector
+  (`A_vector_scaled_by_its_norm_keeps_its_dimensions_and_a_zero_vector_stays_zero`). Of the NULL literal, whose dimensions aren't
+  known here, it is not modelled.
+- **`VECTORPROPERTY(v, property)`**: `sql_variant`, and unknown (`unsupported-sql-type`), as the other functions of the type are
+  (`Vectorproperty_is_sql_variant_and_null_for_a_property_it_does_not_know`).
+
+A value that isn't a vector where one is read, text and `json` among them, a metric or norm that isn't a string or is a max
+one, vectors of
+two dimensions, and a literal metric or norm the server doesn't know (42201, 42210) the server refuses, and those are not
+modelled (`The_vector_functions_refuse_what_is_not_a_vector_vectors_of_two_dimensions_and_a_metric_they_do_not_know`).
+`VECTOR_SEARCH` stays unknown: on RTM-CU10 it needs `PREVIEW_FEATURES`, so its syntax may yet change.
+
 ### Regular expressions
 
 SQL Server 2025's scalar regular-expression functions (`Typer.RegularExpressions.cs`), observed in

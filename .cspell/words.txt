@@ -89,6 +89,7 @@ nodetype
 noexec
 noexpand
 nonclustered
+norminf
 nowait
 ntext
 ntile
@@ -175,6 +176,7 @@ updlock
 varbinary
 varchar
 varp
+vectorproperty
 virtualfilestats
 wansung
 xact
