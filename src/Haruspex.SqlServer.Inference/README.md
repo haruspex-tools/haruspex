@@ -2082,8 +2082,10 @@ path finds it by its place, `[#2]` ([decision 0159](../../docs/decisions/0159-an
 `INSERT … EXEC`, which so types the table's columns from it as from any column; a `UNION` takes its first query's names, so a
 later query's alias names nothing (`UnnamedColumnObservationTests`). Each is warned of (HAR2106), by its place and expression,
 where its rows reach a client: under `INSERT … EXEC` no name is needed, and nothing is said. A column SQL Server names after one
-the model doesn't record (`$ROWGUID`, and `$IDENTITY` of anything but a table) has a name, but not one haruspex knows, so its result
-stays `unnamed-column`. What the mssql driver makes of a row's columns without a name, all under the key `""`, is the IR's reader
+the model doesn't record (`$ROWGUID`, `$IDENTITY` of anything but a table, and a graph table's `$node_id`, `$edge_id`, `$from_id`
+and `$to_id`, which the server names with a suffix it chooses when it creates the table) has a name, but not one haruspex knows, so
+its result stays `unnamed-column`
+(`A_graph_pseudo_column_without_an_alias_is_named_after_a_column_the_server_names_when_it_creates_the_table`). What the mssql driver makes of a row's columns without a name, all under the key `""`, is the IR's reader
 convention (`IrKeyedRow`), not inference's.
 
 ## `SELECT *`

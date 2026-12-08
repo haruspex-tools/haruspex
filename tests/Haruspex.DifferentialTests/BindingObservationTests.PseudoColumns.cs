@@ -1,6 +1,7 @@
 namespace Haruspex.DifferentialTests;
 
-// $IDENTITY and $ROWGUID in a select list: the names SQL Server gives them, which Binder.ColumnName follows.
+// $IDENTITY, $ROWGUID and a graph table's pseudo-columns in a select list: the names SQL Server gives them, which Binder.ColumnName
+// follows.
 public partial class BindingObservationTests
 {
     /// <summary>A table with an identity column and a ROWGUIDCOL, and two more to read beside it.</summary>
@@ -36,4 +37,34 @@ public partial class BindingObservationTests
     // Bare, with two sources that have one, it is ambiguous; of a table without one, it is no column.
     public async Task Identity_of_two_tables_or_of_none_is_refused(string query, int error) =>
         Assert.Equal(error, (await Run([Identities], query)).Error);
+
+    [Fact]
+    public async Task A_graph_pseudo_column_without_an_alias_is_named_after_a_column_the_server_names_when_it_creates_the_table()
+    {
+        // $node_id_, $edge_id_, $from_id_ or $to_id_ and 32 hex digits chosen at CREATE TABLE, which neither a folder nor a DACPAC
+        // holds (GraphTableObservationTests), as a result's column, a FOR JSON key, a derived table's column and OUTPUT's; never no
+        // name, which the driver would key "".
+        string[] setup =
+        [
+            """
+            CREATE TABLE dbo.obs_depot (id int NOT NULL) AS NODE; INSERT INTO dbo.obs_depot VALUES (1);
+            CREATE TABLE dbo.obs_road AS EDGE;
+            INSERT INTO dbo.obs_road ($from_id, $to_id) SELECT $node_id, $node_id FROM dbo.obs_depot;
+            """,
+        ];
+        var outcome = await Run(setup, """
+            SELECT $node_id FROM dbo.obs_depot;
+            SELECT r.$edge_id, r.$from_id, r.$to_id FROM dbo.obs_road AS r;
+            SELECT $node_id FROM dbo.obs_depot FOR JSON PATH;
+            SELECT d.* FROM (SELECT o.$node_id FROM dbo.obs_depot AS o) AS d;
+            INSERT INTO dbo.obs_depot (id) OUTPUT inserted.$node_id VALUES (2);
+            """);
+        Assert.Equal(5, outcome.Sets.Count);
+        const string Hex = "[0-9A-F]{32}";
+        Assert.Matches($"^\\$node_id_{Hex}: ", outcome.Sets[0]);
+        Assert.Matches($"^\\$edge_id_{Hex},\\$from_id_{Hex},\\$to_id_{Hex}: ", outcome.Sets[1]);
+        Assert.Matches($"\\[\\{{\"\\$node_id_{Hex}\":\\{{", outcome.Sets[2]);
+        Assert.Matches($"^\\$node_id_{Hex}: ", outcome.Sets[3]);
+        Assert.Matches($"^\\$node_id_{Hex}: ", outcome.Sets[4]);
+    }
 }

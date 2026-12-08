@@ -195,7 +195,7 @@ internal sealed partial class Typer(
                 case SelectScalarExpression scalar:
                     var value = Projected(Expression(scalar.Expression, row), scalar.Expression, row);
                     var name = Binder.ColumnName(scalar, row.Bound);
-                    var pseudo = Binder.Reference(scalar.Expression) is { ColumnType: ColumnType.PseudoColumnIdentity or ColumnType.PseudoColumnRowGuid };
+                    var pseudo = Binder.NamedAfterAnUnrecordedColumn(Binder.Reference(scalar.Expression));
                     columns.Add(new RowColumn(name, value, At(scalar), Origin(scalar.Expression, scope), scalar.Expression)
                     {
                         Unnamed = name is null && !pseudo ? Text(scalar.Expression) : null,
@@ -246,13 +246,15 @@ internal sealed partial class Typer(
     private const string XmlOutputColumn = "XML_F52E2B61-18A1-11d1-B105-00805F49916B";
 
     /// <summary>
-    /// Why a column has no name haruspex knows: none at all, or, for <c>$IDENTITY</c> and <c>$ROWGUID</c>, the name of a column
-    /// of the table, which only the table gives (<see cref="Binder.ColumnName(SelectScalarExpression, QueryScope)"/>).
+    /// Why a column has no name haruspex knows: none at all, or, for <c>$IDENTITY</c>, <c>$ROWGUID</c> and a graph table's
+    /// pseudo-columns, the name of a column of the table, which only the table gives (<see cref="Binder.ColumnName(SelectScalarExpression, QueryScope)"/>).
     /// </summary>
     private static string Unnamed(RowColumn column) => Binder.Reference(column.Expression) switch
     {
         { ColumnType: ColumnType.PseudoColumnRowGuid } => $"The column {Text(column.At)} is named after its table's ROWGUIDCOL column, which the model of the project doesn't record.",
         { ColumnType: ColumnType.PseudoColumnIdentity } => $"The column {Text(column.At)} is named after the identity column of what it reads, which is known only for a table it names for certain.",
+        { ColumnType: ColumnType.PseudoColumnGraphNodeId or ColumnType.PseudoColumnGraphEdgeId or ColumnType.PseudoColumnGraphFromId or ColumnType.PseudoColumnGraphToId }
+            => $"The column {Text(column.At)} is named after a column of what it reads that the model of the project doesn't record: a graph table's pseudo-column, which the server names with a suffix it chooses when it creates the table.",
         _ when column.NameNotKnown => $"The column {Text(column.At)} is named after a column of what it reads that the model of the project doesn't record.",
         _ => $"The column {Text(column.At)} has no name.",
     };
