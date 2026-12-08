@@ -238,6 +238,9 @@ public sealed partial class Binder
                 when BuiltInFunctions.Named(function, FunctionForm.Rowset) is { } rowset && (rowset == RowsetFunctions.RegexpMatches || rowset == RowsetFunctions.RegexpSplitToTable):
                 return (regexp.Alias?.Value, new RegexpTableCall(regexp, QueryScope.Empty(adding.Outer, adding.Names), rowset));
 
+            case AIGenerateFixedChunksTableReference chunks:
+                return (chunks.Alias?.Value, new ChunksCall(chunks, QueryScope.Empty(adding.Outer, adding.Names), ChunksCall.ColumnsOf(chunks)));
+
             case FullTextTableReference fullText:
             {
                 // Without an alias it is known by its table's name, not the function's (observed:

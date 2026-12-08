@@ -360,6 +360,7 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.VectorNorm, (2, 2), "float; NULL past real's range unless the norm is the literal 'norminf'", [ArithmeticOverflow], [VectorNulls, VectorSums, VectorRefusals, VectorLevels], (a, e, s) => a.VectorFunction(Call(e), s, ScalarFunctions.VectorNorm)),
         Typing(ScalarFunctions.VectorNormalize, (2, 2), "vector of its argument's dimensions, JSON text of reals; NULL past real's range unless the norm is the literal 'norminf'", [ArithmeticOverflow], [VectorNulls, "A_vector_scaled_by_its_norm_keeps_its_dimensions_and_a_zero_vector_stays_zero", VectorRefusals, VectorLevels], (a, e, s) => a.VectorFunction(Call(e), s, ScalarFunctions.VectorNormalize)),
         Typing(ScalarFunctions.VectorProperty, (2, 2), "not modelled: sql_variant", [], ["Vectorproperty_is_sql_variant_and_null_for_a_property_it_does_not_know", VectorLevels], (a, e, s) => a.Variant(e)),
+        Typing(ScalarFunctions.AiGenerateEmbeddings, null, "JSON text, its content the model's", [FunctionResult], ["Ai_generate_embeddings_is_json_and_compiles_without_calling_its_model"], (a, e, s) => e is AIGenerateEmbeddingsFunctionCall call ? a.Embeddings(call, s) : a.NotModelled(e, "no function of this name can be called."), readsOnlyItsArguments: false),
 
         // ---- aggregates ----
         AggregateRow(AggregateFunctions.Count, (1, 1), "int", [CountOverflow], ["Count_over_more_rows_than_int_holds_is_null_under_the_callers_ansi_warnings_and_arithabort_off", OneRow, "Distinct_and_all_in_an_aggregate_keep_its_type_and_when_it_is_null"], (a, e, s) => a.Count(Call(e), s, big: false), reads: Clause.Distinct),
@@ -509,6 +510,7 @@ internal sealed partial class Typer
         Typing(RowsetFunctions.GenerateSeries, (2, 3), "one column, value, of its arguments' type, never null", [], ["Generate_series_gives_value_of_its_arguments_type_never_null_and_no_rows_for_a_null_argument"], null, readsOnlyItsArguments: false),
         Typing(RowsetFunctions.StringSplit, (2, 3), "value, of the string's type varying, never null; ordinal, a bigint from 1, with the literal 1", [], ["String_split_gives_value_of_its_strings_type_varying_never_null_and_ordinal_only_when_asked", "String_split_needs_compatibility_level_130_and_has_its_ordinal_from_there"], null, readsOnlyItsArguments: false),
         Typing(RowsetFunctions.OpenXml, (2, 3), "its WITH columns as declared, each NULL where its path finds nothing; without WITH, the edge table, not modelled", [], ["Openxml_with_columns_are_their_declared_types_converted_as_cast_converts_text", "Openxml_with_a_table_s_name_is_null_where_its_path_finds_nothing_whatever_the_table_declares", "Openxml_without_with_is_the_edge_table"], null, readsOnlyItsArguments: false),
+        Typing(RowsetFunctions.AiGenerateChunks, null, "chunk, of the source's string type varying; chunk_order and chunk_offset bigint, chunk_length int; none ever null", [], ["Ai_generate_chunks_gives_chunks_of_its_sources_type_never_null_and_no_rows_for_a_null_or_empty_source", "Ai_generate_chunks_refuses_a_source_that_is_not_a_string", "Ai_generate_chunks_needs_compatibility_level_170"], null, readsOnlyItsArguments: false),
         Typing(RowsetFunctions.RegexpMatches, (2, 3), "match_id, a bigint from 1; start_position and end_position, each an int; match_value, of the string's type; substring_matches, json; each never null", [], [RegexpTables, RegexpTableNumbers, RegexpTableRefusals, RegexpTableLevels], null, readsOnlyItsArguments: false),
         Typing(RowsetFunctions.RegexpSplitToTable, (2, 3), "value, of the string's type; ordinal, a bigint from 1; each never null", [], [RegexpTables, RegexpTableNumbers, RegexpTableRefusals, RegexpTableLevels], null, readsOnlyItsArguments: false),
         Typing(RowsetFunctions.OpenJson, null, "its WITH columns as declared, or key, value and type", [], ["Openjson_with_over_json_built_here_converts_its_own_types_exactly_and_cuts_strings_short", "Openjson_without_with_over_json_built_here_gives_its_keys_and_their_types"], null, readsOnlyItsArguments: false),
@@ -525,6 +527,8 @@ internal sealed partial class Typer
     {
         var function = expression switch
         {
+            // Syntax of its own, as the arms below it are.
+            AIGenerateEmbeddingsFunctionCall => ScalarFunctions.AiGenerateEmbeddings,
             FunctionCall { CallTarget: null, OverClause: not null } call => F.Named(call.FunctionName.Value, FunctionForm.Window),
             FunctionCall { CallTarget: null } call =>
                 F.Named(call.FunctionName.Value, FunctionForm.Aggregate) ?? F.Named(call.FunctionName.Value, FunctionForm.Scalar),

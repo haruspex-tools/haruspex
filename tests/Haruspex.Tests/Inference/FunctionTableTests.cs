@@ -97,10 +97,11 @@ public partial class FunctionTableTests
 
         Assert.True(problems.Count == 0, string.Join("\n", problems.Distinct()));
 
-        // The sweep reaches every function the table types, but GROUPING and GROUPING_ID, which need a GROUP BY, and NEXT VALUE
-        // FOR, which needs a sequence (FunctionTests.Session.cs types it from each kind of sequence).
+        // The sweep reaches every function the table types, but GROUPING and GROUPING_ID, which need a GROUP BY, NEXT VALUE FOR,
+        // which needs a sequence (FunctionTests.Session.cs types it from each kind of sequence), and AI_GENERATE_EMBEDDINGS, which
+        // needs an external model (VectorTests types it; VectorObservationTests makes one in a database of its own).
         Assert.Empty(Table.Where(t => t.Type is not null && !reached.Contains(t.Function))
-            .Select(t => t.Function.Code).Except(["aggregate.grouping", "aggregate.grouping_id", "scalar.next value for"]));
+            .Select(t => t.Function.Code).Except(["aggregate.grouping", "aggregate.grouping_id", "scalar.next value for", "scalar.ai_generate_embeddings"]));
     }
 
     [Fact]

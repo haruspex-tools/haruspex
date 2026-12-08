@@ -1,3 +1,4 @@
+using Haruspex.Cli;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
 using static Haruspex.TestSupport.IrNavigation;
@@ -245,4 +246,85 @@ public class VectorTests
 
         Assert.IsType<IrUnknownType>(Field(doc, "v").Type);
     }
+
+    /// <summary>A scalar field's SQL type, with <c>?</c> after it where it may be NULL.</summary>
+    private static string Sql(IrDocument doc, string name)
+    {
+        var field = Field(doc, name);
+        return Assert.IsType<IrScalar>(field.Type).Sql + (field.NullableBecause.Count == 0 ? "" : "?");
+    }
+
+    [Fact]
+    public void Ai_generate_chunks_gives_chunks_of_the_source_s_type_varying_and_columns_never_null()
+    {
+        // Ai_generate_chunks_gives_chunks_of_its_sources_type_never_null_and_no_rows_for_a_null_or_empty_source.
+        var doc = Procedure("""
+            SELECT c.chunk, c.chunk_order, c.chunk_offset, c.chunk_length, s.chunk AS spec_chunk, f.chunk AS fixed_chunk,
+                   l.chunk AS literal_chunk, i.chunk AS max_chunk
+            FROM shop.product AS p
+            CROSS APPLY AI_GENERATE_CHUNKS(SOURCE = p.name, CHUNK_TYPE = FIXED, CHUNK_SIZE = 10) AS c
+            CROSS APPLY AI_GENERATE_CHUNKS(SOURCE = p.spec, CHUNK_TYPE = FIXED, CHUNK_SIZE = 10, OVERLAP = 50) AS s
+            CROSS APPLY AI_GENERATE_CHUNKS(SOURCE = CAST(p.name AS nchar(12)), CHUNK_TYPE = FIXED, CHUNK_SIZE = 5) AS f
+            CROSS APPLY AI_GENERATE_CHUNKS(SOURCE = 'some text', CHUNK_TYPE = FIXED, CHUNK_SIZE = 4) AS l
+            CROSS APPLY AI_GENERATE_CHUNKS(SOURCE = CAST(p.spec AS varchar(max)), CHUNK_TYPE = FIXED, CHUNK_SIZE = 4) AS i;
+            """);
+
+        Assert.Equal(
+            ["nvarchar(40)", "bigint", "bigint", "int", "varchar(100)", "nvarchar(12)", "varchar(9)", "varchar(max)"],
+            Fields(doc).Select(f => Sql(doc, f.Name!)));
+    }
+
+    [Theory]
+    [InlineData("p.product_id")]
+    [InlineData("NULL")]
+    [InlineData("CAST(p.spec AS xml)")]
+    [InlineData("CAST(p.spec AS json)")]
+    [InlineData("p.place")]
+    public void Ai_generate_chunks_of_a_source_the_server_refuses_is_not_typed(string source)
+    {
+        // Ai_generate_chunks_refuses_a_source_that_is_not_a_string.
+        var doc = Procedure($"SELECT c.chunk FROM shop.product AS p CROSS APPLY AI_GENERATE_CHUNKS(SOURCE = {source}, CHUNK_TYPE = FIXED, CHUNK_SIZE = 4) AS c;");
+
+        Assert.IsType<IrUnknownType>(Field(doc, "chunk").Type);
+    }
+
+    [Fact]
+    public void Ai_generate_embeddings_is_json_text_of_unknown_content_that_may_be_null()
+    {
+        // Ai_generate_embeddings_is_json_and_compiles_without_calling_its_model.
+        var doc = Procedure("SELECT AI_GENERATE_EMBEDDINGS(p.name USE MODEL toy_model) AS e FROM shop.product AS p;");
+
+        var text = Assert.IsType<IrJsonText>(Field(doc, "e").Type);
+        Assert.Null(text.Content);
+        Assert.Equal([IrNullRule.FunctionResult], Rules(doc, "e"));
+    }
+
+    [Theory]
+    [InlineData(160, false)]
+    [InlineData(170, true)]
+    public void Ai_generate_chunks_is_unknown_in_a_project_whose_level_is_below_170(int level, bool typed)
+    {
+        // Ai_generate_chunks_needs_compatibility_level_170: below it SQL Server doesn't parse the call.
+        using var dir = new TempDirectory();
+        dir.File("db/tables.sql", Tables);
+        dir.File("db/p.sql", "CREATE PROCEDURE shop.p AS\nSELECT c.chunk FROM shop.product AS p CROSS APPLY AI_GENERATE_CHUNKS(SOURCE = p.name, CHUNK_TYPE = FIXED, CHUNK_SIZE = 4) AS c;");
+        var project = dir.File("db/db.sqlproj", $"""
+            <Project Sdk="Microsoft.Build.Sql/2.3.0">
+              <PropertyGroup>
+                <Name>db</Name>
+                <DSP>Microsoft.Data.Tools.Schema.Sql.Sql170DatabaseSchemaProvider</DSP>
+                <CompatibilityMode>{level}</CompatibilityMode>
+              </PropertyGroup>
+            </Project>
+            """);
+        var loaded = SqlProject.LoadProject(project, []);
+        Assert.Empty(loaded.Diagnostics);
+        var doc = loaded.Infer(loaded.Procedures).Expected();
+
+        if (typed)
+            Assert.Equal("nvarchar(40)", Sql(doc, "chunk"));
+        else
+            Assert.Contains(doc.Unknowns, u => u.Detail.Contains("compatibility level 170", StringComparison.Ordinal) && u.Reason == IrUnknownReason.UnsupportedSource);
+    }
 }
+

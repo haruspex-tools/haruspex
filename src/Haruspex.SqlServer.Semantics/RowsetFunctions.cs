@@ -21,6 +21,9 @@ public static class RowsetFunctions
     /// <summary><c>REGEXP_SPLIT_TO_TABLE</c>.</summary>
     public static readonly BuiltInFunction RegexpSplitToTable = new("regexp_split_to_table", FunctionForm.Rowset);
 
+    /// <summary><c>AI_GENERATE_CHUNKS</c>, which ScriptDom parses as syntax of its own.</summary>
+    public static readonly BuiltInFunction AiGenerateChunks = new("ai_generate_chunks", FunctionForm.Rowset);
+
     /// <summary>Every one, in the order above.</summary>
-    public static IReadOnlyList<BuiltInFunction> All { get; } = [GenerateSeries, OpenJson, OpenXml, StringSplit, RegexpMatches, RegexpSplitToTable];
+    public static IReadOnlyList<BuiltInFunction> All { get; } = [GenerateSeries, OpenJson, OpenXml, StringSplit, RegexpMatches, RegexpSplitToTable, AiGenerateChunks];
 }

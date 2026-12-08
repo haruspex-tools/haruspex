@@ -273,7 +273,7 @@ internal sealed partial class Typer
             // A call binding can't resolve (a synonym for a function among them) was not observed.
             TableFunctionCall => AutoSource.NotObserved,
             OpenJsonCall or SplitCall or SeriesCall or RegexpTableCall => AutoSource.NotTable,
-            FullTextCall or PseudoTable or PivotTable or UnpivotTable => AutoSource.NotObserved,
+            FullTextCall or ChunksCall or PseudoTable or PivotTable or UnpivotTable => AutoSource.NotObserved,
         },
         UnresolvedTarget => AutoSource.NotObserved,
     };

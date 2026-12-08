@@ -29,6 +29,13 @@ converts to text, too long for the string an error under `CAST` and NULL under `
 left out with the caller's `ANSI_WARNINGS` and `ARITHABORT` off, so there the array holds at most n. Nothing else
 converts either way (529). `vector(n, float16)` needs `PREVIEW_FEATURES` on RTM-CU10 and stays unknown.
 
+*`AI_GENERATE_CHUNKS`' columns are claimed never NULL*, though SQL Server's `sp_describe_first_result_set` says each may be.
+The describe says what the column's type allows, not what the function writes: a NULL or empty source gives no rows, and every
+other case observed, a source of spaces, one shorter than a chunk, a chunk of one character, surrogate pairs, each overlap from
+none to 50 per cent, the most, and `ENABLE_CHUNK_SET_ID = 1`, gives a value in every column of every row
+(`Ai_generate_chunks_gives_chunks_of_its_sources_type_never_null_and_no_rows_for_a_null_or_empty_source`). The coordinator set
+that condition on 8 Dec 2026: every one of those cases observed, or the column nullable.
+
 **Context.** FN5 typed the vector functions, and `VECTOR_NORMALIZE` gives a vector, so a vector needed a shape. No corpus
 haruspex measures uses the type. The coordinator approved this shape on 8 Dec 2026, on the condition that the driver's
 negotiation was observed first.

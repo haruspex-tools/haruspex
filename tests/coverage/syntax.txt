@@ -467,8 +467,8 @@ VariableMethodCallTableReference | @x.nodes(…) | partly unsupported-expression
 BuiltInFunctionTableReference | ::fn_name( … ) | unknown unsupported-source | | Not modelled. | SELECT f.name FROM ::fn_helpcollations() AS f;
 OdbcQualifiedJoinTableReference | { OJ … } | unknown unresolved-column | | Not modelled: the join inside isn't bound, so a column read through it is unresolved. | SELECT t.id FROM {OJ dbo.toy AS t LEFT OUTER JOIN dbo.box AS b ON b.toy_id = t.id};
 AIGenerateChunksTableReference | AI_GENERATE_CHUNKS | not-parsed | | The parser makes the fixed-size form, the only one, as AIGenerateFixedChunksTableReference. | SELECT c.chunk FROM AI_GENERATE_CHUNKS(SOURCE = 'some text', CHUNK_TYPE = FIXED, CHUNK_SIZE = 5) AS c;
-AIGenerateFixedChunksTableReference | AI_GENERATE_CHUNKS (… FIXED …) | unknown unsupported-source | | Not modelled. | SELECT c.chunk FROM AI_GENERATE_CHUNKS(SOURCE = 'some text', CHUNK_TYPE = FIXED, CHUNK_SIZE = 5) AS c;
-VectorSearchTableReference | VECTOR_SEARCH | unknown unsupported-source | | Not modelled. | DECLARE @v vector(3) = '[1,2,3]'; SELECT s.distance FROM VECTOR_SEARCH(TABLE = dbo.toy AS t, COLUMN = place, SIMILAR_TO = @v, METRIC = 'cosine', TOP_N = 1) AS s;
+AIGenerateFixedChunksTableReference | AI_GENERATE_CHUNKS (… FIXED …) | partly unsupported-source | AI functions | chunk is the source's string type made varying, chunk_order and chunk_offset bigint, chunk_length int, none ever null; a source that isn't char, varchar, nchar or nvarchar, the NULL literal among them, is unknown. | SELECT c.chunk FROM AI_GENERATE_CHUNKS(SOURCE = 'some text', CHUNK_TYPE = FIXED, CHUNK_SIZE = 5) AS c; && SELECT c.chunk FROM AI_GENERATE_CHUNKS(SOURCE = NULL, CHUNK_TYPE = FIXED, CHUNK_SIZE = 5) AS c;
+VectorSearchTableReference | VECTOR_SEARCH | unknown unsupported-source | Vector functions | Not modelled: on SQL Server 2025 RTM-CU10 it needs PREVIEW_FEATURES, so its syntax may yet change. | DECLARE @v vector(3) = '[1,2,3]'; SELECT s.distance FROM VECTOR_SEARCH(TABLE = dbo.toy AS t, COLUMN = place, SIMILAR_TO = @v, METRIC = 'cosine', TOP_N = 1) AS s;
 
 [Inserts and merges]
 SelectInsertSource | INSERT … SELECT | modelled | DML | The query's rows, converted to the target's columns. | INSERT INTO dbo.box (id, toy_id, qty) SELECT id, id, 1 FROM dbo.toy;
@@ -525,7 +525,7 @@ ExpressionCallTarget | ( expression ).method( … ) | partly unsupported-express
 UserDefinedTypeCallTarget | type::method( … ) | unknown unsupported-expression | | Not modelled: the CLR types aren't. | SELECT hierarchyid::GetRoot() AS a;
 UserDefinedTypePropertyAccess | type::property, value.property | unknown unsupported-expression | | Not modelled: the CLR types aren't. | SELECT geography::Point(1, 1, 4326).Lat AS a;
 JsonKeyValue | key : value in JSON_OBJECT | within FunctionCall | | |
-AIGenerateEmbeddingsFunctionCall | AI_GENERATE_EMBEDDINGS | unknown unsupported-expression | | Not modelled. | SELECT AI_GENERATE_EMBEDDINGS(name USE MODEL toy_model) AS a FROM dbo.toy;
+AIGenerateEmbeddingsFunctionCall | AI_GENERATE_EMBEDDINGS | modelled | AI functions | JSON text whose content is the model's, which may be null. | SELECT AI_GENERATE_EMBEDDINGS(name USE MODEL toy_model) AS a FROM dbo.toy;
 AIAnalyzeSentimentFunctionCall | AI_ANALYZE_SENTIMENT | not-parsed | | Fabric's, which SQL Server's parser doesn't make. | SELECT AI_ANALYZE_SENTIMENT(name) AS a FROM dbo.toy;
 AIClassifyFunctionCall | AI_CLASSIFY | not-parsed | | Fabric's, which SQL Server's parser doesn't make. | SELECT AI_CLASSIFY(name, 'a', 'b') AS a FROM dbo.toy;
 AIExtractFunctionCall | AI_EXTRACT | not-parsed | | Fabric's, which SQL Server's parser doesn't make. | SELECT AI_EXTRACT(name, 'colour') AS a FROM dbo.toy;

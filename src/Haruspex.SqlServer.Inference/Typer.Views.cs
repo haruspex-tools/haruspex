@@ -56,6 +56,7 @@ internal sealed partial class Typer
         OpenXmlCall openXml => OpenXmlRelation(openXml),
         SeriesCall series => MaskedByArguments(series.Syntax.Parameters, scope.In(series.Arguments), GenerateSeries(series, scope.In(series.Arguments)), series.Syntax),
         FullTextCall fullText => FullText(fullText),
+        ChunksCall chunks => MaskedByArguments(chunks.Read, scope.In(chunks.Arguments), Chunks(chunks, scope.In(chunks.Arguments)), chunks.Syntax),
         XmlNodesCall nodes => MaskedByArguments([nodes.Target], scope.In(nodes.Arguments), XmlNodes(nodes, scope.In(nodes.Arguments)), nodes.Syntax),
         SplitCall split => MaskedByArguments(split.Syntax.Parameters, scope.In(split.Arguments), StringSplit(split, scope.In(split.Arguments)), split.Syntax),
         RegexpTableCall regexp => MaskedByArguments(regexp.Syntax.Parameters, scope.In(regexp.Arguments), RegexpTable(regexp, scope.In(regexp.Arguments)), regexp.Syntax),

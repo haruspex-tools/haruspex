@@ -3687,6 +3687,31 @@ two dimensions, and a literal metric or norm the server doesn't know (42201, 422
 modelled (`The_vector_functions_refuse_what_is_not_a_vector_vectors_of_two_dimensions_and_a_metric_they_do_not_know`).
 `VECTOR_SEARCH` stays unknown: on RTM-CU10 it needs `PREVIEW_FEATURES`, so its syntax may yet change.
 
+### AI functions
+
+SQL Server 2025's AI functions (`Typer.AiFunctions.cs`), observed in `VectorObservationTests`. Neither needs
+`PREVIEW_FEATURES`. `AI_GENERATE_EMBEDDINGS` compiles at every compatibility level from 100; `AI_GENERATE_CHUNKS` parses only
+from 170 (`Ai_generate_chunks_needs_compatibility_level_170`), so in a project known to be below it is unknown, and at a level
+not known it is typed
+([decision 0067](../../docs/decisions/0067-a-function-a-compatibility-level-lacks-is-unknown-only-at-a-level-known-to-lack-it.md)).
+
+- **`AI_GENERATE_CHUNKS(SOURCE = s, CHUNK_TYPE = FIXED, CHUNK_SIZE = n [, OVERLAP = p])`** in FROM: `chunk`, the source's string
+  type made varying (`char(n)` gives `varchar(n)`, `nchar(n)` `nvarchar(n)`, max staying max); `chunk_order` and `chunk_offset`
+  `bigint`; `chunk_length` `int`. None is ever NULL, though the server describes each as one that may be: a NULL or empty
+  source gives no rows, and a source of spaces, one shorter than a chunk, a chunk of one character, surrogate pairs and every
+  overlap, up to the most, 50 per cent, give a value in each column of each row
+  (`Ai_generate_chunks_gives_chunks_of_its_sources_type_never_null_and_no_rows_for_a_null_or_empty_source`;
+  [decision 0184](../../docs/decisions/0184-a-vector-is-json-text-holding-its-dimensions-reals.md)). A source that isn't `char`,
+  `varchar`, `nchar` or `nvarchar` the server refuses (8116), and that is unknown
+  (`Ai_generate_chunks_refuses_a_source_that_is_not_a_string`); so is the NULL literal, which gives no rows. The server also
+  reads `ENABLE_CHUNK_SET_ID = 1`, which adds `chunk_set_id`, but ScriptDom 180.140 doesn't parse it, so a script that names it
+  doesn't parse.
+- **`AI_GENERATE_EMBEDDINGS(input USE MODEL m [PARAMETERS p])`**: `json`, as the server stores it, so JSON text in a rowset and
+  JSON in `FOR JSON`, whose content is the model's answer, which no schema here says. It may be NULL (`function-result`): the
+  model, reached over the network when the query runs, decides what comes back. It compiles given an external model, with
+  REST endpoints off on the server (`Ai_generate_embeddings_is_json_and_compiles_without_calling_its_model`, which makes a model
+  in a database of its own and never calls it).
+
 ### Regular expressions
 
 SQL Server 2025's scalar regular-expression functions (`Typer.RegularExpressions.cs`), observed in

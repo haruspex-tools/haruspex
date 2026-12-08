@@ -15,13 +15,13 @@ type something, it claims nothing about it, and the unknown's reason links to wh
 | What | Count |
 |---|---:|
 | Built-in functions the reference documents | 340 |
-| In the catalogue | 247 |
-| Not in it, and unknown where they are called | 91 |
+| In the catalogue | 249 |
+| Not in it, and unknown where they are called | 89 |
 | Not in it, and read without an unknown, as a condition that proves nothing | 2 |
 | Constructs ScriptDom parses | 567 |
-| Modelled, wholly or in part | 183 |
+| Modelled, wholly or in part | 185 |
 | Read, changing no result | 31 |
-| Unknown | 291 |
+| Unknown | 289 |
 | Not in a procedure's body, or never parsed from one | 40 |
 | Parts of another construct | 22 |
 
@@ -72,12 +72,12 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### AI functions
 
-0 of 2 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/ai-functions-transact-sql?view=sql-server-ver17).
+2 of 2 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/ai-functions-transact-sql?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
-| `AI_GENERATE_CHUNKS` | | not modelled: unknown, [`unsupported-source`](diagnostics/HAR2006.md) | | |
-| `AI_GENERATE_EMBEDDINGS` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `AI_GENERATE_CHUNKS` | `rowset.ai_generate_chunks` | chunk, of the source's string type varying; chunk_order and chunk_offset bigint, chunk_length int; none ever null |  | [Ai_generate_chunks_gives_chunks_of_its_sources_type_never_null_and_no_rows_for_a_null_or_empty_source](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs), [Ai_generate_chunks_refuses_a_source_that_is_not_a_string](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs), [Ai_generate_chunks_needs_compatibility_level_170](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs) |
+| `AI_GENERATE_EMBEDDINGS` | `scalar.ai_generate_embeddings` | JSON text, its content the model's | `function-result` | [Ai_generate_embeddings_is_json_and_compiles_without_calling_its_model](../tests/Haruspex.DifferentialTests/VectorObservationTests.cs) |
 
 ### Analytic functions
 
@@ -834,8 +834,8 @@ And these 245 statements aren't modelled: each ends what haruspex can list, so t
 | `::fn_name( … )` | `BuiltInFunctionTableReference` | unknown, [`unsupported-source`](diagnostics/HAR2006.md) | Not modelled. |
 | `{ OJ … }` | `OdbcQualifiedJoinTableReference` | unknown, [`unresolved-column`](diagnostics/HAR2009.md) | Not modelled: the join inside isn't bound, so a column read through it is unresolved. |
 | `AI_GENERATE_CHUNKS` | `AIGenerateChunksTableReference` | never parsed from a body | The parser makes the fixed-size form, the only one, as AIGenerateFixedChunksTableReference. |
-| `AI_GENERATE_CHUNKS (… FIXED …)` | `AIGenerateFixedChunksTableReference` | unknown, [`unsupported-source`](diagnostics/HAR2006.md) | Not modelled. |
-| `VECTOR_SEARCH` | `VectorSearchTableReference` | unknown, [`unsupported-source`](diagnostics/HAR2006.md) | Not modelled. |
+| `AI_GENERATE_CHUNKS (… FIXED …)` | `AIGenerateFixedChunksTableReference` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#ai-functions) in part; otherwise unknown, [`unsupported-source`](diagnostics/HAR2006.md) | chunk is the source's string type made varying, chunk_order and chunk_offset bigint, chunk_length int, none ever null; a source that isn't char, varchar, nchar or nvarchar, the NULL literal among them, is unknown. |
+| `VECTOR_SEARCH` | `VectorSearchTableReference` | unknown, [`unsupported-source`](diagnostics/HAR2006.md) | Not modelled: on SQL Server 2025 RTM-CU10 it needs PREVIEW_FEATURES, so its syntax may yet change. |
 
 ### Inserts and merges
 
@@ -898,7 +898,7 @@ And these 245 statements aren't modelled: each ends what haruspex can list, so t
 | `type::method( … )` | `UserDefinedTypeCallTarget` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | Not modelled: the CLR types aren't. |
 | `type::property, value.property` | `UserDefinedTypePropertyAccess` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | Not modelled: the CLR types aren't. |
 | `key : value in JSON_OBJECT` | `JsonKeyValue` | part of `FunctionCall` |  |
-| `AI_GENERATE_EMBEDDINGS` | `AIGenerateEmbeddingsFunctionCall` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | Not modelled. |
+| `AI_GENERATE_EMBEDDINGS` | `AIGenerateEmbeddingsFunctionCall` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#ai-functions) | JSON text whose content is the model's, which may be null. |
 | `AI_ANALYZE_SENTIMENT` | `AIAnalyzeSentimentFunctionCall` | never parsed from a body | Fabric's, which SQL Server's parser doesn't make. |
 | `AI_CLASSIFY` | `AIClassifyFunctionCall` | never parsed from a body | Fabric's, which SQL Server's parser doesn't make. |
 | `AI_EXTRACT` | `AIExtractFunctionCall` | never parsed from a body | Fabric's, which SQL Server's parser doesn't make. |

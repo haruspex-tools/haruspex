@@ -341,6 +341,115 @@ public class VectorObservationTests(SqlServerFixture server)
                 """)).ToString());
     }
 
+    [Fact]
+    public async Task Ai_generate_chunks_gives_chunks_of_its_sources_type_never_null_and_no_rows_for_a_null_or_empty_source()
+    {
+        // chunk is the source's type made varying, max kept; the others are bigint, bigint and int. SqlClient's describe says each
+        // may be NULL, but no case gives a NULL.
+        Assert.Equal(
+            "chunk varchar(20), chunk_order bigint, chunk_offset bigint, chunk_length int",
+            await Describe("DECLARE @s varchar(20) = 'abc'; SELECT c.* FROM AI_GENERATE_CHUNKS(SOURCE = @s, CHUNK_TYPE = FIXED, CHUNK_SIZE = 2) AS c"));
+        foreach (var (declared, described) in new[] { ("char(5)", "varchar(5)"), ("nchar(10)", "nvarchar(10)"), ("nvarchar(max)", "nvarchar(max)"), ("varchar(max)", "varchar(max)") })
+        {
+            Assert.Equal(
+                $"chunk {described}",
+                await Describe($"DECLARE @s {declared} = 'abc'; SELECT c.chunk FROM AI_GENERATE_CHUNKS(SOURCE = @s, CHUNK_TYPE = FIXED, CHUNK_SIZE = 2) AS c"));
+        }
+
+        // How many rows each source gives, and how many of their values are NULL: none, in every case. A NULL source, the NULL
+        // literal and an empty one give no rows; spaces, a source shorter than a chunk, a chunk of one character, every overlap
+        // (none, NULL, 0, 25 and 50 per cent, the most) and surrogate pairs give rows. ENABLE_CHUNK_SET_ID = 1, which ScriptDom doesn't parse,
+        // adds chunk_set_id, a bigint, never NULL either.
+        const string Counted = "SELECT COUNT(*) AS a, SUM(IIF(c.chunk IS NULL OR c.chunk_order IS NULL OR c.chunk_offset IS NULL OR c.chunk_length IS NULL, 1, 0)) AS b";
+        foreach (var (source, options, expected) in new[]
+        {
+            ("@n", "", "a,b: 0,null"), ("NULL", "", "a,b: 0,null"), ("''", "", "a,b: 0,null"), ("N''", "", "a,b: 0,null"),
+            ("'     '", "", "a,b: 2,0"), ("N'  '", "", "a,b: 1,0"), ("'ab'", "", "a,b: 1,0"), ("'abcdefghij'", ", OVERLAP = 25", "a,b: 3,0"),
+            ("'abcdefghij'", ", OVERLAP = 0", "a,b: 3,0"), ("'abcdefghij'", ", OVERLAP = NULL", "a,b: 3,0"), ("'abcdefghij'", ", OVERLAP = 50", "a,b: 4,0"),
+            ("N'😀😀😀'", "", "a,b: 2,0"), ("REPLICATE(CAST('x' AS varchar(max)), 10000)", "", "a,b: 2500,0"),
+        })
+        {
+            var counted = await Run([], $"DECLARE @n nvarchar(20); {Counted} FROM AI_GENERATE_CHUNKS(SOURCE = {source}, CHUNK_TYPE = FIXED, CHUNK_SIZE = 4{options}) AS c;");
+            Assert.Equal((source, options, expected), (source, options, counted.ToString()));
+        }
+
+        Assert.Equal(
+            "a,b,c: 2,0,1",
+            (await Run([], "SELECT COUNT(*) AS a, SUM(IIF(c.chunk_set_id IS NULL, 1, 0)) AS b, MIN(c.chunk_set_id) AS c FROM AI_GENERATE_CHUNKS(SOURCE = 'abcdef', CHUNK_TYPE = FIXED, CHUNK_SIZE = 4, ENABLE_CHUNK_SET_ID = 1) AS c;")).ToString());
+        Assert.Equal(
+            "chunk varchar(6), chunk_order bigint, chunk_offset bigint, chunk_length int, chunk_set_id bigint",
+            await Describe("SELECT c.* FROM AI_GENERATE_CHUNKS(SOURCE = 'abcdef', CHUNK_TYPE = FIXED, CHUNK_SIZE = 4, ENABLE_CHUNK_SET_ID = 1) AS c"));
+
+        // A chunk size of NULL, 0 or less is an error (the NULL literal, of no type it reads, 8116), and so is an overlap past 50 per cent or below 0.
+        foreach (var (options, error) in new[] { ("CHUNK_SIZE = @z", 43202), ("CHUNK_SIZE = 0", 43202), ("CHUNK_SIZE = -1", 43202), ("CHUNK_SIZE = 4, OVERLAP = 51", 43201), ("CHUNK_SIZE = 4, OVERLAP = -1", 43201) })
+            Assert.Equal((options, error), (options, (await Run([], $"DECLARE @z int; SELECT c.chunk FROM AI_GENERATE_CHUNKS(SOURCE = 'abcdef', CHUNK_TYPE = FIXED, {options}) AS c;")).Error));
+    }
+
+    [Fact]
+    public async Task Ai_generate_chunks_needs_compatibility_level_170()
+    {
+        // Below 170 the server doesn't parse it (102), PREVIEW_FEATURES off or not.
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("ALTER DATABASE SCOPED CONFIGURATION SET PREVIEW_FEATURES = OFF;", token);
+        var outcomes = new List<string>();
+        foreach (var level in new[] { 100, 130, 160, 170 })
+        {
+            await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
+            outcomes.Add($"{level}: {await Outcome(scratch, "CREATE OR ALTER PROCEDURE dbo.obs_chunks AS SELECT c.chunk FROM AI_GENERATE_CHUNKS(SOURCE = N'abc', CHUNK_TYPE = FIXED, CHUNK_SIZE = 2) AS c;", token)}");
+        }
+
+        Assert.Equal(["100: 102", "130: 102", "160: 102", "170: ok"], outcomes);
+    }
+
+    [Fact]
+    public async Task Ai_generate_chunks_refuses_a_source_that_is_not_a_string()
+    {
+        foreach (var source in new[] { "1", "CAST('ab' AS text)", "CAST(N'ab' AS ntext)", "CAST('<a/>' AS xml)", "CAST('[1]' AS json)", "0x0102", "CAST('[1]' AS vector(1))", "CAST(1 AS sql_variant)", "NEWID()" })
+            Assert.Equal((source, 8116), (source, (await Run([], $"SELECT c.chunk FROM AI_GENERATE_CHUNKS(SOURCE = {source}, CHUNK_TYPE = FIXED, CHUNK_SIZE = 4) AS c;")).Error));
+    }
+
+    [Fact]
+    public async Task Ai_generate_embeddings_is_json_and_compiles_without_calling_its_model()
+    {
+        // In a database of its own, an external model that points at nothing on the test server's own host. Nothing here calls it:
+        // the query is described and compiled, with TOP (0), and the server's settings are read, never changed. REST endpoints
+        // stay off server-wide, as the server has them.
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("ALTER DATABASE SCOPED CONFIGURATION SET PREVIEW_FEATURES = OFF;", token);
+        await scratch.ExecuteAsync("CREATE EXTERNAL MODEL obs_toy_model WITH (LOCATION = 'https://localhost:9/embed', API_FORMAT = 'OpenAI', MODEL_TYPE = EMBEDDINGS, MODEL = 'toy');", token);
+        Assert.Equal(
+            "0|json|1",
+            await Text(scratch, "SELECT CAST(value_in_use AS varchar(5)) FROM sys.configurations WHERE name = N'external rest endpoint enabled';", token)
+            + "|" + await Text(scratch, "SELECT system_type_name FROM sys.dm_exec_describe_first_result_set(N'SELECT AI_GENERATE_EMBEDDINGS(N''x'' USE MODEL obs_toy_model) AS e', NULL, 0);", token)
+            + "|" + await Text(scratch, "SELECT CAST(is_nullable AS varchar(1)) FROM sys.dm_exec_describe_first_result_set(N'SELECT AI_GENERATE_EMBEDDINGS(N''x'' USE MODEL obs_toy_model) AS e', NULL, 0);", token));
+
+        // Stored, it is json; at every compatibility level from 100 it compiles, PREVIEW_FEATURES off.
+        await scratch.ExecuteAsync("SELECT TOP (0) AI_GENERATE_EMBEDDINGS(N'x' USE MODEL obs_toy_model) AS e INTO dbo.obs_embedding;", token);
+        Assert.Equal("json", await Text(scratch, "SELECT TYPE_NAME(c.user_type_id) FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'dbo.obs_embedding');", token));
+        var outcomes = new List<string>();
+        foreach (var level in new[] { 100, 130, 160, 170 })
+        {
+            await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
+            outcomes.Add($"{level}: {await Outcome(scratch, "CREATE OR ALTER PROCEDURE dbo.obs_embed AS SELECT TOP (0) AI_GENERATE_EMBEDDINGS(N'x' USE MODEL obs_toy_model) AS e;", token)}");
+        }
+
+        Assert.Equal(["100: ok", "130: ok", "160: ok", "170: ok"], outcomes);
+        Assert.Equal("15151", await Outcome(scratch, "SELECT TOP (0) AI_GENERATE_EMBEDDINGS(N'x' USE MODEL obs_no_model) AS e;", token));
+        await scratch.ExecuteAsync("DROP PROCEDURE dbo.obs_embed; DROP EXTERNAL MODEL obs_toy_model;", token);
+    }
+
+    /// <summary>The first value a query in a test's own database gives, as text.</summary>
+    private static async Task<string> Text(ScratchDatabase scratch, string query, CancellationToken token)
+    {
+        await using var connection = await scratch.OpenAsync(token);
+#pragma warning disable CA2100 // Observation tests' own batches.
+        await using var command = new Microsoft.Data.SqlClient.SqlCommand(query, connection);
+#pragma warning restore CA2100
+        return Convert.ToString(await command.ExecuteScalarAsync(token), System.Globalization.CultureInfo.InvariantCulture) ?? "null";
+    }
+
     /// <summary>Whether a batch runs in a test's own database: <c>ok</c>, or the number of the error it gives.</summary>
     private static async Task<string> Outcome(ScratchDatabase scratch, string batch, CancellationToken token)
     {

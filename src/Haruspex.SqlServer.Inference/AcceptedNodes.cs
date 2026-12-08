@@ -156,6 +156,13 @@ internal static class AcceptedNodes
         ],
         [typeof(CoalesceExpression)] = [Read(nameof(CoalesceExpression.Expressions), "Each value, in order."), Collate],
         [typeof(NullIfExpression)] = [Read(nameof(NullIfExpression.FirstExpression), "The value."), Read(nameof(NullIfExpression.SecondExpression), "The value that makes it NULL."), Collate],
+        [typeof(AIGenerateEmbeddingsFunctionCall)] =
+        [
+            Read(nameof(AIGenerateEmbeddingsFunctionCall.Input), "The text embedded, read for what it reads; the result's type doesn't depend on it."),
+            Read(nameof(AIGenerateEmbeddingsFunctionCall.ModelName), "The external model, whose answer the result holds: none is typed, so any is read alike."),
+            Read(nameof(AIGenerateEmbeddingsFunctionCall.OptionalParameters), "The model's parameters, read for what they read; the result's type doesn't depend on them."),
+            Collate,
+        ],
         [typeof(IIfCall)] =
         [
             Read(nameof(IIfCall.Predicate), "The condition."),

@@ -215,6 +215,7 @@ scalar.vector_distance
 scalar.vector_norm
 scalar.vector_normalize
 scalar.vectorproperty
+scalar.ai_generate_embeddings
 aggregate.count
 aggregate.count_big
 aggregate.sum
@@ -258,3 +259,4 @@ rowset.openxml
 rowset.string_split
 rowset.regexp_matches
 rowset.regexp_split_to_table
+rowset.ai_generate_chunks
