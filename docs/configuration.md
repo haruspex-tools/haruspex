@@ -789,8 +789,9 @@ EXEC sp_addextendedproperty N'haruspex.jsonSchema', N'schemas/order-lines.schema
 **For a procedure or function that takes a JSON document** (`@order nvarchar(max)`) and reads it with `OPENJSON` or `JSON_VALUE`.
 
 Any caller may send a parameter any text, so what it holds is the callers' and not the database's to say. It is inferred
-only for a procedure's parameter whose every use is a JSON read haruspex understands, and only as far as those reads go: a value is
-refused where a read certain to run fails on it, or no read keeps it
+only for a procedure's parameter whose every use is a JSON read haruspex understands, or passes it whole to a procedure or
+function of the project whose JSON for it is inferred, and only as far as those reads go: a value is refused where a read certain
+to run fails on it, or no read keeps it
 ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)); `explain` says, for a parameter
 it doesn't infer, which use stops it. Otherwise it types the JSON only when it is declared
 ([decision 0143](decisions/0143-a-parameter-s-json-may-be-declared.md)), and a declaration wins over what the reads give.

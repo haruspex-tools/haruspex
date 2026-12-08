@@ -28,7 +28,8 @@ refuses, which only moves the failure to the server.
 3. **Certain to run** is exactly this, and nothing is added to it by inference: a statement in the body's own list (`BEGIN …
    END` opened), not inside `IF`, `WHILE`, `TRY` or `CATCH`, with no `RETURN`, `GOTO`, `BREAK`, `CONTINUE`, `WAITFOR`,
    `SET ROWCOUNT`, or `SET NOEXEC` or `FMTONLY` on, before it; and in it, either `OPENJSON` as the only source of the statement's own query
-   (`SELECT` or `INSERT … SELECT`) with no CTE, `WHERE`, `TOP` or `OFFSET`, or `JSON_VALUE` or `JSON_QUERY` as the whole value
+   (`SELECT` or `INSERT … SELECT`) with no CTE, `WHERE`, `HAVING`, `TOP` or `OFFSET` (`HAVING` added by 6n-b: one that keeps no group
+   stops the read, observed), or `JSON_VALUE` or `JSON_QUERY` as the whole value
    of a `SET`, a `DECLARE`'s initial value or a select list with no `FROM`. A strict read certain to run makes its key
    required and refuses what it fails on; any other read only keeps. The caller's session is taken to run with `ROWCOUNT` 0,
    as the generated function's does: a caller that sets it may stop a strict read before the item it fails on.
@@ -51,7 +52,7 @@ reads of it, and a function's parameter is inferred, for its callers' sake:
 7. **Functions.** A multi-statement table-valued function's body follows a procedure's rules. A scalar function's `RETURN`
    value is certain only where that `RETURN` is the body's last statement, with no `IF`, `WHILE`, `TRY` or earlier `RETURN`
    before it. An inline function's select list is never certain: the server may skip a column the caller doesn't read
-   (observed). On the caller's side a function in `FROM` is certain only as the only source with no `WHERE`, `TOP`, `OFFSET`,
+   (observed). On the caller's side a function in `FROM` is certain only as the only source with no `WHERE`, `HAVING`, `TOP`, `OFFSET`,
    join or CTE, as `OPENJSON` is, though one build was seen to run a multi-statement body under `WHERE 1=0`: one plan is no
    claim. A function isn't an IR object, so its parameters' schemas are written nowhere; only its callers use them.
 8. **Conversions.** The callee's tree is taken where the argument converts to the target's type without changing its JSON:

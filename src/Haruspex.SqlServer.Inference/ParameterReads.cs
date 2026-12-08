@@ -24,7 +24,7 @@ namespace Haruspex.SqlServer.Inference;
 /// <para>
 /// A read is certain to run when its statement is in the body's own list (through <c>BEGIN</c> and <c>END</c>, but not inside
 /// <c>IF</c>, <c>WHILE</c> or <c>TRY</c>), with nothing before it that may end the call without an error, and the read itself is
-/// either <c>OPENJSON</c> as the only source of the statement's own query, with no <c>WHERE</c>, <c>TOP</c> or <c>OFFSET</c>, or
+/// either <c>OPENJSON</c> as the only source of the statement's own query, with no <c>WHERE</c>, <c>HAVING</c>, <c>TOP</c> or <c>OFFSET</c>, or
 /// the whole value of a <c>SET</c>, a <c>DECLARE</c>'s initial value, or a select list with no <c>FROM</c> or <c>WHERE</c>.
 /// Observed in <c>ParameterReadObservationTests</c>: a strict read that doesn't run doesn't fail.
 /// </para>
@@ -198,7 +198,8 @@ internal static partial class ParameterReads
     /// <summary>
     /// Whether <paramref name="reference"/> is the only source of <paramref name="statement"/>'s own query, which reads every row
     /// (observed: a strict column the query never selects fails the call): a <c>SELECT</c>, <c>SELECT … INTO</c> or
-    /// <c>INSERT … SELECT</c> with no CTE, <c>WHERE</c>, <c>TOP</c> or <c>OFFSET</c>.
+    /// <c>INSERT … SELECT</c> with no CTE, <c>WHERE</c>, <c>HAVING</c>, <c>TOP</c> or <c>OFFSET</c>. A <c>HAVING</c> that keeps no group
+    /// stops the read as a <c>WHERE</c> does (observed in <c>A_having_that_keeps_no_group_stops_a_strict_read</c>).
     /// </summary>
     private static bool OnlySource(TSqlStatement statement, TableReference reference, Form form)
     {
@@ -212,7 +213,7 @@ internal static partial class ParameterReads
             ReturnStatement { Expression: var value } when form == Form.Scalar && Strip(value) is ScalarSubquery { QueryExpression: QuerySpecification query } => query,
             _ => null,
         };
-        return own is { WhereClause: null, TopRowFilter: null, OffsetClause: null, FromClause.TableReferences: [var only] } && ReferenceEquals(only, reference);
+        return own is { WhereClause: null, HavingClause: null, TopRowFilter: null, OffsetClause: null, FromClause.TableReferences: [var only] } && ReferenceEquals(only, reference);
     }
 
     /// <summary>

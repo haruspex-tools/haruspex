@@ -209,7 +209,7 @@ internal static partial class ParameterReads
 
         /// <summary>
         /// A table function in <c>FROM</c>: each candidate passed whole to one of the project, certain to run as the only source of a
-        /// query certain to run, with no CTE, <c>WHERE</c>, <c>TOP</c> or <c>OFFSET</c> (the rule <c>OPENJSON</c> follows).
+        /// query certain to run, with no CTE, <c>WHERE</c>, <c>HAVING</c>, <c>TOP</c> or <c>OFFSET</c> (the rule <c>OPENJSON</c> follows).
         /// </summary>
         public override void Visit(SchemaObjectFunctionTableReference node)
         {

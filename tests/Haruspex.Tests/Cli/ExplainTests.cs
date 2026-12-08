@@ -426,7 +426,7 @@ public class ExplainTests
 
         Assert.Contains("isn't inferred (callee) at procedures.sql:", output, StringComparison.Ordinal);
         Assert.Contains("@notes is passed whole to shop.read_notes's @notes, which is of varchar(max): the text is converted to its code page", output, StringComparison.Ordinal);
-        Assert.Contains("  to have it inferred, pass it whole only to procedures and functions of the project whose own JSON for it is inferred, as the note says, or declare its schema under \"parameters\" in the config file\n", output, StringComparison.Ordinal);
+        Assert.Contains("  to have it inferred, change the call or the callee where the note says what stops it (the callee, its parameter's type, OUTPUT, a cycle), or declare its schema under \"parameters\" in the config file\n", output, StringComparison.Ordinal);
     }
 
     [Fact]

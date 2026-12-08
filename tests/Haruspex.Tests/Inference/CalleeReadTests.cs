@@ -173,6 +173,12 @@ public class CalleeReadTests
         BEGIN INSERT @t SELECT sku FROM OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku'); RETURN; END
         GO
         CREATE FUNCTION dbo.outer_count (@o nvarchar(max)) RETURNS int AS BEGIN RETURN dbo.line_count(@o); END
+        GO
+        CREATE FUNCTION dbo.count_having (@lines nvarchar(max), @g bit) RETURNS int AS
+        BEGIN RETURN (SELECT COUNT(*) FROM OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku') HAVING @g = 1); END
+        GO
+        CREATE FUNCTION dbo.lines_having (@lines nvarchar(max), @g bit) RETURNS TABLE AS
+        RETURN SELECT COUNT(*) AS n FROM OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku') HAVING @g = 1
         """;
 
     [Theory]
@@ -202,8 +208,26 @@ public class CalleeReadTests
     [InlineData("SELECT l.sku FROM dbo.stock AS s CROSS JOIN dbo.lines_of(@p) AS l;")]
     [InlineData("SELECT * FROM dbo.lines_ms(@p) WHERE 1 = 0;")]
     [InlineData("IF @f = 1 SELECT * FROM dbo.lines_ms(@p);")]
+    [InlineData("SELECT COUNT(*) AS n FROM dbo.lines_of(@p) HAVING @f = 1;")]
+    [InlineData("SELECT COUNT(*) AS n FROM dbo.lines_ms(@p) HAVING 1 = 0;")]
+    [InlineData("SELECT * FROM dbo.lines_having(@p, @f);")]
+    [InlineData("DECLARE @n int = dbo.count_having(@p, @f);")]
+    [InlineData("SELECT dbo.line_count(@p) AS n HAVING @f = 1;")]
+    [InlineData("DECLARE @n int; SELECT @n = dbo.line_count(@p) HAVING @f = 1;")]
     public void A_function_s_strict_read_that_may_be_skipped_requires_nothing(string body) =>
         Assert.Equal(IrPresence.Optional, Presence(Infer(body, "CREATE TABLE dbo.stock (sku varchar(20));\nGO\n" + Functions), "sku"));
+
+    /// <summary>
+    /// A value built from the parameter is not the parameter: a function given one reads other text, so its reads say nothing of
+    /// what the caller may send, and the parameter stays a string, with a note where the body reads it as JSON too. (<c>EXEC</c> takes only a variable or a constant.)
+    /// </summary>
+    [Theory]
+    [InlineData("DECLARE @n int = dbo.line_count(REPLACE(@p, N'\"code\"', N'\"sku\"'));")]
+    [InlineData("DECLARE @n int; SET @n = dbo.line_count(@p + N'');")]
+    [InlineData("SELECT * FROM dbo.lines_of(REPLACE(@p, N'\"code\"', N'\"sku\"'));")]
+    [InlineData("SELECT * FROM dbo.lines_ms(CONCAT(@p, N''));")]
+    public void A_function_given_a_value_built_from_the_parameter_leaves_it_a_string(string body) =>
+        Assert.Equal(IrNotInferredBecause.OtherUse, Why(Infer("SELECT JSON_VALUE(@p, '$.a') AS a;\n" + body, Functions)).Because);
 
     // ---- what stays a string --------------------------------------------------------------------------------------------
 

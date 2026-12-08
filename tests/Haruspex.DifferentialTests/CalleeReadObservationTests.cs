@@ -174,6 +174,7 @@ public class CalleeReadObservationTests(SqlServerFixture server)
         "CREATE FUNCTION dbo.obs_if_return (@line nvarchar(max), @g bit) RETURNS varchar(20) AS BEGIN IF @g = 1 RETURN JSON_VALUE(@line, 'strict $.sku'); RETURN NULL; END",
         "CREATE FUNCTION dbo.obs_lines (@lines nvarchar(max)) RETURNS TABLE AS RETURN SELECT sku, qty FROM OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty int '$.qty')",
         "CREATE FUNCTION dbo.obs_value (@line nvarchar(max)) RETURNS TABLE AS RETURN SELECT JSON_VALUE(@line, 'strict $.sku') AS sku",
+        "CREATE FUNCTION dbo.obs_count_having (@lines nvarchar(max), @g bit) RETURNS TABLE AS RETURN SELECT COUNT(*) AS n FROM OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku') HAVING @g = 1",
         """
         CREATE FUNCTION dbo.obs_ms (@lines nvarchar(max)) RETURNS @t TABLE (sku varchar(20)) AS
         BEGIN DECLARE @s varchar(20) = JSON_VALUE(@lines, 'strict $[0].sku'); INSERT @t SELECT sku FROM OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku'); RETURN; END
@@ -238,6 +239,37 @@ public class CalleeReadObservationTests(SqlServerFixture server)
     [InlineData("DECLARE @n int; SET @n = dbo.obs_unused(@o);", 13608)]
     [InlineData("SELECT dbo.obs_unused_off(@o) AS n;", 13608)]
     [InlineData("SELECT * FROM dbo.obs_ms(N'[{\"qty\":1}]') WHERE 1 = 0;", 13608)]
+    [InlineData("SELECT COUNT(*) AS n FROM dbo.obs_ms(N'[{\"qty\":1}]') HAVING 1 = 0;", 13608)]
     public async Task A_read_inside_a_function_whose_result_isn_t_needed_may_be_skipped(string statement, int? error) =>
         Assert.Equal(error, await FunctionError($"DECLARE @o nvarchar(max) = N'{{\"qty\":1}}'; {statement}"));
+
+    /// <summary>
+    /// A <c>HAVING</c> that keeps no group stops a strict read before it runs, as a <c>WHERE</c> does: <c>OPENJSON … WITH</c> read
+    /// directly, with or without <c>GROUP BY</c>, in <c>INSERT … SELECT</c>, through an inline table function, and inside one; and
+    /// <c>JSON_VALUE</c> or a scalar function's call in a select list with no <c>FROM</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("SELECT COUNT(*) AS n FROM OPENJSON(@p) WITH (sku varchar(20) 'strict $.sku') HAVING @g = 1;")]
+    [InlineData("SELECT COUNT(*) AS n FROM OPENJSON(@p) WITH (sku varchar(20) 'strict $.sku') HAVING 1 = 0;")]
+    [InlineData("SELECT sku FROM OPENJSON(@p) WITH (sku varchar(20) 'strict $.sku') GROUP BY sku HAVING 1 = 0;")]
+    [InlineData("DECLARE @t TABLE (n int); INSERT @t SELECT COUNT(*) FROM OPENJSON(@p) WITH (sku varchar(20) 'strict $.sku') HAVING @g = 1;")]
+    [InlineData("SELECT COUNT(*) AS n FROM dbo.obs_lines(@p) HAVING @g = 1;")]
+    [InlineData("SELECT * FROM dbo.obs_count_having(@p, @g);")]
+    [InlineData("DECLARE @v varchar(20); SELECT @v = JSON_VALUE(@p, 'strict $[0].sku') HAVING 1 = 0;")]
+    [InlineData("DECLARE @v varchar(20); SELECT @v = JSON_VALUE(@p, 'strict $[0].sku') HAVING @g = 1;")]
+    [InlineData("SELECT JSON_VALUE(@p, 'strict $[0].sku') AS sku HAVING @g = 1;")]
+    [InlineData("DECLARE @n int; SELECT @n = dbo.obs_count(@p) HAVING @g = 1;")]
+    public async Task A_having_that_keeps_no_group_stops_a_strict_read(string statement) =>
+        Assert.Null(await FunctionError($"DECLARE @p nvarchar(max) = N'[{{\"qty\":1}}]', @g bit = 0; {statement}"));
+
+    /// <summary>The same reads where the <c>HAVING</c> keeps the group: the strict read runs and fails.</summary>
+    [Theory]
+    [InlineData("SELECT COUNT(*) AS n FROM OPENJSON(@p) WITH (sku varchar(20) 'strict $.sku') HAVING @g = 1;")]
+    [InlineData("SELECT COUNT(*) AS n FROM dbo.obs_lines(@p) HAVING @g = 1;")]
+    [InlineData("SELECT * FROM dbo.obs_count_having(@p, @g);")]
+    [InlineData("DECLARE @v varchar(20); SELECT @v = JSON_VALUE(@p, 'strict $[0].sku') HAVING @g = 1;")]
+    [InlineData("SELECT JSON_VALUE(@p, 'strict $[0].sku') AS sku HAVING @g = 1;")]
+    [InlineData("DECLARE @n int; SELECT @n = dbo.obs_count(@p) HAVING @g = 1;")]
+    public async Task A_having_that_keeps_the_group_runs_the_strict_read(string statement) =>
+        Assert.Equal(13608, await FunctionError($"DECLARE @p nvarchar(max) = N'[{{\"qty\":1}}]', @g bit = 1; {statement}"));
 }

@@ -2700,15 +2700,16 @@ The code is `ParameterReads.cs` and `ParameterReads.Callees.cs`, called from `Pr
 through the generated function, `MssqlFunctionTests`. The fixture is
 `tests/fixtures/crates`. Why: [decision 0181](../../docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md).
 A procedure's input parameter of a string type or `json`, with no declared content and not table-valued, whose every use is an
-`OPENJSON`, `JSON_VALUE` or `JSON_QUERY` read of it at a literal path of keys, or an `IS NULL` test, takes the JSON those reads
-accept. The schema refuses a value only where a read certain to run fails on it, or no read keeps it:
+`OPENJSON`, `JSON_VALUE` or `JSON_QUERY` read of it at a literal path of keys, an `IS NULL` test, or passing it whole to a
+procedure or function of the project ("Passed on whole", below), takes the JSON those reads accept. A function's parameter is
+inferred the same way, for its callers. The schema refuses a value only where a read certain to run fails on it, or no read keeps it:
 
 - **What each read keeps** is a tree of the paths read (`ParameterReads.Node`): each place keeps the kinds some read of it gives back unchanged,
   with their facets (a string's length, a number's range), and fails on the kinds a read certain to run fails on there. A `WITH`
   column keeps what converts from its JSON text by its type (`OpenJsonRead.Converted`, from the observed table of conversions); a string where
   only some strings convert is kept, since a pattern would have to match the server's conversion exactly.
 - **Certain to run**: a statement of the body's own list, with nothing before it that may end the body quietly
-  (`ParameterReads.MayEndQuietly`), whose read is either `OPENJSON` as its query's only source with no `WHERE`, `TOP`, `OFFSET` or CTE
+  (`ParameterReads.MayEndQuietly`), whose read is either `OPENJSON` as its query's only source with no `WHERE`, `HAVING`, `TOP`, `OFFSET` or CTE
   (`ParameterReads.OnlySource`), or the whole value of a `SET`, a `DECLARE` or a select list with no `FROM` (`ParameterReads.WholeValue`). A strict read certain
   to run makes its key required. A `SET ROWCOUNT` before it, of a literal or a variable, may stop the query before the item a
   strict read fails on, so it ends what is certain; the caller's own session is taken to run with `ROWCOUNT` 0.

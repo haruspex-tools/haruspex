@@ -316,7 +316,7 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
             {
                 IrNotInferredBecause.OtherUse => "  to have it inferred, make every use of it a JSON read (OPENJSON, JSON_VALUE or JSON_QUERY with a literal path of keys), or declare its schema under \"parameters\" in the config file",
                 // The note names the callee and its own reason; a callee outside the project, or SQL Server's own, can't be changed.
-                IrNotInferredBecause.Callee => "  to have it inferred, pass it whole only to procedures and functions of the project whose own JSON for it is inferred, as the note says, or declare its schema under \"parameters\" in the config file",
+                IrNotInferredBecause.Callee => "  to have it inferred, change the call or the callee where the note says what stops it (the callee, its parameter's type, OUTPUT, a cycle), or declare its schema under \"parameters\" in the config file",
                 IrNotInferredBecause.IsJsonTest => "  to have it inferred, remove the ISJSON test, since OPENJSON, JSON_VALUE and JSON_QUERY fail on text that isn't JSON themselves (13609), or declare its schema under \"parameters\" in the config file",
                 _ => "  to have it inferred, give each path into it as a literal of keys alone, or declare its schema under \"parameters\" in the config file",
             });
