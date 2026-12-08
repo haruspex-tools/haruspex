@@ -215,8 +215,8 @@ From [its repository](https://github.com/ProfilesRNS/ProfilesRNS) at commit `5f6
 | Fields typed as JSON text whose content isn't known | 0 |
 | Results | 213 |
 | Results of unknown shape | 0 |
-| Parameters whose JSON is inferred from the reads of it | 1 |
-| Parameters read as JSON whose JSON isn't inferred | 5 |
+| Parameters whose JSON is inferred from the reads of it | 4 |
+| Parameters read as JSON whose JSON isn't inferred | 2 |
 
 #### Unknowns by reason
 

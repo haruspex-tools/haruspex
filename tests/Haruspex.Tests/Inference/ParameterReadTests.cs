@@ -201,7 +201,7 @@ public class ParameterReadTests
     // ---- what stays a string -------------------------------------------------------------------------------------------
 
     [Theory]
-    [InlineData("SELECT JSON_VALUE(@p, '$.a') AS a; EXEC dbo.p @p = @p, @f = 0;", "@p = @p")]
+    [InlineData("SELECT JSON_VALUE(@p, '$.a') AS a; EXEC dbo.p @p = @p, @f = 0;", "@p, @f")]
     [InlineData("SET @p = N'{}'; SELECT JSON_VALUE(@p, '$.a') AS a;", "@p = N")]
     [InlineData("SELECT JSON_VALUE(@p, '$.a') AS a, LEN(@p) AS n;", "@p) AS n")]
     [InlineData("SELECT JSON_VALUE(@p + N'', '$.a') AS a;", "@p + N")]
@@ -283,6 +283,22 @@ public class ParameterReadTests
     [InlineData("@p json, @f bit")]
     public void A_parameter_of_any_string_type_or_json_is_inferred(string parameters) =>
         Assert.NotNull(Parameter(Infer("SELECT JSON_VALUE(@p, '$.a') AS a;", parameters)).InferredContent);
+
+    [Theory]
+    [InlineData("SELECT JSON_VALUE(@p, '$.a') AS a; EXEC dbo.other @p = 1;")]
+    [InlineData("DECLARE @r nvarchar(max); SELECT JSON_VALUE(@p, '$.a') AS a; EXEC dbo.other @P = @r OUTPUT;")]
+    public void The_name_an_exec_argument_is_passed_to_is_not_a_use_of_a_parameter_of_that_name(string body)
+    {
+        // In EXEC dbo.other @p = 1, @p names dbo.other's parameter: the caller's @p isn't touched.
+        var parameter = Parameter(InferProcedure.Infer(
+            "dbo.p",
+            ("lines.sql", Lines),
+            ("other.sql", "CREATE PROCEDURE dbo.other @p nvarchar(max) OUTPUT AS SELECT 1 AS one;"),
+            ("p.sql", $"CREATE PROCEDURE dbo.p @p nvarchar(max), @f bit AS\n{body}")));
+
+        Assert.NotNull(parameter.InferredContent);
+        Assert.Null(parameter.ContentNotInferred);
+    }
 
     [Fact]
     public void A_null_test_is_an_understood_use()

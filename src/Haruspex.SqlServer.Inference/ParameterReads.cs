@@ -252,6 +252,12 @@ internal static class ParameterReads
                 Stop(new LocalName(node.Name), IrNotInferredBecause.OtherUse, $"{node.Name} is used here other than by a JSON read: {FragmentText.OneLine(Current())}", node);
         }
 
+        /// <summary>
+        /// An argument of <c>EXEC</c>: only its value is a use. The name before it (<c>@json</c> in <c>@json = @results OUTPUT</c>) is
+        /// the callee's parameter, never the caller's variable, though it may be spelt as one of the caller's parameters is.
+        /// </summary>
+        public override void ExplicitVisit(ExecuteParameter node) => node.ParameterValue?.Accept(this);
+
         public override void Visit(BooleanIsNullExpression node)
         {
             // Testing for NULL keeps nothing of the value and fails on none.
