@@ -6,7 +6,9 @@
 `content` is an `array` of exactly n items (`minItems` and `maxItems` n), each a non-null `number` of format `float` and `sql`
 `real`. Inside `FOR JSON` and the JSON constructors it is that array, live. n is the declared type's: the column's, the
 variable's, the conversion's target, or a vector function's argument's, never what a value's text holds. A procedure's parameter
-of the type stays unknown, as before. The IR's version doesn't move, since no document holds anything a 0.49 reader doesn't
+of the type takes the same array, sent as its text
+([decision 0188](0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md), which amends this record; it stayed unknown
+here). The IR's version doesn't move, since no document holds anything a 0.49 reader doesn't
 read.
 
 **What the claim rests on.** A client receives the type that it negotiates. The server sends a vector as text, `varchar(max)` in

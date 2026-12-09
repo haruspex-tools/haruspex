@@ -91,11 +91,21 @@ internal static class GeneratedFunctions
     /// <summary>One call of a generated function.</summary>
     /// <param name="Name">What the call is, for messages.</param>
     /// <param name="Function">The function's name, such as <c>getOrder</c>.</param>
-    /// <param name="Params">Its parameters' object, or null for a function that takes none; a <see cref="MssqlDriver.BigIntValue"/> is a JavaScript bigint.</param>
+    /// <param name="Params">
+    /// Its parameters' object, or null for a function that takes none; a <see cref="MssqlDriver.BigIntValue"/> is a JavaScript bigint,
+    /// a <see cref="MssqlDriver.JsValue"/> the number it names, and a <see cref="JsonOf"/> JSON an earlier call returned as text.
+    /// </param>
     /// <param name="ParseJson">The pool's parseJSON setting for the call.</param>
     /// <param name="Db"><c>transaction</c>, or <c>untouchable</c> for a connection whose <c>request()</c> throws.</param>
     /// <param name="TimeZone">The time zone the call runs in (its process's <c>TZ</c>), or null for the machine's.</param>
     public sealed record Call(string Name, string Function, IReadOnlyDictionary<string, object?>? Params = null, bool ParseJson = false, string Db = "transaction", string? TimeZone = null);
+
+    /// <summary>
+    /// A parameter's value that is <c>JSON.parse</c> of the string an earlier call returned at a path, the call's name first, then
+    /// each key or index (<c>["read", "result", 0, "place"]</c>): JSON text a result handed the application, passed on as a value.
+    /// The script reads it as <c>{ "parsedFrom": … }</c>.
+    /// </summary>
+    public sealed record JsonOf(IReadOnlyList<object> ParsedFrom);
 
 #pragma warning disable CA1812 // Made by the JSON reader, from what the script wrote, never by code.
 

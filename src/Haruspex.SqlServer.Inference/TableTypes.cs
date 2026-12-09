@@ -33,7 +33,7 @@ internal static class TableTypes
         if (!parameter.IsReadOnly || SchemaRules.ResolveTableType(model, parameter.Type) is not { } type)
             return null;
         var (definition, userTypes) = Definition(model, type);
-        return new ParameterShape(parameter.Name, Rows(type, definition, parameter.At), HasDefault: true, IsOutput: false)
+        return new ParameterShape(parameter.Name, Rows(model, type, definition, parameter.At), HasDefault: true, IsOutput: false)
         {
             TableType = (type.Name.ToString(), definition),
             UserTypes = userTypes,
@@ -74,7 +74,12 @@ internal static class TableTypes
     /// What a client may send: an array of rows, or unknown, saying why, when some column is one a row can't give, or of a type
     /// a client can't be told how to send.
     /// </summary>
-    private static Shape Rows(TableType type, IrTableType definition, Diagnostics.SourceLocation at)
+    /// <remarks>
+    /// A column of <c>json</c> or <c>vector(n)</c> takes text the server parses, which a parameter of the type is typed as
+    /// (<c>json-text</c>), but a table type's column in the IR holds a scalar only, so such a row isn't typed yet
+    /// (docs/decisions/0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md).
+    /// </remarks>
+    private static Shape Rows(DatabaseModel model, TableType type, IrTableType definition, Diagnostics.SourceLocation at)
     {
         var fields = new List<FieldShape>();
         foreach (var (column, declared) in definition.Columns.Zip(type.Columns))
@@ -84,6 +89,8 @@ internal static class TableTypes
                 IrColumnGeneration.Identity => $"an identity column, {column.Name}, so no row can be sent in it (error 1077, even for none); the parameter can only be left out",
                 IrColumnGeneration.Computed => $"a computed column, {column.Name}, so no row can be sent in it (error 271, even for none); the parameter can only be left out",
                 IrColumnGeneration.Rowversion => $"a rowversion column, {column.Name}, so no row can be sent in it (error 273, even for none); the parameter can only be left out",
+                null when column.Type is null && SqlTypes.ToParameterShape(model, declared.Type, declared.At) is JsonTextShape =>
+                    $"its column {column.Name}, of the type {column.Sql}, which a table type's column can't be typed as yet: it is JSON text, and the IR's table type holds a scalar only",
                 null when column.Type is null => $"its column {column.Name}, of the type {column.Sql ?? "(none)"}, which is not modelled yet, so a row of it isn't typed",
                 null => null,
             };

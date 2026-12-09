@@ -240,6 +240,41 @@ public class ZodParametersTests
         Assert.Equal(ZodCodes.ParametersNameTaken, refusal.Code);
     }
 
+    // ---- vectors ------------------------------------------------------------------------------------------------------
+
+    /// <summary>A <c>vector(n)</c> parameter as inference gives it: JSON text of exactly n reals, each within what the server keeps.</summary>
+    private static IrJsonText Vector(int n)
+    {
+        var from = new IrFactSource(IrFactSourceKind.Type, "real");
+        var real = new IrScalar(IrScalarKind.Number, IrFormat.Float, "real", new IrFacets(
+            Min: new IrBound("-340282356779733623858607532500980858880", true, from),
+            Max: new IrBound("340282356779733623858607532500980858880", true, from)));
+        return new IrJsonText(new IrArray(real) { MinItems = n, MaxItems = n });
+    }
+
+    [Fact]
+    public void A_vector_parameter_takes_its_array_of_reals_and_sends_its_json_text()
+    {
+        // Decision 0188: the value is checked, then sent as JSON.stringify writes it, as declared JSON is (decision 0143). The
+        // exported type is what the schema takes, the array, not the text it gives.
+        var ts = Emitted(Parameter(Vector(3)));
+
+        Assert.Contains(
+            "  v: z.array(z.number().min(-3.4028235677973362e+38).max(3.4028235677973362e+38)).min(3).max(3).transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),",
+            ts,
+            StringComparison.Ordinal);
+        Assert.Matches(@"/\*\* A vector of 3 reals: [^\n]*rounded to the nearest real[^\n]*JSON\.parse[^\n]*\*/\n  v: ", ts);
+        Assert.Contains("export type PParams = z.input<typeof PParamsSchema>", ts, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_vector_output_parameter_comes_back_as_its_json_text()
+    {
+        var ts = Emitted(Parameter(Vector(2), output: true));
+
+        Assert.Contains("  v: jsonText(() => z.array(z.number().min(-3.4028235677973362e+38).max(3.4028235677973362e+38)).min(2).max(2)).nullable(),\n", ts, StringComparison.Ordinal);
+    }
+
     // ---- declared JSON --------------------------------------------------------------------------------------------
 
     /// <summary>The JSON a parameter of <paramref name="sql"/> is declared to hold, as the generated schema serialises it.</summary>

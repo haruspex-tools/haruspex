@@ -30,6 +30,34 @@ internal sealed partial class Typer
             : null;
 
     /// <summary>
+    /// The greatest double the server keeps as an item of a vector, 2^128 - 2^103 - 2^75, as exact decimal text: the next double up,
+    /// 2^128 - 2^103, is the midpoint between <c>real</c>'s largest and 2^128, which rounds to even, past the range (42241). So a
+    /// number's text is refused exactly when its double, rounded to a <c>real</c>, is infinite (observed:
+    /// A_vector_parameter_takes_the_text_of_its_dimensions_numbers_rounding_each_to_a_real_and_refuses_the_rest).
+    /// </summary>
+    private const string GreatestItem = "340282356779733623858607532500980858880";
+
+    /// <summary>
+    /// What a procedure's <c>vector(n)</c> parameter takes, when <paramref name="type"/> is one <see cref="VectorShape"/> types: the
+    /// text of a JSON array of exactly n numbers, each at most <see cref="GreatestItem"/> from 0. The server converts the text to the
+    /// parameter's type and refuses any other (42204 or 13671, 13609, 13670, 42241), and rounds every other number to the nearest
+    /// <c>real</c>, below its least to 0, without an error, so nothing finer is claimed. A result's items keep no range: what a
+    /// vector holds is already a real. Why: docs/decisions/0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md.
+    /// </summary>
+    internal static Shape? VectorParameterShape(ScalarType? type, SourceLocation at)
+    {
+        if (VectorShape(type, at) is not ArrayShape { Items: ScalarShape item } array)
+            return null;
+        var from = new IrFactSource(IrFactSourceKind.Type, "real");
+        var bounded = item.WithFacets((item.Type.Facets ?? new IrFacets()) with
+        {
+            Min = new IrBound("-" + GreatestItem, Inclusive: true, from),
+            Max = new IrBound(GreatestItem, Inclusive: true, from),
+        });
+        return new JsonTextShape(array with { Items = bounded });
+    }
+
+    /// <summary>
     /// The dimensions of a value <see cref="VectorShape"/> made, read back from its shape: live JSON holding exactly n non-null
     /// reals. Only a vector has that shape here; any other value is not a vector, and SQL Server refuses it where a vector is read
     /// (8116, observed).

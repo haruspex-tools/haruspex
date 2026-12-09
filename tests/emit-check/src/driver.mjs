@@ -10,14 +10,17 @@
 //
 // A parameter's value is sent as it is, for the driver to choose its type, or given as { "type", "args", "value" } to send it
 // with one of the driver's types, sql[type](...args) with "MAX" for sql.MAX, as a generated function does; a value JSON can't hold is written
-// { "js": "NaN" }, a bigint { "bigInt": "<digits>" }, a Buffer { "bytes": "<base64>" }, and a plain Uint8Array, which a
-// Buffer is, { "uint8Array": "<base64>" }. A table-valued parameter is given as { "table": { "schema", "name",
+// { "js": "NaN" } (or "Infinity", "-Infinity", "-0"), a bigint { "bigInt": "<digits>" }, a Buffer { "bytes": "<base64>" }, a plain
+// Uint8Array, which a Buffer is, { "uint8Array": "<base64>" }, and a Float32Array { "float32Array": [<numbers>] }. A value
+// written { "stringify": <value> } is sent as JSON.stringify's text of that value, its "js" values read first at any depth, as a
+// generated function sends JSON it takes as a value; a schema the call "accepts" parses the value itself. A table-valued parameter is given as { "table": { "schema", "name",
 // "columns": [{ "name", "type", "args" }], "rows": [[…], …] } }, sent as an sql.Table of those columns, in that order. An OUTPUT
 // parameter is given as { "output": { "type", "args" } }, bound with request.output and no value. A call with a "timeZone" runs with the process's TZ set to it, which
 // is where the driver turns a Date into the server's date and time. A call with "accepts": "<schema>" also parses its
 // parameters' values, as an object by name, with that schema of the module, and writes whether it accepted them.
 //
-// Everything runs in one transaction, which is rolled back at the end, so the setup may create tables and procedures (the
+// Everything runs in one transaction, which is rolled back at the end (unless driver.json says "transaction": false, for a database
+// of the test's own), so the setup may create tables and procedures (the
 // tests hold the database alone while it runs). Each call runs with the driver's parseJSON setting as it says: the
 // driver reads it from the pool's config at each request. A call with "check": { "schema", "results", "readJson" } also
 // reads its result sets as an application would and parses them with that schema of the module. A rowset is its
@@ -35,20 +38,41 @@ import { pathToFileURL } from 'node:url'
 import sql from 'mssql'
 
 const folder = process.argv[2]
-const { module, setup, calls } = JSON.parse(await readFile(path.join(folder, 'driver.json'), 'utf8'))
+const { module, setup, calls, transaction: inTransaction = true } = JSON.parse(await readFile(path.join(folder, 'driver.json'), 'utf8'))
 const schemas = module ? await import(pathToFileURL(path.resolve(folder, module)).href) : {}
 
+// The numbers JSON can't hold, by name.
+const numbers = { NaN, Infinity, '-Infinity': -Infinity, '-0': -0 }
+// A value with its "js" numbers read, at any depth.
+const revived = (value) =>
+  Array.isArray(value)
+    ? value.map(revived)
+    : value !== null && typeof value === 'object'
+      ? 'js' in value
+        ? numbers[value.js]
+        : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, revived(v)]))
+      : value
 // The values JSON can't hold, by name.
 const special = (value) =>
-  value !== null && typeof value === 'object'
+  value !== null && typeof value === 'object' && !Array.isArray(value)
     ? 'js' in value
-      ? { NaN, Infinity }[value.js]
-      : 'bytes' in value
-        ? Buffer.from(value.bytes, 'base64')
-        : 'uint8Array' in value
-          ? new Uint8Array(Buffer.from(value.uint8Array, 'base64'))
-          : BigInt(value.bigInt)
+      ? numbers[value.js]
+      : 'stringify' in value
+        ? JSON.stringify(revived(value.stringify))
+        : 'bytes' in value
+          ? Buffer.from(value.bytes, 'base64')
+          : 'uint8Array' in value
+            ? new Uint8Array(Buffer.from(value.uint8Array, 'base64'))
+            : 'float32Array' in value
+              ? new Float32Array(value.float32Array)
+              : BigInt(value.bigInt)
     : value
+// A value sent with no type, for the driver to choose one: as it is, but for the markers of a number, a Float32Array and text to
+// stringify, which only a value without a type has had a use for.
+const untyped = (value) =>
+  value !== null && typeof value === 'object' && !Array.isArray(value) && ('js' in value || 'stringify' in value || 'float32Array' in value) ? special(value) : value
+// What a schema the call accepts parses: the value a caller passes, which for { "stringify" } is the value, not its text.
+const given = (value) => (value !== null && typeof value === 'object' && 'stringify' in value ? revived(value.stringify) : special(value))
 const plain = (value) => (value !== null && typeof value === 'object' && 'type' in value ? value.value : value)
 const zone = process.env.TZ
 // Sets the process's TZ, or leaves it unset when it was: assigned undefined, it would be the string "undefined", a zone Node reads
@@ -60,8 +84,10 @@ const inZone = (timeZone) => {
 const driverType = (typed) => (typed.args ? sql[typed.type](...typed.args.map((a) => (a === 'MAX' ? sql.MAX : a))) : sql[typed.type])
 
 const pool = await new sql.ConnectionPool(JSON.parse(process.env.HARUSPEX_DRIVER_CONFIG)).connect()
-const transaction = new sql.Transaction(pool)
-await transaction.begin()
+// Without one (driver.json's "transaction": false, for a database of the test's own), each statement commits, so a call the server
+// refuses in a way that dooms a transaction leaves the calls after it to run.
+const transaction = inTransaction ? new sql.Transaction(pool) : pool
+if (inTransaction) await transaction.begin()
 const observed = []
 try {
   for (const batch of setup) await new sql.Request(transaction).batch(batch)
@@ -72,7 +98,7 @@ try {
     const request = new sql.Request(transaction)
     const entry = { name: call.name, recordsets: [], error: null, check: null, accepted: null }
     if (call.accepts) {
-      const values = Object.fromEntries(Object.entries(call.parameters ?? {}).map(([name, value]) => [name, special(plain(value))]))
+      const values = Object.fromEntries(Object.entries(call.parameters ?? {}).map(([name, value]) => [name, given(plain(value))]))
       entry.accepted = schemas[call.accepts].safeParse(values).success
     }
     let result
@@ -91,7 +117,7 @@ try {
           } else if (value !== null && typeof value === 'object' && 'type' in value) {
             request.input(name, driverType(value), special(value.value))
           } else {
-            request.input(name, value)
+            request.input(name, untyped(value))
           }
         }
         result = await request.execute(call.procedure)
@@ -133,7 +159,7 @@ try {
 } finally {
   // An error that breaks the stream (a value longer than the length it was sent with) aborts the transaction, and the
   // server has rolled it back already.
-  await transaction.rollback().catch((error) => {
+  if (inTransaction) await transaction.rollback().catch((error) => {
     if (error.code !== 'EABORT') throw error
   })
   await pool.close()
