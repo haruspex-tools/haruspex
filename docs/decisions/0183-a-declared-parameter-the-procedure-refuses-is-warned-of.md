@@ -41,22 +41,24 @@ says nothing.
    fails, and the fillers are chosen so that the reads before it take the value. So a value that reaches the read fails the call.
 6. **The remedies.** Each warning says what to declare, or how to relax the read. What to declare at a column that converts the
    value is a type every value of which it converts, with the column's range where JSON Schema can state it: `"integer"` with
-   the integer type's `minimum` and `maximum` (`tinyint` refuses -1, 244; `int` 2147483648, 248), and `"number"` with a decimal's,
-   money's, `real`'s (±3.4028235e38) or `float`'s (±1.7976931348623157e308) (`decimal(9,3)` refuses 1000000, `real` 1e39,
-   8115). A date type's range is named in words, as JSON Schema can't state it on a
+   the integer type's `minimum` and `maximum` (`tinyint` refuses -1, 244; `int` 2147483648, 248), and `"number"` with
+   `real`'s (±3.4028235e38) or `float`'s (±1.7976931348623157e308) (`real` 1e39, 8115); a decimal's or money's range, without
+   the numbers written with an exponent, as amended below (`decimal(9,3)` refuses 1000000, 8115). A date type's range is named in words, as JSON Schema can't state it on a
    string: from 0001-01-01 at `date`, `datetime2` and `datetimeoffset`, from 1753-01-01 at `datetime`, and from 1900-01-01 to
    2079-06-06 at `smalldatetime`; and `time`'s forms, as `"format": "time"` allows some the column refuses (241): an
    upper-case `Z`, an offset within ±14:00, no leap second, and at most nine fractional digits (each observed). `bit` takes `"boolean"` and `uniqueidentifier` `"uuid"`, whole.
 7. **Whatever the session's options.** Each conversion counted fails the call under default options and again with
-   `ANSI_WARNINGS` and `ARITHABORT` off (observed, `ParameterReadObservationTests`), so no warning rests on them.
+   `ANSI_WARNINGS` and `ARITHABORT` off (observed, `ParameterReadObservationTests`), so no warning rests on them; but for a
+   number past a column's range, amended below, which rests on the session the project declares.
 8. **What is left silent.**
    - Where the schema can't say: a `pattern`, a `format` other than `date` or `uuid`, `patternProperties` or `propertyNames`
      over an object with keys, a `$ref` beside other keywords, a `$id` below the document's root, or a keyword it doesn't know.
    - A string the declaration lists (`enum` or `const`), at a column that converts some strings: which strings convert isn't
      modelled, so only `"x"` is tried, and a warning is given only where the schema allows that.
    - A string of format `date` at a date column, which converts.
-   - Ranges: a number past an integer type's range, a string longer than a column's length, and a string past `JSON_VALUE`'s 4,000
-     units. Each fails, or is lost, only for some values; a later row may add them.
+   - Ranges: a number past a column's range where the project declares no session that makes an overflow an error (amended
+     below), a string longer than a column's length, and a string past `JSON_VALUE`'s 4,000 units. Each fails, or is lost, only for
+     some values or some sessions.
    - A key a closed declared object never has: HAR2102 says so of the path already.
    - A function's parameter: its reads run only as its callers call it.
    - A read not certain to run, or a parameter assigned before it.
@@ -80,3 +82,64 @@ inferred schema for content inclusion, as `check --baseline` compares types, is 
   some strings only, so it would be wrong where the server takes the value.
 - *Shorten a long value, with the whole in `explain`.* `explain` reads only the IR, so keeping the value there would change the
   IR; the values are small by construction instead.
+
+**Amended** (6n-e, 9 Dec 2026). Two failures at a `WITH` column that converts a number are added to rule 2's list: a number past
+the column's range, where the project declares a session under which an overflow is an error; and a number written with an
+exponent, whatever the session. Observed at compatibility levels 160 and 170 alike, under each of the four combinations of the
+caller's `ANSI_WARNINGS` and `ARITHABORT` (`ParameterReadObservationTests`):
+
+- **Past the range, by the session.** A number past an integer type's range fails with 244 or 248, and one past a decimal's,
+  money's, `real`'s or `float`'s with 8115, where either option is on; a decimal or money value with a digit past the column's
+  scale is rounded first, so `999.995` overflows `decimal(5,2)`. With both off the call goes on. The project knows its callers'
+  options only from the config file's `session` block (0038), so the warning is given only where it declares `ansiWarnings` or
+  `arithAbort` on (`SessionOptions.OverflowIsAnError`). With nothing declared it is silent, and counted (`ParameterReads.Refused.Overflows`): a
+  caller with both options off is a caller the declaration allows, as 0038 says, and a driver's defaults say nothing of the other
+  clients that call the same procedures. A `SET ANSI_WARNINGS OFF` or `SET ARITHABORT OFF` in the procedure, or in any routine it
+  may call, overrides the caller's for what runs after it, so that option counts as not declared: with both set off the call runs
+  whatever the caller set, and with one, it runs for a caller with the other off
+  (`A_set_of_either_option_off_in_the_body_or_a_callee_overrides_the_callers`). `SET ANSI_DEFAULTS OFF` sets `ANSI_WARNINGS` off
+  as well, and leaves `ARITHABORT` as it was, so it counts as `SET ANSI_WARNINGS OFF`. Which statements run before the read isn't
+  followed, so a `SET` anywhere in those routines counts.
+- **The value past the range** is the nearest on each side, written out: an integer type's least less one and greatest plus one;
+  a decimal's or money's greatest and least with a 5 in the next place (`999.995`, `-922337203685477.58085`); `real`'s
+  ±3.4028236e38. The schema decides as before (rule 4), so a declared `minimum`, `maximum`, `exclusiveMinimum` or
+  `exclusiveMaximum` that refuses that value keeps the warning silent, and one that allows it doesn't; neither the declaration's IR
+  nor the IR gains the bounds. Where the schema can't say, as for `multipleOf` or a number past what a decimal holds, it is silent.
+  `float` is silent: no number a double holds is past its range.
+- **A number written with an exponent.** The column converts the JSON text as a string is converted, and the integer types, `bit`,
+  the decimals and money take no exponent in a string: `1e+21` fails with 245 at an integer type and `bit`, 8114 at `bigint`, a
+  decimal and `numeric`, 235 at `money` and 293 at `smallmoney`, and so does `1e-7`, whatever the options. `real` and `float`
+  take it. `JSON.stringify` writes a number of 1e21 or more, and one under 1e-6 but for 0, this way (`1e+21`, `1e-7`), so the
+  witness is the text the generated function sends for a number the declaration allows: `1e+21` and `-1e+21` at an integer type,
+  `bit` or a decimal (a decimal of more than 21 integer digits holds the number, and still refuses the text), and `1e-7` at a
+  decimal or money, within any range they have. Rule 8's `1.0` and `1e2` stay silent, as the generated code never writes them.
+- **Not through `json`.** A `json` parameter keeps each number written out (`1e+21` as `1000000000000000000000.0000000000`), so
+  a column reading it converts the number, not the text: `1e-7` converts at a decimal or money, `1e+21` is an overflow at an
+  integer type and converts at a decimal that holds it, and only `bit` still fails on it, whatever the options; a number past a
+  range overflows as before (`A_json_parameter_writes_its_numbers_out_so_an_exponent_fails_only_at_bit`). So where the parameter
+  is `json`, or any routine the procedure may call takes a `json` parameter (a string passed to one becomes `json` there), only
+  `bit`'s exponent is named.
+- **The remedy** at an integer type stays rule 6's: its `maximum` is under 1e21. At a decimal or money, the range alone still
+  allows `1e-7` (and, at a decimal of more than 21 integer digits, `1e+21`), so the remedy is `"anyOf": [{"const": 0}, {"type": "number", "minimum": 1e-6, "maximum": 999.99}, {"type":
+  "number", "minimum": -999.99, "maximum": -1e-6}]` (at `decimal(5,2)`), each branch with its own type and bounds: a bound beside
+  `anyOf` isn't read into the generated types, which would then take any JSON. `multipleOf` of the scale would also rule the
+  exponent out, but validators disagree on a fractional `multipleOf` (some refuse 0.07 as a multiple of 0.01), so it could refuse
+  values the server takes. Or read the path as `float`, or as a string converted with `TRY_CONVERT`. The bounds are written in
+  each branch, with its type, rather than beside `anyOf` with `minimum` and `maximum` alone in the branches: that is stricter,
+  and keeps the generated parameter a number (`Each_exact_numeric_remedy_applied_is_silent` applies it, with a session declared
+  and without). At a decimal of 21 integer digits or more each branch stops at 999999999999999868928, the greatest double under
+  1e21, and -999999999999999868928 instead of at the range's end: past 21 digits the range holds 1e21, and at 21 its greatest
+  (999999999999999999999) is 1e21 as a double, so a validator that compares doubles would take 1e21, which `JSON.stringify`
+  writes as `1e+21`. An exclusive bound of 1e21 would allow 999999999999999999999.5 at 21 digits, past the range.
+- **A known server behaviour.** With both options off, a `WITH` column whose number overflows gives NULL only where it has read
+  nothing before; otherwise it gives the value it last read, from an earlier row or an earlier call of the same procedure
+  (`[{"a":7},{"a":256},{"a":3}]` at `tinyint` gives 7, 7, 3). `CAST` of `JSON_VALUE` gives NULL. Either is NULL or a value of the
+  column's type, and every type haruspex gives such a column holds both: one that may overflow is nullable with the reason
+  `arithmetic-overflow`, and a value set is kept only where every value fits (`Typer.ConversionNull`, `Typer.Converted`).
+  Nothing claims the column is NULL there.
+
+`CAST` and `CONVERT` of `JSON_VALUE` fail alike, but the tree records only `WITH` columns, so they stay silent, as before. The fixture
+`tests/fixtures/scales` declares `ansiWarnings` on and holds each range warning and each case left silent;
+`DeclaredRangeObservationTests` sends each value named under each session the declaration allows and holds that the call fails,
+that it doesn't with both options off, and that the remedy in the SQL lets it through. In `waybills`, `ship.weigh` gains `1e-7`
+at `decimal(9,3)`, and `ship.narrow_lines` declares `int`'s range, so that it stays a declaration narrower than the read.

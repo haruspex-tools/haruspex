@@ -21,7 +21,7 @@
       "procedures/load_lines.sql": "21af817f9305b0682f422aa659958037067bcd702d08b2662a1e4d4d95e8e859",
       "procedures/maybe_manifest.sql": "9018174aa18287fe2ce1f6fe4abfd7cdf0b482648607c1f16306ea757f03a39d",
       "procedures/maybe_route.sql": "e29928d6f70fa9c8e165fc5be2dcf2429e9a36a9ecd7d974eb878e26ba55466f",
-      "procedures/narrow_lines.sql": "85766f7d4633d1a60ad7fbabcacd94d01c1dc1dbf405677d7a24d49b16162df0",
+      "procedures/narrow_lines.sql": "974cf2ad941897a352b8a8785975c7060610fe4b1378822f0eaed84b1711f454",
       "procedures/open_lines.sql": "64e726bb0106b54401a2bfcb8e8f7cbb7a9c670eb2b3e8c738142e7d8b6469bd",
       "procedures/patterned_lines.sql": "0897abb4fe98678135b3aea5725db729b514728cf170296beebf918261a88a4a",
       "procedures/place_lines.sql": "350e1ece77a7e8deece6a0d766851351ae449d7a95b44ac1e8e9d9ceb3b7b72b",
@@ -2707,7 +2707,7 @@
         "parameter": "ship.narrow_lines.@lines",
         "schema": "schemas/narrow-lines.schema.json",
         "files": {
-          "schemas/narrow-lines.schema.json": "6d8f61bd9e182c79a79707804297a93cf07f1c82861a88e85757557053d3ad71"
+          "schemas/narrow-lines.schema.json": "815a9121192bda1443e072fa51ba6bfe722072189db228149f735d07cd968d9a"
         }
       },
       {

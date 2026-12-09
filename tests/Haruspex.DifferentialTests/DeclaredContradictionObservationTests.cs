@@ -50,6 +50,8 @@ public partial class DeclaredContradictionObservationTests(SqlServerFixture serv
             "tag_parcel", "CREATE PROCEDURE ship.tag_parcel @labels nvarchar(max) AS DECLARE @tags nvarchar(max) = JSON_QUERY(@labels, '$.tags'); SELECT @tags AS tags;"),
         ("tag_parcel", "@labels", """{"tags":true}""", 13624,
             "tag_parcel", "CREATE PROCEDURE ship.tag_parcel @labels nvarchar(max) AS DECLARE @tags nvarchar(max) = JSON_QUERY(@labels, '$.tags'); SELECT @tags AS tags;"),
+        ("weigh", "@parcel", """{"weight":1e-7}""", 8114,
+            "weigh", "CREATE PROCEDURE ship.weigh @parcel nvarchar(max) AS SELECT TRY_CONVERT(decimal(9,3), weight) AS weight FROM OPENJSON(@parcel) WITH (weight nvarchar(4000) 'strict $.weight');"),
         ("weigh", "@parcel", """{"weight":{}}""", 13624,
             "weigh", "CREATE PROCEDURE ship.weigh @parcel nvarchar(max) AS SELECT weight FROM OPENJSON(@parcel) WITH (weight decimal(9,3) '$.weight');"),
     ];

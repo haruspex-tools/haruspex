@@ -16,16 +16,16 @@ public class DeclaredContradictionTests
 {
     /// <summary>
     /// Infers <paramref name="sql"/> (<c>dbo.p</c> and anything it calls), with its parameter <c>@p</c> declared to hold
-    /// <paramref name="schema"/> in the config file.
+    /// <paramref name="schema"/> in the config file, and the callers' <paramref name="session"/> declared there when given.
     /// </summary>
-    private static Outcome<IrDocument> Run(string sql, string schema, string parameter = "dbo.p.@p")
+    private static Outcome<IrDocument> Run(string sql, string schema, string parameter = "dbo.p.@p", string? session = null)
     {
         using var dir = new TempDirectory();
         dir.File("db/objects.sql", sql);
         dir.File("schemas/p.schema.json", schema);
         var project = SqlProject.Load(Path.Combine(dir.Path, "db"));
         Assert.DoesNotContain(project.Diagnostics, d => d.IsError);
-        var config = $$"""{ "parameters": { "{{parameter}}": { "jsonSchema": "schemas/p.schema.json" } } }""";
+        var config = $$"""{ {{(session is null ? "" : $"\"session\": {session}, ")}}"parameters": { "{{parameter}}": { "jsonSchema": "schemas/p.schema.json" } } }""";
         var read = ConfigReader.Read(Encoding.UTF8.GetBytes(config), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
         Assert.DoesNotContain(read.Diagnostics, d => d.IsError);
         return project.Infer(project.Procedures, read.Expected());
@@ -53,7 +53,7 @@ public class DeclaredContradictionTests
         Assert.Equal(
             [
                 "dbo.p's @p is declared to allow [{}], which the procedure fails on: OPENJSON(@p) WITH (sku varchar(20) 'strict $.sku', qty int '$.qty') reads $[].sku strict, and the declaration leaves \"sku\" optional there. Add \"sku\" to \"required\" in the declaration, or make that read lax if the procedure can do without it.",
-                "dbo.p's @p is declared to allow [{\"sku\":\"\",\"qty\":true}], which the procedure fails on: OPENJSON(@p) WITH (sku varchar(20) 'strict $.sku', qty int '$.qty') converts $[].qty to int, which fails on a boolean, a string that doesn't convert to int and a number with a fraction, and the declaration allows them there. Declare $[].qty as \"integer\" with \"minimum\": -2147483648 and \"maximum\": 2147483647, or read it as a string type and convert it with TRY_CONVERT.",
+                "dbo.p's @p is declared to allow [{\"sku\":\"\",\"qty\":true}], which the procedure fails on: OPENJSON(@p) WITH (sku varchar(20) 'strict $.sku', qty int '$.qty') converts $[].qty to int, which fails on a boolean, a string that doesn't convert to int, a number with a fraction and a number written with an exponent, and the declaration allows them there. Declare $[].qty as \"integer\" with \"minimum\": -2147483648 and \"maximum\": 2147483647, or read it as a string type and convert it with TRY_CONVERT.",
             ],
             Refused(run));
         Assert.All(run.Diagnostics.Where(d => d.Code.ToString() == "HAR2107"), d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
@@ -79,9 +79,10 @@ public class DeclaredContradictionTests
 
     [Fact]
     public void An_object_where_a_strict_scalar_column_reads_is_warned_of() =>
+        // The second warning: the first is 1e-7, a number written with an exponent, which decimal(9,3) refuses too.
         Assert.StartsWith(
             "dbo.p's @p is declared to allow {\"w\":{}}, which the procedure fails on: OPENJSON(@p) WITH (w decimal(9,3) 'strict $.w') reads $.w strict, which fails on an object",
-            Only("CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT w FROM OPENJSON(@p) WITH (w decimal(9,3) 'strict $.w');", """{ "type": "object", "properties": { "w": { "type": ["number", "object"] } }, "required": ["w"] }"""));
+            Refused(Run("CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT w FROM OPENJSON(@p) WITH (w decimal(9,3) 'strict $.w');", """{ "type": "object", "properties": { "w": { "type": ["number", "object"] } }, "required": ["w"] }"""))[1]);
 
     [Fact]
     public void Null_at_a_strict_row_path_is_warned_of() =>
@@ -116,10 +117,10 @@ public class DeclaredContradictionTests
     [InlineData("real", "[\"number\", \"boolean\"]", "{\"c\":true}", "a boolean", "\"number\" with \"minimum\": -3.4028235e38 and \"maximum\": 3.4028235e38")]
     [InlineData("float", "[\"number\", \"boolean\"]", "{\"c\":true}", "a boolean", "\"number\" with \"minimum\": -1.7976931348623157e308 and \"maximum\": 1.7976931348623157e308")]
     [InlineData("bit", "\"string\"", "{\"c\":\"x\"}", "a string that doesn't convert to bit", "\"boolean\"")]
-    [InlineData("decimal(9,2)", """["number", "boolean"]""", "{\"c\":true}", "a boolean", "\"number\" with \"minimum\": -9999999.99 and \"maximum\": 9999999.99")]
-    [InlineData("int", "\"number\"", "{\"c\":0.5}", "a number with a fraction", "\"integer\" with \"minimum\": -2147483648 and \"maximum\": 2147483647")]
-    [InlineData("tinyint", "\"number\"", "{\"c\":0.5}", "a number with a fraction", "\"integer\" with \"minimum\": 0 and \"maximum\": 255")]
-    [InlineData("smallmoney", "\"string\"", "{\"c\":\"x\"}", "a string that doesn't convert to smallmoney", "\"number\" with \"minimum\": -214748.3648 and \"maximum\": 214748.3647")]
+    [InlineData("decimal(9,2)", """["number", "boolean"]""", "{\"c\":true}", "a boolean and a number written with an exponent", "\"anyOf\": [{\"const\": 0}, {\"type\": \"number\", \"minimum\": 1e-6, \"maximum\": 9999999.99}, {\"type\": \"number\", \"minimum\": -9999999.99, \"maximum\": -1e-6}]")]
+    [InlineData("int", "\"number\"", "{\"c\":0.5}", "a number with a fraction and a number written with an exponent", "\"integer\" with \"minimum\": -2147483648 and \"maximum\": 2147483647")]
+    [InlineData("tinyint", "\"number\"", "{\"c\":0.5}", "a number with a fraction and a number written with an exponent", "\"integer\" with \"minimum\": 0 and \"maximum\": 255")]
+    [InlineData("smallmoney", "\"string\"", "{\"c\":\"x\"}", "a string that doesn't convert to smallmoney", "\"anyOf\": [{\"const\": 0}, {\"type\": \"number\", \"minimum\": 1e-6, \"maximum\": 214748.3647}, {\"type\": \"number\", \"minimum\": -214748.3648, \"maximum\": -1e-6}]")]
     public void A_value_a_with_column_can_t_convert_is_warned_of(string column, string type, string witness, string fails, string suggestion) =>
         Assert.Equal(
             $"dbo.p's @p is declared to allow {witness}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '$.c') converts $.c to {column}, which fails on {fails}, and the declaration allows them there. Declare $.c as {suggestion}, or read it as a string type and convert it with TRY_CONVERT.",
@@ -182,8 +183,8 @@ public class DeclaredContradictionTests
     }
 
     [Theory]
-    // Narrower than the reads: sku required, qty an integer, nothing else.
-    [InlineData("""{ "type": "array", "items": { "type": "object", "properties": { "sku": { "type": "string" }, "qty": { "type": "integer" } }, "required": ["sku"], "additionalProperties": false } }""")]
+    // Narrower than the reads: sku required, qty an integer within int's range (1e+21 is an integer, which int refuses), nothing else.
+    [InlineData("""{ "type": "array", "items": { "type": "object", "properties": { "sku": { "type": "string" }, "qty": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 } }, "required": ["sku"], "additionalProperties": false } }""")]
     // Listed strings, none of which is certain to fail at int: haruspex doesn't model which strings convert.
     [InlineData("""{ "type": "array", "items": { "type": "object", "properties": { "sku": { "type": "string" }, "qty": { "enum": ["1", "2"] } }, "required": ["sku"] } }""")]
     [InlineData("""{ "type": "array", "items": { "type": "object", "properties": { "sku": { "type": "string" }, "qty": { "const": "1" } }, "required": ["sku"] } }""")]
@@ -230,6 +231,222 @@ public class DeclaredContradictionTests
             "CREATE FUNCTION dbo.f(@p nvarchar(max)) RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM OPENJSON(@p) WITH (sku varchar(20) 'strict $.sku')); END;",
             Lines,
             "dbo.f.@p")));
+
+    // ---- a number past a column's range, or written with an exponent (6n-e) ----------------------------------------------
+
+    private static string Column(string column) => $"CREATE PROCEDURE dbo.p @p nvarchar(max) AS SELECT c FROM OPENJSON(@p) WITH (c {column} '$.c');";
+
+    private static string Number(string c) => $$"""{ "type": "object", "properties": { "c": {{c}} } }""";
+
+    /// <summary>What a decimal or money remedy declares: the numbers from <paramref name="least"/> to <paramref name="greatest"/> written without an exponent.</summary>
+    private static string Exact(string least, string greatest) =>
+        $$"""
+        "anyOf": [{"const": 0}, {"type": "number", "minimum": 1e-6, "maximum": {{greatest}}}, {"type": "number", "minimum": {{least}}, "maximum": -1e-6}]
+        """;
+
+    [Theory]
+    [InlineData("tinyint", "\"integer\"", "256", "\"integer\" with \"minimum\": 0 and \"maximum\": 255")]
+    [InlineData("smallint", "\"integer\"", "32768", "\"integer\" with \"minimum\": -32768 and \"maximum\": 32767")]
+    [InlineData("int", "\"integer\"", "2147483648", "\"integer\" with \"minimum\": -2147483648 and \"maximum\": 2147483647")]
+    [InlineData("bigint", "\"integer\"", "9223372036854775808", "\"integer\" with \"minimum\": -9223372036854775808 and \"maximum\": 9223372036854775807")]
+    [InlineData("decimal(5,2)", "\"number\"", "999.995", "\"anyOf\": [{\"const\": 0}, {\"type\": \"number\", \"minimum\": 1e-6, \"maximum\": 999.99}, {\"type\": \"number\", \"minimum\": -999.99, \"maximum\": -1e-6}]")]
+    [InlineData("numeric(5,0)", "\"number\"", "99999.5", "\"anyOf\": [{\"const\": 0}, {\"type\": \"number\", \"minimum\": 1e-6, \"maximum\": 99999}, {\"type\": \"number\", \"minimum\": -99999, \"maximum\": -1e-6}]")]
+    [InlineData("money", "\"number\"", "922337203685477.58075", "\"anyOf\": [{\"const\": 0}, {\"type\": \"number\", \"minimum\": 1e-6, \"maximum\": 922337203685477.5807}, {\"type\": \"number\", \"minimum\": -922337203685477.5808, \"maximum\": -1e-6}]")]
+    [InlineData("smallmoney", "\"number\"", "214748.36475", "\"anyOf\": [{\"const\": 0}, {\"type\": \"number\", \"minimum\": 1e-6, \"maximum\": 214748.3647}, {\"type\": \"number\", \"minimum\": -214748.3648, \"maximum\": -1e-6}]")]
+    public void A_number_past_the_columns_range_is_warned_of_where_the_session_makes_the_overflow_an_error(string column, string type, string witness, string suggestion)
+    {
+        var expected = $"dbo.p's @p is declared to allow {{\"c\":{witness}}}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '$.c') converts $.c to {column}, which fails on a number past {column}'s range and a number written with an exponent, and the declaration allows them there. Declare $.c as {suggestion}, or read it as a string type and convert it with TRY_CONVERT.";
+        var schema = Number($$"""{ "type": {{type}} }""");
+        Assert.Equal(expected, Assert.Single(Refused(Run(Column(column), schema, session: """{ "ansiWarnings": true }"""))));
+        Assert.Equal(expected, Assert.Single(Refused(Run(Column(column), schema, session: """{ "arithAbort": true }"""))));
+        Assert.Equal(expected, Assert.Single(Refused(Run(Column(column), schema, session: """{ "ansiWarnings": true, "arithAbort": false }"""))));
+    }
+
+    [Fact]
+    public void A_number_past_reals_range_is_warned_of_where_the_session_makes_the_overflow_an_error() =>
+        Assert.Equal(
+            "dbo.p's @p is declared to allow {\"c\":3.4028236e38}, which the procedure fails on: OPENJSON(@p) WITH (c real '$.c') converts $.c to real, which fails on a number past real's range, and the declaration allows them there. Declare $.c as \"number\" with \"minimum\": -3.4028235e38 and \"maximum\": 3.4028235e38, or read it as a string type and convert it with TRY_CONVERT.",
+            Assert.Single(Refused(Run(Column("real"), Number("""{ "type": "number" }"""), session: """{ "ansiWarnings": true }"""))));
+
+    [Theory]
+    // Every option off or not known: with both off the column gives NULL or the value it last read, and the call goes on.
+    [InlineData(null)]
+    [InlineData("""{ "ansiWarnings": false, "arithAbort": false }""")]
+    [InlineData("""{ "concatNullYieldsNull": true }""")]
+    public void A_number_past_the_columns_range_is_silent_unless_the_session_makes_the_overflow_an_error(string? session)
+    {
+        // Bounded within 1e21 on each side, so only the range is past: silent.
+        Assert.Empty(Refused(Run(Column("tinyint"), Number("""{ "type": "integer", "minimum": -1000, "maximum": 1000 }"""), session: session)));
+        // 0 or from a millionth, so no number written with an exponent: only 999.995 is past the range.
+        Assert.Empty(Refused(Run(Column("decimal(5,2)"), Number("""{ "anyOf": [{ "const": 0 }, { "type": "number", "minimum": 1e-6, "maximum": 1000 }] }"""), session: session)));
+        Assert.Empty(Refused(Run(Column("real"), Number("""{ "type": "number" }"""), session: session)));
+    }
+
+    [Theory]
+    [InlineData("tinyint", "\"integer\"", "1e+21", "\"integer\" with \"minimum\": 0 and \"maximum\": 255")]
+    [InlineData("bigint", "\"integer\"", "1e+21", "\"integer\" with \"minimum\": -9223372036854775808 and \"maximum\": 9223372036854775807")]
+    [InlineData("bit", "\"integer\"", "1e+21", "\"boolean\"")]
+    // 21 integer digits or more: the remedy's branches stop at the greatest double under 1e21, which JSON.stringify writes with an exponent too.
+    [InlineData("decimal(38,10)", "\"number\"", "1e-7", "\"anyOf\": [{\"const\": 0}, {\"type\": \"number\", \"minimum\": 1e-6, \"maximum\": 999999999999999868928}, {\"type\": \"number\", \"minimum\": -999999999999999868928, \"maximum\": -1e-6}]")]
+    [InlineData("money", "\"number\"", "1e-7", "\"anyOf\": [{\"const\": 0}, {\"type\": \"number\", \"minimum\": 1e-6, \"maximum\": 922337203685477.5807}, {\"type\": \"number\", \"minimum\": -922337203685477.5808, \"maximum\": -1e-6}]")]
+    public void A_number_written_with_an_exponent_is_warned_of_whatever_the_session(string column, string type, string witness, string suggestion) =>
+        Assert.Equal(
+            $"dbo.p's @p is declared to allow {{\"c\":{witness}}}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '$.c') converts $.c to {column}, which fails on a number written with an exponent, and the declaration allows them there. Declare $.c as {suggestion}, or read it as a string type and convert it with TRY_CONVERT.",
+            Assert.Single(Refused(Run(Column(column), Number($$"""{ "type": {{type}} }""")))));
+
+    [Fact]
+    public void A_float_column_is_silent_as_no_number_a_double_holds_is_past_its_range() =>
+        Assert.Empty(Refused(Run(Column("float"), Number("""{ "type": "number" }"""), session: """{ "ansiWarnings": true }""")));
+
+    [Fact]
+    public void A_number_past_reals_range_is_silent_where_the_schema_bounds_it_past_a_decimal() =>
+        // The schema reads a number as a decimal, which can't hold 3.4028236e38, so it can't say whether a maximum allows it.
+        Assert.Empty(Refused(Run(Column("real"), Number("""{ "type": "number", "maximum": 1e39 }"""), session: """{ "ansiWarnings": true }""")));
+
+    [Theory]
+    // The schema is asked: a declared bound that refuses the nearest value past the range is silent, one that allows it warns.
+    [InlineData("""{ "type": "integer", "minimum": 0, "maximum": 255 }""", null)]
+    [InlineData("""{ "type": "integer", "minimum": 0, "exclusiveMaximum": 256 }""", null)]
+    [InlineData("""{ "type": "integer", "minimum": 0, "exclusiveMaximum": 257 }""", "256")]
+    [InlineData("""{ "type": "integer", "minimum": 0, "maximum": 1000 }""", "256")]
+    [InlineData("""{ "type": "integer", "exclusiveMinimum": -1, "maximum": 255 }""", null)]
+    [InlineData("""{ "type": "integer", "exclusiveMinimum": -2, "maximum": 255 }""", "-1")]
+    // A bound the schema can't say of (multipleOf): silent.
+    [InlineData("""{ "type": "integer", "minimum": 0, "maximum": 1000, "multipleOf": 2 }""", null)]
+    public void A_declared_bound_decides_whether_a_number_past_the_range_is_allowed(string c, string? witness)
+    {
+        var found = Refused(Run(Column("tinyint"), Number(c), session: """{ "ansiWarnings": true }"""));
+        if (witness is null)
+            Assert.Empty(found);
+        else
+            Assert.StartsWith($"dbo.p's @p is declared to allow {{\"c\":{witness}}}, which the procedure fails on: OPENJSON(@p) WITH (c tinyint '$.c') converts $.c to tinyint, which fails on a number past tinyint's range, and", Assert.Single(found));
+    }
+
+    [Theory]
+    // What a decimal or money warning says to declare, under a session that makes an overflow an error and under none.
+    [InlineData("decimal(5,2)", "-999.99", "999.99")]
+    [InlineData("numeric(5,0)", "-99999", "99999")]
+    [InlineData("money", "-922337203685477.5808", "922337203685477.5807")]
+    [InlineData("smallmoney", "-214748.3648", "214748.3647")]
+    public void Each_exact_numeric_remedy_applied_is_silent(string column, string least, string greatest)
+    {
+        var c = "{ " + Exact(least, greatest) + " }";
+        Assert.Empty(Refused(Run(Column(column), Number(c), session: """{ "ansiWarnings": true }""")));
+        Assert.Empty(Refused(Run(Column(column), Number(c))));
+    }
+
+    [Theory]
+    // What each other warning says to declare, under a session that makes an overflow an error.
+    [InlineData("tinyint", """{ "type": "integer", "minimum": 0, "maximum": 255 }""")]
+    [InlineData("bit", """{ "type": "boolean" }""")]
+    [InlineData("real", """{ "type": "number", "minimum": -3.4028235e38, "maximum": 3.4028235e38 }""")]
+    public void Each_range_remedy_applied_is_silent(string column, string c) =>
+        Assert.Empty(Refused(Run(Column(column), Number(c), session: """{ "ansiWarnings": true }""")));
+
+    // ---- what the body, its callees and a json parameter do to them (6n-e, review) -----------------------------------------
+
+    private const string Bounded = """{ "type": "object", "properties": { "c": { "type": "integer", "minimum": -1000, "maximum": 1000 } } }""";
+
+    [Theory]
+    // Both set off in the body: the call runs whatever the callers set.
+    [InlineData("SET ANSI_WARNINGS OFF; SET ARITHABORT OFF;", """{ "ansiWarnings": true, "arithAbort": true }""")]
+    [InlineData("SET ANSI_WARNINGS, ARITHABORT OFF;", """{ "ansiWarnings": true }""")]
+    // One set off, where only it is declared on: a caller with the other off runs.
+    [InlineData("SET ANSI_WARNINGS OFF;", """{ "ansiWarnings": true }""")]
+    [InlineData("SET ARITHABORT OFF;", """{ "arithAbort": true }""")]
+    // Anywhere in the body: haruspex doesn't follow which statements run before the read.
+    [InlineData("IF 1 = 0 SET ANSI_WARNINGS OFF;", """{ "ansiWarnings": true }""")]
+    // ANSI_DEFAULTS sets ANSI_WARNINGS with it.
+    [InlineData("SET ANSI_DEFAULTS OFF;", """{ "ansiWarnings": true }""")]
+    [InlineData("SET ANSI_DEFAULTS OFF; SET ARITHABORT OFF;", """{ "ansiWarnings": true, "arithAbort": true }""")]
+    public void A_number_past_the_range_is_silent_where_the_body_sets_the_option_that_makes_it_an_error_off(string set, string session) =>
+        Assert.Empty(Refused(Run($"CREATE PROCEDURE dbo.p @p nvarchar(max) AS {set} SELECT c FROM OPENJSON(@p) WITH (c tinyint '$.c');", Bounded, session: session)));
+
+    [Theory]
+    // The other option is declared on and never set off, so the overflow is still an error.
+    [InlineData("SET ANSI_WARNINGS OFF;", """{ "ansiWarnings": true, "arithAbort": true }""")]
+    [InlineData("SET ARITHABORT OFF;", """{ "ansiWarnings": true }""")]
+    [InlineData("SET ANSI_WARNINGS ON;", """{ "ansiWarnings": true }""")]
+    // ANSI_DEFAULTS leaves ARITHABORT as it was.
+    [InlineData("SET ANSI_DEFAULTS OFF;", """{ "arithAbort": true }""")]
+    public void A_number_past_the_range_is_still_warned_of_where_an_option_declared_on_is_never_set_off(string set, string session) =>
+        Assert.StartsWith(
+            "dbo.p's @p is declared to allow {\"c\":256}, which the procedure fails on:",
+            Assert.Single(Refused(Run($"CREATE PROCEDURE dbo.p @p nvarchar(max) AS {set} SELECT c FROM OPENJSON(@p) WITH (c tinyint '$.c');", Bounded, session: session))));
+
+    [Fact]
+    public void A_number_past_the_range_is_silent_where_a_callee_sets_the_options_off() =>
+        Assert.Empty(Refused(Run(
+            """
+            CREATE PROCEDURE dbo.q @l nvarchar(max) AS SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; SELECT c FROM OPENJSON(@l) WITH (c tinyint '$.c');
+            GO
+            CREATE PROCEDURE dbo.p @p nvarchar(max) AS EXEC dbo.q @l = @p;
+            """,
+            Bounded,
+            session: """{ "ansiWarnings": true, "arithAbort": true }""")));
+
+    [Fact]
+    public void A_number_written_with_an_exponent_is_still_warned_of_where_the_body_sets_the_options_off() =>
+        Assert.StartsWith(
+            "dbo.p's @p is declared to allow {\"c\":1e+21}, which the procedure fails on: OPENJSON(@p) WITH (c tinyint '$.c') converts $.c to tinyint, which fails on a number written with an exponent,",
+            Assert.Single(Refused(Run("CREATE PROCEDURE dbo.p @p nvarchar(max) AS SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; SELECT c FROM OPENJSON(@p) WITH (c tinyint '$.c');", Number("""{ "type": "integer" }"""), session: """{ "ansiWarnings": true }"""))));
+
+    [Theory]
+    // The json type keeps a number written out: an exponent's number is an overflow at an integer type and converts at a decimal or money.
+    [InlineData("CREATE PROCEDURE dbo.p @p json AS SELECT c FROM OPENJSON(@p) WITH (c int '$.c');", "\"integer\"")]
+    [InlineData("CREATE PROCEDURE dbo.p @p json AS SELECT c FROM OPENJSON(@p) WITH (c decimal(9,3) '$.c');", "\"number\"")]
+    [InlineData("CREATE PROCEDURE dbo.p @p json AS SELECT c FROM OPENJSON(@p) WITH (c money '$.c');", "\"number\"")]
+    [InlineData("CREATE PROCEDURE dbo.p @p json AS SELECT c FROM OPENJSON(@p) WITH (c decimal(38,0) '$.c');", "\"integer\"")]
+    [InlineData("CREATE PROCEDURE dbo.q @l json AS SELECT c FROM OPENJSON(@l) WITH (c decimal(9,3) '$.c');\nGO\nCREATE PROCEDURE dbo.p @p nvarchar(max) AS EXEC dbo.q @l = @p;", "\"number\"")]
+    public void A_number_written_with_an_exponent_is_silent_where_a_json_parameter_takes_the_value(string sql, string type) =>
+        Assert.Empty(Refused(Run(sql, Number($$"""{ "type": {{type}} }"""))));
+
+    [Fact]
+    public void A_number_written_with_an_exponent_is_still_warned_of_at_bit_through_a_json_parameter() =>
+        Assert.StartsWith(
+            "dbo.p's @p is declared to allow {\"c\":1e+21}, which the procedure fails on:",
+            Assert.Single(Refused(Run("CREATE PROCEDURE dbo.p @p json AS SELECT c FROM OPENJSON(@p) WITH (c bit '$.c');", Number("""{ "type": "integer" }""")))));
+
+    [Fact]
+    public void A_number_past_the_range_through_a_json_parameter_is_warned_of_under_the_session() =>
+        Assert.StartsWith(
+            "dbo.p's @p is declared to allow {\"c\":2147483648}, which the procedure fails on: OPENJSON(@p) WITH (c int '$.c') converts $.c to int, which fails on a number past int's range, and",
+            Assert.Single(Refused(Run("CREATE PROCEDURE dbo.p @p json AS SELECT c FROM OPENJSON(@p) WITH (c int '$.c');", Number("""{ "type": "integer" }"""), session: """{ "ansiWarnings": true }"""))));
+
+    [Theory]
+    // A decimal of more than 21 integer digits holds 1e21, which JSON.stringify writes with an exponent, and the column refuses.
+    [InlineData("decimal(22,0)")]
+    [InlineData("decimal(38,0)")]
+    [InlineData("decimal(38,16)")]
+    public void A_number_of_1e21_is_warned_of_at_a_decimal_whose_range_holds_it(string column) =>
+        Assert.StartsWith(
+            $"dbo.p's @p is declared to allow {{\"c\":1e+21}}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '$.c') converts $.c to {column}, which fails on a number written with an exponent,",
+            Assert.Single(Refused(Run(Column(column), Number("""{ "type": "number", "minimum": 1 }""")))));
+
+    [Theory]
+    // At 21 integer digits the greatest, 999999999999999999999, is 1e21 as a double, so a validator comparing doubles would take 1e21.
+    [InlineData("decimal(21,0)")]
+    [InlineData("decimal(25,4)")]
+    [InlineData("decimal(22,0)")]
+    [InlineData("decimal(38,0)")]
+    public void The_remedy_at_a_decimal_of_21_integer_digits_or_more_stops_at_the_greatest_double_under_1e21(string column)
+    {
+        var bounds = "\"anyOf\": [{\"const\": 0}, {\"type\": \"number\", \"minimum\": 1e-6, \"maximum\": 999999999999999868928}, {\"type\": \"number\", \"minimum\": -999999999999999868928, \"maximum\": -1e-6}]";
+        Assert.EndsWith($"Declare $.c as {bounds}, or read it as a string type and convert it with TRY_CONVERT.", Assert.Single(Refused(Run(Column(column), Number("""{ "type": "number" }""")))));
+        Assert.Empty(Refused(Run(Column(column), Number("{ " + bounds + " }"), session: """{ "ansiWarnings": true }""")));
+    }
+
+    [Theory]
+    // Only the least side allowed: the value is the nearest past it.
+    [InlineData("int", "\"integer\"", "-2147483649")]
+    [InlineData("decimal(5,2)", "\"number\"", "-999.995")]
+    [InlineData("numeric(5,0)", "\"number\"", "-99999.5")]
+    [InlineData("money", "\"number\"", "-922337203685477.58085")]
+    [InlineData("smallmoney", "\"number\"", "-214748.36485")]
+    public void A_number_past_the_least_end_is_warned_of_where_only_that_side_is_allowed(string column, string type, string witness) =>
+        Assert.StartsWith(
+            $"dbo.p's @p is declared to allow {{\"c\":{witness}}}, which the procedure fails on: OPENJSON(@p) WITH (c {column} '$.c') converts $.c to {column}, which fails on a number past {column}'s range",
+            Assert.Single(Refused(Run(Column(column), Number($$"""{ "type": {{type}}, "maximum": 0 }"""), session: """{ "ansiWarnings": true }"""))));
 
     // ---- the remedies -------------------------------------------------------------------------------------------------
 

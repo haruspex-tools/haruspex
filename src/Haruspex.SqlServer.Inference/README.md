@@ -2736,8 +2736,9 @@ inferred the same way, for its callers. The schema refuses a value only where a 
 ## A declared parameter the procedure refuses
 
 The code is `ParameterReads.Refusals.cs`, called from `ProcedureCalls`, with the schema asked by Haruspex.Config's
-`DeclaredSchemaCheck`; observed in `DeclaredContradictionObservationTests` and tested in `DeclaredContradictionTests` and
-`DeclaredSchemaCheckTests`. The fixture is `tests/fixtures/waybills`. Why:
+`DeclaredSchemaCheck`; observed in `DeclaredContradictionObservationTests`, `DeclaredRangeObservationTests` and
+`ParameterReadObservationTests`, and tested in `DeclaredContradictionTests` and `DeclaredSchemaCheckTests`. The fixtures are
+`tests/fixtures/waybills` and, under a declared session, `tests/fixtures/scales`. Why:
 [decision 0183](../../docs/decisions/0183-a-declared-parameter-the-procedure-refuses-is-warned-of.md). Where a procedure's
 parameter is declared (above), its reads are still read into the tree of the section before (`Contents.Tree`), only to be
 consulted; the declaration types the parameter as before. HAR2107 is given where the declared schema allows a value that a read
@@ -2748,14 +2749,28 @@ certain to run fails on:
   certain to run. A failure on a kind every value of which the column refuses is told as the column's.
 - **The value.** Built to reach the place (`ParameterReads.Refusals`): an object for each key, a one-item array or the object itself
   for each row, each key the declaration requires and each key a strict read on the way requires filled with a value the reads
-  there take, and at the place the value it fails on: a kind, `"x"` (repeated to the declaration's least length), or `0.5` at
-  an integer type.
+  there take, and at the place the value it fails on: a kind, `"x"` (repeated to the declaration's least length), `0.5` at
+  an integer type, a number written with an exponent (`1e+21` at an integer type or `bit`, `1e-7` at a decimal or money), or the
+  nearest number past the column's range on each side (`ParameterReads.Search.Past`).
+- **Past the range, by the session.** A number past a column's range fails the call only where `ANSI_WARNINGS` or `ARITHABORT`
+  is on, so it is named only where the config file declares one of them on (`SessionOptions.OverflowIsAnError`) and neither the
+  procedure nor any routine it may call sets that option off (`ParameterReads.Reach`; `SET ANSI_DEFAULTS OFF` sets `ANSI_WARNINGS`
+  off), and otherwise counted
+  (`ParameterReads.Refused.Overflows`). A `json` parameter, the procedure's or a callee's, keeps a number written out, so there only
+  `bit`'s exponent is named. With both off, a `WITH` column whose number overflows gives NULL where it has read
+  nothing before, and otherwise the value it last read, from an earlier row or an earlier call
+  (`With_both_options_off_an_overflowing_with_column_gives_null_or_the_value_it_last_read`): a known server behaviour, which no
+  type rests on, as such a column is nullable with `arithmetic-overflow` and keeps a value set only where every value fits.
 - **The schema says yes.** `DeclaredParameter.Allows` puts each value to the schema itself, not its IR, and a warning needs a yes;
   can't say is silence. The first value allowed is named, written without spaces as a caller sends it.
 - **The remedy** at a column that converts the value names its range where JSON Schema can state it (`minimum` and `maximum` of
-  an integer type, a decimal or money), and a date type's in words.
-- **Silent.** A key a closed declared object never has (HAR2102 says so already), a function's parameter, a range, a number
-  written with a fraction of zero (`1.0`), whatever the schema can't say of, and, at a `char` or `varchar` parameter, a value
+  an integer type, `real` or `float`; at a decimal or money, an `anyOf` of 0 and each side of the range at least a millionth from 0, which
+  leaves out the numbers written with an exponent, each side stopping at the greatest double under 1e21 from 21 integer digits), and
+  a date type's in words.
+- **Silent.** A key a closed declared object never has (HAR2102 says so already), a function's parameter, a number past a
+  range with no session declared, a number past `float`'s range, a string past a column's length, a number written with a
+  fraction of zero (`1.0`), `CAST` and `CONVERT` of `JSON_VALUE` (the tree holds only `WITH` columns), whatever the schema can't
+  say of, and, at a `char` or `varchar` parameter, a value
   with a character past ASCII, which the code page may change on the way; and a value longer than the parameter.
 
 ## Calls to REST endpoints

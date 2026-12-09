@@ -1,0 +1,656 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "writtenBy": {
+      "version": "0.0.0-test",
+      "commit": "0000000000000000000000000000000000000000"
+    },
+    "path": "database",
+    "session": {
+      "ansiWarnings": true
+    },
+    "files": {
+      "procedures/charge_fee.sql": "aa2e91dd46e7fb574698345c231205abaca0886be3bbe56734924b72ddb04ad1",
+      "procedures/count_bays.sql": "f1d8bd70ee716d0d18ca46b254ee89d7cf43556417edb54341727d3382938bd3",
+      "procedures/count_pallets.sql": "2d8ef66ed5ba08d16956b9da27a84dc36a8a09a524ff21f7e897c001aec55497",
+      "procedures/log_drift.sql": "a9a37d520a274ed9796164d8df6690b431400257f1890759821dd8355dd61fb8",
+      "procedures/read_gauge.sql": "e29484bee5fd8f4c34ac1f400d8012aeeea87e2f9ffef7000f43665d30b368a5",
+      "procedures/weigh_load.sql": "39c50e21ef19d0a33fe0024a2b230d6b308e8e453cd56a3f9ec8bf3ce5600cb0"
+    }
+  },
+  "objects": [
+    {
+      "id": "yard.charge_fee",
+      "name": "ChargeFee",
+      "kind": "procedure",
+      "at": "procedures/charge_fee.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@charge",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "ChargeFeeCharge"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "ChargeFeeRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "yard.count_bays",
+      "name": "CountBays",
+      "kind": "procedure",
+      "at": "procedures/count_bays.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@load",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "CountBaysLoad"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "CountBaysRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "yard.count_pallets",
+      "name": "CountPallets",
+      "kind": "procedure",
+      "at": "procedures/count_pallets.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@load",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "CountPalletsLoad"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "CountPalletsRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "yard.log_drift",
+      "name": "LogDrift",
+      "kind": "procedure",
+      "at": "procedures/log_drift.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@gauge",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "LogDriftGauge"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "LogDriftRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "yard.read_gauge",
+      "name": "ReadGauge",
+      "kind": "procedure",
+      "at": "procedures/read_gauge.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@gauge",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "ReadGaugeGauge"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "ReadGaugeRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "yard.weigh_load",
+      "name": "WeighLoad",
+      "kind": "procedure",
+      "at": "procedures/weigh_load.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@load",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "WeighLoadLoad"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "WeighLoadRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "ChargeFeeCharge": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "yard.charge_fee",
+        "path": "parameters.@charge<json>"
+      },
+      "fields": [
+        {
+          "name": "fee",
+          "type": {
+            "kind": "number"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "ChargeFeeRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "yard.charge_fee",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "fee",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "smallmoney",
+            "digits": {
+              "precision": 10,
+              "scale": 4,
+              "from": {
+                "type": "smallmoney"
+              }
+            },
+            "min": {
+              "value": -214748.3648,
+              "inclusive": true,
+              "from": {
+                "type": "smallmoney"
+              }
+            },
+            "max": {
+              "value": 214748.3647,
+              "inclusive": true,
+              "from": {
+                "type": "smallmoney"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/charge_fee.sql:3:41",
+              "detail": "`$.fee` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    },
+    "CountBaysLoad": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "yard.count_bays",
+        "path": "parameters.@load<json>"
+      },
+      "fields": [
+        {
+          "name": "bays",
+          "type": {
+            "kind": "number"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "CountBaysRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "yard.count_bays",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "bays",
+          "type": {
+            "kind": "number",
+            "format": "uint8",
+            "sql": "tinyint",
+            "min": {
+              "value": 0,
+              "inclusive": true,
+              "from": {
+                "type": "tinyint"
+              }
+            },
+            "max": {
+              "value": 255,
+              "inclusive": true,
+              "from": {
+                "type": "tinyint"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/count_bays.sql:3:40",
+              "detail": "`$.bays` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    },
+    "CountPalletsLoad": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "yard.count_pallets",
+        "path": "parameters.@load<json>"
+      },
+      "fields": [
+        {
+          "name": "pallets",
+          "type": {
+            "kind": "number"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "CountPalletsRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "yard.count_pallets",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "pallets",
+          "type": {
+            "kind": "number",
+            "format": "uint8",
+            "sql": "tinyint",
+            "min": {
+              "value": 0,
+              "inclusive": true,
+              "from": {
+                "type": "tinyint"
+              }
+            },
+            "max": {
+              "value": 255,
+              "inclusive": true,
+              "from": {
+                "type": "tinyint"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/count_pallets.sql:3:43",
+              "detail": "`$.pallets` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    },
+    "LogDriftGauge": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "yard.log_drift",
+        "path": "parameters.@gauge<json>"
+      },
+      "fields": [
+        {
+          "name": "drift",
+          "type": {
+            "kind": "number"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "LogDriftRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "yard.log_drift",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "drift",
+          "type": {
+            "kind": "number",
+            "format": "float",
+            "sql": "float"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/log_drift.sql:3:42",
+              "detail": "`$.drift` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    },
+    "ReadGaugeGauge": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "yard.read_gauge",
+        "path": "parameters.@gauge<json>"
+      },
+      "fields": [
+        {
+          "name": "reading",
+          "type": {
+            "kind": "number"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "ReadGaugeRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "yard.read_gauge",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "reading",
+          "type": {
+            "kind": "number",
+            "format": "float",
+            "sql": "real"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/read_gauge.sql:3:44",
+              "detail": "`$.reading` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    },
+    "WeighLoadLoad": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "yard.weigh_load",
+        "path": "parameters.@load<json>"
+      },
+      "fields": [
+        {
+          "name": "tonnes",
+          "type": {
+            "kind": "number"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "WeighLoadRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "yard.weigh_load",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "tonnes",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(5,2)",
+            "digits": {
+              "precision": 5,
+              "scale": 2,
+              "from": {
+                "type": "decimal(5,2)"
+              }
+            },
+            "min": {
+              "value": -999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(5,2)"
+              }
+            },
+            "max": {
+              "value": 999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(5,2)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/weigh_load.sql:3:42",
+              "detail": "`$.tonnes` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "declarations": {
+    "parameters": [
+      {
+        "parameter": "yard.charge_fee.@charge",
+        "schema": "schemas/fee.schema.json",
+        "files": {
+          "schemas/fee.schema.json": "406b85996dc3795b1a60264eb3d0f06c17655f8d837e910dc2cbb3dcec6d7dd3"
+        }
+      },
+      {
+        "parameter": "yard.count_bays.@load",
+        "schema": "schemas/bays.schema.json",
+        "files": {
+          "schemas/bays.schema.json": "3d5e3464513bb3f9a9b48741b853ca6dee85840842323df8a07e170b835204e1"
+        }
+      },
+      {
+        "parameter": "yard.count_pallets.@load",
+        "schema": "schemas/pallets.schema.json",
+        "files": {
+          "schemas/pallets.schema.json": "df68e024380a46b5f3ded029a772bc7bc7b2f4d1f9cc49d8eb857dc209b209e2"
+        }
+      },
+      {
+        "parameter": "yard.log_drift.@gauge",
+        "schema": "schemas/drift.schema.json",
+        "files": {
+          "schemas/drift.schema.json": "2ae162f7e9b193a226f17b36558a6c47f80db0ed256cb487d7e1691ae44d3083"
+        }
+      },
+      {
+        "parameter": "yard.read_gauge.@gauge",
+        "schema": "schemas/reading.schema.json",
+        "files": {
+          "schemas/reading.schema.json": "18c6341bf7567eaa3759978ad652e59dc6e986a9df442a6c69db3dc2467da859"
+        }
+      },
+      {
+        "parameter": "yard.weigh_load.@load",
+        "schema": "schemas/tonnes.schema.json",
+        "files": {
+          "schemas/tonnes.schema.json": "d68820daf8f5a1475ad51c58b1e0467fbfd151938e9aface40987fde82756472"
+        }
+      }
+    ]
+  },
+  "unknowns": [],
+  "overrides": [
+    {
+      "object": "yard.charge_fee",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "yard.charge_fee.@charge"
+    },
+    {
+      "object": "yard.count_bays",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "yard.count_bays.@load"
+    },
+    {
+      "object": "yard.count_pallets",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "yard.count_pallets.@load"
+    },
+    {
+      "object": "yard.log_drift",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "yard.log_drift.@gauge"
+    },
+    {
+      "object": "yard.read_gauge",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "yard.read_gauge.@gauge"
+    },
+    {
+      "object": "yard.weigh_load",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "yard.weigh_load.@load"
+    }
+  ],
+  "folds": {}
+}

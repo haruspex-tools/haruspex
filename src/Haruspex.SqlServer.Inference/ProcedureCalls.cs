@@ -111,7 +111,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         {
             if (summaries.DeclaredParameters.Declared(parameter) is not { } declared)
                 continue;
-            foreach (var refusal in ParameterReads.Refusals(summaries.ParameterContents, procedure, declared).Refusals)
+            foreach (var refusal in ParameterReads.Refusals(summaries.ParameterContents, procedure, declared, summaries.Session).Refusals)
                 summaries.Warn(InferenceCodes.DeclaredJsonRefused.At(refusal.By.At, refusal.Message));
         }
         parameters = [.. parameters.Select(p => inferred.TryGetValue(new LocalName(p.Name), out var found) ? p with { InferredContent = found.Content, ContentNotInferred = found.NotInferred } : p)];
