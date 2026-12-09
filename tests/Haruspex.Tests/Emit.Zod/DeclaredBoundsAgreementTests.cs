@@ -41,8 +41,13 @@ public class DeclaredBoundsAgreementTests
         """{ "type": "number", "maximum": 7, "exclusiveMaximum": 7.5 }""",
         """{ "type": "number", "minimum": -5e-324, "maximum": 5e-324 }""",
         """{ "type": "number", "exclusiveMinimum": 2.4703282292062328e-324 }""",
-        """{ "type": "number", "maximum": 1.7976931348623157e308, "minimum": -1.7976931348623158e308 }""",
+        """{ "type": "number", "maximum": 1.7976931348623157e308, "minimum": -1.7976931348623157e308 }""",
         """{ "type": "number", "minimum": 9007199254740993, "maximum": 9007199254740995 }""",
+        """{ "type": "number", "maximum": 0.30000000000000001 }""",
+        """{ "type": "number", "exclusiveMaximum": 0.0000010000000000000001 }""",
+        """{ "type": "number", "minimum": -0.30000000000000001 }""",
+        """{ "type": "number", "exclusiveMinimum": -0.0000010000000000000001 }""",
+        """{ "type": "number", "maximum": 1e-330, "exclusiveMinimum": -1E-401 }""",
     ];
 
     [Fact]

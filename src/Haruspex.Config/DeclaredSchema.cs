@@ -39,6 +39,11 @@ internal sealed class DeclaredSchema
         "type", "format", "properties", "required", "items", "additionalProperties", "minItems", "maxItems", "$ref", "enum", "const", "anyOf", "oneOf", "minLength", "maxLength",
     };
 
+    /// <summary>The greatest double's text, past which no double is written, and its negative.</summary>
+    private static readonly JsonNumber GreatestText = new("17976931348623157", 292, Negative: false);
+
+    private static readonly JsonNumber LeastText = new("17976931348623157", 292, Negative: true);
+
     /// <summary>A number's bounds, read only in a parameter's declaration (<see cref="Parameter"/>).</summary>
     private static readonly HashSet<string> Bounds = new(StringComparer.Ordinal)
     {
@@ -680,10 +685,11 @@ internal sealed class DeclaredSchema
                 continue;
             }
 
-            // A double reaches no number past its greatest, and none so small that every double is further from it than from 0, and
-            // the plain decimal text of one would be as long as its exponent: such a bound is not checked.
+            // No double is written past the greatest double's text (JSON.stringify writes it 1.7976931348623157e+308), so a lower bound
+            // past it allows no number, and an upper one every number; and the plain decimal text of a number far smaller than any
+            // double would be as long as its exponent. Such a bound is not checked.
             var place = n.Exponent + n.Digits.Length;
-            if (!n.IsZero && (place > 310 || place < -400 || double.IsInfinity(double.Parse(n.ToPlainDecimal(), CultureInfo.InvariantCulture))))
+            if (!n.IsZero && (place < -400 || (n.Negative ? n < LeastText : n > GreatestText)))
             {
                 Report(ConfigCodes.UncheckedKeyword, member, Child(at, keyword), "is a number past what a double holds, which a caller's number can't come near, so the generated schema does not check it.");
                 continue;

@@ -829,10 +829,13 @@ it doesn't infer, which use stops it. Otherwise it types the JSON only when it i
   reads](#the-json-schemas-a-declaration-reads) lists, a number's `minimum`, `maximum`, `exclusiveMinimum` and `exclusiveMaximum`
   among them. A bound is checked exactly on the number a caller passes: it refuses a number exactly when the declaration refuses
   the text `JSON.stringify` writes of it, so a `maximum` of 999999999999999868928 refuses that number, which is written
-  999999999999999900000 ([decision 0189](decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md)). It
-  leaves three to the server, which judges what it reads: `multipleOf`, since Zod tests a step with a tolerance that accepts
-  5.000000000000001 as a multiple of 5; `pattern`, an ECMA 262 regular expression haruspex doesn't run; and whether an `integer`
-  is whole, since Zod's integer check refuses one past 2^53, which the declaration allows. The first two are warned of (HAR3151).
+  999999999999999900000 ([decision 0189](decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md)). The
+  exception is a type a result shares too, as when a body hands the parameter back: there a bound is checked as any bound read
+  from JSON is, inclusive at its nearest double, which may take a number at an exclusive bound or a little past one. A bound past
+  the greatest double's text, 1.7976931348623157e308, is warned of (HAR3151) and not checked. It leaves three to the server,
+  which judges what it reads: `multipleOf`, since Zod tests a step with a tolerance that accepts 5.000000000000001 as a multiple
+  of 5; `pattern`, an ECMA 262 regular expression haruspex doesn't run; and whether an `integer` is whole, since Zod's integer
+  check refuses one past 2^53, which the declaration allows. The first two are warned of (HAR3151).
 - **The IR records each declaration** its objects take or rest on, with the SHA-256 of every schema file it read, so `check`
   reports a changed schema file or declaration, and gives the parameter the declared `content`. Each object that takes the
   parameter, or calls a function or procedure that does, lists the claim (an override with `via`).

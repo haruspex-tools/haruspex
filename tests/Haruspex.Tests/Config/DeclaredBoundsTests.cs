@@ -65,12 +65,33 @@ public class DeclaredBoundsTests
     [InlineData("""{ "type": "number", "minimum": 1e400 }""", "minimum", null)]
     [InlineData("""{ "type": "number", "maximum": -2e308 }""", "maximum", null)]
     [InlineData("""{ "type": "number", "minimum": 1e-500 }""", "minimum", null)]
+    [InlineData("""{ "type": "number", "minimum": 1.7976931348623158e308 }""", "minimum", null)]
+    [InlineData("""{ "type": "number", "maximum": -1.7976931348623158e308 }""", "maximum", null)]
+    [InlineData("""{ "type": "number", "exclusiveMinimum": 1.79769313486231570001e308 }""", "exclusiveMinimum", null)]
+    [InlineData("""{ "type": "number", "maximum": 1.7976931348623158e308 }""", "maximum", null)]
+    [InlineData("""{ "type": "number", "minimum": -1.7976931348623158e308 }""", "minimum", null)]
     public void A_bound_that_is_not_a_number_or_that_no_double_comes_near_is_warned_of_and_not_read(string number, string keyword, string? min)
     {
         var (v, problems) = Parameter(number);
 
         Assert.Contains(problems, d => d.Code == ConfigCodes.UncheckedKeyword && d.At is JsonLocation { Path: var path } && path.EndsWith(keyword, StringComparison.Ordinal));
         Assert.Equal(min is null ? null : new IrFacets(Min: new IrBound(min, true, Declared)), v.Facets);
+    }
+
+    /// <summary>
+    /// A step and a pattern stay unchecked in a parameter's declaration too: Zod tests a step with a tolerance, and runs a pattern as
+    /// an ECMA 262 expression the declaration's own check doesn't, so neither could give the declaration's verdict exactly.
+    /// </summary>
+    [Theory]
+    [InlineData("""{ "type": "number", "multipleOf": 0.1 }""", "multipleOf")]
+    [InlineData("""{ "type": "integer", "multipleOf": 5 }""", "multipleOf")]
+    [InlineData("""{ "type": "string", "pattern": "^[0-9]+$" }""", "pattern")]
+    public void A_parameter_s_step_and_pattern_are_warned_of_and_give_no_fact(string schema, string keyword)
+    {
+        var (v, problems) = Parameter(schema);
+
+        Assert.Contains(problems, d => d.Code == ConfigCodes.UncheckedKeyword && d.At is JsonLocation { Path: var path } && path.EndsWith(keyword, StringComparison.Ordinal));
+        Assert.Null(v.Facets);
     }
 
     [Fact]

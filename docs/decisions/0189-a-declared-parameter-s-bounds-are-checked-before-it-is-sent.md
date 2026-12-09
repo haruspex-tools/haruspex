@@ -12,8 +12,8 @@ number a caller passes.
 - **The IR.** A declared `number` or `integer` takes `min` and `max` facets, from `declared`, as exact decimal text: an exponent
   is written out (`1E+21` is `1000000000000000000000`), and nothing is rounded. Where both forms bound one side, the tighter is
   read, the exclusive one where they are equal. A bound that isn't a number (draft 4's boolean `exclusiveMinimum` among them), or
-  that no double comes near (past the greatest double, or below 10^-400), is warned of (HAR3151) and not read, which leaves the
-  check wider, never narrower. A bound never replaces the range of a format: `"format": "int32"` keeps `z.int32()`. The IR's
+  that no double comes near (past the greatest double's text, 1.7976931348623157e308, on either side, or below 10^-400), is
+  warned of (HAR3151) and not read, which leaves the check wider, never narrower. A bound never replaces the range of a format: `"format": "int32"` keeps `z.int32()`. The IR's
   version doesn't move: these are facets every reader already reads.
 - **Only a parameter's.** A column's, a result's, a function's and a REST response's declarations still warn of the four
   keywords and don't read them.
@@ -53,12 +53,14 @@ number a caller passes.
 - In a JSON Schema document, which states the declared bounds, an exclusive bound is still written inclusive, as the emitter writes
   every bound a validator reads as a double: wider, never narrower.
 
-**What the claim rests on.** `DeclaredBoundsAgreementTests` runs each of 19 bounded numbers, as an object's key and as an array's
+**What the claim rests on.** `DeclaredBoundsAgreementTests` runs each of 24 bounded numbers, as an object's key and as an array's
 items, in Node against the pinned Zod: for each double, the parameters schema's verdict equals the declaration's verdict on the
 text the function sends. The doubles, about 9,000, are each bound's nearest double and three either side, the edges of what a
 double holds, integers about 2^53, and ones drawn from a seed (`HARUSPEX_BOUNDS_SEED`, 6189 when unset): 200 short decimals near
-each bound, and 4,000 of random bits or short decimals of any size, about 340,000 verdicts in all. A second seed passes too. Each of an exclusive bound checked as inclusive, a bound dropped, and the nearest double
-used in place of the exact one, fails it.
+each bound, and 4,000 of random bits or short decimals of any size, about 470,000 verdicts in all. A second seed passes too.
+Among the numbers are bounds on both sides, inclusive and exclusive, that no double's text equals. Each of an exclusive bound
+checked as inclusive, a bound dropped, the nearest double used in place of the exact one, and an upper bound's double sought in
+the lower's order or a lower's in the upper's, fails it.
 
 **Context.** 0183's remedies, and 6n-e's, tell a user to declare `minimum` and `maximum` on a JSON parameter's numbers, and `check`
 honours them. The generated function didn't, so a caller passing 300 for a declared `maximum` of 255 got past it, and the server
