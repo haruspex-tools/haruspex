@@ -18,6 +18,10 @@ a fraction before anything is sent, giving the declaration's own verdict on ever
   declared `integer` are unchanged: any number, as before. The facet joins IR 0.49, which is still provisional, as `callee` and
   6n-d's marks did: a document that holds one is labelled 0.49, and one that holds none keeps its label. The schema refuses it
   on any kind but `number`, and in a document labelled before 0.49 wherever it is. The maintainer settles 0.49 at the merge.
+- **A listed value.** An `integer`'s `enum` or `const` holds only the whole numbers it lists: where the types allow `integer` and
+  not `number`, a listed fraction is a value the declaration's own check refuses by its type, so the reader leaves it out, as it
+  leaves out a listed string, and a list of no whole number allows nothing (HAR3105). A value set states each value exactly, so
+  it takes no `whole`. Beside `number`, a fraction stays.
 - **Where the Zod checks it.** On a number the IR marks whole, wherever it is read, and on a declared `int64`, which is read from
   JSON as a bare number. `z.int32()` checks it already, and gets nothing more.
 - **Elsewhere.** The JSON Schema emitter writes a whole number as `"type": "integer"`, as the declaration did; 2020-12 counts `1.0`
@@ -47,8 +51,9 @@ An integer's text reads as a whole double: exactly below 2^53, and every double 
 Infinity, which `z.number()` already refuses. So the same check is sound there too, never refusing an integer's text, and wider only
 for a fraction within rounding of a whole number. Unlike 0189's bounds, one rule serves both.
 
-**What the claim rests on.** `DeclaredIntegerAgreementTests` runs eight declared integers (alone; with bounds inclusive, exclusive,
-fractional, past 2^53 and past 1e21; nullable; `int64` with and without a bound), as an object's key and as an array's items, in
+**What the claim rests on.** `DeclaredIntegerAgreementTests` runs eleven declared integers (alone; with bounds inclusive, exclusive,
+fractional, past 2^53 and past 1e21; nullable; `int64` with and without a bound; an `enum` listing fractions, nullable or not, and
+a `const`), as an object's key and as an array's items, in
 Node against the pinned Zod. For each double, the parameters schema's verdict equals the declaration's verdict on the text the
 function sends. The doubles are ±0, halves, the least subnormal doubles, whole numbers where the doubles' spacing changes (1, 2^52,
 2^53, 2^60, the greatest double under 1e21, 1e21, 1e300, the greatest double), each with its three neighbours either side, and
@@ -88,6 +93,6 @@ and `"type": "integer"` in the JSON Schema.
 **Reason.** The generated function now refuses, before any connection, exactly the fractions the declaration refuses, at any size,
 so a value the declaration refuses can't reach a column that would round it.
 
-**In the code:** `DeclaredSchema.Typed` in the config reader; `IrWhole`, `IrFacets.Whole`, `IrDocument.FirstInferredContent`,
+**In the code:** `DeclaredSchema.Typed` and `DeclaredSchema.Enum` in the config reader; `IrWhole`, `IrFacets.Whole`, `IrDocument.FirstInferredContent`,
 `IrJsonSchema.NoWhole` in the IR; `Facets.Whole` and `ZodExpression.WholeNumber` in the Zod emitter; `Numbers.Of` in the JSON Schema
 emitter.

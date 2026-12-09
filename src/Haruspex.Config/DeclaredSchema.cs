@@ -487,7 +487,8 @@ internal sealed class DeclaredSchema
 
     /// <summary>
     /// <c>enum</c> or <c>const</c>: the strings and the numbers it lists, as a value set of each (null when it lists null), within
-    /// the types <c>type</c> gives, if any. A list holding another kind of value is not checked, and the schema is read without it.
+    /// the types <c>type</c> gives, if any, and only whole numbers when they allow <c>integer</c> but not <c>number</c>. A list holding
+    /// another kind of value is not checked, and the schema is read without it.
     /// </summary>
     private (IrType Type, bool Nullable)? Enum(JsonObjectValue schema, string at, string irPath)
     {
@@ -534,6 +535,10 @@ internal sealed class DeclaredSchema
         var variants = new List<IrType>();
         if (strings.Count > 0 && Allows("string"))
             variants.Add(new IrScalar(IrScalarKind.String, null, null, Values(strings)));
+        // An integer is a number whose fractional part is zero, so where the types allow no other number a listed fraction is no value
+        // the declaration allows (decision 0190).
+        if (types.Contains("integer") && !types.Contains("number"))
+            numbers.RemoveAll(n => n.Text.IndexOf('.', StringComparison.Ordinal) is var point and >= 0 && n.Text[(point + 1)..].Any(c => c != '0'));
         if (numbers.Count > 0 && Allows("number", "integer"))
         {
             var int64 = members.TryGetValue("format", out var format) && format.Value is JsonStringValue { Value: "int64" } && types.Contains("integer");

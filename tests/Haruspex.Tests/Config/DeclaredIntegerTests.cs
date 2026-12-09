@@ -73,6 +73,37 @@ public class DeclaredIntegerTests
     public void A_nullable_integer_is_whole_when_it_is_not_null() =>
         Assert.Equal(new IrWhole(Declared), Assert.IsType<IrScalar>(Parameter("""{ "type": ["integer", "null"] }""")).Facets?.Whole);
 
+    /// <summary>
+    /// An integer's <c>enum</c> or <c>const</c> holds only the whole numbers it lists, as the declaration's own check refuses a listed
+    /// fraction by its type; beside <c>number</c> a fraction stays.
+    /// </summary>
+    [Theory]
+    [InlineData("""{ "type": "integer", "enum": [1, 1.5, 3.0, 255.5] }""", "1|3.0")]
+    [InlineData("""{ "type": ["integer", "null"], "enum": [2.5, 256, null] }""", "256")]
+    [InlineData("""{ "type": "integer", "const": 255 }""", "255")]
+    [InlineData("""{ "type": ["integer", "number"], "enum": [1, 1.5] }""", "1|1.5")]
+    [InlineData("""{ "enum": [1, 1.5] }""", "1|1.5")]
+    public void An_integer_s_listed_values_are_its_whole_ones(string schema, string values)
+    {
+        var scalar = Assert.IsType<IrScalar>(Parameter(schema));
+
+        Assert.Equal(values, string.Join('|', scalar.Facets!.Values!.Items.Select(v => v.Text)));
+    }
+
+    /// <summary>An integer whose list holds no whole number allows no value, which is an error.</summary>
+    [Fact]
+    public void An_integer_s_list_of_no_whole_number_allows_nothing()
+    {
+        using var dir = new TempDirectory();
+        dir.File("schemas/lines.schema.json", """{ "type": "object", "properties": { "v": { "type": "integer", "enum": [1.5, 2.5] } } }""");
+        var read = ConfigReader.Read(
+            Encoding.UTF8.GetBytes("""{ "parameters": { "shop.place_lines.@lines": { "jsonSchema": "schemas/lines.schema.json" } } }"""),
+            Path.Combine(dir.Path, "haruspex.json"),
+            dir.Path);
+
+        Assert.Contains(read.Diagnostics, d => d.Code == ConfigCodes.NoType);
+    }
+
     [Fact]
     public void A_column_s_declared_integer_is_not_whole()
     {

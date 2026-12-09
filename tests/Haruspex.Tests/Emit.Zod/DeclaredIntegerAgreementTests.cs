@@ -14,7 +14,7 @@ public class DeclaredIntegerAgreementTests
 {
     /// <summary>
     /// Each declared integer: alone, with bounds on either side (inclusive, exclusive, fractional, past 2^53 and past 1e21), nullable,
-    /// and of each format the generated check doesn't already hold to whole numbers.
+    /// of each format the generated check doesn't already hold to whole numbers, and listing values, fractions among them.
     /// </summary>
     private static readonly string[] Integers =
     [
@@ -26,6 +26,9 @@ public class DeclaredIntegerAgreementTests
         """{ "type": ["integer", "null"] }""",
         """{ "type": "integer", "format": "int64" }""",
         """{ "type": "integer", "format": "int64", "maximum": 9007199254740993 }""",
+        """{ "type": "integer", "enum": [1, 1.5, 3, 255.5, 256] }""",
+        """{ "type": ["integer", "null"], "enum": [2.5, 256, null] }""",
+        """{ "type": "integer", "const": 255 }""",
     ];
 
     [Fact]
