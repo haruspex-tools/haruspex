@@ -8,7 +8,8 @@
 **Decision.** A procedure's parameter, or a query file's, of `vector(n)` (1 to 1998 dimensions, base type `float32`) has the type
 `json-text` whose `content` is the array 0184 gives a vector: exactly n items, each a non-null `number` of format `float` and
 `sql` `real`. One fact is added for a parameter: each item has `min` and `max`, inclusive, of
-±340282356779733623858607532500980858880 (2^128 - 2^103 - 2^75), from the type `real`. A result's items keep no range. The IR's
+±340282356779733623858607532500980858880 (2^128 - 2^103 - 2^75), from the type `real`. A result's items keep no range. An `OUTPUT` parameter's value is checked on its way back by the
+parameter's type, range and all; that holds, since the server hands back only reals, whose text is within it. The IR's
 version doesn't move: these are nodes and facets a 0.49 reader already reads.
 
 - **The Zod module takes the value**, as it takes declared and inferred JSON
