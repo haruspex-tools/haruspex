@@ -22,6 +22,8 @@ public sealed partial class Binder
         ArgumentNullException.ThrowIfNull(column);
         ArgumentNullException.ThrowIfNull(scope);
         var at = At(column);
+        if (GraphPseudoColumns.Of(column.ColumnType) is { } pseudo)
+            return Graph(column, pseudo, scope, at);
         if (column.ColumnType != ColumnType.Regular || column.MultiPartIdentifier is null)
             return new UnmodelledReference(Problem(BindingProblemKind.UnsupportedReference, $"The column reference {FragmentText.OneLine(column)} is not modelled yet.", at));
 
@@ -62,6 +64,67 @@ public sealed partial class Binder
         return new MissingColumn(Problem(BindingProblemKind.UnresolvedColumn, qualifier.Count == 2
             ? Unnamed(qualifier, scope)
             : $"No table in scope has the column {FragmentText.OneLine(column)}.", at));
+    }
+
+    /// <summary>
+    /// A graph table's pseudo-column, by SQL Server's rule (observed: A_graph_pseudo_column_binds_to_the_one_table_in_scope_of_its_kind):
+    /// qualified, the pseudo-column of the source its qualifier names, by alias, name or full name, a synonym's target included,
+    /// which must be a table of its kind (207 otherwise); unqualified, of the one table of its kind in the innermost scope that
+    /// has one, ambiguous with two (209). A table is of its kind when it is a node table for <c>$node_id</c> and an edge table for
+    /// the others. A view, a derived table, a CTE and every other relation, a <c>FOR PATH</c> table, and an unqualified one in a
+    /// scope that reads anything but tables, are not modelled: a view whose <c>*</c> carried the pseudo-column's column has it
+    /// (observed), and a <c>FOR PATH</c> table's is read only in <c>SHORTEST_PATH</c>'s aggregates.
+    /// </summary>
+    private static Resolution Graph(ColumnReferenceExpression column, GraphPseudoColumn pseudo, QueryScope scope, SourceLocation at)
+    {
+        var kind = pseudo == GraphPseudoColumn.NodeId ? GraphKind.Node : GraphKind.Edge;
+        var text = FragmentText.OneLine(column);
+        var qualifier = column.MultiPartIdentifier?.Identifiers.ToList() ?? [];
+        if (qualifier.Count > 2)
+            return new UnmodelledReference(Problem(BindingProblemKind.UnsupportedReference, $"The column reference {text} names its database, which is not modelled yet.", at));
+
+        for (var s = scope; s is not null; s = s.Parent)
+        {
+            if (qualifier.Count > 0)
+            {
+                var named = SourcesNamedBy(qualifier, s.Sources);
+                if (named.Count > 1)
+                    return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, Repeated(qualifier), at));
+                if (named.Count == 1)
+                    return Of(named[0]);
+                continue;
+            }
+
+            if (s.Sources.FirstOrDefault(x => x.Target is not TableTarget || ForPath(x)) is { } other)
+                return Unmodelled($"The column reference {text} may be read from {other.Alias ?? "a source"}, whose pseudo-columns are not modelled; qualify it with its table.");
+            var matches = s.Sources.Where(x => x.Target is TableTarget { Table.Graph: var g } && g == kind).ToList();
+            if (matches.Count > 1)
+                return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, $"The column {pseudo.Text()} is ambiguous: more than one {Kind()} table in scope has it (Msg 209).", at));
+            if (matches.Count == 1)
+                return Of(matches[0]);
+        }
+
+        return new MissingColumn(Problem(BindingProblemKind.UnresolvedColumn, qualifier.Count > 0
+            ? $"No source in scope is named {string.Join('.', qualifier.Select(i => i.Value))}."
+            : $"No {Kind()} table in scope has the column {pseudo.Text()} (Msg 207).", at));
+
+        Resolution Of(BoundSource source) => source.Target switch
+        {
+            TableTarget when ForPath(source) => Unmodelled($"{text} is a FOR PATH table's, read only in SHORTEST_PATH's aggregates, which are not modelled yet."),
+            TableTarget { Table: { Graph: var g } table } when g == kind => new GraphColumn(source, table, pseudo),
+            TableTarget { Table: var table } => new MissingColumn(Problem(BindingProblemKind.UnresolvedColumn, $"{table.Name} is not {(kind == GraphKind.Node ? "a node" : "an edge")} table, so it has no {pseudo.Text()} (Msg 207).", at)),
+            UnresolvedTarget { Problem: var problem } => new UnboundSource(source, problem with { At = at }),
+
+            // inserted and deleted in OUTPUT hold the written table's rows, its ids among them (observed:
+            // Output_reads_the_ids_of_the_rows_a_write_inserts_and_deletes).
+            RelationTarget { Relation: PseudoTable { Written: Table { Graph: var g } table } } when g == kind => new GraphColumn(source, table, pseudo),
+            RelationTarget { Relation: PseudoTable { Written: Table table } } => new MissingColumn(Problem(BindingProblemKind.UnresolvedColumn, $"{table.Name} is not {(kind == GraphKind.Node ? "a node" : "an edge")} table, so it has no {pseudo.Text()} (Msg 207).", at)),
+            _ => Unmodelled($"{text} reads {source.Alias ?? "a source"}, which is not a table; only a node or edge table's pseudo-columns are modelled."),
+        };
+
+        string Kind() => kind == GraphKind.Node ? "node" : "edge";
+        UnmodelledReference Unmodelled(string why) => new(Problem(BindingProblemKind.UnsupportedReference, why, at));
+        static bool ForPath(BoundSource source) => source.Syntax is NamedTableReference { ForPath: true };
     }
 
     /// <summary>

@@ -146,6 +146,7 @@ internal sealed partial class Typer
         {
             TableColumn column => column.Source,
             RelationColumn local => local.Source,
+            GraphColumn graph => graph.Source,
             _ => null,
         };
         return source is not null && scope.Output is { } output && output.Target.Contains(source, ReferenceEqualityComparer.Instance);

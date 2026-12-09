@@ -216,6 +216,12 @@ scalar.vector_norm
 scalar.vector_normalize
 scalar.vectorproperty
 scalar.ai_generate_embeddings
+scalar.object_id_from_node_id
+scalar.object_id_from_edge_id
+scalar.graph_id_from_node_id
+scalar.graph_id_from_edge_id
+scalar.node_id_from_parts
+scalar.edge_id_from_parts
 aggregate.count
 aggregate.count_big
 aggregate.sum

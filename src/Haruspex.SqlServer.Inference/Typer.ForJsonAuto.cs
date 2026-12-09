@@ -175,6 +175,9 @@ internal sealed partial class Typer
             RelationColumn relation => Of(relation.Source),
             UnlistedColumn unlisted => Of(unlisted.Source),
 
+            // Pseudo-columns are refused above.
+            GraphColumn => (null, Unsupported(IrUnknownReason.UnsupportedQuery, $"FOR JSON AUTO's nesting of {Text(column.At)} was not observed.", column.At)),
+
             // A column binding can't resolve may be a table's, which would open an object.
             Unresolved => (null, Unsupported(IrUnknownReason.UnsupportedQuery, $"FOR JSON AUTO nests by the table a column reads, and the column {Text(column.At)} can't be bound.", column.At)),
         };

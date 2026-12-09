@@ -11,8 +11,9 @@ A column without a name, where haruspex can't type what it gives:
   Server refuses the statement for either (2705 for two of one name), so the table is never made, and
   [`duplicate-column`](duplicate-column.md) is for keys a result or a JSON object would carry twice, which this table never
   carries;
-- **named after a column the project's model doesn't record**: `$ROWGUID`, and `$IDENTITY` of anything but a table, have a
-  name, but not one haruspex knows;
+- **named after a column the project's model doesn't record**: `$ROWGUID`, `$IDENTITY` of anything but a table, and a graph
+  table's `$node_id`, `$edge_id`, `$from_id` and `$to_id` without an alias (named with a suffix the server chooses when it creates
+  the table) have a name, but not one haruspex knows;
 - **under the key `""`, when several columns without a name may begin with a NULL.** A rowset's column without a name is
   typed in its place in the IR. The mssql driver hands every one over under the key `""`, and drops a NULL before the first
   value, so what arrives there changes from row to row. The generated schema says so with `z.unknown()`.

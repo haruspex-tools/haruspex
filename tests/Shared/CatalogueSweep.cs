@@ -94,6 +94,8 @@ internal static class CatalogueSweep
         "JARO_WINKLER_SIMILARITY(nv10 COLLATE Latin1_General_100_CI_AS, {0})",
         "VECTOR_DISTANCE({0}, CAST('[1,2,3]' AS vector(3)), CAST('[1,2,3]' AS vector(3)))", "VECTOR_DISTANCE('cosine', {0}, CAST('[1,2,3]' AS vector(3)))",
         "VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), {0})", "VECTOR_NORMALIZE({0}, 'norm2')", "VECTORPROPERTY({0}, 'Dimensions')",
+        "OBJECT_ID_FROM_NODE_ID({0})", "OBJECT_ID_FROM_EDGE_ID({0})", "GRAPH_ID_FROM_NODE_ID({0})", "GRAPH_ID_FROM_EDGE_ID({0})",
+        "NODE_ID_FROM_PARTS({0}, 1)", "EDGE_ID_FROM_PARTS(1, {0})",
         "CONCAT({0}, 'x')", "CONCAT_WS(',', {0}, 'x')", "CHOOSE(id, {0}, {0})", "IIF(id > 1, {0}, {0})", "NULLIF({0}, {0})",
         "COALESCE({0}, NULL)", "TRY_CAST({0} AS int)", "CONVERT(varchar(30), {0}, 1)", "TRY_CONVERT(int, {0})", "CONVERT(varchar(30), {0}, CAST(NULL AS int))",
         "JSON_OBJECT('k': {0})", "JSON_ARRAY({0})",

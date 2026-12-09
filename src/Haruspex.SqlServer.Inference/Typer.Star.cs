@@ -55,6 +55,9 @@ internal sealed partial class Typer
             Description = Described(relation, scope),
         },
         UnlistedColumn unlisted => new RowColumn(c.Name, FromLocal(unlisted.Source, -1, scope, at), at),
+
+        // A graph table's star is never expanded (Binder.Columns), so no star stands for a pseudo-column.
+        GraphColumn => new RowColumn(c.Name, Value.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, "A graph table's star is not expanded.", at)), at),
         Unresolved unresolved => new RowColumn(c.Name, Value.Unknown(Unknown(unresolved.Problem)), at),
     };
 

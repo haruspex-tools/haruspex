@@ -2082,8 +2082,10 @@ path finds it by its place, `[#2]` ([decision 0159](../../docs/decisions/0159-an
 `INSERT … EXEC`, which so types the table's columns from it as from any column; a `UNION` takes its first query's names, so a
 later query's alias names nothing (`UnnamedColumnObservationTests`). Each is warned of (HAR2106), by its place and expression,
 where its rows reach a client: under `INSERT … EXEC` no name is needed, and nothing is said. A column SQL Server names after one
-the model doesn't record (`$ROWGUID`, and `$IDENTITY` of anything but a table) has a name, but not one haruspex knows, so its result
-stays `unnamed-column`. What the mssql driver makes of a row's columns without a name, all under the key `""`, is the IR's reader
+the model doesn't record (`$ROWGUID`, `$IDENTITY` of anything but a table, and a graph table's `$node_id`, `$edge_id`, `$from_id`
+and `$to_id`, which the server names with a suffix it chooses when it creates the table) has a name, but not one haruspex knows, so
+its result stays `unnamed-column`
+(`A_graph_pseudo_column_without_an_alias_is_named_after_a_column_the_server_names_when_it_creates_the_table`). What the mssql driver makes of a row's columns without a name, all under the key `""`, is the IR's reader
 convention (`IrKeyedRow`), not inference's.
 
 ## `SELECT *`
@@ -3240,6 +3242,39 @@ generated function takes the array and sends its text
 parameter's value keeps the parameter's, which a real the server hands back is always within. A table type's
 `vector` column stays unknown, since the IR's table type holds a scalar column only. `vector(n, float16)`, which needs `PREVIEW_FEATURES` on RTM-CU10
 (`A_vector_of_float32_is_the_default_and_float16_needs_preview_features`), is unknown wherever it is.
+
+## Graph tables
+
+A node or edge table's `$node_id`, `$edge_id`, `$from_id` and `$to_id` are bound by `Binder.Columns` to the one table of
+their kind in scope, or the one their qualifier names (the binding guide, `docs/internals/03-binding.md`), and typed by
+`Typer.GraphIds.cs` ([decision 0186](../../docs/decisions/0186-a-graph-id-is-json-text-holding-its-object.md)). Each is
+`nvarchar(1000)` text holding the object `{"type","schema","table","id"}`: `type` the one value `node` or `edge` (`$from_id`
+and `$to_id` always `node`), `schema` and `table` strings of at most 128 characters once decoded, `id` a `bigint`, as a bigint
+column is typed in `FOR JSON`. It is live JSON, so a rowset carries it as `json-text` holding the object and `FOR JSON` nests the
+object (`An_id_reaches_the_driver_as_json_text_holding_its_object_and_for_json_nests_the_object`, which calls the driver).
+
+- **Null.** `$node_id` and `$edge_id` never are in a row of their table; `$from_id` and `$to_id` are once the node table they
+  point at is dropped (`nullable-column`). On the optional side of an outer join, or an `OUTER APPLY`, each is
+  `unmatched-row` or `unmatched-lateral-row`, though the server's metadata says NOT NULL: the type goes by the value a client
+  receives (`An_id_on_the_optional_side_of_an_outer_join_is_null_though_the_metadata_says_not_null`).
+- **Through expressions.** An expression over an id is unknown unless its rule was observed over one (`Typer.GraphGuarded`): an
+  internal mark on the value, `Value.IsGraphId`, says which values are ids. A parenthesis, a scalar subquery, `CAST(… AS json)` and
+  `ISNULL` whose values are both ids keep the object; a conversion to a string type gives a string of that type. A derived
+  table, a CTE and `OUTPUT`'s `inserted` and `deleted` pass the id on as their columns pass any value. `json_object` and
+  `json_array` nest an id as the object or as escaped text as the plan decides, so they are unknown
+  (`Json_object_and_json_array_nest_an_id_as_its_object_or_as_escaped_text_as_the_plan_decides`). `COALESCE`, `CASE` and `IIF`
+  over ids nest the object too, and a set operation of ids does, but the rules beside them were observed over JSON of other
+  types, so they claim less and stay unknown; so do `ISNULL` or `COALESCE` with a string beside an id, which `FOR JSON` writes
+  unquoted (`A_string_beside_an_id_in_coalesce_or_isnull_is_written_into_for_json_as_it_is`), a `CASE` whose condition reads an
+  id, `FOR JSON AUTO` and a `MERGE`'s `OUTPUT`. An `nvarchar` variable or a table's column holds the text, a string of its type.
+- **The functions.** `OBJECT_ID_FROM_NODE_ID` and `OBJECT_ID_FROM_EDGE_ID` (`int`) and `GRAPH_ID_FROM_NODE_ID` and
+  `GRAPH_ID_FROM_EDGE_ID` (`bigint`) read an id, or `varchar` or `nvarchar` text shorter than max, and are `out-of-range` for
+  text that is no id of an existing table of their kind. `NODE_ID_FROM_PARTS` and `EDGE_ID_FROM_PARTS` take `int`, `bigint` or
+  `smallint` and give the id, `out-of-range` for an object that is no table of their kind. Each is null for a null argument,
+  and any other argument is not modelled.
+- **Not modelled.** `SELECT *` over a node or edge table, which names the ids' columns with a suffix the server chooses when it
+  creates the table; a view's pseudo-column; a pseudo-column with no alias, which the server names the same way
+  (`unnamed-column`); and `SHORTEST_PATH`'s columns.
 
 ## Built-in functions
 

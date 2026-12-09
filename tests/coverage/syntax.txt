@@ -391,7 +391,7 @@ BinaryQueryExpressionType.Union | UNION [ALL] | modelled | Set operations | Each
 BinaryQueryExpressionType.Except | EXCEPT | modelled | Set operations | The left side's rows, so its columns. | SELECT id FROM dbo.toy EXCEPT SELECT toy_id FROM dbo.box;
 BinaryQueryExpressionType.Intersect | INTERSECT | modelled | Set operations | Rows both sides hold. | SELECT id FROM dbo.toy INTERSECT SELECT toy_id FROM dbo.box;
 SelectScalarExpression | column or expression in SELECT | modelled | Result sets are positional | A column of the result, named by its alias or the column it reads. | SELECT price AS p FROM dbo.toy;
-SelectStarExpression | * and t.* | modelled | `SELECT *` | Expanded into the columns of the tables the project defines. | SELECT * FROM dbo.box;
+SelectStarExpression | * and t.* | partly unsupported-query | `SELECT *` | Expanded into the columns of the tables the project defines; a node or edge table's isn't, since it gives its ids under names the server chooses when it creates the table, which no source holds. | SELECT * FROM dbo.box; && SELECT * FROM dbo.likes;
 SelectSetVariable | SELECT @v = … | modelled | The state | Sets the variable, from the last row read or left as it was over no rows; returns nothing. | DECLARE @n int; SELECT @n = id FROM dbo.toy; SELECT @n AS n;
 WithCtesAndXmlNamespaces | WITH | modelled | CTEs | The common table expressions a query reads. | WITH c AS (SELECT id FROM dbo.toy) SELECT id FROM c;
 CommonTableExpression | name AS ( query ) | modelled | CTEs | A named query, read as a table; a recursive one has its anchor's types, and its nullability is found by reading its recursive members until nothing changes. | WITH c (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 3) SELECT n FROM c;
@@ -480,7 +480,7 @@ UpdateMergeAction | WHEN MATCHED THEN UPDATE | modelled | DML | As UPDATE. | MER
 DeleteMergeAction | WHEN MATCHED THEN DELETE | modelled | DML | As DELETE. | MERGE dbo.box AS b USING dbo.toy AS t ON b.toy_id = t.id WHEN MATCHED THEN DELETE;
 
 [Expressions]
-ColumnReferenceExpression | column | modelled | Expressions | The column's type, facets and nullability, after what filters prove. | SELECT name FROM dbo.toy;
+ColumnReferenceExpression | column | modelled | Expressions | The column's type, facets and nullability, after what filters prove. A node or edge table's `$node_id`, `$edge_id`, `$from_id` and `$to_id` are JSON text holding the id's object. | SELECT name FROM dbo.toy;
 VariableReference | @variable | modelled | The state | The value the variable holds at that point, which may be one of several. | DECLARE @n int = 1; SELECT @n AS n;
 IntegerLiteral | 1 | modelled | Literals | int, or numeric of its digits beyond int's range; never NULL. | SELECT 1 AS a;
 NumericLiteral | 2.50 | modelled | Literals | A decimal of its own digits. | SELECT 2.50 AS a;

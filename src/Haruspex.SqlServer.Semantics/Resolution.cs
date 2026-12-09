@@ -5,7 +5,7 @@ namespace Haruspex.SqlServer.Semantics;
 /// of a relation (listed or not), or why it can't be bound for certain, which is never a guess.
 /// </summary>
 /// <remarks>
-/// A closed hierarchy: <see cref="TableColumn"/>, <see cref="RelationColumn"/>, <see cref="UnlistedColumn"/>, and the cases of
+/// A closed hierarchy: <see cref="TableColumn"/>, <see cref="GraphColumn"/>, <see cref="RelationColumn"/>, <see cref="UnlistedColumn"/>, and the cases of
 /// <see cref="Unresolved"/>: <see cref="AmbiguousColumn"/>, <see cref="MissingColumn"/>, <see cref="UnmodelledReference"/> and
 /// <see cref="UnboundSource"/>.
 /// </remarks>

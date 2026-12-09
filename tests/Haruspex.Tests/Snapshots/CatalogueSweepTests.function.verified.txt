@@ -7821,6 +7821,246 @@ VECTORPROPERTY('ab', 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPER
 VECTORPROPERTY(N'ab', 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(N'ab', 'Dimensions'): its result is sql_variant, which is not modelled yet.
 VECTORPROPERTY(1e0, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY(1e0, 'Dimensions'): its result is sql_variant, which is not modelled yet.
 VECTORPROPERTY($1, 'Dimensions') -> unknown unsupported-sql-type: VECTORPROPERTY($1, 'Dimensions'): its result is sql_variant, which is not modelled yet.
+OBJECT_ID_FROM_NODE_ID(bt) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(bt): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(ti) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(ti): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(si) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(si): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(i) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(i): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(bi) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(bi): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(d52) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(d52): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(d380) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(d380): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(d3838) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(d3838): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(n102) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(n102): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(m) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(m): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(sm) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(sm): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(f) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(f): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(r) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(r): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(f24) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(f24): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(f25) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(f25): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(c3) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(c3): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(v10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID_FROM_NODE_ID(vx) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(vx): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(nc3) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(nc3): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(nv10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID_FROM_NODE_ID(nvx) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(nvx): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(dt) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(dt): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(tm3) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(tm3): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(dtm) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(dtm): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(dt23) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(dt23): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(sdt) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(sdt): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(dto3) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(dto3): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(u) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(u): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(bin4) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(bin4): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(vb10) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(vb10): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(x) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(x): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+OBJECT_ID_FROM_NODE_ID(j) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(j): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(1) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(1): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(12345) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(12345): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID(2.50) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(2.50): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID('ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID_FROM_NODE_ID(N'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID_FROM_NODE_ID(1e0) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID(1e0): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_NODE_ID($1) -> unknown unsupported-expression: OBJECT_ID_FROM_NODE_ID($1): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(bt) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(bt): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(ti) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(ti): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(si) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(si): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(i) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(i): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(bi) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(bi): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(d52) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(d52): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(d380) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(d380): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(d3838) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(d3838): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(n102) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(n102): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(m) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(m): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(sm) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(sm): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(f) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(f): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(r) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(r): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(f24) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(f24): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(f25) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(f25): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(c3) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(c3): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(v10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID_FROM_EDGE_ID(vx) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(vx): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(nc3) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(nc3): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(nv10) -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID_FROM_EDGE_ID(nvx) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(nvx): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(dt) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(dt): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(tm3) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(tm3): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(dtm) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(dtm): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(dt23) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(dt23): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(sdt) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(sdt): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(dto3) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(dto3): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(u) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(u): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(bin4) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(bin4): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(vb10) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(vb10): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(x) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(x): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+OBJECT_ID_FROM_EDGE_ID(j) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(j): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(1) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(1): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(12345) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(12345): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID(2.50) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(2.50): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID('ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID_FROM_EDGE_ID(N'ab') -> int number/int32 null:out-of-range {[-2147483648 2147483647]}
+OBJECT_ID_FROM_EDGE_ID(1e0) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID(1e0): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+OBJECT_ID_FROM_EDGE_ID($1) -> unknown unsupported-expression: OBJECT_ID_FROM_EDGE_ID($1): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(bt) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(bt): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(ti) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(ti): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(si) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(si): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(i) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(i): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(bi) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(bi): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(d52) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(d52): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(d380) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(d380): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(d3838) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(d3838): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(n102) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(n102): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(m) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(m): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(sm) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(sm): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(f) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(f): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(r) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(r): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(f24) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(f24): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(f25) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(f25): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(c3) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(c3): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(v10) -> bigint number/int64 null:out-of-range {[-9223372036854775808 9223372036854775807]}
+GRAPH_ID_FROM_NODE_ID(vx) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(vx): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(nc3) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(nc3): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(nv10) -> bigint number/int64 null:out-of-range {[-9223372036854775808 9223372036854775807]}
+GRAPH_ID_FROM_NODE_ID(nvx) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(nvx): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(dt) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(dt): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(tm3) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(tm3): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(dtm) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(dtm): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(dt23) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(dt23): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(sdt) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(sdt): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(dto3) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(dto3): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(u) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(u): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(bin4) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(bin4): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(vb10) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(vb10): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(x) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(x): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+GRAPH_ID_FROM_NODE_ID(j) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(j): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(1) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(1): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(12345) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(12345): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID(2.50) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(2.50): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID('ab') -> bigint number/int64 null:out-of-range {[-9223372036854775808 9223372036854775807]}
+GRAPH_ID_FROM_NODE_ID(N'ab') -> bigint number/int64 null:out-of-range {[-9223372036854775808 9223372036854775807]}
+GRAPH_ID_FROM_NODE_ID(1e0) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID(1e0): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_NODE_ID($1) -> unknown unsupported-expression: GRAPH_ID_FROM_NODE_ID($1): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(bt) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(bt): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(ti) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(ti): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(si) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(si): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(i) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(i): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(bi) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(bi): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(d52) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(d52): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(d380) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(d380): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(d3838) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(d3838): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(n102) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(n102): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(m) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(m): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(sm) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(sm): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(f) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(f): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(r) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(r): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(f24) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(f24): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(f25) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(f25): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(c3) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(c3): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(v10) -> bigint number/int64 null:out-of-range {[-9223372036854775808 9223372036854775807]}
+GRAPH_ID_FROM_EDGE_ID(vx) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(vx): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(nc3) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(nc3): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(nv10) -> bigint number/int64 null:out-of-range {[-9223372036854775808 9223372036854775807]}
+GRAPH_ID_FROM_EDGE_ID(nvx) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(nvx): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(dt) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(dt): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(tm3) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(tm3): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(dtm) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(dtm): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(dt23) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(dt23): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(sdt) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(sdt): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(dto3) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(dto3): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(u) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(u): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(bin4) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(bin4): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(vb10) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(vb10): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(x) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(x): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+GRAPH_ID_FROM_EDGE_ID(j) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(j): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(1) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(1): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(12345) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(12345): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID(2.50) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(2.50): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID('ab') -> bigint number/int64 null:out-of-range {[-9223372036854775808 9223372036854775807]}
+GRAPH_ID_FROM_EDGE_ID(N'ab') -> bigint number/int64 null:out-of-range {[-9223372036854775808 9223372036854775807]}
+GRAPH_ID_FROM_EDGE_ID(1e0) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID(1e0): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+GRAPH_ID_FROM_EDGE_ID($1) -> unknown unsupported-expression: GRAPH_ID_FROM_EDGE_ID($1): an argument that is not an id, or a varchar or nvarchar shorter than max, is not modelled.
+NODE_ID_FROM_PARTS(bt, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(bt, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(ti, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(ti, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(si, 1) -> unknown (no unknown recorded)
+NODE_ID_FROM_PARTS(i, 1) -> unknown (no unknown recorded)
+NODE_ID_FROM_PARTS(bi, 1) -> unknown (no unknown recorded)
+NODE_ID_FROM_PARTS(d52, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(d52, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(d380, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(d380, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(d3838, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(d3838, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(n102, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(n102, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(m, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(m, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(sm, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(sm, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(f, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(f, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(r, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(r, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(f24, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(f24, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(f25, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(f25, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(c3, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(c3, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(v10, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(v10, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(vx, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(vx, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(nc3, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(nc3, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(nv10, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(nv10, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(nvx, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(nvx, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(dt, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(dt, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(tm3, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(tm3, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(dtm, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(dtm, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(dt23, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(dt23, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(sdt, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(sdt, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(dto3, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(dto3, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(u, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(u, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(bin4, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(bin4, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(vb10, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(vb10, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(x, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(x, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(sv, 1) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+NODE_ID_FROM_PARTS(j, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(j, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(1, 1) -> unknown (no unknown recorded)
+NODE_ID_FROM_PARTS(12345, 1) -> unknown (no unknown recorded)
+NODE_ID_FROM_PARTS(2.50, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(2.50, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS('ab', 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS('ab', 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(N'ab', 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(N'ab', 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS(1e0, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS(1e0, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+NODE_ID_FROM_PARTS($1, 1) -> unknown unsupported-expression: NODE_ID_FROM_PARTS($1, 1): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, bt) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, bt): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, ti) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, ti): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, si) -> unknown (no unknown recorded)
+EDGE_ID_FROM_PARTS(1, i) -> unknown (no unknown recorded)
+EDGE_ID_FROM_PARTS(1, bi) -> unknown (no unknown recorded)
+EDGE_ID_FROM_PARTS(1, d52) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, d52): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, d380) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, d380): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, d3838) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, d3838): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, n102) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, n102): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, m) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, m): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, sm) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, sm): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, f) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, f): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, r) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, r): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, f24) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, f24): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, f25) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, f25): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, c3) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, c3): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, v10) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, v10): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, vx) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, vx): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, nc3) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, nc3): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, nv10) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, nv10): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, nvx) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, nvx): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, dt) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, dt): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, tm3) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, tm3): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, dtm) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, dtm): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, dt23) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, dt23): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, sdt) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, sdt): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, dto3) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, dto3): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, u) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, u): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, bin4) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, bin4): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, vb10) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, vb10): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, x) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, x): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+EDGE_ID_FROM_PARTS(1, j) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, j): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, 1) -> unknown (no unknown recorded)
+EDGE_ID_FROM_PARTS(1, 12345) -> unknown (no unknown recorded)
+EDGE_ID_FROM_PARTS(1, 2.50) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, 2.50): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, 'ab') -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, 'ab'): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, N'ab') -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, N'ab'): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, 1e0) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, 1e0): an argument that is not an int, a bigint or a smallint is not modelled.
+EDGE_ID_FROM_PARTS(1, $1) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, $1): an argument that is not an int, a bigint or a smallint is not modelled.
 CONCAT(bt, 'x') -> varchar(2) string {length<=2}
 CONCAT(ti, 'x') -> unknown unsupported-expression: CONCAT(ti, 'x'): an argument whose length as a string is not modelled yet.
 CONCAT(si, 'x') -> unknown unsupported-expression: CONCAT(si, 'x'): an argument whose length as a string is not modelled yet.

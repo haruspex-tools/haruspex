@@ -195,7 +195,7 @@ internal sealed partial class Typer(
                 case SelectScalarExpression scalar:
                     var value = Projected(Expression(scalar.Expression, row), scalar.Expression, row);
                     var name = Binder.ColumnName(scalar, row.Bound);
-                    var pseudo = Binder.Reference(scalar.Expression) is { ColumnType: ColumnType.PseudoColumnIdentity or ColumnType.PseudoColumnRowGuid };
+                    var pseudo = Binder.NamedAfterAnUnrecordedColumn(Binder.Reference(scalar.Expression));
                     columns.Add(new RowColumn(name, value, At(scalar), Origin(scalar.Expression, scope), scalar.Expression)
                     {
                         Unnamed = name is null && !pseudo ? Text(scalar.Expression) : null,
@@ -246,13 +246,15 @@ internal sealed partial class Typer(
     private const string XmlOutputColumn = "XML_F52E2B61-18A1-11d1-B105-00805F49916B";
 
     /// <summary>
-    /// Why a column has no name haruspex knows: none at all, or, for <c>$IDENTITY</c> and <c>$ROWGUID</c>, the name of a column
-    /// of the table, which only the table gives (<see cref="Binder.ColumnName(SelectScalarExpression, QueryScope)"/>).
+    /// Why a column has no name haruspex knows: none at all, or, for <c>$IDENTITY</c>, <c>$ROWGUID</c> and a graph table's
+    /// pseudo-columns, the name of a column of the table, which only the table gives (<see cref="Binder.ColumnName(SelectScalarExpression, QueryScope)"/>).
     /// </summary>
     private static string Unnamed(RowColumn column) => Binder.Reference(column.Expression) switch
     {
         { ColumnType: ColumnType.PseudoColumnRowGuid } => $"The column {Text(column.At)} is named after its table's ROWGUIDCOL column, which the model of the project doesn't record.",
         { ColumnType: ColumnType.PseudoColumnIdentity } => $"The column {Text(column.At)} is named after the identity column of what it reads, which is known only for a table it names for certain.",
+        { ColumnType: ColumnType.PseudoColumnGraphNodeId or ColumnType.PseudoColumnGraphEdgeId or ColumnType.PseudoColumnGraphFromId or ColumnType.PseudoColumnGraphToId }
+            => $"The column {Text(column.At)} is named after a column of what it reads that the model of the project doesn't record: a graph table's pseudo-column, which the server names with a suffix it chooses when it creates the table.",
         _ when column.NameNotKnown => $"The column {Text(column.At)} is named after a column of what it reads that the model of the project doesn't record.",
         _ => $"The column {Text(column.At)} has no name.",
     };
@@ -497,19 +499,34 @@ internal sealed partial class Typer(
     /// might match it, since nothing says how its properties are read (decision 0113).
     /// </summary>
     /// <remarks>
-    /// An expression computed from a masked value is masked as a whole, whatever rule typed it (<see cref="MaskedIfFrom"/>).
+    /// An expression computed from a masked value is masked as a whole, whatever rule typed it (<see cref="MaskedIfFrom"/>). One
+    /// computed from a graph table's id is unknown unless its rule was observed over one (<see cref="GraphGuarded"/>).
     /// </remarks>
     internal Value Expression(ScalarExpression expression, ReadScope scope)
     {
         var before = masked.Count;
-        var value = expression switch
+        graphIds.Open();
+        Value value;
+        int ids;
+        try
         {
-            _ when !AcceptedNodes.Properties.ContainsKey(expression.GetType()) =>
-                Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The expression {Text(expression)} is not modelled yet.", At(expression))),
-            PrimaryExpression { Collation: not null } collated => Collated(collated, scope),
-            _ => Uncollated(expression, scope),
-        };
-        return MaskedIfFrom(value, before, expression);
+            value = expression switch
+            {
+                _ when !AcceptedNodes.Properties.ContainsKey(expression.GetType()) =>
+                    Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The expression {Text(expression)} is not modelled yet.", At(expression))),
+                PrimaryExpression { Collation: not null } collated => Collated(collated, scope),
+                _ => Uncollated(expression, scope),
+            };
+        }
+        finally
+        {
+            ids = graphIds.Close();
+        }
+
+        value = MaskedIfFrom(GraphGuarded(value, ids, expression), before, expression);
+        if (value.IsGraphId)
+            graphIds.Add();
+        return value;
     }
 
     /// <summary>
@@ -566,6 +583,7 @@ internal sealed partial class Typer(
             $"{Text(column)} names the table the write changes, which OUTPUT may read before or after the change; read inserted or deleted instead.",
             At(column))),
         TableColumn bound => FromColumn(bound, scope),
+        GraphColumn graph => GraphValue(graph, scope, At(column)),
         RelationColumn { Relation: XmlNodesCall } => NodeColumn(Text(column), At(column)),
         RelationColumn local => FromLocal(local.Source, local.Ordinal, scope, At(column)),
         UnlistedColumn unlisted => FromLocal(unlisted.Source, -1, scope, At(column)),
