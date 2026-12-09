@@ -233,17 +233,17 @@ public partial class IrFitTests
     }
 
     /// <summary>
-    /// A declared baseline against an inferred candidate: the application sends what the declaration allows, and a key it leaves
-    /// optional, which a strict read now requires, is refused with a value that leaves it out. It rests on the server, not on
-    /// the declaration (<c>BaselineFitTests</c>).
+    /// A declared baseline against an inferred candidate: the declaration says what the application sends, not what the baseline's
+    /// procedure took, and the IR keeps no inferred content beside it, so a value the candidate fails on isn't shown to run on the
+    /// baseline. It is undecided, naming the value, not refused (0185's known gaps).
     /// </summary>
     [Fact]
-    public void A_declared_baseline_meets_an_inferred_candidate_and_a_key_a_strict_read_requires_is_refused()
+    public void A_declared_baseline_meets_an_inferred_candidate_and_a_key_a_strict_read_requires_is_undecided()
     {
         const string Optional = """{ "type": "object", "properties": { "speed": { "type": "string", "maxLength": 20 } } }""";
 
         Assert.Equal(
-            ["refused: crate.quote parameters[\"@options\"]<json>.speed: presence changed from optional to always | the application may send {}, which the procedure now fails on: a strict read certain to run requires the key"],
+            ["ignored: crate.quote parameters[\"@options\"]<json>.speed: can't be shown either way to take what was sent | the application may send {}, which the procedure now fails on or loses, but the baseline's content is declared, so it isn't shown that the baseline's procedure took it"],
             Content(Quoted(Optional), Crate(Edit(Quote, "'$.speed'", "'strict $.speed'"))));
     }
 }

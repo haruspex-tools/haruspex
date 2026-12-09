@@ -194,12 +194,13 @@ public partial class BaselineFitTests
     }
 
     /// <summary>
-    /// A declared baseline against an inferred candidate: the application sends what the declaration allows, which the baseline's
-    /// lax read takes, and the candidate's strict read now fails on (13608), under either session's options. The refusal rests on
-    /// the server, not on the declaration.
+    /// A declared baseline against an inferred candidate: the IR keeps no inferred content beside the declaration, so a value the
+    /// candidate fails on isn't shown to run on the baseline, and it is said as undecided, not refused. Here it does run there: the
+    /// application sends what the declaration allows, which the baseline's lax read takes, and the candidate's strict read now fails
+    /// on (13608), under either session's options; so the warning is worth giving.
     /// </summary>
     [Fact]
-    public async Task A_declared_baseline_s_witness_is_taken_by_its_procedure_and_failed_on_by_an_inferred_candidate()
+    public async Task A_declared_baseline_s_value_the_candidate_fails_on_is_undecided_and_may_still_fail()
     {
         const string Lax = "CREATE PROCEDURE drift.cj_quote @options nvarchar(max) AS SELECT JSON_VALUE(@options, '$.speed') AS speed;";
         const string Strict = "CREATE PROCEDURE drift.cj_quote @options nvarchar(max) AS SELECT JSON_VALUE(@options, 'strict $.speed') AS speed;";
@@ -208,7 +209,7 @@ public partial class BaselineFitTests
         var candidate = InferProcedure.Infer("drift.*", ("schema.sql", "CREATE SCHEMA drift;"), ("p.sql", Strict));
 
         var finding = Assert.Single(ContentFindings(baseline, candidate));
-        Assert.Equal("refused: drift.cj_quote parameters[\"@options\"]<json>.speed: presence changed from optional to always", finding.ToString());
+        Assert.Equal("ignored: drift.cj_quote parameters[\"@options\"]<json>.speed: can't be shown either way to take what was sent", finding.ToString());
         var witness = WitnessOf(finding);
         Assert.Equal("{}", witness);
 

@@ -23,9 +23,10 @@ warning, HAR6049. A refusal is never given without a witness.
 2. **What a witness shows.** The repair classifies the finding:
    - a key a strict read certain to run requires, which the baseline leaves optional: the procedure fails on the value;
    - a narrowing (a shorter length, a narrower range, fewer digits, a kind no longer kept, a value set or an array's bounds):
-     where the content is inferred the procedure fails on the value or loses it, and both are refused, as 0068 refuses a
-     narrowed parameter that only cuts; where the content is declared, it is refused on the declaration, which is a claim about
-     every caller that no server observation can show;
+     where the content is inferred the procedure fails on the value or loses it, and both are refused: a cut or a rounded
+     value changes the data that arrives, as 0068 refuses a narrowed parameter that only cuts. Where the database's content is
+     declared, it is refused on the declaration, though the server may still run the value: the generated function checks
+     what it sends against the declaration, so the application, once redeployed, and any caller through it, fails;
    - a key no longer read: the procedure sets it aside, nothing fails, and it is HAR6049 only.
 3. **A baseline without content.** In a baseline inferred from its source by the build that runs, a plain string parameter is
    one its procedure doesn't read as JSON, so it is any text, and its content is judged as any JSON: a read the database adds
@@ -54,18 +55,24 @@ them, and they are refused on the declaration. `BaselineFitTests` sends each wit
 to the baseline's procedure and to the database's, which fails on it with the error named, gives back another value, or, for a
 key no longer read, sets the key aside. No corpus has a baseline whose content changes, so no corpus output changes.
 
-**Limitations.** A witness is a value the baseline's content admits, which isn't always one the baseline's procedure takes:
-- A declared baseline's procedure may fail on a value its declaration allows (HAR2107 says where a read certain to run does),
-  and the IR keeps no inferred content beside a declared one, so the database's procedure failing on the same value is refused
-  though nothing newly fails (`"integer"` is held as any number, so `0.5` at an `int` column that both sides read).
-- A read the baseline makes that isn't counted certain to run (under `WHERE 1 = 1`) leaves a key optional that its procedure in
-  fact requires.
-- A column that converts text takes some strings only, which the IR doesn't say. A string witness is written in the form most
-  such columns take: digits where the place may hold a number but no boolean (a numeric column), a GUID where it takes only
-  strings and the length allows (38 characters braced), and `x` otherwise. A filler may still fail a column that converts dates.
-In each, the message is true of the database's procedure, and the change may still break nothing. Where one place's object is
-split across two of the database's objects, such as the empty object `OPENJSON` reads as no row beside one whose key a strict
-`WITH` path requires, no proof is found that the database takes it, and it is undecided, HAR6049, though it may take it.
+**Known gaps.** A refusal needs a witness shown to run on the baseline. Where that isn't shown, the finding is undecided,
+HAR6049, naming the value, though the change may break the application:
+- **A declared baseline against inferred content.** The declaration says what the application sends, not what the baseline's
+  procedure took, and the IR keeps no inferred content beside a declared one. The baseline's procedure may fail on a value its
+  declaration allows (HAR2107 says where a read certain to run does: `"integer"` is held as any number, so `0.5` at an `int`
+  column both sides read), so a value the database's procedure fails on isn't shown to be new.
+- **A split object.** Where one place's object is split across two of the database's objects, such as the empty object
+  `OPENJSON` reads as no row beside one whose key a strict `WITH` path requires, no proof is found that the database takes it,
+  though it may.
+
+One gap still refuses: a strict read the baseline makes that isn't counted certain to run (under `WHERE 1 = 1`) leaves its
+key optional, though the procedure requires it, and the IR can't tell that from a lax read, so a key the database now requires
+is refused, though the baseline's procedure failed on the same value.
+
+A column that converts text takes some strings only, which the IR doesn't say. A string witness is written in the form most
+such columns take: digits where the place may hold a number but no boolean (a numeric column), a GUID where it takes only
+strings and the length allows (38 characters braced), and `x` otherwise. A filler may still fail a column that converts dates;
+the observation tests hold each witness of theirs to the baseline.
 
 **Alternatives.**
 - *Compare the two schemas for inclusion and refuse any difference.* Without a witness, a refusal can't be shown, and the

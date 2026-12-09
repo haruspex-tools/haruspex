@@ -26,14 +26,14 @@ public static partial class IrFit
             switch (sent.JsonContent, taken.JsonContent)
             {
                 case ({ } was, { } now):
-                    new ContentWalk(this, json, (was, Application), (now, Database), taken.Content is not null, sent.Type, taken.Type).Judge();
+                    new ContentWalk(this, json, (was, Application), (now, Database), sent.Content is not null && taken.Content is null, taken.Content is not null, sent.Type, taken.Type).Judge();
                     break;
                 case (null, not null) when plain && !Options.BaselineInferred:
                     Add(findings, IrChangeKind.ContentUndecided, json, IrFitVerdict.Ignored,
                         "the baseline is an IR file, where a string parameter doesn't say whether its procedure reads it as JSON (a combined document leaves it a string where the two databases read it otherwise), so what the application may send isn't known");
                     break;
                 case (null, { } now) when plain:
-                    new ContentWalk(this, json, (new IrAnyJson(), Application), (now, Database), taken.Content is not null, sent.Type, taken.Type).Judge();
+                    new ContentWalk(this, json, (new IrAnyJson(), Application), (now, Database), false, taken.Content is not null, sent.Type, taken.Type).Judge();
                     break;
                 case (null, not null) when sent.ContentNotInferred is { } stopped:
                     Add(findings, IrChangeKind.ContentUndecided, json, IrFitVerdict.Ignored,
@@ -51,11 +51,12 @@ public static partial class IrFit
         /// candidate's (<c>c</c>, what the procedure takes), place by place. Where inclusion can't be proved, it builds a witness
         /// whole, the value at that place inside fillers both admit, and keeps it only where the evaluator says the baseline admits
         /// it, the candidate refuses it, and the candidate admits it once that one place is repaired: the repair says what the
-        /// difference is.
+        /// difference is. Where the baseline's content is declared and the candidate's inferred (<c>notShown</c>), no witness is shown
+        /// to run on the baseline, so each is said as undecided, not refused.
         /// </summary>
         private sealed class ContentWalk(
             ObjectWalk walk, IrPathSegment[] root, (IrType Type, IrDocument Document) given, (IrType Type, IrDocument Document) taken,
-            bool declared, IrType givenSql, IrType takenSql)
+            bool notShown, bool declared, IrType givenSql, IrType takenSql)
         {
             /// <summary>How deep into the content the walk goes before it calls a place undecided.</summary>
             private const int Deepest = 12;
@@ -125,6 +126,20 @@ public static partial class IrFit
                 IrPathSegment[] path = [.. root, .. f.Path];
                 if (!said.Add((IrPath.Render(path), f.Kind, f.Sent)))
                     return;
+                if (notShown && f.Cause != Cause.Lost)
+                {
+                    // A declared baseline against inferred content: the declaration says what the application sends, not what the
+                    // baseline's procedure took, and the IR keeps no inferred content beside it, so the witness isn't shown to run on
+                    // the baseline, and a refusal must be (0185's known gaps).
+                    if (said.Add((IrPath.Render(path), IrChangeKind.ContentUndecided, Form.Other)))
+                    {
+                        walk.Add(walk.Found, IrChangeKind.ContentUndecided, path, IrFitVerdict.Ignored,
+                            $"the application may send {f.Witness}, which the procedure now fails on or loses, but the baseline's content is declared, so it isn't shown that the baseline's procedure took it");
+                    }
+
+                    return;
+                }
+
                 var (verdict, why) = f.Cause switch
                 {
                     Cause.Lost => (IrFitVerdict.Ignored, $"the application may send {f.Witness}, and the procedure no longer reads the key, which it sets aside"),
