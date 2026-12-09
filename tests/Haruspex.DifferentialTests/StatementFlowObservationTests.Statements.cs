@@ -151,7 +151,7 @@ public partial class StatementFlowObservationTests
     /// the time can only be a literal or a variable, so it is always computed in an earlier statement, and a runner that
     /// stalls between the two for longer than the margin passes it (CI's ubuntu runner passed a margin of 200 ms). So each
     /// attempt is given a few seconds, and one that times out (-2) is run again from the start in a write session of its
-    /// own, as a cancelled call leaves its transaction in doubt; any other outcome, a result set where none belongs
+    /// own, rather than rely on what a cancel leaves of its transaction; any other outcome, a result set where none belongs
     /// included, is the answer at once. Only a stall longer than the margin, three times running, fails the test.
     /// </summary>
     private async Task<CallOutcome> WaitedFor(string[] setup, string call)
