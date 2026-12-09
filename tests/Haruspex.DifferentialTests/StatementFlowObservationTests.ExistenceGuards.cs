@@ -237,8 +237,9 @@ public partial class StatementFlowObservationTests
         var reading = call.ExecuteReaderAsync(token);
 
         // A runner that stalls past the wait spoils the run, and its answer is no claim about the engine: the call is let
-        // finish, and the run doesn't count. The wait comes before the guard, so a call that ends before it is seen waiting
-        // was stalled past it too.
+        // finish, and the run doesn't count. The wait comes before the guard, so a call that ends well before it is seen
+        // waiting was stalled past it too. One that fails before it is seen waiting is an answer: no insert has run, so no
+        // update conflict can be the stall's doing.
         async Task<string?> Spoiled()
         {
             try
@@ -260,7 +261,7 @@ public partial class StatementFlowObservationTests
         {
             await ScratchDatabase.InItsWaitforAsync(inserter, session, reading, token);
         }
-        catch (InvalidOperationException) when (reading.IsCompleted)
+        catch (InvalidOperationException) when (reading.IsCompletedSuccessfully)
         {
             return await Spoiled();
         }
