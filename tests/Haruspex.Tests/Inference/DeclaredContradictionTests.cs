@@ -299,10 +299,21 @@ public class DeclaredContradictionTests
     public void A_float_column_is_silent_as_no_number_a_double_holds_is_past_its_range() =>
         Assert.Empty(Refused(Run(Column("float"), Number("""{ "type": "number" }"""), session: """{ "ansiWarnings": true }""")));
 
-    [Fact]
-    public void A_number_past_reals_range_is_silent_where_the_schema_bounds_it_past_a_decimal() =>
-        // The schema reads a number as a decimal, which can't hold 3.4028236e38, so it can't say whether a maximum allows it.
-        Assert.Empty(Refused(Run(Column("real"), Number("""{ "type": "number", "maximum": 1e39 }"""), session: """{ "ansiWarnings": true }""")));
+    /// <summary>
+    /// A bound past what a <c>decimal</c> holds is compared exactly: <c>maximum: 1e39</c> allows 3.4028236e38, past <c>real</c>'s range,
+    /// so it is warned of, and <c>maximum: 3.4e38</c> refuses it. Before 6n-f the schema read numbers as decimals and said nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("""{ "type": "number", "maximum": 1e39 }""", true)]
+    [InlineData("""{ "type": "number", "minimum": -3.4e38, "maximum": 3.4e38 }""", false)]
+    public void A_number_past_reals_range_is_judged_by_a_bound_past_what_a_decimal_holds(string schema, bool warned)
+    {
+        var found = Refused(Run(Column("real"), Number(schema), session: """{ "ansiWarnings": true }"""));
+        if (warned)
+            Assert.StartsWith("dbo.p's @p is declared to allow {\"c\":3.4028236e38}, which the procedure fails on: OPENJSON(@p) WITH (c real '$.c') converts $.c to real, which fails on a number past real's range", Assert.Single(found));
+        else
+            Assert.Empty(found);
+    }
 
     [Theory]
     // The schema is asked: a declared bound that refuses the nearest value past the range is silent, one that allows it warns.

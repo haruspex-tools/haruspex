@@ -105,7 +105,9 @@ caller's `ANSI_WARNINGS` and `ARITHABORT` (`ParameterReadObservationTests`):
   a decimal's or money's greatest and least with a 5 in the next place (`999.995`, `-922337203685477.58085`); `real`'s
   ±3.4028236e38. The schema decides as before (rule 4), so a declared `minimum`, `maximum`, `exclusiveMinimum` or
   `exclusiveMaximum` that refuses that value keeps the warning silent, and one that allows it doesn't; neither the declaration's IR
-  nor the IR gains the bounds. Where the schema can't say, as for `multipleOf` or a number past what a decimal holds, it is silent.
+  nor the IR gains the bounds. Where the schema can't say, as for `multipleOf`, it is silent. A number is compared as the exact value its text writes, whatever
+  its size or exponent: a `decimal` rounded `1e-30` to 0, so `maximum: 0` allowed it, and couldn't hold `1e29` (fixed in 6n-f,
+  `A_number_is_compared_exactly_whatever_its_size_or_exponent`).
   `float` is silent: no number a double holds is past its range.
 - **A number written with an exponent.** The column converts the JSON text as a string is converted, and the integer types, `bit`,
   the decimals and money take no exponent in a string: `1e+21` fails with 245 at an integer type and `bit`, 8114 at `bigint`, a

@@ -19,7 +19,7 @@ namespace Haruspex.Config;
 /// <c>enum</c>, <c>const</c>, <c>properties</c>, <c>required</c>, <c>additionalProperties</c>, <c>minProperties</c>,
 /// <c>maxProperties</c>, <c>dependentRequired</c>, <c>items</c> (a schema), <c>prefixItems</c>, <c>minItems</c>, <c>maxItems</c>,
 /// <c>uniqueItems</c>, <c>minLength</c>, <c>maxLength</c> (in code points), <c>minimum</c>, <c>maximum</c>,
-/// <c>exclusiveMinimum</c>, <c>exclusiveMaximum</c> (numbers), <c>format</c> of a string as <c>date</c>, <c>date-time</c> or
+/// <c>exclusiveMinimum</c>, <c>exclusiveMaximum</c> (numbers, compared exactly as their texts write them), <c>format</c> of a string as <c>date</c>, <c>date-time</c> or
 /// <c>uuid</c>, <c>allOf</c>, <c>anyOf</c>, <c>oneOf</c>, <c>not</c>, <c>if</c>, <c>then</c>, <c>else</c>, and <c>$ref</c> to a
 /// local file or pointer, as <see cref="DeclaredSchema"/> follows it. Annotations are ignored. Any other keyword where it
 /// applies, a <c>$ref</c> with keywords beside it (which older drafts ignore), a keyword written as an older draft writes it
@@ -217,7 +217,7 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             if (names is null)
                 return null;
             var kind = Kind(value);
-            var integer = kind == "number" && Number(value) is { } n ? n == decimal.Truncate(n) : (bool?)null;
+            var integer = kind == "number" && Number(value) is { } n ? n.IsInteger : (bool?)null;
             bool? result = false;
             foreach (var name in names)
             {
@@ -343,9 +343,12 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
         _ => "null",
     };
 
-    /// <summary>A number's value, or null where it is past what a decimal holds.</summary>
-    private static decimal? Number(JsonValue value) =>
-        value is JsonOtherValue { Kind: JsonTokenType.Number, Text: var text } && decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) ? n : null;
+    /// <summary>
+    /// A number's exact value, whatever its size or exponent (<see cref="JsonNumber"/>): a <c>decimal</c> would round <c>1e-30</c> to
+    /// 0, so that <c>maximum: 0</c> allowed it, a wrong yes. Null only for a value that isn't a number.
+    /// </summary>
+    private static JsonNumber? Number(JsonValue value) =>
+        value is JsonOtherValue { Kind: JsonTokenType.Number, Text: var text } ? JsonNumber.Parse(text) : null;
 
     /// <summary>A count a keyword takes: a whole number, zero or more; null for anything else.</summary>
     private static int? Count(JsonValue argument) =>

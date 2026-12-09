@@ -91,6 +91,33 @@ public class DeclaredSchemaCheckTests
     public void Strings_numbers_and_listed_values_are_checked_as_draft_2020_12_says(string schema, string value, bool expected) =>
         Assert.Equal(expected, Allows(schema, value));
 
+    /// <summary>
+    /// A number is compared as the exact value its text writes, whatever its size or exponent: never rounded to a <c>decimal</c>,
+    /// which turns <c>1e-30</c> into 0 (so <c>maximum: 0</c> would allow it) and can't hold <c>1e29</c> at all.
+    /// </summary>
+    [Theory]
+    [InlineData("""{ "type": "number", "maximum": 0 }""", "1e-30", false)]
+    [InlineData("""{ "type": "number", "minimum": 0 }""", "-1e-30", false)]
+    [InlineData("""{ "type": "number", "exclusiveMinimum": 0 }""", "1e-30", true)]
+    [InlineData("""{ "type": "number", "exclusiveMaximum": 0 }""", "-0.0", false)]
+    [InlineData("""{ "type": "number", "exclusiveMinimum": 0 }""", "-0", false)]
+    [InlineData("""{ "type": "number", "minimum": 0 }""", "1e29", true)]
+    [InlineData("""{ "type": "number", "maximum": 1e300 }""", "1E+301", false)]
+    [InlineData("""{ "type": "number", "maximum": 1e300 }""", "10e299", true)]
+    [InlineData("""{ "type": "number", "minimum": 0.1 }""", "0.09999999999999999999999999999999", false)]
+    [InlineData("""{ "type": "number", "maximum": 999999999999999868928 }""", "999999999999999900000", false)]
+    [InlineData("""{ "type": "number", "maximum": 1e-2147483649 }""", "1e-2147483650", true)]
+    [InlineData("""{ "type": "number", "minimum": 1e2147483648 }""", "1e2147483647", false)]
+    [InlineData("""{ "const": 0 }""", "1e-30", false)]
+    [InlineData("""{ "const": 0 }""", "-0e5", true)]
+    [InlineData("""{ "enum": [1e400] }""", "10E399", true)]
+    [InlineData("""{ "type": "integer" }""", "1e300", true)]
+    [InlineData("""{ "type": "integer" }""", "1e-30", false)]
+    [InlineData("""{ "type": "integer" }""", "12.5e1", true)]
+    [InlineData("""{ "type": "array", "uniqueItems": true }""", "[0, 1e-30]", true)]
+    public void A_number_is_compared_exactly_whatever_its_size_or_exponent(string schema, string value, bool expected) =>
+        Assert.Equal(expected, Allows(schema, value));
+
     [Theory]
     [InlineData("""{ "anyOf": [{ "type": "string" }, { "type": "integer" }] }""", "1", true)]
     [InlineData("""{ "anyOf": [{ "type": "string" }, { "type": "integer" }] }""", "true", false)]
