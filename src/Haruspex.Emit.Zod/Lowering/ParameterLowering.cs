@@ -34,7 +34,7 @@ internal static class ParameterLowering
         return new ZodDeclaration(ZodModule.ParametersOf(obj.Name), $"{obj.Id}: its parameters, checked before anything is sent.", new ObjectSchema([.. properties], Strict: true))
         {
             Description = obj.Description,
-            Input = obj.Parameters.Any(p => p.JsonContent is not null),
+            Input = obj.Parameters.Any(p => p.JsonContent is not null || Vector(p) is not null),
         };
     }
 
@@ -81,7 +81,9 @@ internal static class ParameterLowering
     {
         if (parameter is { TableType: { } tableType, Type: IrArray { Items: IrRef row } })
             return TableValued(tableType, row);
-        var value = parameter.JsonContent is { } content ? Sent(content, parameter.Type, types, inferred: parameter.Content is null) : Value(parameter.Type, types);
+        var value = parameter.JsonContent is { } content ? Sent(content, parameter.Type, types, inferred: parameter.Content is null)
+            : Vector(parameter) is (var vector, var dimensions) ? SentVector(vector, dimensions, types)
+            : Value(parameter.Type, types);
         if (parameter.Type is not IrUnknownType && !parameter.RefusesNull)
             value = value.Then("nullable");
         if (parameter.MayBeLeftOut || parameter.IsOutput)
@@ -113,6 +115,28 @@ internal static class ParameterLowering
             new ZodNote(escaped
                 ? what + ": the value is checked against its schema, then sent as its JSON text, every character past ASCII in a string value escaped so that the code page keeps it, and that text must fit the parameter's type."
                 : what + ": the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type."));
+    }
+
+    /// <summary>
+    /// What a parameter of JSON text whose content its type gives takes, the array of a <c>vector(n)</c> parameter (the only such
+    /// parameter inference gives); null for every other, whose JSON text is any string or is declared or inferred
+    /// (<see cref="IrParameter.JsonContent"/>).
+    /// </summary>
+    private static (IrArray Array, int Dimensions)? Vector(IrParameter parameter) =>
+        parameter is { JsonContent: null, Type: IrJsonText { Content: IrArray { MinItems: { } n, MaxItems: { } m } array } } && n == m ? (array, n) : null;
+
+    /// <summary>
+    /// A <c>vector(n)</c> parameter: the caller passes the array, which is checked (n numbers, each within what the server keeps),
+    /// serialised with <c>JSON.stringify</c> and sent as that text, as declared JSON is. The server takes exactly the text this
+    /// accepts, rounding each number to the nearest <c>real</c>; a vector a result hands over is that text, which the caller passes
+    /// on with <c>JSON.parse</c> (docs/decisions/0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md).
+    /// </summary>
+    private static Noted SentVector(IrArray vector, int dimensions, TypeLowering types)
+    {
+        var n = dimensions.ToString(CultureInfo.InvariantCulture);
+        return new Noted(
+            new JsonSent(types.Sending.Type(vector, IrEncoding.Json), Z("string")),
+            new ZodNote($"A vector of {n} reals: the array is checked, then sent as its JSON text, each number rounded to the nearest real by the server. A vector a result hands over is that text: pass it on with JSON.parse."));
     }
 
     /// <summary>

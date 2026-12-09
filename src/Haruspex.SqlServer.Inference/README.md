@@ -3231,8 +3231,14 @@ the array holds at most n items. Any other conversion to or from a vector is ref
 (`A_conversion_to_a_vector_is_an_error_for_text_that_is_not_one_and_null_under_try_cast`,
 `A_vector_converts_to_text_or_json_and_to_nothing_else`).
 
-A procedure's parameter of the type stays unknown (`unsupported-sql-type`): what a client sends it, and how, is for a later
-change. `vector(n, float16)`, which needs `PREVIEW_FEATURES` on RTM-CU10
+A procedure's or query file's parameter of `vector(n)` is the same JSON text, and each of its items is held to the range the
+server keeps, ±340282356779733623858607532500980858880, the greatest double whose nearest `real` is finite: the server takes
+the text of exactly n numbers, rounds each to the nearest `real`, and refuses any other text (42204, 13671, 13609, 13670, 42241). The
+generated function takes the array and sends its text
+([decision 0188](../../docs/decisions/0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md);
+`Typer.VectorParameterShape`, observed in `VectorParameterObservationTests`). A result's items keep no range; an `OUTPUT`
+parameter's value keeps the parameter's, which a real the server hands back is always within. A table type's
+`vector` column stays unknown, since the IR's table type holds a scalar column only. `vector(n, float16)`, which needs `PREVIEW_FEATURES` on RTM-CU10
 (`A_vector_of_float32_is_the_default_and_float16_needs_preview_features`), is unknown wherever it is.
 
 ## Built-in functions
