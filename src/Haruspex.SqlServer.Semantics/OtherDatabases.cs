@@ -39,7 +39,7 @@ public static class OtherDatabases
             return null;
         Column Seen(Column column) => column with { Type = Type(column.Type, other, database), Collation = column.Collation ?? collation };
 
-        return new Table(table.Name with { Database = database }, table.Span, [.. table.Columns.Select(Seen)], table.PrimaryKey, table.Checks, table.UniqueKeys) { IsGraph = table.IsGraph };
+        return new Table(table.Name with { Database = database }, table.Span, [.. table.Columns.Select(Seen)], table.PrimaryKey, table.Checks, table.UniqueKeys) { Graph = table.Graph };
     }
 
     /// <summary>

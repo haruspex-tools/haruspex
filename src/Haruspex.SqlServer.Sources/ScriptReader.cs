@@ -316,7 +316,7 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
             return;
         }
 
-        var read = SyntaxReader.Table(name, statement.Definition ?? new TableDefinition(), SyntaxReader.Span(file, statement), statement.AsNode || statement.AsEdge);
+        var read = SyntaxReader.Table(name, statement.Definition ?? new TableDefinition(), SyntaxReader.Span(file, statement), statement.AsNode ? GraphKind.Node : statement.AsEdge ? GraphKind.Edge : GraphKind.None);
 
         // Its computed columns compare with NULL by the setting in force when it is created, as a module's body does.
         var table = read with { AnsiNullsOff = ansiNullsOff };

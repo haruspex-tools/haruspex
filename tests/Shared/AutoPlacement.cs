@@ -144,6 +144,8 @@ internal static class AutoPlacement
         "PWDCOMPARE(A.s, 0x0200)", "LOGINPROPERTY(A.s, 'IsLocked')",
         "VECTOR_DISTANCE('cosine', CAST(A.mx AS vector(1)), CAST(B.mx AS vector(1)))", "VECTOR_NORM(CAST(A.mx AS vector(1)), 'norm2')",
         "VECTOR_NORMALIZE(CAST(A.mx AS vector(1)), 'norminf')", "VECTORPROPERTY(CAST(A.mx AS vector(1)), 'Dimensions')",
+        "OBJECT_ID_FROM_NODE_ID(A.s)", "OBJECT_ID_FROM_EDGE_ID(A.s)", "GRAPH_ID_FROM_NODE_ID(A.s)", "GRAPH_ID_FROM_EDGE_ID(A.s)",
+        "NODE_ID_FROM_PARTS(A.n, B.n)", "EDGE_ID_FROM_PARTS(A.n, B.n)",
     ];
 
     /// <summary>

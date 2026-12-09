@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Numerics;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -6,6 +8,7 @@ using Haruspex.Collections;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
 
@@ -29,8 +32,10 @@ namespace Haruspex.SqlServer.Inference;
 /// </para>
 /// <para>
 /// A witness is never a guess at what the server does with a value: each failing value is one observed to fail
-/// (<c>ParameterReadObservationTests</c>), whatever the session's <c>ANSI_WARNINGS</c> and <c>ARITHABORT</c>. Where the schema
-/// can't say whether it allows a witness (a <c>pattern</c>, a format it doesn't check), or no witness is found, nothing is said.
+/// (<c>ParameterReadObservationTests</c>), whatever the session's <c>ANSI_WARNINGS</c> and <c>ARITHABORT</c>, but a number past a
+/// column's range, which fails only where either is on, and so is named only where the project declares that session (6n-e). Where
+/// the schema can't say whether it allows a witness (a <c>pattern</c>, a format it doesn't check), or no witness is found, nothing
+/// is said.
 /// </para>
 /// </remarks>
 internal static partial class ParameterReads
@@ -45,20 +50,39 @@ internal static partial class ParameterReads
     /// <param name="Message">The warning's text.</param>
     internal sealed record Refusal(Cause By, string Path, EquatableArray<string> Witnesses, string Message);
 
-    /// <summary>What can't be said for a declared parameter: the places where the schema can't say whether it allows a witness.</summary>
-    internal sealed record Refused(EquatableArray<Refusal> Refusals, int Unsaid);
+    /// <summary>
+    /// What can't be said for a declared parameter: the places where the schema can't say whether it allows a witness, and those
+    /// where it allows a number past a column's range but the project doesn't declare a session that makes the overflow an error.
+    /// </summary>
+    internal sealed record Refused(EquatableArray<Refusal> Refusals, int Unsaid, int Overflows = 0);
 
     /// <summary>
     /// The refusals of <paramref name="declared"/>, a declared parameter of <paramref name="procedure"/>: every place where the
     /// declaration allows a value a read certain to run fails on.
     /// </summary>
-    public static Refused Refusals(Contents contents, Procedure procedure, DeclaredParameter declared)
+    /// <param name="contents">The parameters' trees.</param>
+    /// <param name="procedure">The procedure.</param>
+    /// <param name="declared">The declared parameter.</param>
+    /// <param name="session">The callers' session the project declares: a number past a column's range fails only where it makes an
+    /// overflow an error (decision 0038).</param>
+    public static Refused Refusals(Contents contents, Procedure procedure, DeclaredParameter declared, SessionOptions session)
     {
         if (declared.Allows is not { } allows || contents.Tree(procedure, declared.Parameter) is not { } root)
             return new Refused([], 0);
-        var search = new Search(declared, allows, contents.ParameterType(procedure, declared.Parameter), $"{procedure.Name}'s {declared.Parameter}");
+        var type = contents.ParameterType(procedure, declared.Parameter);
+        var reach = Reach.Of(contents.Model, procedure);
+
+        // A SET of either option off, in the body or in a routine it calls, overrides what the callers set (0038), so that option is
+        // not known at the read: an overflow is an error only where the other is declared on and never set off (observed in
+        // A_set_of_either_option_off_in_the_body_or_a_callee_overrides_the_callers).
+        var overflowIsAnError = (session.AnsiWarnings == true && !reach.AnsiWarningsOff) || (session.ArithAbort == true && !reach.ArithAbortOff);
+
+        // The json type keeps a number written out, so a column reading it never sees an exponent (observed in
+        // A_json_parameter_writes_its_numbers_out_so_an_exponent_fails_only_at_bit).
+        var json = type?.Type == BuiltInType.Json || reach.JsonParameter;
+        var search = new Search(declared, allows, type, $"{procedure.Name}'s {declared.Parameter}", overflowIsAnError, !json);
         search.Walk(root, []);
-        return new Refused([.. search.Found], search.Unsaid);
+        return new Refused([.. search.Found], search.Unsaid, search.Overflows);
     }
 
     // ---- the places, and what fails there ----------------------------------------------------------------------------------
@@ -79,14 +103,19 @@ internal static partial class ParameterReads
         Root,
     }
 
-    /// <summary>A failing value to try: what it is called, and its JSON text, or null for a key left out.</summary>
-    private sealed record Candidate(string Description, string? Json);
+    /// <summary>
+    /// A failing value to try: what it is called, its JSON text, or null for a key left out, and whether it fails only by an overflow,
+    /// which is an error only under the session's options.
+    /// </summary>
+    private sealed record Candidate(string Description, string? Json, bool Overflow = false);
 
-    private sealed class Search(DeclaredParameter declared, Func<string, bool?> allows, ScalarType? type, string subject)
+    private sealed class Search(DeclaredParameter declared, Func<string, bool?> allows, ScalarType? type, string subject, bool overflowIsAnError, bool exponents)
     {
         public List<Refusal> Found { get; } = [];
 
         public int Unsaid { get; private set; }
+
+        public int Overflows { get; private set; }
 
         /// <summary>The parameter's whole tree, which a witness is built down.</summary>
         private Node root = new();
@@ -125,14 +154,17 @@ internal static partial class ParameterReads
             }
 
             // A value only some of whose kind fails: a string that isn't a number, a date or a GUID, at any length, and a number with a
-            // fraction at an integer type (observed under either session: A_value_a_with_column_can_t_convert_fails_whatever_the_session_s_options).
+            // fraction at an integer type or bit (observed under either session: A_value_a_with_column_can_t_convert_fails_whatever_the_session_s_options);
+            // and a number past the column's range, or written with an exponent (Past).
             foreach (var conversion in node.Converts)
             {
                 var name = conversion.Type.BuiltIn.ToString();
                 if (conversion.Type.Type?.Family is TypeFamily.Integer or TypeFamily.Decimal or TypeFamily.Money or TypeFamily.Approximate or TypeFamily.Bit or TypeFamily.DateAndTime or TypeFamily.Uuid)
                     Add(Category.Conversion, conversion.By, name, new Candidate($"a string that doesn't convert to {name}", "\"x\""));
-                if (conversion.Type.Type?.Family is TypeFamily.Integer)
+                if (conversion.Type.Type?.Family is TypeFamily.Integer or TypeFamily.Bit)
                     Add(Category.Conversion, conversion.By, name, new Candidate("a number with a fraction", "0.5"));
+                foreach (var candidate in Past(conversion.Type, name, exponents))
+                    Add(Category.Conversion, conversion.By, name, candidate);
             }
 
             foreach (var (category, by, type, candidates) in groups)
@@ -172,22 +204,33 @@ internal static partial class ParameterReads
             var witnesses = new List<string>();
             var described = new List<string>();
             var unsaid = false;
+            var overflows = false;
             foreach (var candidate in candidates.DistinctBy(c => c.Json))
             {
-                // The first witness the schema allows; one it can't say of is passed over, and counted where none is allowed.
+                // The first witness the schema allows; one it can't say of is passed over, and counted where none is allowed. One that
+                // fails only by an overflow, where the session isn't declared to make that an error, is counted, not named.
                 foreach (var witness in Witnesses(root, steps, candidate.Json))
                 {
                     var verdict = Sent(witness) ? allows(witness) : null;
                     unsaid |= verdict is null;
                     if (verdict == true)
                     {
+                        if (candidate.Overflow && !overflowIsAnError)
+                        {
+                            overflows = true;
+                            break;
+                        }
+
                         witnesses.Add(witness);
-                        described.Add(candidate.Description);
+                        if (!described.Contains(candidate.Description))
+                            described.Add(candidate.Description);
                         break;
                     }
                 }
             }
 
+            if (overflows)
+                Overflows++;
             if (witnesses.Count == 0)
             {
                 if (unsaid)
@@ -218,8 +261,9 @@ internal static partial class ParameterReads
             var column = node.Converts.FirstOrDefault(c => c.Type.BuiltIn.ToString() == type)?.Type.BuiltIn is { } builtIn ? ScalarType.Of(builtIn) : null;
             return column?.Family switch
             {
-                TypeFamily.Integer or TypeFamily.Money when column.Type is { Least: { } least, Greatest: { } greatest } =>
-                    $"{(column.Family == TypeFamily.Integer ? "\"integer\"" : "\"number\"")} with \"minimum\": {least} and \"maximum\": {greatest}",
+                TypeFamily.Integer when column.Type is { Least: { } least, Greatest: { } greatest } =>
+                    $"\"integer\" with \"minimum\": {least} and \"maximum\": {greatest}",
+                TypeFamily.Money when column.Type is { Least: { } least, Greatest: { } greatest } => Exact($"{least}", $"{greatest}"),
                 TypeFamily.Decimal when column.Precision > 0 => Bounded(column.Precision, column.Scale),
                 TypeFamily.Approximate when column.Type == BuiltInType.Real => "\"number\" with \"minimum\": -3.4028235e38 and \"maximum\": 3.4028235e38",
                 TypeFamily.Approximate => "\"number\" with \"minimum\": -1.7976931348623157e308 and \"maximum\": 1.7976931348623157e308",
@@ -233,11 +277,94 @@ internal static partial class ParameterReads
             };
         }
 
-        /// <summary>A decimal of <paramref name="precision"/> and <paramref name="scale"/>'s range, as a JSON Schema number.</summary>
+        /// <summary>A decimal of <paramref name="precision"/> and <paramref name="scale"/>'s range, as <see cref="Exact"/> states it.</summary>
         private static string Bounded(int precision, int scale)
         {
-            var greatest = (precision > scale ? new string('9', precision - scale) : "0") + (scale > 0 ? "." + new string('9', scale) : "");
-            return $"\"number\" with \"minimum\": -{greatest} and \"maximum\": {greatest}";
+            var greatest = Greatest(precision, scale);
+            return Exact("-" + greatest, greatest, beyond: precision - scale >= 21);
+        }
+
+        /// <summary>
+        /// The numbers from <paramref name="least"/> to <paramref name="greatest"/> that <c>JSON.stringify</c> writes without an exponent:
+        /// 0, and each at least 1e-6 from it on either side, as one at 1e21 or more is already past a decimal's or money's range. A
+        /// decimal, numeric or money column fails on a number written with an exponent, whatever the session's options (observed in
+        /// <c>A_number_written_with_an_exponent_fails_at_every_exact_numeric_type_whatever_the_options</c>). Each branch says its own
+        /// type and bounds: a bound beside <c>anyOf</c> isn't read into the generated types, which would then take any JSON. Where
+        /// the range reaches 1e21 as a double (<paramref name="beyond"/>, a decimal of 21 integer digits or more), each branch stops at
+        /// 999999999999999868928, the greatest double under 1e21, instead: <c>JSON.stringify</c> writes 1e21 with an exponent, and a
+        /// validator that compares doubles reads a 21-digit greatest such as 999999999999999999999 as 1e21. An exclusive bound of
+        /// 1e21 wouldn't do at 21 digits, as it allows 999999999999999999999.5, past the range.
+        /// </summary>
+        private static string Exact(string least, string greatest, bool beyond = false) => beyond
+            ? Exact("-" + NearestUnder1e21, NearestUnder1e21)
+            : $"\"anyOf\": [{{\"const\": 0}}, {{\"type\": \"number\", \"minimum\": 1e-6, \"maximum\": {greatest}}}, {{\"type\": \"number\", \"minimum\": {least}, \"maximum\": -1e-6}}]";
+
+        /// <summary>The greatest double under 1e21, written out: <c>JSON.stringify</c> writes it as 999999999999999900000.</summary>
+        private const string NearestUnder1e21 = "999999999999999868928";
+
+        /// <summary>The greatest value of a decimal of <paramref name="precision"/> and <paramref name="scale"/>, written out.</summary>
+        private static string Greatest(int precision, int scale) =>
+            (precision > scale ? new string('9', precision - scale) : "0") + (scale > 0 ? "." + new string('9', scale) : "");
+
+        /// <summary>
+        /// The numbers a column of <paramref name="resolved"/> fails on that 0183's candidates leave out. Past its range, the nearest
+        /// value on each side, written out: an integer type's least less one and greatest plus one; a decimal's or money's greatest and
+        /// least with a 5 in the next place, which rounds away from the range (<c>999.995</c> at <c>decimal(5,2)</c>); <c>real</c>'s
+        /// ±3.4028236e38. Each fails only by an overflow, an error where <c>ANSI_WARNINGS</c> or <c>ARITHABORT</c> is on (244, 248,
+        /// 8115); with both off the column gives NULL or the value it last read, and the call goes on. And a number written with an
+        /// exponent, as <c>JSON.stringify</c> writes one of 1e21 or more and one under 1e-6 (<c>1e+21</c>, <c>1e-7</c>), which every
+        /// integer, <c>bit</c>, decimal and money type fails on whatever the options (245, 8114, 235, 293). <c>float</c> fails on
+        /// neither: past its range is no number a double holds. Where the value reaches the read through a <c>json</c> parameter
+        /// (not <paramref name="exponents"/>), which keeps a number written out, only <c>bit</c> still fails on the exponent's number.
+        /// Observed in <c>ParameterReadObservationTests</c>.
+        /// </summary>
+        private static IEnumerable<Candidate> Past(ResolvedType resolved, string name, bool exponents)
+        {
+            if (resolved.BuiltIn is not { } builtIn || ScalarType.Of(builtIn) is not { } column)
+                yield break;
+            var range = $"a number past {name}'s range";
+            const string exponent = "a number written with an exponent";
+            switch (column.Family)
+            {
+                case TypeFamily.Integer when column.Type is { Least: { } least, Greatest: { } greatest }:
+                    yield return new Candidate(range, (BigInteger.Parse(greatest.ToString(), CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture), Overflow: true);
+                    yield return new Candidate(range, (BigInteger.Parse(least.ToString(), CultureInfo.InvariantCulture) - 1).ToString(CultureInfo.InvariantCulture), Overflow: true);
+                    if (exponents)
+                    {
+                        yield return new Candidate(exponent, "1e+21");
+                        yield return new Candidate(exponent, "-1e+21");
+                    }
+
+                    break;
+                case TypeFamily.Bit:
+                    yield return new Candidate(exponent, "1e+21");
+                    yield return new Candidate(exponent, "-1e+21");
+                    break;
+                case TypeFamily.Decimal when column.Precision > 0:
+                    var most = Greatest(column.Precision, column.Scale) + (column.Scale > 0 ? "5" : ".5");
+                    yield return new Candidate(range, most, Overflow: true);
+                    yield return new Candidate(range, "-" + most, Overflow: true);
+                    if (exponents)
+                    {
+                        yield return new Candidate(exponent, "1e-7");
+                        yield return new Candidate(exponent, "1e+21");
+                        yield return new Candidate(exponent, "-1e+21");
+                    }
+
+                    break;
+                case TypeFamily.Money when column.Type is { Least: { } least, Greatest: { } greatest }:
+                    yield return new Candidate(range, greatest + "5", Overflow: true);
+                    yield return new Candidate(range, least + "5", Overflow: true);
+                    if (exponents)
+                        yield return new Candidate(exponent, "1e-7");
+                    break;
+                case TypeFamily.Approximate when column.Type == BuiltInType.Real:
+                    yield return new Candidate(range, "3.4028236e38", Overflow: true);
+                    yield return new Candidate(range, "-3.4028236e38", Overflow: true);
+                    break;
+                default:
+                    break;
+            }
         }
 
         // ---- building a witness --------------------------------------------------------------------------------------------
@@ -548,4 +675,86 @@ internal static partial class ParameterReads
     /// <summary>Items joined as a sentence lists them: <c>a</c>, <c>a and b</c>, <c>a, b and c</c>.</summary>
     private static string Listed(List<string> items) =>
         items.Count <= 1 ? string.Concat(items) : string.Join(", ", items.Take(items.Count - 1)) + " and " + items[^1];
+
+    /// <summary>
+    /// What a call of a procedure may run, read from the text of the procedure and every routine it may call, whether or not the
+    /// parameter reaches it: whether any sets <c>ANSI_WARNINGS</c> or <c>ARITHABORT</c> off, and whether any routine it calls takes a
+    /// <c>json</c> parameter. Wider than the reads' own path, so it may leave a warning unsaid, never say one that doesn't hold.
+    /// </summary>
+    private sealed record Reach(bool AnsiWarningsOff, bool ArithAbortOff, bool JsonParameter)
+    {
+        public static Reach Of(DatabaseModel model, Procedure procedure)
+        {
+            var seen = new HashSet<ObjectName>();
+            var queue = new Queue<Module>([procedure]);
+            var finder = new Finder(model);
+            while (queue.Count > 0)
+            {
+                var routine = queue.Dequeue();
+                if (!seen.Add(routine.Name))
+                    continue;
+                IReadOnlyList<Parameter> parameters = routine switch
+                {
+                    Procedure p => p.Parameters,
+                    Function f => f.Parameters,
+                    _ => [],
+                };
+                if (!ReferenceEquals(routine, procedure) && parameters.Any(p => SchemaRules.ResolveType(model, p.Type)?.Type?.Family is TypeFamily.Json))
+                    finder.JsonParameter = true;
+                finder.Binder = new Binder(model, routine.Span, SchemaSearch.Within(routine));
+                TSqlFragment? body = routine switch
+                {
+                    Procedure { Body: SqlBody b } => b.Statements,
+                    TableFunction { Body: SqlBody b } => b.Statements,
+                    ScalarFunction { Body: SqlBody b } => b.Statements,
+                    InlineFunction inline => inline.Query,
+                    _ => null,
+                };
+                body?.Accept(finder);
+                foreach (var callee in finder.Called)
+                    queue.Enqueue(callee);
+                finder.Called.Clear();
+            }
+
+            return new Reach(finder.AnsiWarningsOff, finder.ArithAbortOff, finder.JsonParameter);
+        }
+
+        private sealed class Finder(DatabaseModel model) : TSqlFragmentVisitor
+        {
+            public Binder? Binder { get; set; }
+
+            public List<Module> Called { get; } = [];
+
+            public bool AnsiWarningsOff { get; private set; }
+
+            public bool ArithAbortOff { get; private set; }
+
+            public bool JsonParameter { get; set; }
+
+            public override void Visit(PredicateSetStatement node)
+            {
+                // ANSI_DEFAULTS sets ANSI_WARNINGS with the others it groups, and ARITHABORT stays as it was.
+                AnsiWarningsOff |= !node.IsOn && (node.Options & (SetOptions.AnsiWarnings | SetOptions.AnsiDefaults)) != 0;
+                ArithAbortOff |= !node.IsOn && (node.Options & SetOptions.ArithAbort) != 0;
+            }
+
+            public override void Visit(ExecuteSpecification node)
+            {
+                if (Binder?.BindCall(node) is ProcedureCall { Procedure: var callee })
+                    Called.Add(callee);
+            }
+
+            public override void Visit(SchemaObjectFunctionTableReference node)
+            {
+                if (Binder?.BindFunction(node.SchemaObject) is KnownCallee { Function: var callee })
+                    Called.Add(callee);
+            }
+
+            public override void Visit(FunctionCall node)
+            {
+                if (FunctionSummaries.Callee(node) is { } name && model.FindFunction(name) is { } callee)
+                    Called.Add(callee);
+            }
+        }
+    }
 }

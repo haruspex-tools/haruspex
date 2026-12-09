@@ -156,6 +156,8 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0183](0183-a-declared-parameter-the-procedure-refuses-is-warned-of.md) | 8 Dec 2026 | A declared parameter the procedure refuses is warned of |
 | [0184](0184-a-vector-is-json-text-holding-its-dimensions-reals.md) | 8 Dec 2026 | A `vector` is JSON text holding its dimensions' reals, and `AI_GENERATE_CHUNKS`' columns are never NULL |
 | [0185](0185-a-baseline-s-json-content-is-judged-by-a-witness.md) | 8 Dec 2026 | A baseline's JSON content is judged by a witness |
+| [0186](0186-a-graph-id-is-json-text-holding-its-object.md) | 9 Dec 2026 | A graph id is JSON text holding its object, and unknown in `json_object` and `json_array` |
+| [0188](0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md) | 9 Dec 2026 | A `vector` parameter takes an array of its dimensions' reals, sent as JSON text |
 
 ## Writing a record
 

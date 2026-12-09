@@ -1,6 +1,7 @@
 // What the pinned Zod accepts, for the choices the emitters and the config reader make on it (ZodObservationTests): z.json(),
-// which any JSON is written as; and the ISO checks of dates and times, against the forms RFC 3339, which JSON Schema's formats
-// name, allows. Prints one JSON object of the results.
+// which any JSON is written as; the ISO checks of dates and times, against the forms RFC 3339, which JSON Schema's formats
+// name, allows; and z.number() on the values a vector parameter's items may be (decision 0188), with JSON.stringify's text of
+// each. Prints one JSON object of the results.
 import { z } from 'zod'
 
 const json = z.json()
@@ -32,7 +33,20 @@ const lengths = {
   'lone min 3': z.string().min(3).safeParse(lone).success,
 }
 
+// The greatest double Math.fround keeps finite and the next one up, which it doesn't; the bound is written as the generator writes it.
+const kept = 340282356779733623858607532500980858880
+const next = 340282356779733661637539395458142568448
+const numbers = Object.fromEntries(
+  Object.entries({ nan: NaN, infinity: Infinity, minusInfinity: -Infinity, minusZero: -0, least: 5e-324, kept, next })
+    .map(([k, v]) => [k, {
+      accepted: z.number().safeParse(v).success,
+      bounded: z.number().min(-3.4028235677973362e+38).max(3.4028235677973362e+38).safeParse(v).success,
+      stringified: JSON.stringify([v]),
+      finiteAsReal: Number.isFinite(Math.fround(v)),
+    }]))
+
 process.stdout.write(JSON.stringify({
+  numbers,
   lengths,
   json: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, json.safeParse(v).success])),
   iso,

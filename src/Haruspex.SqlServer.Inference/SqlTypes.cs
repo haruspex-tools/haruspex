@@ -73,11 +73,12 @@ internal static class SqlTypes
     /// short and a decimal of more places is rounded, without an error (<c>ParameterObservationTests</c>). So they are true of the
     /// value inside the body, and they are the rule a client checks a value against before sending it, which the generated
     /// database module states (<c>docs/decisions/0054-a-parameter-is-checked-against-its-declared-type.md</c>). A guard in the
-    /// body proves nothing about what a caller may send, so nothing narrower is claimed here.
+    /// body proves nothing about what a caller may send, so nothing narrower is claimed here. A <c>vector(n)</c> parameter takes
+    /// the text of n numbers (<see cref="Typer.VectorParameterShape"/>).
     /// </remarks>
     public static Shape ToParameterShape(DatabaseModel model, SqlType? type, SourceLocation at) =>
         SchemaRules.ResolveType(model, type) is { } resolved
-            ? ToShape(SchemaRules.TypeFacts(resolved, model.DefaultCollation), resolved, at, withFacets: true)
+            ? Typer.VectorParameterShape(resolved.Scalar, at) ?? ToShape(SchemaRules.TypeFacts(resolved, model.DefaultCollation), resolved, at, withFacets: true)
             : Unsupported(type, at);
 
     /// <summary>A column's type, with every fact Semantics proved about its values.</summary>

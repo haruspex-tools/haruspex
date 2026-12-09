@@ -15,8 +15,8 @@ type something, it claims nothing about it, and the unknown's reason links to wh
 | What | Count |
 |---|---:|
 | Built-in functions the reference documents | 340 |
-| In the catalogue | 249 |
-| Not in it, and unknown where they are called | 89 |
+| In the catalogue | 255 |
+| Not in it, and unknown where they are called | 83 |
 | Not in it, and read without an unknown, as a condition that proves nothing | 2 |
 | Constructs ScriptDom parses | 567 |
 | Modelled, wholly or in part | 185 |
@@ -257,16 +257,16 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### Graph functions
 
-0 of 6 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/graph-functions-transact-sql?view=sql-server-ver17).
+6 of 6 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/graph-functions-transact-sql?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
-| `EDGE_ID_FROM_PARTS` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `GRAPH_ID_FROM_EDGE_ID` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `GRAPH_ID_FROM_NODE_ID` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `NODE_ID_FROM_PARTS` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `OBJECT_ID_FROM_EDGE_ID` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `OBJECT_ID_FROM_NODE_ID` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `EDGE_ID_FROM_PARTS` | `scalar.edge_id_from_parts` | an edge id, JSON text of its object; NULL for an object that is no edge table | `out-of-range` | [The_functions_that_build_an_id_are_null_for_an_object_that_is_no_table_of_their_kind](../tests/Haruspex.DifferentialTests/GraphTableObservationTests.Functions.cs), [The_functions_that_build_an_id_take_integers_only](../tests/Haruspex.DifferentialTests/GraphTableObservationTests.Functions.cs) |
+| `GRAPH_ID_FROM_EDGE_ID` | `scalar.graph_id_from_edge_id` | bigint; NULL for text that is no edge id of an existing table | `out-of-range` | [The_functions_that_read_an_id_are_null_for_text_that_is_no_id_of_an_existing_table_of_their_kind](../tests/Haruspex.DifferentialTests/GraphTableObservationTests.Functions.cs), [The_functions_that_read_an_id_refuse_an_integer_and_a_max_string](../tests/Haruspex.DifferentialTests/GraphTableObservationTests.Functions.cs) |
+| `GRAPH_ID_FROM_NODE_ID` | `scalar.graph_id_from_node_id` | bigint; NULL for text that is no node id of an existing table | `out-of-range` | [The_functions_that_read_an_id_are_null_for_text_that_is_no_id_of_an_existing_table_of_their_kind](../tests/Haruspex.DifferentialTests/GraphTableObservationTests.Functions.cs), [The_functions_that_read_an_id_refuse_an_integer_and_a_max_string](../tests/Haruspex.DifferentialTests/GraphTableObservationTests.Functions.cs) |
+| `NODE_ID_FROM_PARTS` | `scalar.node_id_from_parts` | a node id, JSON text of its object; NULL for an object that is no node table | `out-of-range` | [The_functions_that_build_an_id_are_null_for_an_object_that_is_no_table_of_their_kind](../tests/Haruspex.DifferentialTests/GraphTableObservationTests.Functions.cs), [The_functions_that_build_an_id_take_integers_only](../tests/Haruspex.DifferentialTests/GraphTableObservationTests.Functions.cs) |
+| `OBJECT_ID_FROM_EDGE_ID` | `scalar.object_id_from_edge_id` | int; NULL for text that is no edge id of an existing table | `out-of-range` | [The_functions_that_read_an_id_are_null_for_text_that_is_no_id_of_an_existing_table_of_their_kind](../tests/Haruspex.DifferentialTests/GraphTableObservationTests.Functions.cs), [The_functions_that_read_an_id_refuse_an_integer_and_a_max_string](../tests/Haruspex.DifferentialTests/GraphTableObservationTests.Functions.cs) |
+| `OBJECT_ID_FROM_NODE_ID` | `scalar.object_id_from_node_id` | int; NULL for text that is no node id of an existing table | `out-of-range` | [The_functions_that_read_an_id_are_null_for_text_that_is_no_id_of_an_existing_table_of_their_kind](../tests/Haruspex.DifferentialTests/GraphTableObservationTests.Functions.cs), [The_functions_that_read_an_id_refuse_an_integer_and_a_max_string](../tests/Haruspex.DifferentialTests/GraphTableObservationTests.Functions.cs) |
 
 ### JSON functions
 
@@ -752,7 +752,7 @@ And these 245 statements aren't modelled: each ends what haruspex can list, so t
 | `EXCEPT` | `BinaryQueryExpressionType.Except` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#set-operations) | The left side's rows, so its columns. |
 | `INTERSECT` | `BinaryQueryExpressionType.Intersect` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#set-operations) | Rows both sides hold. |
 | `column or expression in SELECT` | `SelectScalarExpression` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#result-sets-are-positional) | A column of the result, named by its alias or the column it reads. |
-| `* and t.*` | `SelectStarExpression` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#select-) | Expanded into the columns of the tables the project defines. |
+| `* and t.*` | `SelectStarExpression` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#select-) in part; otherwise unknown, [`unsupported-query`](diagnostics/HAR2004.md) | Expanded into the columns of the tables the project defines; a node or edge table's isn't, since it gives its ids under names the server chooses when it creates the table, which no source holds. |
 | `SELECT @v = …` | `SelectSetVariable` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#the-state) | Sets the variable, from the last row read or left as it was over no rows; returns nothing. |
 | `WITH` | `WithCtesAndXmlNamespaces` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#ctes) | The common table expressions a query reads. |
 | `name AS ( query )` | `CommonTableExpression` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#ctes) | A named query, read as a table; a recursive one has its anchor's types, and its nullability is found by reading its recursive members until nothing changes. |
@@ -853,7 +853,7 @@ And these 245 statements aren't modelled: each ends what haruspex can list, so t
 
 | Syntax | Node | Claim | What it gives |
 |---|---|---|---|
-| `column` | `ColumnReferenceExpression` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#expressions) | The column's type, facets and nullability, after what filters prove. |
+| `column` | `ColumnReferenceExpression` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#expressions) | The column's type, facets and nullability, after what filters prove. A node or edge table's `$node_id`, `$edge_id`, `$from_id` and `$to_id` are JSON text holding the id's object. |
 | `@variable` | `VariableReference` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#the-state) | The value the variable holds at that point, which may be one of several. |
 | `1` | `IntegerLiteral` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#literals) | int, or numeric of its digits beyond int's range; never NULL. |
 | `2.50` | `NumericLiteral` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#literals) | A decimal of its own digits. |

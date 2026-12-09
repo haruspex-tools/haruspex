@@ -1,3 +1,4 @@
+using System.Globalization;
 using Haruspex.DifferentialTests.Server;
 
 namespace Haruspex.DifferentialTests;
@@ -95,6 +96,9 @@ public class ParameterReadObservationTests(SqlServerFixture server)
     [InlineData("bigint", "0.5", " ! 8114")]
     [InlineData("bigint", "true", " ! 8114")]
     [InlineData("bit", "\"x\"", " ! 245")]
+    [InlineData("bit", "0.5", " ! 245")]
+    [InlineData("bit", "-0.5", " ! 245")]
+    [InlineData("bit", "1.5", " ! 245")]
     [InlineData("decimal(5,2)", "\"x\"", " ! 8114")]
     [InlineData("decimal(5,2)", "true", " ! 8114")]
     [InlineData("numeric(10,0)", "\"xx\"", " ! 8114")]
@@ -117,6 +121,199 @@ public class ParameterReadObservationTests(SqlServerFixture server)
         var read = $"DECLARE @p nvarchar(max) = N'{{\"a\":{value}}}'; SELECT a FROM OPENJSON(@p) WITH (a {type} '$.a');";
         Assert.Equal(outcome, await Run("SET ANSI_WARNINGS ON; SET ARITHABORT ON; " + read));
         Assert.Equal(outcome, await Run("SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; " + read));
+    }
+
+    /// <summary>The caller's three combinations of <c>ANSI_WARNINGS</c> and <c>ARITHABORT</c> with either on, each as the batch that sets it.</summary>
+    private static readonly string[] Sessions =
+    [
+        "SET ANSI_WARNINGS ON; SET ARITHABORT ON; ",
+        "SET ANSI_WARNINGS ON; SET ARITHABORT OFF; ",
+        "SET ANSI_WARNINGS OFF; SET ARITHABORT ON; ",
+    ];
+
+    private const string BothOff = "SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; ";
+
+    /// <summary>
+    /// A number past a <c>WITH</c> column's range, the nearest on each side: past an integer type's ends, and a 5 in the place after a
+    /// decimal's or money's last, which rounds away from the range. It fails the call where <c>ANSI_WARNINGS</c> or <c>ARITHABORT</c>
+    /// is on, and with both off the call goes on (the column gives NULL, or a value it read before:
+    /// <see cref="With_both_options_off_an_overflowing_with_column_gives_null_or_the_value_it_last_read"/>). So a declaration that
+    /// allows one is warned of only where the project declares a session with either on (6n-e).
+    /// </summary>
+    [Theory]
+    [InlineData("tinyint", "256", 244)]
+    [InlineData("tinyint", "-1", 244)]
+    [InlineData("smallint", "32768", 244)]
+    [InlineData("smallint", "-32769", 244)]
+    [InlineData("int", "2147483648", 248)]
+    [InlineData("int", "-2147483649", 248)]
+    [InlineData("bigint", "9223372036854775808", 8115)]
+    [InlineData("bigint", "-9223372036854775809", 8115)]
+    [InlineData("decimal(5,2)", "999.995", 8115)]
+    [InlineData("decimal(5,2)", "-999.995", 8115)]
+    [InlineData("numeric(5,0)", "99999.5", 8115)]
+    [InlineData("numeric(5,0)", "-99999.5", 8115)]
+    [InlineData("decimal(38,0)", "99999999999999999999999999999999999999.5", 8115)]
+    [InlineData("money", "922337203685477.58075", 8115)]
+    [InlineData("money", "-922337203685477.58085", 8115)]
+    [InlineData("smallmoney", "214748.36475", 8115)]
+    [InlineData("smallmoney", "-214748.36485", 8115)]
+    [InlineData("real", "3.4028236e38", 8115)]
+    [InlineData("real", "-3.4028236e38", 8115)]
+    [InlineData("float", "1.7976931348623159e308", 8115)]
+    public async Task A_number_past_a_with_columns_range_fails_only_where_ansi_warnings_or_arithabort_is_on(string type, string value, int error)
+    {
+        var read = $"DECLARE @p nvarchar(max) = N'{{\"a\":{value}}}'; SELECT a FROM OPENJSON(@p) WITH (a {type} '$.a');";
+        foreach (var session in Sessions)
+            Assert.Equal($" ! {error}", await Run(session + read));
+        Assert.DoesNotContain("!", await Run(BothOff + read), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The nearest value inside each range converts, under every combination: each end, and a decimal's or money's end with a 4 in
+    /// the place after, which rounds back to it.
+    /// </summary>
+    [Theory]
+    [InlineData("tinyint", "255")]
+    [InlineData("tinyint", "0")]
+    [InlineData("bigint", "9223372036854775807")]
+    [InlineData("bigint", "-9223372036854775808")]
+    [InlineData("decimal(5,2)", "999.994")]
+    [InlineData("decimal(5,2)", "-999.994")]
+    [InlineData("numeric(5,0)", "99999.4")]
+    [InlineData("money", "922337203685477.58074")]
+    [InlineData("money", "-922337203685477.58084")]
+    [InlineData("smallmoney", "214748.36474")]
+    [InlineData("smallmoney", "-214748.36484")]
+    [InlineData("real", "3.4028235e38")]
+    [InlineData("real", "-3.4028235e38")]
+    [InlineData("bit", "2")]
+    [InlineData("bit", "-1")]
+    public async Task The_nearest_number_inside_a_with_columns_range_converts_whatever_the_options(string type, string value)
+    {
+        var read = $"DECLARE @p nvarchar(max) = N'{{\"a\":{value}}}'; SELECT a FROM OPENJSON(@p) WITH (a {type} '$.a');";
+        foreach (var session in Sessions.Append(BothOff))
+            Assert.DoesNotContain("!", await Run(session + read), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A number written with an exponent, as <c>JSON.stringify</c> writes one of 1e21 or more and one under 1e-6 (Node 24:
+    /// <c>1e+21</c>, <c>1e-7</c>), fails at every integer, <c>bit</c>, decimal and money type, whatever the options: the column
+    /// converts the JSON text, as a string is converted, and these types take no exponent in a string. <c>real</c> and <c>float</c>
+    /// take it.
+    /// </summary>
+    [Theory]
+    [InlineData("tinyint", "1e+21", " ! 245")]
+    [InlineData("int", "-1e+21", " ! 245")]
+    [InlineData("int", "1e-7", " ! 245")]
+    [InlineData("bit", "1e+21", " ! 245")]
+    [InlineData("bit", "-1e+21", " ! 245")]
+    [InlineData("bigint", "1e+21", " ! 8114")]
+    [InlineData("decimal(5,2)", "1e-7", " ! 8114")]
+    [InlineData("numeric(5,2)", "1e-7", " ! 8114")]
+    [InlineData("decimal(38,10)", "1e-7", " ! 8114")]
+    [InlineData("decimal(38,10)", "1e+21", " ! 8114")]
+    [InlineData("decimal(22,0)", "1e+21", " ! 8114")]
+    [InlineData("decimal(38,0)", "-1e+21", " ! 8114")]
+    [InlineData("money", "1e-7", " ! 235")]
+    [InlineData("smallmoney", "1e-7", " ! 293")]
+    [InlineData("real", "1e+21", "a: 1E+21")]
+    [InlineData("float", "1e-7", "a: 1E-07")]
+    public async Task A_number_written_with_an_exponent_fails_at_every_exact_numeric_type_whatever_the_options(string type, string value, string outcome)
+    {
+        var read = $"DECLARE @p nvarchar(max) = N'{{\"a\":{value}}}'; SELECT a FROM OPENJSON(@p) WITH (a {type} '$.a');";
+        foreach (var session in Sessions.Append(BothOff))
+            Assert.Equal(outcome, await Run(session + read));
+    }
+
+    /// <summary>
+    /// A <c>SET</c> of <c>ANSI_WARNINGS</c> or <c>ARITHABORT</c> off in a procedure overrides what its caller set, for the rest of it
+    /// and the procedures it calls (0038): with both set off the overflow runs whatever the caller set; with one, it runs for a caller
+    /// with the other off, and fails for one with the other on. <c>SET ANSI_DEFAULTS OFF</c> sets <c>ANSI_WARNINGS</c> off as one
+    /// does, and leaves <c>ARITHABORT</c> as it was.
+    /// </summary>
+    [Fact]
+    public async Task A_set_of_either_option_off_in_the_body_or_a_callee_overrides_the_callers()
+    {
+        string[] procedures =
+        [
+            "CREATE PROCEDURE dbo.hx_both @p nvarchar(max) AS SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; SELECT a FROM OPENJSON(@p) WITH (a tinyint '$.a');",
+            "CREATE PROCEDURE dbo.hx_aw @p nvarchar(max) AS SET ANSI_WARNINGS OFF; SELECT a FROM OPENJSON(@p) WITH (a tinyint '$.a');",
+            "CREATE PROCEDURE dbo.hx_aa @p nvarchar(max) AS SET ARITHABORT OFF; SELECT a FROM OPENJSON(@p) WITH (a tinyint '$.a');",
+            "CREATE PROCEDURE dbo.hx_callee @p nvarchar(max) AS EXEC dbo.hx_both @p = @p;",
+            "CREATE PROCEDURE dbo.hx_defaults @p nvarchar(max) AS SET ANSI_DEFAULTS OFF; SELECT a FROM OPENJSON(@p) WITH (a tinyint '$.a');",
+            "CREATE PROCEDURE dbo.hx_defaults_aa @p nvarchar(max) AS SET ANSI_DEFAULTS OFF; SET ARITHABORT OFF; SELECT a FROM OPENJSON(@p) WITH (a tinyint '$.a');",
+        ];
+        const string call = "EXEC dbo.{0} @p = N'{{\"a\":256}}';";
+        foreach (var session in Sessions.Append(BothOff))
+        {
+            Assert.DoesNotContain("!", await Run(session + string.Format(CultureInfo.InvariantCulture, call, "hx_both"), procedures), StringComparison.Ordinal);
+            Assert.DoesNotContain("!", await Run(session + string.Format(CultureInfo.InvariantCulture, call, "hx_callee"), procedures), StringComparison.Ordinal);
+            Assert.DoesNotContain("!", await Run(session + string.Format(CultureInfo.InvariantCulture, call, "hx_defaults_aa"), procedures), StringComparison.Ordinal);
+        }
+
+        // ANSI_DEFAULTS OFF sets ANSI_WARNINGS off and leaves ARITHABORT as the caller set it.
+        Assert.Equal(" ! 244", await Run("SET ANSI_WARNINGS ON; SET ARITHABORT ON; " + string.Format(CultureInfo.InvariantCulture, call, "hx_defaults"), procedures));
+        Assert.DoesNotContain("!", await Run("SET ANSI_WARNINGS ON; SET ARITHABORT OFF; " + string.Format(CultureInfo.InvariantCulture, call, "hx_defaults"), procedures), StringComparison.Ordinal);
+
+        Assert.Equal(" ! 244", await Run("SET ANSI_WARNINGS ON; SET ARITHABORT ON; " + string.Format(CultureInfo.InvariantCulture, call, "hx_aw"), procedures));
+        Assert.DoesNotContain("!", await Run("SET ANSI_WARNINGS ON; SET ARITHABORT OFF; " + string.Format(CultureInfo.InvariantCulture, call, "hx_aw"), procedures), StringComparison.Ordinal);
+        Assert.Equal(" ! 244", await Run("SET ANSI_WARNINGS ON; SET ARITHABORT ON; " + string.Format(CultureInfo.InvariantCulture, call, "hx_aa"), procedures));
+        Assert.DoesNotContain("!", await Run("SET ANSI_WARNINGS OFF; SET ARITHABORT ON; " + string.Format(CultureInfo.InvariantCulture, call, "hx_aa"), procedures), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A <c>json</c> parameter keeps each number written out, so a <c>WITH</c> column reading it never sees an exponent: <c>1e-7</c>
+    /// converts at a decimal or money, <c>1e+21</c> is an overflow at an integer type and converts at a decimal that holds it, and
+    /// only <c>bit</c> still fails on it whatever the options. A number past a range overflows as through text, and a fraction fails at
+    /// an integer type and <c>bit</c>. The same holds where a string parameter is passed to a callee's <c>json</c> one.
+    /// </summary>
+    [Theory]
+    [InlineData("int", "1e+21", " ! 248", "")]
+    [InlineData("tinyint", "256", " ! 244", "")]
+    [InlineData("decimal(5,2)", "999.995", " ! 8115", "")]
+    [InlineData("decimal(9,3)", "1e-7", "a: 0.000", "a: 0.000")]
+    [InlineData("money", "1e-7", "a: 0.0000", "a: 0.0000")]
+    [InlineData("smallmoney", "1e-7", "a: 0.0000", "a: 0.0000")]
+    [InlineData("decimal(38,0)", "1e+21", "a: 1000000000000000000000", "a: 1000000000000000000000")]
+    [InlineData("bit", "1e+21", " ! 245", " ! 245")]
+    [InlineData("bit", "0.5", " ! 245", " ! 245")]
+    [InlineData("int", "0.5", " ! 245", " ! 245")]
+    public async Task A_json_parameter_writes_its_numbers_out_so_an_exponent_fails_only_at_bit(string type, string value, string on, string off)
+    {
+        string[] procedures =
+        [
+            $"CREATE PROCEDURE dbo.hx_json @p json AS SELECT a FROM OPENJSON(@p) WITH (a {type} '$.a');",
+            "CREATE PROCEDURE dbo.hx_text @p nvarchar(max) AS EXEC dbo.hx_json @p = @p;",
+        ];
+        foreach (var procedure in new[] { "hx_json", "hx_text" })
+        {
+            var call = $"EXEC dbo.{procedure} @p = N'{{\"a\":{value}}}';";
+            foreach (var session in Sessions)
+                Assert.Equal(on, await Run(session + call, procedures));
+            var both = await Run(BothOff + call, procedures);
+            if (off.Length > 0)
+                Assert.Equal(off, both);
+            else
+                Assert.DoesNotContain("!", both, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// A known server behaviour: with both options off, a <c>WITH</c> column whose number overflows gives NULL only where it has read
+    /// nothing before; otherwise it gives the value it last read, in an earlier row or an earlier call of the same procedure. Either
+    /// is a value of the column's type, or NULL, so no type haruspex gives rests on which; but nothing may claim it is NULL.
+    /// </summary>
+    [Fact]
+    public async Task With_both_options_off_an_overflowing_with_column_gives_null_or_the_value_it_last_read()
+    {
+        Assert.Equal("a: null;3", await Run(BothOff + "SELECT a FROM OPENJSON(N'[{\"a\":256},{\"a\":3}]') WITH (a tinyint '$.a');"));
+        Assert.Equal("a: 7;7;7;7;3", await Run(BothOff + "SELECT a FROM OPENJSON(N'[{\"a\":7},{\"a\":256},{\"a\":-1},{\"a\":1000},{\"a\":3}]') WITH (a tinyint '$.a');"));
+        Assert.Equal(
+            "a: 255 | a: 255",
+            await Run(
+                BothOff + "EXEC dbo.hx_qty @p = N'{\"a\":255}'; EXEC dbo.hx_qty @p = N'{\"a\":256}';",
+                "CREATE PROCEDURE dbo.hx_qty @p nvarchar(max) AS SELECT a FROM OPENJSON(@p) WITH (a tinyint '$.a');"));
     }
 
     /// <summary>

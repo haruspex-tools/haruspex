@@ -57,6 +57,20 @@ public partial class MssqlEmitterTests
             refusal.Message);
     }
 
+    [Fact]
+    public void A_query_parameter_of_a_vector_is_refused_since_json_text_names_no_sql_type_to_declare_it_by()
+    {
+        // Decision 0188 gives a vector(n) parameter a type, JSON text, but not the SQL text sp_executesql's declaration needs;
+        // the advice declares it as the text the function sends.
+        var vector = new IrJsonText(new IrArray(new IrScalar(IrScalarKind.Number, IrFormat.Float, "real")) { MinItems = 3, MaxItems = 3 });
+        var refusal = Assert.Single(MssqlEmitter.Emit(Document(Query("Near", [Parameter("@probe", vector)], "SELECT @probe AS probe;", Rows))).Diagnostics);
+
+        Assert.Equal(MssqlCodes.QueryParameterCannotBeDeclared, refusal.Code);
+        Assert.Equal(
+            "The function of sql/Near.sql must declare @probe to sp_executesql, and its type isn't one a declaration can name; declare it in the file as a scalar type, as -- @param @probe nvarchar(max).",
+            refusal.Message);
+    }
+
     [Theory]
     [InlineData("@stmt")]
     [InlineData("@PARAMS")]

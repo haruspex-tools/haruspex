@@ -255,6 +255,20 @@ public partial class DacpacReaderTests
         Assert.Equal(["name"], Atelier.Value.Model.FindTable(Studio("potter"))!.Columns.Select(c => c.Name));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_graph_tables_kind_is_read_from_its_package(bool extracted)
+    {
+        // IsNode and IsEdge, in a package built from the project and in one extracted from a deployed copy alike (README of
+        // tests/dacpacs). A table that is neither has none.
+        var model = (extracted ? AtelierExtract : Atelier).Value.Model;
+
+        Assert.Equal(GraphKind.Node, model.FindTable(Studio("potter"))!.Graph);
+        Assert.Equal(GraphKind.Edge, model.FindTable(Studio("taught"))!.Graph);
+        Assert.Equal(GraphKind.None, model.FindTable(Studio("kiln"))!.Graph);
+    }
+
     [Fact]
     public void A_cascading_foreign_key_is_read()
     {

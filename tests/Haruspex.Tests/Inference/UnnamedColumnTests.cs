@@ -128,6 +128,32 @@ public class UnnamedColumnTests
         Assert.Contains("doesn't record", unknown.Detail, StringComparison.Ordinal);
     }
 
+    // A graph table's pseudo-columns are named by the server after a column it names when it creates the table ($node_id_ and 32 hex
+    // digits), which neither a folder nor a DACPAC holds; so the driver never keys them "" (observed:
+    // A_graph_pseudo_column_without_an_alias_is_named_after_a_column_the_server_names_when_it_creates_the_table).
+    [Theory]
+    [InlineData("SELECT $node_id FROM shop.depots;")]
+    [InlineData("SELECT d.id, d.$node_id FROM shop.depots AS d;")]
+    [InlineData("SELECT r.$edge_id FROM shop.roads AS r;")]
+    [InlineData("SELECT r.$from_id FROM shop.roads AS r;")]
+    [InlineData("SELECT r.$to_id FROM shop.roads AS r;")]
+    [InlineData("SELECT d.$node_id FROM shop.depots AS d UNION ALL SELECT N'x';")]
+    public void A_graph_pseudo_column_without_an_alias_is_unknown_not_unnamed(string body)
+    {
+        var run = InferProcedure.Inferred(
+            "*.*",
+            [
+                ("tables.sql", "CREATE TABLE shop.depots (id int NOT NULL) AS NODE;\nGO\nCREATE TABLE shop.roads (km int NULL) AS EDGE;\nGO\n"),
+                ("p.sql", $"CREATE PROCEDURE shop.order_totals AS {body}"),
+            ]);
+        var document = run.Expected();
+
+        var unknown = Assert.Single(document.Unknowns, u => u.Object == "shop.order_totals" && u.Reason == IrUnknownReason.UnnamedColumn);
+        Assert.Equal(IrUnknownReason.UnnamedColumn, unknown.Reason);
+        Assert.Contains("named after a column of what it reads that the model of the project doesn't record", unknown.Detail, StringComparison.Ordinal);
+        Assert.Empty(Warnings(run));
+    }
+
     [Fact]
     public void An_output_clauses_unnamed_column_is_typed_in_its_place()
     {

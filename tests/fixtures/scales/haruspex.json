@@ -1,0 +1,21 @@
+// The config file of an invented weighbridge's database whose procedures take JSON parameters declared by a schema, and whose callers
+// set ANSI_WARNINGS on: a project, so that it is not deployed with the fixtures the differential tests share.
+// DeclaredRangeObservationTests creates each procedure on a server of its own and calls it with the value each warning names.
+{
+  "$schema": "../../../schemas/haruspex.schema.json",
+  "source": "database",
+  "out": "generated",
+  "emit": ["zod", "json-schema"],
+  "session": { "ansiWarnings": true },
+  "schemas": {
+    "yard": { "include": ["*"] },
+  },
+  "parameters": {
+    "yard.count_pallets.@load": { "jsonSchema": "schemas/pallets.schema.json" },
+    "yard.weigh_load.@load": { "jsonSchema": "schemas/tonnes.schema.json" },
+    "yard.charge_fee.@charge": { "jsonSchema": "schemas/fee.schema.json" },
+    "yard.read_gauge.@gauge": { "jsonSchema": "schemas/reading.schema.json" },
+    "yard.count_bays.@load": { "jsonSchema": "schemas/bays.schema.json" },
+    "yard.log_drift.@gauge": { "jsonSchema": "schemas/drift.schema.json" },
+  },
+}

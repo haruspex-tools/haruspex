@@ -29,11 +29,14 @@ public sealed record Table(
     EquatableArray<CheckConstraint> Checks,
     EquatableArray<UniqueKey> UniqueKeys) : SchemaObject(Name, Span), ITable
 {
+    /// <summary>What kind of graph table it is (<c>AS NODE</c> or <c>AS EDGE</c>), or none.</summary>
+    public GraphKind Graph { get; init; }
+
     /// <summary>
     /// Whether it is a graph table (<c>AS NODE</c> or <c>AS EDGE</c>), whose <c>SELECT *</c> includes pseudo-columns the
     /// definition does not list.
     /// </summary>
-    public bool IsGraph { get; init; }
+    public bool IsGraph => Graph != GraphKind.None;
 
     /// <summary>
     /// Whether it was created with <c>ANSI_NULLS</c> off, under which its computed columns compare with NULL whatever the

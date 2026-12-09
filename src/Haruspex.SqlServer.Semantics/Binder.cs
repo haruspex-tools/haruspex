@@ -168,9 +168,22 @@ public sealed partial class Binder
     }
 
     /// <summary>
+    /// Whether <paramref name="reference"/>, without an alias, is named after a column of what it reads that the model doesn't
+    /// record, so that it has a name haruspex doesn't know: <c>$IDENTITY</c> where <see cref="ColumnName(SelectScalarExpression,
+    /// QueryScope)"/> finds no identity column, <c>$ROWGUID</c>, and a graph table's <c>$node_id</c>, <c>$edge_id</c>,
+    /// <c>$from_id</c> and <c>$to_id</c>, which the server names after a column it names when it creates the table
+    /// (<c>$node_id_</c> and 32 hex digits it chooses), in neither a folder nor a DACPAC (observed:
+    /// A_graph_pseudo_column_without_an_alias_is_named_after_a_column_the_server_names_when_it_creates_the_table).
+    /// </summary>
+    /// <param name="reference">The select-list expression's column reference (<see cref="Reference"/>), or null.</param>
+    public static bool NamedAfterAnUnrecordedColumn(ColumnReferenceExpression? reference) => reference?.ColumnType is
+        ColumnType.PseudoColumnIdentity or ColumnType.PseudoColumnRowGuid
+        or ColumnType.PseudoColumnGraphNodeId or ColumnType.PseudoColumnGraphEdgeId or ColumnType.PseudoColumnGraphFromId or ColumnType.PseudoColumnGraphToId;
+
+    /// <summary>
     /// The name a select-list column has whatever its query reads (<see cref="ColumnName(SelectScalarExpression, QueryScope)"/>):
     /// its alias, <c>$action</c>, or a regular column reference's last part; null for any other expression without an alias,
-    /// <c>$IDENTITY</c> and <c>$ROWGUID</c> included.
+    /// <c>$IDENTITY</c>, <c>$ROWGUID</c> and a graph table's pseudo-columns included.
     /// </summary>
     /// <param name="column">The column.</param>
     public static string? ColumnName(SelectScalarExpression column)

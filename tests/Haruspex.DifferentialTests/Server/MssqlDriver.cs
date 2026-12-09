@@ -20,9 +20,15 @@ internal static class MssqlDriver
     /// When given, the calls run in this database of the test's own, with what it already holds committed, as a table type a
     /// table-valued parameter is sent as must be (see <see cref="GeneratedFunctions.RunAsync"/>).
     /// </param>
+    /// <param name="transaction">
+    /// Whether the setup and calls run in one transaction, rolled back; only with <paramref name="committed"/> may they run without,
+    /// each statement committed in that database, so that a call whose error dooms a transaction leaves the next calls to run.
+    /// </param>
     public static async Task<IReadOnlyList<Response>> RunAsync(
-        SqlServerFixture server, string? module, IReadOnlyList<string> setup, IReadOnlyList<Call> calls, CancellationToken token, ScratchDatabase? committed = null)
+        SqlServerFixture server, string? module, IReadOnlyList<string> setup, IReadOnlyList<Call> calls, CancellationToken token, ScratchDatabase? committed = null, bool transaction = true)
     {
+        if (!transaction && committed is null)
+            throw new ArgumentException("Only a database of the test's own may run calls without a transaction.", nameof(transaction));
         await server.RequireAsync();
         EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the mssql driver was not run");
         EmitCheckPackage.EnsureInstalled(RepositoryPaths.EmitCheck);
@@ -35,7 +41,7 @@ internal static class MssqlDriver
                 await File.WriteAllTextAsync(Path.Combine(folder, "module.zod.ts"), module, token).ConfigureAwait(false);
             await File.WriteAllTextAsync(
                 Path.Combine(folder, "driver.json"),
-                JsonSerializer.Serialize(new { module = module is null ? null : "module.zod.ts", setup, calls }, Json),
+                JsonSerializer.Serialize(new { module = module is null ? null : "module.zod.ts", setup, calls, transaction }, Json),
                 token).ConfigureAwait(false);
 
             if (committed is not null)
@@ -106,8 +112,21 @@ internal static class MssqlDriver
     /// <summary>How a <see cref="Table"/> is written for the script: <c>{ "table": … }</c>.</summary>
     public sealed record TableValue(Table Table);
 
-    /// <summary>A JavaScript value JSON can't hold, by name (<c>NaN</c> or <c>Infinity</c>), which the script reads as <c>{ "js": … }</c>.</summary>
+    /// <summary>
+    /// A JavaScript number JSON can't hold, by name (<c>NaN</c>, <c>Infinity</c>, <c>-Infinity</c> or <c>-0</c>), which the scripts read
+    /// as <c>{ "js": … }</c>.
+    /// </summary>
     public sealed record JsValue(string Js);
+
+    /// <summary>
+    /// Text the script makes with <c>JSON.stringify</c> of <paramref name="Stringify"/> (its <see cref="JsValue"/>s read first, at any
+    /// depth), as a generated function sends JSON it takes as a value; a call's <see cref="Call.Accepts"/> schema parses the value
+    /// itself. The script reads it as <c>{ "stringify": … }</c>.
+    /// </summary>
+    public sealed record StringifiedValue(object? Stringify);
+
+    /// <summary>A JavaScript <c>Float32Array</c> of these numbers, which the script reads as <c>{ "float32Array": … }</c>.</summary>
+    public sealed record Float32ArrayValue(IReadOnlyList<double> Float32Array);
 
     /// <summary>A JavaScript <c>bigint</c>, from its decimal digits, which the script reads as <c>{ "bigInt": … }</c>.</summary>
     public sealed record BigIntValue(string BigInt);
