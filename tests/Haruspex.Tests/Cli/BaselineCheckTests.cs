@@ -8,7 +8,7 @@ namespace Haruspex.Tests.Cli;
 /// database change would, generates it as a developer would, with the release as its baseline (so the module is the combined one
 /// that <c>check</c> with the same baseline compares with the output folder), and checks it against the release.
 /// </summary>
-public class BaselineCheckTests
+public partial class BaselineCheckTests
 {
     private const string Tables = """
         CREATE TABLE shop.orders (

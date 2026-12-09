@@ -1259,13 +1259,15 @@ with a package built the same way. A CLR type's definition is held only where th
 its bytes; otherwise its parameter is refused as before.
 
 **What `check` judges.** Values flow two ways, and each is judged in its own direction
-([decision 0068](decisions/0068-a-baseline-fits-when-the-running-application-accepts-every-value.md)):
+([decision 0068](decisions/0068-a-baseline-fits-when-the-running-application-accepts-every-value.md)), a parameter's JSON
+content by a value the baseline's content admits
+([decision 0185](decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md)):
 
 | Change | Results (to the application) | Parameters (to the database) |
 |---|---|---|
-| Fails the check | a key or result set removed; a value that may now be null, a key that may now be left out, a key left out when null that may now arrive as `null`, a result that may now be absent or not be sent; a type of another kind; a length, range, number of digits, number of rows or value set widened; a procedure gone | a parameter added without a default, removed, narrowed (a date or time to a narrower range or a coarser fraction too), of a type now unknown, of a CLR type or typed `xml` whose definition changed or isn't held in both documents, of a table type whose definition changed so that a row the application sends may be refused or go to another column, no longer `OUTPUT`, or that lost its default; an `OUTPUT` parameter whose value, which comes back, widened, as a result's would |
-| A warning | a new key; a new trailing result set; both fail under `"objects": "strict"` | a parameter added with a default |
-| Fits | a value that became non-null; a length, range or value set narrowed; keys in another order; a trailing result set the application may find missing (a statement that may not run), gone | a parameter widened, or that gained a default; a CLR type or typed `xml` whose definition both documents hold alike; a table type unchanged, or whose columns widened or became nullable, or that lost a key or CHECK |
+| Fails the check | a key or result set removed; a value that may now be null, a key that may now be left out, a key left out when null that may now arrive as `null`, a result that may now be absent or not be sent; a type of another kind; a length, range, number of digits, number of rows or value set widened; a procedure gone | a parameter added without a default, removed, narrowed (a date or time to a narrower range or a coarser fraction too), of a type now unknown, of a CLR type or typed `xml` whose definition changed or isn't held in both documents, of a table type whose definition changed so that a row the application sends may be refused or go to another column, no longer `OUTPUT`, or that lost its default; an `OUTPUT` parameter whose value, which comes back, widened, as a result's would; JSON content that now fails on or loses a value the baseline's content admits, named in the message (a key a strict read requires, a shorter length, a narrower range, fewer digits, a kind no longer kept, a value set or an array's bounds narrowed) |
+| A warning | a new key; a new trailing result set; both fail under `"objects": "strict"` | a parameter added with a default; a key of a parameter's JSON no longer read, or content that can't be shown either way to take what the baseline's admits (HAR6049) |
+| Fits | a value that became non-null; a length, range or value set narrowed; keys in another order; a trailing result set the application may find missing (a statement that may not run), gone | a parameter widened, or that gained a default; a CLR type or typed `xml` whose definition both documents hold alike; a table type unchanged, or whose columns widened or became nullable, or that lost a key or CHECK; JSON content that widened, or a parameter that no longer reads its JSON |
 
 ## Warnings acknowledged: `acknowledge`
 

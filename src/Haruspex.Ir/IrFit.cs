@@ -151,6 +151,9 @@ public static partial class IrFit
                 // procedure's value to it, failing on one past its range (8114) and cutting a longer string short without an error.
                 if (parameter.IsOutput && now.IsOutput)
                     new Values(this, Flow.Results, findings).Type(path, parameter.Type, now.Type);
+
+                if (Options.Content)
+                    Content(path, parameter, now);
             }
         }
 

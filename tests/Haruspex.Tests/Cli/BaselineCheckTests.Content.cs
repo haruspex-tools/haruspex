@@ -1,0 +1,55 @@
+namespace Haruspex.Tests.Cli;
+
+/// <summary>
+/// A JSON parameter's content judged by <c>check --baseline</c> (docs/decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md):
+/// a change the procedure fails on or loses, for a value the running application may send, is refused with that value; a key
+/// no longer read is HAR6049.
+/// </summary>
+public partial class BaselineCheckTests
+{
+    private const string PlaceLines = "CREATE PROCEDURE shop.place_lines @lines nvarchar(max) AS\nSELECT sku, qty FROM OPENJSON(@lines) WITH (sku varchar(20) '$.sku', qty smallint '$.qty');";
+
+    [Fact]
+    public void A_key_a_strict_read_now_requires_is_refused_with_a_value_the_application_may_send()
+    {
+        using var folder = Released(PlaceLines, Edit(PlaceLines, "'$.sku'", "'strict $.sku'"));
+
+        var (exitCode, output, error) = Run(folder, "check", "--baseline", "release/db");
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal(
+            "db/procedures.sql:1:1: error HAR6026: shop.place_lines parameters[\"@lines\"]<json>.sku: presence changed from optional to always, and the application may send {\"qty\":0}, which the procedure now fails on: a strict read certain to run requires the key. The application already running, built against the baseline, would fail: ship a change it can take first, and this one once it is redeployed.\n" +
+            "db/procedures.sql:1:1: error HAR6026: shop.place_lines parameters[\"@lines\"]<json>[]: became non-null, and the application may send [null], which the procedure now fails on or loses. The application already running, built against the baseline, would fail: ship a change it can take first, and this one once it is redeployed.\n" +
+            "db/procedures.sql:1:1: error HAR6026: shop.place_lines parameters[\"@lines\"]<json>[].sku: presence changed from optional to always, and the application may send [{}], which the procedure now fails on: a strict read certain to run requires the key. The application already running, built against the baseline, would fail: ship a change it can take first, and this one once it is redeployed.\n" +
+            "haruspex: 3 changes the application already running, built against release/db, would fail on. Ship each in two steps: first a change it can take, then the rest once it is redeployed.\n",
+            error);
+        Assert.Equal("", output);
+    }
+
+    [Fact]
+    public void A_key_no_longer_read_is_a_warning_and_the_check_passes()
+    {
+        using var folder = Released(PlaceLines, Edit(Edit(PlaceLines, ", qty smallint '$.qty'", ""), "sku, qty FROM", "sku, CAST(NULL AS smallint) AS qty FROM"));
+
+        var (exitCode, output, error) = Run(folder, "check", "--baseline", "release/db");
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal(
+            "db/procedures.sql:1:1: warning HAR6049: shop.place_lines parameters[\"@lines\"]<json>.qty: removed (one of string, number (int16), nullable), and the application may send {\"qty\":0}, and the procedure no longer reads the key, which it sets aside. Nothing fails: the application already running sends it until it is redeployed.\n" +
+            "db/procedures.sql:1:1: warning HAR6049: shop.place_lines parameters[\"@lines\"]<json>[].qty: removed (one of string, number (int16), nullable), and the application may send [{\"qty\":0}], and the procedure no longer reads the key, which it sets aside. Nothing fails: the application already running sends it until it is redeployed.\n",
+            error);
+        Assert.Equal("haruspex: 1 procedure, no unknowns. generated is up to date, and fits the baseline release/db.\n", output);
+    }
+
+    [Fact]
+    public void A_read_relaxed_fits()
+    {
+        using var folder = Released(Edit(PlaceLines, "'$.sku'", "'strict $.sku'"), PlaceLines);
+
+        var (exitCode, output, error) = Run(folder, "check", "--baseline", "release/db");
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal("", error);
+        Assert.Equal("haruspex: 1 procedure, no unknowns. generated is up to date, and fits the baseline release/db.\n", output);
+    }
+}

@@ -261,3 +261,4 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR6045](HAR6045.md) | error | A file haruspex would write breaks its schema |
 | [HAR6047](HAR6047.md) | warning | A deprecated name on the command line |
 | [HAR6048](HAR6048.md) | warning | Results or claims that don't hold of the baseline |
+| [HAR6049](HAR6049.md) | warning | JSON a parameter's procedure sets aside or may not take |

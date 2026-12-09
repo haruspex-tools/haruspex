@@ -571,3 +571,6 @@ haruspex: warning HAR6047: --output is deprecated: write --out instead. haruspex
 HAR6048
 db/p1.sql:1:1: warning HAR6048: lib.get_book results: the claims declared of its results aren't in effect (its declared results), since the baseline's result sets can't be listed (dynamic-sql at p1.sql:1:34: EXEC (N'SELECT 1 AS one;') runs dynamic SQL, a string built when the procedure runs, so its result sets are not known). The baseline release.ir.json is an IR file, to which the config file isn't applied: where the config file declares the results, give the baseline as its source (a .dacpac, a .sqlproj or a folder), which is read with it; otherwise the claims take effect once the baseline lists the results.
 
+HAR6049
+db/p1.sql:1:1: warning HAR6049: lib.shelve parameters["@books"]<json>.note: removed (one of string, number, boolean, nullable), and the application may send {"note":0}, and the procedure no longer reads the key, which it sets aside. Nothing fails: the application already running sends it until it is redeployed.
+

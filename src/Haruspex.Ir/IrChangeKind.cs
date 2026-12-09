@@ -232,4 +232,10 @@ public enum IrChangeKind
     /// file or pointer, or a file whose text changed, which may change what a caller's reads of it are claimed to hold.
     /// </summary>
     FunctionDeclarationChanged,
+
+    /// <summary>
+    /// A parameter's JSON content that can't be shown either way to take what the application may send there (<see cref="IrFit"/>
+    /// under <see cref="IrFitOptions.Content"/>): set aside, never refused. Never a change <see cref="IrComparison"/> reports.
+    /// </summary>
+    ContentUndecided,
 }

@@ -107,6 +107,12 @@ internal static class CliCodes
     /// <summary>A change the application already running sets aside: a key or a result set it doesn't know, a parameter with a default it doesn't send.</summary>
     public static DiagnosticCode BaselineIgnored { get; } = new(6027, DiagnosticSeverity.Warning, "A change the running application ignores");
 
+    /// <summary>
+    /// A parameter's JSON content that check doesn't refuse: a key the procedure no longer reads, which it sets aside, or a place
+    /// where it can't be shown either way that the procedure takes what the application already running may send.
+    /// </summary>
+    public static DiagnosticCode BaselineContentNotRefused { get; } = new(6049, DiagnosticSeverity.Warning, "JSON a parameter's procedure sets aside or may not take");
+
     /// <summary>A procedure's function returns another shape than it did for the baseline, so its callers change when next built.</summary>
     public static DiagnosticCode ReturnShapeChanged { get; } = new(6028, DiagnosticSeverity.Warning, "A function's return shape changes");
 

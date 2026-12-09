@@ -464,6 +464,9 @@ public class DiagnosticMessagesTests
         (6025, () => Config("\"acknowledge\": [{ \"code\": \"HAR2101\", \"subject\": \"lib.audit\", \"why\": \"it has no triggers\" }]")),
         (6026, () => AgainstBaseline(GetBook, GetBook.Replace("b.title, ", "", StringComparison.Ordinal))),
         (6027, () => AgainstBaseline(GetBook.Replace(", b.extra", "", StringComparison.Ordinal), GetBook)),
+        (6049, () => AgainstBaseline(
+            "CREATE PROCEDURE lib.shelve @books nvarchar(max) AS SELECT id, note FROM OPENJSON(@books) WITH (id int '$.id', note nvarchar(50) '$.note');",
+            "CREATE PROCEDURE lib.shelve @books nvarchar(max) AS SELECT id, CAST(NULL AS nvarchar(50)) AS note FROM OPENJSON(@books) WITH (id int '$.id');")),
         (6028, () => AgainstBaseline(GetBook, GetBook + "\nSELECT count(*) AS books FROM lib.book;", "\"emit\": [\"zod\", \"mssql\"]")),
         (6029, () => AgainstBaseline(GetBook, GetBook, baseline: "release/Library.dacpac")),
         (6030, () => AgainstBaseline(GetBook, GetBook, baseline: "release.ir.json", arrange: f => f.File("release.ir.json", "{ \"irVersion\": \"0.9\" }"))),

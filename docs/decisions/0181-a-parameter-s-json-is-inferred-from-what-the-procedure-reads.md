@@ -100,8 +100,9 @@ Two consequences of the rule, each accepting rather than refusing:
 same content, with every type it reaches equal; otherwise it has none, and the parameter is a string, which accepts both.
 `contentNotInferred` is kept only where neither side infers content. `check` reports a change to inferred content at the
 parameter's JSON, as for a field: a key that becomes required is a change of its presence (`IrComparison`). `IrFit`, which judges whether an application built against a baseline still
-fits, compares a parameter's SQL type only, and judges no change to its content, declared or inferred: a read that newly
-requires a key is reported, but not refused. Judging it needs a check of one schema's inclusion in another.
+fits, judges a change to the content under `check --baseline` by a value the baseline admits and the database refuses
+([decision 0185](0185-a-baseline-s-json-content-is-judged-by-a-witness.md)); `generate --baseline` compares a parameter's SQL
+type only.
 
 **Alternatives.**
 - *Leave a parameter with another use an open schema of what can't fail.* No constraint can refuse what a callee or dynamic

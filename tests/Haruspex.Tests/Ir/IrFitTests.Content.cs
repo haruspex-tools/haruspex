@@ -1,0 +1,218 @@
+using System.Text;
+using Haruspex.Cli;
+using Haruspex.Ir;
+
+namespace Haruspex.Tests.Ir;
+
+/// <summary>
+/// A parameter's JSON content, judged under <see cref="IrFitOptions.Content"/>: what the application built against the baseline
+/// may send there, its content, against what the procedure now takes, the candidate's. A refusal has a witness the baseline
+/// admits and the candidate refuses, quoted whole; a key no longer read, and what can't be decided, are set aside
+/// (docs/decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md). <c>BaselineFitTests.Content</c>, in the differential
+/// tests, sends each witness to both procedures.
+/// </summary>
+public partial class IrFitTests
+{
+    private const string Item = "CREATE TABLE crate.item (sku varchar(20) NOT NULL PRIMARY KEY);";
+
+    /// <summary>Rows read by <c>OPENJSON … WITH</c> into a table, certain to run, as an order's lines are.</summary>
+    private const string PlaceLines = """
+        CREATE PROCEDURE crate.place_lines @lines nvarchar(max) AS
+        SET NOCOUNT ON;
+        DECLARE @kept TABLE (sku varchar(20) NULL, qty smallint NULL, packing nvarchar(max) NULL);
+        INSERT @kept (sku, qty, packing)
+        SELECT sku, qty, packing FROM OPENJSON(@lines) WITH (sku varchar(20) '$.sku', qty smallint '$.qty', packing nvarchar(max) '$.packing' AS JSON);
+        SELECT sku, qty, packing FROM @kept;
+        """;
+
+    private static IrDocument Crate(string procedure) => InferProcedure.Infer("crate.*", ("tables.sql", Item), ("procedures.sql", procedure));
+
+    /// <summary>Each content finding as <c>refused: … | why</c>, everything else left out.</summary>
+    private static List<string> Content(IrDocument application, IrDocument database) =>
+        [.. IrFit.Of(application, database, new IrFitOptions { Content = true })
+            .Where(f => f.Change.Path.Contains("<json>", StringComparison.Ordinal))
+            .Select(f => $"{f} | {f.Why}")];
+
+    [Fact]
+    public void A_key_a_strict_read_now_requires_is_refused_with_a_value_that_leaves_it_out()
+    {
+        var strict = Edit(PlaceLines, "'$.sku'", "'strict $.sku'");
+
+        Assert.Equal(
+            [
+                "refused: crate.place_lines parameters[\"@lines\"]<json>.sku: presence changed from optional to always | the application may send {\"qty\":0}, which the procedure now fails on: a strict read certain to run requires the key",
+                "refused: crate.place_lines parameters[\"@lines\"]<json>[]: became non-null | the application may send [null], which the procedure now fails on or loses",
+                "refused: crate.place_lines parameters[\"@lines\"]<json>[].sku: presence changed from optional to always | the application may send [{}], which the procedure now fails on: a strict read certain to run requires the key",
+            ],
+            Content(Crate(PlaceLines), Crate(strict)));
+    }
+
+    [Fact]
+    public void A_key_no_longer_required_fits()
+    {
+        var strict = Edit(PlaceLines, "'$.sku'", "'strict $.sku'");
+
+        Assert.Empty(Content(Crate(strict), Crate(PlaceLines)));
+        Assert.Empty(Content(Crate(PlaceLines), Crate(PlaceLines)));
+    }
+
+    [Fact]
+    public void Content_is_judged_only_when_asked()
+    {
+        var strict = Edit(PlaceLines, "'$.sku'", "'strict $.sku'");
+
+        Assert.Empty(IrFit.Of(Crate(PlaceLines), Crate(strict), new IrFitOptions()));
+    }
+
+    [Fact]
+    public void A_shorter_column_a_narrower_integer_and_fewer_digits_are_each_refused_as_lost_or_failed()
+    {
+        Assert.Contains(
+            "refused: crate.place_lines parameters[\"@lines\"]<json>.sku: length changed from at most 20 to at most 10 | the application may send {\"sku\":\"xxxxxxxxxxx\"}, which the procedure now fails on or loses",
+            Content(Crate(PlaceLines), Crate(Edit(PlaceLines, "sku varchar(20) '", "sku varchar(10) '"))));
+        Assert.Contains(
+            "refused: crate.place_lines parameters[\"@lines\"]<json>.qty: upper bound changed from at most 32767 to at most 255 | the application may send {\"qty\":256}, which the procedure now fails on or loses",
+            Content(Crate(PlaceLines), Crate(Edit(PlaceLines, "qty smallint '", "qty tinyint '"))));
+
+        var weighed = Edit(PlaceLines, "qty smallint '", "qty decimal(9, 2) '");
+        Assert.Contains(
+            "refused: crate.place_lines parameters[\"@lines\"]<json>.qty: digits changed from precision 9, scale 2 to precision 9, scale 1 | the application may send {\"qty\":0.01}, which the procedure now fails on or loses",
+            Content(Crate(weighed), Crate(Edit(weighed, "decimal(9, 2) '", "decimal(9, 1) '"))));
+    }
+
+    [Fact]
+    public void A_kind_no_read_keeps_at_an_optional_key_is_refused()
+    {
+        const string Options = "CREATE PROCEDURE crate.set_mode @options nvarchar(max) AS DECLARE @limits nvarchar(max) = JSON_QUERY(@options, '$.limits'); SELECT @limits AS limits;";
+
+        Assert.Equal(
+            [
+                "refused: crate.set_mode parameters[\"@options\"]<json>.limits: type changed from any JSON object to one of string, number, boolean | the application may send {\"limits\":{}}, which the procedure now fails on or loses",
+                "refused: crate.set_mode parameters[\"@options\"]<json>.limits: type changed from any JSON array to one of string, number, boolean | the application may send {\"limits\":[]}, which the procedure now fails on or loses",
+            ],
+            Content(Crate(Options), Crate(Edit(Options, "JSON_QUERY", "JSON_VALUE"))));
+    }
+
+    [Fact]
+    public void A_key_no_longer_read_is_set_aside_not_refused()
+    {
+        var unread = Edit(PlaceLines, ", packing nvarchar(max) '$.packing' AS JSON", "");
+        unread = Edit(unread, "SELECT sku, qty, packing FROM OPENJSON", "SELECT sku, qty, NULL FROM OPENJSON");
+
+        Assert.Equal(
+            [
+                "ignored: crate.place_lines parameters[\"@lines\"]<json>.packing: removed (any JSON object or array, nullable) | the application may send {\"packing\":{}}, and the procedure no longer reads the key, which it sets aside",
+                "ignored: crate.place_lines parameters[\"@lines\"]<json>[].packing: removed (any JSON object or array, nullable) | the application may send [{\"packing\":{}}], and the procedure no longer reads the key, which it sets aside",
+            ],
+            Content(Crate(PlaceLines), Crate(unread)));
+    }
+
+    [Fact]
+    public void A_parameter_the_baseline_does_not_read_as_json_is_any_text_and_a_strict_read_now_refuses_it()
+    {
+        const string Kept = "CREATE PROCEDURE crate.set_mode @options nvarchar(max) AS SELECT @options AS options;";
+        const string Read = "CREATE PROCEDURE crate.set_mode @options nvarchar(max) AS DECLARE @mode nvarchar(10) = JSON_VALUE(@options, 'strict $.mode'); SELECT @mode AS mode;";
+
+        var findings = Content(Crate(Kept), Crate(Read));
+
+        Assert.Contains(
+            "refused: crate.set_mode parameters[\"@options\"]<json>.mode: added (one of string, number, boolean, nullable) | the application may send {}, which the procedure now fails on: a strict read certain to run requires the key",
+            findings);
+        Assert.Contains(
+            "refused: crate.set_mode parameters[\"@options\"]<json>: type changed from any JSON array to the object SetModeOptions | the application may send [], which the procedure now fails on or loses",
+            findings);
+        Assert.Contains(
+            "refused: crate.set_mode parameters[\"@options\"]<json>: type changed from string to the object SetModeOptions | the application may send \"x\", which the procedure now fails on or loses",
+            findings);
+    }
+
+    [Fact]
+    public void Content_the_baseline_does_not_infer_is_undecided_as_is_content_the_candidate_no_longer_infers()
+    {
+        const string Guarded = "CREATE PROCEDURE crate.check_manifest @manifest nvarchar(max) AS IF ISJSON(@manifest) = 0 RETURN; SELECT JSON_VALUE(@manifest, '$.ref') AS ref;";
+        const string Unguarded = "CREATE PROCEDURE crate.check_manifest @manifest nvarchar(max) AS SELECT JSON_VALUE(@manifest, 'strict $.ref') AS ref;";
+
+        Assert.Equal(
+            ["ignored: crate.check_manifest parameters[\"@manifest\"]<json>: can't be shown either way to take what was sent | the baseline's procedure reads it in a way haruspex doesn't follow (isjson-test), so what the application may send isn't known"],
+            Content(Crate(Guarded), Crate(Unguarded)));
+        Assert.Equal(
+            ["ignored: crate.check_manifest parameters[\"@manifest\"]<json>: can't be shown either way to take what was sent | the procedure now reads it in a way haruspex doesn't follow (isjson-test), so what it takes isn't known"],
+            Content(Crate(Unguarded), Crate(Guarded)));
+    }
+
+    [Fact]
+    public void A_candidate_that_no_longer_reads_the_parameter_as_json_takes_any_text()
+    {
+        const string Kept = "CREATE PROCEDURE crate.set_mode @options nvarchar(max) AS SELECT @options AS options;";
+        const string Read = "CREATE PROCEDURE crate.set_mode @options nvarchar(max) AS DECLARE @mode nvarchar(10) = JSON_VALUE(@options, 'strict $.mode'); SELECT @mode AS mode;";
+
+        Assert.Empty(Content(Crate(Read), Crate(Kept)));
+    }
+
+    // ---- declared content ---------------------------------------------------------------------------------------------
+
+    private const string Quote = "CREATE PROCEDURE crate.quote @options nvarchar(max) AS SELECT JSON_VALUE(@options, '$.speed') AS speed;";
+
+    private const string Options = """
+        { "type": "object", "properties": { "speed": { "enum": ["standard", "express"] }, "note": { "type": "string" } },
+          "required": ["speed"], "additionalProperties": false }
+        """;
+
+    /// <summary>The procedure <see cref="Quote"/> with <c>@options</c> declared to hold <paramref name="schema"/>.</summary>
+    private static IrDocument Quoted(string schema)
+    {
+        using var dir = new TempDirectory();
+        dir.File("db/tables.sql", Item);
+        dir.File("db/procedures.sql", Quote);
+        dir.File("schemas/options.schema.json", schema);
+        var project = SqlProject.Load(Path.Combine(dir.Path, "db"));
+        const string Config = """{ "parameters": { "crate.quote.@options": { "jsonSchema": "schemas/options.schema.json" } } }""";
+        var read = ConfigReader.Read(Encoding.UTF8.GetBytes(Config), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
+        return project.Infer(project.Procedures, read.Expected()).Expected();
+    }
+
+    [Fact]
+    public void A_declaration_that_now_requires_a_key_or_narrows_a_value_is_refused_on_the_contract()
+    {
+        Assert.Equal(
+            ["refused: crate.quote parameters[\"@options\"]<json>.note: presence changed from optional to always | the application may send {\"speed\":\"standard\"}, which the procedure's declared schema no longer allows"],
+            Content(Quoted(Options), Quoted(Edit(Options, "\"required\": [\"speed\"]", "\"required\": [\"speed\", \"note\"]"))));
+        Assert.Equal(
+            ["refused: crate.quote parameters[\"@options\"]<json>.speed: value set grew: added \"express\" | the application may send {\"speed\":\"express\"}, which the procedure's declared schema no longer allows"],
+            Content(Quoted(Options), Quoted(Edit(Options, "[\"standard\", \"express\"]", "[\"standard\"]"))));
+    }
+
+    [Fact]
+    public void A_key_a_closed_declaration_drops_is_set_aside_and_one_an_open_declaration_drops_fits()
+    {
+        var dropped = Edit(Options, ", \"note\": { \"type\": \"string\" }", "");
+
+        Assert.Equal(
+            ["ignored: crate.quote parameters[\"@options\"]<json>.note: removed (string) | the application may send {\"speed\":\"standard\",\"note\":\"x\"}, and the procedure no longer reads the key, which it sets aside"],
+            Content(Quoted(Options), Quoted(dropped)));
+        Assert.Empty(Content(Quoted(Options), Quoted(Edit(dropped, "false", "true"))));
+    }
+
+    [Fact]
+    public void An_open_declaration_may_send_any_value_at_a_key_it_does_not_list_so_a_key_the_candidate_types_is_refused()
+    {
+        var open = Edit(Edit(Options, ", \"note\": { \"type\": \"string\" }", ""), "false", "true");
+
+        var findings = Content(Quoted(open), Quoted(Options));
+
+        Assert.Contains(
+            "refused: crate.quote parameters[\"@options\"]<json>.note: type changed from any JSON object to string | the application may send {\"speed\":\"standard\",\"note\":{}}, which the procedure's declared schema no longer allows",
+            findings);
+        Assert.Empty(Content(Quoted(Options), Quoted(open)));
+    }
+
+    [Fact]
+    public void A_value_covered_only_by_several_variants_together_is_undecided_not_refused()
+    {
+        var split = Edit(Options, "\"speed\": { \"enum\": [\"standard\", \"express\"] }", "\"speed\": { \"anyOf\": [{ \"const\": \"standard\" }, { \"const\": \"express\" }] }");
+
+        Assert.Equal(
+            ["ignored: crate.quote parameters[\"@options\"]<json>.speed: can't be shown either way to take what was sent | it can't be shown either way that the procedure takes everything the application may send there"],
+            Content(Quoted(Options), Quoted(split)));
+    }
+}

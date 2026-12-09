@@ -1,0 +1,829 @@
+using System.Globalization;
+using System.Numerics;
+using System.Text;
+using System.Text.Json;
+using Haruspex.Collections;
+
+namespace Haruspex.Ir;
+
+public static partial class IrFit
+{
+    private sealed partial class ObjectWalk
+    {
+        /// <summary>
+        /// A parameter's JSON content, judged only under <see cref="IrFitOptions.Content"/>: what the application may send, the
+        /// baseline's content, against what the procedure now takes, the candidate's. A refusal has a witness, a value the one
+        /// admits and the other refuses; what can't be decided either way is a finding the application sets aside, never a refusal.
+        /// Why: docs/decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md.
+        /// </summary>
+        /// <summary>The findings this walk adds to.</summary>
+        private List<IrFitFinding> Found => findings;
+
+        private void Content(IrPathSegment[] path, IrParameter sent, IrParameter taken)
+        {
+            IrPathSegment[] json = [.. path, new IrPathJson()];
+            var plain = sent.JsonContent is null && sent.ContentNotInferred is null && sent.Type is IrScalar { Kind: IrScalarKind.String };
+            switch (sent.JsonContent, taken.JsonContent)
+            {
+                case ({ } was, { } now):
+                    new ContentWalk(this, json, (was, Application), (now, Database), taken.Content is not null, sent.Type, taken.Type).Judge();
+                    break;
+                case (null, { } now) when plain:
+                    new ContentWalk(this, json, (new IrAnyJson(), Application), (now, Database), taken.Content is not null, sent.Type, taken.Type).Judge();
+                    break;
+                case (null, not null) when sent.ContentNotInferred is { } stopped:
+                    Add(findings, IrChangeKind.ContentUndecided, json, IrFitVerdict.Ignored,
+                        $"the baseline's procedure reads it in a way haruspex doesn't follow ({IrWireNames.Of(stopped.Because)}), so what the application may send isn't known");
+                    break;
+                case ({ }, null) when taken.ContentNotInferred is { } stopped:
+                    Add(findings, IrChangeKind.ContentUndecided, json, IrFitVerdict.Ignored,
+                        $"the procedure now reads it in a way haruspex doesn't follow ({IrWireNames.Of(stopped.Because)}), so what it takes isn't known");
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// The walk over one parameter's content: the baseline's type (<c>b</c>, what the application may send) against the
+        /// candidate's (<c>c</c>, what the procedure takes), place by place. Where inclusion can't be proved, it builds a witness
+        /// whole, the value at that place inside fillers both admit, and keeps it only where the evaluator says the baseline admits
+        /// it, the candidate refuses it, and the candidate admits it once that one place is repaired: the repair says what the
+        /// difference is.
+        /// </summary>
+        private sealed class ContentWalk(
+            ObjectWalk walk, IrPathSegment[] root, (IrType Type, IrDocument Document) given, (IrType Type, IrDocument Document) taken,
+            bool declared, IrType givenSql, IrType takenSql)
+        {
+            /// <summary>How deep into the content the walk goes before it calls a place undecided.</summary>
+            private const int Deepest = 12;
+
+            /// <summary>A null reason for the places of a type that stands for any JSON, which may each be null.</summary>
+            private static readonly IrNullReason AnyNull = new(IrNullRule.Parameter, "");
+
+            private readonly IrDocument b = given.Document;
+
+            private readonly IrDocument c = taken.Document;
+
+            private readonly HashSet<(string Path, IrChangeKind Kind, Form Sent)> said = [];
+
+            private readonly HashSet<(IrType Given, IrType Taken)> proving = [];
+
+            private readonly HashSet<(string Given, string Taken)> paired = [];
+
+            private readonly Dictionary<string, JsonElement?> parsed = new(StringComparer.Ordinal);
+
+            /// <summary>What a witness shows once repaired.</summary>
+            private enum Cause
+            {
+                /// <summary>A key the procedure requires, left out.</summary>
+                Required,
+
+                /// <summary>A value the procedure takes otherwise, or not at all, at a place it reads.</summary>
+                Narrowed,
+
+                /// <summary>A key the procedure no longer reads.</summary>
+                Lost,
+            }
+
+            /// <summary>A finding found under a place, kept until the place's alternatives are weighed.</summary>
+            /// <remarks>
+            /// <see cref="Sent"/> is the form of the value sent where a kind is no longer taken: an object, an array or, for any
+            /// scalar, <see cref="Form.Other"/>, so that an object and an array sent where the procedure now takes neither are each
+            /// said, and a string, a number and a boolean once.
+            /// </remarks>
+            private sealed record Found(Cause Cause, IrChangeKind Kind, EquatableArray<IrPathSegment> Path, string? Before, string? After, string Witness, Form Sent = Form.Other);
+
+            /// <summary>What a place found: findings with witnesses, and places that couldn't be decided.</summary>
+            private sealed class Findings
+            {
+                public List<Found> Witnessed { get; } = [];
+
+                public List<(EquatableArray<IrPathSegment> Path, string Why)> Undecided { get; } = [];
+            }
+
+            /// <summary>A place in the content: its path below the parameter's JSON, how a value there is put into a whole value, and its depth.</summary>
+            private sealed record Place(EquatableArray<IrPathSegment> Path, Func<string, string?> Embed, int Depth);
+
+            public void Judge()
+            {
+                var found = new Findings();
+                Judge(given.Type, taken.Type, new Place([], v => v, 0), found);
+                foreach (var f in found.Witnessed)
+                    Say(f);
+                foreach (var (path, why) in found.Undecided)
+                {
+                    if (said.Add((IrPath.Render(path), IrChangeKind.ContentUndecided, Form.Other)))
+                        walk.Add(walk.Found, IrChangeKind.ContentUndecided, [.. root, .. path], IrFitVerdict.Ignored, why);
+                }
+            }
+
+            private void Say(Found f)
+            {
+                IrPathSegment[] path = [.. root, .. f.Path];
+                if (!said.Add((IrPath.Render(path), f.Kind, f.Sent)))
+                    return;
+                var (verdict, why) = f.Cause switch
+                {
+                    Cause.Lost => (IrFitVerdict.Ignored, $"the application may send {f.Witness}, and the procedure no longer reads the key, which it sets aside"),
+                    _ when declared => (IrFitVerdict.Refused, $"the application may send {f.Witness}, which the procedure's declared schema no longer allows"),
+                    Cause.Required => (IrFitVerdict.Refused, $"the application may send {f.Witness}, which the procedure now fails on: a strict read certain to run requires the key"),
+                    _ => (IrFitVerdict.Refused, $"the application may send {f.Witness}, which the procedure now fails on or loses"),
+                };
+                walk.Add(walk.Found, f.Kind, path, verdict, why, f.Before, f.After);
+            }
+
+            // ---- the walk --------------------------------------------------------------------------------------------------
+
+            private void Judge(IrType sent, IrType takes, Place place, Findings into)
+            {
+                foreach (var variant in Expand(sent))
+                    One(variant, takes, place, into);
+            }
+
+            /// <summary>One variant of what is sent against everything the procedure takes at the place.</summary>
+            private void One(IrType sent, IrType takes, Place place, Findings into)
+            {
+                proving.Clear();
+                if (Included(sent, takes))
+                    return;
+                if (place.Depth > Deepest)
+                {
+                    into.Undecided.Add((place.Path, "the content nests deeper than the check follows, so it can't be shown either way that the procedure takes what the application may send there"));
+                    return;
+                }
+
+                var shape = Shape(sent);
+                var alike = Flatten(takes).Where(t => Shape(t) == shape && t is not IrAnyJson).ToList();
+                if (alike.Count == 0)
+                {
+                    if (!Kind(sent, takes, place, into))
+                        into.Undecided.Add((place.Path, Undecided));
+                    return;
+                }
+
+                // The keys any object the procedure takes here lists: one of them is read at this place, so not lost, whichever
+                // variant a witness falls outside of.
+                var read = alike.Where(t => t is IrRef or IrRecord).SelectMany(t => KeysOf(t, c) is var k && k.Other is null ? k.Fields.Select(Named) : ["*"]).ToHashSet(StringComparer.Ordinal);
+                var trials = alike.Select(t =>
+                {
+                    var trial = new Findings();
+                    Pair(sent, t, takes, place, trial, read);
+                    return trial;
+                }).ToList();
+                if (trials.Any(t => t.Witnessed.Count > 0))
+                {
+                    into.Witnessed.AddRange(trials.SelectMany(t => t.Witnessed));
+                    return;
+                }
+
+                if (alike.Count == 1 && trials[0].Undecided.Count > 0)
+                    into.Undecided.AddRange(trials[0].Undecided);
+                else
+                    into.Undecided.Add((place.Path, Undecided));
+            }
+
+            private const string Undecided = "it can't be shown either way that the procedure takes everything the application may send there";
+
+            /// <summary>A kind of value the procedure no longer takes at the place at all.</summary>
+            private bool Kind(IrType sent, IrType takes, Place place, Findings into)
+            {
+                var repair = Filler(takes, c);
+                foreach (var w in Candidates(sent, b).Where(w => Admits(w, sent, b) == IrJsonAnswer.Yes && Admits(w, takes, c) == IrJsonAnswer.No))
+                {
+                    if (Offer(into, Cause.Narrowed, IrChangeKind.TypeChanged, place.Path, Claim(sent), Claim(takes), place.Embed(w), repair is null ? null : place.Embed(repair), Shape(sent) is Form.Object or Form.Array ? Shape(sent) : Form.Other))
+                        return true;
+                }
+
+                return false;
+            }
+
+            private void Pair(IrType sent, IrType takes, IrType all, Place place, Findings into, IReadOnlySet<string> read)
+            {
+                switch (sent, takes)
+                {
+                    case (IrArray s, IrArray t):
+                        Arrays(s, t, place, into);
+                        break;
+                    case (IrScalar s, IrScalar t):
+                        Scalars(s, t, all, place, into);
+                        break;
+                    case (IrRef or IrRecord, IrRef or IrRecord):
+                        Objects(sent, takes, place, into, read);
+                        break;
+                    default:
+                        into.Undecided.Add((place.Path, Undecided));
+                        break;
+                }
+            }
+
+            /// <summary>An object, its keys as the type lists them, and what it holds under any other key, if it may hold one.</summary>
+            private sealed record Keys(EquatableArray<IrField> Fields, IrType? Other, bool OtherNullable)
+            {
+                public IrField? this[string key] => Fields.FirstOrDefault(f => f.Name == key);
+            }
+
+            private static Keys KeysOf(IrType type, IrDocument document) => type switch
+            {
+                IrRef reference => document.Types[reference.Name] is var o
+                    ? new Keys([.. o.Fields.Where(f => f.Name is not null)], o.Open ? new IrAnyJson() : null, o.Open)
+                    : throw new InvalidOperationException(),
+                IrRecord record => new Keys([], record.Values, record.ValuesNullable),
+                _ => throw new InvalidOperationException("not an object"),
+            };
+
+            private void Objects(IrType sent, IrType takes, Place place, Findings into, IReadOnlySet<string> read)
+            {
+                if (sent is IrRef s && takes is IrRef t && !paired.Add((s.Name, t.Name)))
+                    return;
+                var bk = KeysOf(sent, b);
+                var ck = KeysOf(takes, c);
+
+                // A base both admit, so far as filling it goes: every key either requires.
+                var entries = new List<(string Key, string Value)>();
+                foreach (var key in bk.Fields.Where(f => f.Presence == IrPresence.Always).Select(Named)
+                    .Concat(ck.Fields.Where(f => f.Presence == IrPresence.Always).Select(Named)).Distinct(StringComparer.Ordinal))
+                {
+                    if (Both(bk, ck, key) is { } value)
+                        entries.Add((key, value));
+                }
+
+                // A key the procedure requires that the application may leave out: the base without it, and with each other key the
+                // procedure reads, so that no variant that takes an object without keys admits it.
+                foreach (var required in ck.Fields.Where(f => f.Presence == IrPresence.Always))
+                {
+                    var key = Named(required);
+                    var held = bk[key];
+                    if (held is { Presence: IrPresence.Always })
+                        continue;
+                    var without = entries.Where(e => e.Key != key).ToList();
+                    var repair = Both(bk, ck, key) ?? Filler(required.Type, c);
+                    var kind = held is null ? IrChangeKind.FieldAdded : IrChangeKind.PresenceChanged;
+                    var before = held is null ? null : IrWireNames.Of(held.Presence);
+                    var after = held is null ? IrClaimText.Value(required.Type, required.Nullable) : IrWireNames.Of(IrPresence.Always);
+                    var tries = new List<List<(string, string)>> { without };
+                    foreach (var other in ck.Fields.Where(f => f.Name != key && without.All(e => e.Key != f.Name)))
+                    {
+                        if (Both(bk, ck, Named(other)) is { } value)
+                            tries.Add([.. without, (Named(other), value)]);
+                    }
+
+                    foreach (var attempt in tries)
+                    {
+                        var witness = place.Embed(Object(attempt));
+                        var repaired = repair is null ? null : place.Embed(Object([.. attempt, (key, repair)]));
+                        if (Offer(into, Cause.Required, kind, [.. place.Path, new IrPathKey(key)], before, after, witness, repaired))
+                            break;
+                    }
+                }
+
+                // A key the application may send as null that the procedure takes only with a value.
+                foreach (var field in ck.Fields.Where(f => !f.Nullable))
+                {
+                    var key = Named(field);
+                    var nullable = bk[key] is { } h ? h.Nullable : bk.Other is not null && bk.OtherNullable;
+                    if (!nullable)
+                        continue;
+                    var others = entries.Where(e => e.Key != key).ToList();
+                    var repair = Both(bk, ck, key);
+                    Offer(into, Cause.Narrowed, IrChangeKind.BecameNonNull, [.. place.Path, new IrPathKey(key)], null, null,
+                        place.Embed(Object([.. others, (key, "null")])), repair is null ? null : place.Embed(Object([.. others, (key, repair)])));
+                }
+
+                // A key the application may send that no read names any more.
+                if (ck.Other is null && !read.Contains("*"))
+                {
+                    foreach (var field in bk.Fields.Where(f => !read.Contains(Named(f))))
+                    {
+                        var key = Named(field);
+                        var others = entries.Where(e => e.Key != key).ToList();
+                        if (Filler(field.Type, b) is { } value)
+                        {
+                            Offer(into, Cause.Lost, IrChangeKind.FieldRemoved, [.. place.Path, new IrPathKey(key)], IrClaimText.Value(field.Type, field.Nullable), null,
+                                place.Embed(Object([.. others, (key, value)])), place.Embed(Object(others)));
+                        }
+                    }
+                }
+
+                // Each key both may hold, judged in turn inside the base.
+                foreach (var key in bk.Fields.Select(Named).Concat(ck.Fields.Select(Named)).Distinct(StringComparer.Ordinal))
+                {
+                    var (sentThere, takenThere) = (bk[key]?.Type ?? bk.Other, ck[key]?.Type ?? ck.Other);
+                    if (sentThere is null || takenThere is null)
+                        continue;
+                    var others = entries.Where(e => e.Key != key).ToList();
+                    Judge(sentThere, takenThere, Inside(place, new IrPathKey(key), v => Object([.. others, (key, v)])), into);
+                }
+
+                if (bk.Other is { } anyOther && ck.Other is { } takenOther)
+                {
+                    var key = Unused(bk, ck);
+                    Judge(anyOther, takenOther, Inside(place, new IrPathValues(), v => Object([.. entries, (key, v)])), into);
+                }
+            }
+
+            private static Place Inside(Place place, IrPathSegment segment, Func<string, string> wrap) =>
+                new([.. place.Path, segment], v => place.Embed(wrap(v)), place.Depth + 1);
+
+            private static string Unused(Keys bk, Keys ck)
+            {
+                for (var i = 0; ; i++)
+                {
+                    var key = i == 0 ? "k" : $"k{i}";
+                    if (bk[key] is null && ck[key] is null)
+                        return key;
+                }
+            }
+
+            /// <summary>A value both sides admit at a key of an object, as each types it there; null where there is none.</summary>
+            private string? Both(Keys bk, Keys ck, string key)
+            {
+                var (sent, sentNull) = bk[key] is { } h ? (h.Type, h.Nullable) : (bk.Other, bk.OtherNullable);
+                var (takes, takesNull) = ck[key] is { } t ? (t.Type, t.Nullable) : (ck.Other, ck.OtherNullable);
+                if (sent is null || takes is null)
+                    return null;
+                return Common(sent, takes) ?? (sentNull && takesNull ? "null" : null);
+            }
+
+            private void Arrays(IrArray sent, IrArray takes, Place place, Findings into)
+            {
+                var count = Math.Max(1, Math.Max(sent.MinItems ?? 0, takes.MinItems ?? 0));
+                var item = Common(sent.Items, takes.Items) ?? (sent.ItemsNullable && takes.ItemsNullable ? "null" : null);
+                string Of(int n, string? first = null) =>
+                    "[" + string.Join(",", Enumerable.Range(0, n).Select(i => i == 0 && first is not null ? first : item)) + "]";
+                var fits = takes.MaxItems is { } m ? Math.Min(count, m) : count;
+                var repair = item is null ? null : place.Embed(Of(fits));
+
+                var (fewest, most) = (sent.MinItems ?? 0, sent.MaxItems);
+                if (item is not null || fewest == 0)
+                {
+                    var bounds = (IrClaimText.Items(sent.MinItems, sent.MaxItems), IrClaimText.Items(takes.MinItems, takes.MaxItems));
+                    if (fewest < (takes.MinItems ?? 0))
+                        Offer(into, Cause.Narrowed, IrChangeKind.ItemsBoundsChanged, place.Path, bounds.Item1, bounds.Item2, place.Embed(Of(fewest)), repair);
+                    if (takes.MaxItems is { } limit && limit < 1000 && (most is null || most > limit) && item is not null)
+                        Offer(into, Cause.Narrowed, IrChangeKind.ItemsBoundsChanged, place.Path, bounds.Item1, bounds.Item2, place.Embed(Of(limit + 1)), repair);
+                }
+
+                if (sent.ItemsNullable && !takes.ItemsNullable && (count == 1 || item is not null))
+                    Offer(into, Cause.Narrowed, IrChangeKind.BecameNonNull, [.. place.Path, new IrPathItems()], null, null, place.Embed(Of(count, "null")), repair);
+
+                if (most is null || most >= count)
+                    Judge(sent.Items, takes.Items, Inside(place, new IrPathItems(), v => Of(count, v)), into);
+            }
+
+            private void Scalars(IrScalar sent, IrScalar takes, IrType all, Place place, Findings into)
+            {
+                var repair = Common(sent, all) ?? Filler(all, c);
+                foreach (var w in Targets(sent, takes).Concat(Candidates(sent, b)).Distinct(StringComparer.Ordinal))
+                {
+                    if (Admits(w, sent, b) != IrJsonAnswer.Yes || Admits(w, all, c) != IrJsonAnswer.No)
+                        continue;
+                    var (kind, before, after) = Reason(w, sent, takes);
+                    if (into.Witnessed.Any(f => f.Kind == kind && IrPath.Render(f.Path) == IrPath.Render(place.Path)))
+                        continue;
+                    Offer(into, Cause.Narrowed, kind, place.Path, before, after, place.Embed(w), repair is null ? null : place.Embed(repair));
+                }
+            }
+
+            /// <summary>Which of the procedure's facets a value refuses, as the change it shows, the application's claim before and the procedure's after.</summary>
+            private static (IrChangeKind Kind, string? Before, string? After) Reason(string text, IrScalar sent, IrScalar takes)
+            {
+                var was = sent.Facets ?? new IrFacets();
+                var now = takes.Facets ?? new IrFacets();
+                var type = (IrChangeKind.TypeChanged, Claim(sent), Claim(takes));
+                if (sent.Kind != takes.Kind)
+                    return type;
+                if (takes.Kind == IrScalarKind.Number)
+                {
+                    var fraction = text.Contains('.', StringComparison.Ordinal);
+                    if (IrIntegers.IsInteger(takes.Format) && fraction)
+                        return type;
+                    if (now.Digits is { } digits && !WithinDigits(text, digits))
+                        return (IrChangeKind.DigitsChanged, IrClaimText.Digits(was.Digits), IrClaimText.Digits(now.Digits));
+                    var (min, max) = Bounds(takes);
+                    if (min is not null && IrNumbers.Compare(text, min.Value) is var low && (low < 0 || (low == 0 && !min.Inclusive)))
+                        return (IrChangeKind.MinChanged, IrClaimText.Min(was.Min), IrClaimText.Min(min));
+                    if (max is not null && IrNumbers.Compare(text, max.Value) is var high && (high > 0 || (high == 0 && !max.Inclusive)))
+                        return (IrChangeKind.MaxChanged, IrClaimText.Max(was.Max), IrClaimText.Max(max));
+                }
+
+                if (takes.Kind is IrScalarKind.String or IrScalarKind.Date or IrScalarKind.Time or IrScalarKind.Datetime or IrScalarKind.Uuid)
+                {
+                    var length = (JsonDocument.Parse(text).RootElement.GetString() ?? throw new InvalidOperationException("a JSON string is a string")).Length;
+                    if (now.Length is { } most && length > most.Value)
+                        return (IrChangeKind.LengthChanged, IrClaimText.Length(was.Length), IrClaimText.Length(now.Length));
+                    if (now.MinLength is { } least && length < least.Value)
+                        return (IrChangeKind.MinLengthChanged, IrClaimText.MinLength(was.MinLength), IrClaimText.MinLength(now.MinLength));
+                }
+
+                if (now.Values is { } values)
+                {
+                    return was.Values is { } own
+                        ? (IrChangeKind.ValuesAdded, null, IrClaimText.Items(own.Items.Except(values.Items)))
+                        : (IrChangeKind.ValueSetAdded, null, IrClaimText.Items(values.Items));
+                }
+
+                return type;
+            }
+
+            private static bool WithinDigits(string text, IrDigits digits)
+            {
+                var point = text.IndexOf('.', StringComparison.Ordinal);
+                var fraction = point < 0 ? "" : text[(point + 1)..].TrimEnd('0');
+                var whole = (point < 0 ? text : text[..point]).TrimStart('-').TrimStart('0');
+                return fraction.Length <= digits.Scale && whole.Length <= digits.Precision - digits.Scale;
+            }
+
+            // ---- the witness --------------------------------------------------------------------------------------------
+
+            /// <summary>
+            /// Keeps a witness only where the baseline admits it whole, the candidate refuses it whole, and the candidate admits it
+            /// once repaired at the one place; and where its text is one the application sends and the procedure reads as sent: no
+            /// longer than either parameter's type, and ASCII at a <c>char</c> or <c>varchar</c> one, whose code page could change it.
+            /// </summary>
+            private bool Offer(Findings into, Cause cause, IrChangeKind kind, EquatableArray<IrPathSegment> path, string? before, string? after, string? witness, string? repaired, Form sent = Form.Other)
+            {
+                if (witness is null || repaired is null || !Fits(witness))
+                    return false;
+                if (Admits(witness, given.Type, b) != IrJsonAnswer.Yes || Admits(witness, taken.Type, c) != IrJsonAnswer.No || Admits(repaired, taken.Type, c) != IrJsonAnswer.Yes)
+                    return false;
+                into.Witnessed.Add(new Found(cause, kind, path, before, after, witness, sent));
+                return true;
+            }
+
+            private bool Fits(string text) => Fits(text, givenSql) && Fits(text, takenSql);
+
+            private static bool Fits(string text, IrType sql) => sql is not IrScalar scalar
+                || ((scalar.Facets?.Length is not { } length || text.Length <= length.Value)
+                    && (text.All(char.IsAscii) || !CodePaged(scalar.Sql ?? "")));
+
+            /// <summary>Whether a SQL type holds its text in a code page: <c>char</c> or <c>varchar</c>.</summary>
+            private static bool CodePaged(string sql) =>
+                sql.TrimStart().StartsWith("varchar", StringComparison.OrdinalIgnoreCase) || sql.TrimStart().StartsWith("char", StringComparison.OrdinalIgnoreCase);
+
+            private IrJsonAnswer Admits(string text, IrType type, IrDocument document)
+            {
+                if (!parsed.TryGetValue(text, out var element))
+                {
+                    try
+                    {
+                        using var parsedDocument = JsonDocument.Parse(text);
+                        element = parsedDocument.RootElement.Clone();
+                    }
+                    catch (JsonException)
+                    {
+                        element = null;
+                    }
+
+                    parsed[text] = element;
+                }
+
+                return element is { } value ? IrJsonValues.Admits(value, type, document) : IrJsonAnswer.No;
+            }
+
+            /// <summary>A value both types admit, from either's candidates; null where none is found.</summary>
+            private string? Common(IrType sent, IrType takes) =>
+                Candidates(sent, b).Concat(Candidates(takes, c))
+                    .FirstOrDefault(w => Admits(w, sent, b) == IrJsonAnswer.Yes && Admits(w, takes, c) == IrJsonAnswer.Yes);
+
+            /// <summary>A value <paramref name="type"/> admits, from its candidates; null where none is found.</summary>
+            private string? Filler(IrType type, IrDocument document) =>
+                Candidates(type, document).FirstOrDefault(w => Admits(w, type, document) == IrJsonAnswer.Yes);
+
+            /// <summary>Values a type is likely to admit, smallest first, each written as the generated function's <c>JSON.stringify</c> writes it.</summary>
+            private IEnumerable<string> Candidates(IrType type, IrDocument document, int depth = 0)
+            {
+                switch (type)
+                {
+                    case IrUnion union:
+                        // A number first: an inferred key that keeps a string and a number is read into a column that converts the
+                        // text, and every such column takes a small integer where it may refuse "x" (245 at int, 8169 at a GUID), so a
+                        // filler the baseline's procedure also takes is found first.
+                        foreach (var v in union.Variants.OrderBy(v => v is IrScalar { Kind: IrScalarKind.Number } ? 0 : 1).SelectMany(v => Candidates(v, document, depth)))
+                            yield return v;
+                        break;
+                    case IrAnyJson any:
+                        yield return "{}";
+                        yield return "[]";
+                        if (!any.ObjectOrArray)
+                        {
+                            yield return "\"x\"";
+                            yield return "0";
+                            yield return "true";
+                        }
+
+                        break;
+                    case IrRef reference when depth < 6 && document.Types.TryGetValue(reference.Name, out var named):
+                        var entries = new List<(string, string)>();
+                        foreach (var field in named.Fields.Where(f => f.Name is not null && f.Presence == IrPresence.Always))
+                        {
+                            var value = Candidates(field.Type, document, depth + 1).FirstOrDefault(w => Admits(w, field.Type, document) == IrJsonAnswer.Yes)
+                                ?? (field.Nullable ? "null" : null);
+                            if (value is null)
+                                yield break;
+                            entries.Add((Named(field), value));
+                        }
+
+                        yield return Object(entries);
+                        break;
+                    case IrRecord:
+                        yield return "{}";
+                        break;
+                    case IrArray array:
+                        if ((array.MinItems ?? 0) == 0)
+                            yield return "[]";
+                        var item = Candidates(array.Items, document, depth + 1).FirstOrDefault(w => Admits(w, array.Items, document) == IrJsonAnswer.Yes)
+                            ?? (array.ItemsNullable ? "null" : null);
+                        if (item is not null)
+                            yield return "[" + string.Join(",", Enumerable.Repeat(item, Math.Max(1, array.MinItems ?? 0))) + "]";
+                        break;
+                    case IrScalar scalar:
+                        foreach (var v in Scalar(scalar))
+                            yield return v;
+                        break;
+                    default:
+                        // A tuple, JSON text, an import or an unknown: no value is offered, so no witness is built through it.
+                        break;
+                }
+            }
+
+            private static IEnumerable<string> Scalar(IrScalar scalar)
+            {
+                var facets = scalar.Facets ?? new IrFacets();
+                foreach (var value in facets.Values?.Items ?? [])
+                    yield return value.IsString ? Quote(value.Text) : value.Text;
+                switch (scalar.Kind)
+                {
+                    case IrScalarKind.String:
+                        yield return Quote(new string('x', Math.Max(1, facets.MinLength?.Value ?? 0)));
+                        yield return "\"\"";
+                        break;
+                    case IrScalarKind.Date:
+                        yield return "\"2024-01-31\"";
+                        break;
+                    case IrScalarKind.Uuid:
+                        yield return "\"6f9619ff-8b86-4011-b42d-00c04fd430c8\"";
+                        break;
+                    case IrScalarKind.Number:
+                        yield return "0";
+                        yield return "1";
+                        if (facets.Min is { Inclusive: true } min && Canonical(min.Value) is { } least)
+                            yield return least;
+                        if (facets.Max is { Inclusive: true } max && Canonical(max.Value) is { } most)
+                            yield return most;
+                        break;
+                    case IrScalarKind.Boolean:
+                        yield return "true";
+                        yield return "false";
+                        break;
+                }
+            }
+
+            /// <summary>Values that may lie past what the procedure takes at a scalar place, each from a facet of either side.</summary>
+            private static IEnumerable<string> Targets(IrScalar sent, IrScalar takes)
+            {
+                var was = sent.Facets ?? new IrFacets();
+                var now = takes.Facets ?? new IrFacets();
+                switch (sent.Kind)
+                {
+                    case IrScalarKind.String:
+                        int?[] lengths = [now.Length?.Value + 1, now.MinLength?.Value - 1, was.Length?.Value, was.MinLength?.Value, 0, 1];
+                        foreach (var length in lengths.OfType<int>().Where(n => n is >= 0 and <= 8000))
+                            yield return Quote(new string('x', length));
+                        break;
+                    case IrScalarKind.Number:
+                        var numbers = new List<string?> { "0.5", "-1", "0", "1" };
+                        if (now.Max is { } max)
+                            numbers.AddRange([Step(max.Value, 1), max.Inclusive ? null : max.Value]);
+                        if (now.Min is { } min)
+                            numbers.AddRange([Step(min.Value, -1), min.Inclusive ? null : min.Value]);
+                        if (IrIntegers.IsInteger(takes.Format))
+                        {
+                            var (least, most) = IrIntegers.Range(takes.Format ?? throw new InvalidOperationException("an integer has its format"));
+                            numbers.AddRange([Step(most, 1), Step(least, -1)]);
+                        }
+
+                        if (now.Digits is { } digits)
+                        {
+                            numbers.Add("1" + new string('0', Math.Max(0, digits.Precision - digits.Scale)));
+                            numbers.Add("0." + new string('0', digits.Scale) + "1");
+                        }
+
+                        numbers.AddRange([was.Max?.Value, was.Min?.Value]);
+                        foreach (var number in numbers.OfType<string>().Select(Canonical).OfType<string>())
+                            yield return number;
+                        break;
+                    case IrScalarKind.Boolean:
+                        yield return "true";
+                        yield return "false";
+                        break;
+                }
+            }
+
+            /// <summary>A number moved by a whole step, where it is written without an exponent; null otherwise.</summary>
+            private static string? Step(string value, int by)
+            {
+                if (value.Contains('e', StringComparison.OrdinalIgnoreCase))
+                    return null;
+                var point = value.IndexOf('.', StringComparison.Ordinal);
+                var whole = BigInteger.Parse(point < 0 ? value : value[..point], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+                return (whole + by).ToString(CultureInfo.InvariantCulture) + (point < 0 ? "" : value[point..]);
+            }
+
+            /// <summary>
+            /// A number as <c>JSON.stringify</c> writes it, or null where it can't be sent exactly: one written with an exponent, or of
+            /// more than 15 significant digits, which a JavaScript number may not hold.
+            /// </summary>
+            private static string? Canonical(string number)
+            {
+                if (number.Contains('e', StringComparison.OrdinalIgnoreCase))
+                    return null;
+                var negative = number.StartsWith('-');
+                var body = negative ? number[1..] : number;
+                var point = body.IndexOf('.', StringComparison.Ordinal);
+                var whole = (point < 0 ? body : body[..point]).TrimStart('0');
+                var fraction = point < 0 ? "" : body[(point + 1)..].TrimEnd('0');
+                if ((whole + fraction).TrimStart('0').Length > 15)
+                    return null;
+                var text = (whole.Length == 0 ? "0" : whole) + (fraction.Length > 0 ? "." + fraction : "");
+                return negative && text != "0" ? "-" + text : text;
+            }
+
+            private static string Object(IEnumerable<(string Key, string Value)> entries) =>
+                "{" + string.Join(",", entries.Select(e => Quote(e.Key) + ":" + e.Value)) + "}";
+
+            private static string Quote(string text)
+            {
+                var builder = new StringBuilder("\"");
+                foreach (var ch in text)
+                {
+                    _ = ch switch
+                    {
+                        '"' => builder.Append("\\\""),
+                        '\\' => builder.Append("\\\\"),
+                        < ' ' => builder.Append(CultureInfo.InvariantCulture, $"\\u{(int)ch:x4}"),
+                        _ => builder.Append(ch),
+                    };
+                }
+
+                return builder.Append('"').ToString();
+            }
+
+            // ---- inclusion ------------------------------------------------------------------------------------------------
+
+            /// <summary>A key's name: an object's keys are named; only a row's unnamed columns aren't, and they are never keys here.</summary>
+            private static string Named(IrField field) => field.Name ?? throw new InvalidOperationException("an object's key has a name");
+
+            /// <summary>The variants a type sent stands for: a union's, and JSON of any kind as each kind of it.</summary>
+            private static IEnumerable<IrType> Expand(IrType type) => type switch
+            {
+                IrUnion union => union.Variants.SelectMany(Expand),
+                IrAnyJson any => any.ObjectOrArray ? [AnyObject, AnyArray] : [AnyObject, AnyArray, new IrScalar(IrScalarKind.String, null, null), new IrScalar(IrScalarKind.Number, null, null), new IrScalar(IrScalarKind.Boolean, null, null)],
+                _ => [type],
+            };
+
+            private static readonly IrRecord AnyObject = new(new IrAnyJson(), [AnyNull]);
+
+            private static readonly IrArray AnyArray = new(new IrAnyJson()) { ItemsNullableBecause = [AnyNull] };
+
+            /// <summary>A type as a claim in words, saying of the kinds any JSON stands for which kind each is.</summary>
+            private static string Claim(IrType type) =>
+                ReferenceEquals(type, AnyObject) ? "any JSON object" : ReferenceEquals(type, AnyArray) ? "any JSON array" : IrClaimText.Type(type);
+
+            private static IEnumerable<IrType> Flatten(IrType type) => type is IrUnion union ? union.Variants.SelectMany(Flatten) : [type];
+
+            private enum Form
+            {
+                Object,
+                Array,
+                String,
+                Number,
+                Boolean,
+                Other,
+            }
+
+            private static Form Shape(IrType type) => type switch
+            {
+                IrRef or IrRecord => Form.Object,
+                IrArray or IrTuple => Form.Array,
+                IrScalar { Kind: IrScalarKind.String or IrScalarKind.Date or IrScalarKind.Time or IrScalarKind.Datetime or IrScalarKind.Uuid } => Form.String,
+                IrScalar { Kind: IrScalarKind.Number } => Form.Number,
+                IrScalar { Kind: IrScalarKind.Boolean } => Form.Boolean,
+                _ => Form.Other,
+            };
+
+            /// <summary>
+            /// Whether every value <paramref name="sent"/> admits is one <paramref name="takes"/> admits, shown from the types alone: a
+            /// variant sent within one variant taken. False where it can't be shown, which the witness then decides.
+            /// </summary>
+            private bool Included(IrType sent, IrType takes)
+            {
+                if (sent is IrUnion or IrAnyJson)
+                    return Expand(sent).All(v => Included(v, takes));
+                if (takes is IrUnion union)
+                    return union.Variants.Any(v => Included(sent, v));
+                if (takes is IrAnyJson any)
+                    return !any.ObjectOrArray || Shape(sent) is Form.Object or Form.Array;
+                if (Shape(sent) != Shape(takes))
+                    return false;
+                switch (sent, takes)
+                {
+                    case (IrRef or IrRecord, IrRef or IrRecord):
+                        if (!proving.Add((sent, takes)))
+                            return true;
+                        return ObjectIncluded(KeysOf(sent, b), KeysOf(takes, c));
+                    case (IrArray s, IrArray t):
+                        return (s.MinItems ?? 0) >= (t.MinItems ?? 0) && (t.MaxItems is not { } most || s.MaxItems <= most)
+                            && (!s.ItemsNullable || t.ItemsNullable) && Included(s.Items, t.Items);
+                    case (IrScalar s, IrScalar t):
+                        return ScalarIncluded(s, t);
+                    default:
+                        return sent == takes;
+                }
+            }
+
+            private bool ObjectIncluded(Keys sent, Keys takes)
+            {
+                foreach (var field in takes.Fields)
+                {
+                    var held = sent[Named(field)];
+                    if (field.Presence == IrPresence.Always && held is not { Presence: IrPresence.Always })
+                        return false;
+                    if (held is null && sent.Other is { } other && !(Included(other, field.Type) && (!sent.OtherNullable || field.Nullable)))
+                        return false;
+                }
+
+                foreach (var field in sent.Fields)
+                {
+                    var (there, nullable) = takes[Named(field)] is { } t ? (t.Type, t.Nullable) : (takes.Other, takes.OtherNullable);
+                    if (there is null || !Included(field.Type, there) || (field.Nullable && !nullable))
+                        return false;
+                }
+
+                // A key the application sends that neither type lists is lost where the procedure's object is closed: no read names
+                // it, and none did, so nothing the application relied on is set aside.
+                return sent.Other is not { } anyOther || takes.Other is not { } takenOther || (Included(anyOther, takenOther) && (!sent.OtherNullable || takes.OtherNullable));
+            }
+
+            private static bool ScalarIncluded(IrScalar sent, IrScalar takes)
+            {
+                var was = sent.Facets ?? new IrFacets();
+                var now = takes.Facets ?? new IrFacets();
+                if (sent.Kind != takes.Kind)
+                    return takes.Kind == IrScalarKind.String && now.IsEmpty;
+                if (now.Length is { } length && !(was.Length is { } held && LengthWithin(held, length)))
+                    return false;
+                if (now.MinLength is { } least && was.MinLength?.Implies(least) != true)
+                    return false;
+                if (now.Values is { } values && !(was.Values is { Match: IrValueMatch.Exact } own
+                    && own.Items.All(i => values.Items.Any(v => v.IsString == i.IsString && (i.IsString ? v.Text == i.Text : IrNumbers.Compare(v.Text, i.Text) == 0)))))
+                {
+                    return false;
+                }
+
+                if (sent.Kind != IrScalarKind.Number)
+                    return true;
+                if (IrIntegers.IsInteger(takes.Format) && !IrIntegers.IsInteger(sent.Format))
+                    return false;
+                if (now.Digits is { } digits && !(was.Digits is { } own2 && own2.Scale <= digits.Scale && own2.Precision - own2.Scale <= digits.Precision - digits.Scale))
+                    return false;
+                var (sentMin, sentMax) = Bounds(sent);
+                var (takenMin, takenMax) = Bounds(takes);
+                return (takenMin is null || (sentMin is { } low && !Below(low, takenMin)))
+                    && (takenMax is null || (sentMax is { } high && !Above(high, takenMax)));
+
+                static bool Below(IrBound value, IrBound least) => IrNumbers.Compare(value.Value, least.Value) is var order && (order < 0 || (order == 0 && !least.Inclusive && value.Inclusive));
+
+                static bool Above(IrBound value, IrBound most) => IrNumbers.Compare(value.Value, most.Value) is var order && (order > 0 || (order == 0 && !most.Inclusive && value.Inclusive));
+            }
+
+            /// <summary>A number type's bounds, its own or its integer format's, the tighter of the two.</summary>
+            private static (IrBound? Min, IrBound? Max) Bounds(IrScalar scalar)
+            {
+                var facets = scalar.Facets ?? new IrFacets();
+                if (!IrIntegers.IsInteger(scalar.Format))
+                    return (facets.Min, facets.Max);
+                var (least, most) = IrIntegers.Range(scalar.Format ?? throw new InvalidOperationException("an integer has its format"));
+                var source = new IrFactSource(IrFactSourceKind.Type, "");
+                var min = facets.Min is { } m && IrNumbers.Compare(m.Value, least) >= 0 ? m : new IrBound(least, true, source);
+                var max = facets.Max is { } n && IrNumbers.Compare(n.Value, most) <= 0 ? n : new IrBound(most, true, source);
+                return (min, max);
+            }
+
+            /// <summary>
+            /// Whether every string of at most <paramref name="held"/> is of at most <paramref name="length"/>: in the same unit, by
+            /// number; at most n UTF-16 units are at most n code points; at most n code points are at most 2n UTF-16 units.
+            /// </summary>
+            private static bool LengthWithin(IrLength held, IrLength length)
+            {
+                if (length.IsFixed)
+                    return held.IsFixed && held.Value == length.Value && (held.Unit, held.Encoding) == (length.Unit, length.Encoding);
+                return (held.Unit, length.Unit) switch
+                {
+                    var (x, y) when x == y && held.Encoding == length.Encoding => held.Value <= length.Value,
+                    (IrLengthUnit.Utf16, IrLengthUnit.CodePoints) => held.Value <= length.Value,
+                    (IrLengthUnit.CodePoints, IrLengthUnit.Utf16) => 2L * held.Value <= length.Value,
+                    _ => false,
+                };
+            }
+        }
+    }
+}

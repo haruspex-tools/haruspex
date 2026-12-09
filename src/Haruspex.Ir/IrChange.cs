@@ -78,6 +78,7 @@ public readonly record struct IrChange(IrChangeKind Kind, string Object, string 
         IrChangeKind.ValuesRemoved => $"value set shrank: removed {Before}",
         IrChangeKind.ValueSetAdded => $"now drawn from a value set ({After})",
         IrChangeKind.ValueSetRemoved => $"no longer drawn from a value set (was {Before})",
+        IrChangeKind.ContentUndecided => "can't be shown either way to take what was sent",
         IrChangeKind.ValueMatchChanged => $"value set's match changed from {Before} to {After}",
         IrChangeKind.BuildsChanged => After == "true" ? "now declared a build" : "no longer declared a build",
         IrChangeKind.FoldersChanged => After == "true" ? "now read" : "no longer read",

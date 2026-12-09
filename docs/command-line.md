@@ -431,7 +431,9 @@ Each change is said as `check` says a change of claim, with why the running appl
 rules, for results and for parameters, are in [the configuration](configuration.md#the-baseline-baseline). A change it would
 fail on is shipped in two steps (expand, then contract): first one it can take, such as a new column beside the old, then the
 rest once it has been redeployed. A function whose return shape changes, one result becoming `{ result1, result2 }`, is a
-warning (HAR6028): the running application keeps its own functions, but each call changes when it is next built.
+warning (HAR6028): the running application keeps its own functions, but each call changes when it is next built. A JSON
+parameter's content is judged too: a refusal names a value the running application may send that the database fails on
+or loses, and a key it no longer reads is a warning (HAR6049). `generate --baseline` judges a parameter's SQL type only.
 
 The baseline is given with `--baseline` or `"baseline"` in the config file, for one module at a time. It is read as a source is,
 with the module's config file, or from an IR file this version wrote. The comparison with the output folder is still made,

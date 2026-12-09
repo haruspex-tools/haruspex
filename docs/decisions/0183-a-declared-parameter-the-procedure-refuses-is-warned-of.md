@@ -68,8 +68,9 @@ says nothing.
 **Consequences.** HAR2107 is given where a declaration and the procedure disagree. The fixture `tests/fixtures/waybills` holds each warning and
 each case left silent, and `DeclaredContradictionObservationTests` calls each procedure with each value named and holds that it
 fails, then with the remedy in the SQL applied and holds that it doesn't. No corpus declares a parameter's JSON, so no corpus
-gains a warning; `parcels.quote_options` reads its declared parameter lax only, so it gains none. Comparing a declaration with an
-inferred schema for content inclusion, as `check --baseline` compares types, is a later slice's.
+gains a warning; `parcels.quote_options` reads its declared parameter lax only, so it gains none. `check --baseline` judges a
+parameter's content by a value of the same kind
+([decision 0185](0185-a-baseline-s-json-content-is-judged-by-a-witness.md)).
 
 **Alternatives.**
 - *Compare the translated declaration with the inferred schema.* Simpler, but the translation is wider than the schema, so it

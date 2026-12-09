@@ -1,0 +1,184 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Haruspex.DifferentialTests.Server;
+using Haruspex.Emit.Mssql;
+using Haruspex.Ir;
+
+namespace Haruspex.DifferentialTests;
+
+/// <summary>
+/// A JSON parameter's content judged by <c>check --baseline</c> (<see cref="IrFitOptions.Content"/>), held to the server. Each
+/// finding quotes a witness: a value the application built against the baseline may send, which the candidate's content refuses.
+/// The witness is sent through the baseline's own generated function, whose schema checks it first, to the baseline's procedure,
+/// which takes it and gives back what it read; then to the candidate's, which must fail on it, or give back something else, as
+/// the finding says (docs/decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md). A key the candidate no longer
+/// reads is set aside: its witness returns from both, without the key's value. Each error is observed again with <c>ANSI_WARNINGS</c> and
+/// <c>ARITHABORT</c> off, a caller's settings the generated function doesn't make.
+/// </summary>
+public partial class BaselineFitTests
+{
+    /// <summary>How the candidate ends on a finding's witness: an error, a value read otherwise than the baseline reads it, or the same.</summary>
+    private sealed record Witnessed(string Finding, int? Error = null, bool Lost = false, bool LostWithOptionsOff = false);
+
+    /// <summary>A procedure as the application knew it and as the database now defines it, each returning first what it read.</summary>
+    private sealed record ContentPair(string Name, string Baseline, string Candidate, Witnessed[] Findings)
+    {
+        public string Id => Baseline.Split(' ', 4)[2];
+
+        public string Parameter => Regex.Match(Baseline, "@(\\w+)").Groups[1].Value;
+    }
+
+    private static readonly ContentPair[] ContentPairs =
+    [
+        new("a key read strict",
+            "CREATE PROCEDURE drift.cj_lines @lines nvarchar(max) AS SELECT sku, qty FROM OPENJSON(@lines) WITH (sku varchar(20) '$.sku', qty smallint '$.qty');",
+            "CREATE PROCEDURE drift.cj_lines @lines nvarchar(max) AS SELECT sku, qty FROM OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty smallint '$.qty');",
+            [
+                new("refused: drift.cj_lines parameters[\"@lines\"]<json>.sku: presence changed from optional to always", Error: 13608),
+                new("refused: drift.cj_lines parameters[\"@lines\"]<json>[]: became non-null", Error: 13608),
+                new("refused: drift.cj_lines parameters[\"@lines\"]<json>[].sku: presence changed from optional to always", Error: 13608),
+            ]),
+        new("a shorter column",
+            "CREATE PROCEDURE drift.cj_cut @lines nvarchar(max) AS SELECT sku FROM OPENJSON(@lines) WITH (sku varchar(20) '$.sku');",
+            "CREATE PROCEDURE drift.cj_cut @lines nvarchar(max) AS SELECT sku FROM OPENJSON(@lines) WITH (sku varchar(10) '$.sku');",
+            [
+                new("refused: drift.cj_cut parameters[\"@lines\"]<json>.sku: length changed from at most 20 to at most 10", Lost: true),
+                new("refused: drift.cj_cut parameters[\"@lines\"]<json>[].sku: length changed from at most 20 to at most 10", Lost: true),
+            ]),
+        new("a narrower integer",
+            "CREATE PROCEDURE drift.cj_range @lines nvarchar(max) AS SELECT qty FROM OPENJSON(@lines) WITH (qty smallint '$.qty');",
+            "CREATE PROCEDURE drift.cj_range @lines nvarchar(max) AS SELECT qty FROM OPENJSON(@lines) WITH (qty tinyint '$.qty');",
+            [
+                new("refused: drift.cj_range parameters[\"@lines\"]<json>.qty: lower bound changed from at least -32768 to at least 0", Error: 244, LostWithOptionsOff: true),
+                new("refused: drift.cj_range parameters[\"@lines\"]<json>.qty: upper bound changed from at most 32767 to at most 255", Error: 244, LostWithOptionsOff: true),
+                new("refused: drift.cj_range parameters[\"@lines\"]<json>[].qty: lower bound changed from at least -32768 to at least 0", Error: 244, LostWithOptionsOff: true),
+                new("refused: drift.cj_range parameters[\"@lines\"]<json>[].qty: upper bound changed from at most 32767 to at most 255", Error: 244, LostWithOptionsOff: true),
+            ]),
+        new("fewer digits",
+            "CREATE PROCEDURE drift.cj_digits @load nvarchar(max) AS SELECT weight FROM OPENJSON(@load) WITH (weight decimal(9, 2) '$.weight');",
+            "CREATE PROCEDURE drift.cj_digits @load nvarchar(max) AS SELECT weight FROM OPENJSON(@load) WITH (weight decimal(9, 1) '$.weight');",
+            [
+                new("refused: drift.cj_digits parameters[\"@load\"]<json>.weight: digits changed from precision 9, scale 2 to precision 9, scale 1", Lost: true),
+                new("refused: drift.cj_digits parameters[\"@load\"]<json>[].weight: digits changed from precision 9, scale 2 to precision 9, scale 1", Lost: true),
+            ]),
+        new("a kind no read keeps at an optional key",
+            "CREATE PROCEDURE drift.cj_limits @options nvarchar(max) AS DECLARE @limits nvarchar(max) = JSON_QUERY(@options, '$.limits'); SELECT @limits AS limits;",
+            "CREATE PROCEDURE drift.cj_limits @options nvarchar(max) AS DECLARE @limits nvarchar(max) = JSON_VALUE(@options, '$.limits'); SELECT @limits AS limits;",
+            [
+                new("refused: drift.cj_limits parameters[\"@options\"]<json>.limits: type changed from any JSON object to one of string, number, boolean", Lost: true),
+                new("refused: drift.cj_limits parameters[\"@options\"]<json>.limits: type changed from any JSON array to one of string, number, boolean", Lost: true),
+            ]),
+        new("a kind a strict read fails on at a required key",
+            "CREATE PROCEDURE drift.cj_mode @options nvarchar(max) AS DECLARE @mode nvarchar(max) = JSON_QUERY(@options, '$.mode'); SELECT @mode AS mode;",
+            "CREATE PROCEDURE drift.cj_mode @options nvarchar(max) AS DECLARE @mode nvarchar(max) = JSON_VALUE(@options, 'strict $.mode'); SELECT @mode AS mode;",
+            [
+                new("refused: drift.cj_mode parameters[\"@options\"]<json>.mode: presence changed from optional to always", Error: 13608),
+                new("refused: drift.cj_mode parameters[\"@options\"]<json>.mode: type changed from any JSON object to one of string, number, boolean", Error: 13623),
+                new("refused: drift.cj_mode parameters[\"@options\"]<json>.mode: type changed from any JSON array to one of string, number, boolean", Error: 13623),
+            ]),
+        new("a parameter first read as JSON",
+            "CREATE PROCEDURE drift.cj_plain @options nvarchar(max) AS SELECT @options AS options;",
+            "CREATE PROCEDURE drift.cj_plain @options nvarchar(max) AS DECLARE @mode nvarchar(10) = JSON_VALUE(@options, 'strict $.mode'); SELECT @mode AS mode;",
+            [
+                new("refused: drift.cj_plain parameters[\"@options\"]<json>.mode: added (one of string, number, boolean, nullable)", Error: 13608),
+                new("refused: drift.cj_plain parameters[\"@options\"]<json>.mode: type changed from any JSON object to one of string, number, boolean", Error: 13623),
+                new("refused: drift.cj_plain parameters[\"@options\"]<json>.mode: type changed from any JSON array to one of string, number, boolean", Error: 13623),
+                new("refused: drift.cj_plain parameters[\"@options\"]<json>.mode: length changed from none to at most 4000", Error: 13625),
+                new("refused: drift.cj_plain parameters[\"@options\"]<json>: type changed from any JSON array to the object CjPlainOptions", Error: 13608),
+                new("refused: drift.cj_plain parameters[\"@options\"]<json>: type changed from string to the object CjPlainOptions", Error: 13609),
+            ]),
+        new("a key no longer read",
+            "CREATE PROCEDURE drift.cj_unread @lines nvarchar(max) AS SELECT note, sku FROM OPENJSON(@lines) WITH (sku varchar(20) '$.sku', note nvarchar(50) '$.note');",
+            "CREATE PROCEDURE drift.cj_unread @lines nvarchar(max) AS SELECT CAST(NULL AS nvarchar(50)) AS note, sku FROM OPENJSON(@lines) WITH (sku varchar(20) '$.sku');",
+            [
+                new("ignored: drift.cj_unread parameters[\"@lines\"]<json>.note: removed (one of string, number, boolean, nullable)", Lost: true),
+                new("ignored: drift.cj_unread parameters[\"@lines\"]<json>[].note: removed (one of string, number, boolean, nullable)", Lost: true),
+            ]),
+    ];
+
+    private static IrDocument ContentModule(Func<ContentPair, string> procedure) =>
+        InferProcedure.Infer("drift.*", [("schema.sql", "CREATE SCHEMA drift;"), .. ContentPairs.Select((p, i) => ($"c{i}.sql", procedure(p)))]);
+
+    private static IReadOnlyList<IrFitFinding> ContentFindings(IrDocument baselines, IrDocument candidates) =>
+        [.. IrFit.Of(baselines, candidates, new IrFitOptions { Content = true }).Where(f => f.Change.Path.Contains("<json>", StringComparison.Ordinal))];
+
+    [GeneratedRegex("may send (?<witness>.+?)(, which|, and) ")]
+    private static partial Regex Witness();
+
+    private static string WitnessOf(IrFitFinding finding) => Witness().Match(finding.Why).Groups["witness"].Value;
+
+    [Fact]
+    public void Each_content_pair_has_the_findings_it_is_written_with()
+    {
+        var findings = ContentFindings(ContentModule(p => p.Baseline), ContentModule(p => p.Candidate));
+
+        Assert.All(ContentPairs, p => Assert.Equal(
+            string.Join('\n', p.Findings.Select(w => w.Finding)), string.Join('\n', findings.Where(f => f.Change.Object == p.Id).Select(f => f.ToString()))));
+    }
+
+    /// <summary>
+    /// Each witness, sent through the baseline's function: the baseline's procedure takes it, and the candidate's fails on it with
+    /// the error the row names, gives back another value than the baseline's (lost), which for a key no longer read is all: nothing fails.
+    /// </summary>
+    [Fact]
+    public async Task Each_witness_is_taken_by_the_baseline_and_failed_on_or_lost_by_the_candidate()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var baselines = ContentModule(p => p.Baseline);
+        var findings = ContentFindings(baselines, ContentModule(p => p.Candidate));
+        var cases = ContentPairs.SelectMany(p => findings.Where(f => f.Change.Object == p.Id).Zip(p.Findings, (f, w) => (Pair: p, Finding: f, Expected: w))).ToList();
+        var calls = cases.Select(c => new GeneratedFunctions.Call(
+            c.Finding.ToString(),
+            MssqlEmitter.FunctionName(baselines.Objects.Single(o => o.Id == c.Pair.Id).Name),
+            new Dictionary<string, object?> { [c.Pair.Parameter] = Argument(baselines, c.Pair, WitnessOf(c.Finding)) })).ToList();
+
+        var before = await GeneratedFunctions.RunAsync(server, baselines, [Schema, .. ContentPairs.Select(p => p.Baseline)], calls, token);
+        // One call at a time: a conversion error dooms the transaction the calls share, and every later call fails on it.
+        var after = new List<GeneratedFunctions.Response>();
+        foreach (var call in calls)
+            after.AddRange(await GeneratedFunctions.RunAsync(server, baselines, [Schema, .. ContentPairs.Select(p => p.Candidate)], [call], token));
+
+        Assert.All(cases.Zip(before, after), x =>
+        {
+            var ((_, finding, expected), was, now) = x;
+            Assert.True(was.Error is null, $"{finding}: the baseline failed on {WitnessOf(finding)}: {was.Error}");
+            var ends = now.Error is { IsRequestError: true } error ? $"! {error.Number}" : now.Error is { } other ? $"! {other.Name}" : First(now) == First(was) ? "kept" : "lost";
+            var meant = expected.Error is { } number ? $"! {number}" : expected.Lost ? "lost" : "kept";
+            Assert.True(meant == ends, $"{finding}: {WitnessOf(finding)} gave {ends} ({First(was)} then {First(now)}), not {meant}");
+        });
+    }
+
+    /// <summary>
+    /// Each error a witness gives, given again with the caller's <c>ANSI_WARNINGS</c> and <c>ARITHABORT</c> off: an error still, or
+    /// where the row says so, a value read otherwise than the baseline reads it, which is lost and refused as well.
+    /// </summary>
+    [Fact]
+    public async Task Each_witness_error_is_an_error_or_a_loss_whatever_the_session_s_options()
+    {
+        const string Off = "SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; ";
+        var findings = ContentFindings(ContentModule(p => p.Baseline), ContentModule(p => p.Candidate));
+        var wrong = new List<string>();
+        foreach (var pair in ContentPairs)
+        {
+            foreach (var (finding, expected) in findings.Where(f => f.Change.Object == pair.Id).Zip(pair.Findings).Where(x => x.Second.Error is not null))
+            {
+                var call = $"{Off}EXEC {pair.Id} @{pair.Parameter} = N'{WitnessOf(finding).Replace("'", "''", StringComparison.Ordinal)}';";
+                var was = await ObservedCall.Run(server, [Schema, pair.Baseline], call);
+                var now = await ObservedCall.Run(server, [Schema, pair.Candidate], call);
+                var ends = now.Error is { } number ? $"! {number}" : now.Sets.SequenceEqual(was.Sets) ? "kept" : "lost";
+                var meant = expected.LostWithOptionsOff ? "lost" : $"! {expected.Error}";
+                if (was.Error is not null || ends != meant)
+                    wrong.Add($"{finding}: {WitnessOf(finding)} gave {was.Error?.ToString(CultureInfo.InvariantCulture) ?? string.Join(" ", was.Sets)} then {ends} ({string.Join(" ", now.Sets)}), not {meant}");
+            }
+        }
+
+        Assert.True(wrong.Count == 0, string.Join('\n', wrong));
+    }
+
+    /// <summary>The value the function takes: the witness parsed, or its text where the baseline's parameter is a string.</summary>
+    private static object Argument(IrDocument baselines, ContentPair pair, string witness) =>
+        baselines.Objects.Single(o => o.Id == pair.Id).Parameters.Single().JsonContent is null
+            ? witness
+            : JsonDocument.Parse(witness).RootElement.Clone();
+}

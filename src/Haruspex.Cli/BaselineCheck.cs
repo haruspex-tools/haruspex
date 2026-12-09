@@ -19,7 +19,7 @@ internal static class BaselineCheck
         var application = baseline.Document;
         var database = module.Database;
         var notChecked = NotChecked(application, database, baseline.IsIr);
-        var findings = IrFit.Of(application, database, new IrFitOptions { StrictObjects = module.Config.Objects == ObjectsPolicy.Strict })
+        var findings = IrFit.Of(application, database, new IrFitOptions { StrictObjects = module.Config.Objects == ObjectsPolicy.Strict, Content = true })
             .Where(f => !notChecked.ContainsKey(f.Change.Object));
         return
         [
@@ -64,10 +64,22 @@ internal static class BaselineCheck
     private static Diagnostic Said(EmittedModule module, IrFitFinding finding)
     {
         var obj = module.Database.Objects.FirstOrDefault(o => o.Id == finding.Change.Object);
+        if (finding.Verdict == IrFitVerdict.Ignored && InContent(finding.Change))
+        {
+            var then = finding.Change.Kind == IrChangeKind.ContentUndecided
+                ? "It isn't refused: make sure the procedure takes what the application already running sends"
+                : "Nothing fails: the application already running sends it until it is redeployed";
+            return At(module, obj, CliCodes.BaselineContentNotRefused, $"{finding.Change}, and {finding.Why}. {then}.");
+        }
+
         return finding.Verdict == IrFitVerdict.Refused
             ? At(module, obj, CliCodes.BaselineRefused, $"{finding.Change}, and {finding.Why}. The application already running, built against the baseline, would fail: ship a change it can take first, and this one once it is redeployed.{ExplainPointer.Of(module, finding.Change)}")
             : At(module, obj, CliCodes.BaselineIgnored, $"{finding.Change}, and {finding.Why}. The application already running sets it aside until it is redeployed.");
     }
+
+    /// <summary>Whether a change lies in a parameter's JSON content (decision 0185), whose findings check never sets aside as HAR6027.</summary>
+    private static bool InContent(IrChange change) =>
+        change.Path.StartsWith("parameters[", StringComparison.Ordinal) && change.Path.Contains("<json>", StringComparison.Ordinal);
 
     /// <summary>
     /// Each procedure whose function returns another shape than the baseline's did (decision 0060): one result returned itself

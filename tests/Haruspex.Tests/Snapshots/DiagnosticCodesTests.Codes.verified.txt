@@ -199,3 +199,4 @@ HAR6044 E Several sources name a project or a package [Haruspex.Cli.CliCodes.Sou
 HAR6045 E A file haruspex would write breaks its schema [Haruspex.Cli.CliCodes.NotConformant]
 HAR6047 W A deprecated name on the command line [Haruspex.Cli.CliCodes.DeprecatedName]
 HAR6048 W Results or claims that don't hold of the baseline [Haruspex.Cli.CliCodes.ClaimsOutOfEffect]
+HAR6049 W JSON a parameter's procedure sets aside or may not take [Haruspex.Cli.CliCodes.BaselineContentNotRefused]

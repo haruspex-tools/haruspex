@@ -124,3 +124,7 @@ that becomes two branches' one row, and one that becomes two branches' where one
 now holds an `xml` schema collection's and a CLR type's definition where the source proves it, so a typed `xml` or CLR value fits
 where both documents hold its definition alike, and is refused, naming what changed, where they differ. Where either holds none,
 it is refused as before. A table type's CLR column, which fitted on its name alone, is now held to the same rule.
+
+**Amended** (8 Dec 2026, [decision 0185](0185-a-baseline-s-json-content-is-judged-by-a-witness.md)). Under `check`, a JSON
+parameter's content is judged too: a change the database fails on or loses, for a value the baseline's content admits, is
+refused with that value; a key no longer read is warned of.

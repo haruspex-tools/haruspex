@@ -10,4 +10,13 @@ public readonly record struct IrFitOptions
     /// docs/decisions/0063-a-function-ignores-result-sets-after-those-it-knows.md).
     /// </summary>
     public bool StrictObjects { get; init; }
+
+    /// <summary>
+    /// Whether a parameter's JSON content, declared or inferred, is judged: what the application may send against what the
+    /// procedure now takes. <c>check --baseline</c> asks for it; the combining of <c>generate --baseline</c> doesn't, since a
+    /// combined parameter whose content the two databases give otherwise is a string, which moves a refusal to the server by design
+    /// (docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md). Why:
+    /// docs/decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md.
+    /// </summary>
+    public bool Content { get; init; }
 }
