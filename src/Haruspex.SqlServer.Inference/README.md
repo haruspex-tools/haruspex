@@ -2750,7 +2750,7 @@ certain to run fails on:
 - **The value.** Built to reach the place (`ParameterReads.Refusals`): an object for each key, a one-item array or the object itself
   for each row, each key the declaration requires and each key a strict read on the way requires filled with a value the reads
   there take, and at the place the value it fails on: a kind, `"x"` (repeated to the declaration's least length), `0.5` at
-  an integer type, a number written with an exponent (`1e+21` at an integer type or `bit`, `1e-7` at a decimal or money), or the
+  an integer type or `bit`, a number written with an exponent (`1e+21` at an integer type or `bit`, `1e-7` at a decimal or money), or the
   nearest number past the column's range on each side (`ParameterReads.Search.Past`).
 - **Past the range, by the session.** A number past a column's range fails the call only where `ANSI_WARNINGS` or `ARITHABORT`
   is on, so it is named only where the config file declares one of them on (`SessionOptions.OverflowIsAnError`) and neither the

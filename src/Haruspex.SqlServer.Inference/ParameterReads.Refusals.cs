@@ -154,14 +154,14 @@ internal static partial class ParameterReads
             }
 
             // A value only some of whose kind fails: a string that isn't a number, a date or a GUID, at any length, and a number with a
-            // fraction at an integer type (observed under either session: A_value_a_with_column_can_t_convert_fails_whatever_the_session_s_options);
+            // fraction at an integer type or bit (observed under either session: A_value_a_with_column_can_t_convert_fails_whatever_the_session_s_options);
             // and a number past the column's range, or written with an exponent (Past).
             foreach (var conversion in node.Converts)
             {
                 var name = conversion.Type.BuiltIn.ToString();
                 if (conversion.Type.Type?.Family is TypeFamily.Integer or TypeFamily.Decimal or TypeFamily.Money or TypeFamily.Approximate or TypeFamily.Bit or TypeFamily.DateAndTime or TypeFamily.Uuid)
                     Add(Category.Conversion, conversion.By, name, new Candidate($"a string that doesn't convert to {name}", "\"x\""));
-                if (conversion.Type.Type?.Family is TypeFamily.Integer)
+                if (conversion.Type.Type?.Family is TypeFamily.Integer or TypeFamily.Bit)
                     Add(Category.Conversion, conversion.By, name, new Candidate("a number with a fraction", "0.5"));
                 foreach (var candidate in Past(conversion.Type, name, exponents))
                     Add(Category.Conversion, conversion.By, name, candidate);

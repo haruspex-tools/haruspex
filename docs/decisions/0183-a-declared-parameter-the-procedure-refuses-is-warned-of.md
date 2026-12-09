@@ -83,9 +83,9 @@ inferred schema for content inclusion, as `check --baseline` compares types, is 
 - *Shorten a long value, with the whole in `explain`.* `explain` reads only the IR, so keeping the value there would change the
   IR; the values are small by construction instead.
 
-**Amended** (6n-e, 9 Dec 2026). Two failures at a `WITH` column that converts a number are added to rule 2's list: a number past
-the column's range, where the project declares a session under which an overflow is an error; and a number written with an
-exponent, whatever the session. Observed at compatibility levels 160 and 170 alike, under each of the four combinations of the
+**Amended** (6n-e, 9 Dec 2026). Three failures at a `WITH` column that converts a number are added to rule 2's list: a number
+past the column's range, where the project declares a session under which an overflow is an error; a number written with an
+exponent, whatever the session; and a number with a fraction at `bit`, whatever the session. Observed at compatibility levels 160 and 170 alike, under each of the four combinations of the
 caller's `ANSI_WARNINGS` and `ARITHABORT` (`ParameterReadObservationTests`):
 
 - **Past the range, by the session.** A number past an integer type's range fails with 244 or 248, and one past a decimal's,
@@ -131,6 +131,9 @@ caller's `ANSI_WARNINGS` and `ARITHABORT` (`ParameterReadObservationTests`):
   1e21, and -999999999999999868928 instead of at the range's end: past 21 digits the range holds 1e21, and at 21 its greatest
   (999999999999999999999) is 1e21 as a double, so a validator that compares doubles would take 1e21, which `JSON.stringify`
   writes as `1e+21`. An exclusive bound of 1e21 would allow 999999999999999999999.5 at 21 digits, past the range.
+- **A number with a fraction at `bit`.** `bit` converts every whole number (`2` and `-1` to 1) but fails on a fraction, `0.5`,
+  `-0.5` or `1.5`, with 245 under all four combinations, as the integer types do (rule 2's last conversion, which named only
+  those). So `0.5` is its witness too, whatever the session, and the remedy stays `"boolean"`.
 - **A known server behaviour.** With both options off, a `WITH` column whose number overflows gives NULL only where it has read
   nothing before; otherwise it gives the value it last read, from an earlier row or an earlier call of the same procedure
   (`[{"a":7},{"a":256},{"a":3}]` at `tinyint` gives 7, 7, 3). `CAST` of `JSON_VALUE` gives NULL. Either is NULL or a value of the

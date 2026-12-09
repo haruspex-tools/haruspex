@@ -117,6 +117,7 @@ public class DeclaredContradictionTests
     [InlineData("real", "[\"number\", \"boolean\"]", "{\"c\":true}", "a boolean", "\"number\" with \"minimum\": -3.4028235e38 and \"maximum\": 3.4028235e38")]
     [InlineData("float", "[\"number\", \"boolean\"]", "{\"c\":true}", "a boolean", "\"number\" with \"minimum\": -1.7976931348623157e308 and \"maximum\": 1.7976931348623157e308")]
     [InlineData("bit", "\"string\"", "{\"c\":\"x\"}", "a string that doesn't convert to bit", "\"boolean\"")]
+    [InlineData("bit", "\"number\"", "{\"c\":0.5}", "a number with a fraction and a number written with an exponent", "\"boolean\"")]
     [InlineData("decimal(9,2)", """["number", "boolean"]""", "{\"c\":true}", "a boolean and a number written with an exponent", "\"anyOf\": [{\"const\": 0}, {\"type\": \"number\", \"minimum\": 1e-6, \"maximum\": 9999999.99}, {\"type\": \"number\", \"minimum\": -9999999.99, \"maximum\": -1e-6}]")]
     [InlineData("int", "\"number\"", "{\"c\":0.5}", "a number with a fraction and a number written with an exponent", "\"integer\" with \"minimum\": -2147483648 and \"maximum\": 2147483647")]
     [InlineData("tinyint", "\"number\"", "{\"c\":0.5}", "a number with a fraction and a number written with an exponent", "\"integer\" with \"minimum\": 0 and \"maximum\": 255")]
