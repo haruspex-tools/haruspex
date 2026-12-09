@@ -52,6 +52,248 @@ public partial class GraphTableObservationTests
                 ]));
     }
 
+    /// <summary>A node of a column of each type the rules read, two rows along one leg of a path.</summary>
+    private const string Kinds = """
+        CREATE TABLE dbo.obs_kind (id int NOT NULL, label nvarchar(20) NULL, code char(3) NOT NULL, small tinyint NOT NULL, mid smallint NULL,
+            big bigint NULL, price decimal(5,2) NULL, cash money NULL, wide float NULL, weight real NULL, flag bit NULL, staffed bit NOT NULL,
+            seen datetime2(3) NULL, ref uniqueidentifier NULL, raw varbinary(10) NULL, notes nvarchar(max) NULL, tag varchar(10) NULL,
+            doc xml NULL) AS NODE;
+        CREATE TABLE dbo.obs_hop (km tinyint NOT NULL) AS EDGE;
+        """;
+
+    [Fact]
+    public async Task A_graph_path_aggregate_has_the_ordinary_aggregates_type()
+    {
+        // Each of the eight aggregates the server takes over a path, over a column of each type, against the ordinary aggregate
+        // over the same column (LAST_VALUE against its window form): the describe's type, or the error, is the same in every case.
+        var columns = new[] { "id", "label", "code", "small", "mid", "big", "price", "cash", "wide", "weight", "flag", "staffed", "seen", "ref", "raw", "notes", "tag", "doc" };
+        static string[] Pair(string path, string plain) =>
+        [
+            $"SELECT {path} AS v FROM dbo.obs_kind AS p, dbo.obs_hop FOR PATH AS h, dbo.obs_kind FOR PATH AS f WHERE MATCH(SHORTEST_PATH(p(-(h)->f)+))",
+            $"SELECT {plain} AS v FROM dbo.obs_kind AS f",
+        ];
+        var pairs = columns.SelectMany(c => new[]
+        {
+            Pair($"COUNT(f.{c}) WITHIN GROUP (GRAPH PATH)", $"COUNT(f.{c})"),
+            Pair($"COUNT_BIG(f.{c}) WITHIN GROUP (GRAPH PATH)", $"COUNT_BIG(f.{c})"),
+            Pair($"SUM(f.{c}) WITHIN GROUP (GRAPH PATH)", $"SUM(f.{c})"),
+            Pair($"AVG(f.{c}) WITHIN GROUP (GRAPH PATH)", $"AVG(f.{c})"),
+            Pair($"MIN(f.{c}) WITHIN GROUP (GRAPH PATH)", $"MIN(f.{c})"),
+            Pair($"MAX(f.{c}) WITHIN GROUP (GRAPH PATH)", $"MAX(f.{c})"),
+            Pair($"STRING_AGG(f.{c}, ',') WITHIN GROUP (GRAPH PATH)", $"STRING_AGG(f.{c}, ',')"),
+            Pair($"STRING_AGG(f.{c}, N',') WITHIN GROUP (GRAPH PATH)", $"STRING_AGG(f.{c}, N',')"),
+            Pair($"LAST_VALUE(f.{c}) WITHIN GROUP (GRAPH PATH)", $"LAST_VALUE(f.{c}) OVER (ORDER BY f.id)"),
+        }).ToList();
+        static string Described(string query) =>
+            $"ISNULL((SELECT TOP (1) ISNULL(system_type_name, CONCAT('error ', error_number)) FROM sys.dm_exec_describe_first_result_set(N'{query.Replace("'", "''", StringComparison.Ordinal)}', NULL, 0)), '-')";
+        var differing = string.Join(
+            " UNION ALL ",
+            pairs.Select(p => $"SELECT N'{p[0].Replace("'", "''", StringComparison.Ordinal)}' AS q, {Described(p[0])} AS path, {Described(p[1])} AS plain"));
+        var outcomes = await AtBothLevels(
+            [Kinds],
+            [
+                $"SELECT COUNT(*) AS n FROM ({differing}) AS d WHERE d.path <> d.plain;",
+                $"SELECT COUNT(*) AS n FROM ({differing}) AS d WHERE d.path NOT LIKE 'error%';",
+            ]);
+
+        // Of the 162 pairs, none differs; 128 are typed, and the other 34 refused alike (8117, as SUM of a string is; 8116, as
+        // STRING_AGG of xml is).
+        Assert.Equal(["n: 0", "n: 128"], outcomes);
+    }
+
+    [Fact]
+    public async Task A_graph_path_aggregate_is_null_only_where_its_argument_is()
+    {
+        // Over a NOT NULL column never NULL, on paths of one step and of two, with + and with {1,3}: a quantifier starts at 1
+        // (13942), so every path has a step. Over a nullable one SUM, AVG, MIN, MAX and STRING_AGG are NULL only where every step's
+        // value is (1→2's label, 2→3's minutes), LAST_VALUE where the last step's is (1→3's minutes), COUNT_BIG never, though the
+        // server describes it as nullable. A SUM past int's range is NULL under ANSI_WARNINGS and ARITHABORT off, an error (8115)
+        // under the defaults, as the ordinary SUM's.
+        const string Values = "SELECT p.id, LAST_VALUE(f.id) WITHIN GROUP (GRAPH PATH) AS t, SUM(l.km) WITHIN GROUP (GRAPH PATH) AS s, AVG(l.km) WITHIN GROUP (GRAPH PATH) AS a, "
+            + "MIN(f.code) WITHIN GROUP (GRAPH PATH) AS mn, STRING_AGG(f.code, ',') WITHIN GROUP (GRAPH PATH) AS j, LAST_VALUE(f.code) WITHIN GROUP (GRAPH PATH) AS lc, "
+            + "COUNT_BIG(f.label) WITHIN GROUP (GRAPH PATH) AS cb, MAX(f.label) WITHIN GROUP (GRAPH PATH) AS mx, LAST_VALUE(f.label) WITHIN GROUP (GRAPH PATH) AS ll, "
+            + "SUM(l.minutes) WITHIN GROUP (GRAPH PATH) AS sm, LAST_VALUE(l.minutes) WITHIN GROUP (GRAPH PATH) AS lm";
+        const string Rows = "id,t,s,a,mn,j,lc,cb,mx,ll,sm,lm: 1,2,200,200,BEE,BEE,BEE,0,null,null,10,10;1,3,400,200,BEE,BEE,COV,COV,1,cove,cove,10,null;2,3,200,200,COV,COV,COV,1,cove,cove,null,null";
+        const string Overflow = "SELECT p.id, LAST_VALUE(f.id) WITHIN GROUP (GRAPH PATH) AS t, SUM(l.km * 10000000) WITHIN GROUP (GRAPH PATH) AS s";
+        Assert.Equal(
+            [
+                Rows,
+                Rows,
+                "is_nullable: True",
+                "id,t,s: 1,2,2000000000;1,3,null;2,3,2000000000",
+                " ! 8115",
+            ],
+            await AtBothLevels(
+                [Routes],
+                [
+                    $"{Values} {Path} ORDER BY p.id, t;",
+                    $"{Values} {Path.Replace(")+))", "){1,3}))", StringComparison.Ordinal)} ORDER BY p.id, t;",
+                    $"SELECT is_nullable FROM sys.dm_exec_describe_first_result_set(N'SELECT COUNT_BIG(f.label) WITHIN GROUP (GRAPH PATH) AS cb {Path}', NULL, 0);",
+                    $"SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; {Overflow} {Path} ORDER BY p.id, t;",
+                    $"{Overflow} {Path} ORDER BY p.id, t;",
+                ]));
+    }
+
+    [Fact]
+    public async Task A_graph_path_string_agg_past_its_limit_is_cut_short_without_an_error()
+    {
+        // Two items of 3000 characters and a separator are 6001 characters; over a path they come back as the first 4000 (8000
+        // bytes), ending inside the second item, where the ordinary STRING_AGG refuses the same values (9829). Over max they are whole.
+        const string Long = """
+            CREATE TABLE dbo.obs_post (k int NOT NULL, body nvarchar(3000) NOT NULL) AS NODE;
+            CREATE TABLE dbo.obs_wire (v int NOT NULL) AS EDGE;
+            INSERT INTO dbo.obs_post VALUES (1, REPLICATE(N'a', 3000)), (2, REPLICATE(N'b', 3000)), (3, REPLICATE(N'c', 3000));
+            INSERT INTO dbo.obs_wire ($from_id, $to_id, v) SELECT a.$node_id, b.$node_id, 1 FROM dbo.obs_post AS a, dbo.obs_post AS b WHERE b.k = a.k + 1;
+            """;
+        const string Wires = "FROM dbo.obs_post AS a, dbo.obs_wire FOR PATH AS w, dbo.obs_post FOR PATH AS b WHERE MATCH(SHORTEST_PATH(a(-(w)->b)+)) AND a.k = 1";
+        Assert.Equal(
+            [
+                "n,tail,m: 3000,bbb,3000;4000,ccc,6001",
+                " ! 9829",
+            ],
+            await AtBothLevels(
+                [Long],
+                [
+                    $"SELECT LEN(STRING_AGG(b.body, N',') WITHIN GROUP (GRAPH PATH)) AS n, RIGHT(STRING_AGG(b.body, N',') WITHIN GROUP (GRAPH PATH), 3) AS tail, LEN(STRING_AGG(CAST(b.body AS nvarchar(max)), N',') WITHIN GROUP (GRAPH PATH)) AS m {Wires} ORDER BY n;",
+                    "SELECT LEN(STRING_AGG(p.body, N',')) AS n FROM dbo.obs_post AS p WHERE p.k > 1;",
+                ]));
+    }
+
+    [Fact]
+    public async Task A_graph_path_aggregate_of_an_id_is_the_id_only_in_last_value()
+    {
+        // LAST_VALUE of a FOR PATH table's id is the last step's id, which FOR JSON nests as its object; STRING_AGG and MAX of one
+        // are text, nested escaped. The describe calls LAST_VALUE of $node_id NOT NULL, of the edge's ids nullable.
+        const string Stop3 = "{\"type\":\"node\",\"schema\":\"dbo\",\"table\":\"obs_stop\",\"id\":2}";
+        const string Leg2 = "{\"type\":\"edge\",\"schema\":\"dbo\",\"table\":\"obs_leg\",\"id\":1}";
+        var escaped = Stop3.Replace("\"", "\\\"", StringComparison.Ordinal);
+        Assert.Equal(
+            [
+                $"JSON_F52E2B61-18A1-11d1-B105-00805F49916B: [{{\"n\":{Stop3},\"e\":{Leg2},\"t\":{Stop3},\"s\":\"{escaped}\",\"m\":\"{escaped}\"}}]",
+                "c: n nvarchar(1000) 0;e nvarchar(1000) 1;t nvarchar(1000) 1",
+            ],
+            await AtBothLevels(
+                [Routes],
+                [
+                    $"SELECT LAST_VALUE(f.$node_id) WITHIN GROUP (GRAPH PATH) AS n, LAST_VALUE(l.$edge_id) WITHIN GROUP (GRAPH PATH) AS e, LAST_VALUE(l.$to_id) WITHIN GROUP (GRAPH PATH) AS t, "
+                        + $"STRING_AGG(f.$node_id, ',') WITHIN GROUP (GRAPH PATH) AS s, MAX(f.$node_id) WITHIN GROUP (GRAPH PATH) AS m {Path} AND p.id = 2 FOR JSON PATH;",
+                    $"SELECT CONCAT(name, ' ', system_type_name, ' ', is_nullable) AS c FROM sys.dm_exec_describe_first_result_set(N'SELECT LAST_VALUE(f.$node_id) WITHIN GROUP (GRAPH PATH) AS n, LAST_VALUE(l.$edge_id) WITHIN GROUP (GRAPH PATH) AS e, LAST_VALUE(l.$to_id) WITHIN GROUP (GRAPH PATH) AS t {Path}', NULL, 0) ORDER BY column_ordinal;",
+                ]));
+    }
+
+    [Fact]
+    public async Task The_server_refuses_what_a_graph_path_aggregate_cannot_read()
+    {
+        // Each refused when the procedure is created: a statistic or CHECKSUM_AGG (13951), FIRST_VALUE (10753), an argument that
+        // reads no FOR PATH table's column (13952) or reads the anchor's (13954), and DISTINCT, IGNORE NULLS or OVER beside it (102,
+        // 156: syntax). The eight it takes are created.
+        static string Procedure(int n, string expression) => $"CREATE OR ALTER PROCEDURE dbo.obs_refused_{n} AS SELECT {expression} AS v {Path};";
+        string[] refused =
+        [
+            "STDEV(f.id) WITHIN GROUP (GRAPH PATH)", "VAR(f.id) WITHIN GROUP (GRAPH PATH)", "CHECKSUM_AGG(f.id) WITHIN GROUP (GRAPH PATH)",
+            "APPROX_COUNT_DISTINCT(f.id) WITHIN GROUP (GRAPH PATH)", "FIRST_VALUE(f.id) WITHIN GROUP (GRAPH PATH)", "COUNT(1) WITHIN GROUP (GRAPH PATH)",
+            "SUM(l.km + p.id) WITHIN GROUP (GRAPH PATH)", "COUNT(DISTINCT f.id) WITHIN GROUP (GRAPH PATH)", "LAST_VALUE(f.id) IGNORE NULLS WITHIN GROUP (GRAPH PATH)",
+            "COUNT(f.id) WITHIN GROUP (GRAPH PATH) OVER ()",
+            "COUNT(f.id) WITHIN GROUP (GRAPH PATH)", "COUNT_BIG(f.id) WITHIN GROUP (GRAPH PATH)", "SUM(l.km) WITHIN GROUP (GRAPH PATH)", "AVG(l.km) WITHIN GROUP (GRAPH PATH)",
+            "MIN(f.code) WITHIN GROUP (GRAPH PATH)", "MAX(f.code) WITHIN GROUP (GRAPH PATH)", "STRING_AGG(f.code, ',') WITHIN GROUP (GRAPH PATH)", "LAST_VALUE(f.code) WITHIN GROUP (GRAPH PATH)",
+        ];
+        Assert.Equal(
+            [" ! 13951", " ! 13951", " ! 13951", " ! 13951", " ! 10753", " ! 13952", " ! 13954", " ! 102", " ! 102", " ! 156", "", "", "", "", "", "", "", ""],
+            await AtBothLevels([Routes], [.. refused.Select((e, i) => Procedure(i, e))]));
+    }
+
+    [Fact]
+    public async Task A_for_path_tables_column_is_read_only_in_a_graph_path_aggregate()
+    {
+        // Anywhere else, the select list, WHERE, ORDER BY or a grouping aggregate, it is refused when the procedure is created (13961).
+        Assert.Equal(
+            [" ! 13961", " ! 13961", " ! 13961", " ! 13961", " ! 13961", ""],
+            await AtBothLevels(
+                [Routes],
+                [
+                    $"CREATE OR ALTER PROCEDURE dbo.obs_off_1 AS SELECT f.id {Path};",
+                    $"CREATE OR ALTER PROCEDURE dbo.obs_off_2 AS SELECT p.id {Path} AND f.label IS NOT NULL;",
+                    $"CREATE OR ALTER PROCEDURE dbo.obs_off_3 AS SELECT p.id, COUNT(f.id) WITHIN GROUP (GRAPH PATH) AS c {Path} ORDER BY f.id;",
+                    $"CREATE OR ALTER PROCEDURE dbo.obs_off_4 AS SELECT COUNT(f.id) AS c {Path};",
+                    $"CREATE OR ALTER PROCEDURE dbo.obs_off_5 AS SELECT LAST_VALUE(l.$edge_id) WITHIN GROUP (GRAPH PATH) AS e {Path} AND l.km > 0;",
+                    $"CREATE OR ALTER PROCEDURE dbo.obs_off_6 AS SELECT p.id, COUNT(f.id) WITHIN GROUP (GRAPH PATH) AS c {Path};",
+                ]));
+    }
+
+    [Fact]
+    public async Task For_json_auto_nests_a_graph_path_aggregate_under_its_for_path_table()
+    {
+        // AUTO nests LAST_VALUE under the FOR PATH table's alias, in an array, as though it were that table's column, and COUNT at
+        // the top, as a column of no table.
+        Assert.Equal(
+            ["JSON_F52E2B61-18A1-11d1-B105-00805F49916B: [{\"id\":1,\"c\":1,\"f\":[{\"n\":\"BEE\"}]},{\"id\":1,\"c\":2,\"f\":[{\"n\":\"COV\"}]},{\"id\":2,\"c\":1,\"f\":[{\"n\":\"COV\"}]}]"],
+            await AtBothLevels(
+                [Routes],
+                [$"SELECT p.id, COUNT(f.id) WITHIN GROUP (GRAPH PATH) AS c, LAST_VALUE(f.code) WITHIN GROUP (GRAPH PATH) AS n {Path} ORDER BY p.id, c FOR JSON AUTO;"]));
+    }
+
+    [Fact]
+    public async Task The_anchor_and_every_other_match_tables_not_null_column_is_never_null()
+    {
+        // The anchor at the start, with the arrows reversed and at the end; a node after LAST_NODE; a node and an edge matched before
+        // the path. The describe calls each node's NOT NULL column nullable (1), but not the edge's or the anchor's $node_id (0); no
+        // row has a NULL there. A node without a path
+        // gives no row. The edge after LAST_NODE can't be read at all (13961).
+        const string More = """
+            CREATE TABLE dbo.obs_town (tid int NOT NULL, name varchar(10) NOT NULL) AS NODE;
+            CREATE TABLE dbo.obs_ferry (fare int NOT NULL) AS EDGE;
+            INSERT INTO dbo.obs_town VALUES (1, 'tarn');
+            INSERT INTO dbo.obs_ferry ($from_id, $to_id, fare) SELECT s.$node_id, t.$node_id, 5 FROM dbo.obs_stop AS s, dbo.obs_town AS t WHERE s.id = 3;
+            """;
+        Assert.Equal(
+            [
+                "code,c: ASH,1;ASH,2;BEE,1",
+                "code,c: BEE,1;COV,1;COV,2",
+                "code,c: BEE,1;COV,1;COV,2",
+                "name,c: tarn,1;tarn,2",
+                "code,km,c: ASH,200,1",
+                " ! 13961",
+                "c: code 1;km 0;nn 0",
+            ],
+            await AtBothLevels(
+                [Routes, More],
+                [
+                    $"SELECT p.code, COUNT(f.id) WITHIN GROUP (GRAPH PATH) AS c {Path} ORDER BY p.code, c;",
+                    "SELECT p.code, COUNT(f.id) WITHIN GROUP (GRAPH PATH) AS c FROM dbo.obs_stop AS p, dbo.obs_leg FOR PATH AS l, dbo.obs_stop FOR PATH AS f WHERE MATCH(SHORTEST_PATH(p(<-(l)-f)+)) ORDER BY p.code, c;",
+                    "SELECT p.code, COUNT(f.id) WITHIN GROUP (GRAPH PATH) AS c FROM dbo.obs_stop AS p, dbo.obs_leg FOR PATH AS l, dbo.obs_stop FOR PATH AS f WHERE MATCH(SHORTEST_PATH((f-(l)->)+p)) ORDER BY p.code, c;",
+                    $"SELECT t.name, COUNT(f.id) WITHIN GROUP (GRAPH PATH) AS c FROM dbo.obs_stop AS p, dbo.obs_leg FOR PATH AS l, dbo.obs_stop FOR PATH AS f, dbo.obs_ferry AS e, dbo.obs_town AS t WHERE MATCH(SHORTEST_PATH(p(-(l)->f)+) AND LAST_NODE(f)-(e)->t) ORDER BY c;",
+                    "SELECT q.code, e.km, COUNT(f.id) WITHIN GROUP (GRAPH PATH) AS c FROM dbo.obs_stop AS q, dbo.obs_leg AS e, dbo.obs_stop AS p, dbo.obs_leg FOR PATH AS l, dbo.obs_stop FOR PATH AS f WHERE MATCH(q-(e)->p AND SHORTEST_PATH(p(-(l)->f)+)) ORDER BY c;",
+                    "SELECT e.fare FROM dbo.obs_stop AS p, dbo.obs_leg FOR PATH AS l, dbo.obs_stop FOR PATH AS f, dbo.obs_ferry AS e, dbo.obs_town AS t WHERE MATCH(SHORTEST_PATH(p(-(l)->f)+) AND LAST_NODE(f)-(e)->t);",
+                    "SELECT CONCAT(name, ' ', is_nullable) AS c FROM sys.dm_exec_describe_first_result_set(N'SELECT q.code, e.km, p.$node_id AS nn, COUNT(f.id) WITHIN GROUP (GRAPH PATH) AS c FROM dbo.obs_stop AS q, dbo.obs_leg AS e, dbo.obs_stop AS p, dbo.obs_leg FOR PATH AS l, dbo.obs_stop FOR PATH AS f WHERE MATCH(q-(e)->p AND SHORTEST_PATH(p(-(l)->f)+))', NULL, 0) WHERE column_ordinal < 4 ORDER BY column_ordinal;",
+                ]));
+    }
+
+    [Fact]
+    public async Task A_cte_over_a_path_passes_its_aggregates_on_and_an_outer_join_over_it_makes_them_null()
+    {
+        // A CTE, a view and a derived table may hold a SHORTEST_PATH; a scalar subquery (13957) and an inline function (13955) may
+        // not. Over a CTE an outer join makes its COUNT NULL where nothing matched.
+        Assert.Equal(
+            [
+                "id,hops: 1,1;1,2;2,1;3,null;4,null",
+                "",
+                "n: 3",
+                "id: 1;1;2",
+                " ! 13957",
+                " ! 13955",
+            ],
+            await AtBothLevels(
+                [Routes],
+                [
+                    $"WITH r AS (SELECT p.id, COUNT(f.id) WITHIN GROUP (GRAPH PATH) AS hops {Path}) SELECT s.id, r.hops FROM dbo.obs_stop AS s LEFT JOIN r ON r.id = s.id ORDER BY s.id, r.hops;",
+                    $"CREATE OR ALTER VIEW dbo.obs_paths AS SELECT p.id, COUNT(f.id) WITHIN GROUP (GRAPH PATH) AS hops {Path};",
+                    "SELECT COUNT(*) AS n FROM dbo.obs_paths;",
+                    $"SELECT x.id FROM (SELECT p.id, COUNT(f.id) WITHIN GROUP (GRAPH PATH) AS hops {Path}) AS x ORDER BY x.id;",
+                    $"SELECT (SELECT TOP (1) p.id {Path}) AS s;",
+                    $"CREATE OR ALTER FUNCTION dbo.obs_paths_of (@id int) RETURNS TABLE AS RETURN SELECT p.id, COUNT(f.id) WITHIN GROUP (GRAPH PATH) AS hops {Path} AND p.id = @id;",
+                ]));
+    }
+
     /// <summary>
     /// Runs <paramref name="setup"/> in a scratch database, then each of <paramref name="batches"/> alone, at compatibility level 160
     /// and at 170; asserts the two levels agree and gives what each batch gave.

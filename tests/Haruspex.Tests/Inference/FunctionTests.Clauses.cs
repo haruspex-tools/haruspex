@@ -70,13 +70,14 @@ public partial class FunctionTests
     [Fact]
     public void Within_group_graph_path_is_unknown_and_a_percentile_over_it_does_not_stop_the_run()
     {
-        // The server refuses a percentile over GRAPH PATH (10753); STRING_AGG's, over a MATCH's shortest path, is not observed.
+        // The server refuses a percentile over GRAPH PATH (10753), and STRING_AGG's over a column of no FOR PATH table (13954;
+        // GraphIdTests.ShortestPath.cs types it over a MATCH's shortest path).
         var doc = Procedure("""
             SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (GRAPH PATH) OVER () AS a, STRING_AGG(s, '->') WITHIN GROUP (GRAPH PATH) AS b
             FROM dbo.t;
             """);
-        Assert.Contains("WITHIN GROUP (GRAPH PATH) in a call of PERCENTILE_CONT", Why(doc, "a"), StringComparison.Ordinal);
-        Assert.Contains("WITHIN GROUP (GRAPH PATH) in a call of STRING_AGG", Why(doc, "b"), StringComparison.Ordinal);
+        Assert.Contains("SQL Server refuses PERCENTILE_CONT WITHIN GROUP (GRAPH PATH) (10753)", Why(doc, "a"), StringComparison.Ordinal);
+        Assert.Contains("no FOR PATH table's (13954)", Why(doc, "b"), StringComparison.Ordinal);
     }
 
     [Fact]

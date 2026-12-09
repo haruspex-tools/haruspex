@@ -582,6 +582,8 @@ internal sealed partial class Typer(
             IrUnknownReason.UnsupportedExpression,
             $"{Text(column)} names the table the write changes, which OUTPUT may read before or after the change; read inserted or deleted instead.",
             At(column))),
+        TableColumn bound when OffPath(bound.Source, column, scope) is { } refused => refused,
+        GraphColumn graph when OffPath(graph.Source, column, scope) is { } refused => refused,
         TableColumn bound => FromColumn(bound, scope),
         GraphColumn graph => GraphValue(graph, scope, At(column)),
         RelationColumn { Relation: XmlNodesCall } => NodeColumn(Text(column), At(column)),
@@ -1099,10 +1101,11 @@ internal sealed partial class Typer(
 
     /// <summary>
     /// Why an aggregate can be null: over no rows it is NULL, which only a query without GROUP BY can give it (with
-    /// GROUP BY, no rows means no groups at all).
+    /// GROUP BY, no rows means no groups at all). One over a path's steps never has none: a path has at least one (a
+    /// quantifier starts at 1, 13942; observed: A_graph_path_aggregate_is_null_only_where_its_argument_is).
     /// </summary>
     private EquatableArray<IrNullReason> Aggregate(FunctionCall call, ReadScope scope) =>
-        scope.Query?.GroupByClause is null && !ProvedAggregate(call, scope) ? [new IrNullReason(IrNullRule.EmptyAggregate, At(call).ToString())] : [];
+        scope.Query?.GroupByClause is null && !IsGraphPathAggregate(call) && !ProvedAggregate(call, scope) ? [new IrNullReason(IrNullRule.EmptyAggregate, At(call).ToString())] : [];
 
     // ---- helpers ------------------------------------------------------------------------------------
 

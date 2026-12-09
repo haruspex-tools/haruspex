@@ -64,4 +64,6 @@ columns with a suffix the server chooses when it creates the table, which no sou
 **Reason.** The shape says exactly what the driver hands over and what `FOR JSON` writes, with nodes every emitter and reader
 already handles, and leaves unknown the one place where the server doesn't decide from the text.
 
-**See also:** inference's [README](../../src/Haruspex.SqlServer.Inference/README.md), "Graph tables"; `Typer.GraphIds.cs`.
+**See also:** inference's [README](../../src/Haruspex.SqlServer.Inference/README.md), "Graph tables"; `Typer.GraphIds.cs`;
+[decision 0191](0191-a-shortest-path-s-aggregate-is-the-ordinary-aggregate-over-at-least-one-step.md), for `SHORTEST_PATH`'s
+aggregates, among them `LAST_VALUE` of an id.

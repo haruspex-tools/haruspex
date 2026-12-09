@@ -579,6 +579,13 @@ internal sealed partial class Typer
     /// </summary>
     private Value? Function(ScalarExpression expression, ReadScope scope)
     {
+        // Over a path's steps, a rule of its own reads every function the server takes so (Typer.ShortestPath.cs).
+        if (expression is FunctionCall { CallTarget: null } path && IsGraphPathAggregate(path))
+            return PathAggregate(path, scope);
+
+        // COUNT and its kin never type their argument, which may still be a FOR PATH table's column the server refuses there.
+        if (expression is FunctionCall { CallTarget: null } reading && OffPathArgument(reading, scope) is { } refused)
+            return refused;
         if (TypingOf(expression) is not { Type: { } type } typing)
         {
             return expression is FunctionCall { CallTarget: null, OverClause: not null } window ? WindowNotModelled(window) : null;

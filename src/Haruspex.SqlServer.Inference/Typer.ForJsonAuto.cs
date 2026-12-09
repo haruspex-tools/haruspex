@@ -75,6 +75,12 @@ internal sealed partial class Typer
         if (row.Sources is not { } sources)
             return Unsupported(IrUnknownReason.UnsupportedQuery, "FOR JSON AUTO over a set operation is not modelled.", at);
 
+        // Over a SHORTEST_PATH it nests an aggregate of the path's steps under the FOR PATH table's alias, in an array, as though it
+        // were that table's column (observed: For_json_auto_nests_a_graph_path_aggregate_under_its_for_path_table), which no rule
+        // here follows.
+        if (sources.FirstOrDefault(OnPath) is { } path)
+            return Unsupported(IrUnknownReason.UnsupportedQuery, $"FOR JSON AUTO's nesting of the FOR PATH table {Text(path.Syntax)} was not observed to follow a rule.", at);
+
         // With no table in its FROM, AUTO is refused (observed: For_json_auto_refuses_a_query_whose_from_has_no_table); a table
         // no column reads is enough (A_from_with_a_table_is_enough_though_no_column_reads_it).
         if (!sources.Any(s => SourceKind(s) == AutoSource.Table))

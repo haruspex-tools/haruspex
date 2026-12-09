@@ -1,0 +1,15 @@
+column transit.crossing.minutes int at tables/crossing.sql:3:5
+column transit.crossing.note varchar(20) at tables/crossing.sql:5:5
+column transit.crossing.toll money at tables/crossing.sql:4:5
+column transit.stop.fare decimal(5,2) at tables/stop.sql:6:5
+column transit.stop.kiosk nvarchar(20) at tables/stop.sql:5:5
+column transit.stop.name nvarchar(40) at tables/stop.sql:4:5
+column transit.stop.stop_id int at tables/stop.sql:3:5
+key transit.stop unnamed (stop_id) at tables/stop.sql:3:26
+parameter transit.journey_ids @from at procedures/journey_ids.sql:2:38
+parameter transit.journeys @from at procedures/journeys.sql:3:35
+procedure transit.journey_ids at procedures/journey_ids.sql:2:1
+procedure transit.journeys at procedures/journeys.sql:3:1
+procedure transit.reach at procedures/reach.sql:3:1
+table transit.crossing at tables/crossing.sql:2:1, a graph table
+table transit.stop at tables/stop.sql:2:1, a graph table

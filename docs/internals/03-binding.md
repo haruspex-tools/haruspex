@@ -98,8 +98,9 @@ it gives a `Resolution`:
   example: going outward past it could read the wrong table.
 - **A graph table's pseudo-column** (`$node_id` of a node table; `$edge_id`, `$from_id` and `$to_id` of an edge table) is
   qualified the same way, or, unqualified, is the one table of its kind in the innermost scope that has one, ambiguous with two
-  (209). One of a view, a derived table or any other relation, or unqualified beside one, is not modelled
-  (`A_graph_pseudo_column_binds_to_the_one_table_in_scope_of_its_kind`).
+  (209). One of a view, a derived table or any other relation, or unqualified beside one or beside a `FOR PATH` table, is not
+  modelled (`A_graph_pseudo_column_binds_to_the_one_table_in_scope_of_its_kind`). A `FOR PATH` table's, qualified, binds as any
+  table's (`A_for_path_tables_pseudo_column_binds_to_its_table`); inference checks it is read only in an aggregate over the path.
 - **What it gives**: a `TableColumn` (a column of a table of the schema), a `GraphColumn` (a pseudo-column of a node or edge
   table), a `RelationColumn` (of a CTE, a derived table, a
   temporary table and the rest), an `UnlistedColumn` (one of a relation whose columns aren't known), or an `Unresolved` case

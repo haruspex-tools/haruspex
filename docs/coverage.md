@@ -771,7 +771,7 @@ And these 245 statements aren't modelled: each ends what haruspex can list, so t
 | `ROWS or RANGE frame` | `WindowFrameClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#window-functions) | A frame that may leave out the current row may be empty, so an aggregate over it may be NULL. |
 | `WINDOW` | `WindowClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#window-functions) | A function over a named window takes its definition, through windows defined on others. |
 | `name AS ( window )` | `WindowDefinition` | part of `WindowClause` |  |
-| `WITHIN GROUP` | `WithinGroupClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#window-functions) | The order PERCENTILE_CONT, PERCENTILE_DISC and STRING_AGG read. |
+| `WITHIN GROUP` | `WithinGroupClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#window-functions) | The order PERCENTILE_CONT, PERCENTILE_DISC and STRING_AGG read; with GRAPH PATH, a shortest path's steps. |
 | `TABLESAMPLE` | `TableSampleClause` | read, changing no result | Returns some of the table's rows, which changes no column. |
 | `OUTPUT` | `OutputClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#output) | Returns the rows written, typed from inserted and deleted. |
 | `OUTPUT … INTO` | `OutputIntoClause` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#output) | Writes the rows written into a table, returning nothing. |

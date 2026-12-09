@@ -1,0 +1,25 @@
+// The runs of the routes fixture against SQL Server, found by the differential tests. tests/fixtures/README.md says
+// what each key means.
+{
+  // The fixture is about what an aggregate over a path's steps gives, not about scalar facts, so the seed is not held to every edge.
+  "seedReachesEveryEdge": false,
+
+  // A graph id names its table, at most 128 characters; the fixture's names are short, and decision 0186's tests reach the bound.
+  "edgesNotReached": {
+    "transit.journey_ids results[0][].reached<json>.schema": "The schema's name is transit; an id's names at 128 characters are observed in GraphTableObservationTests.",
+    "transit.journey_ids results[0][].reached<json>.table": "The table's name is stop; an id's names at 128 characters are observed in GraphTableObservationTests.",
+    "transit.journey_ids results[0][].last_crossing<json>.schema": "The schema's name is transit; an id's names at 128 characters are observed in GraphTableObservationTests.",
+    "transit.journey_ids results[0][].last_crossing<json>.table": "The table's name is crossing; an id's names at 128 characters are observed in GraphTableObservationTests.",
+    "transit.journey_ids results[1][].reached.schema": "The schema's name is transit; an id's names at 128 characters are observed in GraphTableObservationTests.",
+    "transit.journey_ids results[1][].reached.table": "The table's name is stop; an id's names at 128 characters are observed in GraphTableObservationTests."
+  },
+
+  "runs": [
+    { "name": "journeys from Ashmoor, of one to three crossings", "procedure": "transit.journeys", "parameters": { "@from": 1 } },
+    { "name": "journeys from Brackwater, through a toll", "procedure": "transit.journeys", "parameters": { "@from": 2 } },
+    { "name": "journeys from Fennick, none", "procedure": "transit.journeys", "parameters": { "@from": 6 } },
+    { "name": "journey_ids from Ashmoor", "procedure": "transit.journey_ids", "parameters": { "@from": 1 } },
+    { "name": "journey_ids from Dunmere, none", "procedure": "transit.journey_ids", "parameters": { "@from": 4 } },
+    { "name": "reach", "procedure": "transit.reach" }
+  ]
+}

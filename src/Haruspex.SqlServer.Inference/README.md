@@ -3274,7 +3274,45 @@ object (`An_id_reaches_the_driver_as_json_text_holding_its_object_and_for_json_n
   and any other argument is not modelled.
 - **Not modelled.** `SELECT *` over a node or edge table, which names the ids' columns with a suffix the server chooses when it
   creates the table; a view's pseudo-column; a pseudo-column with no alias, which the server names the same way
-  (`unnamed-column`); and `SHORTEST_PATH`'s columns.
+  (`unnamed-column`); and an unqualified pseudo-column in a scope that reads a `FOR PATH` table.
+
+## Shortest paths
+
+`SHORTEST_PATH` in `MATCH` gives a row for each node it reaches from the anchor, and its aggregates, `COUNT`, `COUNT_BIG`, `SUM`,
+`AVG`, `MIN`, `MAX`, `STRING_AGG` and `LAST_VALUE` `WITHIN GROUP (GRAPH PATH)`, read that path's steps, the rows of its `FOR PATH`
+tables (`Typer.ShortestPath.cs`,
+[decision 0191](../../docs/decisions/0191-a-shortest-path-s-aggregate-is-the-ordinary-aggregate-over-at-least-one-step.md); the
+`routes` fixture). Each is the ordinary aggregate of its argument, of the same type
+(`A_graph_path_aggregate_has_the_ordinary_aggregates_type`), over a set that is never empty: a path has at least one step.
+
+- **Rows.** A query holding one is many rows, one per path, never the one row of an aggregate without `GROUP BY`; `GROUP BY`
+  or an ordinary aggregate beside one is refused (8120)
+  (`A_graph_path_aggregate_gives_a_row_per_path_and_refuses_group_by_beside_it`). `FOR JSON` over it may have no rows.
+- **Null.** `SUM`, `AVG`, `MIN`, `MAX` and `STRING_AGG` are NULL only where their argument may be at every step, `LAST_VALUE`
+  where it may be at the last step: the argument's reasons, read as in another row. `COUNT` and `COUNT_BIG` are never NULL,
+  though the describe calls `COUNT_BIG` nullable; `COUNT` and `SUM` may still overflow as the ordinary ones do
+  (`A_graph_path_aggregate_is_null_only_where_its_argument_is`). The anchor's and every other `MATCH` table's columns keep their
+  declared nullability, though the describe calls a node's nullable
+  (`The_anchor_and_every_other_match_tables_not_null_column_is_never_null`). A CTE, a view or a derived table over a path passes
+  its aggregates on as columns, NULL on the optional side of an outer join
+  (`A_cte_over_a_path_passes_its_aggregates_on_and_an_outer_join_over_it_makes_them_null`).
+- **`STRING_AGG` is cut silently.** Past 8000 bytes, a `STRING_AGG` over a path is cut short with no error, where the ordinary
+  one raises 9829 (`A_graph_path_string_agg_past_its_limit_is_cut_short_without_an_error`). That is the server's behaviour, and
+  the type holds; a caller that relies on error 9829 gets a shorter string instead. So it keeps its type and bound, and claims
+  nothing of the items it joins.
+- **Ids.** `LAST_VALUE` of a graph id is the id, nested as its object under `FOR JSON`; `STRING_AGG` and `MAX` of one are text
+  `FOR JSON` escapes, and they and every other aggregate of an id are unknown
+  (`A_graph_path_aggregate_of_an_id_is_the_id_only_in_last_value`).
+- **Unknown, with the server's error as the reason.** An aggregate refused over a path: `STDEV`, `STDEVP`, `VAR`, `VARP`,
+  `CHECKSUM_AGG` and `APPROX_COUNT_DISTINCT` (13951), `FIRST_VALUE` (10753), `GROUPING` (13961), `json_arrayagg` (174); an argument
+  that reads no `FOR PATH` column (13952) or reads the anchor (13954); any clause beside `GRAPH PATH`
+  (`The_server_refuses_what_a_graph_path_aggregate_cannot_read`). A `FOR PATH` table's column outside such an aggregate, in the
+  select list, `WHERE`, `ORDER BY` or an ordinary aggregate (13961)
+  (`A_for_path_tables_column_is_read_only_in_a_graph_path_aggregate`). `FOR JSON AUTO` over a `FOR PATH` table, which nests
+  `LAST_VALUE` under its alias in the one query observed, no rule
+  (`For_json_auto_nests_a_graph_path_aggregate_under_its_for_path_table`).
+- **Not checked.** The edge matched after `LAST_NODE` is bound as any table's, though the server refuses to read it (13961): a
+  procedure that reads it fails at `CREATE`.
 
 ## Built-in functions
 
@@ -3316,9 +3354,10 @@ reason naming the clause: read as the call without it, the claim would be about 
 - **A JSON constructor's** pairs, `NULL ON NULL` or `ABSENT ON NULL`, and `RETURNING json`, and `json_arrayagg`'s `ORDER BY`
   (`A_json_constructor_returning_json_is_the_constructor`; "JSON constructors", below).
 - **`IGNORE NULLS` and `RESPECT NULLS`** in `FIRST_VALUE`, `LAST_VALUE`, `LAG` and `LEAD` ("Window functions", below).
+- **`WITHIN GROUP (GRAPH PATH)`** makes an aggregate read a shortest path's steps ("Shortest paths", above); with a percentile
+  it is refused, and unknown (`A_percentile_within_group_graph_path_is_refused`).
 - **Unknown:** `JSON_VALUE … RETURNING` (which SQL Server 2025 refuses:
-  `Json_value_returning_is_refused_by_this_server`), `WITH ARRAY WRAPPER`, `WITHIN GROUP (GRAPH PATH)` (refused with a
-  percentile: `A_percentile_within_group_graph_path_is_refused`), any clause of a user's function, and any clause in a call
+  `Json_value_returning_is_refused_by_this_server`), `WITH ARRAY WRAPPER`, any clause of a user's function, and any clause in a call
   whose row doesn't read it (`UPPER(DISTINCT s)`, which ScriptDom parses).
 - **A node the typer doesn't list** (`AcceptedNodes`) is unknown before any rule reads it, so the list of what each property
   means is the list of what is typed.

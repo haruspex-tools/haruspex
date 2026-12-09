@@ -54,12 +54,20 @@ public partial class BinderTests
     [Theory]
     // A view may carry the pseudo-column's column (A_views_pseudo_column_is_there_when_its_star_carried_the_column); a derived
     // table, a CTE and a table variable don't, which is left unknown too, claiming less; so is an unqualified one in a scope with
-    // any of them, and one named with its database, or of a FOR PATH table.
+    // any of them or a FOR PATH table, and one named with its database.
     [InlineData("SELECT v.$node_id FROM dbo.depots AS v;", "v.$node_id")]
     [InlineData("SELECT x.$node_id FROM (SELECT * FROM dbo.depot) AS x;", "x.$node_id")]
     [InlineData("SELECT $node_id FROM dbo.depot AS d, (SELECT 1 AS a) AS x;", "$node_id")]
     [InlineData("SELECT db.dbo.depot.$node_id FROM db.dbo.depot;", "db.dbo.depot.$node_id")]
-    [InlineData("SELECT COUNT(p.id) WITHIN GROUP (GRAPH PATH) FROM dbo.depot AS a, dbo.road FOR PATH AS r, dbo.depot FOR PATH AS p WHERE MATCH(SHORTEST_PATH(a(-(r)->p)+)) AND r.$edge_id IS NOT NULL;", "r.$edge_id")]
+    [InlineData("SELECT COUNT($edge_id) WITHIN GROUP (GRAPH PATH) FROM dbo.depot AS a, dbo.road FOR PATH AS r, dbo.depot FOR PATH AS p WHERE MATCH(SHORTEST_PATH(a(-(r)->p)+));", "$edge_id")]
     public void A_pseudo_column_of_anything_but_a_node_or_edge_table_read_directly_is_not_modelled(string statement, string reference) =>
         Assert.IsType<UnmodelledReference>(new Sample(statement, Graphs).Resolve(reference));
+
+    [Theory]
+    // A FOR PATH table's, qualified, binds as any table's; inference reads it only in an aggregate over a path's steps, as the
+    // server does (A_for_path_tables_column_is_read_only_in_a_graph_path_aggregate).
+    [InlineData("SELECT LAST_VALUE(r.$edge_id) WITHIN GROUP (GRAPH PATH) FROM dbo.depot AS a, dbo.road FOR PATH AS r, dbo.depot FOR PATH AS p WHERE MATCH(SHORTEST_PATH(a(-(r)->p)+));", "r.$edge_id")]
+    [InlineData("SELECT LAST_VALUE(p.$node_id) WITHIN GROUP (GRAPH PATH) FROM dbo.depot AS a, dbo.road FOR PATH AS r, dbo.depot FOR PATH AS p WHERE MATCH(SHORTEST_PATH(a(-(r)->p)+));", "p.$node_id")]
+    public void A_for_path_tables_pseudo_column_binds_to_its_table(string statement, string reference) =>
+        Assert.IsType<GraphColumn>(new Sample(statement, Graphs).Resolve(reference));
 }

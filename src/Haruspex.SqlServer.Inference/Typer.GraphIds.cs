@@ -114,6 +114,9 @@ internal sealed partial class Typer
         return expression switch
         {
             ParenthesisExpression or ScalarSubquery => Id(value),
+
+            // The last step's id, which FOR JSON nests as its object (observed: A_graph_path_aggregate_of_an_id_is_the_id_only_in_last_value).
+            FunctionCall path when IsGraphPathAggregate(path) && BuiltInFunctions.Named(path.FunctionName.Value, FunctionForm.Window) == WindowFunctions.LastValue => Id(value),
             CastCall or ConvertCall or TryCastCall or TryConvertCall => Id(value),
             SearchedCaseExpression or SimpleCaseExpression or IIfCall or CoalesceExpression => Chosen(value),
             _ when TypingOf(expression)?.Function == ScalarFunctions.IsNull => Chosen(value),

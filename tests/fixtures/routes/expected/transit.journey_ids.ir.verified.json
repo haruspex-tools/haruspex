@@ -1,0 +1,491 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/journey_ids.sql": "f010159601403e8b018a73fe8fea39a0504ae6cf251b14e34ef4da28013c9795",
+      "tables/stop.sql": "b8bf24fd079f80442a0866cb5954a31f9d8fbbbe85e16cb0923f27ea5c37616f"
+    }
+  },
+  "objects": [
+    {
+      "id": "transit.journey_ids",
+      "name": "JourneyIds",
+      "kind": "procedure",
+      "at": "procedures/journey_ids.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@from",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "JourneyIdsResult1Row"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        },
+        {
+          "encoding": "json",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "JourneyIdsResult2Row"
+            }
+          },
+          "mayBeAbsent": true,
+          "absentBecause": [
+            {
+              "rule": "no-rows",
+              "at": "procedures/journey_ids.sql:11:1"
+            }
+          ],
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "JourneyIdsResult1LastCrossing": {
+      "kind": "object",
+      "identity": {
+        "procedure": "transit.journey_ids",
+        "path": "results[0][].last_crossing<json>"
+      },
+      "fields": [
+        {
+          "name": "type",
+          "type": {
+            "kind": "string",
+            "values": {
+              "match": "exact",
+              "items": [
+                "edge"
+              ],
+              "from": [
+                {
+                  "engine": "graph id"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "schema",
+          "type": {
+            "kind": "string",
+            "maxLength": {
+              "value": 128,
+              "unit": "utf16",
+              "from": {
+                "engine": "sysname"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "table",
+          "type": {
+            "kind": "string",
+            "maxLength": {
+              "value": 128,
+              "unit": "utf16",
+              "from": {
+                "engine": "sysname"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": {
+            "kind": "number",
+            "format": "int64",
+            "sql": "bigint",
+            "min": {
+              "value": -9223372036854775808,
+              "inclusive": true,
+              "from": {
+                "type": "bigint"
+              }
+            },
+            "max": {
+              "value": 9223372036854775807,
+              "inclusive": true,
+              "from": {
+                "type": "bigint"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "JourneyIdsResult1Reached": {
+      "kind": "object",
+      "identity": {
+        "procedure": "transit.journey_ids",
+        "path": "results[0][].reached<json>"
+      },
+      "fields": [
+        {
+          "name": "type",
+          "type": {
+            "kind": "string",
+            "values": {
+              "match": "exact",
+              "items": [
+                "node"
+              ],
+              "from": [
+                {
+                  "engine": "graph id"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "schema",
+          "type": {
+            "kind": "string",
+            "maxLength": {
+              "value": 128,
+              "unit": "utf16",
+              "from": {
+                "engine": "sysname"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "table",
+          "type": {
+            "kind": "string",
+            "maxLength": {
+              "value": 128,
+              "unit": "utf16",
+              "from": {
+                "engine": "sysname"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": {
+            "kind": "number",
+            "format": "int64",
+            "sql": "bigint",
+            "min": {
+              "value": -9223372036854775808,
+              "inclusive": true,
+              "from": {
+                "type": "bigint"
+              }
+            },
+            "max": {
+              "value": 9223372036854775807,
+              "inclusive": true,
+              "from": {
+                "type": "bigint"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "JourneyIdsResult1Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "transit.journey_ids",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "reached",
+          "type": {
+            "kind": "json-text",
+            "content": {
+              "ref": "JourneyIdsResult1Reached"
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "last_crossing",
+          "type": {
+            "kind": "json-text",
+            "content": {
+              "ref": "JourneyIdsResult1LastCrossing"
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "cheapest_fare",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(5,2)",
+            "digits": {
+              "precision": 5,
+              "scale": 2,
+              "from": {
+                "type": "decimal(5,2)"
+              }
+            },
+            "min": {
+              "value": -999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(5,2)"
+              }
+            },
+            "max": {
+              "value": 999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(5,2)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "transit.stop.fare"
+            }
+          ],
+          "from": [
+            {
+              "column": "transit.stop.fare",
+              "sql": "decimal(5,2)",
+              "at": "tables/stop.sql:6:5"
+            }
+          ]
+        },
+        {
+          "name": "mean_fare",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(38,6)",
+            "digits": {
+              "precision": 38,
+              "scale": 6,
+              "from": {
+                "type": "decimal(38,6)"
+              }
+            },
+            "min": {
+              "value": -99999999999999999999999999999999.999999,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(38,6)"
+              }
+            },
+            "max": {
+              "value": 99999999999999999999999999999999.999999,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(38,6)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "nullable-column",
+              "at": "transit.stop.fare"
+            },
+            {
+              "rule": "precision-loss",
+              "at": "procedures/journey_ids.sql:7:8"
+            }
+          ],
+          "from": [
+            {
+              "column": "transit.stop.fare",
+              "sql": "decimal(5,2)",
+              "at": "tables/stop.sql:6:5"
+            }
+          ]
+        }
+      ]
+    },
+    "JourneyIdsResult2Reached": {
+      "kind": "object",
+      "identity": {
+        "procedure": "transit.journey_ids",
+        "path": "results[1][].reached"
+      },
+      "fields": [
+        {
+          "name": "type",
+          "type": {
+            "kind": "string",
+            "values": {
+              "match": "exact",
+              "items": [
+                "node"
+              ],
+              "from": [
+                {
+                  "engine": "graph id"
+                }
+              ]
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "schema",
+          "type": {
+            "kind": "string",
+            "maxLength": {
+              "value": 128,
+              "unit": "utf16",
+              "from": {
+                "engine": "sysname"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "table",
+          "type": {
+            "kind": "string",
+            "maxLength": {
+              "value": 128,
+              "unit": "utf16",
+              "from": {
+                "engine": "sysname"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": {
+            "kind": "number",
+            "format": "int64",
+            "sql": "bigint",
+            "min": {
+              "value": -9223372036854775808,
+              "inclusive": true,
+              "from": {
+                "type": "bigint"
+              }
+            },
+            "max": {
+              "value": 9223372036854775807,
+              "inclusive": true,
+              "from": {
+                "type": "bigint"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false
+        }
+      ]
+    },
+    "JourneyIdsResult2Row": {
+      "kind": "object",
+      "identity": {
+        "procedure": "transit.journey_ids",
+        "path": "results[1][]"
+      },
+      "fields": [
+        {
+          "name": "reached",
+          "type": {
+            "ref": "JourneyIdsResult2Reached"
+          },
+          "presence": "always",
+          "nullable": false
+        },
+        {
+          "name": "via",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(4000)",
+            "maxLength": {
+              "value": 4000,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(4000)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "transit.stop.name",
+              "sql": "nvarchar(40)",
+              "at": "tables/stop.sql:4:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

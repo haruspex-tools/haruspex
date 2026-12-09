@@ -126,19 +126,25 @@ internal static class JsonTextNotes
                 return false;
             var aggregates = new AggregateFinder();
             node.Accept(aggregates);
-            Found.Add((node, aggregates.Found));
+
+            // Over a path's steps no constructor builds it: the server refuses json_arrayagg there (174), so there is no advice to give.
+            if (!aggregates.OverPath)
+                Found.Add((node, aggregates.Found));
             return true;
         }
     }
 
-    /// <summary>Whether a <c>string_agg</c> is written anywhere in an expression.</summary>
+    /// <summary>Whether a <c>string_agg</c> is written anywhere in an expression, and whether an aggregate over a path's steps is.</summary>
     private sealed class AggregateFinder : TSqlFragmentVisitor
     {
         public bool Found { get; private set; }
 
+        public bool OverPath { get; private set; }
+
         public override void Visit(FunctionCall node)
         {
             Found |= node.CallTarget is null && BuiltInFunctions.Named(node.FunctionName.Value, FunctionForm.Aggregate) == AggregateFunctions.StringAgg;
+            OverPath |= Typer.IsGraphPathAggregate(node);
             base.Visit(node);
         }
     }

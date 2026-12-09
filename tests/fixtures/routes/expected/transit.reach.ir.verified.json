@@ -1,0 +1,116 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/reach.sql": "f605ac8fc2d7c1ca9f66310f99549fa623a60f905dbff2d9a8aaa506dc4acb5d",
+      "tables/stop.sql": "b8bf24fd079f80442a0866cb5954a31f9d8fbbbe85e16cb0923f27ea5c37616f"
+    }
+  },
+  "objects": [
+    {
+      "id": "transit.reach",
+      "name": "Reach",
+      "kind": "procedure",
+      "at": "procedures/reach.sql:3:1",
+      "returnsCode": false,
+      "parameters": [],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "ReachRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "ReachRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "transit.reach",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(40)",
+            "maxLength": {
+              "value": 40,
+              "unit": "utf16",
+              "from": {
+                "type": "nvarchar(40)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": false,
+          "from": [
+            {
+              "column": "transit.stop.name",
+              "sql": "nvarchar(40)",
+              "at": "tables/stop.sql:4:5"
+            }
+          ]
+        },
+        {
+          "name": "crossings",
+          "type": {
+            "kind": "number",
+            "format": "int32",
+            "sql": "int",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "type": "int"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "count-overflow",
+              "at": "procedures/reach.sql:6:23"
+            },
+            {
+              "rule": "unmatched-row",
+              "at": "procedures/reach.sql:11:34"
+            },
+            {
+              "rule": "null-literal",
+              "at": "procedures/reach.sql:13:22"
+            }
+          ],
+          "from": [
+            {
+              "column": "transit.stop.stop_id",
+              "sql": "int",
+              "at": "tables/stop.sql:3:5"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}
