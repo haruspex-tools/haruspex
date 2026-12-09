@@ -825,6 +825,14 @@ it doesn't infer, which use stops it. Otherwise it types the JSON only when it i
   schema, serialises it with `JSON.stringify` (for `char` and `varchar`, every character past ASCII in a string value escaped, so
   that the code page keeps it; keys as written) and checks the text against the parameter's type before it sends anything
   ([the database module](database-module.md#how-the-parameters-are-checked)).
+- **What the generated function checks** of the value: every keyword [the JSON Schemas a declaration
+  reads](#the-json-schemas-a-declaration-reads) lists, a number's `minimum`, `maximum`, `exclusiveMinimum` and `exclusiveMaximum`
+  among them. A bound is checked exactly on the number a caller passes: it refuses a number exactly when the declaration refuses
+  the text `JSON.stringify` writes of it, so a `maximum` of 999999999999999868928 refuses that number, which is written
+  999999999999999900000 ([decision 0189](decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md)). It
+  leaves three to the server, which judges what it reads: `multipleOf`, since Zod tests a step with a tolerance that accepts
+  5.000000000000001 as a multiple of 5; `pattern`, an ECMA 262 regular expression haruspex doesn't run; and whether an `integer`
+  is whole, since Zod's integer check refuses one past 2^53, which the declaration allows. The first two are warned of (HAR3151).
 - **The IR records each declaration** its objects take or rest on, with the SHA-256 of every schema file it read, so `check`
   reports a changed schema file or declaration, and gives the parameter the declared `content`. Each object that takes the
   parameter, or calls a function or procedure that does, lists the claim (an override with `via`).
@@ -1036,14 +1044,15 @@ read:
 | `items`, `minItems`, `maxItems` | An array's items and how many there are. Without `items`, an array of any JSON; with `items` false, an empty array. Beside `prefixItems` (a tuple, as Zod writes one), `items` speaks only for the items after the prefix, so every item is any JSON, and `prefixItems` is a warning. |
 | `enum`, `const` | A set of strings, of numbers (in plain decimal form), or both, which the generated schema checks exactly; `null` in it makes the value nullable. A set with any other kind of value is a warning, and the schema is read without it. |
 | `anyOf`, `oneOf` | A value of any branch: a union. `oneOf` is read as `anyOf`, which also accepts a value two branches accept: wider, so never refusing a value the schema allows. A branch of `null` alone makes the value nullable. A keyword beside them is a warning, and not checked. |
+| `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` | In a parameter's declaration only, a number's bounds, read exactly as written and checked by the generated function before it sends anything ([decision 0189](decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md)). Elsewhere a warning, HAR3151, and not checked. |
 | `minLength`, `maxLength` | A string's minimum and maximum length, counted in code points as JSON Schema counts them, as the generated checks do too (Zod's own check counts code points, observed in `ZodObservationTests`). |
 | `format` | `date`, `time`, `date-time` (with an offset), `date-time-local` (without one, as SQL Server writes `datetime2`), `uuid`, and `int32` or `int64` on an `integer`. An `integer` without a format is checked as a number; one of `int64` follows the rule for large integers in JSON. In a column's JSON, `time`, `date-time` and `date-time-local` are read as strings, with HAR3150: an application may write forms RFC 3339 allows (a time's offset, a lower-case `t` or `z`, a leap second) that the checks of SQL Server's forms refuse. Any other format is a warning, HAR3150, and not checked. |
 | `$ref` | A JSON Pointer in the same document (`#/$defs/person`), or another local file, relative to the file that refers to it, with a pointer after `#` or without one for the whole file. A reference to a schema on the network is an error: haruspex never fetches one, except from a [service's OpenAPI document](#calls-to-rest-services-services). A schema that refers to itself is an error, since a recursive one isn't supported yet. |
 | `{}`, `true` | Any JSON value: an object, an array, a string, a number, a boolean or `null`, of any content. It is a type of its own, not an unknown ([decision 0094](decisions/0094-any-json-is-a-type-of-its-own.md)). |
 
 Annotations (`title`, `description`, `$schema`, `$comment`, `examples`, …) are ignored. **Any other keyword is a warning**,
-HAR3151, and is not checked, so the generated type is wider than the schema, never narrower. `pattern` is one, until a row carries
-it over exactly.
+HAR3151, and is not checked, so the generated type is wider than the schema, never narrower. `pattern` and `multipleOf` are among
+them: the generated checks can't give their exact verdict (see [JSON a parameter takes](#json-a-parameter-takes-parameters)).
 
 ## Splitting the output into modules: `split`
 

@@ -99,7 +99,9 @@ The schema checks:
   For a `char` or `varchar` parameter every character past ASCII in a string value is written as a JSON escape (`ā` as `\u0101`,
   an emoji as its two surrogates' escapes), which the code page keeps and the server reads back as the character, and the escaped
   text is what is checked. Keys are sent as written, since a path never finds a key written as an escape ([decision 0145](decisions/0145-varchar-json-is-read-through-its-code-page.md)). The parameters' type is then what the schema takes (`z.input`), the value, while the function sends the text
-  ([decision 0143](decisions/0143-a-parameter-s-json-may-be-declared.md)).
+  ([decision 0143](decisions/0143-a-parameter-s-json-may-be-declared.md)). A number's declared `minimum`, `maximum`,
+  `exclusiveMinimum` and `exclusiveMaximum` are checked exactly: a number is refused exactly when the declaration refuses the
+  text the function would send ([decision 0189](decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md)).
 - **JSON inferred for a parameter** from the procedure's reads of it, taken and sent the same way. Its objects are strict
   whatever the `objects` setting, since a key no read names is one the procedure loses, and a `bigint` past 2^53 is taken only as
   the string of its digits, since `JSON.stringify` would send such a number as another

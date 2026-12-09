@@ -120,6 +120,12 @@ call, unless the IR says that default is refused (`defaultRefused`, IR 0.45): th
 schema leaves out `.optional()` as well, and the generated function binds it as one without a default
 ([decision 0161](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)).
 The IR says it only of a refused parameter, so its absence says nothing of what a default is. A `json` one is a string. A
+parameter declared to hold JSON takes the value; a number's declared bounds in it are checked exactly on the double a caller
+passes, refusing it exactly when the declaration refuses the text `JSON.stringify` writes: `.min`, `.max`, `.gt` or `.lt` of the
+bound where its nearest double is written as the bound, and otherwise `.min` or `.max` of the double inside it whose text the
+bound allows, which a comment names. In a type a result shares, a declared bound is checked inclusive at its nearest double, as
+any bound read from JSON. `multipleOf`, `pattern` and whether an `integer` is whole are left to the server
+([decision 0189](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md)). A
 `vector(n)` one takes the array, exactly n numbers each within the range a `real` keeps, and sends `JSON.stringify`'s text, so the
 parameters' exported type is `z.input`; a vector a result hands over is that text, which a caller passes on with `JSON.parse`
 ([decision 0188](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md)).
