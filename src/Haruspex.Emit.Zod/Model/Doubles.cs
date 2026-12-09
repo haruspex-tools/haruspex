@@ -42,4 +42,26 @@ internal static class Doubles
 
         return digits.IsZero ? (BigInteger.Zero, 0) : (digits, exponent);
     }
+
+    /// <summary>
+    /// A double's shortest round-trip digits (from .NET's <c>R</c> format) as JavaScript's <c>Number.prototype.toString</c>
+    /// writes them: plain digits for a magnitude of at least 10^-6 and below 10^21, and an exponent beyond it (ECMAScript,
+    /// Number::toString).
+    /// </summary>
+    public static string JavaScript(string shortest)
+    {
+        var (digits, exponent) = Rational(shortest);
+        var negative = digits.Sign < 0;
+        var s = BigInteger.Abs(digits).ToString(CultureInfo.InvariantCulture);
+        var k = s.Length;
+        var n = exponent + k;
+        var text = n switch
+        {
+            _ when k <= n && n <= 21 => s + new string('0', n - k),
+            > 0 and <= 21 => s[..n] + "." + s[n..],
+            > -6 and <= 0 => "0." + new string('0', -n) + s,
+            _ => (k == 1 ? s : s[..1] + "." + s[1..]) + "e" + (n - 1 >= 0 ? "+" : "-") + Math.Abs(n - 1).ToString(CultureInfo.InvariantCulture),
+        };
+        return negative ? "-" + text : text;
+    }
 }

@@ -243,7 +243,21 @@
         {
           "name": "fee",
           "type": {
-            "kind": "number"
+            "kind": "number",
+            "min": {
+              "value": 0,
+              "inclusive": true,
+              "from": {
+                "declared": "yard.charge_fee.@charge"
+              }
+            },
+            "max": {
+              "value": 1000000,
+              "inclusive": true,
+              "from": {
+                "declared": "yard.charge_fee.@charge"
+              }
+            }
           },
           "presence": "optional",
           "nullable": false
@@ -308,7 +322,21 @@
         {
           "name": "bays",
           "type": {
-            "kind": "number"
+            "kind": "number",
+            "min": {
+              "value": 0,
+              "inclusive": true,
+              "from": {
+                "declared": "yard.count_bays.@load"
+              }
+            },
+            "max": {
+              "value": 256,
+              "inclusive": false,
+              "from": {
+                "declared": "yard.count_bays.@load"
+              }
+            }
           },
           "presence": "optional",
           "nullable": false
@@ -512,7 +540,14 @@
         {
           "name": "tonnes",
           "type": {
-            "kind": "number"
+            "kind": "number",
+            "min": {
+              "value": 0,
+              "inclusive": true,
+              "from": {
+                "declared": "yard.weigh_load.@load"
+              }
+            }
           },
           "presence": "optional",
           "nullable": false

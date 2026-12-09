@@ -456,7 +456,7 @@ export const NarrowLinesLinesSchema = z.object({
    * May be left out: the schema a parameter is declared to hold doesn't require the key; or no read of a parameter's JSON certain to run requires the key.
    * Why: haruspex explain NarrowLinesLines qty
    */
-  qty: z.number().optional(),
+  qty: z.number().min(-2147483648).max(2147483647).optional(),
 })
 export type NarrowLinesLines = z.infer<typeof NarrowLinesLinesSchema>
 

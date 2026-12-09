@@ -198,6 +198,27 @@ public partial class IrFitTests
             Content(Quoted(Options), Quoted(Edit(Options, "[\"standard\", \"express\"]", "[\"standard\"]"))));
     }
 
+    /// <summary>
+    /// A declared bound is part of the contract (0189): a candidate whose declaration narrows it is refused, with a witness the
+    /// baseline's bounds allow; one that widens it fits.
+    /// </summary>
+    [Fact]
+    public void A_declaration_that_narrows_a_bound_is_refused_with_a_witness_inside_the_baseline_s_and_one_that_widens_it_fits()
+    {
+        var bounded = Edit(Options, "\"note\": { \"type\": \"string\" }", "\"qty\": { \"type\": \"integer\", \"minimum\": 1, \"maximum\": 255 }");
+
+        var narrower = Quoted(Edit(bounded, "\"maximum\": 255", "\"maximum\": 100"));
+        Assert.Equal(
+            ["refused: crate.quote parameters[\"@options\"]<json>.qty: upper bound changed from at most 255 to at most 100 | the application may send {\"speed\":\"standard\",\"qty\":101}, which the procedure's declared schema no longer allows"],
+            Content(Quoted(bounded), narrower));
+
+        // The witness is one the baseline's own bounds allow, even where they and the candidate's share no value.
+        Assert.Equal(
+            ["refused: crate.quote parameters[\"@options\"]<json>.qty: upper bound changed from at most 255 to at most 100 | the application may send {\"speed\":\"standard\",\"qty\":255}, which the procedure's declared schema no longer allows"],
+            Content(Quoted(Edit(bounded, "\"minimum\": 1", "\"minimum\": 150")), narrower));
+        Assert.Empty(Content(Quoted(bounded), Quoted(Edit(bounded, "\"maximum\": 255", "\"maximum\": 1000"))));
+    }
+
     [Fact]
     public void A_key_a_closed_declaration_drops_is_set_aside_and_one_an_open_declaration_drops_fits()
     {

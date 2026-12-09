@@ -588,8 +588,10 @@
           "type": "string"
         },
         "qty": {
-          "description": "May be left out whatever its value. May be left out: the schema a parameter is declared to hold doesn't require the key; or no read of a parameter's JSON certain to run requires the key. Why: haruspex explain NarrowLinesLines qty",
-          "type": "number"
+          "description": "Facts: min and max from the declaration of ship.narrow_lines.@lines. May be left out whatever its value. May be left out: the schema a parameter is declared to hold doesn't require the key; or no read of a parameter's JSON certain to run requires the key. Why: haruspex explain NarrowLinesLines qty",
+          "type": "number",
+          "minimum": -2147483648,
+          "maximum": 2147483647
         }
       },
       "required": [

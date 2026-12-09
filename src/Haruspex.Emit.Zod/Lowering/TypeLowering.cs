@@ -17,10 +17,18 @@ namespace Haruspex.Emit.Zod.Lowering;
 /// <c>bigint</c> is then a safe integer, since a JavaScript number past 2^53 isn't the integer its caller wrote
 /// (docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md).
 /// </param>
-internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> types, Func<string, string> schemaOf, bool sent = false)
+/// <param name="declared">
+/// Whether the values are JSON a caller sends as a parameter's declared content, and nothing else: a number's declared bounds are
+/// then checked exactly on the caller's double, which <c>JSON.stringify</c> writes, rather than as a value <c>JSON.parse</c> read
+/// (docs/decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md).
+/// </param>
+internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> types, Func<string, string> schemaOf, bool sent = false, bool declared = false)
 {
     /// <summary>The same lowering for JSON a caller sends as a parameter's inferred content (<c>sent</c>).</summary>
     public TypeLowering Sending => sent ? this : field ??= new TypeLowering(types, schemaOf, sent: true);
+
+    /// <summary>The same lowering for JSON a caller sends as a parameter's declared content, and no result reads (<c>declared</c>).</summary>
+    public TypeLowering Declaring => declared ? this : field ??= new TypeLowering(types, schemaOf, declared: true);
 
     /// <summary>The schema of a value of <paramref name="type"/> that is not null, as <paramref name="encoding"/> delivers it.</summary>
     public ZodExpression Type(IrType type, IrEncoding encoding) => type switch
@@ -238,7 +246,7 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
                 null => Z("string"),
                 _ => throw new ArgumentOutOfRangeException(nameof(scalar), scalar.Format, "A date and time's format is local or offset."),
             },
-            IrScalarKind.Number => Facets.Number(scalar, json, sent),
+            IrScalarKind.Number => Facets.Number(scalar, json, sent, declared),
             IrScalarKind.Bytes => Facets.Bytes(scalar, json),
             IrScalarKind.Xml => Xml,
             _ => throw new ArgumentOutOfRangeException(nameof(scalar), scalar.Kind, "A scalar kind outside the IR's closed set."),

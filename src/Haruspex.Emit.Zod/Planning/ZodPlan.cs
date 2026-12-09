@@ -46,4 +46,22 @@ internal sealed class ZodPlan(
     /// (docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md, after decision 0009).
     /// </summary>
     public IReadOnlySet<string> InferredTypes => field ??= Graph.ReachableFrom(Document.Objects.SelectMany(o => o.Parameters).Select(p => p.InferredContent).OfType<IrType>());
+
+    /// <summary>
+    /// The named types only a parameter's declared JSON reaches: what a caller sends, and nothing a result or an inferred parameter
+    /// shares, so a declared bound on a number in one is checked exactly on the caller's double. A type a result reaches too is
+    /// read by <c>JSON.parse</c> there, where only the bound at the nearest double is sound
+    /// (docs/decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md).
+    /// </summary>
+    public IReadOnlySet<string> DeclaredOnlyTypes => field ??= DeclaredOnly();
+
+    private HashSet<string> DeclaredOnly()
+    {
+        var parameters = Document.Objects.SelectMany(o => o.Parameters).ToList();
+        var elsewhere = Graph.ReachableFrom(Document.Objects.SelectMany(o => o.Results?.Select(r => r.Type) ?? []))
+            .Concat(InferredTypes)
+            .Concat(Graph.ReachableFrom(parameters.Where(p => p.Content is null).Select(p => p.Type)))
+            .ToHashSet(StringComparer.Ordinal);
+        return [.. Graph.ReachableFrom(parameters.Select(p => p.Content).OfType<IrType>()).Where(name => !elsewhere.Contains(name))];
+    }
 }

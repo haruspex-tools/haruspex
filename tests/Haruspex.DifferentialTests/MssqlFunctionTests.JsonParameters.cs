@@ -107,6 +107,56 @@ public partial class MssqlFunctionTests
         Assert.Equal(new string('ā', 5), fits.Value!.Value[0].GetProperty("label").GetString());
     }
 
+    private const string CountBays = """
+        CREATE PROCEDURE outlet.count_bays @load nvarchar(200)
+        AS SELECT bays, tonnes FROM OPENJSON(@load) WITH (bays tinyint '$.bays', tonnes decimal(38,0) '$.tonnes');
+        """;
+
+    /// <summary>
+    /// The database module of <see cref="CountBays"/>, its <c>@load</c> declared with bounds: <c>tinyint</c>'s range, as 0183's remedy
+    /// writes it, and 6n-e's remedy bound at 21 integer digits, the greatest double under 1e21, which <c>JSON.stringify</c> writes as
+    /// a number past it.
+    /// </summary>
+    private static IrDocument Bounded()
+    {
+        using var dir = new TempDirectory();
+        dir.File("db/schema.sql", "CREATE SCHEMA outlet;");
+        dir.File("db/count_bays.sql", CountBays);
+        dir.File("schemas/load.schema.json", """
+            { "type": "object", "required": ["bays"], "properties": {
+                "bays": { "type": "integer", "minimum": 0, "exclusiveMaximum": 256 },
+                "tonnes": { "type": "number", "minimum": -999999999999999868928, "maximum": 999999999999999868928 } } }
+            """);
+        var project = SqlProject.Load(Path.Combine(dir.Path, "db"));
+        Assert.Empty(project.Diagnostics);
+        var config = ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "parameters": { "outlet.count_bays.@load": { "jsonSchema": "schemas/load.schema.json" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path).Expected();
+        return project.Infer(project.Procedures, config).Expected();
+    }
+
+    /// <summary>
+    /// A declared bound is checked before anything is sent: a value inside it reaches the server, and one past it is refused with no
+    /// connection touched (docs/decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md). The double nearest
+    /// 999999999999999868928 is that number, but <c>JSON.stringify</c> writes it 999999999999999900000, which the declaration refuses,
+    /// so the generated check refuses it; the double below it is written 999999999999999700000, which it allows.
+    /// </summary>
+    [Fact]
+    public async Task A_declared_bound_lets_a_value_inside_it_reach_the_server_and_refuses_one_past_it_before_the_connection()
+    {
+        var module = Bounded();
+        var inside = Assert.Single(await Run(module, [CountBays], new GeneratedFunctions.Call("inside", "countBays", Params(("load", Params(("bays", 255), ("tonnes", 999999999999999737856d)))))));
+        var past = await Run(
+            module,
+            [CountBays],
+            new GeneratedFunctions.Call("bays", "countBays", Params(("load", Params(("bays", 256)))), Db: "untouchable"),
+            new GeneratedFunctions.Call("tonnes", "countBays", Params(("load", Params(("bays", 0), ("tonnes", 999999999999999868928d)))), Db: "untouchable"));
+
+        Assert.Null(inside.Error);
+        Assert.Equal(255, inside.Value!.Value[0].GetProperty("bays").GetInt32());
+        Assert.Equal(
+            [("HaruspexParameterError", "load.bays"), ("HaruspexParameterError", "load.tonnes")],
+            past.Select(r => (r.Error!.Name, string.Join(".", Assert.Single(r.Error.Issues).Path))));
+    }
+
     private const string ReadBadge = """
         CREATE PROCEDURE outlet.read_badge @badge varchar(200) AS
         IF @badge IS NULL RETURN;

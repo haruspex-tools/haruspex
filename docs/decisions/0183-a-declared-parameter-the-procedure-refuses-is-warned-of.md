@@ -104,8 +104,9 @@ caller's `ANSI_WARNINGS` and `ARITHABORT` (`ParameterReadObservationTests`):
 - **The value past the range** is the nearest on each side, written out: an integer type's least less one and greatest plus one;
   a decimal's or money's greatest and least with a 5 in the next place (`999.995`, `-922337203685477.58085`); `real`'s
   ±3.4028236e38. The schema decides as before (rule 4), so a declared `minimum`, `maximum`, `exclusiveMinimum` or
-  `exclusiveMaximum` that refuses that value keeps the warning silent, and one that allows it doesn't; neither the declaration's IR
-  nor the IR gains the bounds. Where the schema can't say, as for `multipleOf`, it is silent. A number is compared as the exact value its text writes, whatever
+  `exclusiveMaximum` that refuses that value keeps the warning silent, and one that allows it doesn't. The generated function now
+  checks those bounds too, so it refuses a caller's value past them before anything is sent
+  ([decision 0189](0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md)); the schema as written still decides here. Where the schema can't say, as for `multipleOf`, it is silent. A number is compared as the exact value its text writes, whatever
   its size or exponent: a `decimal` rounded `1e-30` to 0, so `maximum: 0` allowed it, and couldn't hold `1e29` (fixed in 6n-f,
   `A_number_is_compared_exactly_whatever_its_size_or_exponent`).
   `float` is silent: no number a double holds is past its range.

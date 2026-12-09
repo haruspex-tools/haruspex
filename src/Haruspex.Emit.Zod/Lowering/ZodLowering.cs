@@ -263,7 +263,7 @@ internal static class ZodLowering
         // The key of unnamed columns the driver hands over row by row otherwise is unknown with no IR unknown of its own: its
         // comment says why (IrFieldText.Keyed), so the note every unknown has, pointing at the IR's unknowns, is left out.
         var inferred = plan.InferredTypes.Contains(named.Name);
-        var lowering = inferred ? types.Sending : types;
+        var lowering = inferred ? types.Sending : plan.DeclaredOnlyTypes.Contains(named.Name) ? types.Declaring : types;
         var properties = IrKeyedRow.Fields(named.Type).Select(field => new ZodProperty(
             field.Name ?? IrKeyedRow.Key,
             (field is { Name: IrKeyedRow.Key, Type: IrUnknownType } ? Z("unknown") : lowering.Field(field, named.Encoding)).Described(field.Description),

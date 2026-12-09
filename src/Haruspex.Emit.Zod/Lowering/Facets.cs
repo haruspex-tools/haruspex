@@ -143,9 +143,21 @@ internal static partial class Facets
     /// <param name="scalar">The number.</param>
     /// <param name="json">Whether it is read from JSON, rather than a row.</param>
     /// <param name="sent">Whether it is JSON a caller sends as a parameter's inferred content.</param>
-    public static ZodExpression Number(IrScalar scalar, bool json, bool sent = false)
+    /// <param name="declared">Whether it is JSON a caller sends as a parameter's declared content, which no result reads.</param>
+    public static ZodExpression Number(IrScalar scalar, bool json, bool sent = false, bool declared = false)
     {
+        // A declaration's bounds are checked beside the type's own range (z.int32()), never in its place, so they are set apart.
         var facets = scalar.Facets;
+        var lower = facets?.Min is { From.Kind: IrFactSourceKind.Declared } min ? min : null;
+        var upper = facets?.Max is { From.Kind: IrFactSourceKind.Declared } max ? max : null;
+        if (facets is not null && (lower is not null || upper is not null))
+            facets = facets with { Min = lower is null ? facets.Min : null, Max = upper is null ? facets.Max : null };
+        return Declared(Unstated(scalar, facets, json, sent), lower, upper, declared);
+    }
+
+    /// <summary>A number with every fact but a declaration's bounds, which <see cref="Declared"/> adds.</summary>
+    private static ZodExpression Unstated(IrScalar scalar, IrFacets? facets, bool json, bool sent)
+    {
         switch (scalar.Format)
         {
             case IrFormat.Uint8 or IrFormat.Int16 or IrFormat.Int32:
@@ -234,6 +246,93 @@ internal static partial class Facets
                 // survive rounding (see the remarks).
                 return Upper(Lower(Z("number"), facets?.Min, null, exclusiveAllowed: false), facets?.Max, null, exclusiveAllowed: false);
         }
+    }
+
+    /// <summary>
+    /// A declaration's bounds on <paramref name="code"/>. A caller's number, a double, is sent as the text <c>JSON.stringify</c>
+    /// writes, its shortest round-trip digits, and the declaration judges that text; the text grows with the double, so each bound
+    /// is exactly a least or greatest double (<see cref="OnTheGrid"/>). Where the number is instead read from JSON a result
+    /// shares, <c>JSON.parse</c> rounds what the server wrote, and only the bound at its nearest double, inclusive, is sound, as for
+    /// any other bound. Why: docs/decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md.
+    /// </summary>
+    /// <remarks>
+    /// The bound is wrapped around the schema's notes, so that it stays a method of the number and the notes read first.
+    /// </remarks>
+    private static ZodExpression Declared(ZodExpression code, IrBound? lower, IrBound? upper, bool declared)
+    {
+        if (lower is null && upper is null)
+            return code;
+        var notes = new List<ZodNote>();
+        var inner = code;
+        while (inner is Noted noted)
+        {
+            notes.Add(noted.Note);
+            inner = noted.Expression;
+        }
+
+        foreach (var (bound, isLower) in new[] { (lower, true), (upper, false) })
+        {
+            if (bound is null)
+                continue;
+            if (!declared)
+            {
+                inner = Bound(inner, bound, null, exclusiveAllowed: false, isLower);
+                continue;
+            }
+
+            if (OnTheGrid(bound, isLower) is not var (method, value))
+                continue;
+            inner = inner.Then(method, new Number(value));
+            if (Doubles.Rational(value) != Doubles.Rational(bound.Value))
+            {
+                var side = isLower ? (bound.Inclusive ? "at least" : "more than") : (bound.Inclusive ? "at most" : "less than");
+                var which = isLower ? "least" : "greatest";
+                notes.Add(new ZodNote($"Declared {side} {bound.Value}: {value} is the {which} number JSON.stringify writes as a number {side} that.", ZodCaveat.Doubles));
+            }
+        }
+
+        return WithNotes(inner, notes);
+    }
+
+    /// <summary>
+    /// The check a declared bound is on a caller's double: <c>.min(b)</c>, <c>.max(b)</c>, <c>.gt(b)</c> or <c>.lt(b)</c> where the
+    /// double nearest <c>b</c> is written as <c>b</c>; otherwise <c>.min</c> of the least double, or <c>.max</c> of the greatest, whose
+    /// shortest text the bound allows, written as that text. Null for a lower bound no double reaches, which is left unchecked.
+    /// </summary>
+    /// <remarks>
+    /// The shortest text of a double lies in the interval of values that round to it, and those intervals are in the doubles'
+    /// order, so the text grows with the double: a double is at most <c>b</c> exactly when its text is, if its text is <c>b</c> or
+    /// it is not the double nearest <c>b</c>. The double nearest <c>b</c> and its two neighbours are the only ones whose text can
+    /// be on either side of <c>b</c>, so the answer is among them, found by comparing their texts with <c>b</c> exactly.
+    /// </remarks>
+    private static (string Method, string Value)? OnTheGrid(IrBound bound, bool lower)
+    {
+        var nearest = double.Parse(bound.Value, NumberStyles.Float, CultureInfo.InvariantCulture);
+        if (double.IsInfinity(nearest))
+            return null;
+        if (Doubles.KeepsItsDigits(bound.Value))
+            return (lower ? bound.Inclusive ? "min" : "gt" : bound.Inclusive ? "max" : "lt", bound.Value);
+        var b = Doubles.Rational(bound.Value);
+        double[] candidates = [Math.BitDecrement(nearest), nearest, Math.BitIncrement(nearest)];
+        foreach (var candidate in lower ? candidates : candidates.Reverse())
+        {
+            if (double.IsInfinity(candidate))
+                continue;
+            var text = candidate == 0 ? "0" : Doubles.JavaScript(candidate.ToString("R", CultureInfo.InvariantCulture));
+            var c = Compare(Doubles.Rational(text), b);
+            var allowed = lower ? (bound.Inclusive ? c >= 0 : c > 0) : (bound.Inclusive ? c <= 0 : c < 0);
+            if (allowed)
+                return (lower ? "min" : "max", text);
+        }
+
+        return null;
+    }
+
+    /// <summary>Two exact fractions compared, each its digits times a power of ten.</summary>
+    private static int Compare((BigInteger Digits, int Exponent) left, (BigInteger Digits, int Exponent) right)
+    {
+        var shift = Math.Min(left.Exponent, right.Exponent);
+        return (left.Digits * BigInteger.Pow(10, left.Exponent - shift)).CompareTo(right.Digits * BigInteger.Pow(10, right.Exponent - shift));
     }
 
     /// <summary>

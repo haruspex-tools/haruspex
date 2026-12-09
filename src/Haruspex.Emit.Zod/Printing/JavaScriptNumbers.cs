@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Numerics;
 using Haruspex.Emit.Zod.Model;
 
 namespace Haruspex.Emit.Zod.Printing;
@@ -19,27 +17,5 @@ namespace Haruspex.Emit.Zod.Printing;
 internal static class JavaScriptNumbers
 {
     /// <summary>The literal for <paramref name="value"/>, a decimal number as the IR or the lowering writes it (<c>-12.5</c>, <c>1e-2</c>).</summary>
-    public static string Literal(string value) => Doubles.KeepsItsDigits(value) ? value : Format(Doubles.Shortest(value));
-
-    /// <summary>
-    /// A double's shortest round-trip digits (from .NET's <c>R</c> format) as JavaScript's <c>Number.prototype.toString</c>
-    /// writes them: plain digits for a magnitude of at least 10^-6 and below 10^21, and an exponent beyond it (ECMAScript,
-    /// Number::toString).
-    /// </summary>
-    private static string Format(string shortest)
-    {
-        var (digits, exponent) = Doubles.Rational(shortest);
-        var negative = digits.Sign < 0;
-        var s = BigInteger.Abs(digits).ToString(CultureInfo.InvariantCulture);
-        var k = s.Length;
-        var n = exponent + k;
-        var text = n switch
-        {
-            _ when k <= n && n <= 21 => s + new string('0', n - k),
-            > 0 and <= 21 => s[..n] + "." + s[n..],
-            > -6 and <= 0 => "0." + new string('0', -n) + s,
-            _ => (k == 1 ? s : s[..1] + "." + s[1..]) + "e" + (n - 1 >= 0 ? "+" : "-") + Math.Abs(n - 1).ToString(CultureInfo.InvariantCulture),
-        };
-        return negative ? "-" + text : text;
-    }
+    public static string Literal(string value) => Doubles.KeepsItsDigits(value) ? value : Doubles.JavaScript(Doubles.Shortest(value));
 }

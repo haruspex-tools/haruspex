@@ -17,7 +17,7 @@ export const ChargeFeeChargeSchema = z.looseObject({
    * May be left out: the schema a parameter is declared to hold doesn't require the key.
    * Why: haruspex explain ChargeFeeCharge fee
    */
-  fee: z.number().optional(),
+  fee: z.number().min(0).max(1000000).optional(),
 })
 export type ChargeFeeCharge = z.infer<typeof ChargeFeeChargeSchema>
 
@@ -46,7 +46,7 @@ export const CountBaysLoadSchema = z.looseObject({
    * May be left out: the schema a parameter is declared to hold doesn't require the key.
    * Why: haruspex explain CountBaysLoad bays
    */
-  bays: z.number().optional(),
+  bays: z.number().min(0).lt(256).optional(),
 })
 export type CountBaysLoad = z.infer<typeof CountBaysLoadSchema>
 
@@ -162,7 +162,7 @@ export const WeighLoadLoadSchema = z.looseObject({
    * May be left out: the schema a parameter is declared to hold doesn't require the key.
    * Why: haruspex explain WeighLoadLoad tonnes
    */
-  tonnes: z.number().optional(),
+  tonnes: z.number().min(0).optional(),
 })
 export type WeighLoadLoad = z.infer<typeof WeighLoadLoadSchema>
 

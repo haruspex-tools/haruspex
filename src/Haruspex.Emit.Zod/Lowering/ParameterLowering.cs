@@ -111,7 +111,7 @@ internal static class ParameterLowering
         var text = type is IrScalar { Kind: IrScalarKind.String } scalar ? Text(scalar, inTable: false) : Z("string");
         var escaped = type is IrScalar { Sql: { } sql } && (sql.StartsWith("varchar", StringComparison.OrdinalIgnoreCase) || sql.StartsWith("char", StringComparison.OrdinalIgnoreCase));
         return new Noted(
-            new JsonSent((inferred ? types.Sending : types).Type(content, IrEncoding.Json), text, escaped),
+            new JsonSent((inferred ? types.Sending : types.Declaring).Type(content, IrEncoding.Json), text, escaped),
             new ZodNote(escaped
                 ? what + ": the value is checked against its schema, then sent as its JSON text, every character past ASCII in a string value escaped so that the code page keeps it, and that text must fit the parameter's type."
                 : what + ": the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type."));

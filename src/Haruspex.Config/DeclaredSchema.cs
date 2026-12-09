@@ -11,7 +11,8 @@ namespace Haruspex.Config;
 /// <c>required</c>, <c>items</c>, <c>minItems</c> and <c>maxItems</c>, <c>additionalProperties</c> for an object whose keys are
 /// data, <c>format</c> for the kinds the IR has, <c>enum</c> and <c>const</c> of strings and numbers (a value set),
 /// <c>minLength</c> and <c>maxLength</c>, <c>anyOf</c> and <c>oneOf</c> (a union), <c>$ref</c> to a JSON Pointer in the same document or in another
-/// local file, and the schemas <c>{}</c> and <c>true</c>, any JSON. Annotations (<c>title</c>, <c>description</c>…) are ignored.
+/// local file, and the schemas <c>{}</c> and <c>true</c>, any JSON; in a parameter's declaration, a number's <c>minimum</c>,
+/// <c>maximum</c>, <c>exclusiveMinimum</c> and <c>exclusiveMaximum</c> too. Annotations (<c>title</c>, <c>description</c>…) are ignored.
 /// Any other keyword is a warning, and is not checked: the generated type is then wider than the schema, never narrower, so a
 /// value the schema allows is never refused.
 /// </summary>
@@ -38,6 +39,12 @@ internal sealed class DeclaredSchema
         "type", "format", "properties", "required", "items", "additionalProperties", "minItems", "maxItems", "$ref", "enum", "const", "anyOf", "oneOf", "minLength", "maxLength",
     };
 
+    /// <summary>A number's bounds, read only in a parameter's declaration (<see cref="Parameter"/>).</summary>
+    private static readonly HashSet<string> Bounds = new(StringComparer.Ordinal)
+    {
+        "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
+    };
+
     private readonly SchemaDocument start;
     private readonly List<Diagnostic> problems;
     private readonly SchemaFiles files;
@@ -53,6 +60,13 @@ internal sealed class DeclaredSchema
 
     /// <summary>The files read for this declaration, by full path: the one it starts in, and each a reference reached.</summary>
     private readonly SortedSet<string> read = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether a number's bounds are read: only in a parameter's declaration, whose generated function checks what a caller sends
+    /// before it is sent, and checks it exactly (docs/decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md).
+    /// Elsewhere they stay unchecked, as before.
+    /// </summary>
+    private bool bounds;
 
     private DeclaredSchema(SchemaDocument start, (JsonValue Value, string Path) top, List<Diagnostic> problems, SchemaFiles files, string owner, bool column, Func<string, EquatableArray<IrField>, bool, string> define)
     {
@@ -213,6 +227,7 @@ internal sealed class DeclaredSchema
     /// </summary>
     public IrType? Parameter()
     {
+        bounds = true;
         var (root, rootPath) = top;
         if (Node(root, rootPath, "<json>") is not var (type, nullable))
             return null;
@@ -353,14 +368,14 @@ internal sealed class DeclaredSchema
                 "uuid" => new IrScalar(IrScalarKind.Uuid, null, null),
                 _ => Unchecked(Text(new IrScalar(IrScalarKind.String, null, null))),
             },
-            "integer" => format switch
+            "integer" => Bounded(format switch
             {
                 null => new IrScalar(IrScalarKind.Number, null, null),
                 "int32" => new IrScalar(IrScalarKind.Number, IrFormat.Int32, null),
                 "int64" => new IrScalar(IrScalarKind.Number, IrFormat.Int64, null),
                 _ => Unchecked(new IrScalar(IrScalarKind.Number, null, null)),
-            },
-            "number" => format is null ? new IrScalar(IrScalarKind.Number, null, null) : Unchecked(new IrScalar(IrScalarKind.Number, null, null)),
+            }),
+            "number" => Bounded(format is null ? new IrScalar(IrScalarKind.Number, null, null) : Unchecked(new IrScalar(IrScalarKind.Number, null, null))),
             "boolean" => format is null ? new IrScalar(IrScalarKind.Boolean, null, null) : Unchecked(new IrScalar(IrScalarKind.Boolean, null, null)),
             var other => Invalid(other),
         };
@@ -393,6 +408,16 @@ internal sealed class DeclaredSchema
                         Length: most is { } m ? new IrLength(m, IsFixed: false, IrLengthUnit.CodePoints, IrByteEncoding.Unknown, Fact) : null,
                         MinLength: least is { } l ? new IrMinLength(l, Fact) { Unit = IrLengthUnit.CodePoints } : null),
                 };
+        }
+
+        // A number's bounds, in a parameter's declaration: the tighter of each side's two keywords, as exact decimal text.
+        IrScalar Bounded(IrScalar scalar)
+        {
+            if (!bounds)
+                return scalar;
+            var lower = Bound(members, "minimum", "exclusiveMinimum", at, lower: true);
+            var upper = Bound(members, "maximum", "exclusiveMaximum", at, lower: false);
+            return lower is null && upper is null ? scalar : scalar with { Facets = new IrFacets(Min: lower, Max: upper) };
         }
 
         IrType? Invalid(string other)
@@ -636,6 +661,45 @@ internal sealed class DeclaredSchema
         return flat.Count == 1 ? flat[0] : new IrUnion([.. flat]);
     }
 
+    /// <summary>
+    /// One side's bound: <paramref name="inclusive"/> or <paramref name="exclusive"/>, the tighter where both are written (the exclusive
+    /// one where they are equal). A value that isn't a number, a draft 4 boolean <c>exclusiveMinimum</c>, or a number no double can
+    /// come near is reported and not read, which leaves the generated check wider, never narrower.
+    /// </summary>
+    private IrBound? Bound(Dictionary<string, JsonMember> members, string inclusive, string exclusive, string at, bool lower)
+    {
+        IrBound? tightest = null;
+        JsonNumber? value = null;
+        foreach (var (keyword, isInclusive) in new[] { (inclusive, true), (exclusive, false) })
+        {
+            if (!members.TryGetValue(keyword, out var member))
+                continue;
+            if (member.Value is not JsonOtherValue { Kind: System.Text.Json.JsonTokenType.Number } number || JsonNumber.Parse(number.Text) is not { } n)
+            {
+                Report(ConfigCodes.UncheckedKeyword, member, Child(at, keyword), "is not a number, as draft 2020-12 writes it (draft 4's boolean form is not read), so the generated schema does not check it.");
+                continue;
+            }
+
+            // A double reaches no number past its greatest, and none so small that every double is further from it than from 0, and
+            // the plain decimal text of one would be as long as its exponent: such a bound is not checked.
+            var place = n.Exponent + n.Digits.Length;
+            if (!n.IsZero && (place > 310 || place < -400 || double.IsInfinity(double.Parse(n.ToPlainDecimal(), CultureInfo.InvariantCulture))))
+            {
+                Report(ConfigCodes.UncheckedKeyword, member, Child(at, keyword), "is a number past what a double holds, which a caller's number can't come near, so the generated schema does not check it.");
+                continue;
+            }
+
+            var tighter = value is not { } held || (lower ? n > held : n < held) || (n == held && !isInclusive);
+            if (tighter)
+            {
+                value = n;
+                tightest = new IrBound(n.ToPlainDecimal(), isInclusive, Fact);
+            }
+        }
+
+        return tightest;
+    }
+
     private int? Count(Dictionary<string, JsonMember> members, string keyword, string at)
     {
         if (!members.TryGetValue(keyword, out var member))
@@ -672,7 +736,7 @@ internal sealed class DeclaredSchema
     {
         foreach (var member in schema.Members)
         {
-            if (Annotations.Contains(member.Name) || Read.Contains(member.Name))
+            if (Annotations.Contains(member.Name) || Read.Contains(member.Name) || (bounds && Bounds.Contains(member.Name)))
                 continue;
             Report(ConfigCodes.UncheckedKeyword, member, Child(at, member.Name), "is not supported yet, so the generated schema does not check it.");
         }

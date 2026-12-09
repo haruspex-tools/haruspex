@@ -1831,7 +1831,21 @@
         {
           "name": "qty",
           "type": {
-            "kind": "number"
+            "kind": "number",
+            "min": {
+              "value": -2147483648,
+              "inclusive": true,
+              "from": {
+                "declared": "ship.narrow_lines.@lines"
+              }
+            },
+            "max": {
+              "value": 2147483647,
+              "inclusive": true,
+              "from": {
+                "declared": "ship.narrow_lines.@lines"
+              }
+            }
           },
           "presence": "optional",
           "nullable": false
