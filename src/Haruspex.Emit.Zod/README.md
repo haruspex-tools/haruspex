@@ -119,7 +119,10 @@ follows. One with a default, or an `OUTPUT` one, may be left out, a refused one 
 call, unless the IR says that default is refused (`defaultRefused`, IR 0.45): the call then sends a NULL the procedure refuses, so the
 schema leaves out `.optional()` as well, and the generated function binds it as one without a default
 ([decision 0161](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)).
-The IR says it only of a refused parameter, so its absence says nothing of what a default is. A `json` one is a string.
+The IR says it only of a refused parameter, so its absence says nothing of what a default is. A `json` one is a string. A
+`vector(n)` one takes the array, exactly n numbers each within the range a `real` keeps, and sends `JSON.stringify`'s text, so the
+parameters' exported type is `z.input`; a vector a result hands over is that text, which a caller passes on with `JSON.parse`
+([decision 0188](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md)).
 
 **A table-valued parameter** is an optional array of its table type's rows, never `null`, which the server refuses. A row's schema
 is named after the type (`LineListRowSchema`) and declared once for every procedure that takes it, before the first: a strict

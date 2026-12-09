@@ -59,6 +59,9 @@ files of several config files are ([decision 0074](https://github.com/haruspex-t
   none (the driver's types declare `sql.Binary` with no length): the parameters' schema has refused a longer one, which
   `sql.VarBinary(n)` would fail with error 8016
   ([decision 0082](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0082-a-binary-value-is-a-buffer-in-a-rowset-and-base64-in-json.md)).
+  JSON text is sent as `sql.NVarChar(sql.MAX)`, a `vector(n)` parameter's among it: the parameters' schema has made its text with
+  `JSON.stringify`, and that of 1998 items can be 46,889 characters
+  ([decision 0188](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md)).
   XML is sent as `sql.Xml`, text the server parses, and text that isn't XML fails the call with the server's error 9400: the
   parameters' schema takes any string. mssql 12.7.14 can't receive an `xml` `OUTPUT` parameter (it declares `sql.Xml` as
   `nvarchar`, and the call fails with error 257 however it is bound, observed), so a procedure with one has no function, with a

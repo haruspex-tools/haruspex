@@ -8,8 +8,9 @@ namespace Haruspex.Tests.Inference;
 /// <summary>
 /// <c>vector(n)</c> values (decision 0184): JSON text holding an array of exactly n non-null <c>real</c> numbers where a rowset
 /// carries one, and that array, live, where <c>FOR JSON</c> or a constructor nests one. n is the declared type's. A procedure's
-/// parameter of the type stays unknown. Each claim rests on an observation in the differential tests' <c>VectorObservationTests</c>,
-/// named where it matters.
+/// parameter of the type is the same JSON text, its items held to the range the server keeps (decision 0188). Each claim rests on
+/// an observation in the differential tests' <c>VectorObservationTests</c> or <c>VectorParameterObservationTests</c>, named where
+/// it matters.
 /// </summary>
 public class VectorTests
 {
@@ -155,14 +156,63 @@ public class VectorTests
     }
 
     [Fact]
-    public void A_procedure_s_vector_parameter_stays_unknown_and_a_read_of_it_in_the_body_is_a_vector()
+    public void A_procedure_s_vector_parameter_is_json_text_of_its_dimensions_reals_each_within_the_range_the_server_keeps()
     {
-        var doc = Procedure("@near vector(3)", "SELECT @near AS near;");
+        // Decision 0188. The server refuses text of other dimensions (42204), an item that isn't a number (13670) and one that
+        // rounds past real's range (42241), and rounds any other number to the nearest real; the largest double it keeps is
+        // 2^128 - 2^103 - 2^75 (VectorParameterObservationTests). A read of the parameter in the body is a vector, as before.
+        var doc = Procedure("@near vector(3), @far vector(1998) = NULL", "SELECT @near AS near;");
 
-        var parameter = Assert.Single(doc.Objects[0].Parameters);
-        Assert.IsType<IrUnknownType>(parameter.Type);
-        Assert.Contains(doc.Unknowns, u => u.Reason == IrUnknownReason.UnsupportedSqlType && u.Detail.Contains("vector(3)", StringComparison.Ordinal));
+        var parameters = doc.Objects[0].Parameters;
+        Assert.All(parameters, p => Assert.Null(p.JsonContent));
+        Assert.Equal(["3", "1998"], parameters.Select(p => Dimensions(Assert.IsType<IrArray>(Assert.IsType<IrJsonText>(p.Type).Content))));
+        var item = Assert.IsType<IrScalar>(((IrArray)((IrJsonText)parameters[0].Type).Content!).Items);
+        var from = new IrFactSource(IrFactSourceKind.Type, "real");
+        Assert.Equal(new IrBound("-340282356779733623858607532500980858880", true, from), item.Facets?.Min);
+        Assert.Equal(new IrBound("340282356779733623858607532500980858880", true, from), item.Facets?.Max);
+        Assert.Equal((false, true), (parameters[0].HasDefault, parameters[1].HasDefault));
+        Assert.DoesNotContain(doc.Unknowns, u => u.Detail.Contains("vector", StringComparison.Ordinal));
         Assert.Equal("text 3", Typed(doc, "near"));
+    }
+
+    [Fact]
+    public void A_vector_result_keeps_no_range_on_its_items()
+    {
+        // The range is a check on what a caller sends; a result's items are whatever the server stored, and decision 0184's claim is kept.
+        var doc = Procedure("@near vector(3)", "SELECT @near AS near, p.place FROM shop.product AS p;");
+
+        Assert.All(["near", "place"], name => Assert.Null(((IrScalar)((IrArray)((IrJsonText)Field(doc, name).Type).Content!).Items).Facets?.Max));
+    }
+
+    [Fact]
+    public void A_vector_output_parameter_is_the_same_json_text()
+    {
+        var doc = Procedure("@near vector(2) OUTPUT", "SET @near = '[1,2]';");
+
+        Assert.Equal("2", Dimensions(Assert.IsType<IrArray>(Assert.IsType<IrJsonText>(Assert.Single(doc.Objects[0].Parameters).Type).Content)));
+    }
+
+    [Fact]
+    public void A_table_valued_parameter_with_a_vector_column_stays_unknown_saying_a_table_type_s_column_holds_no_json_text()
+    {
+        // The server takes the column's rows as text with the same refusals (VectorParameterObservationTests), but a table type's
+        // column in the IR holds a scalar only, so JSON text there needs a change to the IR first.
+        var doc = InferProcedure.Infer(
+            "shop.p",
+            ("tables.sql", Tables + "\nCREATE TYPE shop.probes AS TABLE (id int NOT NULL, probe vector(3) NULL);\nGO\n"),
+            ("p.sql", "CREATE PROCEDURE shop.p @probes shop.probes READONLY AS\nSELECT q.id FROM @probes AS q;"));
+
+        Assert.IsType<IrUnknownType>(Assert.Single(doc.Objects[0].Parameters).Type);
+        var unknown = Assert.Single(doc.Unknowns, u => u.Detail.Contains("shop.probes", StringComparison.Ordinal));
+        Assert.Contains("probe, of the type vector(3), which a table type's column can't be typed as yet: it is JSON text", unknown.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_vector_of_float16_stays_unknown_as_a_parameter_too()
+    {
+        var doc = Procedure("@near vector(3, float16)", "SELECT 1 AS one;");
+
+        Assert.IsType<IrUnknownType>(Assert.Single(doc.Objects[0].Parameters).Type);
     }
 
     [Theory]

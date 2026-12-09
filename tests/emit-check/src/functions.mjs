@@ -12,8 +12,10 @@
 // Everything runs in one transaction, which is rolled back at the end, and each call is given the transaction as its
 // connection, or, with "untouchable", an object whose request() throws, to prove nothing touched it. A call with a "timeZone" runs
 // with the process's TZ set to it, which is where the driver would turn a date it is given as one into the server's. A parameter's value
-// written { "bigInt": "<digits>" }, at any depth, is passed as a JavaScript bigint, and one written { "bytes": "<base64>" } as a
-// Buffer. The connection is given in HARUSPEX_DRIVER_CONFIG.
+// written { "bigInt": "<digits>" }, at any depth, is passed as a JavaScript bigint, one written { "bytes": "<base64>" } as a
+// Buffer, one written { "js": "NaN" } (or "Infinity", "-Infinity", "-0") as that number, and one written
+// { "parsedFrom": ["<call>", <key or index>, …] } as JSON.parse of the string an earlier call returned at that path, as an
+// application passes on JSON text a result handed it. The connection is given in HARUSPEX_DRIVER_CONFIG.
 //
 // It writes observed.json beside: { "calls": [{ "name", "minutesEast", "value" or "error" }] }, "minutesEast" the offset of the
 // zone the call ran in on 1 July 2026, an error as { "name", "kind", "message",
@@ -32,6 +34,16 @@ const { setup, calls, functions: files = ['haruspex.mssql.ts'] } = JSON.parse(aw
 const functions = {}
 for (const file of files) Object.assign(functions, await import(pathToFileURL(path.resolve(folder, file)).href))
 
+// What each call returned, by its name, for { "parsedFrom" }.
+const returned = new Map()
+const numbers = { NaN, Infinity, '-Infinity': -Infinity, '-0': -0 }
+const parsedFrom = ([name, ...path]) => {
+  if (!returned.has(name)) throw new Error(`no value returned by the call ${name}`)
+  const text = path.reduce((value, step) => value?.[step], returned.get(name))
+  if (typeof text !== 'string') throw new Error(`the call ${name} returned no string at ${path.join('.')}`)
+  return JSON.parse(text)
+}
+
 // At any depth, so that a table-valued parameter's rows may hold one.
 const argument = (value) =>
   Array.isArray(value)
@@ -41,7 +53,11 @@ const argument = (value) =>
         ? BigInt(value.bigInt)
         : 'bytes' in value
           ? Buffer.from(value.bytes, 'base64')
-          : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, argument(v)]))
+          : 'js' in value
+            ? numbers[value.js]
+            : 'parsedFrom' in value
+              ? parsedFrom(value.parsedFrom)
+              : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, argument(v)]))
       : value
 
 // A value as JSON can hold it: a Date as its ISO string, a bigint as its digits, a Buffer as { "bytes": "<base64>" }.
@@ -77,6 +93,7 @@ try {
       // no rows is.
       const value = call.params == null ? await fn(db) : await fn(db, argument(call.params))
       entry.value = value === undefined ? null : plain(value)
+      returned.set(call.name, entry.value)
     } catch (error) {
       entry.error = {
         name: error.name,
