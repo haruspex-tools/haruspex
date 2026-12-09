@@ -132,7 +132,7 @@ public partial class StatementFlowObservationTests
             CREATE PROCEDURE dbo.obs_waitfor AS
             SET NOCOUNT OFF;
             WAITFOR DELAY '00:00:00.010';
-            DECLARE @t char(12) = CONVERT(char(12), DATEADD(millisecond, 200, SYSDATETIME()), 114);
+            DECLARE @t char(12) = CONVERT(char(12), DATEADD(millisecond, 1000, SYSDATETIME()), 114);
             WAITFOR TIME @t;
             SELECT 1 AS waited;
             WAITFOR (RECEIVE TOP (1) message_type_name FROM dbo.obs_queue), TIMEOUT 10;
@@ -141,7 +141,43 @@ public partial class StatementFlowObservationTests
         ];
 
         // The RECEIVE returns a result set of the queue's columns even when no message arrives before the timeout.
-        Assert.Equal("waited: 1 | message_type_name:  | received: 2", (await Run(setup, "EXEC dbo.obs_waitfor")).ToString());
+        Assert.Equal("waited: 1 | message_type_name:  | received: 2", (await WaitedFor(setup, "EXEC dbo.obs_waitfor")).ToString());
+    }
+
+    /// <summary>
+    /// Runs <paramref name="call"/> after <paramref name="setup"/> as <see cref="Run"/> does, for a call that waits until a
+    /// time of day a second after it computes it. WAITFOR TIME waits until the next time the clock shows that time, so a
+    /// time already past when the statement starts waits until the same time the next day. No form can rule that out:
+    /// the time can only be a literal or a variable, so it is always computed in an earlier statement, and a runner that
+    /// stalls between the two for longer than the margin passes it (CI's ubuntu runner passed a margin of 200 ms). So each
+    /// attempt is given a few seconds, and one that times out (-2) is run again from the start in a write session of its
+    /// own, rather than rely on what a cancel leaves of its transaction; any other outcome, a result set where none belongs
+    /// included, is the answer at once. Only a stall longer than the margin, three times running, fails the test.
+    /// </summary>
+    private async Task<CallOutcome> WaitedFor(string[] setup, string call)
+    {
+        const int Attempts = 3;
+        const int TimedOut = -2;
+        const int Seconds = 5;
+        var cancel = TestContext.Current.CancellationToken;
+        for (var attempt = 1; attempt <= Attempts; attempt++)
+        {
+            await using var session = await server.WriteAsync(cancel);
+            foreach (var batch in setup)
+            {
+                await using var create = session.Command(batch);
+                await create.ExecuteNonQueryAsync(cancel);
+            }
+
+            await using var command = session.Command(call);
+            command.CommandTimeout = Seconds;
+            var outcome = await ObservedCall.Read(command, errorsAsMessages: false, cancel);
+            if (outcome.Error != TimedOut)
+                return outcome;
+        }
+
+        throw new InvalidOperationException(
+            $"Each of {Attempts} calls timed out after {Seconds} seconds, so WAITFOR TIME waited past its time: either the runner stalled past the margin each time, or the server now waits otherwise than observed.");
     }
 
     [Fact]

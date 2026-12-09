@@ -4,14 +4,17 @@ using System.Diagnostics.CodeAnalysis;
 namespace Haruspex.DifferentialTests.Server;
 
 /// <summary>
-/// The pool's rules, without a server. A wait that should not end is given a tenth of a second
-/// to, and one that should a second or more, so a loaded runner can't fail it.
+/// The pool's rules, without a server. A wait that should not end is given a tenth of a second to, which a loaded runner
+/// can only make pass wrongly. One that should end is given ten seconds, though a correct pool ends it at once: a stalled
+/// runner can outlast any shorter bound, and then the test fails for the runner, not the pool.
 /// </summary>
 [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
     Justification = "Each test gives back what it holds by hand, at the moment the rule it tests needs; a using would give it back too late.")]
 public class RoomPoolTests
 {
     private static readonly TimeSpan Moment = TimeSpan.FromMilliseconds(100);
+
+    private static readonly TimeSpan Plenty = TimeSpan.FromSeconds(10);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -32,7 +35,7 @@ public class RoomPoolTests
     {
         using var pool = Pool(3);
 
-        var held = await Task.WhenAll(pool.EnterAsync(Token), pool.EnterAsync(Token), pool.EnterAsync(Token)).WaitAsync(Moment * 10, Token);
+        var held = await Task.WhenAll(pool.EnterAsync(Token), pool.EnterAsync(Token), pool.EnterAsync(Token)).WaitAsync(Plenty, Token);
 
         Assert.Equal(["room1", "room2", "room3"], held.Select(r => r.Database).Order(StringComparer.Ordinal));
         foreach (var room in held)
@@ -67,7 +70,7 @@ public class RoomPoolTests
         Assert.False(third.IsCompleted, "a third session was let in beside two, in a pool of two");
 
         second.Dispose();
-        var given = await third.WaitAsync(Moment * 10, Token);
+        var given = await third.WaitAsync(Plenty, Token);
         Assert.Equal(second.Database, given.Database);
         Assert.Equal(2, pool.Made);
         given.Dispose();
@@ -88,7 +91,7 @@ public class RoomPoolTests
 
         Assert.False(other.IsCompleted, "a room given back twice was handed to two sessions");
         again.Dispose();
-        (await other.WaitAsync(Moment * 10, Token)).Dispose();
+        (await other.WaitAsync(Plenty, Token)).Dispose();
     }
 
     [Fact]
@@ -111,7 +114,7 @@ public class RoomPoolTests
             Interlocked.Increment(ref attempts) == 1 ? throw new InvalidOperationException("no server") : Task.FromResult("room"));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => pool.EnterAsync(Token));
-        var room = await pool.EnterAsync(Token).WaitAsync(Moment * 10, Token);
+        var room = await pool.EnterAsync(Token).WaitAsync(Plenty, Token);
 
         Assert.Equal("room", room.Database);
         Assert.Equal(1, pool.Made);
