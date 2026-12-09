@@ -21,6 +21,21 @@ public partial class StatementFlowObservationTests
     /// </summary>
     private static async Task<string> Raced(ScratchDatabase scratch, string before, string hint, string between = "", string read = "")
     {
+        // A run that a stalled runner let pass its wait before the delete was tried raced nothing, and is run again. Three
+        // such runs in a row say more about the runner than the engine.
+        const int Attempts = 3;
+        for (var attempt = 1; attempt <= Attempts; attempt++)
+        {
+            if (await RacedOnce(scratch, before, hint, between, read) is { } found)
+                return found;
+        }
+
+        throw new InvalidOperationException($"In each of {Attempts} runs the guard session left its WAITFOR before it was seen there or before the delete was tried, so nothing was raced: run the test again.");
+    }
+
+    /// <summary>One run of <see cref="Raced"/>, or null when the guard session wasn't waiting while the delete was tried.</summary>
+    private static async Task<string?> RacedOnce(ScratchDatabase scratch, string before, string hint, string between, string read)
+    {
         var token = TestContext.Current.CancellationToken;
         await scratch.ExecuteAsync("""
             DROP TABLE IF EXISTS dbo.obs_order;
@@ -43,7 +58,34 @@ public partial class StatementFlowObservationTests
         var session = await ScratchDatabase.SessionOfAsync(guard, token);
         await using var call = new SqlCommand("EXEC dbo.obs_card 1;", guard);
         var reading = call.ExecuteScalarAsync(token);
-        await ScratchDatabase.InItsWaitforAsync(deleter, session, reading, token);
+
+        // A spoiled run is let finish, and doesn't count; an error it raised is no more an observation than its value.
+        async Task<string?> Spoiled()
+        {
+            try
+            {
+                await reading;
+            }
+            catch (SqlException)
+            {
+            }
+
+            return null;
+        }
+
+        try
+        {
+            await ScratchDatabase.InItsWaitforAsync(deleter, session, reading, token);
+        }
+        catch (InvalidOperationException) when (reading.IsCompletedSuccessfully)
+        {
+            // The call ended before it was seen waiting. If it returned the read's row it passed the wait, so a runner stalled
+            // past it. A call that failed, or returned nothing because the guard found no row, is an answer, and fails the
+            // test as before.
+            if (await reading is null)
+                throw;
+            return null;
+        }
 
         // Whether the delete must wait is the server's answer, not a clock's, so a loaded runner can't flip it: with a lock
         // timeout of 0 a delete that would wait on the guard's lock fails at once with 1222 and deletes nothing. It is then
@@ -67,7 +109,7 @@ public partial class StatementFlowObservationTests
         {
             still.Parameters.Add(new SqlParameter("@session", System.Data.SqlDbType.SmallInt) { Value = session });
             if (await still.ExecuteScalarAsync(token) is not "WAITFOR")
-                throw new InvalidOperationException($"Session {session} had left its WAITFOR by the time the delete was tried, so nothing was raced: run the test again.");
+                return await Spoiled();
         }
 
         if (waited)
