@@ -67,9 +67,10 @@ internal sealed class DeclaredSchema
     private readonly SortedSet<string> read = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Whether a number's bounds are read: only in a parameter's declaration, whose generated function checks what a caller sends
-    /// before it is sent, and checks it exactly (docs/decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md).
-    /// Elsewhere they stay unchecked, as before.
+    /// Whether a number's bounds, and that an integer is whole, are read: only in a parameter's declaration, whose generated function
+    /// checks what a caller sends before it is sent, and checks it exactly
+    /// (docs/decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md and
+    /// docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md). Elsewhere they stay unchecked, as before.
     /// </summary>
     private bool bounds;
 
@@ -375,10 +376,10 @@ internal sealed class DeclaredSchema
             },
             "integer" => Bounded(format switch
             {
-                null => new IrScalar(IrScalarKind.Number, null, null),
+                null => Whole(new IrScalar(IrScalarKind.Number, null, null)),
                 "int32" => new IrScalar(IrScalarKind.Number, IrFormat.Int32, null),
                 "int64" => new IrScalar(IrScalarKind.Number, IrFormat.Int64, null),
-                _ => Unchecked(new IrScalar(IrScalarKind.Number, null, null)),
+                _ => Whole(Unchecked(new IrScalar(IrScalarKind.Number, null, null))),
             }),
             "number" => Bounded(format is null ? new IrScalar(IrScalarKind.Number, null, null) : Unchecked(new IrScalar(IrScalarKind.Number, null, null))),
             "boolean" => format is null ? new IrScalar(IrScalarKind.Boolean, null, null) : Unchecked(new IrScalar(IrScalarKind.Boolean, null, null)),
@@ -422,8 +423,13 @@ internal sealed class DeclaredSchema
                 return scalar;
             var lower = Bound(members, "minimum", "exclusiveMinimum", at, lower: true);
             var upper = Bound(members, "maximum", "exclusiveMaximum", at, lower: false);
-            return lower is null && upper is null ? scalar : scalar with { Facets = new IrFacets(Min: lower, Max: upper) };
+            return lower is null && upper is null ? scalar : scalar with { Facets = (scalar.Facets ?? new IrFacets()) with { Min = lower, Max = upper } };
         }
+
+        // An integer of no format, in a parameter's declaration: a whole number of any size, which the generated function checks
+        // exactly. A format of an integer (int32, int64) says it is whole already. Why:
+        // docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md.
+        IrScalar Whole(IrScalar scalar) => bounds ? scalar with { Facets = new IrFacets(Whole: new IrWhole(Fact)) } : scalar;
 
         IrType? Invalid(string other)
         {

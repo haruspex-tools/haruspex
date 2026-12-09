@@ -323,6 +323,11 @@ public class IrReaderSchemaAgreementTests
         // declared content or each other, and only for a reason the format names.
         ["inferred content in a document labelled 0.48"] = (Inferred, json => json["irVersion"] = "0.48", null),
         ["a document labelled 0.49 that holds no inferred content"] = (UserTypes, json => json["irVersion"] = "0.49", null),
+
+        // A whole number (0.49): only a number, only under 0.49, wherever the type node is, however deep.
+        ["a whole string"] = (Inferred, json => Field(json, "GetOrderItemsJson", 0)["type"]!["whole"] = Whole(), null),
+        ["a whole number in a document labelled 0.48"] = (UserTypes, json => Numbers(json).First()["whole"] = Whole(), null),
+        ["a whole number in a union in a document labelled 0.46"] = (Everything, json => Numbers(json).First(n => n.GetPath().Contains("variants", StringComparison.Ordinal))["whole"] = Whole(), null),
         ["inferred content beside declared content"] = (Inferred, json => InferredParameter(json, "@items")["content"] = JsonNode.Parse("""{ "kind": "string" }"""), null),
         ["inferred content beside why it isn't inferred"] = (Inferred, json => InferredParameter(json, "@items")["contentNotInferred"] = InferredParameter(json, "@notes")["contentNotInferred"]!.DeepClone(), null),
         ["why it isn't inferred beside declared content"] = (Inferred, json => InferredParameter(json, "@notes")["content"] = JsonNode.Parse("""{ "kind": "string" }"""), null),
@@ -513,6 +518,18 @@ public class IrReaderSchemaAgreementTests
     private static string UserTypes() => IrJsonWriter.Write(IrSamples.UserTypes);
 
     private static string Inferred() => IrJsonWriter.Write(IrSamples.Inferred);
+
+    /// <summary>A whole number's facet, from a declaration.</summary>
+    private static JsonObject Whole() => new() { ["from"] = new JsonObject { ["declared"] = "sales.get_order.@order_id" } };
+
+    /// <summary>Every number in a file, as its type node, in the order of the file.</summary>
+    private static IEnumerable<JsonObject> Numbers(JsonNode node) => node switch
+    {
+        JsonObject obj when (string?)obj["kind"] == "number" => [obj],
+        JsonObject obj => obj.Select(p => p.Value).OfType<JsonNode>().SelectMany(Numbers),
+        JsonArray array => array.OfType<JsonNode>().SelectMany(Numbers),
+        _ => [],
+    };
 
     /// <summary>A parameter of the 0.49 sample's <c>sales.get_order</c>, by name.</summary>
     private static JsonObject InferredParameter(JsonNode json, string name) => UserTypeParameter(json, name);

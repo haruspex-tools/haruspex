@@ -47,9 +47,9 @@ number a caller passes.
   5.000000000000001 as a multiple of 5, and anything past about 2^50 steps, where the declaration is exact.
 - `pattern`. A pattern is an ECMA 262 regular expression, which the declaration's own check doesn't run, so there is no verdict to
   agree with.
-- Whether an `integer` is whole. The IR reads `integer` as any number. `z.int()` refuses an integer past 2^53, which the
-  declaration allows (`JSON.stringify(2 ** 60)` is an integer's text), so it would refuse a value the declaration allows.
-  An exact check needs a mark in the IR; it is a slice of its own.
+- Whether an `integer` is whole. `z.int()` refuses an integer past 2^53, which the declaration allows (`JSON.stringify(2 ** 60)`
+  is an integer's text), so it would refuse a value the declaration allows. This is now checked:
+  [decision 0190](0190-a-declared-integer-is-checked-whole-before-it-is-sent.md).
 - In a JSON Schema document, which states the declared bounds, an exclusive bound is still written inclusive, as the emitter writes
   every bound a validator reads as a double: wider, never narrower.
 

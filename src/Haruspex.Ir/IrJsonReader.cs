@@ -249,7 +249,7 @@ public static class IrJsonReader
         {
             throw new IrFormatException(
                 "$.irVersion",
-                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, and in this one none does. One in which none does is labelled {document.Version}.");
+                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, or a number is whole, and in this one none does. One in which none does is labelled {document.Version}.");
         }
 
         if (document.HoldsUserTypeDefinitions)
@@ -1157,6 +1157,8 @@ public static class IrJsonReader
             json.OptionalName<IrFormat>("format", IrWireNames.TryParse, "a scalar's format"),
             json.OptionalString("sql"),
             Facets(json));
+        if (scalar.Facets?.Whole is not null && kind != IrScalarKind.Number)
+            throw new IrFormatException(json.PathOf("whole"), $"is given on a value of kind \"{IrWireNames.Of(kind)}\": only a number is whole.");
         if (kind == IrScalarKind.Bytes)
             Bytes(json, scalar);
         if (kind == IrScalarKind.Xml)
@@ -1215,7 +1217,15 @@ public static class IrJsonReader
             json.OptionalObject("digits") is { } digits ? Digits(digits) : null,
             json.OptionalObject("min") is { } min ? Bound(min) : null,
             json.OptionalObject("max") is { } max ? Bound(max) : null,
-            json.OptionalObject("values") is { } values ? ValueSet(values) : null);
+            json.OptionalObject("values") is { } values ? ValueSet(values) : null,
+            json.OptionalObject("whole") is { } whole ? Whole(whole) : null);
+    }
+
+    private static IrWhole Whole(IrJsonObject json)
+    {
+        var whole = new IrWhole(Source(json.Object("from")));
+        json.End();
+        return whole;
     }
 
     private static IrLength Length(IrJsonObject json, bool isFixed)

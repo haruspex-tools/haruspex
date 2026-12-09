@@ -69,10 +69,10 @@ public static class IrJsonSchema
         ("$schema", "https://json-schema.org/draft/2020-12/schema"),
         ("$id", Id),
         ("title", "haruspex.ir.json"),
-        ("description", $"An IR file of version {IrDocument.CurrentVersion}, {IrDocument.UserTypesVersion}, {IrDocument.OptionalSideVersion} or {IrDocument.ResetVersion}: the shapes haruspex inferred for a set of database objects, of one database or combining two, (0.47) a combined field's side that says optional, (0.48) the definitions of the xml schema collections, CLR types and assemblies its parameters take, and (0.49) a parameter's JSON inferred from what the body reads. The format is described in src/Haruspex.Ir/README.md."),
+        ("description", $"An IR file of version {IrDocument.CurrentVersion}, {IrDocument.UserTypesVersion}, {IrDocument.OptionalSideVersion} or {IrDocument.ResetVersion}: the shapes haruspex inferred for a set of database objects, of one database or combining two, (0.47) a combined field's side that says optional, (0.48) the definitions of the xml schema collections, CLR types and assemblies its parameters take, and (0.49) a parameter's JSON inferred from what the body reads, and a whole number. The format is described in src/Haruspex.Ir/README.md."),
         ("type", "object"),
         ("properties", Node(
-            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document in which a parameter has inferred content or says why it hasn't, else {IrDocument.UserTypesVersion} for one holding the definition of an xml schema collection, a CLR type or an assembly, else {IrDocument.OptionalSideVersion} for one in which a field's side says optional, else {IrDocument.ResetVersion}."), ("enum", Names(IrDocument.ResetVersion, IrDocument.OptionalSideVersion, IrDocument.UserTypesVersion, IrDocument.CurrentVersion)))),
+            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document in which a parameter has inferred content or says why it hasn't, or a number is whole, else {IrDocument.UserTypesVersion} for one holding the definition of an xml schema collection, a CLR type or an assembly, else {IrDocument.OptionalSideVersion} for one in which a field's side says optional, else {IrDocument.ResetVersion}."), ("enum", Names(IrDocument.ResetVersion, IrDocument.OptionalSideVersion, IrDocument.UserTypesVersion, IrDocument.CurrentVersion)))),
             ("source", Source(
                 "Where the shapes were inferred from.",
                 ("baseline", Source("For a document combining two databases (0.24), where the other, the baseline, was read from.")))),
@@ -114,15 +114,20 @@ public static class IrJsonSchema
         // A document of one database says nothing only a combined one says; one combining two names its baseline (Shapes).
         ("anyOf", new JsonArray(Shape(combined: false), Shape(combined: true))),
 
-        // Labelled by content: inferred parameter content exactly in a document labelled 0.49, a definition of a user's type in every
-        // one labelled 0.48 and in none before, and a side that says optional in every one labelled 0.47 and in none labelled 0.46
-        // (Labelled).
+        // Labelled by content: inferred parameter content or a whole number exactly in a document labelled 0.49, a definition of a
+        // user's type in every one labelled 0.48 and in none before, and a side that says optional in every one labelled 0.47 and in
+        // none labelled 0.46 (Labelled).
         ("allOf", new JsonArray(
-            Labelled(IrDocument.ResetVersion, Node(("allOf", new JsonArray(NoOptionalSide(), NoDefinitions(), NoInferredContent())))),
-            Labelled(IrDocument.OptionalSideVersion, Node(("allOf", new JsonArray(Node(("not", NoOptionalSide())), NoDefinitions(), NoInferredContent())))),
-            Labelled(IrDocument.UserTypesVersion, Node(("allOf", new JsonArray(Node(("not", NoDefinitions())), NoInferredContent())))),
-            Labelled(IrDocument.CurrentVersion, Node(("not", NoInferredContent()))))),
+            Labelled(IrDocument.ResetVersion, Node(("allOf", new JsonArray(NoOptionalSide(), NoDefinitions(), NoInferredContent(), NoWhole())))),
+            Labelled(IrDocument.OptionalSideVersion, Node(("allOf", new JsonArray(Node(("not", NoOptionalSide())), NoDefinitions(), NoInferredContent(), NoWhole())))),
+            Labelled(IrDocument.UserTypesVersion, Node(("allOf", new JsonArray(Node(("not", NoDefinitions())), NoInferredContent(), NoWhole())))),
+            Labelled(IrDocument.CurrentVersion, Node(("not", Node(("allOf", new JsonArray(NoInferredContent(), NoWhole())))))))),
         ("$defs", Definitions()));
+
+    /// <summary>What a type node of the kind <paramref name="kind"/> must say of its property <paramref name="property"/>.</summary>
+    private static JsonObject WhenKind(string kind, (string Name, JsonNode Schema) property) => Node(
+        ("if", Node(("type", "object"), ("properties", Node(("kind", Node(("const", kind))))), ("required", Names("kind")))),
+        ("then", Node(("type", "object"), ("properties", Node((property.Name, property.Schema))))));
 
     /// <summary>What a document labelled <paramref name="version"/> must be.</summary>
     private static JsonObject Labelled(string version, JsonObject then) => Node(
@@ -145,6 +150,26 @@ public static class IrJsonSchema
         var obj = Node(("type", "object"), ("properties", Node(("parameters", Node(("type", "array"), ("items", parameter))))));
         var type = Node(("type", "object"), ("properties", Node(("fields", Node(("type", "array"), ("items", Lacking("mayBeRequired")))))));
         return Node(("type", "object"), ("properties", Node(("objects", Node(("type", "array"), ("items", obj))), ("types", Node(("type", "object"), ("additionalProperties", type))))));
+    }
+
+    /// <summary>
+    /// A document in which no number is whole: what a document labelled before 0.49 is
+    /// (docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md). A number is in a type node of a parameter, a
+    /// result, a named type's field or a table type's column, each held to <c>noWhole</c>, which holds every node inside it too.
+    /// </summary>
+    private static JsonObject NoWhole()
+    {
+        var parameter = Node(("type", "object"), ("properties", Node(("type", Ref("noWhole")), ("content", Ref("noWhole")), ("inferredContent", Ref("noWhole")))));
+        var result = Node(("type", "object"), ("properties", Node(("type", Ref("noWhole")))));
+        var obj = Node(("type", "object"), ("properties", Node(("parameters", ArrayOf(parameter)), ("results", Node(("anyOf", new JsonArray(Node(("type", "null")), ArrayOf(result))))))));
+        var field = Node(("type", "object"), ("properties", Node(("type", Ref("noWhole")))));
+        var type = Node(("type", "object"), ("properties", Node(("fields", ArrayOf(field)))));
+        var column = Node(("type", "object"), ("properties", Node(("type", Ref("noWhole")))));
+        var tableType = Node(("type", "object"), ("properties", Node(("columns", ArrayOf(column)))));
+        return Node(("type", "object"), ("properties", Node(
+            ("objects", ArrayOf(obj)),
+            ("types", Node(("type", "object"), ("additionalProperties", type))),
+            ("tableTypes", Node(("type", "object"), ("additionalProperties", tableType))))));
     }
 
     /// <summary>
@@ -495,6 +520,20 @@ public static class IrJsonSchema
             ("precision", Integer()),
             ("scale", Integer()),
             ("from", Ref("factSource")))),
+        ("noWhole", Node(
+            ("description", "A type node in which no number is whole, nor in any node inside it: what each type node of a document labelled before 0.49 is."),
+            ("type", "object"),
+            ("not", Having("whole")),
+            ("allOf", new JsonArray(
+                WhenKind("array", ("items", Ref("noWhole"))),
+                WhenKind("tuple", ("items", ArrayOf(Node(("type", "object"), ("properties", Node(("type", Ref("noWhole")))))))),
+                WhenKind("record", ("values", Ref("noWhole"))),
+                WhenKind("union", ("variants", ArrayOf(Ref("noWhole")))),
+                WhenKind("json-text", ("content", Ref("noWhole"))))))),
+        ("whole", Closed(
+            "That a number is a whole number, of any size (0.49): its fractional part is zero. It states no range.",
+            ["from"],
+            ("from", Ref("factSource")))),
         ("bound", Closed(
             "A bound on a number: exact decimal text written as a JSON number, in plain form (no exponent), which a reader must not round. JSON Schema can't check a number's form; the reader refuses any other.",
             ["value", "inclusive", "from"],
@@ -668,10 +707,14 @@ public static class IrJsonSchema
             ("digits", Ref("digits")),
             ("min", Ref("bound")),
             ("max", Ref("bound")),
-            ("values", Ref("values")));
+            ("values", Ref("values")),
+            ("whole", Ref("whole")));
 
         // A length is fixed or a maximum, never both.
         scalar.Add("not", Having("length", "maxLength"));
+
+        // Only a number is whole (0.49).
+        scalar.Add("dependentSchemas", Node(("whole", Node(("type", "object"), ("properties", Node(("kind", Node(("const", IrWireNames.Of(IrScalarKind.Number))))))))));
 
         // A binary value (0.27) has no format, and of the facets only a length, counted in bytes with no encoding. An XML value
         // (0.34) has no format and no facets. Any other kind is held to neither rule.

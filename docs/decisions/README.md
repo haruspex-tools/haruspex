@@ -159,6 +159,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0186](0186-a-graph-id-is-json-text-holding-its-object.md) | 9 Dec 2026 | A graph id is JSON text holding its object, and unknown in `json_object` and `json_array` |
 | [0188](0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md) | 9 Dec 2026 | A `vector` parameter takes an array of its dimensions' reals, sent as JSON text |
 | [0189](0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md) | 9 Dec 2026 | A declared parameter's bounds are checked before it is sent |
+| [0190](0190-a-declared-integer-is-checked-whole-before-it-is-sent.md) | 9 Dec 2026 | A declared integer is checked whole before it is sent |
 
 ## Writing a record
 

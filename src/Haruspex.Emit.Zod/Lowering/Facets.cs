@@ -152,7 +152,39 @@ internal static partial class Facets
         var upper = facets?.Max is { From.Kind: IrFactSourceKind.Declared } max ? max : null;
         if (facets is not null && (lower is not null || upper is not null))
             facets = facets with { Min = lower is null ? facets.Min : null, Max = upper is null ? facets.Max : null };
-        return Declared(Unstated(scalar, facets, json, sent), lower, upper, declared);
+        return Whole(Declared(Unstated(scalar, facets, json, sent), lower, upper, declared), scalar, json, sent, declared);
+    }
+
+    /// <summary>
+    /// <paramref name="code"/> refusing a fraction where the IR says the number is whole and the type doesn't already check it:
+    /// <c>.refine((value) =&gt; Number.isInteger(value))</c>, last, after the notes. That is a number the IR marks whole, wherever it
+    /// is read; and in a parameter's declared content, a bigint read from JSON, which is otherwise a bare number. Exact on a
+    /// caller's double, since <c>JSON.stringify</c> writes a whole double as a whole number's text and any other as a fraction's;
+    /// and sound on a double <c>JSON.parse</c> read, since a whole number's text reads as a whole double (or infinity, which
+    /// <c>z.number()</c> refuses), so a type a result shares is refined alike. <c>.int()</c> would refuse a whole number past 2^53,
+    /// which the declaration allows. Why: docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md.
+    /// </summary>
+    private static ZodExpression Whole(ZodExpression code, IrScalar scalar, bool json, bool sent, bool declared)
+    {
+        var whole = scalar.Facets?.Whole is not null || (declared && scalar.Format == IrFormat.Int64);
+        var checkedWhole = scalar.Format switch
+        {
+            IrFormat.Uint8 or IrFormat.Int16 or IrFormat.Int32 => true,
+            IrFormat.Int64 => !json || sent,
+            IrFormat.Decimal => scalar.Facets?.Digits is { Scale: 0, Precision: <= 15 },
+            _ => false,
+        };
+        if (!whole || checkedWhole)
+            return code;
+        var notes = new List<ZodNote>();
+        var inner = code;
+        while (inner is Noted noted)
+        {
+            notes.Add(noted.Note);
+            inner = noted.Expression;
+        }
+
+        return WithNotes(inner.Then("refine", new WholeNumber(), new ObjectLiteral([new ZodProperty("error", new Text("Not a whole number"))])), notes);
     }
 
     /// <summary>A number with every fact but a declaration's bounds, which <see cref="Declared"/> adds.</summary>

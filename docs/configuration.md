@@ -832,10 +832,12 @@ it doesn't infer, which use stops it. Otherwise it types the JSON only when it i
   999999999999999900000 ([decision 0189](decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md)). The
   exception is a type a result shares too, as when a body hands the parameter back: there a bound is checked as any bound read
   from JSON is, inclusive at its nearest double, which may take a number at an exclusive bound or a little past one. A bound past
-  the greatest double's text, 1.7976931348623157e308, is warned of (HAR3151) and not checked. It leaves three to the server,
-  which judges what it reads: `multipleOf`, since Zod tests a step with a tolerance that accepts 5.000000000000001 as a multiple
-  of 5; `pattern`, an ECMA 262 regular expression haruspex doesn't run; and whether an `integer` is whole, since Zod's integer
-  check refuses one past 2^53, which the declaration allows. The first two are warned of (HAR3151).
+  the greatest double's text, 1.7976931348623157e308, is warned of (HAR3151) and not checked. An `integer` is checked whole, of
+  any size: `Number.isInteger` refuses a number exactly when the declaration refuses the text `JSON.stringify` writes of it, where
+  Zod's integer check would refuse a whole number past 2^53
+  ([decision 0190](decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)). It leaves two to the server,
+  which judges what it reads, and warns of both (HAR3151): `multipleOf`, since Zod tests a step with a tolerance that accepts
+  5.000000000000001 as a multiple of 5; and `pattern`, an ECMA 262 regular expression haruspex doesn't run.
 - **The IR records each declaration** its objects take or rest on, with the SHA-256 of every schema file it read, so `check`
   reports a changed schema file or declaration, and gives the parameter the declared `content`. Each object that takes the
   parameter, or calls a function or procedure that does, lists the claim (an override with `via`).
@@ -1049,7 +1051,7 @@ read:
 | `anyOf`, `oneOf` | A value of any branch: a union. `oneOf` is read as `anyOf`, which also accepts a value two branches accept: wider, so never refusing a value the schema allows. A branch of `null` alone makes the value nullable. A keyword beside them is a warning, and not checked. |
 | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` | In a parameter's declaration only, a number's bounds, read exactly as written and checked by the generated function before it sends anything ([decision 0189](decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md)). Elsewhere a warning, HAR3151, and not checked. |
 | `minLength`, `maxLength` | A string's minimum and maximum length, counted in code points as JSON Schema counts them, as the generated checks do too (Zod's own check counts code points, observed in `ZodObservationTests`). |
-| `format` | `date`, `time`, `date-time` (with an offset), `date-time-local` (without one, as SQL Server writes `datetime2`), `uuid`, and `int32` or `int64` on an `integer`. An `integer` without a format is checked as a number; one of `int64` follows the rule for large integers in JSON. In a column's JSON, `time`, `date-time` and `date-time-local` are read as strings, with HAR3150: an application may write forms RFC 3339 allows (a time's offset, a lower-case `t` or `z`, a leap second) that the checks of SQL Server's forms refuse. Any other format is a warning, HAR3150, and not checked. |
+| `format` | `date`, `time`, `date-time` (with an offset), `date-time-local` (without one, as SQL Server writes `datetime2`), `uuid`, and `int32` or `int64` on an `integer`. An `integer` without a format is checked as a whole number of any size in a parameter's declaration, and as a number elsewhere; one of `int64` follows the rule for large integers in JSON. In a column's JSON, `time`, `date-time` and `date-time-local` are read as strings, with HAR3150: an application may write forms RFC 3339 allows (a time's offset, a lower-case `t` or `z`, a leap second) that the checks of SQL Server's forms refuse. Any other format is a warning, HAR3150, and not checked. |
 | `$ref` | A JSON Pointer in the same document (`#/$defs/person`), or another local file, relative to the file that refers to it, with a pointer after `#` or without one for the whole file. A reference to a schema on the network is an error: haruspex never fetches one, except from a [service's OpenAPI document](#calls-to-rest-services-services). A schema that refers to itself is an error, since a recursive one isn't supported yet. |
 | `{}`, `true` | Any JSON value: an object, an array, a string, a number, a boolean or `null`, of any content. It is a type of its own, not an unknown ([decision 0094](decisions/0094-any-json-is-a-type-of-its-own.md)). |
 

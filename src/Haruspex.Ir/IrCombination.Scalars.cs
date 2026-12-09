@@ -50,7 +50,10 @@ public static partial class IrCombination
                 },
                 Looser(old.Min, facets.Min, below: true),
                 Looser(old.Max, facets.Max, below: false),
-                Values(old.Values, facets.Values));
+                Values(old.Values, facets.Values),
+
+                // Whole only where both are (0.49).
+                old.Whole is not null && facets.Whole is not null ? facets.Whole : null);
 
             // The SQL type kept is the one whose length or digits were kept, so that a note an emitter writes from it agrees.
             var sql = length is not null && length == old.Length && length != facets.Length ? was.Sql
@@ -187,7 +190,8 @@ public static partial class IrCombination
             if (old.Values is not null && facets.Values is not null && values is not { Items.Count: > 0 })
                 return (null, "whose value sets have no value in common");
 
-            var narrowed = new IrFacets(length, Longest(old.MinLength, facets.MinLength), digits, min, max, values);
+            // Whole where either is (0.49): the function sends only what both take.
+            var narrowed = new IrFacets(length, Longest(old.MinLength, facets.MinLength), digits, min, max, values, facets.Whole ?? old.Whole);
 
             // The SQL type the function declares is the one whose length or digits were kept: a query file sends it to sp_executesql.
             sql ??= length is not null && length == old.Length && length != facets.Length ? was.Sql : now.Sql;

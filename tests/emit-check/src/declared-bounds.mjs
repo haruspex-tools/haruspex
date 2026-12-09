@@ -1,5 +1,5 @@
 // Runs doubles through a generated module's parameters schemas, each of one parameter declared to hold JSON with a bounded
-// number, and writes what each decides and the text it would send: the evidence that the generated check of a declared bound
+// or whole number, and writes what each decides and the text it would send: the evidence that the generated check of a declared bound
 // gives the declaration's own verdict on the text JSON.stringify writes. Called by DeclaredBoundsAgreementTests as
 // `node src/declared-bounds.mjs <folder>`, the folder holding module.ts, a generated Zod module, and cases.json,
 // { "schemas": [{ "schema", "key", "form" }], "values": [hex] }: each schema an export of the module, the parameter's key, and

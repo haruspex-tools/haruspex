@@ -212,6 +212,8 @@ public class IrJsonSchemaTests
         (typeof(IrFacets), nameof(IrFacets.Min), "scalar", "min"),
         (typeof(IrFacets), nameof(IrFacets.Max), "scalar", "max"),
         (typeof(IrFacets), nameof(IrFacets.Values), "scalar", "values"),
+        (typeof(IrFacets), nameof(IrFacets.Whole), "scalar", "whole"),
+        (typeof(IrWhole), nameof(IrWhole.From), "whole", "from"),
         (typeof(IrFacets), nameof(IrFacets.IsEmpty), "scalar", null), // derived: no facet is written
         (typeof(IrLength), nameof(IrLength.Value), "length", "value"),
         (typeof(IrLength), nameof(IrLength.IsFixed), "length", null), // the key it is under, length or maxLength

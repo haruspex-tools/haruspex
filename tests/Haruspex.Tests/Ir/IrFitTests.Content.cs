@@ -219,6 +219,26 @@ public partial class IrFitTests
         Assert.Empty(Content(Quoted(bounded), Quoted(Edit(bounded, "\"maximum\": 255", "\"maximum\": 1000"))));
     }
 
+    /// <summary>
+    /// A declared integer is whole (0190): a candidate whose declaration makes a number an integer is refused, with a fraction the
+    /// baseline's bounds allow; one that makes an integer a number fits, and so does one whose bounds leave no fraction to send.
+    /// </summary>
+    [Fact]
+    public void A_declaration_that_makes_a_number_whole_is_refused_with_a_fraction_inside_the_baseline_s_bounds_and_one_that_widens_it_fits()
+    {
+        var number = Edit(Options, "\"note\": { \"type\": \"string\" }", "\"qty\": { \"type\": \"number\", \"minimum\": 3, \"maximum\": 255 }");
+        var integer = Edit(number, "{ \"type\": \"number\", \"minimum\": 3", "{ \"type\": \"integer\", \"minimum\": 3");
+
+        Assert.Equal(
+            ["refused: crate.quote parameters[\"@options\"]<json>.qty: changed from any number to a whole number | the application may send {\"speed\":\"standard\",\"qty\":3.5}, which the procedure's declared schema no longer allows"],
+            Content(Quoted(number), Quoted(integer)));
+        Assert.Empty(Content(Quoted(integer), Quoted(number)));
+
+        // Between 3 and 3, a number is the whole number 3.
+        var three = Edit(number, "\"maximum\": 255", "\"maximum\": 3");
+        Assert.DoesNotContain(Content(Quoted(three), Quoted(Edit(three, "{ \"type\": \"number\", \"minimum\": 3", "{ \"type\": \"integer\", \"minimum\": 3"))), f => f.StartsWith("refused", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void A_key_a_closed_declaration_drops_is_set_aside_and_one_an_open_declaration_drops_fits()
     {

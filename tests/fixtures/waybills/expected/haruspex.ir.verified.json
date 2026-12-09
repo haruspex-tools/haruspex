@@ -1340,7 +1340,12 @@
         {
           "name": "skip",
           "type": {
-            "kind": "number"
+            "kind": "number",
+            "whole": {
+              "from": {
+                "declared": "ship.early_exit.@lines"
+              }
+            }
           },
           "presence": "optional",
           "nullable": false
@@ -1842,6 +1847,11 @@
             "max": {
               "value": 2147483647,
               "inclusive": true,
+              "from": {
+                "declared": "ship.narrow_lines.@lines"
+              }
+            },
+            "whole": {
               "from": {
                 "declared": "ship.narrow_lines.@lines"
               }

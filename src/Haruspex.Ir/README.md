@@ -3,8 +3,8 @@
 This is the specification of haruspex's intermediate representation (the IR) in its file form, `haruspex.ir.json`, at
 version 0.49, which reads 0.46, the format reset before haruspex's first release, labels a document 0.47 only when a field's
 side says `optional`, labels it 0.48 only when it holds the definition of an `xml` schema collection or a CLR type, and labels it
-0.49, provisional until the maintainer settles it at the merge, only when a parameter's JSON is inferred or says why it isn't
-("Changelog", below): what a document holds,
+0.49, provisional until the maintainer settles it at the merge, only when a parameter's JSON is inferred or says why it isn't,
+or a number is `whole` ("Changelog", below): what a document holds,
 what each part claims, and what a program that writes or reads one must do. *Must*,
 *must not* and *may* have their usual meanings. The format's JSON Schema, generated from the model, is
 [`schemas/ir`](../../schemas/ir/README.md), a file per version, each at an address that names it; the reasons behind the format are in the
@@ -183,6 +183,7 @@ of program handle one.
   type that is no rowset result's row;
 - must refuse an empty `description`;
 - must refuse a source's `paths` with fewer than two folders, a folder twice or an empty one, and `paths` beside `path`;
+- must refuse `whole` on a value that isn't a number, and in a document labelled before 0.49;
 - must refuse a binary value with a `format`, or with any facet but `length` or `maxLength`, and a binary value's length in
   `utf16` or with an `encoding`;
 - must refuse an XML value with a `format` or with any facet;
@@ -802,6 +803,7 @@ null.
 | `minLength` | at least `value` UTF-16 code units, or (0.29) code points when `unit` is `code-points`, its one other value: a declaration's `minLength`, and a CHECK's `LEN` where it counts a surrogate pair as one character (decision 0095 says where), count code points. A reader must refuse any other `unit` |
 | `digits` | an exact decimal of at most `precision` digits, `scale` of them after the point |
 | `min` / `max` | a bound, `inclusive` or not. `value` is a JSON number written as plain decimal text (`99999999999999999.99`, `-9223372036854775808`), so a reader that parses decimals loses nothing |
+| `whole` | (0.49) the number has no fractional part, of any size: a declaration's `integer` of no format. Only on a number. A `digits` scale of 0 and an integer `format` say it already, so it is written only where neither does ([decision 0190](../../docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)) |
 | `values` | the value is one of `items` (strings, or numbers as plain decimal text). `match` is `exact`, or `collation`: equal under the database's string comparison, which may ignore case, accents and trailing spaces, so `"Open "` can be a value of a set holding `"open"`. A `collation` set is true but not exact, and an emitter must not treat it as an enum. `padded`: one of the items followed by any number of spaces (U+0020). `canonical` (0.20): the value's canonical form under the fold `fold` names (see `folds`) is an item's, so an emitter may map a value to the item whose canonical form it has and then treat the set as exact; its items are in ordinal order, and where two share a canonical form, a value maps to the first. `fold` is there exactly when `match` is `canonical` |
 
 A length is the server's, in its unit. A target that counts another, as Zod and JSON Schema count code points, reads it through
@@ -1108,7 +1110,9 @@ parameter has one is labelled 0.49: a document in which none has is written as b
 says, and means what it meant: this reader reads it. A reader refuses either in a document labelled before 0.49, and the label
 0.49 on a document that holds neither. The reason `callee` was added on 8 Dec 2026 (6n-b), within 0.49, and the content a callee's
 reads give; a field's `mayBeRequired` and an array's `itemsMayBeNonNull` on 9 Dec 2026 (6n-d), within 0.49 as no release has
-carried it ([decision 0163](../../docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)).
+carried it; a number's `whole` facet on 9 Dec 2026 (6n-g), within 0.49 too, and a document in which a number is whole is
+labelled 0.49 ("Facets", above; [decision 0190](../../docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md))
+([decision 0163](../../docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)).
 
 *Widened in place* (5 Dec 2026, in 0.48). The null rule `out-of-range` ("Null reasons", above) says that it covers a name or an
 id that resolves to nothing, or to something the caller isn't allowed to see, as well as an index, a code or a position outside
