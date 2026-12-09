@@ -147,6 +147,21 @@ public partial class StatementFlowObservationTests
     /// </summary>
     private static async Task<string> InsertedAfterTheSnapshot(ScratchDatabase scratch, string hint, string read = "", string between = "", bool caller = false)
     {
+        // A run whose insert committed only after the wait had ended observed nothing, and is run again. Three runs in a row
+        // that a stalled runner spoils say more about the runner than the engine.
+        const int Attempts = 3;
+        for (var attempt = 1; attempt <= Attempts; attempt++)
+        {
+            if (await InsertedAfterTheSnapshotOnce(scratch, hint, read, between, caller) is { } found)
+                return found;
+        }
+
+        throw new InvalidOperationException($"In each of {Attempts} runs the guard session had left its WAITFOR before the insert committed, so nothing was observed: run the test again.");
+    }
+
+    /// <summary>One run of <see cref="InsertedAfterTheSnapshot"/>, or null when its insert didn't commit during the wait.</summary>
+    private static async Task<string?> InsertedAfterTheSnapshotOnce(ScratchDatabase scratch, string hint, string read, string between, bool caller)
+    {
         var token = TestContext.Current.CancellationToken;
         await scratch.ExecuteAsync("""
             DROP TABLE IF EXISTS dbo.obs_order;
@@ -181,6 +196,30 @@ public partial class StatementFlowObservationTests
         await ScratchDatabase.InItsWaitforAsync(inserter, session, reading, token);
         await using (var insert = new SqlCommand("INSERT INTO dbo.obs_order VALUES (1, '2026-11-16');", inserter))
             await insert.ExecuteNonQueryAsync(token);
+
+        // The insert committed after the snapshot began (InItsWaitforAsync saw the wait, which follows the first read), and
+        // before the guard only if the guard session is still waiting now. A runner that stalled past the wait let the guard
+        // run first, and its answer is no claim about the engine: the call is let finish, and the run doesn't count.
+        await using (var still = new SqlCommand("SELECT wait_type FROM sys.dm_exec_requests WHERE session_id = @session;", inserter))
+        {
+            still.Parameters.Add(new SqlParameter("@session", System.Data.SqlDbType.SmallInt) { Value = session });
+            if (await still.ExecuteScalarAsync(token) is not "WAITFOR")
+            {
+                try
+                {
+                    await using var spoiled = await reading;
+                    while (await spoiled.NextResultAsync(token))
+                    {
+                    }
+                }
+                catch (SqlException)
+                {
+                    // An update conflict (3960) the spoiled run raised is no more an observation than its rows.
+                }
+
+                return null;
+            }
+        }
 
         await using var reader = await reading;
         if (!await reader.ReadAsync(token))
