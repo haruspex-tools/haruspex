@@ -3308,11 +3308,14 @@ tables (`Typer.ShortestPath.cs`,
   that reads no `FOR PATH` column (13952) or reads the anchor (13954); any clause beside `GRAPH PATH`
   (`The_server_refuses_what_a_graph_path_aggregate_cannot_read`). A `FOR PATH` table's column outside such an aggregate, in the
   select list, `WHERE`, `ORDER BY` or an ordinary aggregate (13961)
-  (`A_for_path_tables_column_is_read_only_in_a_graph_path_aggregate`). `FOR JSON AUTO` over a `FOR PATH` table, which nests
+  (`A_for_path_tables_column_is_read_only_in_a_graph_path_aggregate`); a function or operator over the aggregate reads the
+  column only inside it, so it is typed as over any value
+  (`A_scalar_function_over_a_graph_path_aggregate_is_accepted_and_run`). `FOR JSON AUTO` over a `FOR PATH` table, which nests
   `LAST_VALUE` under its alias in the one query observed, no rule
   (`For_json_auto_nests_a_graph_path_aggregate_under_its_for_path_table`).
-- **Not checked.** The edge matched after `LAST_NODE` is bound as any table's, though the server refuses to read it (13961): a
-  procedure that reads it fails at `CREATE`.
+- **Not checked.** The edge matched after `LAST_NODE` is bound as any table's, though the server refuses to read it (13961); and
+  `ORDER BY` a name that is both an aggregate's alias and a `FOR PATH` table's column is read as the alias, where the server reads
+  the column and refuses it (13961). A procedure that does either fails at `CREATE`.
 
 ## Built-in functions
 

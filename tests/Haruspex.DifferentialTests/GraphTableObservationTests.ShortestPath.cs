@@ -206,8 +206,9 @@ public partial class GraphTableObservationTests
     public async Task A_for_path_tables_column_is_read_only_in_a_graph_path_aggregate()
     {
         // Anywhere else, the select list, WHERE, ORDER BY or a grouping aggregate, it is refused when the procedure is created (13961).
+        // ORDER BY a name that is both an aggregate's alias and a FOR PATH table's column reads the column, and is refused too.
         Assert.Equal(
-            [" ! 13961", " ! 13961", " ! 13961", " ! 13961", " ! 13961", ""],
+            [" ! 13961", " ! 13961", " ! 13961", " ! 13961", " ! 13961", "", " ! 13961"],
             await AtBothLevels(
                 [Routes],
                 [
@@ -217,6 +218,30 @@ public partial class GraphTableObservationTests
                     $"CREATE OR ALTER PROCEDURE dbo.obs_off_4 AS SELECT COUNT(f.id) AS c {Path};",
                     $"CREATE OR ALTER PROCEDURE dbo.obs_off_5 AS SELECT LAST_VALUE(l.$edge_id) WITHIN GROUP (GRAPH PATH) AS e {Path} AND l.km > 0;",
                     $"CREATE OR ALTER PROCEDURE dbo.obs_off_6 AS SELECT p.id, COUNT(f.id) WITHIN GROUP (GRAPH PATH) AS c {Path};",
+                    $"CREATE OR ALTER PROCEDURE dbo.obs_off_7 AS SELECT p.id, SUM(l.km) WITHIN GROUP (GRAPH PATH) AS km {Path} ORDER BY km;",
+                ]));
+    }
+
+    [Fact]
+    public async Task A_scalar_function_over_a_graph_path_aggregate_is_accepted_and_run()
+    {
+        // A built-in function over a graph-path aggregate reads the FOR PATH table's column only inside the aggregate, so the
+        // procedure is created and run: LEN of STRING_AGG, ISNULL of MAX with a fallback, UPPER of LAST_VALUE, of the types the
+        // ordinary functions give.
+        const string Select = "SELECT p.id, LEN(STRING_AGG(f.code, ',') WITHIN GROUP (GRAPH PATH)) AS n, ISNULL(MAX(f.label) WITHIN GROUP (GRAPH PATH), N'-') AS m, "
+            + "UPPER(LAST_VALUE(f.label) WITHIN GROUP (GRAPH PATH)) AS u";
+        Assert.Equal(
+            [
+                "",
+                "id,n,m,u: 1,3,-,null;1,7,cove,COVE;2,3,cove,COVE",
+                "c: n int;m nvarchar(20);u nvarchar(20)",
+            ],
+            await AtBothLevels(
+                [Routes],
+                [
+                    $"CREATE OR ALTER PROCEDURE dbo.obs_scalar AS {Select} {Path} ORDER BY p.id, n;",
+                    "EXEC dbo.obs_scalar;",
+                    $"SELECT CONCAT(name, ' ', system_type_name) AS c FROM sys.dm_exec_describe_first_result_set(N'{Select.Replace("'", "''", StringComparison.Ordinal)} {Path}', NULL, 0) WHERE column_ordinal > 1 ORDER BY column_ordinal;",
                 ]));
     }
 

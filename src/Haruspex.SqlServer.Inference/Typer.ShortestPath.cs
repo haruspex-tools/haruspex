@@ -170,11 +170,21 @@ internal sealed partial class Typer
         return null;
     }
 
-    /// <summary>The column references in an expression.</summary>
+    /// <summary>
+    /// The column references in an expression, but those inside an aggregate <c>WITHIN GROUP (GRAPH PATH)</c> in it, which are read
+    /// over the path's steps where the server allows them, and are checked when that aggregate is typed (observed:
+    /// A_scalar_function_over_a_graph_path_aggregate_is_accepted_and_run).
+    /// </summary>
     private sealed class ColumnReferences : TSqlFragmentVisitor
     {
         public List<ColumnReferenceExpression> Found { get; } = [];
 
         public override void Visit(ColumnReferenceExpression node) => Found.Add(node);
+
+        public override void ExplicitVisit(FunctionCall node)
+        {
+            if (!IsGraphPathAggregate(node))
+                base.ExplicitVisit(node);
+        }
     }
 }

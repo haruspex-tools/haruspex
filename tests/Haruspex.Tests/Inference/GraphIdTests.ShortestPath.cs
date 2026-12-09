@@ -95,6 +95,15 @@ public partial class GraphIdTests
         Assert.Equal(typed, Over(expression));
 
     [Theory]
+    // A_scalar_function_over_a_graph_path_aggregate_is_accepted_and_run: a FOR PATH table's column read inside the aggregate is
+    // read where the server allows it, however deep the aggregate is in the expression.
+    [InlineData("LEN(STRING_AGG(f.code, ',') WITHIN GROUP (GRAPH PATH))", "int []")]
+    [InlineData("ISNULL(MAX(f.label) WITHIN GROUP (GRAPH PATH), N'-')", "nvarchar(20) []")]
+    [InlineData("UPPER(LAST_VALUE(f.label) WITHIN GROUP (GRAPH PATH))", "nvarchar(20) [NullableColumn]")]
+    public void A_scalar_function_over_a_graph_path_aggregate_is_typed(string expression, string typed) =>
+        Assert.Equal(typed, Over(expression));
+
+    [Theory]
     // The_server_refuses_what_a_graph_path_aggregate_cannot_read.
     [InlineData("STDEV(f.id) WITHIN GROUP (GRAPH PATH)", "SQL Server refuses STDEV WITHIN GROUP (GRAPH PATH) (13951).")]
     [InlineData("CHECKSUM_AGG(f.id) WITHIN GROUP (GRAPH PATH)", "SQL Server refuses CHECKSUM_AGG WITHIN GROUP (GRAPH PATH) (13951).")]
@@ -152,6 +161,16 @@ public partial class GraphIdTests
         var doc = WithParameter($"SELECT '[' + STRING_AGG('\"' + f.code + '\"', ',') WITHIN GROUP (GRAPH PATH) + ']' AS v {Legs};");
 
         Assert.IsType<IrScalar>(Field(doc, "v").Type);
+    }
+
+    [Fact]
+    public void Json_query_over_string_agg_over_a_path_claims_nothing_of_its_items()
+    {
+        // The ordinary STRING_AGG's items, each a quoted escaped string, make this an array of strings; over a path the text may end
+        // inside an item (A_graph_path_string_agg_past_its_limit_is_cut_short_without_an_error), so nothing is claimed of it.
+        var doc = WithParameter($"SELECT JSON_QUERY(N'[\"' + STRING_AGG(STRING_ESCAPE(f.code, 'json'), N'\",\"') WITHIN GROUP (GRAPH PATH) + N'\"]') AS v {Legs};");
+
+        Assert.IsType<IrUnknownType>(Field(doc, "v").Type);
     }
 
     [Theory]
