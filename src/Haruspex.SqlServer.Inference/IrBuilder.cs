@@ -260,7 +260,7 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
     }
 
     private static IrArray Array(ArrayShape array, IrType items) =>
-        new(items) { ItemsNullableBecause = array.ItemsNullableBecause, MinItems = array.MinItems, MaxItems = array.MaxItems };
+        new(items) { ItemsNullableBecause = array.ItemsNullableBecause, MinItems = array.MinItems, MaxItems = array.MaxItems, ItemsMayBeNonNull = array.ItemsMayBeNonNull };
 
     /// <param name="key">The type's key, already reserved, or null to reserve one for its identity.</param>
     private IrRef Object(ObjectShape obj, Owner owner, string id, string path, string? key = null)
@@ -271,7 +271,7 @@ internal sealed class IrBuilder(IReadOnlyDictionary<ObjectName, ObjectShape> nod
         {
             // A column without a name is found by its place ([#2]), which names the types nested in it.
             var at = path + (field.Name is { } name ? IrPath.Key(name) : IrPath.Render([new IrPathColumn(i + 1)]));
-            fields.Add(new IrField(field.Name, Convert(field.Type, owner, id, at), field.Presence, field.NullableBecause) { From = field.From, Description = field.Description });
+            fields.Add(new IrField(field.Name, Convert(field.Type, owner, id, at), field.Presence, field.NullableBecause) { From = field.From, Description = field.Description, MayBeRequired = field.MayBeRequired });
         }
 
         types[key] = new IrObjectType([.. fields]) { Identity = new IrTypeIdentity(owner.Kind, owner.Object, path), Open = obj.Open };

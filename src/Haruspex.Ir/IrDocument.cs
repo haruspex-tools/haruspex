@@ -83,6 +83,16 @@ public sealed record IrDocument(
             }
         }
 
+        // A key a strict read may require is a key of inferred content, so it too is said only in a document labelled 0.49.
+        foreach (var (name, type) in document.Types)
+        {
+            for (var k = 0; k < type.Fields.Count; k++)
+            {
+                if (type.Fields[k].MayBeRequired)
+                    return $"$.types.{name}.fields[{k}].mayBeRequired";
+            }
+        }
+
         return null;
     }
 

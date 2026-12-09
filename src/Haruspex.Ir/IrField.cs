@@ -27,6 +27,14 @@ public sealed record IrField(string? Name, IrType Type, IrPresence Presence, Equ
     public bool Unnamed => Name is null;
 
     /// <summary>
+    /// For a key of a parameter's inferred JSON (0.49) that is <see cref="IrPresence.Optional"/>: whether a strict read would
+    /// require it, where no such read is certain to run (under a <c>WHERE</c>, a branch, <c>TOP</c>). The procedure may fail on a
+    /// value that leaves it out, so that a value without it is accepted isn't shown. False for every other field. Why:
+    /// docs/decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md.
+    /// </summary>
+    public bool MayBeRequired { get; init; }
+
+    /// <summary>
     /// The table columns the value is read from, in the order the SQL first reads them (0.25): the start of its derivation, which
     /// <see cref="NullableBecause"/> continues. Empty when it reads none directly: a literal, a parameter, a count of rows, or a
     /// column of a view, a derived table or a CTE, which is not traced through. Where a claim came from, not a claim, so

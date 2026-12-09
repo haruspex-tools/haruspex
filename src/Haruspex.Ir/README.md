@@ -1054,6 +1054,13 @@ callee that doesn't infer it, with its reason), `detail` says which, and `at` is
 `content`, `inferredContent` and `contentNotInferred`
 ([decision 0181](../../docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 
+A strict read that isn't certain to run (under a `WHERE`, a branch, `TOP`) fails no call the content refuses, but may fail one:
+an optional key such a read would require has `"mayBeRequired": true`, and an array whose null item such a read would fail on
+has `"itemsMayBeNonNull": true` beside `itemsNullable`. Each is written only when true, and only where it says something: on an
+optional key, and on an array whose items may be null. `check --baseline` reads them so as not to refuse a value the baseline's
+procedure may have failed on too
+([decision 0185](../../docs/decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md)).
+
 ```jsonc
 "parameters": [{ "name": "@lines", "type": { "kind": "string", "sql": "nvarchar(max)" },
   "inferredContent": { "kind": "union", "variants": [{ "ref": "PlaceLinesLines" }, { "kind": "array", "items": { "ref": "PlaceLinesLines2" } }] },
@@ -1100,7 +1107,8 @@ the merge). A parameter's `inferredContent` and `contentNotInferred` ("Parameter
 parameter has one is labelled 0.49: a document in which none has is written as before, labelled 0.48 or earlier by what else it
 says, and means what it meant: this reader reads it. A reader refuses either in a document labelled before 0.49, and the label
 0.49 on a document that holds neither. The reason `callee` was added on 8 Dec 2026 (6n-b), within 0.49, and the content a callee's
-reads give.
+reads give; a field's `mayBeRequired` and an array's `itemsMayBeNonNull` on 9 Dec 2026 (6n-d), within 0.49 as no release has
+carried it ([decision 0163](../../docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)).
 
 *Widened in place* (5 Dec 2026, in 0.48). The null rule `out-of-range` ("Null reasons", above) says that it covers a name or an
 id that resolves to nothing, or to something the caller isn't allowed to see, as well as an index, a code or a position outside

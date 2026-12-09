@@ -40,7 +40,8 @@
                     "at": "procedures/place_lines.sql:9:6",
                     "detail": "OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku', qty smallint '$.qty', ... reads JSON null as NULL."
                   }
-                ]
+                ],
+                "itemsMayBeNonNull": true
               }
             ]
           },
@@ -103,6 +104,7 @@
             ]
           },
           "presence": "optional",
+          "mayBeRequired": true,
           "nullable": true,
           "nullableBecause": [
             {
@@ -201,6 +203,7 @@
             ]
           },
           "presence": "optional",
+          "mayBeRequired": true,
           "nullable": true,
           "nullableBecause": [
             {

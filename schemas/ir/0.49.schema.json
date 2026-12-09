@@ -569,6 +569,29 @@
                     }
                   }
                 }
+              },
+              "types": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "not": {
+                          "type": "object",
+                          "properties": {
+                            "mayBeRequired": true
+                          },
+                          "required": [
+                            "mayBeRequired"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -699,6 +722,29 @@
                     }
                   }
                 }
+              },
+              "types": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "not": {
+                          "type": "object",
+                          "properties": {
+                            "mayBeRequired": true
+                          },
+                          "required": [
+                            "mayBeRequired"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -795,6 +841,29 @@
                     }
                   }
                 }
+              },
+              "types": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "not": {
+                          "type": "object",
+                          "properties": {
+                            "mayBeRequired": true
+                          },
+                          "required": [
+                            "mayBeRequired"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -847,6 +916,29 @@
                               "contentNotInferred"
                             ]
                           }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "types": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "fields": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "not": {
+                        "type": "object",
+                        "properties": {
+                          "mayBeRequired": true
+                        },
+                        "required": [
+                          "mayBeRequired"
                         ]
                       }
                     }
@@ -2151,6 +2243,10 @@
             "optional"
           ]
         },
+        "mayBeRequired": {
+          "description": "For an optional key of a parameter's inferred JSON (0.49): a strict read would require it, where none is certain to run, so a value without it may fail. Left out when false.",
+          "const": true
+        },
         "nullable": {
           "description": "Whether the value can be null.",
           "type": "boolean"
@@ -3067,6 +3163,10 @@
         },
         "itemsNullableBecause": {
           "$ref": "#/$defs/reasons"
+        },
+        "itemsMayBeNonNull": {
+          "description": "For an array of a parameter's inferred JSON (0.49) whose items may be null: a strict read would fail on a null item, where none is certain to run. Left out when false.",
+          "const": true
         },
         "minItems": {
           "type": "integer",

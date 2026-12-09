@@ -468,6 +468,18 @@ internal static partial class ParameterReads
         public abstract void Apply(Node root);
 
         /// <summary>
+        /// Notes what a strict path fails on at <paramref name="node"/>: a failure of the call where the read is certain to run, and
+        /// otherwise only what it may fail on, which a key's presence doesn't count but its <see cref="IrField.MayBeRequired"/> says.
+        /// </summary>
+        protected void Strictly(Node node, Kinds kinds)
+        {
+            if (Certain)
+                node.Fail(kinds, Cause);
+            else
+                node.MayFail |= kinds;
+        }
+
+        /// <summary>
         /// The node at <paramref name="path"/> from <paramref name="from"/>, each node on the way an object that keeps its key; under
         /// a strict path certain to run, each must be there and an object (observed: below a missing, scalar, null or array parent,
         /// a strict path fails), and so must <paramref name="from"/> unless it is the root, which is only ever an object or array.
@@ -477,8 +489,8 @@ internal static partial class ParameterReads
             var node = from;
             for (var i = 0; i < path.Steps.Count; i++)
             {
-                if (Certain && path.Strict)
-                    node.Fail(i == 0 && fromRoot ? Kinds.Array : Kinds.Missing | Kinds.Scalars | Kinds.Null | Kinds.Array, Cause);
+                if (path.Strict)
+                    Strictly(node, i == 0 && fromRoot ? Kinds.Array : Kinds.Missing | Kinds.Scalars | Kinds.Null | Kinds.Array);
                 node.KeepsObject = true;
                 var key = ((JsonPath.Key)path.Steps[i]).Name;
                 if (!node.Fields.TryGetValue(key, out var next))
@@ -504,8 +516,8 @@ internal static partial class ParameterReads
             node.Keep(Kinds.String | Kinds.Number | Kinds.Boolean | Kinds.Null);
             node.Strings.Add(Text4000);
             node.Numbers.Add(AnyNumber);
-            if (Certain && Path.Strict)
-                node.Fail(Kinds.Missing | Kinds.Object | Kinds.Array, Cause);
+            if (Path.Strict)
+                Strictly(node, Kinds.Missing | Kinds.Object | Kinds.Array);
         }
     }
 
@@ -521,8 +533,8 @@ internal static partial class ParameterReads
             if (Path.Steps.Count > 0)
             {
                 node.Keep(Kinds.Null);
-                if (Certain && Path.Strict)
-                    node.Fail(Kinds.Missing | Kinds.Scalars, Cause);
+                if (Path.Strict)
+                    Strictly(node, Kinds.Missing | Kinds.Scalars);
             }
         }
     }
@@ -542,8 +554,8 @@ internal static partial class ParameterReads
             {
                 node.Keep(Kinds.Null);
                 // A strict row path fails where it finds nothing, null or a scalar (observed: 13611).
-                if (Certain && Path.Strict)
-                    node.Fail(Kinds.Missing | Kinds.Scalars | Kinds.Null, Cause);
+                if (Path.Strict)
+                    Strictly(node, Kinds.Missing | Kinds.Scalars | Kinds.Null);
             }
 
             if (Columns is null)
@@ -561,9 +573,9 @@ internal static partial class ParameterReads
 
         private void Read(Node row, Column column)
         {
-            var strict = Certain && column.Path.Strict;
+            var strict = column.Path.Strict;
             if (strict)
-                row.Fail(Kinds.Null, Cause); // observed: a null item is 13608 under a strict column
+                Strictly(row, Kinds.Null); // observed: a null item is 13608 under a strict column
             var node = Follow(row, column.Path, fromRoot: false);
             if (column.Path.Steps.Count == 0)
                 return;
@@ -572,7 +584,7 @@ internal static partial class ParameterReads
                 node.KeepWhole();
                 node.Keep(Kinds.Null);
                 if (strict)
-                    node.Fail(Kinds.Missing | Kinds.Scalars, Cause);
+                    Strictly(node, Kinds.Missing | Kinds.Scalars);
                 return;
             }
 
@@ -590,7 +602,7 @@ internal static partial class ParameterReads
             }
 
             if (strict)
-                node.Fail(Kinds.Missing | Kinds.Object | Kinds.Array, Cause);
+                Strictly(node, Kinds.Missing | Kinds.Object | Kinds.Array);
         }
 
         /// <summary>
@@ -655,6 +667,9 @@ internal static partial class ParameterReads
 
         public Kinds Fails { get; set; }
 
+        /// <summary>What a strict read not certain to run fails on here: no failure of the call, but a key it would require may be.</summary>
+        public Kinds MayFail { get; set; }
+
         public bool KeepsObject { get => (Keeps & Kinds.Object) != 0; set => Keeps = value ? Keeps | Kinds.Object : Keeps & ~Kinds.Object; }
 
         public bool KeepsArray { get => (Keeps & Kinds.Array) != 0; set => Keeps = value ? Keeps | Kinds.Array : Keeps & ~Kinds.Array; }
@@ -704,6 +719,7 @@ internal static partial class ParameterReads
         public void Absorb(Node other, bool failures, Cause call)
         {
             Keeps |= other.Keeps;
+            MayFail |= other.MayFail | (failures ? Kinds.None : other.Fails);
             if (failures)
             {
                 Fails |= other.Fails;
@@ -730,7 +746,7 @@ internal static partial class ParameterReads
         {
             if (b is null)
                 return a;
-            var merged = new Node { Keeps = a.Keeps | b.Keeps, Fails = a.Fails | b.Fails, Whole = a.Whole || b.Whole, NullBecause = a.NullBecause ?? b.NullBecause };
+            var merged = new Node { Keeps = a.Keeps | b.Keeps, Fails = a.Fails | b.Fails, MayFail = a.MayFail | b.MayFail, Whole = a.Whole || b.Whole, NullBecause = a.NullBecause ?? b.NullBecause };
             merged.Strings.AddRange([.. a.Strings, .. b.Strings]);
             merged.Numbers.AddRange([.. a.Numbers, .. b.Numbers]);
             merged.Converts.AddRange([.. a.Converts, .. b.Converts]);
@@ -797,9 +813,14 @@ internal static partial class ParameterReads
         if ((allowed & Kinds.Array) != 0)
         {
             if (node.Whole)
+            {
                 variants.Add(new ArrayShape(new AnyJsonShape(), node.NullBecause is { } because ? [because] : []));
+            }
             else if (node.Row is { } row && Object(row, open: false) is { } item)
-                variants.Add(new ArrayShape(item, (row.Fails & Kinds.Null) != 0 || row.NullBecause is null ? [] : [row.NullBecause]));
+            {
+                var itemNull = (row.Fails & Kinds.Null) == 0 ? row.NullBecause : null;
+                variants.Add(new ArrayShape(item, itemNull is { } why ? [why] : []) { ItemsMayBeNonNull = itemNull is not null && (row.MayFail & Kinds.Null) != 0 });
+            }
         }
 
         return variants;
@@ -816,6 +837,7 @@ internal static partial class ParameterReads
         foreach (var (key, child) in node.Fields)
         {
             var required = (child.Fails & Kinds.Missing) != 0;
+            var mayBeRequired = !required && (child.MayFail & Kinds.Missing) != 0;
             var because = (child.Keeps & Kinds.Null) != 0 && (child.Fails & Kinds.Null) == 0 ? child.NullBecause : null;
             var nullable = because is not null;
             var variants = Variants(child, root: false);
@@ -832,7 +854,7 @@ internal static partial class ParameterReads
                 1 => variants[0],
                 _ => new UnionShape([.. variants]),
             };
-            fields.Add(new FieldShape(key, type, required ? IrPresence.Always : IrPresence.Optional, because is { } reason ? [reason] : []));
+            fields.Add(new FieldShape(key, type, required ? IrPresence.Always : IrPresence.Optional, because is { } reason ? [reason] : []) { MayBeRequired = mayBeRequired });
         }
 
         return new ObjectShape([.. fields]) { Open = open };

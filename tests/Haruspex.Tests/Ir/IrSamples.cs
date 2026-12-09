@@ -687,7 +687,8 @@ internal static class IrSamples
 
     /// <summary>
     /// <see cref="UserTypes"/> with what 0.49 added: a parameter whose JSON is inferred from the body's reads, of a closed object
-    /// type with a required key and a nullable optional one, and a parameter the body reads as JSON whose JSON isn't inferred, with
+    /// type with a required key and a nullable optional one that a read not certain to run may require, an array of them whose null item such a
+    /// read may fail on, and a parameter the body reads as JSON whose JSON isn't inferred, with
     /// the use that stops it, so that it holds every property and value the format has. It is labelled 0.49.
     /// </summary>
     public static IrDocument Inferred { get; } = UserTypes with
@@ -699,7 +700,15 @@ internal static class IrSamples
                 .. o.Parameters,
                 new IrParameter("@items", Text, HasDefault: false, Passing: new IrPassedIn())
                 {
-                    InferredContent = new IrUnion([new IrRef("GetOrderItemsJson"), new IrArray(new IrRef("GetOrderItemsJson"))]),
+                    InferredContent = new IrUnion(
+                    [
+                        new IrRef("GetOrderItemsJson"),
+                        new IrArray(new IrRef("GetOrderItemsJson"))
+                        {
+                            ItemsNullableBecause = [new IrNullReason(IrNullRule.Parameter, "procedures/get_order.sql:10:5") { Detail = "OPENJSON(@items) gives a row for a JSON null item." }],
+                            ItemsMayBeNonNull = true,
+                        },
+                    ]),
                 },
                 new IrParameter("@notes", Text, HasDefault: true, Passing: new IrPassedIn())
                 {
@@ -717,7 +726,10 @@ internal static class IrSamples
             [
                 new IrField("sku", new IrScalar(IrScalarKind.String, null, "varchar(20)", new IrFacets(Length: new IrLength(20, IsFixed: false, IrLengthUnit.Utf16, IrByteEncoding.Unknown, new IrFactSource(IrFactSourceKind.Type, "varchar(20)")))), IrPresence.Always, []),
                 new IrField("qty", new IrUnion([new IrScalar(IrScalarKind.Number, IrFormat.Int16, "smallint"), new IrScalar(IrScalarKind.String, null, null)]), IrPresence.Optional,
-                    [new IrNullReason(IrNullRule.Parameter, "procedures/get_order.sql:10:5") { Detail = "OPENJSON(@items) WITH (qty smallint '$.qty') reads JSON null as NULL." }]),
+                    [new IrNullReason(IrNullRule.Parameter, "procedures/get_order.sql:10:5") { Detail = "OPENJSON(@items) WITH (qty smallint '$.qty') reads JSON null as NULL." }])
+                {
+                    MayBeRequired = true,
+                },
             ]),
         },
     };

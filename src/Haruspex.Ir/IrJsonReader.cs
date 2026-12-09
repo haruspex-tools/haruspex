@@ -996,12 +996,21 @@ public static class IrJsonReader
         if (unnamed == true && json.Has("name"))
             throw new IrFormatException(json.PathOf("name"), "is given beside \"unnamed\": a column without a name has none.");
         var name = unnamed == true ? null : json.String("name");
+        var presence = json.Name<IrPresence>("presence", IrWireNames.TryParse, "a presence");
+
+        // Only on an optional key, and only when true (0.49).
+        var mayBeRequired = json.OptionalBoolean("mayBeRequired");
+        if (mayBeRequired == false)
+            throw new IrFormatException(json.PathOf("mayBeRequired"), "is false: a key no strict read may require leaves it out.");
+        if (mayBeRequired == true && presence != IrPresence.Optional)
+            throw new IrFormatException(json.PathOf("mayBeRequired"), "is given on a key that is always there: it says of an optional key that a read may require it.");
         var field = new IrField(
             name,
             Type(json.Object("type")),
-            json.Name<IrPresence>("presence", IrWireNames.TryParse, "a presence"),
+            presence,
             Reasons(json, "nullable", "nullableBecause"))
         {
+            MayBeRequired = mayBeRequired == true,
             From = From(json),
             Sides = json.OptionalObject("sides") is { } sides ? Sides(sides) : null,
             Description = Description(json),
@@ -1115,13 +1124,24 @@ public static class IrJsonReader
             : throw new IrFormatException(json.PathOf("variants"), "must have at least two variants: a value of one type is that type, not a union.");
     }
 
-    private static IrArray Array(IrJsonObject json) => new(Type(json.Object("items")))
+    private static IrArray Array(IrJsonObject json)
     {
-        // Left out when no item is ever null, as FOR JSON's arrays are.
-        ItemsNullableBecause = Reasons(json, "itemsNullable", "itemsNullableBecause", flagOptional: true),
-        MinItems = json.OptionalCount("minItems"),
-        MaxItems = json.OptionalCount("maxItems"),
-    };
+        var array = new IrArray(Type(json.Object("items")))
+        {
+            // Left out when no item is ever null, as FOR JSON's arrays are.
+            ItemsNullableBecause = Reasons(json, "itemsNullable", "itemsNullableBecause", flagOptional: true),
+            MinItems = json.OptionalCount("minItems"),
+            MaxItems = json.OptionalCount("maxItems"),
+        };
+
+        // Only when true, and only where an item may be null (0.49).
+        var mayBeNonNull = json.OptionalBoolean("itemsMayBeNonNull");
+        if (mayBeNonNull == false)
+            throw new IrFormatException(json.PathOf("itemsMayBeNonNull"), "is false: an array no strict read may fail on a null item of leaves it out.");
+        if (mayBeNonNull == true && !array.ItemsNullable)
+            throw new IrFormatException(json.PathOf("itemsMayBeNonNull"), "is given where no item may be null: it says of a nullable item that a read may fail on it.");
+        return array with { ItemsMayBeNonNull = mayBeNonNull == true };
+    }
 
     private static IrElement Element(IrJsonObject json)
     {

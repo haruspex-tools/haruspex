@@ -30,10 +30,13 @@ internal sealed record FieldShape(string? Name, Shape Type, IrPresence Presence,
     /// </summary>
     public string? LeftOutBecause { get; init; }
 
+    /// <summary>Whether a strict read not certain to run would require the key (<see cref="IrField.MayBeRequired"/>): a claim, so in equality.</summary>
+    public bool MayBeRequired { get; init; }
+
     /// <summary>Whether the two claim the same, whatever columns they read.</summary>
     public bool Equals(FieldShape? other) =>
-        other is not null && Name == other.Name && Type == other.Type && Presence == other.Presence && NullableBecause == other.NullableBecause;
+        other is not null && Name == other.Name && Type == other.Type && Presence == other.Presence && NullableBecause == other.NullableBecause && MayBeRequired == other.MayBeRequired;
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(Name, Type, Presence, NullableBecause);
+    public override int GetHashCode() => HashCode.Combine(Name, Type, Presence, NullableBecause, MayBeRequired);
 }

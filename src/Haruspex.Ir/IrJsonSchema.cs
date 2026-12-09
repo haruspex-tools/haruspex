@@ -143,7 +143,8 @@ public static class IrJsonSchema
     {
         var parameter = Lacking("inferredContent", "contentNotInferred");
         var obj = Node(("type", "object"), ("properties", Node(("parameters", Node(("type", "array"), ("items", parameter))))));
-        return Node(("type", "object"), ("properties", Node(("objects", Node(("type", "array"), ("items", obj))))));
+        var type = Node(("type", "object"), ("properties", Node(("fields", Node(("type", "array"), ("items", Lacking("mayBeRequired")))))));
+        return Node(("type", "object"), ("properties", Node(("objects", Node(("type", "array"), ("items", obj))), ("types", Node(("type", "object"), ("additionalProperties", type))))));
     }
 
     /// <summary>
@@ -430,6 +431,7 @@ public static class IrJsonSchema
                 ("description", Description("The database's description of the one column the field is, unchanged (0.33), from an extended property; left out when it has none, and for a field derived from several columns or an expression.")),
                 ("type", Ref("type")),
                 ("presence", Vocabulary<IrPresence>(IrWireNames.Of)),
+                ("mayBeRequired", Node(("description", "For an optional key of a parameter's inferred JSON (0.49): a strict read would require it, where none is certain to run, so a value without it may fail. Left out when false."), ("const", true))),
                 ("nullable", Flag("Whether the value can be null.")),
                 ("nullableBecause", Ref("reasons")),
                 ("from", Ref("from")),
@@ -526,6 +528,7 @@ public static class IrJsonSchema
                 ("items", Ref("type")),
                 ("itemsNullable", Flag("Whether an item can be null; left out when none can.")),
                 ("itemsNullableBecause", Ref("reasons")),
+                ("itemsMayBeNonNull", Node(("description", "For an array of a parameter's inferred JSON (0.49) whose items may be null: a strict read would fail on a null item, where none is certain to run. Left out when false."), ("const", true))),
                 ("minItems", Integer()),
                 ("maxItems", Integer())),
             "itemsNullable",

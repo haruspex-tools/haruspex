@@ -641,6 +641,10 @@ public static class IrJsonWriter
             json.WritePropertyName("type");
             WriteType(json, field.Type);
             json.WriteString("presence", IrWireNames.Of(field.Presence));
+
+            // Only when true (0.49): a key of inferred content a strict read not certain to run requires.
+            if (field.MayBeRequired)
+                json.WriteBoolean("mayBeRequired", true);
             json.WriteBoolean("nullable", field.Nullable);
             if (field.Nullable)
                 WriteReasons(json, "nullableBecause", field.NullableBecause);
@@ -752,6 +756,10 @@ public static class IrJsonWriter
                 {
                     json.WriteBoolean("itemsNullable", true);
                     WriteReasons(json, "itemsNullableBecause", array.ItemsNullableBecause);
+
+                    // Only when true (0.49): a strict read not certain to run fails on a null item.
+                    if (array.ItemsMayBeNonNull)
+                        json.WriteBoolean("itemsMayBeNonNull", true);
                 }
 
                 if (array.MinItems is { } minItems)

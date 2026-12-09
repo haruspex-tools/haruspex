@@ -246,4 +246,36 @@ public partial class IrFitTests
             ["ignored: crate.quote parameters[\"@options\"]<json>.speed: can't be shown either way to take what was sent | the application may send {}, which the procedure now fails on or loses, but the baseline's content is declared, so it isn't shown that the baseline's procedure took it"],
             Content(Quoted(Optional), Crate(Edit(Quote, "'$.speed'", "'strict $.speed'"))));
     }
+
+    /// <summary>
+    /// A strict read the baseline makes under <c>WHERE 1 = 1</c> isn't counted certain to run, so its key is optional, but marked
+    /// as one a strict read may require, and a null row as one it may fail on: the baseline's procedure failed on a value without
+    /// the key too (observed), so the candidate's requiring it is undecided, not refused, naming why.
+    /// </summary>
+    [Fact]
+    public void A_key_a_strict_read_not_certain_to_run_requires_in_the_baseline_stays_undecided()
+    {
+        const string Filtered = "CREATE PROCEDURE crate.count_lines @lines nvarchar(max) AS SELECT sku FROM OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku') WHERE 1 = 1;";
+
+        var findings = Content(Crate(Filtered), Crate(Edit(Filtered, " WHERE 1 = 1", "")));
+
+        Assert.Contains(
+            "ignored: crate.count_lines parameters[\"@lines\"]<json>[].sku: can't be shown either way to take what was sent | a strict read the baseline's procedure makes would require the key, where none is certain to run, so it isn't shown that it took a value without it",
+            findings);
+        Assert.Contains(
+            "ignored: crate.count_lines parameters[\"@lines\"]<json>[]: can't be shown either way to take what was sent | a strict read the baseline's procedure makes would fail on a null item, where none is certain to run, so it isn't shown that it took one",
+            findings);
+        Assert.DoesNotContain(findings, f => f.StartsWith("refused:", StringComparison.Ordinal));
+    }
+
+    /// <summary>The same key read lax in the baseline: nothing marks it, so the strict read that is now certain is refused, as before.</summary>
+    [Fact]
+    public void A_key_read_lax_in_the_baseline_is_still_refused_where_a_strict_read_now_requires_it()
+    {
+        const string Lax = "CREATE PROCEDURE crate.count_lines @lines nvarchar(max) AS SELECT sku FROM OPENJSON(@lines) WITH (sku varchar(20) '$.sku');";
+
+        Assert.Contains(
+            "refused: crate.count_lines parameters[\"@lines\"]<json>[].sku: presence changed from optional to always | the application may send [{}], which the procedure now fails on: a strict read certain to run requires the key",
+            Content(Crate(Lax), Crate(Edit(Lax, "'$.sku'", "'strict $.sku'"))));
+    }
 }

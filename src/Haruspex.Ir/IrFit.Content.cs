@@ -283,6 +283,15 @@ public static partial class IrFit
                     var held = bk[key];
                     if (held is { Presence: IrPresence.Always })
                         continue;
+
+                    // A strict read of the baseline's would require it where none is certain to run (under a WHERE, a branch): its
+                    // procedure may have failed on a value without it too, so a refusal isn't shown (0185's known gaps).
+                    if (held is { MayBeRequired: true })
+                    {
+                        into.Undecided.Add(([.. place.Path, new IrPathKey(key)], "a strict read the baseline's procedure makes would require the key, where none is certain to run, so it isn't shown that it took a value without it"));
+                        continue;
+                    }
+
                     var without = entries.Where(e => e.Key != key).ToList();
                     var repair = Both(bk, ck, key) ?? Filler(required.Type, c);
                     var kind = held is null ? IrChangeKind.FieldAdded : IrChangeKind.PresenceChanged;
@@ -391,7 +400,11 @@ public static partial class IrFit
                         Offer(into, Cause.Narrowed, IrChangeKind.ItemsBoundsChanged, place.Path, bounds.Item1, bounds.Item2, place.Embed(Of(limit + 1)), repair);
                 }
 
-                if (sent.ItemsNullable && !takes.ItemsNullable && (count == 1 || item is not null))
+                // A strict read of the baseline's would fail on a null item where none is certain to run: its procedure may have
+                // failed on one too, so a refusal isn't shown (0185's known gaps).
+                if (sent.ItemsNullable && !takes.ItemsNullable && sent.ItemsMayBeNonNull)
+                    into.Undecided.Add(([.. place.Path, new IrPathItems()], "a strict read the baseline's procedure makes would fail on a null item, where none is certain to run, so it isn't shown that it took one"));
+                else if (sent.ItemsNullable && !takes.ItemsNullable && (count == 1 || item is not null))
                     Offer(into, Cause.Narrowed, IrChangeKind.BecameNonNull, [.. place.Path, new IrPathItems()], null, null, place.Embed(Of(count, "null")), repair);
 
                 if (most is null || most >= count)
