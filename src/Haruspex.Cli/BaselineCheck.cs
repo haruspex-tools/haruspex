@@ -19,7 +19,7 @@ internal static class BaselineCheck
         var application = baseline.Document;
         var database = module.Database;
         var notChecked = NotChecked(application, database, baseline.IsIr);
-        var findings = IrFit.Of(application, database, new IrFitOptions { StrictObjects = module.Config.Objects == ObjectsPolicy.Strict, Content = true })
+        var findings = IrFit.Of(application, database, new IrFitOptions { StrictObjects = module.Config.Objects == ObjectsPolicy.Strict, Content = true, BaselineInferred = !baseline.IsIr })
             .Where(f => !notChecked.ContainsKey(f.Change.Object));
         return
         [

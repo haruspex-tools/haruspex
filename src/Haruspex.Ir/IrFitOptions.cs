@@ -19,4 +19,13 @@ public readonly record struct IrFitOptions
     /// docs/decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md.
     /// </summary>
     public bool Content { get; init; }
+
+    /// <summary>
+    /// Whether the baseline was inferred from its source by this build, so that a string parameter with neither content nor a
+    /// reason for having none is one its procedure doesn't read as JSON, and takes any text. In an IR file a plain string says
+    /// less: a combined document leaves a parameter plain where its two databases read it otherwise, and an IR written before
+    /// inference holds no content at all. There, under <see cref="Content"/>, such a parameter against content is undecided
+    /// (docs/decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md).
+    /// </summary>
+    public bool BaselineInferred { get; init; }
 }

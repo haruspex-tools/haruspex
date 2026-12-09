@@ -27,11 +27,15 @@ warning, HAR6049. A refusal is never given without a witness.
      narrowed parameter that only cuts; where the content is declared, it is refused on the declaration, which is a claim about
      every caller that no server observation can show;
    - a key no longer read: the procedure sets it aside, nothing fails, and it is HAR6049 only.
-3. **A baseline without content.** A plain string parameter is any text, so its content is judged as any JSON: a read the
-   database adds that is certain to run and fails on some JSON (a strict key, a kind, text that isn't JSON) is refused. A
-   baseline whose procedure reads the parameter in a way haruspex doesn't follow (`contentNotInferred`, such as behind an
-   `ISJSON` test) says nothing about what is sent, so it is undecided, HAR6049; a combined document used as a baseline is so too
-   where its sides differ. A database whose content isn't inferred is undecided; one with no content takes any text, and fits.
+3. **A baseline without content.** In a baseline inferred from its source by the build that runs, a plain string parameter is
+   one its procedure doesn't read as JSON, so it is any text, and its content is judged as any JSON: a read the database adds
+   that is certain to run and fails on some JSON (a strict key, a kind, text that isn't JSON) is refused. A baseline whose
+   procedure reads the parameter in a way haruspex doesn't follow (`contentNotInferred`, such as behind an `ISJSON` test) says
+   nothing about what is sent, so it is undecided, HAR6049. So is a plain string in an IR baseline, which doesn't say how its
+   procedure reads it: `generate --baseline` leaves a parameter a string where its two sides' content differs, so the module it
+   writes, used as the baseline of the database it was combined with, would otherwise refuse that database's own procedures;
+   and an IR written before inference holds no content at all. A database whose content isn't inferred is undecided; one with
+   no content takes any text, and fits.
 4. **The witness as written.** It is quoted whole, without spaces, as `JSON.stringify` writes it, and holds only ASCII. It fits
    both parameters' SQL lengths. A number has at most 15 significant digits. A value at a `char` or `varchar` parameter with a
    character past ASCII, or longer than either parameter, isn't named, for 0183's reasons.
@@ -47,10 +51,21 @@ warning, HAR6049. A refusal is never given without a witness.
 **Consequences.** `IrFit` judges content only where asked; `check --baseline` asks. A narrowing of inferred content that loses a
 value is refused where before it fitted; a value set and an array's bounds are declared only, so no server observation shows
 them, and they are refused on the declaration. `BaselineFitTests` sends each witness through the baseline's generated function
-to the baseline's procedure, which takes it, and to the database's, which fails on it with the error named, gives back another
-value, or, for a key no longer read, the same. No corpus has a baseline whose content changes, so no corpus output changes. A
-filler the IR admits may still fail a column on the baseline that converts some strings only (a date, a GUID); numbers are
-tried first, since a converting column takes a small integer, and the observation tests hold each witness to the baseline.
+to the baseline's procedure and to the database's, which fails on it with the error named, gives back another value, or, for a
+key no longer read, sets the key aside. No corpus has a baseline whose content changes, so no corpus output changes.
+
+**Limitations.** A witness is a value the baseline's content admits, which isn't always one the baseline's procedure takes:
+- A declared baseline's procedure may fail on a value its declaration allows (HAR2107 says where a read certain to run does),
+  and the IR keeps no inferred content beside a declared one, so the database's procedure failing on the same value is refused
+  though nothing newly fails (`"integer"` is held as any number, so `0.5` at an `int` column that both sides read).
+- A read the baseline makes that isn't counted certain to run (under `WHERE 1 = 1`) leaves a key optional that its procedure in
+  fact requires.
+- A column that converts text takes some strings only, which the IR doesn't say. A string witness is written in the form most
+  such columns take: digits where the place may hold a number but no boolean (a numeric column), a GUID where it takes only
+  strings and the length allows (38 characters braced), and `x` otherwise. A filler may still fail a column that converts dates.
+In each, the message is true of the database's procedure, and the change may still break nothing. Where one place's object is
+split across two of the database's objects, such as the empty object `OPENJSON` reads as no row beside one whose key a strict
+`WITH` path requires, no proof is found that the database takes it, and it is undecided, HAR6049, though it may take it.
 
 **Alternatives.**
 - *Compare the two schemas for inclusion and refuse any difference.* Without a witness, a refusal can't be shown, and the

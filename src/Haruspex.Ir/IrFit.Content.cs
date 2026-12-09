@@ -10,15 +10,15 @@ public static partial class IrFit
 {
     private sealed partial class ObjectWalk
     {
+        /// <summary>The findings this walk adds to.</summary>
+        private List<IrFitFinding> Found => findings;
+
         /// <summary>
         /// A parameter's JSON content, judged only under <see cref="IrFitOptions.Content"/>: what the application may send, the
         /// baseline's content, against what the procedure now takes, the candidate's. A refusal has a witness, a value the one
         /// admits and the other refuses; what can't be decided either way is a finding the application sets aside, never a refusal.
         /// Why: docs/decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md.
         /// </summary>
-        /// <summary>The findings this walk adds to.</summary>
-        private List<IrFitFinding> Found => findings;
-
         private void Content(IrPathSegment[] path, IrParameter sent, IrParameter taken)
         {
             IrPathSegment[] json = [.. path, new IrPathJson()];
@@ -27,6 +27,10 @@ public static partial class IrFit
             {
                 case ({ } was, { } now):
                     new ContentWalk(this, json, (was, Application), (now, Database), taken.Content is not null, sent.Type, taken.Type).Judge();
+                    break;
+                case (null, not null) when plain && !Options.BaselineInferred:
+                    Add(findings, IrChangeKind.ContentUndecided, json, IrFitVerdict.Ignored,
+                        "the baseline is an IR file, where a string parameter doesn't say whether its procedure reads it as JSON (a combined document leaves it a string where the two databases read it otherwise), so what the application may send isn't known");
                     break;
                 case (null, { } now) when plain:
                     new ContentWalk(this, json, (new IrAnyJson(), Application), (now, Database), taken.Content is not null, sent.Type, taken.Type).Judge();
@@ -135,9 +139,19 @@ public static partial class IrFit
 
             private void Judge(IrType sent, IrType takes, Place place, Findings into)
             {
+                var outer = converting;
+                converting = Flatten(sent).Any(v => v is IrScalar { Kind: IrScalarKind.Number }) && !Flatten(sent).Any(v => v is IrScalar { Kind: IrScalarKind.Boolean });
                 foreach (var variant in Expand(sent))
                     One(variant, takes, place, into);
+                converting = outer;
             }
+
+            /// <summary>
+            /// Whether the place being judged may hold a number and a string, but no boolean, in the baseline: inferred, that is a
+            /// numeric column, which converts text, so a string sent there is written as digits, which it takes ("0001" at int), not
+            /// as "x", which it refuses (245). A string column keeps a boolean too.
+            /// </summary>
+            private bool converting;
 
             /// <summary>One variant of what is sent against everything the procedure takes at the place.</summary>
             private void One(IrType sent, IrType takes, Place place, Findings into)
@@ -372,7 +386,7 @@ public static partial class IrFit
             private void Scalars(IrScalar sent, IrScalar takes, IrType all, Place place, Findings into)
             {
                 var repair = Common(sent, all) ?? Filler(all, c);
-                foreach (var w in Targets(sent, takes).Concat(Candidates(sent, b)).Distinct(StringComparer.Ordinal))
+                foreach (var w in Targets(sent, takes, converting).Concat(Candidates(sent, b)).Distinct(StringComparer.Ordinal))
                 {
                     if (Admits(w, sent, b) != IrJsonAnswer.Yes || Admits(w, all, c) != IrJsonAnswer.No)
                         continue;
@@ -578,7 +592,13 @@ public static partial class IrFit
             }
 
             /// <summary>Values that may lie past what the procedure takes at a scalar place, each from a facet of either side.</summary>
-            private static IEnumerable<string> Targets(IrScalar sent, IrScalar takes)
+            /// <remarks>
+            /// The baseline's procedure may convert a string it keeps, which the IR doesn't say. A string of a length is written in
+            /// the form most columns take: digits where the place may hold a number but no boolean (a numeric column), otherwise a GUID first
+            /// where it is long enough (a <c>uniqueidentifier</c> takes one braced, 38 characters, and refuses <c>x</c>, 8169), and
+            /// <c>x</c> repeated otherwise, which every string type takes.
+            /// </remarks>
+            private static IEnumerable<string> Targets(IrScalar sent, IrScalar takes, bool converting)
             {
                 var was = sent.Facets ?? new IrFacets();
                 var now = takes.Facets ?? new IrFacets();
@@ -587,7 +607,15 @@ public static partial class IrFit
                     case IrScalarKind.String:
                         int?[] lengths = [now.Length?.Value + 1, now.MinLength?.Value - 1, was.Length?.Value, was.MinLength?.Value, 0, 1];
                         foreach (var length in lengths.OfType<int>().Where(n => n is >= 0 and <= 8000))
+                        {
+                            if (converting && length > 0)
+                                yield return Quote(new string('0', length - 1) + "1");
+                            else if (!converting && length is > 36 and <= 38)
+                                yield return Quote(BracedGuid);
+                            else if (!converting && length == 36)
+                                yield return Quote(BracedGuid[1..^1]);
                             yield return Quote(new string('x', length));
+                        }
                         break;
                     case IrScalarKind.Number:
                         var numbers = new List<string?> { "0.5", "-1", "0", "1" };
@@ -617,6 +645,8 @@ public static partial class IrFit
                         break;
                 }
             }
+
+            private const string BracedGuid = "{6f9619ff-8b86-4011-b42d-00c04fd430c8}";
 
             /// <summary>A number moved by a whole step, where it is written without an exponent; null otherwise.</summary>
             private static string? Step(string value, int by)

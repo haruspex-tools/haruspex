@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Haruspex.Cli;
 using Haruspex.DifferentialTests.Server;
 using Haruspex.Emit.Mssql;
 using Haruspex.Ir;
@@ -11,7 +13,8 @@ namespace Haruspex.DifferentialTests;
 /// A JSON parameter's content judged by <c>check --baseline</c> (<see cref="IrFitOptions.Content"/>), held to the server. Each
 /// finding quotes a witness: a value the application built against the baseline may send, which the candidate's content refuses.
 /// The witness is sent through the baseline's own generated function, whose schema checks it first, to the baseline's procedure,
-/// which takes it and gives back what it read; then to the candidate's, which must fail on it, or give back something else, as
+/// which takes it in each pair here and gives back what it read (a baseline's procedure may fail on a value its content admits: the
+/// decision's limitations); then to the candidate's, which must fail on it, or give back something else, as
 /// the finding says (docs/decisions/0185-a-baseline-s-json-content-is-judged-by-a-witness.md). A key the candidate no longer
 /// reads is set aside: its witness returns from both, without the key's value. Each error is observed again with <c>ANSI_WARNINGS</c> and
 /// <c>ARITHABORT</c> off, a caller's settings the generated function doesn't make.
@@ -88,6 +91,20 @@ public partial class BaselineFitTests
                 new("refused: drift.cj_plain parameters[\"@options\"]<json>: type changed from any JSON array to the object CjPlainOptions", Error: 13608),
                 new("refused: drift.cj_plain parameters[\"@options\"]<json>: type changed from string to the object CjPlainOptions", Error: 13609),
             ]),
+        new("a number column become a shorter string",
+            "CREATE PROCEDURE drift.cj_count @lines nvarchar(max) AS SELECT qty FROM OPENJSON(@lines) WITH (qty int '$.qty');",
+            "CREATE PROCEDURE drift.cj_count @lines nvarchar(max) AS SELECT TRY_CAST(qty AS int) AS qty FROM OPENJSON(@lines) WITH (qty varchar(12) '$.qty');",
+            [
+                new("refused: drift.cj_count parameters[\"@lines\"]<json>.qty: length changed from none to at most 12", Lost: true),
+                new("refused: drift.cj_count parameters[\"@lines\"]<json>[].qty: length changed from none to at most 12", Lost: true),
+            ]),
+        new("a GUID column become a string",
+            "CREATE PROCEDURE drift.cj_ref @lines nvarchar(max) AS SELECT ref FROM OPENJSON(@lines) WITH (ref uniqueidentifier '$.ref');",
+            "CREATE PROCEDURE drift.cj_ref @lines nvarchar(max) AS SELECT TRY_CAST(ref AS uniqueidentifier) AS ref FROM OPENJSON(@lines) WITH (ref nvarchar(36) '$.ref');",
+            [
+                new("refused: drift.cj_ref parameters[\"@lines\"]<json>.ref: length changed from none to at most 36", Lost: true),
+                new("refused: drift.cj_ref parameters[\"@lines\"]<json>[].ref: length changed from none to at most 36", Lost: true),
+            ]),
         new("a key no longer read",
             "CREATE PROCEDURE drift.cj_unread @lines nvarchar(max) AS SELECT note, sku FROM OPENJSON(@lines) WITH (sku varchar(20) '$.sku', note nvarchar(50) '$.note');",
             "CREATE PROCEDURE drift.cj_unread @lines nvarchar(max) AS SELECT CAST(NULL AS nvarchar(50)) AS note, sku FROM OPENJSON(@lines) WITH (sku varchar(20) '$.sku');",
@@ -101,7 +118,7 @@ public partial class BaselineFitTests
         InferProcedure.Infer("drift.*", [("schema.sql", "CREATE SCHEMA drift;"), .. ContentPairs.Select((p, i) => ($"c{i}.sql", procedure(p)))]);
 
     private static IReadOnlyList<IrFitFinding> ContentFindings(IrDocument baselines, IrDocument candidates) =>
-        [.. IrFit.Of(baselines, candidates, new IrFitOptions { Content = true }).Where(f => f.Change.Path.Contains("<json>", StringComparison.Ordinal))];
+        [.. IrFit.Of(baselines, candidates, new IrFitOptions { Content = true, BaselineInferred = true }).Where(f => f.Change.Path.Contains("<json>", StringComparison.Ordinal))];
 
     [GeneratedRegex("may send (?<witness>.+?)(, which|, and) ")]
     private static partial Regex Witness();
@@ -174,6 +191,47 @@ public partial class BaselineFitTests
         }
 
         Assert.True(wrong.Count == 0, string.Join('\n', wrong));
+    }
+
+    /// <summary>
+    /// A declared baseline against an inferred candidate: the application sends what the declaration allows, which the baseline's
+    /// lax read takes, and the candidate's strict read now fails on (13608), under either session's options. The refusal rests on
+    /// the server, not on the declaration.
+    /// </summary>
+    [Fact]
+    public async Task A_declared_baseline_s_witness_is_taken_by_its_procedure_and_failed_on_by_an_inferred_candidate()
+    {
+        const string Lax = "CREATE PROCEDURE drift.cj_quote @options nvarchar(max) AS SELECT JSON_VALUE(@options, '$.speed') AS speed;";
+        const string Strict = "CREATE PROCEDURE drift.cj_quote @options nvarchar(max) AS SELECT JSON_VALUE(@options, 'strict $.speed') AS speed;";
+        var token = TestContext.Current.CancellationToken;
+        var baseline = Declared(Lax, """{ "type": "object", "properties": { "speed": { "type": "string", "maxLength": 20 } } }""");
+        var candidate = InferProcedure.Infer("drift.*", ("schema.sql", "CREATE SCHEMA drift;"), ("p.sql", Strict));
+
+        var finding = Assert.Single(ContentFindings(baseline, candidate));
+        Assert.Equal("refused: drift.cj_quote parameters[\"@options\"]<json>.speed: presence changed from optional to always", finding.ToString());
+        var witness = WitnessOf(finding);
+        Assert.Equal("{}", witness);
+
+        GeneratedFunctions.Call[] call = [new("declared", MssqlEmitter.FunctionName(baseline.Objects.Single().Name), new Dictionary<string, object?> { ["options"] = JsonDocument.Parse(witness).RootElement.Clone() })];
+        var was = Assert.Single(await GeneratedFunctions.RunAsync(server, baseline, [Schema, Lax], call, token));
+        var now = Assert.Single(await GeneratedFunctions.RunAsync(server, baseline, [Schema, Strict], call, token));
+        Assert.Null(was.Error);
+        Assert.Equal(13608, now.Error?.Number);
+        foreach (var (procedure, error) in new[] { (Lax, (int?)null), (Strict, 13608) })
+            Assert.Equal(error, (await ObservedCall.Run(server, [Schema, procedure], $"SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; EXEC drift.cj_quote @options = N'{witness}';")).Error);
+    }
+
+    /// <summary><paramref name="procedure"/>, its <c>@options</c> declared to hold JSON of <paramref name="schema"/> (decision 0143).</summary>
+    private static IrDocument Declared(string procedure, string schema)
+    {
+        using var dir = new TempDirectory();
+        dir.File("db/schema.sql", "CREATE SCHEMA drift;");
+        dir.File("db/p.sql", procedure);
+        dir.File("schemas/options.schema.json", schema);
+        var project = SqlProject.Load(Path.Combine(dir.Path, "db"));
+        const string Config = """{ "parameters": { "drift.cj_quote.@options": { "jsonSchema": "schemas/options.schema.json" } } }""";
+        var read = ConfigReader.Read(Encoding.UTF8.GetBytes(Config), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
+        return project.Infer(project.Procedures, read.Expected()).Expected();
     }
 
     /// <summary>The value the function takes: the witness parsed, or its text where the baseline's parameter is a string.</summary>

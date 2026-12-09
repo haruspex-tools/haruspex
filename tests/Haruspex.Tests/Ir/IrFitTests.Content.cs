@@ -28,8 +28,8 @@ public partial class IrFitTests
     private static IrDocument Crate(string procedure) => InferProcedure.Infer("crate.*", ("tables.sql", Item), ("procedures.sql", procedure));
 
     /// <summary>Each content finding as <c>refused: … | why</c>, everything else left out.</summary>
-    private static List<string> Content(IrDocument application, IrDocument database) =>
-        [.. IrFit.Of(application, database, new IrFitOptions { Content = true })
+    private static List<string> Content(IrDocument application, IrDocument database, bool inferred = true) =>
+        [.. IrFit.Of(application, database, new IrFitOptions { Content = true, BaselineInferred = inferred })
             .Where(f => f.Change.Path.Contains("<json>", StringComparison.Ordinal))
             .Select(f => $"{f} | {f.Why}")];
 
@@ -126,6 +126,22 @@ public partial class IrFitTests
             findings);
     }
 
+    /// <summary>
+    /// In an IR baseline a string parameter doesn't say whether its procedure reads it as JSON: <c>generate --baseline</c> leaves
+    /// one a string where the two databases read it otherwise, and an IR written before inference holds no content. So it is
+    /// undecided, not judged as any JSON, which would refuse the very procedure it was combined from.
+    /// </summary>
+    [Fact]
+    public void A_string_parameter_of_an_ir_baseline_is_undecided_against_content()
+    {
+        const string Kept = "CREATE PROCEDURE crate.set_mode @options nvarchar(max) AS SELECT @options AS options;";
+        const string Read = "CREATE PROCEDURE crate.set_mode @options nvarchar(max) AS DECLARE @mode nvarchar(10) = JSON_VALUE(@options, 'strict $.mode'); SELECT @mode AS mode;";
+
+        Assert.Equal(
+            ["ignored: crate.set_mode parameters[\"@options\"]<json>: can't be shown either way to take what was sent | the baseline is an IR file, where a string parameter doesn't say whether its procedure reads it as JSON (a combined document leaves it a string where the two databases read it otherwise), so what the application may send isn't known"],
+            Content(Crate(Kept), Crate(Read), inferred: false));
+    }
+
     [Fact]
     public void Content_the_baseline_does_not_infer_is_undecided_as_is_content_the_candidate_no_longer_infers()
     {
@@ -214,5 +230,20 @@ public partial class IrFitTests
         Assert.Equal(
             ["ignored: crate.quote parameters[\"@options\"]<json>.speed: can't be shown either way to take what was sent | it can't be shown either way that the procedure takes everything the application may send there"],
             Content(Quoted(Options), Quoted(split)));
+    }
+
+    /// <summary>
+    /// A declared baseline against an inferred candidate: the application sends what the declaration allows, and a key it leaves
+    /// optional, which a strict read now requires, is refused with a value that leaves it out. It rests on the server, not on
+    /// the declaration (<c>BaselineFitTests</c>).
+    /// </summary>
+    [Fact]
+    public void A_declared_baseline_meets_an_inferred_candidate_and_a_key_a_strict_read_requires_is_refused()
+    {
+        const string Optional = """{ "type": "object", "properties": { "speed": { "type": "string", "maxLength": 20 } } }""";
+
+        Assert.Equal(
+            ["refused: crate.quote parameters[\"@options\"]<json>.speed: presence changed from optional to always | the application may send {}, which the procedure now fails on: a strict read certain to run requires the key"],
+            Content(Quoted(Optional), Crate(Edit(Quote, "'$.speed'", "'strict $.speed'"))));
     }
 }

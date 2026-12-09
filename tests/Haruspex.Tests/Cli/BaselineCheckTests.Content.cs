@@ -52,4 +52,24 @@ public partial class BaselineCheckTests
         Assert.Equal("", error);
         Assert.Equal("haruspex: 1 procedure, no unknowns. generated is up to date, and fits the baseline release/db.\n", output);
     }
+
+    /// <summary>
+    /// The module <c>generate --baseline</c> wrote, the application's committed IR on the database's side
+    /// (docs/decisions/0069-check-with-a-baseline-judges-the-deploy-window.md), as the baseline of the database it was combined
+    /// with: its parameter is a string, as the two sides' content differs, which doesn't say the procedure took any text, so the
+    /// check warns that it can't decide, and refuses nothing.
+    /// </summary>
+    [Fact]
+    public void A_combined_module_as_the_baseline_of_its_own_database_refuses_nothing_of_its_content()
+    {
+        using var folder = Released(PlaceLines, Edit(PlaceLines, "'$.sku'", "'strict $.sku'"));
+
+        var (exitCode, output, error) = Run(folder, "check", "--baseline", "generated/haruspex.ir.json", "--fit-only");
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal(
+            "db/procedures.sql:1:1: warning HAR6049: shop.place_lines parameters[\"@lines\"]<json>: can't be shown either way to take what was sent, and the baseline is an IR file, where a string parameter doesn't say whether its procedure reads it as JSON (a combined document leaves it a string where the two databases read it otherwise), so what the application may send isn't known. It isn't refused: make sure the procedure takes what the application already running sends.\n",
+            error);
+        Assert.StartsWith("haruspex: 1 procedure, no unknowns. It fits the baseline", output, StringComparison.Ordinal);
+    }
 }
