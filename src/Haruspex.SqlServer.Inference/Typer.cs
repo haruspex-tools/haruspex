@@ -499,19 +499,34 @@ internal sealed partial class Typer(
     /// might match it, since nothing says how its properties are read (decision 0113).
     /// </summary>
     /// <remarks>
-    /// An expression computed from a masked value is masked as a whole, whatever rule typed it (<see cref="MaskedIfFrom"/>).
+    /// An expression computed from a masked value is masked as a whole, whatever rule typed it (<see cref="MaskedIfFrom"/>). One
+    /// computed from a graph table's id is unknown unless its rule was observed over one (<see cref="GraphGuarded"/>).
     /// </remarks>
     internal Value Expression(ScalarExpression expression, ReadScope scope)
     {
         var before = masked.Count;
-        var value = expression switch
+        graphIds.Open();
+        Value value;
+        int ids;
+        try
         {
-            _ when !AcceptedNodes.Properties.ContainsKey(expression.GetType()) =>
-                Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The expression {Text(expression)} is not modelled yet.", At(expression))),
-            PrimaryExpression { Collation: not null } collated => Collated(collated, scope),
-            _ => Uncollated(expression, scope),
-        };
-        return MaskedIfFrom(value, before, expression);
+            value = expression switch
+            {
+                _ when !AcceptedNodes.Properties.ContainsKey(expression.GetType()) =>
+                    Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The expression {Text(expression)} is not modelled yet.", At(expression))),
+                PrimaryExpression { Collation: not null } collated => Collated(collated, scope),
+                _ => Uncollated(expression, scope),
+            };
+        }
+        finally
+        {
+            ids = graphIds.Close();
+        }
+
+        value = MaskedIfFrom(GraphGuarded(value, ids, expression), before, expression);
+        if (value.IsGraphId)
+            graphIds.Add();
+        return value;
     }
 
     /// <summary>
@@ -568,7 +583,7 @@ internal sealed partial class Typer(
             $"{Text(column)} names the table the write changes, which OUTPUT may read before or after the change; read inserted or deleted instead.",
             At(column))),
         TableColumn bound => FromColumn(bound, scope),
-        GraphColumn => Value.Unknown(Unsupported(IrUnknownReason.UnsupportedExpression, $"The column reference {Text(column)} is not modelled yet.", At(column))),
+        GraphColumn graph => GraphValue(graph, scope, At(column)),
         RelationColumn { Relation: XmlNodesCall } => NodeColumn(Text(column), At(column)),
         RelationColumn local => FromLocal(local.Source, local.Ordinal, scope, At(column)),
         UnlistedColumn unlisted => FromLocal(unlisted.Source, -1, scope, At(column)),

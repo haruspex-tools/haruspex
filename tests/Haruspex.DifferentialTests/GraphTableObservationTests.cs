@@ -3,8 +3,10 @@ using Haruspex.DifferentialTests.Server;
 namespace Haruspex.DifferentialTests;
 
 /// <summary>
-/// Graph tables (<c>AS NODE</c>, <c>AS EDGE</c>): which source a pseudo-column binds to, which <c>Binder.Columns</c> follows.
-/// Observed on SQL Server 2025 RTM-CU10.
+/// Graph tables (<c>AS NODE</c>, <c>AS EDGE</c>): which source a pseudo-column binds to, which <c>Binder.Columns</c> follows, and
+/// what an id is, where it is NULL, how it nests and what the graph functions give. Decision 0186 rests on these, and inference's
+/// README.md, "Graph tables", gives the rules. Observed on SQL Server 2025 RTM-CU10 with the mssql driver the emit-check package
+/// pins.
 /// </summary>
 public partial class GraphTableObservationTests(SqlServerFixture server)
 {

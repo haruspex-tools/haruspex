@@ -195,6 +195,14 @@ internal sealed partial class Typer
 
     private const string VectorLevels = "The_vector_functions_are_there_at_every_compatibility_level";
 
+    private const string IdReads = "The_functions_that_read_an_id_are_null_for_text_that_is_no_id_of_an_existing_table_of_their_kind";
+
+    private const string IdReadRefusals = "The_functions_that_read_an_id_refuse_an_integer_and_a_max_string";
+
+    private const string IdBuilds = "The_functions_that_build_an_id_are_null_for_an_object_that_is_no_table_of_their_kind";
+
+    private const string IdBuildRefusals = "The_functions_that_build_an_id_take_integers_only";
+
     private static FunctionTyping Typing(
         BuiltInFunction function, (int, int?)? arity, string rule, IrNullRule[] nulls, string[] observedIn,
         Func<Typer, ScalarExpression, ReadScope, Value>? type, bool readsOnlyItsArguments = true, OtherForms otherForms = OtherForms.FormNotModelled, Clause reads = Clause.None) =>
@@ -363,6 +371,14 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.VectorNormalize, (2, 2), "vector of its argument's dimensions, JSON text of reals; NULL past real's range unless the norm is the literal 'norminf'", [ArithmeticOverflow], [VectorNulls, "A_vector_scaled_by_its_norm_keeps_its_dimensions_and_a_zero_vector_stays_zero", VectorRefusals, VectorLevels], (a, e, s) => a.VectorFunction(Call(e), s, ScalarFunctions.VectorNormalize)),
         Typing(ScalarFunctions.VectorProperty, (2, 2), "not modelled: sql_variant", [], ["Vectorproperty_is_sql_variant_and_null_for_a_property_it_does_not_know", VectorLevels], (a, e, s) => a.Variant(e)),
         Typing(ScalarFunctions.AiGenerateEmbeddings, null, "JSON text, its content the model's", [FunctionResult], ["Ai_generate_embeddings_is_json_and_compiles_without_calling_its_model"], (a, e, s) => e is AIGenerateEmbeddingsFunctionCall call ? a.Embeddings(call, s) : a.NotModelled(e, "no function of this name can be called."), readsOnlyItsArguments: false),
+
+        // ---- graph ids (Typer.GraphIds.cs) ----
+        Typing(ScalarFunctions.ObjectIdFromNodeId, (1, 1), "int; NULL for text that is no node id of an existing table", [OutOfRange], [IdReads, IdReadRefusals], (a, e, s) => a.GraphIdPart(Call(e), s, ScalarType.Of(BuiltInType.Int)), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.ObjectIdFromEdgeId, (1, 1), "int; NULL for text that is no edge id of an existing table", [OutOfRange], [IdReads, IdReadRefusals], (a, e, s) => a.GraphIdPart(Call(e), s, ScalarType.Of(BuiltInType.Int)), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.GraphIdFromNodeId, (1, 1), "bigint; NULL for text that is no node id of an existing table", [OutOfRange], [IdReads, IdReadRefusals], (a, e, s) => a.GraphIdPart(Call(e), s, ScalarType.Of(BuiltInType.BigInt)), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.GraphIdFromEdgeId, (1, 1), "bigint; NULL for text that is no edge id of an existing table", [OutOfRange], [IdReads, IdReadRefusals], (a, e, s) => a.GraphIdPart(Call(e), s, ScalarType.Of(BuiltInType.BigInt)), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.NodeIdFromParts, (2, 2), "a node id, JSON text of its object; NULL for an object that is no node table", [OutOfRange], [IdBuilds, IdBuildRefusals], (a, e, s) => a.GraphIdFromParts(Call(e), s, "node"), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.EdgeIdFromParts, (2, 2), "an edge id, JSON text of its object; NULL for an object that is no edge table", [OutOfRange], [IdBuilds, IdBuildRefusals], (a, e, s) => a.GraphIdFromParts(Call(e), s, "edge"), readsOnlyItsArguments: false),
 
         // ---- aggregates ----
         AggregateRow(AggregateFunctions.Count, (1, 1), "int", [CountOverflow], ["Count_over_more_rows_than_int_holds_is_null_under_the_callers_ansi_warnings_and_arithabort_off", OneRow, "Distinct_and_all_in_an_aggregate_keep_its_type_and_when_it_is_null"], (a, e, s) => a.Count(Call(e), s, big: false), reads: Clause.Distinct),

@@ -52,6 +52,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         JsonWhy = original.JsonWhy;
         MaskedBy = original.MaskedBy;
         ComputedAgain = original.ComputedAgain;
+        IsGraphId = original.IsGraphId;
         Digits = IntDigits.Unknown;
         Pieces = null;
     }
@@ -91,6 +92,15 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
     /// stored. A fact of its own, joined as either side's, and kept by <c>with</c>, as <see cref="MaskedBy"/> is.
     /// </summary>
     public ComputedAgain? ComputedAgain { get; init; }
+
+    /// <summary>
+    /// Whether it is a graph table's id, or computed from one (<c>Typer.GraphIds.cs</c>): JSON that <c>FOR JSON</c> nests as an
+    /// object, while <c>json_object</c> and <c>json_array</c> nest it as the object or as escaped text as the plan decides
+    /// (docs/decisions/0186-a-graph-id-is-json-text-holding-its-object.md). An expression over a value with the mark is unknown
+    /// unless its rule was observed for an id. A fact of its own, joined as either side's, and kept by <c>with</c>, as
+    /// <see cref="MaskedBy"/> is.
+    /// </summary>
+    public bool IsGraphId { get; init; }
 
     /// <summary>Whether it is masked (<see cref="MaskedBy"/>).</summary>
     public bool IsMasked => MaskedBy is not null;
@@ -173,15 +183,17 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         // Each side is masked before the join, not the join after it: the join keeps the left side's source for a fact both have,
         // and what a mask keeps depends on the source, so masking after it would depend on the order of the sides.
         // A value either side may compute again may be computed again, whichever side gives it.
+        // A graph id on either side makes the join one.
         var again = a.ComputedAgain ?? b.ComputedAgain;
+        var id = a.IsGraphId || b.IsGraphId;
         if ((a.MaskedBy ?? b.MaskedBy) is not { } by)
         {
             var plain = JoinUnmasked(a, b, at, what);
-            return again is null ? plain : plain with { ComputedAgain = again, Digits = plain.Digits, Pieces = plain.Pieces };
+            return again is null && !id ? plain : plain with { ComputedAgain = again, IsGraphId = id, Digits = plain.Digits, Pieces = plain.Pieces };
         }
 
         var joined = JoinUnmasked(a.Masked(by, at), b.Masked(by, at), at, what);
-        return joined with { MaskedBy = by, ComputedAgain = again, Digits = joined.Digits, Pieces = joined.Pieces };
+        return joined with { MaskedBy = by, ComputedAgain = again, IsGraphId = id, Digits = joined.Digits, Pieces = joined.Pieces };
     }
 
     /// <summary>The facets a mask of <paramref name="scalar"/> keeps: its type's (<see cref="ScalarFacets.Masked"/>).</summary>
@@ -328,6 +340,7 @@ internal sealed record Value(Shape Shape, EquatableArray<IrNullReason> NullableB
         && a.IsLiveJson == b.IsLiveJson
         && a.IsMasked == b.IsMasked
         && (a.ComputedAgain is null) == (b.ComputedAgain is null)
+        && a.IsGraphId == b.IsGraphId
         && (a.JsonWhy is null) == (b.JsonWhy is null)
         && a.Pieces == b.Pieces
         && JsonShapes.Same(a.Shape, b.Shape);

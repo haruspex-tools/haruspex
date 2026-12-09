@@ -114,6 +114,11 @@ public sealed partial class Binder
             TableTarget { Table: { Graph: var g } table } when g == kind => new GraphColumn(source, table, pseudo),
             TableTarget { Table: var table } => new MissingColumn(Problem(BindingProblemKind.UnresolvedColumn, $"{table.Name} is not {(kind == GraphKind.Node ? "a node" : "an edge")} table, so it has no {pseudo.Text()} (Msg 207).", at)),
             UnresolvedTarget { Problem: var problem } => new UnboundSource(source, problem with { At = at }),
+
+            // inserted and deleted in OUTPUT hold the written table's rows, its ids among them (observed:
+            // Output_reads_the_ids_of_the_rows_a_write_inserts_and_deletes).
+            RelationTarget { Relation: PseudoTable { Written: Table { Graph: var g } table } } when g == kind => new GraphColumn(source, table, pseudo),
+            RelationTarget { Relation: PseudoTable { Written: Table table } } => new MissingColumn(Problem(BindingProblemKind.UnresolvedColumn, $"{table.Name} is not {(kind == GraphKind.Node ? "a node" : "an edge")} table, so it has no {pseudo.Text()} (Msg 207).", at)),
             _ => Unmodelled($"{text} reads {source.Alias ?? "a source"}, which is not a table; only a node or edge table's pseudo-columns are modelled."),
         };
 
