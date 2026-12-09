@@ -278,4 +278,37 @@ public partial class IrFitTests
             "refused: crate.count_lines parameters[\"@lines\"]<json>[].sku: presence changed from optional to always | the application may send [{}], which the procedure now fails on: a strict read certain to run requires the key",
             Content(Crate(Lax), Crate(Edit(Lax, "'$.sku'", "'strict $.sku'"))));
     }
+
+    /// <summary>
+    /// A witness is text the application sends, so one longer than the parameter can't be sent and isn't named: at
+    /// <c>nvarchar(8)</c> the object's only witness, <c>{"qty":0}</c>, is nine characters, while the array's still fit.
+    /// </summary>
+    [Fact]
+    public void A_witness_longer_than_the_parameter_is_not_named()
+    {
+        var shortly = Edit(PlaceLines, "@lines nvarchar(max)", "@lines nvarchar(8)");
+
+        var findings = Content(Crate(shortly), Crate(Edit(shortly, "'$.sku'", "'strict $.sku'")));
+
+        Assert.DoesNotContain(findings, f => f.Contains("{\"qty\":0}", StringComparison.Ordinal));
+        Assert.Contains(findings, f => f.Contains("may send [{}]", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A key's name may be outside ASCII, and so may a witness that holds it. At a <c>varchar</c> parameter its code page may
+    /// change that text before the procedure reads it, so the witness isn't named; at <c>nvarchar</c> it is.
+    /// </summary>
+    [Fact]
+    public void A_witness_outside_ascii_is_not_named_at_a_code_paged_parameter()
+    {
+        var sized = Edit(PlaceLines, "'$.sku'", "'$.\"café\"'");
+        static string Narrowed(string procedure) => Edit(procedure, "sku varchar(20) '", "sku varchar(10) '");
+
+        Assert.Contains(
+            Content(Crate(sized), Crate(Narrowed(sized))),
+            f => f.StartsWith("refused:", StringComparison.Ordinal) && f.Contains("{\"café\":\"xxxxxxxxxxx\"}", StringComparison.Ordinal));
+
+        var paged = Edit(sized, "@lines nvarchar(max)", "@lines varchar(max)");
+        Assert.DoesNotContain(Content(Crate(paged), Crate(Narrowed(paged))), f => f.Contains("café\":\"x", StringComparison.Ordinal));
+    }
 }
