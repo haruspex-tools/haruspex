@@ -77,11 +77,16 @@ public partial class StatementFlowObservationTests
         {
             await ScratchDatabase.InItsWaitforAsync(deleter, session, reading, token);
         }
+        catch (InvalidOperationException) when (reading.IsFaulted)
+        {
+            // The call failed before it was seen waiting: its own error says what happened, which InItsWaitforAsync's message guesses.
+            await reading;
+            throw;
+        }
         catch (InvalidOperationException) when (reading.IsCompletedSuccessfully)
         {
             // The call ended before it was seen waiting. If it returned the read's row it passed the wait, so a runner stalled
-            // past it. A call that failed, or returned nothing because the guard found no row, is an answer, and fails the
-            // test as before.
+            // past it. One that returned nothing because the guard found no row is an answer, and fails the test as before.
             if (await reading is null)
                 throw;
             return null;
@@ -260,6 +265,12 @@ public partial class StatementFlowObservationTests
         try
         {
             await ScratchDatabase.InItsWaitforAsync(inserter, session, reading, token);
+        }
+        catch (InvalidOperationException) when (reading.IsFaulted)
+        {
+            // The call failed before it was seen waiting: its own error says what happened, which InItsWaitforAsync's message guesses.
+            await reading;
+            throw;
         }
         catch (InvalidOperationException) when (reading.IsCompletedSuccessfully)
         {
