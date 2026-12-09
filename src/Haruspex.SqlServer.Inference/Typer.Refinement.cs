@@ -485,10 +485,16 @@ internal sealed partial class Typer
     /// <summary>
     /// A call of a built-in aggregate as an aggregate, which makes a query without GROUP BY return exactly one row: with a
     /// window (OVER) it is computed per row instead. A user's function is always called with its schema, so a name without
-    /// one is the built-in. The JSON aggregates are among them.
+    /// one is the built-in. The JSON aggregates are among them. One with <c>WITHIN GROUP (GRAPH PATH)</c> is not: it is computed
+    /// over each path's steps, a row per path, and the server refuses <c>GROUP BY</c> or another aggregate beside it (8120;
+    /// observed: A_graph_path_aggregate_gives_a_row_per_path_and_refuses_group_by_beside_it).
     /// </summary>
     internal static bool IsAggregate(FunctionCall call) =>
-        call is { CallTarget: null, OverClause: null } && BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Aggregate) is not null;
+        call is { CallTarget: null, OverClause: null } && !IsGraphPathAggregate(call)
+        && BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Aggregate) is not null;
+
+    /// <summary>A call with <c>WITHIN GROUP (GRAPH PATH)</c>: an aggregate over the steps of a <c>SHORTEST_PATH</c>'s path.</summary>
+    internal static bool IsGraphPathAggregate(FunctionCall call) => call.WithinGroupClause is { HasGraphPath: true };
 
     /// <summary>
     /// COUNT and COUNT_BIG: 0 over no rows and never NULL, except that COUNT overflows int to NULL under a caller's

@@ -313,7 +313,7 @@ internal sealed partial class Typer
         LeftFunctionCall left => left.Parameters.Any(NeverFolded),
         RightFunctionCall right => right.Parameters.Any(NeverFolded),
         FunctionCall { OverClause: not null } => true,
-        FunctionCall call when IsAggregate(call) => true,
+        FunctionCall call when IsAggregate(call) || IsGraphPathAggregate(call) => true,
         FunctionCall { CallTarget: null } call when BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) == ScalarFunctions.Choose =>
             call.Parameters.Count > 0 && NeverFolded(call.Parameters[0]),
         FunctionCall call => call.Parameters.Any(NeverFolded),

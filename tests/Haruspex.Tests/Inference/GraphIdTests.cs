@@ -9,7 +9,7 @@ namespace Haruspex.Tests.Inference;
 /// escaped text as the plan decides. Each claim rests on an observation in the differential tests' <c>GraphTableObservationTests</c>,
 /// named where it matters.
 /// </summary>
-public class GraphIdTests
+public partial class GraphIdTests
 {
     private const string Tables = """
         CREATE TABLE yard.depot (depot_id int NOT NULL PRIMARY KEY, name nvarchar(40) NOT NULL) AS NODE;
