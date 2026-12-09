@@ -63,9 +63,10 @@ internal sealed partial class Typer
     /// as they are now, after any <c>sp_rename</c> (observed: An_ids_names_follow_sp_rename), each at most 128 characters once its
     /// escapes are decoded; <c>id</c>, a <c>bigint</c>, written in full, which the bigint rule types as it types a bigint column
     /// in <c>FOR JSON</c>: the text is exact past 2^53 (observed: An_ids_bigint_is_written_in_full_past_two_to_the_fifty_third),
-    /// and a client that parses it as a JavaScript number is exact only up to 2^53, as the emitters say of any bigint. A name is JSON-escaped, a control character as
-    /// <c>\u0001</c>; past 1000 characters of text the server ends the batch rather than send a value cut short (observed:
-    /// An_id_longer_than_1000_characters_ends_the_batch_with_no_value), so a value that arrives is the whole object.
+    /// and a client that parses it as a JavaScript number is exact only up to 2^53, as the emitters say of any bigint. A name is
+    /// JSON-escaped, a control character as <c>\u0001</c>; past 1000 characters of text the server ends the batch rather than
+    /// send a value cut short (observed: An_id_longer_than_1000_characters_ends_the_batch_with_no_value), so a value that arrives
+    /// is the whole object.
     /// </summary>
     internal static ObjectShape GraphIdShape(string kind, SourceLocation at)
     {
