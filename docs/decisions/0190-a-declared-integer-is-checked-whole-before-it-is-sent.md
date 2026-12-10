@@ -94,5 +94,5 @@ and `"type": "integer"` in the JSON Schema.
 so a value the declaration refuses can't reach a column that would round it.
 
 **In the code:** `DeclaredSchema.Typed` and `DeclaredSchema.Enum` in the config reader; `IrWhole`, `IrFacets.Whole`, `IrDocument.FirstInferredContent`,
-`IrJsonSchema.NoWhole` in the IR; `Facets.Whole` and `ZodExpression.WholeNumber` in the Zod emitter; `Numbers.Of` in the JSON Schema
+`IrJsonSchema.NoWholeOrStep` in the IR; `Facets.Whole` and `ZodExpression.WholeNumber` in the Zod emitter; `Numbers.Of` in the JSON Schema
 emitter.

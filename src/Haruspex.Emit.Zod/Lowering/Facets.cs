@@ -152,8 +152,47 @@ internal static partial class Facets
         var upper = facets?.Max is { From.Kind: IrFactSourceKind.Declared } max ? max : null;
         if (facets is not null && (lower is not null || upper is not null))
             facets = facets with { Min = lower is null ? facets.Min : null, Max = upper is null ? facets.Max : null };
-        return Whole(Declared(Unstated(scalar, facets, json, sent), lower, upper, declared), scalar, json, sent, declared);
+        return Stepped(Whole(Declared(Unstated(scalar, facets, json, sent), lower, upper, declared), scalar, json, sent, declared), scalar, declared);
     }
+
+    /// <summary>
+    /// <paramref name="code"/> refusing a number that is no multiple of its declared step, last, after the notes: a refine that reads
+    /// the text <c>JSON.stringify</c> writes and divides whole numbers (<see cref="MultipleOfStep"/>), so its verdict is the
+    /// declaration's on the text the function sends, for every double. Never Zod's <c>.multipleOf</c>, which takes
+    /// 1.0500000000000003 as a multiple of 0.01. Where a result shares the type, <c>JSON.parse</c> has rounded the server's text
+    /// first (9007199254740993, a multiple of 3, parses to the double written 9007199254740992), so there the step is a note, not a
+    /// check. Why: docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md.
+    /// </summary>
+    private static ZodExpression Stepped(ZodExpression code, IrScalar scalar, bool declared)
+    {
+        if (scalar.Facets?.Step is not { } step)
+            return code;
+        var notes = new List<ZodNote>();
+        var inner = code;
+        while (inner is Noted noted)
+        {
+            notes.Add(noted.Note);
+            inner = noted.Expression;
+        }
+
+        if (!declared)
+            return WithNotes(inner, [.. notes, new ZodNote($"A multiple of {step.Value}, not checked here: JSON.parse rounds the number first, so the text its double writes may not be the one sent.", ZodCaveat.Doubles)]);
+        var (digits, exponent) = StepParts(step.Value);
+        return WithNotes(inner.Then("refine", new MultipleOfStep(digits, exponent), new ObjectLiteral([new ZodProperty("error", new Text($"Not a multiple of {step.Value}"))])), notes);
+    }
+
+    /// <summary>A step's exact decimal text as its significant digits, with no trailing zero, and the power of ten after them.</summary>
+    private static (string Digits, int Exponent) StepParts(string step)
+    {
+        var point = step.IndexOf('.', StringComparison.Ordinal);
+        var digits = (point < 0 ? step : step[..point] + step[(point + 1)..]).TrimStart('0');
+        var exponent = point < 0 ? 0 : -(step.Length - point - 1);
+        var significant = digits.TrimEnd('0');
+        return (significant, exponent + (digits.Length - significant.Length));
+    }
+
+    /// <summary>Whether a step is a whole number, so that its multiples are whole too.</summary>
+    private static bool WholeStep(IrStep? step) => step is not null && StepParts(step.Value).Exponent >= 0;
 
     /// <summary>
     /// <paramref name="code"/> refusing a fraction where the IR says the number is whole and the type doesn't already check it:
@@ -174,7 +213,8 @@ internal static partial class Facets
             IrFormat.Decimal => scalar.Facets?.Digits is { Scale: 0, Precision: <= 15 },
             _ => false,
         };
-        if (!whole || checkedWhole)
+        // A declared step that is a whole number checks it already, where it is checked (Stepped).
+        if (!whole || checkedWhole || (declared && WholeStep(scalar.Facets?.Step)))
             return code;
         var notes = new List<ZodNote>();
         var inner = code;

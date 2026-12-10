@@ -328,6 +328,13 @@ public class IrReaderSchemaAgreementTests
         ["a whole string"] = (Inferred, json => Field(json, "GetOrderItemsJson", 0)["type"]!["whole"] = Whole(), null),
         ["a whole number in a document labelled 0.48"] = (UserTypes, json => Numbers(json).First()["whole"] = Whole(), null),
         ["a whole number in a union in a document labelled 0.46"] = (Everything, json => Numbers(json).First(n => n.GetPath().Contains("variants", StringComparison.Ordinal))["whole"] = Whole(), null),
+
+        // A step (0.49): only a number, above 0, only under 0.49, wherever the type node is, however deep.
+        ["a string with a step"] = (Inferred, json => Field(json, "GetOrderItemsJson", 0)["type"]!["step"] = Step("0.01"), null),
+        ["a step of 0"] = (Inferred, json => Numbers(json).First()["step"] = Step("0"), null),
+        ["a step below 0"] = (Inferred, json => Numbers(json).First()["step"] = Step("-0.01"), null),
+        ["a step in a document labelled 0.48"] = (UserTypes, json => Numbers(json).First()["step"] = Step("0.01"), null),
+        ["a step in a union in a document labelled 0.46"] = (Everything, json => Numbers(json).First(n => n.GetPath().Contains("variants", StringComparison.Ordinal))["step"] = Step("0.01"), null),
         ["inferred content beside declared content"] = (Inferred, json => InferredParameter(json, "@items")["content"] = JsonNode.Parse("""{ "kind": "string" }"""), null),
         ["inferred content beside why it isn't inferred"] = (Inferred, json => InferredParameter(json, "@items")["contentNotInferred"] = InferredParameter(json, "@notes")["contentNotInferred"]!.DeepClone(), null),
         ["why it isn't inferred beside declared content"] = (Inferred, json => InferredParameter(json, "@notes")["content"] = JsonNode.Parse("""{ "kind": "string" }"""), null),
@@ -521,6 +528,9 @@ public class IrReaderSchemaAgreementTests
 
     /// <summary>A whole number's facet, from a declaration.</summary>
     private static JsonObject Whole() => new() { ["from"] = new JsonObject { ["declared"] = "sales.get_order.@order_id" } };
+
+    /// <summary>A step's facet, from a declaration.</summary>
+    private static JsonObject Step(string value) => new() { ["value"] = JsonNode.Parse(value), ["from"] = new JsonObject { ["declared"] = "sales.get_order.@order_id" } };
 
     /// <summary>Every number in a file, as its type node, in the order of the file.</summary>
     private static IEnumerable<JsonObject> Numbers(JsonNode node) => node switch

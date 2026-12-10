@@ -188,6 +188,44 @@ public partial class MssqlFunctionTests
         Assert.Equal(("HaruspexParameterError", "load.axles"), (fraction.Error!.Name, string.Join(".", Assert.Single(fraction.Error.Issues).Path)));
     }
 
+    private const string PriceTicket = """
+        CREATE PROCEDURE outlet.price_ticket @ticket nvarchar(200)
+        AS SELECT CONVERT(varchar(40), price) AS price FROM OPENJSON(@ticket) WITH (price decimal(9,2) '$.price');
+        """;
+
+    /// <summary>
+    /// A declared step is checked before anything is sent, exactly on the text <c>JSON.stringify</c> writes
+    /// (docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md): 1.07, a multiple of 0.01, reaches the server and is
+    /// stored unchanged; 1.005, which the <c>decimal(9,2)</c> column would round to 1.01 without an error
+    /// (<c>DeclaredRoundingObservationTests</c>), and 1.0500000000000003, which Zod's own <c>.multipleOf(0.01)</c> takes and the
+    /// column would round to 1.05, are refused with no connection touched.
+    /// </summary>
+    [Fact]
+    public async Task A_declared_step_lets_a_multiple_reach_the_server_unchanged_and_refuses_another_number_before_the_connection()
+    {
+        using var dir = new TempDirectory();
+        dir.File("db/schema.sql", "CREATE SCHEMA outlet;");
+        dir.File("db/price_ticket.sql", PriceTicket);
+        dir.File("schemas/ticket.schema.json", """{ "type": "object", "required": ["price"], "properties": { "price": { "type": "number", "minimum": 0, "maximum": 9999999.99, "multipleOf": 0.01 } } }""");
+        var project = SqlProject.Load(Path.Combine(dir.Path, "db"));
+        Assert.Empty(project.Diagnostics);
+        var config = ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "parameters": { "outlet.price_ticket.@ticket": { "jsonSchema": "schemas/ticket.schema.json" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path).Expected();
+        var module = project.Infer(project.Procedures, config).Expected();
+
+        var multiple = Assert.Single(await Run(module, [PriceTicket], new GeneratedFunctions.Call("multiple", "priceTicket", Params(("ticket", Params(("price", 1.07)))))));
+        var refused = await Run(
+            module,
+            [PriceTicket],
+            new GeneratedFunctions.Call("half", "priceTicket", Params(("ticket", Params(("price", 1.005)))), Db: "untouchable"),
+            new GeneratedFunctions.Call("near", "priceTicket", Params(("ticket", Params(("price", 1.0500000000000003)))), Db: "untouchable"));
+
+        Assert.Null(multiple.Error);
+        Assert.Equal("1.07", multiple.Value!.Value[0].GetProperty("price").GetString());
+        Assert.Equal(
+            [("HaruspexParameterError", "ticket.price"), ("HaruspexParameterError", "ticket.price")],
+            refused.Select(r => (r.Error!.Name, string.Join(".", Assert.Single(r.Error.Issues).Path))));
+    }
+
     private const string ReadBadge = """
         CREATE PROCEDURE outlet.read_badge @badge varchar(200) AS
         IF @badge IS NULL RETURN;

@@ -170,6 +170,10 @@ public static partial class IrJsonValues
         // A whole number has a zero fractional part, so 1.0 is one, as JSON Schema's integer says (0.49).
         if (facets.Whole is not null)
             answers.Add(Answer(fraction.All(c => c == '0')));
+
+        // A multiple of a step: the value divided by it is a whole number, exactly (0.49).
+        if (facets.Step is { } step)
+            answers.Add(Answer(IrNumbers.IsMultipleOf(text, step.Value)));
         if (facets.Min is { } min)
             answers.Add(Answer(IrNumbers.Compare(text, min.Value) is var low && (low > 0 || (low == 0 && min.Inclusive))));
         if (facets.Max is { } max)

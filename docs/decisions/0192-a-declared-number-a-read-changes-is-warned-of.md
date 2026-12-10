@@ -43,8 +43,8 @@ wrong, so it is given only with a number that proves it, and silence says nothin
    declare `"integer"`, which the generated function checks (0190); at `money`, read it as a decimal of such a scale. Where a
    number there has no `minimum` or no `maximum`, no scale holds every number declared, so the message asks for both first. Then
    `"multipleOf"` of the column's step (0.01 at scale 2, 0.0001 at money) also ends the warning, as the declaration's contract with
-   the procedure's callers, but the generated function doesn't check `multipleOf` yet (0189), so a caller that breaks the
-   declaration is still rounded, and the message says so. At `real`, read it as `float`, which holds every number a caller sends, or
+   the procedure's callers, and the generated function checks it before anything is sent
+   ([decision 0194](0194-a-declared-step-is-checked-before-it-is-sent.md)). At `real`, read it as `float`, which holds every number a caller sends, or
    declare `"integer"` with `minimum` and `maximum` within ±16777216, both of which the generated function checks (0189, 0190).
 6. **The declaration's own check learns `multipleOf`.** `DeclaredSchemaCheck` answered can't say on `multipleOf`, so any step
    would have silenced the warning, a step too fine for the column too (`multipleOf: 0.001` at `decimal(9,2)`). It now checks it
@@ -88,10 +88,8 @@ under all eight. No corpus declares a parameter's JSON, so no corpus gains a war
   remedies of another kind, so a code of its own keeps the two apart in the output and on their pages.
 - *Warn only under a session that leaves `NUMERIC_ROUNDABORT` off.* Under every session the read doesn't give the number sent, so
   no session is needed, and the message names both outcomes.
-- *`multipleOf` as the first remedy.* The generated function doesn't check it, so it ends the warning without stopping a caller
-  that breaks it. It comes after the remedies that are checked.
-- *Check `multipleOf` in the generated function now.* It needs a step in the IR, which this change doesn't make. The maintainer's
-  worklist holds it as a slice of its own.
+- *`multipleOf` as the first remedy.* A scale that holds every number declared changes nothing a caller may send, where a step
+  narrows the declaration, so the step comes after the remedies that keep it. Decision 0194 now checks it.
 - *Warn at `float`.* It holds every double a caller sends, so there is no number to name.
 
 **Found in passing.** The `json` type changes numbers at the call, before any read: a number written with an exponent is written

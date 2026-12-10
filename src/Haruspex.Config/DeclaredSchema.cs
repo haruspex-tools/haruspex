@@ -12,7 +12,8 @@ namespace Haruspex.Config;
 /// data, <c>format</c> for the kinds the IR has, <c>enum</c> and <c>const</c> of strings and numbers (a value set),
 /// <c>minLength</c> and <c>maxLength</c>, <c>anyOf</c> and <c>oneOf</c> (a union), <c>$ref</c> to a JSON Pointer in the same document or in another
 /// local file, and the schemas <c>{}</c> and <c>true</c>, any JSON; in a parameter's declaration, a number's <c>minimum</c>,
-/// <c>maximum</c>, <c>exclusiveMinimum</c> and <c>exclusiveMaximum</c> too. Annotations (<c>title</c>, <c>description</c>…) are ignored.
+/// <c>maximum</c>, <c>exclusiveMinimum</c>, <c>exclusiveMaximum</c> and <c>multipleOf</c> too, and beside <c>enum</c> or <c>const</c>
+/// anywhere, <c>multipleOf</c>, which leaves out each listed number that is no multiple. Annotations (<c>title</c>, <c>description</c>…) are ignored.
 /// Any other keyword is a warning, and is not checked: the generated type is then wider than the schema, never narrower, so a
 /// value the schema allows is never refused.
 /// </summary>
@@ -423,13 +424,18 @@ internal sealed class DeclaredSchema
                 return scalar;
             var lower = Bound(members, "minimum", "exclusiveMinimum", at, lower: true);
             var upper = Bound(members, "maximum", "exclusiveMaximum", at, lower: false);
-            return lower is null && upper is null ? scalar : scalar with { Facets = (scalar.Facets ?? new IrFacets()) with { Min = lower, Max = upper } };
+            var step = Step(members);
+            return lower is null && upper is null && step is null ? scalar : scalar with { Facets = (scalar.Facets ?? new IrFacets()) with { Min = lower, Max = upper, Step = step } };
         }
 
         // An integer of no format, in a parameter's declaration: a whole number of any size, which the generated function checks
         // exactly. A format of an integer (int32, int64) says it is whole already. Why:
         // docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md.
         IrScalar Whole(IrScalar scalar) => bounds ? scalar with { Facets = new IrFacets(Whole: new IrWhole(Fact)) } : scalar;
+
+        // A number's step, in a parameter's declaration, which the generated function checks exactly on the text it sends. Why:
+        // docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md.
+        IrStep? Step(Dictionary<string, JsonMember> all) => StepOf(all) is { } n ? new IrStep(n.ToPlainDecimal(), Fact) : null;
 
         IrType? Invalid(string other)
         {
@@ -505,7 +511,8 @@ internal sealed class DeclaredSchema
         var types = Types(schema, at);
         if (types is null)
             return null;
-        foreach (var member in schema.Members.Where(m => !Annotations.Contains(m.Name) && m.Name is not ("enum" or "const" or "type" or "format")))
+        var step = StepOf(members);
+        foreach (var member in schema.Members.Where(m => !Annotations.Contains(m.Name) && m.Name is not ("enum" or "const" or "type" or "format") && !(m.Name == "multipleOf" && step is not null)))
             Report(ConfigCodes.UncheckedKeyword, member, Child(at, member.Name), $"is not checked beside \"{keyword}\", whose values the generated schema checks.");
 
         var strings = new List<IrValue>();
@@ -539,6 +546,9 @@ internal sealed class DeclaredSchema
         // the declaration allows (decision 0190).
         if (types.Contains("integer") && !types.Contains("number"))
             numbers.RemoveAll(n => n.Text.IndexOf('.', StringComparison.Ordinal) is var point and >= 0 && n.Text[(point + 1)..].Any(c => c != '0'));
+        // A listed number that is no multiple of the step is no value the declaration allows either (decision 0194).
+        if (step is { } by)
+            numbers.RemoveAll(n => JsonNumber.Parse(n.Text) is { } value && value.IsMultipleOf(by) == false);
         if (numbers.Count > 0 && Allows("number", "integer"))
         {
             var int64 = members.TryGetValue("format", out var format) && format.Value is JsonStringValue { Value: "int64" } && types.Contains("integer");
@@ -748,6 +758,24 @@ internal sealed class DeclaredSchema
         }
     }
 
+    /// <summary>
+    /// A <c>multipleOf</c> the generated function can check exactly, as its value: a number above 0 whose exponent, with its digits
+    /// stripped of trailing zeros, is within <see cref="MostStepPlaces"/> of 0. Null where there is none or it is another, which
+    /// <see cref="Keywords"/> reports.
+    /// </summary>
+    private static JsonNumber? StepOf(Dictionary<string, JsonMember> members) =>
+        members.TryGetValue("multipleOf", out var member) && Above0(member.Value) is { } n && System.Numerics.BigInteger.Abs(n.Exponent) <= MostStepPlaces ? n : null;
+
+    /// <summary>A JSON number above 0, or null for any other value.</summary>
+    private static JsonNumber? Above0(JsonValue value) =>
+        value is JsonOtherValue { Kind: System.Text.Json.JsonTokenType.Number } number && JsonNumber.Parse(number.Text) is { IsZero: false, Negative: false } n ? n : null;
+
+    /// <summary>
+    /// How far from 0 a step's exponent may be for the generated function to check it. A double's text has an exponent from about -340
+    /// to 308, so the declaration's own check (<see cref="JsonNumber.IsMultipleOf"/>, exact within 4,096 places) answers every one.
+    /// </summary>
+    private const int MostStepPlaces = 1000;
+
     /// <summary>Warns of each keyword that is neither read nor an annotation: it is not checked.</summary>
     private void Keywords(JsonObjectValue schema, string at)
     {
@@ -755,6 +783,15 @@ internal sealed class DeclaredSchema
         {
             if (Annotations.Contains(member.Name) || Read.Contains(member.Name) || (bounds && Bounds.Contains(member.Name)))
                 continue;
+            if (bounds && member.Name == "multipleOf")
+            {
+                if (Above0(member.Value) is null)
+                    Report(ConfigCodes.WrongKind, member.Value, Child(at, member.Name), "must be a number above 0.");
+                else if (StepOf(Members(schema)) is null)
+                    Report(ConfigCodes.UncheckedKeyword, member, Child(at, member.Name), $"is a step more than {MostStepPlaces} places from 1, past what a double's text comes near, so the generated schema does not check it.");
+                continue;
+            }
+
             Report(ConfigCodes.UncheckedKeyword, member, Child(at, member.Name), "is not supported yet, so the generated schema does not check it.");
         }
     }

@@ -159,6 +159,10 @@ public static partial class IrFit
                 if (was.Whole is not null && now.Whole is null && !IrIntegers.IsInteger(given.Format) && now.Digits is not { Scale: 0 })
                     Refuse(IrChangeKind.WholeChanged, path, Refusal, IrClaimText.Whole(was.Whole), IrClaimText.Whole(now.Whole));
 
+                // A step (0.49) is met by a step of which it is a multiple: another step, a whole number's 1, or a decimal's place.
+                if (was.Step is { } step && !(StepOf(given) is { } held && IrNumbers.IsMultipleOf(held, step.Value)))
+                    Refuse(IrChangeKind.StepChanged, path, Refusal, IrClaimText.Step(was.Step), IrClaimText.Step(now.Step));
+
                 // An xml parameter typed by a schema collection, which the IR names but doesn't hold: one that narrows an element fails
                 // the old call under the same name (observed: 6926). Untyped xml takes any well-formed XML, whatever was sent before.
                 if (flow == Flow.Parameters && accepting.Kind == IrScalarKind.Xml && !string.Equals(accepting.Sql, "xml", StringComparison.OrdinalIgnoreCase))

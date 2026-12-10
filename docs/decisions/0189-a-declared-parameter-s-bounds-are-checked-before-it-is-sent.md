@@ -44,7 +44,8 @@ number a caller passes.
 **What stays unchecked, and why.** The server still judges these:
 
 - `multipleOf`. Zod 4.6.7 tests a step by the ratio of the value to the step with a tolerance of 4 ε, so it accepts
-  5.000000000000001 as a multiple of 5, and anything past about 2^50 steps, where the declaration is exact.
+  5.000000000000001 as a multiple of 5, and anything past about 2^50 steps, where the declaration is exact. This is now checked
+  exactly: [decision 0194](0194-a-declared-step-is-checked-before-it-is-sent.md).
 - `pattern`. A pattern is an ECMA 262 regular expression, which the declaration's own check doesn't run, so there is no verdict to
   agree with.
 - Whether an `integer` is whole. `z.int()` refuses an integer past 2^53, which the declaration allows (`JSON.stringify(2 ** 60)`

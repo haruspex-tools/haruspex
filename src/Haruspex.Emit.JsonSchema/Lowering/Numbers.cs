@@ -18,7 +18,8 @@ namespace Haruspex.Emit.JsonSchema.Lowering;
 /// is weaker, and a note says so.</para>
 /// <para><b>Steps.</b> <c>decimal(p, 0)</c> is <c>integer</c>, exact everywhere. A decimal's places past the point are not
 /// <c>multipleOf</c>: a validator that divides doubles finds 0.07 no multiple of 0.01, and would reject true values. A note says
-/// how many places there are (<c>docs/decisions/0052-a-decimal-s-places-are-a-note-not-multiple-of.md</c>).</para>
+/// how many places there are (<c>docs/decisions/0052-a-decimal-s-places-are-a-note-not-multiple-of.md</c>). A declared step (0.49)
+/// is a note for the same reason.</para>
 /// <para><b>Rowsets too.</b> A row is described as <c>FOR JSON</c> writes it (decision 0051), so a <c>bigint</c> is a JSON integer
 /// and a decimal a JSON number, in rowsets and JSON results alike.</para>
 /// </remarks>
@@ -77,6 +78,11 @@ internal static class Numbers
                 break;
             }
         }
+
+        // A declared step (0.49) is a note, as a decimal's places are: a validator that divides doubles tests multipleOf inexactly.
+        // Why: docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md.
+        if (facets?.Step is { } step && schema.Keywords.ContainsKey(Keyword.Type))
+            notes.Add(new SchemaNote($"A multiple of {step.Value}, which multipleOf would check inexactly.", JsonSchemaCaveat.DeclaredSteps));
 
         return schema.Noted(notes);
     }

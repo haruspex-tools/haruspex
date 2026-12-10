@@ -173,6 +173,9 @@ public enum IrChangeKind
     /// <summary>A number became, or stopped being, a whole number (0.49).</summary>
     WholeChanged,
 
+    /// <summary>A number's step changed, appeared or went (0.49).</summary>
+    StepChanged,
+
     /// <summary>The fewest or most items an array has changed.</summary>
     ItemsBoundsChanged,
 

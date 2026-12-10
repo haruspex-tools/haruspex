@@ -128,6 +128,9 @@ internal static class JsonSchemaLowering
         JsonSchemaCaveat.DecimalSteps =>
             "A decimal's places are not given as multipleOf, which a validator reading numbers as doubles tests inexactly: " +
             "0.07 divided by 0.01 is not a whole number in binary floating point.",
+        JsonSchemaCaveat.DeclaredSteps =>
+            "A declared step is not given as multipleOf, which a validator reading numbers as doubles tests inexactly: it may " +
+            "take 1.0500000000000003 as a multiple of 0.01, or refuse 0.07.",
         JsonSchemaCaveat.Doubles =>
             "Many validators read a JSON number as a double, which holds every integer up to 2^53 exactly, and keeps the " +
             "digits of a decimal of up to 15 significant digits.",

@@ -53,7 +53,10 @@ public static partial class IrCombination
                 Values(old.Values, facets.Values),
 
                 // Whole only where both are (0.49).
-                old.Whole is not null && facets.Whole is not null ? facets.Whole : null);
+                old.Whole is not null && facets.Whole is not null ? facets.Whole : null,
+
+                // A step only where both have one: the greatest of which both are multiples (0.49).
+                old.Step is { } wasStep && facets.Step is { } nowStep ? nowStep with { Value = IrNumbers.GreatestCommonStep(wasStep.Value, nowStep.Value) } : null);
 
             // The SQL type kept is the one whose length or digits were kept, so that a note an emitter writes from it agrees.
             var sql = length is not null && length == old.Length && length != facets.Length ? was.Sql
@@ -190,8 +193,14 @@ public static partial class IrCombination
             if (old.Values is not null && facets.Values is not null && values is not { Items.Count: > 0 })
                 return (null, "whose value sets have no value in common");
 
-            // Whole where either is (0.49): the function sends only what both take.
-            var narrowed = new IrFacets(length, Longest(old.MinLength, facets.MinLength), digits, min, max, values, facets.Whole ?? old.Whole);
+            // Whole where either is, and a step where either has one, the least multiple of both where both do (0.49): the function
+            // sends only what both take.
+            var step = (old.Step, facets.Step) switch
+            {
+                ({ } x, { } y) => y with { Value = IrNumbers.LeastCommonStep(x.Value, y.Value) },
+                (var x, var y) => y ?? x,
+            };
+            var narrowed = new IrFacets(length, Longest(old.MinLength, facets.MinLength), digits, min, max, values, facets.Whole ?? old.Whole, step);
 
             // The SQL type the function declares is the one whose length or digits were kept: a query file sends it to sp_executesql.
             sql ??= length is not null && length == old.Length && length != facets.Length ? was.Sql : now.Sql;

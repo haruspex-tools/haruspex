@@ -10,7 +10,8 @@ one that holds the definition of an `xml` schema collection or a CLR type
 ([decision 0170](../../docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md)), and 0.49
 only one in which a parameter's JSON is inferred or says why it isn't
 ([decision 0181](../../docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)), a number is whole
-([decision 0190](../../docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)), or a value may be null for a
+([decision 0190](../../docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)) or has a step
+([decision 0194](../../docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md)), or a value may be null for a
 key it can't use ([decision 0193](../../docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md)). The reader
 refuses rather than migrates; the guide's chapter [The IR as a contract](../../docs/internals/10-the-ir-as-a-contract.md) says
 why.

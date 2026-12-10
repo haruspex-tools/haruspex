@@ -87,6 +87,20 @@ public class IrJsonValuesTests
     public void A_whole_number_takes_a_fraction_of_zeros_and_no_other(string json, IrJsonAnswer answer) =>
         Assert.Equal(answer, Admits(json, Number() with { Facets = new IrFacets(Whole: new IrWhole(Type)) }));
 
+    /// <summary>A multiple of a step, exactly, as the declaration's own check divides (0.49).</summary>
+    [Theory]
+    [InlineData("0.07", "0.01", IrJsonAnswer.Yes)]
+    [InlineData("1.005", "0.01", IrJsonAnswer.No)]
+    [InlineData("-1.10", "0.01", IrJsonAnswer.Yes)]
+    [InlineData("0.30000000000000004", "0.1", IrJsonAnswer.No)]
+    [InlineData("0.9", "0.3", IrJsonAnswer.Yes)]
+    [InlineData("1000", "250", IrJsonAnswer.Yes)]
+    [InlineData("1050", "250", IrJsonAnswer.No)]
+    [InlineData("0", "3", IrJsonAnswer.Yes)]
+    [InlineData("1e2", "0.01", IrJsonAnswer.CantSay)]
+    public void A_stepped_number_takes_its_multiples(string json, string step, IrJsonAnswer answer) =>
+        Assert.Equal(answer, Admits(json, Number() with { Facets = new IrFacets(Step: new IrStep(step, Type)) }));
+
     [Theory]
     [InlineData("1234567.89", IrJsonAnswer.Yes)]
     [InlineData("0.001", IrJsonAnswer.No)]

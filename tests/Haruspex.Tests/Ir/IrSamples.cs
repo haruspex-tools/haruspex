@@ -689,7 +689,7 @@ internal static class IrSamples
     /// <see cref="UserTypes"/> with what 0.49 added: a parameter whose JSON is inferred from the body's reads, of a closed object
     /// type with a required key and a nullable optional one that a read not certain to run may require, an array of them whose null item such a
     /// read may fail on, and a parameter the body reads as JSON whose JSON isn't inferred, with
-    /// the use that stops it, and a parameter's declared JSON that is a whole number (decision 0190), so that it holds every property
+    /// the use that stops it, and a parameter's declared JSON that is a whole number with a step (decisions 0190 and 0194), so that it holds every property
     /// and value the format has. It is labelled 0.49.
     /// </summary>
     public static IrDocument Inferred { get; } = UserTypes with
@@ -736,10 +736,14 @@ internal static class IrSamples
         },
     };
 
-    /// <summary>A number declared whole and at least 1 (0.49), as a parameter's declared <c>integer</c> is read.</summary>
+    /// <summary>
+    /// A number declared whole, at least 1 and a multiple of 5 (0.49), as a parameter's declared <c>integer</c> with a
+    /// <c>multipleOf</c> is read.
+    /// </summary>
     private static IrScalar WholeNumber => new(IrScalarKind.Number, null, null, new IrFacets(
         Min: new IrBound("1", true, new IrFactSource(IrFactSourceKind.Declared, "sales.get_order.@order_id")),
-        Whole: new IrWhole(new IrFactSource(IrFactSourceKind.Declared, "sales.get_order.@order_id"))));
+        Whole: new IrWhole(new IrFactSource(IrFactSourceKind.Declared, "sales.get_order.@order_id")),
+        Step: new IrStep("5", new IrFactSource(IrFactSourceKind.Declared, "sales.get_order.@order_id"))));
 
     /// <summary>A SHA-256 as the IR writes one, made of one digit: a sample needs its form, not a real file's.</summary>
     private static string Hash(char digit) => new(digit, 64);

@@ -903,6 +903,15 @@ public static class IrJsonWriter
             WriteSource(json, whole.From);
             json.WriteEndObject();
         }
+
+        if (facets.Step is { } step)
+        {
+            json.WriteStartObject("step");
+            json.WritePropertyName("value");
+            json.WriteRawValue(Number(step.Value));
+            WriteSource(json, step.From);
+            json.WriteEndObject();
+        }
     }
 
     private static void WriteBound(Utf8JsonWriter json, string name, IrBound? bound)

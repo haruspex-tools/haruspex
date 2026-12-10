@@ -2795,7 +2795,7 @@ The code is `ParameterReads.Changes.cs`, beside the refusals of the section befo
   section before builds one, and the schema must say yes.
 - **The message** says what the column makes of it (`Search.Changing`), rounded half away from zero, and the remedies in order: a
   scale that holds every number declared, `"integer"` at scale 0, `float` in place of `real`; then `multipleOf` of the column's
-  step, which ends the warning as a contract only, as the generated function doesn't check it.
+  step, which also ends the warning, and which the generated function checks (decision 0194).
 - **Silent.** `float`; `CAST`, `CONVERT` and `TRY_CAST` of `JSON_VALUE` and assignment of it, which round alike but aren't in the
   tree; a number none of those tried is; and what the section before leaves silent.
 

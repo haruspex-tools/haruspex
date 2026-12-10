@@ -3,6 +3,19 @@
 // Its types assume that callers' sessions set ansiWarnings on, as the config file declares.
 import { z } from 'zod'
 
+// Whether the number JSON.stringify writes for a value is a multiple of digits * 10 ** exponent, exactly: the text's digits and
+// exponent are read as whole numbers, so nothing is rounded.
+const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean => {
+  const parts = /^-?(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(String(value))
+  if (parts === null) return false
+  const fraction = parts[2] ?? ''
+  const units = BigInt((parts[1] ?? '') + fraction)
+  const power = Number(parts[3] ?? '0') - fraction.length
+  return power >= exponent
+    ? (units * 10n ** BigInt(power - exponent)) % digits === 0n
+    : units % (digits * 10n ** BigInt(exponent - power)) === 0n
+}
+
 export const ChargeFeeRowSchema = z.object({
   /**
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent): `$.fee` may be left out, as the schema doesn't require it.
@@ -162,7 +175,7 @@ export const PriceTicketTicketSchema = z.looseObject({
    * May be left out: the schema a parameter is declared to hold doesn't require the key.
    * Why: haruspex explain PriceTicketTicket price
    */
-  price: z.number().min(0).max(9999999.99).optional(),
+  price: z.number().min(0).max(9999999.99).refine((value) => isMultipleOf(value, 1n, -2), { error: "Not a multiple of 0.01" }).optional(),
 })
 export type PriceTicketTicket = z.infer<typeof PriceTicketTicketSchema>
 

@@ -111,7 +111,7 @@ internal static partial class ParameterReads
         {
             var bound = unbounded ? ", giving it \"minimum\" and \"maximum\" there first, as no scale holds every number" : "";
             var column = node.Converts.FirstOrDefault(c => c.Type.BuiltIn.ToString() == type)?.Type.BuiltIn is { } builtIn ? ScalarType.Of(builtIn) : null;
-            const string step = "also ends this warning, as a contract with the procedure's callers, but the generated function doesn't check \"multipleOf\" yet, so a caller that breaks it is still rounded";
+            const string step = "also ends this warning, which the generated function checks";
             return column?.Family switch
             {
                 TypeFamily.Decimal => $"which rounds {witness.Json} there to {witness.Held} without an error (with NUMERIC_ROUNDABORT on it fails instead, or reads NULL or a value read before where ANSI_WARNINGS and ARITHABORT are off), and the declaration allows such numbers there. Read {path} at a scale that holds every number declared there{bound}"

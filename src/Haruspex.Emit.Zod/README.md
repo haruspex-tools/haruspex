@@ -124,8 +124,12 @@ parameter declared to hold JSON takes the value; a number's declared bounds in i
 passes, refusing it exactly when the declaration refuses the text `JSON.stringify` writes: `.min`, `.max`, `.gt` or `.lt` of the
 bound where its nearest double is written as the bound, and otherwise `.min` or `.max` of the double inside it whose text the
 bound allows, which a comment names. In a type a result shares, a declared bound is checked inclusive at its nearest double, as
-any bound read from JSON. `multipleOf` and `pattern` are left to the server
+any bound read from JSON. `pattern` is left to the server
 ([decision 0189](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md)).
+A declared `multipleOf` is checked with `.refine` of `isMultipleOf`, a helper the module defines once, which reads the digits and
+exponent of the text `JSON.stringify` writes as whole numbers and divides them as `bigint`, so nothing is rounded; Zod's
+`.multipleOf` has a tolerance that takes 1.0500000000000003 as a multiple of 0.01. In a type a result shares, the step is a note
+([decision 0194](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md)).
 A declared `integer` is checked whole with `.refine` of `Number.isInteger`, never `.int()`, which refuses a whole number past
 2^53 that the declaration allows
 ([decision 0190](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)). A

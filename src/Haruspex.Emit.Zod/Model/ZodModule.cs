@@ -12,13 +12,18 @@ namespace Haruspex.Emit.Zod.Model;
 /// The folds <see cref="ZodExpression.Canonical"/> sets name, by name, or null for none; when there are any, the module defines them and the helper
 /// that maps a value by one.
 /// </param>
+/// <param name="MultipleOfHelper">Whether the module defines the helper that <see cref="ZodExpression.MultipleOfStep"/> calls.</param>
 internal sealed record ZodModule(
     EquatableArray<string> Header,
     EquatableArray<ZodImport> Imports,
     bool JsonTextHelper,
     EquatableArray<ZodDeclaration> Declarations,
-    EquatableMap<string, IrFold>? Folds = null)
+    EquatableMap<string, IrFold>? Folds = null,
+    bool MultipleOfHelper = false)
 {
+    /// <summary>The name the step helper binds in the module, which no imported name may take. It binds no type.</summary>
+    public const string MultipleOfHelperName = "isMultipleOf";
+
     /// <summary>
     /// The names the canonical value sets' helper and its folds bind in the module, which no imported name may take. Both are values:
     /// the helper binds no type, so no declaration's type can clash with it.

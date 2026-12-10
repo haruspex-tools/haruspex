@@ -4,7 +4,7 @@ This is the specification of haruspex's intermediate representation (the IR) in 
 version 0.49, which reads 0.46, the format reset before haruspex's first release, labels a document 0.47 only when a field's
 side says `optional`, labels it 0.48 only when it holds the definition of an `xml` schema collection or a CLR type, and labels it
 0.49, provisional until the maintainer settles it at the merge, only when a parameter's JSON is inferred or says why it isn't,
-a number is `whole`, or a reason's rule is `key-unusable` ("Changelog", below): what a document holds,
+a number is `whole` or has a `step`, or a reason's rule is `key-unusable` ("Changelog", below): what a document holds,
 what each part claims, and what a program that writes or reads one must do. *Must*,
 *must not* and *may* have their usual meanings. The format's JSON Schema, generated from the model, is
 [`schemas/ir`](../../schemas/ir/README.md), a file per version, each at an address that names it; the reasons behind the format are in the
@@ -184,6 +184,8 @@ of program handle one.
 - must refuse an empty `description`;
 - must refuse a source's `paths` with fewer than two folders, a folder twice or an empty one, and `paths` beside `path`;
 - must refuse `whole` on a value that isn't a number, and in a document labelled before 0.49;
+- must refuse `step` on a value that isn't a number, a `step` whose `value` isn't above 0, and either in a document labelled
+  before 0.49;
 - must refuse a reason whose rule is `key-unusable` in a document labelled before 0.49, by the path of its `rule`;
 - must refuse a binary value with a `format`, or with any facet but `length` or `maxLength`, and a binary value's length in
   `utf16` or with an `encoding`;
@@ -806,6 +808,7 @@ null.
 | `digits` | an exact decimal of at most `precision` digits, `scale` of them after the point |
 | `min` / `max` | a bound, `inclusive` or not. `value` is a JSON number written as plain decimal text (`99999999999999999.99`, `-9223372036854775808`), so a reader that parses decimals loses nothing |
 | `whole` | (0.49) the number has no fractional part, of any size: a declaration's `integer` of no format. Only on a number. A `digits` scale of 0 and an integer `format` say it already, so it is written only where neither does ([decision 0190](../../docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)) |
+| `step` | (0.49) the number is a whole multiple of `value`, a number above 0 written as plain decimal text (`0.01`, `250`), checked exactly on the number's text, never on a double: a declaration's `multipleOf`. Only on a number, and only in a parameter's declared content ([decision 0194](../../docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md)) |
 | `values` | the value is one of `items` (strings, or numbers as plain decimal text). `match` is `exact`, or `collation`: equal under the database's string comparison, which may ignore case, accents and trailing spaces, so `"Open "` can be a value of a set holding `"open"`. A `collation` set is true but not exact, and an emitter must not treat it as an enum. `padded`: one of the items followed by any number of spaces (U+0020). `canonical` (0.20): the value's canonical form under the fold `fold` names (see `folds`) is an item's, so an emitter may map a value to the item whose canonical form it has and then treat the set as exact; its items are in ordinal order, and where two share a canonical form, a value maps to the first. `fold` is there exactly when `match` is `canonical` |
 
 A length is the server's, in its unit. A target that counts another, as Zod and JSON Schema count code points, reads it through
@@ -1114,8 +1117,10 @@ says, and means what it meant: this reader reads it. A reader refuses either in 
 reads give; a field's `mayBeRequired` and an array's `itemsMayBeNonNull` on 9 Dec 2026 (6n-d), within 0.49 as no release has
 carried it; a number's `whole` facet on 9 Dec 2026 (6n-g), within 0.49 too, and a document in which a number is whole is
 labelled 0.49 ("Facets", above; [decision 0190](../../docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md));
-and the null rule `key-unusable` on 10 Dec 2026, within 0.49 too, and a document in which a reason has it is labelled 0.49
-("Null reasons", above; [decision 0193](../../docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md))
+the null rule `key-unusable` on 10 Dec 2026, within 0.49 too, and a document in which a reason has it is labelled 0.49
+("Null reasons", above; [decision 0193](../../docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md));
+and a number's `step` facet on 10 Dec 2026 (6n-i), within 0.49 too, and a document in which a number has one is labelled 0.49
+("Facets", above; [decision 0194](../../docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md))
 ([decision 0163](../../docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)).
 
 *Widened in place* (5 Dec 2026, in 0.48). The null rule `out-of-range` ("Null reasons", above) says that it covers a name or an

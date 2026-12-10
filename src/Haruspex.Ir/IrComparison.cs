@@ -444,6 +444,8 @@ public static class IrComparison
                 Add(IrChangeKind.MaxChanged, path, IrClaimText.Max(was.Max), IrClaimText.Max(now.Max));
             if ((was.Whole is null) != (now.Whole is null))
                 Add(IrChangeKind.WholeChanged, path, IrClaimText.Whole(was.Whole), IrClaimText.Whole(now.Whole));
+            if (was.Step?.Value != now.Step?.Value)
+                Add(IrChangeKind.StepChanged, path, IrClaimText.Step(was.Step), IrClaimText.Step(now.Step));
             Values(path, was.Values, now.Values);
         }
 

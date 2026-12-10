@@ -21,6 +21,9 @@ internal enum JsonSchemaCaveat
     /// <summary>A decimal's scale is not <c>multipleOf</c>, which a validator reading doubles tests inexactly.</summary>
     DecimalSteps,
 
+    /// <summary>A declared step is not <c>multipleOf</c>, which a validator reading doubles tests inexactly (0.49).</summary>
+    DeclaredSteps,
+
     /// <summary>Many validators read a JSON number as a double, which holds only so many digits.</summary>
     Doubles,
 }

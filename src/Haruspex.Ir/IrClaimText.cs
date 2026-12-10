@@ -139,6 +139,9 @@ public static class IrClaimText
     /// <summary>Whether a number is whole (0.49): <c>a whole number</c>, or <c>any number</c>.</summary>
     public static string Whole(IrWhole? whole) => whole is null ? "any number" : "a whole number";
 
+    /// <summary>A number's step (0.49): <c>a multiple of 0.01</c>, or <c>any number</c>.</summary>
+    public static string Step(IrStep? step) => step is null ? "any number" : "a multiple of " + step.Value;
+
     /// <summary>How many items an array has: <c>at least 1</c>, <c>at most 3</c>, <c>1 to 3</c>, or <c>any</c>.</summary>
     public static string Items(int? min, int? max) => (min, max) switch
     {

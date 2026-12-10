@@ -718,6 +718,12 @@
               "from": {
                 "declared": "yard.price_ticket.@ticket"
               }
+            },
+            "step": {
+              "value": 0.01,
+              "from": {
+                "declared": "yard.price_ticket.@ticket"
+              }
             }
           },
           "presence": "optional",

@@ -253,7 +253,7 @@ public static class IrJsonReader
         {
             throw new IrFormatException(
                 "$.irVersion",
-                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, a number is whole, or a value may be null for a key it can't use, and in this one none does. One in which none does is labelled {document.Version}.");
+                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, or a value may be null for a key it can't use, and in this one none does. One in which none does is labelled {document.Version}.");
         }
 
         if (document.HoldsUserTypeDefinitions)
@@ -1163,6 +1163,8 @@ public static class IrJsonReader
             Facets(json));
         if (scalar.Facets?.Whole is not null && kind != IrScalarKind.Number)
             throw new IrFormatException(json.PathOf("whole"), $"is given on a value of kind \"{IrWireNames.Of(kind)}\": only a number is whole.");
+        if (scalar.Facets?.Step is not null && kind != IrScalarKind.Number)
+            throw new IrFormatException(json.PathOf("step"), $"is given on a value of kind \"{IrWireNames.Of(kind)}\": only a number has a step.");
         if (kind == IrScalarKind.Bytes)
             Bytes(json, scalar);
         if (kind == IrScalarKind.Xml)
@@ -1178,7 +1180,7 @@ public static class IrJsonReader
     {
         if (scalar.Format is not null)
             throw new IrFormatException(json.PathOf("format"), "is given on an XML value (kind \"xml\"), which has no format.");
-        foreach (var facet in (string[])["length", "maxLength", "minLength", "digits", "min", "max", "values"])
+        foreach (var facet in (string[])["length", "maxLength", "minLength", "digits", "min", "max", "values", "step"])
         {
             if (json.Has(facet))
                 throw new IrFormatException(json.PathOf(facet), "is given on an XML value (kind \"xml\"), which has no facets: its type declares no length, digits, bounds or values.");
@@ -1194,7 +1196,7 @@ public static class IrJsonReader
         const string Why = "which a binary value doesn't have: of the facets it has only a length, counted in bytes";
         if (scalar.Format is not null)
             throw new IrFormatException(json.PathOf("format"), "is given on a binary value (kind \"bytes\"), which has no format.");
-        foreach (var facet in (string[])["minLength", "digits", "min", "max", "values"])
+        foreach (var facet in (string[])["minLength", "digits", "min", "max", "values", "step"])
         {
             if (json.Has(facet))
                 throw new IrFormatException(json.PathOf(facet), $"is given on a binary value (kind \"bytes\"), {Why}.");
@@ -1222,7 +1224,18 @@ public static class IrJsonReader
             json.OptionalObject("min") is { } min ? Bound(min) : null,
             json.OptionalObject("max") is { } max ? Bound(max) : null,
             json.OptionalObject("values") is { } values ? ValueSet(values) : null,
-            json.OptionalObject("whole") is { } whole ? Whole(whole) : null);
+            json.OptionalObject("whole") is { } whole ? Whole(whole) : null,
+            json.OptionalObject("step") is { } step ? Step(step) : null);
+    }
+
+    private static IrStep Step(IrJsonObject json)
+    {
+        var at = json.PathOf("value");
+        var step = new IrStep(Number(json.Required("value"), at), Source(json.Object("from")));
+        if (IrNumbers.Compare(step.Value, "0") <= 0)
+            throw new IrFormatException(at, "is a step that isn't above 0: every value would be its multiple or none would.");
+        json.End();
+        return step;
     }
 
     private static IrWhole Whole(IrJsonObject json)

@@ -39,6 +39,7 @@ internal static class Origins
             .. Fact("min", facets.Min?.From),
             .. Fact("max", facets.Max?.From),
             .. Fact("whole", facets.Whole?.From),
+            .. Fact("step", facets.Step?.From),
             .. (facets.Values?.From ?? []).Select(from => ("values", from)),
         ];
         var sources = facts

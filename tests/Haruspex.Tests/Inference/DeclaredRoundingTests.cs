@@ -39,7 +39,7 @@ public class DeclaredRoundingTests
     /// <summary>An object whose key <c>v</c> is <paramref name="v"/>.</summary>
     private static string Holding(string v) => $$"""{ "type": "object", "properties": { "v": {{v}} } }""";
 
-    private const string Step = "also ends this warning, as a contract with the procedure's callers, but the generated function doesn't check \"multipleOf\" yet, so a caller that breaks it is still rounded.";
+    private const string Step = "also ends this warning, which the generated function checks.";
 
     // ---- what is warned of ------------------------------------------------------------------------------------------
 
@@ -50,7 +50,7 @@ public class DeclaredRoundingTests
 
         Assert.Equal(
             [
-                "dbo.p's @p is declared to allow {\"v\":1.005}, which the procedure changes: OPENJSON(@p) WITH (v decimal(9,2) '$.v') reads $.v as decimal(9,2), which rounds 1.005 there to 1.01 without an error (with NUMERIC_ROUNDABORT on it fails instead, or reads NULL or a value read before where ANSI_WARNINGS and ARITHABORT are off), and the declaration allows such numbers there. Read $.v at a scale that holds every number declared there, giving it \"minimum\" and \"maximum\" there first, as no scale holds every number. Declaring \"multipleOf\": 0.01 also ends this warning, as a contract with the procedure's callers, but the generated function doesn't check \"multipleOf\" yet, so a caller that breaks it is still rounded.",
+                "dbo.p's @p is declared to allow {\"v\":1.005}, which the procedure changes: OPENJSON(@p) WITH (v decimal(9,2) '$.v') reads $.v as decimal(9,2), which rounds 1.005 there to 1.01 without an error (with NUMERIC_ROUNDABORT on it fails instead, or reads NULL or a value read before where ANSI_WARNINGS and ARITHABORT are off), and the declaration allows such numbers there. Read $.v at a scale that holds every number declared there, giving it \"minimum\" and \"maximum\" there first, as no scale holds every number. Declaring \"multipleOf\": 0.01 also ends this warning, which the generated function checks.",
             ],
             Changed(run));
         Assert.All(run.Diagnostics.Where(d => d.Code.ToString() == "HAR2108"), d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));

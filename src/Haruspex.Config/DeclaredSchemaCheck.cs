@@ -10,7 +10,7 @@ namespace Haruspex.Config;
 /// <summary>
 /// Whether a declared JSON Schema allows one JSON value, read from the schema as written rather than from the IR it is translated
 /// into: yes, no, or can't say. The IR is wider than the schema on purpose (<see cref="DeclaredSchema"/>: <c>integer</c> is any
-/// number outside a parameter's declaration, <c>pattern</c> and <c>multipleOf</c> aren't read), so only the schema can say that a
+/// number outside a parameter's declaration, <c>pattern</c> isn't read, and <c>multipleOf</c> is read only there), so only the schema can say that a
 /// value is one the declaration allows. The inference may ask it of a value a procedure fails on, and say so only on yes.
 /// </summary>
 /// <remarks>

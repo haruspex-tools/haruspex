@@ -287,6 +287,24 @@ public static partial class IrFit
     /// than one the database defines (a table type, a CLR type, an alias) or <c>xml</c>, which may name a schema collection the
     /// IR doesn't spell. A binary type is a scalar from IR 0.27 on, so only two documents written before it leave one unknown.
     /// </summary>
+    /// <summary>
+    /// The step every value of a number is a multiple of, as exact decimal text, or null for none: its own step (0.49), 1 for a whole
+    /// number, an integer format or a decimal of no places, and a decimal's place otherwise; the least multiple of both where it has
+    /// two.
+    /// </summary>
+    private static string? StepOf(IrScalar scalar)
+    {
+        var facets = scalar.Facets ?? new IrFacets();
+        var place = IrIntegers.IsInteger(scalar.Format) || facets.Whole is not null ? "1"
+            : facets.Digits is { } digits ? (digits.Scale == 0 ? "1" : "0." + new string('0', digits.Scale - 1) + "1")
+            : null;
+        return (facets.Step?.Value, place) switch
+        {
+            ({ } step, { } at) => IrNumbers.LeastCommonStep(step, at),
+            var (step, at) => step ?? at,
+        };
+    }
+
     private static bool WholeByName(string type) =>
         type.ToUpperInvariant() is "HIERARCHYID" or "GEOGRAPHY" or "GEOMETRY" or "SQL_VARIANT" || BinaryType().IsMatch(type);
 

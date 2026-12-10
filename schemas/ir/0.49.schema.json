@@ -2,11 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://haruspex.tools/schemas/ir/0.49.schema.json",
   "title": "haruspex.ir.json",
-  "description": "An IR file of version 0.49, 0.48, 0.47 or 0.46: the shapes haruspex inferred for a set of database objects, of one database or combining two, (0.47) a combined field's side that says optional, (0.48) the definitions of the xml schema collections, CLR types and assemblies its parameters take, and (0.49) a parameter's JSON inferred from what the body reads, and a whole number. The format is described in src/Haruspex.Ir/README.md.",
+  "description": "An IR file of version 0.49, 0.48, 0.47 or 0.46: the shapes haruspex inferred for a set of database objects, of one database or combining two, (0.47) a combined field's side that says optional, (0.48) the definitions of the xml schema collections, CLR types and assemblies its parameters take, and (0.49) a parameter's JSON inferred from what the body reads, a whole number and a number's step. The format is described in src/Haruspex.Ir/README.md.",
   "type": "object",
   "properties": {
     "irVersion": {
-      "description": "The IR's version, which a reader checks before anything else, the oldest that says all the document says: 0.49 for a document in which a parameter has inferred content or says why it hasn't, a number is whole, or a value may be null for a key it can't use (key-unusable), else 0.48 for one holding the definition of an xml schema collection, a CLR type or an assembly, else 0.47 for one in which a field's side says optional, else 0.46.",
+      "description": "The IR's version, which a reader checks before anything else, the oldest that says all the document says: 0.49 for a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, or a value may be null for a key it can't use (key-unusable), else 0.48 for one holding the definition of an xml schema collection, a CLR type or an assembly, else 0.47 for one in which a field's side says optional, else 0.46.",
       "enum": [
         "0.46",
         "0.47",
@@ -609,13 +609,13 @@
                         "type": "object",
                         "properties": {
                           "type": {
-                            "$ref": "#/$defs/noWhole"
+                            "$ref": "#/$defs/noWholeOrStep"
                           },
                           "content": {
-                            "$ref": "#/$defs/noWhole"
+                            "$ref": "#/$defs/noWholeOrStep"
                           },
                           "inferredContent": {
-                            "$ref": "#/$defs/noWhole"
+                            "$ref": "#/$defs/noWholeOrStep"
                           }
                         }
                       }
@@ -631,7 +631,7 @@
                             "type": "object",
                             "properties": {
                               "type": {
-                                "$ref": "#/$defs/noWhole"
+                                "$ref": "#/$defs/noWholeOrStep"
                               }
                             }
                           }
@@ -652,7 +652,7 @@
                         "type": "object",
                         "properties": {
                           "type": {
-                            "$ref": "#/$defs/noWhole"
+                            "$ref": "#/$defs/noWholeOrStep"
                           }
                         }
                       }
@@ -671,7 +671,7 @@
                         "type": "object",
                         "properties": {
                           "type": {
-                            "$ref": "#/$defs/noWhole"
+                            "$ref": "#/$defs/noWholeOrStep"
                           }
                         }
                       }
@@ -851,13 +851,13 @@
                         "type": "object",
                         "properties": {
                           "type": {
-                            "$ref": "#/$defs/noWhole"
+                            "$ref": "#/$defs/noWholeOrStep"
                           },
                           "content": {
-                            "$ref": "#/$defs/noWhole"
+                            "$ref": "#/$defs/noWholeOrStep"
                           },
                           "inferredContent": {
-                            "$ref": "#/$defs/noWhole"
+                            "$ref": "#/$defs/noWholeOrStep"
                           }
                         }
                       }
@@ -873,7 +873,7 @@
                             "type": "object",
                             "properties": {
                               "type": {
-                                "$ref": "#/$defs/noWhole"
+                                "$ref": "#/$defs/noWholeOrStep"
                               }
                             }
                           }
@@ -894,7 +894,7 @@
                         "type": "object",
                         "properties": {
                           "type": {
-                            "$ref": "#/$defs/noWhole"
+                            "$ref": "#/$defs/noWholeOrStep"
                           }
                         }
                       }
@@ -913,7 +913,7 @@
                         "type": "object",
                         "properties": {
                           "type": {
-                            "$ref": "#/$defs/noWhole"
+                            "$ref": "#/$defs/noWholeOrStep"
                           }
                         }
                       }
@@ -1059,13 +1059,13 @@
                         "type": "object",
                         "properties": {
                           "type": {
-                            "$ref": "#/$defs/noWhole"
+                            "$ref": "#/$defs/noWholeOrStep"
                           },
                           "content": {
-                            "$ref": "#/$defs/noWhole"
+                            "$ref": "#/$defs/noWholeOrStep"
                           },
                           "inferredContent": {
-                            "$ref": "#/$defs/noWhole"
+                            "$ref": "#/$defs/noWholeOrStep"
                           }
                         }
                       }
@@ -1081,7 +1081,7 @@
                             "type": "object",
                             "properties": {
                               "type": {
-                                "$ref": "#/$defs/noWhole"
+                                "$ref": "#/$defs/noWholeOrStep"
                               }
                             }
                           }
@@ -1102,7 +1102,7 @@
                         "type": "object",
                         "properties": {
                           "type": {
-                            "$ref": "#/$defs/noWhole"
+                            "$ref": "#/$defs/noWholeOrStep"
                           }
                         }
                       }
@@ -1121,7 +1121,7 @@
                         "type": "object",
                         "properties": {
                           "type": {
-                            "$ref": "#/$defs/noWhole"
+                            "$ref": "#/$defs/noWholeOrStep"
                           }
                         }
                       }
@@ -1231,13 +1231,13 @@
                           "type": "object",
                           "properties": {
                             "type": {
-                              "$ref": "#/$defs/noWhole"
+                              "$ref": "#/$defs/noWholeOrStep"
                             },
                             "content": {
-                              "$ref": "#/$defs/noWhole"
+                              "$ref": "#/$defs/noWholeOrStep"
                             },
                             "inferredContent": {
-                              "$ref": "#/$defs/noWhole"
+                              "$ref": "#/$defs/noWholeOrStep"
                             }
                           }
                         }
@@ -1253,7 +1253,7 @@
                               "type": "object",
                               "properties": {
                                 "type": {
-                                  "$ref": "#/$defs/noWhole"
+                                  "$ref": "#/$defs/noWholeOrStep"
                                 }
                               }
                             }
@@ -1274,7 +1274,7 @@
                           "type": "object",
                           "properties": {
                             "type": {
-                              "$ref": "#/$defs/noWhole"
+                              "$ref": "#/$defs/noWholeOrStep"
                             }
                           }
                         }
@@ -1293,7 +1293,7 @@
                           "type": "object",
                           "properties": {
                             "type": {
-                              "$ref": "#/$defs/noWhole"
+                              "$ref": "#/$defs/noWholeOrStep"
                             }
                           }
                         }
@@ -2984,6 +2984,9 @@
         },
         "whole": {
           "$ref": "#/$defs/whole"
+        },
+        "step": {
+          "$ref": "#/$defs/step"
         }
       },
       "required": [
@@ -3003,6 +3006,14 @@
       },
       "dependentSchemas": {
         "whole": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "number"
+            }
+          }
+        },
+        "step": {
           "type": "object",
           "properties": {
             "kind": {
@@ -3328,16 +3339,30 @@
         }
       ]
     },
-    "noWhole": {
-      "description": "A type node in which no number is whole, nor in any node inside it: what each type node of a document labelled before 0.49 is.",
+    "noWholeOrStep": {
+      "description": "A type node in which no number is whole or has a step, nor in any node inside it: what each type node of a document labelled before 0.49 is.",
       "type": "object",
       "not": {
         "type": "object",
-        "properties": {
-          "whole": true
-        },
-        "required": [
-          "whole"
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "whole": true
+            },
+            "required": [
+              "whole"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "step": true
+            },
+            "required": [
+              "step"
+            ]
+          }
         ]
       },
       "allOf": [
@@ -3357,7 +3382,7 @@
             "type": "object",
             "properties": {
               "items": {
-                "$ref": "#/$defs/noWhole"
+                "$ref": "#/$defs/noWholeOrStep"
               }
             }
           }
@@ -3383,7 +3408,7 @@
                   "type": "object",
                   "properties": {
                     "type": {
-                      "$ref": "#/$defs/noWhole"
+                      "$ref": "#/$defs/noWholeOrStep"
                     }
                   }
                 }
@@ -3407,7 +3432,7 @@
             "type": "object",
             "properties": {
               "values": {
-                "$ref": "#/$defs/noWhole"
+                "$ref": "#/$defs/noWholeOrStep"
               }
             }
           }
@@ -3430,7 +3455,7 @@
               "variants": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/$defs/noWhole"
+                  "$ref": "#/$defs/noWholeOrStep"
                 }
               }
             }
@@ -3452,7 +3477,7 @@
             "type": "object",
             "properties": {
               "content": {
-                "$ref": "#/$defs/noWhole"
+                "$ref": "#/$defs/noWholeOrStep"
               }
             }
           }
@@ -3468,6 +3493,24 @@
         }
       },
       "required": [
+        "from"
+      ],
+      "additionalProperties": false
+    },
+    "step": {
+      "description": "That a number is a multiple of a step (0.49): the value divided by it is a whole number, exactly. The step is above 0, exact decimal text written as a JSON number in plain form (no exponent), which a reader must not round.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "from": {
+          "$ref": "#/$defs/factSource"
+        }
+      },
+      "required": [
+        "value",
         "from"
       ],
       "additionalProperties": false

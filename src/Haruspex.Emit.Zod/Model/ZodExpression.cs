@@ -174,6 +174,15 @@ internal abstract record ZodExpression
     public sealed record WholeNumber : ZodExpression;
 
     /// <summary>
+    /// A predicate on a number, <c>(value) =&gt; isMultipleOf(value, 1n, -2)</c>, for <c>.refine</c>: the text <c>JSON.stringify</c>
+    /// writes of the number is a multiple of <paramref name="Digits"/> × 10^<paramref name="Exponent"/>, exactly, where Zod's own
+    /// <c>.multipleOf</c> tests the doubles with a tolerance. Why: docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md.
+    /// </summary>
+    /// <param name="Digits">The step's significant digits, as decimal text with no trailing zero.</param>
+    /// <param name="Exponent">The power of ten they are multiplied by.</param>
+    public sealed record MultipleOfStep(string Digits, int Exponent) : ZodExpression;
+
+    /// <summary>
     /// A predicate on a string, <c>(value) =&gt; new TextEncoder().encode(value).length &lt;= n</c>, for <c>.refine</c>: at most
     /// <paramref name="Bytes"/> bytes of UTF-8, as a <c>varchar(n)</c> in a UTF-8 collation counts them.
     /// </summary>

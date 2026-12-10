@@ -835,9 +835,12 @@ it doesn't infer, which use stops it. Otherwise it types the JSON only when it i
   the greatest double's text, 1.7976931348623157e308, is warned of (HAR3151) and not checked. An `integer` is checked whole, of
   any size: `Number.isInteger` refuses a number exactly when the declaration refuses the text `JSON.stringify` writes of it, where
   Zod's integer check would refuse a whole number past 2^53
-  ([decision 0190](decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)). It leaves two to the server,
-  which judges what it reads, and warns of both (HAR3151): `multipleOf`, since Zod tests a step with a tolerance that accepts
-  5.000000000000001 as a multiple of 5; and `pattern`, an ECMA 262 regular expression haruspex doesn't run.
+  ([decision 0190](decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)). A `multipleOf` is checked exactly
+  too, on the digits of the text `JSON.stringify` writes, where Zod's own check has a tolerance that takes 5.000000000000001 as a
+  multiple of 5 ([decision 0194](decisions/0194-a-declared-step-is-checked-before-it-is-sent.md)); in a type a result shares, the
+  number has been rounded when it is read, so the step is a note there. A step more than 1000 places from 1 is warned of (HAR3151)
+  and not checked. It leaves `pattern` to the server, which judges what it reads, and warns of it (HAR3151): an ECMA 262 regular
+  expression haruspex doesn't run.
 - **Where the procedure disagrees with the declaration**, a procedure's parameter is warned of, and the declaration still types it.
   HAR2107 names a value the schema allows that a read certain to run fails on
   ([decision 0183](decisions/0183-a-declared-parameter-the-procedure-refuses-is-warned-of.md)). HAR2108 names a number the
@@ -845,8 +848,7 @@ it doesn't infer, which use stops it. Otherwise it types the JSON only when it i
   decimal's scale (`1.005` is 1.01 at `decimal(9,2)`), past the fourth place at `money`, or a number a `real` can't hold
   ([decision 0192](decisions/0192-a-declared-number-a-read-changes-is-warned-of.md)). Its remedies are a scale that holds every
   number declared, `"integer"` at scale 0, and `float` in place of `real`. A `multipleOf` of the column's step ends the warning
-  too, but as the declaration's contract with its callers only: the generated function doesn't check `multipleOf` (above), so a
-  caller that breaks it is still rounded. `float` is never warned of, as it holds every number a caller sends.
+  too, and the generated function checks it (above), so a number off the step is refused before it is sent. `float` is never warned of, as it holds every number a caller sends.
 - **The IR records each declaration** its objects take or rest on, with the SHA-256 of every schema file it read, so `check`
   reports a changed schema file or declaration, and gives the parameter the declared `content`. Each object that takes the
   parameter, or calls a function or procedure that does, lists the claim (an override with `via`).
@@ -1065,8 +1067,8 @@ read:
 | `{}`, `true` | Any JSON value: an object, an array, a string, a number, a boolean or `null`, of any content. It is a type of its own, not an unknown ([decision 0094](decisions/0094-any-json-is-a-type-of-its-own.md)). |
 
 Annotations (`title`, `description`, `$schema`, `$comment`, `examples`, …) are ignored. **Any other keyword is a warning**,
-HAR3151, and is not checked, so the generated type is wider than the schema, never narrower. `pattern` and `multipleOf` are among
-them: the generated checks can't give their exact verdict (see [JSON a parameter takes](#json-a-parameter-takes-parameters)).
+HAR3151, and is not checked, so the generated type is wider than the schema, never narrower. `pattern` is among them: the
+generated checks can't give its exact verdict (see [JSON a parameter takes](#json-a-parameter-takes-parameters)).
 
 ## Splitting the output into modules: `split`
 

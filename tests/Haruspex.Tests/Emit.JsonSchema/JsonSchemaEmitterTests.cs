@@ -146,6 +146,21 @@ public partial class JsonSchemaEmitterTests
         Assert.Contains("At most 2 decimal places, which multipleOf would check inexactly.", Description(priced), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A declared step (0.49) is a note, not <c>multipleOf</c>, which a validator dividing doubles tests inexactly; its facts name it.
+    /// Why: docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md.
+    /// </summary>
+    [Fact]
+    public void A_declared_step_is_a_note_not_multiple_of()
+    {
+        var declared = new IrFactSource(IrFactSourceKind.Declared, "shop.p.@lines");
+        var stepped = Value(new IrScalar(IrScalarKind.Number, null, null, new IrFacets(Min: new IrBound("0", true, declared), Step: new IrStep("0.01", declared))), IrEncoding.Json);
+
+        AssertSchema("""{ "type": "number", "minimum": 0 }""", stepped);
+        Assert.Contains("A multiple of 0.01, which multipleOf would check inexactly.", Description(stepped), StringComparison.Ordinal);
+        Assert.Contains("min and step from", Description(stepped), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void An_exclusive_bound_is_the_inclusive_one_a_step_inside_it()
     {

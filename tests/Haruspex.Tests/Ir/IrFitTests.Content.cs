@@ -239,6 +239,51 @@ public partial class IrFitTests
         Assert.DoesNotContain(Content(Quoted(three), Quoted(Edit(three, "{ \"type\": \"number\", \"minimum\": 3", "{ \"type\": \"integer\", \"minimum\": 3"))), f => f.StartsWith("refused", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// A declared step is part of the contract (0194): a candidate whose declaration adds one, or changes it to one the baseline's
+    /// numbers aren't all multiples of, is refused, with a witness the baseline's declaration allows and the candidate's refuses, each
+    /// asked of the declaration's own check. One whose step divides the baseline's fits, as does one that drops it, or one whose
+    /// bounds leave no number off the step to send.
+    /// </summary>
+    [Theory]
+    [InlineData("\"type\": \"number\", \"minimum\": 3, \"maximum\": 255", "\"type\": \"number\", \"minimum\": 3, \"maximum\": 255, \"multipleOf\": 0.5", "any number", "a multiple of 0.5", "3.25")]
+    [InlineData("\"type\": \"number\", \"minimum\": 0, \"maximum\": 100, \"multipleOf\": 0.01", "\"type\": \"number\", \"minimum\": 0, \"maximum\": 100, \"multipleOf\": 0.02", "a multiple of 0.01", "a multiple of 0.02", "0.01")]
+    [InlineData("\"type\": \"integer\", \"minimum\": 1, \"maximum\": 10", "\"type\": \"integer\", \"minimum\": 1, \"maximum\": 10, \"multipleOf\": 3", "any number", "a multiple of 3", "1")]
+    [InlineData("\"type\": \"number\", \"minimum\": 0.03, \"maximum\": 0.07, \"multipleOf\": 0.02", "\"type\": \"number\", \"minimum\": 0.03, \"maximum\": 0.07, \"multipleOf\": 0.04", "a multiple of 0.02", "a multiple of 0.04", "0.06")]
+    public void A_declaration_that_adds_or_coarsens_a_step_is_refused_with_a_witness_the_baseline_allows(string baseline, string candidate, string before, string after, string witness)
+    {
+        var was = Edit(Options, "\"note\": { \"type\": \"string\" }", $"\"qty\": {{ {baseline} }}");
+        var now = Edit(Options, "\"note\": { \"type\": \"string\" }", $"\"qty\": {{ {candidate} }}");
+        var sent = $"{{\"speed\":\"standard\",\"qty\":{witness}}}";
+
+        Assert.Equal(
+            [$"refused: crate.quote parameters[\"@options\"]<json>.qty: changed from {before} to {after} | the application may send {sent}, which the procedure's declared schema no longer allows"],
+            Content(Quoted(was), Quoted(now)));
+        Assert.True(DeclarationOf(was).Allows(sent));
+        Assert.False(DeclarationOf(now).Allows(sent));
+    }
+
+    [Fact]
+    public void A_declaration_whose_step_divides_the_baseline_s_or_drops_it_fits_and_one_with_no_number_off_the_step_to_send_is_not_refused()
+    {
+        var cents = Edit(Options, "\"note\": { \"type\": \"string\" }", "\"qty\": { \"type\": \"number\", \"multipleOf\": 0.02 }");
+        Assert.Empty(Content(Quoted(cents), Quoted(Edit(cents, "0.02", "0.01"))));
+        Assert.Empty(Content(Quoted(cents), Quoted(Edit(cents, ", \"multipleOf\": 0.02", ""))));
+
+        // Between 3 and 3, every whole number is a multiple of 3.
+        var three = Edit(Options, "\"note\": { \"type\": \"string\" }", "\"qty\": { \"type\": \"integer\", \"minimum\": 3, \"maximum\": 3 }");
+        Assert.DoesNotContain(Content(Quoted(three), Quoted(Edit(three, "\"maximum\": 3", "\"maximum\": 3, \"multipleOf\": 3"))), f => f.StartsWith("refused", StringComparison.Ordinal));
+    }
+
+    /// <summary><see cref="Quote"/>'s <c>@options</c> declared to hold <paramref name="schema"/>, as the config reads it, which judges a JSON text.</summary>
+    private static ParameterDeclaration DeclarationOf(string schema)
+    {
+        using var dir = new TempDirectory();
+        dir.File("schemas/options.schema.json", schema);
+        const string Config = """{ "parameters": { "crate.quote.@options": { "jsonSchema": "schemas/options.schema.json" } } }""";
+        return Assert.Single(ConfigReader.Read(Encoding.UTF8.GetBytes(Config), Path.Combine(dir.Path, "haruspex.json"), dir.Path).Expected().Parameters);
+    }
+
     [Fact]
     public void A_key_a_closed_declaration_drops_is_set_aside_and_one_an_open_declaration_drops_fits()
     {

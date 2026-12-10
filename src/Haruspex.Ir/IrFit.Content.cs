@@ -440,6 +440,8 @@ public static partial class IrFit
                         return type;
                     if (now.Whole is not null && WithFraction(text))
                         return (IrChangeKind.WholeChanged, IrClaimText.Whole(was.Whole), IrClaimText.Whole(now.Whole));
+                    if (now.Step is { } step && !text.Contains('e', StringComparison.OrdinalIgnoreCase) && !IrNumbers.IsMultipleOf(text, step.Value))
+                        return (IrChangeKind.StepChanged, IrClaimText.Step(was.Step), IrClaimText.Step(now.Step));
                     if (now.Digits is { } digits && !WithinDigits(text, digits))
                         return (IrChangeKind.DigitsChanged, IrClaimText.Digits(was.Digits), IrClaimText.Digits(now.Digits));
                     var (min, max) = Bounds(takes);
@@ -613,6 +615,20 @@ public static partial class IrFit
                             yield return least;
                         if (facets.Max is { Inclusive: true } max && Canonical(max.Value) is { } most)
                             yield return most;
+
+                        // A step's multiple nearest each bound, inside it (0.49), where 0 and the bounds may be none.
+                        if (facets.Step is not null && StepOf(scalar) is { } step)
+                        {
+                            foreach (var (bound, up) in new[] { (facets.Min, true), (facets.Max, false) })
+                            {
+                                var multiple = IrNumbers.MultipleFrom(bound?.Value ?? "0", step, up);
+                                if (bound is { Inclusive: false } && IrNumbers.Compare(multiple, bound.Value) == 0)
+                                    multiple = IrNumbers.Add(multiple, step, up);
+                                if (Canonical(multiple) is { } text)
+                                    yield return text;
+                            }
+                        }
+
                         break;
                     case IrScalarKind.Boolean:
                         yield return "true";
@@ -671,6 +687,8 @@ public static partial class IrFit
                         // number at or above its minimum, or before the greatest at or below its maximum.
                         if (now.Whole is not null)
                             numbers.AddRange([Half(was.Min?.Value ?? "0", up: true), Half(was.Max?.Value ?? "0", up: false)]);
+                        if (now.Step is { } step)
+                            numbers.AddRange(OffStep(sent, step.Value));
                         foreach (var number in numbers.OfType<string>().Select(Canonical).OfType<string>())
                             yield return number;
                         break;
@@ -682,6 +700,36 @@ public static partial class IrFit
             }
 
             private const string BracedGuid = "{6f9619ff-8b86-4011-b42d-00c04fd430c8}";
+
+            /// <summary>
+            /// Numbers the application's facets allow that may be no multiple of the procedure's <paramref name="step"/> (0.49). Where the
+            /// application's numbers are multiples of a step of their own, two of them next to each other inside its bounds, from each
+            /// side: of two such multiples one isn't a multiple of <paramref name="step"/>, or that step would be. Where they may be any
+            /// number, half a step past the first multiple of <paramref name="step"/> inside each bound, which no multiple is. The caller
+            /// keeps only those the application's facets allow and the procedure's refuse.
+            /// </summary>
+            private static IEnumerable<string> OffStep(IrScalar sent, string step)
+            {
+                var facets = sent.Facets ?? new IrFacets();
+                var (least, most) = (facets.Min?.Value ?? "0", facets.Max?.Value ?? "0");
+                if (StepOf(sent) is { } own)
+                {
+                    foreach (var up in (bool[])[true, false])
+                    {
+                        var start = IrNumbers.MultipleFrom(up ? least : most, own, up);
+                        yield return start;
+                        yield return IrNumbers.Add(start, own, up);
+                    }
+
+                    yield return own;
+                    yield break;
+                }
+
+                var half = IrNumbers.Half(step);
+                yield return IrNumbers.Add(IrNumbers.MultipleFrom(least, step, up: true), half, up: true);
+                yield return IrNumbers.Add(IrNumbers.MultipleFrom(most, step, up: false), half, up: false);
+                yield return half;
+            }
 
             /// <summary>
             /// Half past the least whole number at or above <paramref name="value"/> (<paramref name="up"/>), or half before the greatest at
@@ -880,6 +928,8 @@ public static partial class IrFit
                 if (IrIntegers.IsInteger(takes.Format) && !IrIntegers.IsInteger(sent.Format))
                     return false;
                 if (now.Whole is not null && was.Whole is null && !IrIntegers.IsInteger(sent.Format) && was.Digits is not { Scale: 0 })
+                    return false;
+                if (now.Step is { } step && !(StepOf(sent) is { } sentStep && IrNumbers.IsMultipleOf(sentStep, step.Value)))
                     return false;
                 if (now.Digits is { } digits && !(was.Digits is { } own2 && own2.Scale <= digits.Scale && own2.Precision - own2.Scale <= digits.Precision - digits.Scale))
                     return false;

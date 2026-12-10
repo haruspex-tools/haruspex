@@ -96,6 +96,29 @@ internal static class ZodPrinter
         """;
 
     /// <summary>
+    /// The step check's helper (<see cref="ZodExpression.MultipleOfStep"/>): whether the text <c>JSON.stringify</c> writes of a number,
+    /// which <c>String</c> writes alike, is a multiple of a step, exactly. The text is read as a whole number and a power of ten, and
+    /// both it and the step are scaled to the lesser power, so the question is whether one whole number divides another, which a
+    /// <c>bigint</c> answers exactly. Why: docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md.
+    /// </summary>
+    private const string MultipleOfHelper = $$"""
+
+        // Whether the number JSON.stringify writes for a value is a multiple of digits * 10 ** exponent, exactly: the text's digits and
+        // exponent are read as whole numbers, so nothing is rounded.
+        const {{ZodModule.MultipleOfHelperName}} = (value: number, digits: bigint, exponent: number): boolean => {
+          const parts = /^-?(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(String(value))
+          if (parts === null) return false
+          const fraction = parts[2] ?? ''
+          const units = BigInt((parts[1] ?? '') + fraction)
+          const power = Number(parts[3] ?? '0') - fraction.length
+          return power >= exponent
+            ? (units * 10n ** BigInt(power - exponent)) % digits === 0n
+            : units % (digits * 10n ** BigInt(exponent - power)) === 0n
+        }
+
+        """;
+
+    /// <summary>
     /// The TSDoc tag on a binding exported only for the modules beside it: TypeScript's <c>stripInternal</c> and API tools
     /// leave such a name out of what a package offers.
     /// </summary>
@@ -113,6 +136,8 @@ internal static class ZodPrinter
             output.Append("import { ").Append(string.Join(", ", import.Names)).Append(" } from ").Append(SingleQuoted(import.From)).Append('\n');
         if (module.JsonTextHelper)
             output.Append(JsonTextHelper);
+        if (module.MultipleOfHelper)
+            output.Append(MultipleOfHelper);
         if (module.Folds is { Count: > 0 } folds)
         {
             output.Append(CanonicalHelper).Append("const folds = {\n");
@@ -186,6 +211,7 @@ internal static class ZodPrinter
             ZodExpression.UnitsAtMost units => "(value) => value.length <= " + units.Units.ToString(CultureInfo.InvariantCulture),
             ZodExpression.IntegerTextRange integers => "(value) => /^-?\\d+$/.test(value) && BigInt(value) >= " + integers.Least + "n && BigInt(value) <= " + integers.Greatest + "n",
             ZodExpression.WholeNumber => "(value) => Number.isInteger(value)",
+            ZodExpression.MultipleOfStep step => "(value) => " + ZodModule.MultipleOfHelperName + "(value, " + step.Digits + "n, " + step.Exponent.ToString(CultureInfo.InvariantCulture) + ")",
             ZodExpression.PowerOfTen power => power.Exponent == 0 ? "1" : "1e" + power.Exponent.ToString(CultureInfo.InvariantCulture),
             ZodExpression.ArrayLiteral array => "[" + List(array.Items) + "]",
             ZodExpression.ObjectLiteral obj => "{ " + string.Join(", ", obj.Properties.Select(p => Key(p.Key) + ": " + Expression(p.Value))) + " }",

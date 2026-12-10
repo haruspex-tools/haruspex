@@ -12,6 +12,7 @@ namespace Haruspex.Ir;
 /// <param name="Max">The number's upper bound.</param>
 /// <param name="Values">A set the value is drawn from.</param>
 /// <param name="Whole">That the number is a whole number, of any size (0.49).</param>
+/// <param name="Step">That the number is a multiple of a step (0.49).</param>
 public sealed record IrFacets(
     IrLength? Length = null,
     IrMinLength? MinLength = null,
@@ -19,8 +20,9 @@ public sealed record IrFacets(
     IrBound? Min = null,
     IrBound? Max = null,
     IrValueSet? Values = null,
-    IrWhole? Whole = null)
+    IrWhole? Whole = null,
+    IrStep? Step = null)
 {
     /// <summary>Whether no fact is known.</summary>
-    public bool IsEmpty => Length is null && MinLength is null && Digits is null && Min is null && Max is null && Values is null && Whole is null;
+    public bool IsEmpty => Length is null && MinLength is null && Digits is null && Min is null && Max is null && Values is null && Whole is null && Step is null;
 }
