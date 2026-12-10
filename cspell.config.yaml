@@ -334,6 +334,9 @@ overrides:
   - filename: "**/tests/Haruspex.DifferentialTests/FunctionObservationTests.Strings.cs"
     # What STUFF gives for 'abc' with 'xyz' put in, which the test compares.
     ignoreWords: [abxyz]
+  - filename: "**/tests/Haruspex.DifferentialTests/FunctionObservationTests.SecurityRowsets.cs"
+    # MAXSIZE: a server audit file's option; UDAU: the action id SQL Server writes for a user-defined audit event.
+    ignoreWords: [MAXSIZE, UDAU]
   - filename: "**/tests/Haruspex.DifferentialTests/TableFunctionObservationTests.cs"
     # A value too long for its column, and what is left of it once SQL Server truncates it.
     ignoreWords: [toolong, toolo]

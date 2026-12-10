@@ -3697,6 +3697,42 @@ defines ([decision 0174](../../docs/decisions/0174-a-catalogue-lookup-is-nullabl
   version that is not an integer, is not modelled: the server converts it, which inference doesn't follow.
 - Each is there at every compatibility level from 100 (`The_security_functions_are_there_at_every_compatibility_level`).
 
+### The security rowsets
+
+`sys.fn_my_permissions`, `sys.fn_builtin_permissions` and `sys.fn_get_audit_file` in `FROM`, a join or `APPLY`
+(`Typer.SecurityRowsets.cs`, bound as `SecurityRowsetCall`). Observed in `FunctionObservationTests.SecurityRowsets.cs`, with a
+user and a server audit the tests make and drop.
+
+- **The name.** Each is the server's own when called with `sys.` and when called without a schema, whatever function of that
+  name the project defines in `dbo` or the procedure's schema; only `dbo.fn_my_permissions` names the project's
+  (`A_bare_fn_name_is_the_system_rowset_whatever_the_project_defines`). So a call without a schema is never bound to a
+  function of the project, nor are its arguments read as that function's parameters. A name with a database
+  (`master.sys.fn_my_permissions`) is not modelled. The old `::fn_my_permissions` form is refused at every level (195), and
+  is not modelled; the others are there at every compatibility level from 100
+  (`The_security_rowsets_are_there_at_every_compatibility_level_and_the_colon_form_at_none`).
+- **`fn_my_permissions(securable, class)`** gives `entity_name` and `subentity_name`, each an `nvarchar(128)`, and
+  `permission_name`, an `nvarchar(60)`. **`fn_builtin_permissions(class)`** gives `class_desc`, `permission_name`,
+  `covering_permission_name`, `parent_class_desc` and `parent_covering_permission_name`, each an `nvarchar(60)`, and `type`, a
+  `varchar(4)` (always four bytes, padded with spaces). Each column keeps a collation of its own, whatever the database's, at
+  160 and 170 alike (`The_permission_rowsets_have_fixed_columns_whatever_the_level_or_the_databases_collation`).
+- **Each column is never null, though the server describes every one as nullable.** The description is the function's
+  declared default, not a fact about its rows, as with `REGEXP_MATCHES`: no row held NULL for any class, a NULL, `DEFAULT` or
+  empty class (the server's permissions), a class it doesn't know, a securable that resolves to nothing, a NULL or over-long
+  one, or a user granted nothing through `EXECUTE AS`. Those give fewer rows or none, never NULL: "none" is `''`
+  (`subentity_name` for a permission on the whole securable, the last three of `fn_builtin_permissions` for one without a
+  parent), and `entity_name` is `'database'`, `'server'` or the securable as written
+  (`Fn_my_permissions_is_never_null_for_any_class_securable_or_caller`, `Fn_builtin_permissions_is_never_null_for_any_class`).
+  The arguments change which rows come, never the columns; one the server can't read is an error, which describes nothing.
+  The wrong number of arguments (313, 8144) or a column list (317) is unknown. No key is claimed.
+- **`fn_get_audit_file` is unknown** (`unsupported-source`): its columns and their types depend on the version of SQL Server,
+  which a project doesn't record. SQL Server 2025 describes 49 columns, the same at 160 and 170. Microsoft's reference marks
+  columns added in 2012, 2016 and 2017, and nine as Azure SQL Database's or Managed Instance's alone, all of which this server
+  gives too, so by the reference an earlier server gives fewer columns to `SELECT *`; and it gives some a type this server doesn't: `file_name`
+  a `varchar(260)` there and an `nvarchar(260)` here, `server_principal_name` a `sysname` there and an `nvarchar(4000)`
+  here. Only one version can be observed, so no column is claimed. An audit written to a file here is read back
+  with the rows the server describes (`Fn_get_audit_file_gives_the_columns_of_the_servers_version_whatever_the_level`).
+  `sys.fn_get_audit_file_v2`, which this server has too, is not modelled either.
+
 ### Cryptographic functions
 
 The key, certificate, encryption, signing and random-byte functions (`Typer.Cryptographic.cs`) have the type the server fixes,

@@ -404,3 +404,6 @@ quot
 
 # A library SQL Server loads for a CLR assembly itself, as Microsoft's list names it (CustomMarshalers)
 marshalers
+
+# A column of SQL Server's sys.fn_my_permissions, subentity_name: the column a permission is on
+subentity

@@ -96,6 +96,16 @@ internal sealed partial class Typer
 
     private const string FuzzyLength = "Edit_distance_is_never_more_than_the_longer_declared_length_of_its_strings";
 
+    private const string PermissionColumns = "The_permission_rowsets_have_fixed_columns_whatever_the_level_or_the_databases_collation";
+
+    private const string MyPermissions = "Fn_my_permissions_is_never_null_for_any_class_securable_or_caller";
+
+    private const string BuiltinPermissions = "Fn_builtin_permissions_is_never_null_for_any_class";
+
+    private const string BareRowsets = "A_bare_fn_name_is_the_system_rowset_whatever_the_project_defines";
+
+    private const string RowsetLevels = "The_security_rowsets_are_there_at_every_compatibility_level_and_the_colon_form_at_none";
+
     private const string RegexpTables = "Regexp_matches_and_regexp_split_to_table_have_fixed_columns_never_null_and_no_rows_for_a_null_argument";
 
     private const string RegexpTableNumbers = "Regexp_matches_and_regexp_split_to_table_number_their_rows_from_1_within_each_call";
@@ -598,6 +608,9 @@ internal sealed partial class Typer
         Typing(RowsetFunctions.AiGenerateChunks, null, "chunk, of the source's string type varying; chunk_order and chunk_offset bigint, chunk_length int; none ever null", [], ["Ai_generate_chunks_gives_chunks_of_its_sources_type_never_null_and_no_rows_for_a_null_or_empty_source", "Ai_generate_chunks_refuses_a_source_that_is_not_a_string", "Ai_generate_chunks_needs_compatibility_level_170"], null, readsOnlyItsArguments: false),
         Typing(RowsetFunctions.RegexpMatches, (2, 3), "match_id, a bigint from 1; start_position and end_position, each an int; match_value, of the string's type; substring_matches, json; each never null", [], [RegexpTables, RegexpTableNumbers, RegexpTableRefusals, RegexpTableLevels], null, readsOnlyItsArguments: false),
         Typing(RowsetFunctions.RegexpSplitToTable, (2, 3), "value, of the string's type; ordinal, a bigint from 1; each never null", [], [RegexpTables, RegexpTableNumbers, RegexpTableRefusals, RegexpTableLevels], null, readsOnlyItsArguments: false),
+        Typing(RowsetFunctions.FnMyPermissions, (2, 2), "entity_name and subentity_name, each an nvarchar(128); permission_name, an nvarchar(60); each never null", [], [PermissionColumns, MyPermissions, BareRowsets, RowsetLevels], null, readsOnlyItsArguments: false),
+        Typing(RowsetFunctions.FnBuiltinPermissions, (1, 1), "class_desc, permission_name, covering_permission_name, parent_class_desc and parent_covering_permission_name, each an nvarchar(60); type, a varchar(4); each never null", [], [PermissionColumns, BuiltinPermissions, BareRowsets, RowsetLevels], null, readsOnlyItsArguments: false),
+        Typing(RowsetFunctions.FnGetAuditFile, null, "not modelled: its columns and their types depend on the version of SQL Server, which a project doesn't record", [], ["Fn_get_audit_file_gives_the_columns_of_the_servers_version_whatever_the_level", BareRowsets, RowsetLevels], null, readsOnlyItsArguments: false),
         Typing(RowsetFunctions.OpenJson, null, "its WITH columns as declared, or key, value and type", [], ["Openjson_with_over_json_built_here_converts_its_own_types_exactly_and_cuts_strings_short", "Openjson_without_with_over_json_built_here_gives_its_keys_and_their_types"], null, readsOnlyItsArguments: false),
     ];
 

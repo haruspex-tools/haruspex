@@ -51,6 +51,7 @@ internal static class FunctionProbes
         ["sys.fn_builtin_permissions"] = "SELECT p.permission_name AS e FROM sys.fn_builtin_permissions(DEFAULT) AS p;",
         ["sys.fn_get_audit_file"] = "SELECT a.event_time AS e FROM sys.fn_get_audit_file('audit.sqlaudit', DEFAULT, DEFAULT) AS a;",
         ["sys.fn_my_permissions"] = "SELECT p.permission_name AS e FROM sys.fn_my_permissions(NULL, 'DATABASE') AS p;",
+        ["sys.fn_get_audit_file_v2"] = "SELECT a.event_time AS e FROM sys.fn_get_audit_file_v2('audit.sqlaudit', DEFAULT, DEFAULT, DEFAULT, DEFAULT) AS a;",
         ["fn_virtualfilestats"] = "SELECT f.NumberReads AS e FROM fn_virtualfilestats(NULL, NULL) AS f;",
     }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
