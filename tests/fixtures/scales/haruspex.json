@@ -17,5 +17,7 @@
     "yard.read_gauge.@gauge": { "jsonSchema": "schemas/reading.schema.json" },
     "yard.count_bays.@load": { "jsonSchema": "schemas/bays.schema.json" },
     "yard.log_drift.@gauge": { "jsonSchema": "schemas/drift.schema.json" },
+    "yard.count_axles.@load": { "jsonSchema": "schemas/axles.schema.json" },
+    "yard.price_ticket.@ticket": { "jsonSchema": "schemas/ticket.schema.json" },
   },
 }

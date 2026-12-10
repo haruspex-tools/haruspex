@@ -838,6 +838,15 @@ it doesn't infer, which use stops it. Otherwise it types the JSON only when it i
   ([decision 0190](decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)). It leaves two to the server,
   which judges what it reads, and warns of both (HAR3151): `multipleOf`, since Zod tests a step with a tolerance that accepts
   5.000000000000001 as a multiple of 5; and `pattern`, an ECMA 262 regular expression haruspex doesn't run.
+- **Where the procedure disagrees with the declaration**, a procedure's parameter is warned of, and the declaration still types it.
+  HAR2107 names a value the schema allows that a read certain to run fails on
+  ([decision 0183](decisions/0183-a-declared-parameter-the-procedure-refuses-is-warned-of.md)). HAR2108 names a number the
+  schema allows that an `OPENJSON … WITH` column certain to run can't hold, so the call goes on with another: a digit past a
+  decimal's scale (`1.005` is 1.01 at `decimal(9,2)`), past the fourth place at `money`, or a number a `real` can't hold
+  ([decision 0192](decisions/0192-a-declared-number-a-read-changes-is-warned-of.md)). Its remedies are a scale that holds every
+  number declared, `"integer"` at scale 0, and `float` in place of `real`. A `multipleOf` of the column's step ends the warning
+  too, but as the declaration's contract with its callers only: the generated function doesn't check `multipleOf` (above), so a
+  caller that breaks it is still rounded. `float` is never warned of, as it holds every number a caller sends.
 - **The IR records each declaration** its objects take or rest on, with the SHA-256 of every schema file it read, so `check`
   reports a changed schema file or declaration, and gives the parameter the declared `content`. Each object that takes the
   parameter, or calls a function or procedure that does, lists the claim (an override with `via`).

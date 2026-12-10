@@ -11,6 +11,10 @@ It is a project for the CLI, not deployed with the fixtures the differential tes
 declaration allows has no run to check, as a run is a call that returns. `DeclaredContradictionObservationTests` creates each
 procedure on a server of its own, calls it with the value its warning names, under default options and again with `ANSI_WARNINGS`
 and `ARITHABORT` off, and holds that the call fails; then calls it with the declaration's remedy applied and holds that it doesn't.
+Three of its declarations also allow a number a `WITH` column rounds (HAR2108,
+[decision 0192](../../../docs/decisions/0192-a-declared-number-a-read-changes-is-warned-of.md)): `ship.weigh` and
+`ship.register_parcel` (`1.0005` at `decimal(9,3)`) and `ship.price_parcel` (`1.00005` at `money`), each sent to its procedure by
+`DeclaredRoundingObservationTests`.
 
 | Procedure | What it shows |
 |---|---|

@@ -2764,7 +2764,7 @@ certain to run fails on:
   (`With_both_options_off_an_overflowing_with_column_gives_null_or_the_value_it_last_read`): a known server behaviour, which no
   type rests on, as such a column is nullable with `arithmetic-overflow` and keeps a value set only where every value fits.
 - **The schema says yes.** `DeclaredParameter.Allows` puts each value to the schema itself, not its IR, and a warning needs a yes;
-  can't say is silence. The first value allowed is named, written without spaces as a caller sends it.
+  can't say is silence. It checks `multipleOf` exactly, on the values the texts write (`JsonNumber.IsMultipleOf`). The first value allowed is named, written without spaces as a caller sends it.
 - **The remedy** at a column that converts the value names its range where JSON Schema can state it (`minimum` and `maximum` of
   an integer type, `real` or `float`; at a decimal or money, an `anyOf` of 0 and each side of the range at least a millionth from 0, which
   leaves out the numbers written with an exponent, each side stopping at the greatest double under 1e21 from 21 integer digits), and
@@ -2774,6 +2774,30 @@ certain to run fails on:
   fraction of zero (`1.0`), `CAST` and `CONVERT` of `JSON_VALUE` (the tree holds only `WITH` columns), whatever the schema can't
   say of, and, at a `char` or `varchar` parameter, a value
   with a character past ASCII, which the code page may change on the way; and a value longer than the parameter.
+
+## A declared parameter the procedure changes
+
+The code is `ParameterReads.Changes.cs`, beside the refusals of the section before, and reported as HAR2108; observed in
+`DeclaredRoundingObservationTests`, and tested in `DeclaredRoundingTests` and `DeclaredSchemaCheckTests`. The fixtures are
+`tests/fixtures/scales` and `tests/fixtures/waybills`. Why:
+[decision 0192](../../docs/decisions/0192-a-declared-number-a-read-changes-is-warned-of.md). A `WITH` column certain to run
+(`Node.Converts`) that can't hold a number the declaration allows changes it and goes on:
+
+- **What the server does.** A `decimal` or `numeric` column rounds a digit past its scale, half away from zero, with no error;
+  with `NUMERIC_ROUNDABORT` on, it fails (8115), or gives NULL or a value read before where `ANSI_WARNINGS` and `ARITHABORT` are
+  both off. `money` and `smallmoney` round to four places, and `real` to the nearest single, whatever the options. `float` holds
+  every double's shortest text. Alike at levels 160 and 170. So under every session the column never gives the number sent, and
+  the warning rests on no session.
+- **The number.** A plain decimal of at most 15 significant digits, at least 1e-6 from 0 and below 1e21, which `JSON.stringify`
+  writes as it is (`Search.WrittenExactly`), with a digit the column can't hold: one and zero with a 5 in the place after the scale, each declared
+  bound and each moved inward, and each listed number (`Search.Rounded`); at `real`, 0.1, 16777217 and the same from the
+  declaration (`Search.Singles`). One that rounds past the range is HAR2107's overflow. The value around it is built as the
+  section before builds one, and the schema must say yes.
+- **The message** says what the column makes of it (`Search.Changing`), rounded half away from zero, and the remedies in order: a
+  scale that holds every number declared, `"integer"` at scale 0, `float` in place of `real`; then `multipleOf` of the column's
+  step, which ends the warning as a contract only, as the generated function doesn't check it.
+- **Silent.** `float`; `CAST`, `CONVERT` and `TRY_CAST` of `JSON_VALUE` and assignment of it, which round alike but aren't in the
+  tree; a number none of those tried is; and what the section before leaves silent.
 
 ## Calls to REST endpoints
 

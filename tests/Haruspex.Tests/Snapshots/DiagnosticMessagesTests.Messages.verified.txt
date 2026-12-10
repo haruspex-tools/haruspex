@@ -145,6 +145,9 @@ db/p1.sql:1:40: warning HAR2106: The result's column 2, (b.id + 1), has no name,
 HAR2107
 db/p1.sql:1:68: warning HAR2107: lib.place's @lines is declared to allow [{}], which the procedure fails on: OPENJSON(@lines) WITH (sku varchar(20) 'strict $.sku') reads $[].sku strict, and the declaration leaves "sku" optional there. Add "sku" to "required" in the declaration, or make that read lax if the procedure can do without it.
 
+HAR2108
+db/p1.sql:1:70: warning HAR2108: lib.price's @lines is declared to allow [{"price":1.005}], which the procedure changes: OPENJSON(@lines) WITH (price decimal(9,2) '$.price') reads $[].price as decimal(9,2), which rounds 1.005 there to 1.01 without an error (with NUMERIC_ROUNDABORT on it fails instead, or reads NULL or a value read before where ANSI_WARNINGS and ARITHABORT are off), and the declaration allows such numbers there. Read $[].price at a scale that holds every number declared there. Declaring "multipleOf": 0.01 also ends this warning, as a contract with the procedure's callers, but the generated function doesn't check "multipleOf" yet, so a caller that breaks it is still rounded.
+
 HAR3001
 haruspex.json:1:134: error HAR3001: procedures["lib.get_book"].results.rowset: cannot read the schema schemas: …
 

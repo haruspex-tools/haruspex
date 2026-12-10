@@ -32,6 +32,35 @@ export type ChargeFeeParams = z.input<typeof ChargeFeeParamsSchema>
 export const ChargeFeeSchema = z.array(ChargeFeeRowSchema)
 export type ChargeFee = z.infer<typeof ChargeFeeSchema>
 
+export const CountAxlesRowSchema = z.object({
+  /**
+   * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent): `$.axles` may be left out, as the schema doesn't require it.
+   * Why: haruspex explain yard.count_axles axles
+   */
+  axles: z.int().min(-99999).max(99999).nullable(),
+})
+export type CountAxlesRow = z.infer<typeof CountAxlesRowSchema>
+
+export const CountAxlesLoadSchema = z.looseObject({
+  /**
+   * May be left out: the schema a parameter is declared to hold doesn't require the key.
+   * Why: haruspex explain CountAxlesLoad axles
+   */
+  axles: z.number().min(1).max(99999).optional(),
+})
+export type CountAxlesLoad = z.infer<typeof CountAxlesLoadSchema>
+
+/** yard.count_axles: its parameters, checked before anything is sent. */
+export const CountAxlesParamsSchema = z.strictObject({
+  /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
+  load: CountAxlesLoadSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+})
+export type CountAxlesParams = z.input<typeof CountAxlesParamsSchema>
+
+/** yard.count_axles: returns rows. */
+export const CountAxlesSchema = z.array(CountAxlesRowSchema)
+export type CountAxles = z.infer<typeof CountAxlesSchema>
+
 export const CountBaysRowSchema = z.object({
   /**
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent): `$.bays` may be left out, as the schema doesn't require it.
@@ -118,6 +147,35 @@ export type LogDriftParams = z.input<typeof LogDriftParamsSchema>
 /** yard.log_drift: returns rows. */
 export const LogDriftSchema = z.array(LogDriftRowSchema)
 export type LogDrift = z.infer<typeof LogDriftSchema>
+
+export const PriceTicketRowSchema = z.object({
+  /**
+   * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent): `$.price` may be left out, as the schema doesn't require it.
+   * Why: haruspex explain yard.price_ticket price
+   */
+  price: z.number().min(-9999999.99).max(9999999.99).multipleOf(1e-2).nullable(),
+})
+export type PriceTicketRow = z.infer<typeof PriceTicketRowSchema>
+
+export const PriceTicketTicketSchema = z.looseObject({
+  /**
+   * May be left out: the schema a parameter is declared to hold doesn't require the key.
+   * Why: haruspex explain PriceTicketTicket price
+   */
+  price: z.number().min(0).max(9999999.99).optional(),
+})
+export type PriceTicketTicket = z.infer<typeof PriceTicketTicketSchema>
+
+/** yard.price_ticket: its parameters, checked before anything is sent. */
+export const PriceTicketParamsSchema = z.strictObject({
+  /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
+  ticket: PriceTicketTicketSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+})
+export type PriceTicketParams = z.input<typeof PriceTicketParamsSchema>
+
+/** yard.price_ticket: returns rows. */
+export const PriceTicketSchema = z.array(PriceTicketRowSchema)
+export type PriceTicket = z.infer<typeof PriceTicketSchema>
 
 export const ReadGaugeRowSchema = z.object({
   /**
