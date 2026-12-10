@@ -3706,7 +3706,9 @@ user and a server audit the tests make and drop.
 - **The name.** Each is the server's own when called with `sys.` and when called without a schema, whatever function of that
   name the project defines in `dbo` or the procedure's schema; only `dbo.fn_my_permissions` names the project's
   (`A_bare_fn_name_is_the_system_rowset_whatever_the_project_defines`). So a call without a schema is never bound to a
-  function of the project, nor are its arguments read as that function's parameters. A name with a database
+  function of the project, nor are its arguments read as that function's parameters. The name and `sys` are matched ignoring
+  case, which in a case-sensitive database types more than the server does: there `SYS.fn_my_permissions` and
+  `FN_MY_PERMISSIONS` are refused (208), so no row comes and nothing typed is false. A name with a database
   (`master.sys.fn_my_permissions`) is not modelled. The old `::fn_my_permissions` form is refused at every level (195), and
   is not modelled; the others are there at every compatibility level from 100
   (`The_security_rowsets_are_there_at_every_compatibility_level_and_the_colon_form_at_none`).
