@@ -40,7 +40,8 @@ wrong, so it is given only with a number that proves it, and silence says nothin
 4. **The message** says what the column makes of the number, rounded half away from zero as observed (`which rounds 1.005 there
    to 1.01 without an error`), and at a decimal that `NUMERIC_ROUNDABORT` makes it fail or read NULL instead.
 5. **The remedies, in order.** At a decimal, read the path at a scale that holds every number declared there, and at scale 0
-   declare `"integer"`, which the generated function checks (0190); at `money`, read it as a decimal of such a scale. Then
+   declare `"integer"`, which the generated function checks (0190); at `money`, read it as a decimal of such a scale. Where a
+   number there has no `minimum` or no `maximum`, no scale holds every number declared, so the message asks for both first. Then
    `"multipleOf"` of the column's step (0.01 at scale 2, 0.0001 at money) also ends the warning, as the declaration's contract with
    the procedure's callers, but the generated function doesn't check `multipleOf` yet (0189), so a caller that breaks the
    declaration is still rounded, and the message says so. At `real`, read it as `float`, which holds every number a caller sends, or

@@ -252,7 +252,7 @@ internal static partial class ParameterReads
             var path = PathText(steps, witnesses[0]);
             if (category == Category.Change && first is not null)
             {
-                Found.Add(new Refusal(by, path, [.. witnesses], $"{subject} is declared to allow {witnesses[0]}, which the procedure changes: {by.Text} reads {path} as {type}, {Changing(node, type, path, first)}", Changes: true));
+                Found.Add(new Refusal(by, path, [.. witnesses], $"{subject} is declared to allow {witnesses[0]}, which the procedure changes: {by.Text} reads {path} as {type}, {Changing(node, type, path, first, Unbounded(steps))}", Changes: true));
                 return;
             }
 

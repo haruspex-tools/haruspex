@@ -50,19 +50,19 @@ public class DeclaredRoundingTests
 
         Assert.Equal(
             [
-                "dbo.p's @p is declared to allow {\"v\":1.005}, which the procedure changes: OPENJSON(@p) WITH (v decimal(9,2) '$.v') reads $.v as decimal(9,2), which rounds 1.005 there to 1.01 without an error (with NUMERIC_ROUNDABORT on it fails instead, or reads NULL or a value read before where ANSI_WARNINGS and ARITHABORT are off), and the declaration allows such numbers there. Read $.v at a scale that holds every number declared there. Declaring \"multipleOf\": 0.01 also ends this warning, as a contract with the procedure's callers, but the generated function doesn't check \"multipleOf\" yet, so a caller that breaks it is still rounded.",
+                "dbo.p's @p is declared to allow {\"v\":1.005}, which the procedure changes: OPENJSON(@p) WITH (v decimal(9,2) '$.v') reads $.v as decimal(9,2), which rounds 1.005 there to 1.01 without an error (with NUMERIC_ROUNDABORT on it fails instead, or reads NULL or a value read before where ANSI_WARNINGS and ARITHABORT are off), and the declaration allows such numbers there. Read $.v at a scale that holds every number declared there, giving it \"minimum\" and \"maximum\" there first, as no scale holds every number. Declaring \"multipleOf\": 0.01 also ends this warning, as a contract with the procedure's callers, but the generated function doesn't check \"multipleOf\" yet, so a caller that breaks it is still rounded.",
             ],
             Changed(run));
         Assert.All(run.Diagnostics.Where(d => d.Code.ToString() == "HAR2108"), d => Assert.Equal(DiagnosticSeverity.Warning, d.Severity));
     }
 
     [Theory]
-    [InlineData("decimal(5,0)", "{\"v\":1.5}", "rounds 1.5 there to 2 without an error", "Read $.v at a scale that holds every number declared there, or declare it \"integer\", which the generated function checks. Declaring \"multipleOf\": 1 ")]
+    [InlineData("decimal(5,0)", "{\"v\":1.5}", "rounds 1.5 there to 2 without an error", "Read $.v at a scale that holds every number declared there, giving it \"minimum\" and \"maximum\" there first, as no scale holds every number, or declare it \"integer\", which the generated function checks. Declaring \"multipleOf\": 1 ")]
     [InlineData("decimal(38,0)", "{\"v\":1.5}", "rounds 1.5 there to 2 without an error", "or declare it \"integer\"")]
     [InlineData("numeric(9,2)", "{\"v\":1.005}", "rounds 1.005 there to 1.01 without an error", "Declaring \"multipleOf\": 0.01 ")]
     [InlineData("decimal(2,2)", "{\"v\":0.005}", "rounds 0.005 there to 0.01 without an error", "Declaring \"multipleOf\": 0.01 ")]
     [InlineData("decimal(38,10)", "{\"v\":1.00000000005}", "rounds 1.00000000005 there to 1.0000000001 without an error", "Declaring \"multipleOf\": 0.0000000001 ")]
-    [InlineData("money", "{\"v\":1.00005}", "rounds 1.00005 there to 1.0001 without an error, whatever the session's options", "Read $.v as a decimal of a scale that holds every number declared there. Declaring \"multipleOf\": 0.0001 ")]
+    [InlineData("money", "{\"v\":1.00005}", "rounds 1.00005 there to 1.0001 without an error, whatever the session's options", "Read $.v as a decimal of a scale that holds every number declared there, giving it \"minimum\" and \"maximum\" there first, as no scale holds every number. Declaring \"multipleOf\": 0.0001 ")]
     [InlineData("smallmoney", "{\"v\":1.00005}", "rounds 1.00005 there to 1.0001 without an error, whatever the session's options", "Declaring \"multipleOf\": 0.0001 ")]
     [InlineData("real", "{\"v\":0.1}", "rounds 0.1 there to the nearest number a real holds, without an error", "Read $.v as float, which holds every number a caller sends, or declare it \"integer\" with \"minimum\" and \"maximum\" within -16777216 and 16777216, which the generated function checks.")]
     public void Each_type_that_can_t_hold_a_number_is_warned_of_with_its_witness_and_remedy(string type, string witness, string change, string remedy)
@@ -98,7 +98,27 @@ public class DeclaredRoundingTests
 
         Assert.StartsWith($"dbo.p's @p is declared to allow {witness}, which the procedure changes", message);
         Assert.Contains(held, message);
+        Assert.DoesNotContain("no scale holds every number", message);
     }
+
+    /// <summary>
+    /// A number of more than 15 significant digits is never the witness: <c>JSON.stringify</c> writes the double it reads as with other
+    /// digits, so no caller through the generated function sends that text. The bound below is passed over for the maximum moved inward.
+    /// </summary>
+    [Fact]
+    public void A_bound_of_more_than_fifteen_significant_digits_is_not_the_witness()
+    {
+        var message = Assert.Single(Changed(Run(Reads("decimal(9,2)"), Holding("""{ "type": "number", "minimum": 0.12345678901234567, "maximum": 0.2 }"""))));
+
+        Assert.StartsWith("dbo.p's @p is declared to allow {\"v\":0.195}, which the procedure changes", message);
+    }
+
+    [Theory]
+    [InlineData("""{ "enum": [0.1234567890123456] }""")]
+    [InlineData("""{ "const": 0.12345678901234567 }""")]
+    [InlineData("""{ "enum": [1.0000000000000005, 2] }""")]
+    public void A_listed_number_of_more_than_fifteen_significant_digits_is_not_the_witness(string v) =>
+        Assert.Empty(Changed(Run(Reads("decimal(9,2)"), Holding(v))));
 
     [Fact]
     public void A_witness_that_rounds_past_the_range_is_left_to_har2107()

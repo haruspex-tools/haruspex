@@ -103,20 +103,31 @@ internal static partial class ParameterReads
             }
         }
 
-        /// <summary>The rest of a <see cref="Category.Change"/> warning's message: what the read makes of the number, and the remedies.</summary>
-        private static string Changing(Node node, string? type, string path, Candidate witness)
+        /// <summary>
+        /// The rest of a <see cref="Category.Change"/> warning's message: what the read makes of the number, and the remedies. Where
+        /// <paramref name="unbounded"/>, no scale holds every number declared, so the first remedy asks for bounds before it.
+        /// </summary>
+        private static string Changing(Node node, string? type, string path, Candidate witness, bool unbounded)
         {
+            var bound = unbounded ? ", giving it \"minimum\" and \"maximum\" there first, as no scale holds every number" : "";
             var column = node.Converts.FirstOrDefault(c => c.Type.BuiltIn.ToString() == type)?.Type.BuiltIn is { } builtIn ? ScalarType.Of(builtIn) : null;
             const string step = "also ends this warning, as a contract with the procedure's callers, but the generated function doesn't check \"multipleOf\" yet, so a caller that breaks it is still rounded";
             return column?.Family switch
             {
-                TypeFamily.Decimal => $"which rounds {witness.Json} there to {witness.Held} without an error (with NUMERIC_ROUNDABORT on it fails instead, or reads NULL or a value read before where ANSI_WARNINGS and ARITHABORT are off), and the declaration allows such numbers there. Read {path} at a scale that holds every number declared there"
+                TypeFamily.Decimal => $"which rounds {witness.Json} there to {witness.Held} without an error (with NUMERIC_ROUNDABORT on it fails instead, or reads NULL or a value read before where ANSI_WARNINGS and ARITHABORT are off), and the declaration allows such numbers there. Read {path} at a scale that holds every number declared there{bound}"
                     + (column.Scale == 0 ? ", or declare it \"integer\", which the generated function checks." : ".")
                     + $" Declaring \"multipleOf\": {Step(column.Scale)} {step}.",
-                TypeFamily.Money => $"which rounds {witness.Json} there to {witness.Held} without an error, whatever the session's options, and the declaration allows such numbers there. Read {path} as a decimal of a scale that holds every number declared there. Declaring \"multipleOf\": {Step(4)} {step}.",
+                TypeFamily.Money => $"which rounds {witness.Json} there to {witness.Held} without an error, whatever the session's options, and the declaration allows such numbers there. Read {path} as a decimal of a scale that holds every number declared there{bound}. Declaring \"multipleOf\": {Step(4)} {step}.",
                 _ => $"which rounds {witness.Json} there to the nearest number a real holds, without an error, and the declaration allows such numbers there. Read {path} as float, which holds every number a caller sends, or declare it \"integer\" with \"minimum\" and \"maximum\" within -16777216 and 16777216, which the generated function checks.",
             };
         }
+
+        /// <summary>
+        /// Whether the declaration allows numbers without end at the end of <paramref name="steps"/>: a number there with no list of
+        /// values and a side with no bound.
+        /// </summary>
+        private bool Unbounded(List<Step> steps) =>
+            Place(steps).OfType<IrScalar>().Any(t => t.Kind == IrScalarKind.Number && t.Facets?.Values is null && (t.Facets?.Min is null || t.Facets.Max is null));
 
         /// <summary>What the declaration allows at the end of <paramref name="steps"/>, as <see cref="Closed"/> follows them.</summary>
         private List<IrType> Place(List<Step> steps)
