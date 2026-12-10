@@ -155,6 +155,10 @@ public static partial class IrFit
                         Refuse(IrChangeKind.MaxChanged, path, Refusal, IrClaimText.Max(was.Max), IrClaimText.Max(now.Max));
                 }
 
+                // A whole number (0.49) is met by one of an integer format or a decimal of no places, or another whole number.
+                if (was.Whole is not null && now.Whole is null && !IrIntegers.IsInteger(given.Format) && now.Digits is not { Scale: 0 })
+                    Refuse(IrChangeKind.WholeChanged, path, Refusal, IrClaimText.Whole(was.Whole), IrClaimText.Whole(now.Whole));
+
                 // An xml parameter typed by a schema collection, which the IR names but doesn't hold: one that narrows an element fails
                 // the old call under the same name (observed: 6926). Untyped xml takes any well-formed XML, whatever was sent before.
                 if (flow == Flow.Parameters && accepting.Kind == IrScalarKind.Xml && !string.Equals(accepting.Sql, "xml", StringComparison.OrdinalIgnoreCase))

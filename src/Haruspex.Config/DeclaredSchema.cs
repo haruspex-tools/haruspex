@@ -67,9 +67,10 @@ internal sealed class DeclaredSchema
     private readonly SortedSet<string> read = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Whether a number's bounds are read: only in a parameter's declaration, whose generated function checks what a caller sends
-    /// before it is sent, and checks it exactly (docs/decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md).
-    /// Elsewhere they stay unchecked, as before.
+    /// Whether a number's bounds, and that an integer is whole, are read: only in a parameter's declaration, whose generated function
+    /// checks what a caller sends before it is sent, and checks it exactly
+    /// (docs/decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md and
+    /// docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md). Elsewhere they stay unchecked, as before.
     /// </summary>
     private bool bounds;
 
@@ -375,10 +376,10 @@ internal sealed class DeclaredSchema
             },
             "integer" => Bounded(format switch
             {
-                null => new IrScalar(IrScalarKind.Number, null, null),
+                null => Whole(new IrScalar(IrScalarKind.Number, null, null)),
                 "int32" => new IrScalar(IrScalarKind.Number, IrFormat.Int32, null),
                 "int64" => new IrScalar(IrScalarKind.Number, IrFormat.Int64, null),
-                _ => Unchecked(new IrScalar(IrScalarKind.Number, null, null)),
+                _ => Whole(Unchecked(new IrScalar(IrScalarKind.Number, null, null))),
             }),
             "number" => Bounded(format is null ? new IrScalar(IrScalarKind.Number, null, null) : Unchecked(new IrScalar(IrScalarKind.Number, null, null))),
             "boolean" => format is null ? new IrScalar(IrScalarKind.Boolean, null, null) : Unchecked(new IrScalar(IrScalarKind.Boolean, null, null)),
@@ -422,8 +423,13 @@ internal sealed class DeclaredSchema
                 return scalar;
             var lower = Bound(members, "minimum", "exclusiveMinimum", at, lower: true);
             var upper = Bound(members, "maximum", "exclusiveMaximum", at, lower: false);
-            return lower is null && upper is null ? scalar : scalar with { Facets = new IrFacets(Min: lower, Max: upper) };
+            return lower is null && upper is null ? scalar : scalar with { Facets = (scalar.Facets ?? new IrFacets()) with { Min = lower, Max = upper } };
         }
+
+        // An integer of no format, in a parameter's declaration: a whole number of any size, which the generated function checks
+        // exactly. A format of an integer (int32, int64) says it is whole already. Why:
+        // docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md.
+        IrScalar Whole(IrScalar scalar) => bounds ? scalar with { Facets = new IrFacets(Whole: new IrWhole(Fact)) } : scalar;
 
         IrType? Invalid(string other)
         {
@@ -481,7 +487,8 @@ internal sealed class DeclaredSchema
 
     /// <summary>
     /// <c>enum</c> or <c>const</c>: the strings and the numbers it lists, as a value set of each (null when it lists null), within
-    /// the types <c>type</c> gives, if any. A list holding another kind of value is not checked, and the schema is read without it.
+    /// the types <c>type</c> gives, if any, and only whole numbers when they allow <c>integer</c> but not <c>number</c>. A list holding
+    /// another kind of value is not checked, and the schema is read without it.
     /// </summary>
     private (IrType Type, bool Nullable)? Enum(JsonObjectValue schema, string at, string irPath)
     {
@@ -528,6 +535,10 @@ internal sealed class DeclaredSchema
         var variants = new List<IrType>();
         if (strings.Count > 0 && Allows("string"))
             variants.Add(new IrScalar(IrScalarKind.String, null, null, Values(strings)));
+        // An integer is a number whose fractional part is zero, so where the types allow no other number a listed fraction is no value
+        // the declaration allows (decision 0190).
+        if (types.Contains("integer") && !types.Contains("number"))
+            numbers.RemoveAll(n => n.Text.IndexOf('.', StringComparison.Ordinal) is var point and >= 0 && n.Text[(point + 1)..].Any(c => c != '0'));
         if (numbers.Count > 0 && Allows("number", "integer"))
         {
             var int64 = members.TryGetValue("format", out var format) && format.Value is JsonStringValue { Value: "int64" } && types.Contains("integer");

@@ -67,10 +67,13 @@ public sealed record IrDocument(
     /// </summary>
     public string Version => HoldsInferredContent ? CurrentVersion : HoldsUserTypeDefinitions ? UserTypesVersion : HoldsOptionalSide ? OptionalSideVersion : ResetVersion;
 
-    /// <summary>Whether a parameter holds inferred content, or why it isn't inferred (0.49).</summary>
+    /// <summary>Whether a parameter holds inferred content, or why it isn't inferred, or a number is whole (0.49).</summary>
     internal bool HoldsInferredContent => FirstInferredContent(this) is not null;
 
-    /// <summary>The path of the first parameter that holds inferred content or why it isn't inferred (0.49), or null when none does.</summary>
+    /// <summary>
+    /// The path of the first thing 0.49 added that the document holds, or null when it holds none: a parameter's inferred content or
+    /// why it isn't inferred, a key a strict read may require, or a whole number.
+    /// </summary>
     internal static string? FirstInferredContent(IrDocument document)
     {
         for (var i = 0; i < document.Objects.Count; i++)
@@ -93,7 +96,9 @@ public sealed record IrDocument(
             }
         }
 
-        return null;
+        // A whole number (0.49), which a parameter's declared integer gives. Why:
+        // docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md.
+        return IrDocumentScalars.Of(document).FirstOrDefault(s => s.Scalar.Facets?.Whole is not null) is { Path: { } path } ? path + ".whole" : null;
     }
 
     /// <summary>Whether it holds the definition of an <c>xml</c> schema collection, a CLR type or an assembly (0.48).</summary>

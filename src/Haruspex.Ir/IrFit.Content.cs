@@ -438,6 +438,8 @@ public static partial class IrFit
                     var fraction = text.Contains('.', StringComparison.Ordinal);
                     if (IrIntegers.IsInteger(takes.Format) && fraction)
                         return type;
+                    if (now.Whole is not null && WithFraction(text))
+                        return (IrChangeKind.WholeChanged, IrClaimText.Whole(was.Whole), IrClaimText.Whole(now.Whole));
                     if (now.Digits is { } digits && !WithinDigits(text, digits))
                         return (IrChangeKind.DigitsChanged, IrClaimText.Digits(was.Digits), IrClaimText.Digits(now.Digits));
                     var (min, max) = Bounds(takes);
@@ -664,6 +666,11 @@ public static partial class IrFit
                         }
 
                         numbers.AddRange([was.Max?.Value, was.Min?.Value]);
+
+                        // A fraction the application's bounds allow, which a whole number refuses (0.49): a half past the least whole
+                        // number at or above its minimum, or before the greatest at or below its maximum.
+                        if (now.Whole is not null)
+                            numbers.AddRange([Half(was.Min?.Value ?? "0", up: true), Half(was.Max?.Value ?? "0", up: false)]);
                         foreach (var number in numbers.OfType<string>().Select(Canonical).OfType<string>())
                             yield return number;
                         break;
@@ -675,6 +682,37 @@ public static partial class IrFit
             }
 
             private const string BracedGuid = "{6f9619ff-8b86-4011-b42d-00c04fd430c8}";
+
+            /// <summary>
+            /// Half past the least whole number at or above <paramref name="value"/> (<paramref name="up"/>), or half before the greatest at
+            /// or below it, where it is written without an exponent; null otherwise.
+            /// </summary>
+            private static string? Half(string value, bool up)
+            {
+                if (value.Contains('e', StringComparison.OrdinalIgnoreCase))
+                    return null;
+                var point = value.IndexOf('.', StringComparison.Ordinal);
+                var whole = BigInteger.Parse(point < 0 ? value : value[..point], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+                var fractional = point >= 0 && value[(point + 1)..].Any(d => d != '0');
+                var negative = value.StartsWith('-');
+
+                // Truncation moves a fractional value toward zero, so up from a positive one or down from a negative one is a step on.
+                var floor = fractional && negative ? whole - 1 : whole;
+                var ceiling = fractional && !negative ? whole + 1 : whole;
+                var half = up ? (ceiling * 2) + 1 : (floor * 2) - 1;
+                var text = BigInteger.Abs(half / 2).ToString(CultureInfo.InvariantCulture) + ".5";
+                return half < 0 ? "-" + text : text;
+            }
+
+            /// <summary>
+            /// Whether a JSON number's text, written without an exponent as every witness is, has a fractional part that isn't zero:
+            /// <c>1.5</c>, not <c>1.0</c>.
+            /// </summary>
+            private static bool WithFraction(string text)
+            {
+                var point = text.IndexOf('.', StringComparison.Ordinal);
+                return point >= 0 && !text.Contains('e', StringComparison.OrdinalIgnoreCase) && text[(point + 1)..].Any(d => d != '0');
+            }
 
             /// <summary>A number moved by a whole step, where it is written without an exponent; null otherwise.</summary>
             private static string? Step(string value, int by)
@@ -840,6 +878,8 @@ public static partial class IrFit
                 if (sent.Kind != IrScalarKind.Number)
                     return true;
                 if (IrIntegers.IsInteger(takes.Format) && !IrIntegers.IsInteger(sent.Format))
+                    return false;
+                if (now.Whole is not null && was.Whole is null && !IrIntegers.IsInteger(sent.Format) && was.Digits is not { Scale: 0 })
                     return false;
                 if (now.Digits is { } digits && !(was.Digits is { } own2 && own2.Scale <= digits.Scale && own2.Precision - own2.Scale <= digits.Precision - digits.Scale))
                     return false;

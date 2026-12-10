@@ -136,6 +136,9 @@ public static class IrClaimText
     /// <summary>An upper bound: <c>at most 100</c> or <c>less than 100</c>, or <c>none</c>.</summary>
     public static string Max(IrBound? bound) => bound is null ? "none" : (bound.Inclusive ? "at most " : "less than ") + bound.Value;
 
+    /// <summary>Whether a number is whole (0.49): <c>a whole number</c>, or <c>any number</c>.</summary>
+    public static string Whole(IrWhole? whole) => whole is null ? "any number" : "a whole number";
+
     /// <summary>How many items an array has: <c>at least 1</c>, <c>at most 3</c>, <c>1 to 3</c>, or <c>any</c>.</summary>
     public static string Items(int? min, int? max) => (min, max) switch
     {

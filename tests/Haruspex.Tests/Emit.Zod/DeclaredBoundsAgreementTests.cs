@@ -1,17 +1,12 @@
 using System.Globalization;
-using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
-using Haruspex.Emit.Zod;
-using Haruspex.Emit.Zod.Model;
-using Haruspex.Ir;
 
 namespace Haruspex.Tests.Emit.Zod;
 
 /// <summary>
 /// The generated check of a parameter's declared bounds gives the declaration's own verdict, for every double a caller may pass:
 /// each schema's verdict in Node, against the pinned Zod, on a double, equals <see cref="DeclaredSchemaCheck"/>'s on the text the
-/// generated function sends, which <c>JSON.stringify</c> writes (<c>tests/emit-check/src/declared-bounds.mjs</c>). The doubles are
+/// generated function sends, which <c>JSON.stringify</c> writes (<see cref="DeclaredAgreement"/>). The doubles are
 /// the bounds' own and their neighbours, the edges of what a double holds, and random ones from a seed, which
 /// <c>HARUSPEX_BOUNDS_SEED</c> sets (6189 when unset) and every failure names.
 /// Why: docs/decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md.
@@ -54,68 +49,10 @@ public class DeclaredBoundsAgreementTests
     public void A_declared_bound_s_generated_check_gives_the_declaration_s_verdict_on_the_text_sent()
     {
         var seed = Environment.GetEnvironmentVariable("HARUSPEX_BOUNDS_SEED") is { Length: > 0 } text ? int.Parse(text, CultureInfo.InvariantCulture) : 6189;
-        using var dir = new TempDirectory();
-        var declarations = new List<(ParameterDeclaration Declaration, string Form)>();
-        var parameters = new StringBuilder();
-        for (var i = 0; i < Numbers.Length; i++)
-        {
-            // Each number twice: a key of an object, a named type's field; and an array's items, lowered where the parameter is.
-            dir.File($"schemas/o{i}.schema.json", $$"""{ "type": "object", "properties": { "v": {{Numbers[i]}} }, "required": ["v"] }""");
-            dir.File($"schemas/a{i}.schema.json", $$"""{ "type": "array", "items": {{Numbers[i]}} }""");
-            parameters.Append(CultureInfo.InvariantCulture, $"\"shop.o{i}.@lines\": {{ \"jsonSchema\": \"schemas/o{i}.schema.json\" }}, \"shop.a{i}.@lines\": {{ \"jsonSchema\": \"schemas/a{i}.schema.json\" }},");
-        }
-
-        var read = ConfigReader.Read(Encoding.UTF8.GetBytes($$"""{ "parameters": { {{parameters.ToString().TrimEnd(',')}} } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path);
-        Assert.DoesNotContain(read.Diagnostics, d => d.IsError);
-        Assert.DoesNotContain(read.Diagnostics, d => d.Code == ConfigCodes.UncheckedKeyword);
-        var byOwner = read.Expected().Parameters.ToDictionary(p => p.Owner.Name, StringComparer.Ordinal);
-        for (var i = 0; i < Numbers.Length; i++)
-        {
-            declarations.Add((byOwner[$"o{i}"], "object"));
-            declarations.Add((byOwner[$"a{i}"], "array"));
-        }
-
         var values = Values(new Random(seed));
-        var document = new IrDocument(
-            new IrSource("tsql"),
-            [.. declarations.Select(d => new IrObject($"shop.{d.Declaration.Owner.Name}", d.Declaration.Owner.Name, IrObjectKind.Procedure, "p.sql:1:1", [Lines(d.Declaration)], []))],
-            declarations.SelectMany(d => d.Declaration.Types.Select(t => (Name: Settled(d.Declaration), t.Value))).ToDictionary(t => t.Name, t => t.Value),
-            []);
-        var cases = new JsonObject
-        {
-            ["schemas"] = new JsonArray([.. declarations.Select(d => new JsonObject { ["schema"] = ZodModule.SchemaOf(ZodModule.ParametersOf(d.Declaration.Owner.Name)), ["key"] = "lines", ["form"] = d.Form })]),
-            ["values"] = new JsonArray([.. values.Select(v => (JsonNode)BitConverter.DoubleToUInt64Bits(v).ToString("x16", CultureInfo.InvariantCulture))]),
-        };
-
-        var verdicts = Run(ZodEmitter.Emit(document).Expected(), cases);
-        var wrong = new List<string>();
-        for (var s = 0; s < declarations.Count; s++)
-        {
-            var (declaration, form) = declarations[s];
-            for (var v = 0; v < values.Count; v++)
-            {
-                var (accepted, sent) = (verdicts[s][v][0].GetBoolean(), verdicts[s][v][1].GetString()!);
-                var allowed = declaration.Allows(sent);
-                if (allowed != accepted)
-                    wrong.Add($"{Numbers[s / 2]} as {form}: {sent} ({values[v].ToString("R", CultureInfo.InvariantCulture)}) is {(accepted ? "accepted" : "refused")} by Zod, {(allowed is { } a ? a ? "allowed" : "refused" : "can't say")} by the declaration");
-            }
-        }
-
+        var wrong = DeclaredAgreement.Differences(Numbers, values);
         Assert.True(wrong.Count == 0, $"Seed {seed}: {wrong.Count} verdicts differ, the first:\n{string.Join('\n', wrong.Take(20))}");
     }
-
-    /// <summary>
-    /// The parameter <c>@lines</c>, <c>nvarchar(max)</c>, declared to hold <paramref name="declaration"/>'s JSON, its object type
-    /// named as the config's naming would name it (<see cref="Settled"/>).
-    /// </summary>
-    private static IrParameter Lines(ParameterDeclaration declaration) =>
-        new("@lines", new IrScalar(IrScalarKind.String, null, "nvarchar(max)"), false, new IrPassedIn())
-        {
-            Content = declaration.Content is IrRef ? new IrRef(Settled(declaration)) : declaration.Content,
-        };
-
-    /// <summary>The name of a declaration's one object type, an identifier: <c>O3Lines</c>.</summary>
-    private static string Settled(ParameterDeclaration declaration) => "O" + declaration.Owner.Name[1..] + "Lines";
 
     /// <summary>
     /// The doubles asked about: each bound's nearest double and the two either side; the edges of what a double holds; integers
@@ -169,28 +106,4 @@ public class DeclaredBoundsAgreementTests
         return [.. values.Where(double.IsFinite)];
     }
 #pragma warning restore CA5394
-
-    /// <summary>Runs <c>declared-bounds.mjs</c> on <paramref name="cases"/> against <paramref name="module"/>, and reads its verdicts.</summary>
-    private static JsonElement Run(string module, JsonObject cases)
-    {
-        EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the declared bounds' verdicts were not observed");
-        EmitCheckPackage.EnsureInstalled(RepositoryPaths.EmitCheck);
-
-        // Under accept/, which git ignores, so that the module's import of zod resolves to the package's own.
-        var folder = Path.Combine(RepositoryPaths.EmitCheck, "accept", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
-        try
-        {
-            File.WriteAllText(Path.Combine(folder, "module.ts"), module);
-            File.WriteAllText(Path.Combine(folder, "cases.json"), cases.ToJsonString());
-            Assert.True(
-                EmitCheckPackage.TryRun("node", [Path.Combine("src", "declared-bounds.mjs"), folder], RepositoryPaths.EmitCheck, out var output, out var why),
-                $"The declared bounds were not run ({why}):\n{output}");
-            return JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "verdicts.json"))).RootElement.Clone();
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-    }
 }

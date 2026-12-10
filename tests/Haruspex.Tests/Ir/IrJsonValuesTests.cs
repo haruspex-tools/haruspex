@@ -76,6 +76,17 @@ public class IrJsonValuesTests
     public void An_integer_format_takes_its_range_and_no_fraction(string json, IrJsonAnswer answer) =>
         Assert.Equal(answer, Admits(json, Number(IrFormat.Int16)));
 
+    /// <summary>A whole number has a zero fractional part, so <c>1.0</c> is one; an exponent isn't read. Why: decision 0190.</summary>
+    [Theory]
+    [InlineData("1", IrJsonAnswer.Yes)]
+    [InlineData("1.0", IrJsonAnswer.Yes)]
+    [InlineData("-12.000", IrJsonAnswer.Yes)]
+    [InlineData("1.5", IrJsonAnswer.No)]
+    [InlineData("0.01", IrJsonAnswer.No)]
+    [InlineData("1e0", IrJsonAnswer.CantSay)]
+    public void A_whole_number_takes_a_fraction_of_zeros_and_no_other(string json, IrJsonAnswer answer) =>
+        Assert.Equal(answer, Admits(json, Number() with { Facets = new IrFacets(Whole: new IrWhole(Type)) }));
+
     [Theory]
     [InlineData("1234567.89", IrJsonAnswer.Yes)]
     [InlineData("0.001", IrJsonAnswer.No)]

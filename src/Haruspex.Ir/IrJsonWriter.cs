@@ -896,6 +896,13 @@ public static class IrJsonWriter
                 json.WriteString("fold", values.Fold);
             json.WriteEndObject();
         }
+
+        if (facets.Whole is { } whole)
+        {
+            json.WriteStartObject("whole");
+            WriteSource(json, whole.From);
+            json.WriteEndObject();
+        }
     }
 
     private static void WriteBound(Utf8JsonWriter json, string name, IrBound? bound)

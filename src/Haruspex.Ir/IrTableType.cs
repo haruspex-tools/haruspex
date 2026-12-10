@@ -65,6 +65,7 @@ public sealed record IrTableType(string Schema, string Name, EquatableArray<IrTa
             Min = facets.Min is { } min ? min with { From = nowhere } : null,
             Max = facets.Max is { } max ? max with { From = nowhere } : null,
             Values = facets.Values is { } values ? values with { From = [] } : null,
+            Whole = facets.Whole is { } whole ? whole with { From = nowhere } : null,
         };
     }
 

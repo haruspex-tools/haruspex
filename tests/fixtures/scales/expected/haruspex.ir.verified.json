@@ -1,5 +1,5 @@
 {
-  "irVersion": "0.46",
+  "irVersion": "0.49",
   "source": {
     "dialect": "tsql",
     "writtenBy": {
@@ -336,6 +336,11 @@
               "from": {
                 "declared": "yard.count_bays.@load"
               }
+            },
+            "whole": {
+              "from": {
+                "declared": "yard.count_bays.@load"
+              }
             }
           },
           "presence": "optional",
@@ -394,7 +399,12 @@
         {
           "name": "pallets",
           "type": {
-            "kind": "number"
+            "kind": "number",
+            "whole": {
+              "from": {
+                "declared": "yard.count_pallets.@load"
+              }
+            }
           },
           "presence": "optional",
           "nullable": false

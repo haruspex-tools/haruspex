@@ -24,6 +24,6 @@ internal static class ZodParts
         ZodExpression.ArrayLiteral array => array.Items,
         ZodExpression.ObjectLiteral obj => obj.Properties.Select(p => p.Value),
         ZodExpression.Name or ZodExpression.Number or ZodExpression.Text or ZodExpression.Boolean or ZodExpression.PaddedValues or ZodExpression.PowerOfTen or ZodExpression.Canonical
-            or ZodExpression.BigIntLiteral or ZodExpression.Pattern or ZodExpression.TextRange or ZodExpression.UnitsAtMost or ZodExpression.Utf8BytesAtMost or ZodExpression.IntegerTextRange => [],
+            or ZodExpression.BigIntLiteral or ZodExpression.Pattern or ZodExpression.TextRange or ZodExpression.UnitsAtMost or ZodExpression.Utf8BytesAtMost or ZodExpression.IntegerTextRange or ZodExpression.WholeNumber => [],
     };
 }

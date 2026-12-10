@@ -170,6 +170,9 @@ public enum IrChangeKind
     /// <summary>A number's upper bound changed.</summary>
     MaxChanged,
 
+    /// <summary>A number became, or stopped being, a whole number (0.49).</summary>
+    WholeChanged,
+
     /// <summary>The fewest or most items an array has changed.</summary>
     ItemsBoundsChanged,
 

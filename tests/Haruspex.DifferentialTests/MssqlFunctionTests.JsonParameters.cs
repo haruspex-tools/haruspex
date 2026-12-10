@@ -157,6 +157,37 @@ public partial class MssqlFunctionTests
             past.Select(r => (r.Error!.Name, string.Join(".", Assert.Single(r.Error.Issues).Path))));
     }
 
+    private const string WeighAxles = """
+        CREATE PROCEDURE outlet.weigh_axles @load nvarchar(200)
+        AS SELECT CONVERT(varchar(40), axles) AS axles FROM OPENJSON(@load) WITH (axles decimal(38,0) '$.axles');
+        """;
+
+    /// <summary>
+    /// A declared integer is checked whole before anything is sent, at any size
+    /// (docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md): 2^60, which <c>.int()</c> would refuse, reaches
+    /// the server as <c>JSON.stringify</c> writes it, and is stored exactly; 1.5, which the <c>decimal(38,0)</c> column would round to 2
+    /// without an error (<c>DeclaredIntegerObservationTests</c>), is refused with no connection touched.
+    /// </summary>
+    [Fact]
+    public async Task A_declared_integer_lets_a_whole_number_past_2_53_reach_the_server_and_refuses_a_fraction_before_the_connection()
+    {
+        using var dir = new TempDirectory();
+        dir.File("db/schema.sql", "CREATE SCHEMA outlet;");
+        dir.File("db/weigh_axles.sql", WeighAxles);
+        dir.File("schemas/load.schema.json", """{ "type": "object", "required": ["axles"], "properties": { "axles": { "type": "integer" } } }""");
+        var project = SqlProject.Load(Path.Combine(dir.Path, "db"));
+        Assert.Empty(project.Diagnostics);
+        var config = ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "parameters": { "outlet.weigh_axles.@load": { "jsonSchema": "schemas/load.schema.json" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path).Expected();
+        var module = project.Infer(project.Procedures, config).Expected();
+
+        var whole = Assert.Single(await Run(module, [WeighAxles], new GeneratedFunctions.Call("whole", "weighAxles", Params(("load", Params(("axles", 1152921504606846976d)))))));
+        var fraction = Assert.Single(await Run(module, [WeighAxles], new GeneratedFunctions.Call("fraction", "weighAxles", Params(("load", Params(("axles", 1.5)))), Db: "untouchable")));
+
+        Assert.Null(whole.Error);
+        Assert.Equal("1152921504606847000", whole.Value!.Value[0].GetProperty("axles").GetString());
+        Assert.Equal(("HaruspexParameterError", "load.axles"), (fraction.Error!.Name, string.Join(".", Assert.Single(fraction.Error.Issues).Path)));
+    }
+
     private const string ReadBadge = """
         CREATE PROCEDURE outlet.read_badge @badge varchar(200) AS
         IF @badge IS NULL RETURN;

@@ -224,7 +224,7 @@ export const EarlyExitLinesSchema = z.looseObject({
    * May be left out: the schema a parameter is declared to hold doesn't require the key; or no read of a parameter's JSON certain to run requires the key.
    * Why: haruspex explain EarlyExitLines skip
    */
-  skip: z.number().optional(),
+  skip: z.number().refine((value) => Number.isInteger(value), { error: "Not a whole number" }).optional(),
   /**
    * May be left out: the schema a parameter is declared to hold doesn't require the key; or no read of a parameter's JSON certain to run requires the key.
    * Why: haruspex explain EarlyExitLines items
@@ -456,7 +456,7 @@ export const NarrowLinesLinesSchema = z.object({
    * May be left out: the schema a parameter is declared to hold doesn't require the key; or no read of a parameter's JSON certain to run requires the key.
    * Why: haruspex explain NarrowLinesLines qty
    */
-  qty: z.number().min(-2147483648).max(2147483647).optional(),
+  qty: z.number().min(-2147483648).max(2147483647).refine((value) => Number.isInteger(value), { error: "Not a whole number" }).optional(),
 })
 export type NarrowLinesLines = z.infer<typeof NarrowLinesLinesSchema>
 

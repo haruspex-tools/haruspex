@@ -72,7 +72,7 @@ public partial class IrJsonReaderTests
 
         Assert.Equal("$.irVersion", e.Path);
         Assert.Equal(
-            "$.irVersion is \"0.49\", which labels a document in which a parameter has inferred content or says why it hasn't, and in this one none does. One in which none does is labelled 0.48.",
+            "$.irVersion is \"0.49\", which labels a document in which a parameter has inferred content or says why it hasn't, or a number is whole, and in this one none does. One in which none does is labelled 0.48.",
             e.Message);
     }
 

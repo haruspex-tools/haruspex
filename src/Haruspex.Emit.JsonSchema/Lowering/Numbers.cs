@@ -69,8 +69,13 @@ internal static class Numbers
                 break;
 
             default:
-                schema = Exact(facets) ?? Bound(Bound(Schema.OfType("number"), facets?.Min, null, lower: true, notes), facets?.Max, null, lower: false, notes);
+            {
+                // A whole number (0.49) is an integer, so its exclusive bound is the inclusive one a whole step inside. Why:
+                // docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md.
+                int? scale = facets?.Whole is null ? null : 0;
+                schema = Exact(facets) ?? Bound(Bound(Schema.OfType(scale is null ? "number" : "integer"), facets?.Min, scale, lower: true, notes), facets?.Max, scale, lower: false, notes);
                 break;
+            }
         }
 
         return schema.Noted(notes);

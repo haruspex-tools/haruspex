@@ -37,7 +37,7 @@ public class ZodDeclaredBoundsTests
     [InlineData(null, "-999.99", true, "-0.000001", true, "z.number().min(-999.99).max(-0.000001)")]
     [InlineData(IrFormat.Int32, "-1000000000000", true, "10", true, "z.int32().min(-1000000000000).max(10)")]
     [InlineData(IrFormat.Int32, "2.5", false, null, false, "z.int32().gt(2.5)")]
-    [InlineData(IrFormat.Int64, "0", true, null, false, "z.number().min(0)")]
+    [InlineData(IrFormat.Int64, "0", true, null, false, "z.number().min(0).refine((value) => Number.isInteger(value), { error: \"Not a whole number\" })")]
     public void A_declared_bound_is_checked_as_written_beside_its_format_s_range(IrFormat? format, string? min, bool minInclusive, string? max, bool maxInclusive, string zod) =>
         Assert.Equal(zod, Field(Emitted(Number(format, min is null ? null : At(min, minInclusive), max is null ? null : At(max, maxInclusive)))));
 

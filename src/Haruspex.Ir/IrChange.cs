@@ -73,6 +73,7 @@ public readonly record struct IrChange(IrChangeKind Kind, string Object, string 
         IrChangeKind.DigitsChanged => $"digits changed from {Before} to {After}",
         IrChangeKind.MinChanged => $"lower bound changed from {Before} to {After}",
         IrChangeKind.MaxChanged => $"upper bound changed from {Before} to {After}",
+        IrChangeKind.WholeChanged => $"changed from {Before} to {After}",
         IrChangeKind.ItemsBoundsChanged => $"number of items changed from {Before} to {After}",
         IrChangeKind.ValuesAdded => $"value set grew: added {After}",
         IrChangeKind.ValuesRemoved => $"value set shrank: removed {Before}",

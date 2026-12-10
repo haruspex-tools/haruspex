@@ -9,7 +9,8 @@ a document in which a side says `optional` ([decision 0166](../../docs/decisions
 one that holds the definition of an `xml` schema collection or a CLR type
 ([decision 0170](../../docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md)), and 0.49
 only one in which a parameter's JSON is inferred or says why it isn't
-([decision 0181](../../docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)). The reader
+([decision 0181](../../docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)), or a number is whole
+([decision 0190](../../docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)). The reader
 refuses rather than migrates; the guide's chapter [The IR as a contract](../../docs/internals/10-the-ir-as-a-contract.md) says
 why.
 

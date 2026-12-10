@@ -237,8 +237,8 @@
       "type": "object",
       "properties": {
         "skip": {
-          "description": "May be left out whatever its value. May be left out: the schema a parameter is declared to hold doesn't require the key; or no read of a parameter's JSON certain to run requires the key. Why: haruspex explain EarlyExitLines skip",
-          "type": "number"
+          "description": "Facts: whole from the declaration of ship.early_exit.@lines. May be left out whatever its value. May be left out: the schema a parameter is declared to hold doesn't require the key; or no read of a parameter's JSON certain to run requires the key. Why: haruspex explain EarlyExitLines skip",
+          "type": "integer"
         },
         "items": {
           "description": "May be left out whatever its value. May be left out: the schema a parameter is declared to hold doesn't require the key; or no read of a parameter's JSON certain to run requires the key. Why: haruspex explain EarlyExitLines items",
@@ -588,8 +588,8 @@
           "type": "string"
         },
         "qty": {
-          "description": "Facts: min and max from the declaration of ship.narrow_lines.@lines. May be left out whatever its value. May be left out: the schema a parameter is declared to hold doesn't require the key; or no read of a parameter's JSON certain to run requires the key. Why: haruspex explain NarrowLinesLines qty",
-          "type": "number",
+          "description": "Facts: min, max and whole from the declaration of ship.narrow_lines.@lines. May be left out whatever its value. May be left out: the schema a parameter is declared to hold doesn't require the key; or no read of a parameter's JSON certain to run requires the key. Why: haruspex explain NarrowLinesLines qty",
+          "type": "integer",
           "minimum": -2147483648,
           "maximum": 2147483647
         }

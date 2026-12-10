@@ -167,6 +167,13 @@ internal abstract record ZodExpression
     public sealed record IntegerTextRange(string Least, string Greatest) : ZodExpression;
 
     /// <summary>
+    /// A predicate on a number, <c>(value) =&gt; Number.isInteger(value)</c>, for <c>.refine</c>: the number is whole, of any size,
+    /// where <c>.int()</c> takes only safe integers. Why:
+    /// docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md.
+    /// </summary>
+    public sealed record WholeNumber : ZodExpression;
+
+    /// <summary>
     /// A predicate on a string, <c>(value) =&gt; new TextEncoder().encode(value).length &lt;= n</c>, for <c>.refine</c>: at most
     /// <paramref name="Bytes"/> bytes of UTF-8, as a <c>varchar(n)</c> in a UTF-8 collation counts them.
     /// </summary>
