@@ -292,3 +292,6 @@ rowset.string_split
 rowset.regexp_matches
 rowset.regexp_split_to_table
 rowset.ai_generate_chunks
+rowset.fn_my_permissions
+rowset.fn_builtin_permissions
+rowset.fn_get_audit_file

@@ -1,0 +1,38 @@
+using Haruspex.Collections;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
+
+namespace Haruspex.SqlServer.Semantics;
+
+/// <summary>
+/// A call in FROM of one of the security rowset functions, <c>sys.fn_my_permissions(NULL, N'DATABASE') AS p</c>,
+/// <c>sys.fn_builtin_permissions(DEFAULT)</c> or <c>sys.fn_get_audit_file(@files, DEFAULT, DEFAULT)</c>, with <c>sys.</c> or
+/// without a schema. Without one it is still the server's own, whatever function of that name the project defines in
+/// <c>dbo</c> or the caller's schema (observed: A_bare_fn_name_is_the_system_rowset_whatever_the_project_defines). The two
+/// permission rowsets have fixed columns; <c>fn_get_audit_file</c>'s depend on the server's version, so they are not listed.
+/// </summary>
+/// <param name="Syntax">The call.</param>
+/// <param name="Arguments">The scope its arguments are read in.</param>
+/// <param name="Function">Which of the three it calls.</param>
+public sealed record SecurityRowsetCall(SchemaObjectFunctionTableReference Syntax, QueryScope Arguments, BuiltInFunction Function)
+    : RelationSymbol(Syntax?.Alias?.Value ?? Syntax?.SchemaObject.BaseIdentifier.Value ?? "", ColumnsOf(Function))
+{
+    /// <summary>
+    /// The security rowset a name in FROM calls: <c>sys.</c> and one of the three, or one of the three alone; null for any
+    /// other, a name with a database or server among them, which is not modelled.
+    /// </summary>
+    public static BuiltInFunction? Called(SchemaObjectName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var system = name.ServerIdentifier is null && name.DatabaseIdentifier is null
+            && (name.SchemaIdentifier is null || name.SchemaIdentifier.Value.Equals("sys", StringComparison.OrdinalIgnoreCase));
+        return system && BuiltInFunctions.Named(name.BaseIdentifier.Value, FunctionForm.Rowset) is { } function
+            && (function == RowsetFunctions.FnMyPermissions || function == RowsetFunctions.FnBuiltinPermissions || function == RowsetFunctions.FnGetAuditFile)
+            ? function
+            : null;
+    }
+
+    private static EquatableArray<string>? ColumnsOf(BuiltInFunction? function) =>
+        function == RowsetFunctions.FnMyPermissions ? ["entity_name", "subentity_name", "permission_name"]
+        : function == RowsetFunctions.FnBuiltinPermissions ? ["class_desc", "permission_name", "type", "covering_permission_name", "parent_class_desc", "parent_covering_permission_name"]
+        : null;
+}

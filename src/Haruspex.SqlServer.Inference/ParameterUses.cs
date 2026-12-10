@@ -341,8 +341,12 @@ internal sealed class ParameterUses(DatabaseModel model, SourceSpan source, Bind
                 Found.Add((name, node.Parameters));
         }
 
-        public override void Visit(SchemaObjectFunctionTableReference node) =>
-            Found.Add((SyntaxReader.Name(node.SchemaObject), node.Parameters));
+        /// <summary>A table function's call; a security rowset's, the server's own however it is named, is none of the project's.</summary>
+        public override void Visit(SchemaObjectFunctionTableReference node)
+        {
+            if (SecurityRowsetCall.Called(node.SchemaObject) is null)
+                Found.Add((SyntaxReader.Name(node.SchemaObject), node.Parameters));
+        }
 
         /// <summary>Only the root's own query: a subquery or a derived table is read when the typer reads it.</summary>
         public override void ExplicitVisit(QuerySpecification node)

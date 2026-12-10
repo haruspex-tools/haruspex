@@ -114,7 +114,7 @@ internal static partial class CoveragePage
         }
 
         var documented = functions.Names.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var others = Typer.FunctionTable.Where(t => !documented.Contains(t.Function.Name)).ToList();
+        var others = Typer.FunctionTable.Where(t => !documented.Contains(t.Function.Name) && !documented.Contains(SysSchema + t.Function.Name)).ToList();
         if (others.Count > 0)
         {
             page.Append("### In the catalogue, not in the reference's list of functions\n\n")
@@ -124,7 +124,28 @@ internal static partial class CoveragePage
                 page.Append(Typed(row.Function.Name.ToUpperInvariant(), row));
             page.Append('\n');
         }
+
+        page.Append("### On SQL Server 2025, not in the reference's list\n\n")
+            .Append("Functions this version has that the list above leaves out, with what haruspex gives for a call of each.\n\n")
+            .Append(TableHead);
+        foreach (var name in Unlisted)
+        {
+            var body = FunctionProbes.For(name, "");
+            page.Append($"| `{name}` | | {NotModelled(probed[body], body)} | | |\n");
+        }
+
+        page.Append('\n');
     }
+
+    /// <summary>
+    /// Functions SQL Server 2025 has that the reference's list leaves out (observed: <c>OBJECT_ID</c> finds each, in
+    /// Fn_get_audit_file_gives_the_columns_of_the_servers_version_whatever_the_level): listed so that what haruspex gives for each
+    /// is on the page too.
+    /// </summary>
+    public static readonly string[] Unlisted = ["sys.fn_get_audit_file_v2"];
+
+    /// <summary>The schema the reference names the security rowsets in (<c>sys.fn_my_permissions</c>); the catalogue names them without it.</summary>
+    private const string SysSchema = "sys.";
 
     private const string TableHead = "| Function | Code | Gives | NULL besides its arguments | Observed in |\n|---|---|---|---|---|\n";
 
@@ -187,7 +208,7 @@ internal static partial class CoveragePage
 
     /// <summary>The rows of the function table for each form of a function of this name; none when the catalogue lacks it.</summary>
     public static IEnumerable<FunctionTyping> Rows(string name) =>
-        Typer.FunctionTable.Where(t => t.Function.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        Typer.FunctionTable.Where(t => t.Function.Name.Equals(name, StringComparison.OrdinalIgnoreCase) || (SysSchema + t.Function.Name).Equals(name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The probe of a documented function, in the first category that lists it.</summary>
     public static string Probe(string name, DocumentedFunctions functions) =>

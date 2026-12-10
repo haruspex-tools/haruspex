@@ -25,6 +25,7 @@ public partial class CoveragePageTests
     private static readonly Lazy<IReadOnlyDictionary<string, IReadOnlyList<IrUnknownReason>>> Probed = new(() =>
     {
         var bodies = Functions.Names.Where(n => !CoveragePage.Rows(n).Any()).Select(n => CoveragePage.Probe(n, Functions))
+            .Concat(CoveragePage.Unlisted.Select(n => FunctionProbes.For(n, "")))
             .Concat(Syntax.Entries.Where(e => Run.Contains(e.Claim)).SelectMany(e => e.Examples))
             .Distinct(StringComparer.Ordinal)
             .Where(b => ScriptDomNodes.In(b).Constructs is not null)

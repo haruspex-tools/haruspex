@@ -60,6 +60,7 @@ internal sealed partial class Typer
         XmlNodesCall nodes => MaskedByArguments([nodes.Target], scope.In(nodes.Arguments), XmlNodes(nodes, scope.In(nodes.Arguments)), nodes.Syntax),
         SplitCall split => MaskedByArguments(split.Syntax.Parameters, scope.In(split.Arguments), StringSplit(split, scope.In(split.Arguments)), split.Syntax),
         RegexpTableCall regexp => MaskedByArguments(regexp.Syntax.Parameters, scope.In(regexp.Arguments), RegexpTable(regexp, scope.In(regexp.Arguments)), regexp.Syntax),
+        SecurityRowsetCall security => MaskedByArguments(security.Syntax.Parameters, scope.In(security.Arguments), SecurityRowset(security, scope.In(security.Arguments)), security.Syntax),
         TemporaryTable temporary => Temporary(temporary.Local, scope.State),
         TableVariable variable => AsWritten(variable.Local, TableVariableValues(variable.Declaration), scope.State, variable.Declaration),
         PivotTable pivot => Pivot(pivot, scope),
