@@ -19,7 +19,8 @@ namespace Haruspex.Config;
 /// <c>enum</c>, <c>const</c>, <c>properties</c>, <c>required</c>, <c>additionalProperties</c>, <c>minProperties</c>,
 /// <c>maxProperties</c>, <c>dependentRequired</c>, <c>items</c> (a schema), <c>prefixItems</c>, <c>minItems</c>, <c>maxItems</c>,
 /// <c>uniqueItems</c>, <c>minLength</c>, <c>maxLength</c> (in code points), <c>minimum</c>, <c>maximum</c>,
-/// <c>exclusiveMinimum</c>, <c>exclusiveMaximum</c> (numbers, compared exactly as their texts write them), <c>format</c> of a string as <c>date</c>, <c>date-time</c> or
+/// <c>exclusiveMinimum</c>, <c>exclusiveMaximum</c> (numbers, compared exactly as their texts write them), <c>multipleOf</c> (the
+/// value divided by the step an integer, exactly, as <see cref="JsonNumber.IsMultipleOf"/> says), <c>format</c> of a string as <c>date</c>, <c>date-time</c> or
 /// <c>uuid</c>, <c>allOf</c>, <c>anyOf</c>, <c>oneOf</c>, <c>not</c>, <c>if</c>, <c>then</c>, <c>else</c>, and <c>$ref</c> to a
 /// local file or pointer, as <see cref="DeclaredSchema"/> follows it. Annotations are ignored. Any other keyword where it
 /// applies, a <c>$ref</c> with keywords beside it (which older drafts ignore), a keyword written as an older draft writes it
@@ -159,6 +160,7 @@ internal sealed partial record DeclaredSchemaCheck(SchemaDocument Start, JsonVal
             "maximum" => Compare(argument, value, c => c <= 0),
             "exclusiveMinimum" => Compare(argument, value, c => c > 0),
             "exclusiveMaximum" => Compare(argument, value, c => c < 0),
+            "multipleOf" => Number(argument) is { } step && Number(value) is { } n ? n.IsMultipleOf(step) : null,
             "allOf" => argument is JsonArrayValue { Items.Count: > 0 } all ? All([.. all.Items.Select(s => Check(s, document, value))]) : null,
             "anyOf" => argument is JsonArrayValue { Items.Count: > 0 } any ? Any([.. any.Items.Select(s => Check(s, document, value))]) : null,
             "oneOf" => argument is JsonArrayValue { Items.Count: > 0 } one ? One([.. one.Items.Select(s => Check(s, document, value))]) : null,

@@ -1,12 +1,16 @@
 parameter yard.charge_fee @charge at procedures/charge_fee.sql:2:34
+parameter yard.count_axles @load at procedures/count_axles.sql:2:35
 parameter yard.count_bays @load at procedures/count_bays.sql:2:34
 parameter yard.count_pallets @load at procedures/count_pallets.sql:2:37
 parameter yard.log_drift @gauge at procedures/log_drift.sql:2:33
+parameter yard.price_ticket @ticket at procedures/price_ticket.sql:2:36
 parameter yard.read_gauge @gauge at procedures/read_gauge.sql:2:34
 parameter yard.weigh_load @load at procedures/weigh_load.sql:2:34
 procedure yard.charge_fee at procedures/charge_fee.sql:2:1
+procedure yard.count_axles at procedures/count_axles.sql:2:1
 procedure yard.count_bays at procedures/count_bays.sql:2:1
 procedure yard.count_pallets at procedures/count_pallets.sql:2:1
 procedure yard.log_drift at procedures/log_drift.sql:2:1
+procedure yard.price_ticket at procedures/price_ticket.sql:2:1
 procedure yard.read_gauge at procedures/read_gauge.sql:2:1
 procedure yard.weigh_load at procedures/weigh_load.sql:2:1

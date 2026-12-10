@@ -53,6 +53,14 @@ public static class InferenceCodes
     /// </summary>
     public static DiagnosticCode DeclaredJsonRefused { get; } = new(2107, DiagnosticSeverity.Warning, "A declared JSON parameter the procedure refuses");
 
+    /// <summary>
+    /// A procedure's parameter declared to hold JSON of a schema that allows a number a <c>WITH</c> column certain to run can't hold:
+    /// a digit past a decimal's or money's scale, or a number a <c>real</c> can't hold. The call goes on with another number. The
+    /// message quotes the value, which the schema as written allows, and what the read makes of it. The declaration still types the
+    /// parameter.
+    /// </summary>
+    public static DiagnosticCode DeclaredJsonChanged { get; } = new(2108, DiagnosticSeverity.Warning, "A declared JSON parameter the procedure changes");
+
     /// <summary>An unknown for <see cref="IrUnknownReason.UnsupportedStatement"/>.</summary>
     public static DiagnosticCode UnsupportedStatement { get; } = Unknown(2001, "A statement that isn't modelled yet");
 

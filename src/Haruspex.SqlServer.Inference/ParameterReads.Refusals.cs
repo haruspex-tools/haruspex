@@ -48,7 +48,9 @@ internal static partial class ParameterReads
     /// <param name="Path">The place, as the message writes it.</param>
     /// <param name="Witnesses">Each witness, as the JSON text sent.</param>
     /// <param name="Message">The warning's text.</param>
-    internal sealed record Refusal(Cause By, string Path, EquatableArray<string> Witnesses, string Message);
+    /// <param name="Changes">Whether the read changes the witness, going on with another number (HAR2108, decision 0192), rather than
+    /// failing on it (HAR2107).</param>
+    internal sealed record Refusal(Cause By, string Path, EquatableArray<string> Witnesses, string Message, bool Changes = false);
 
     /// <summary>
     /// What can't be said for a declared parameter: the places where the schema can't say whether it allows a witness, and those
@@ -94,22 +96,27 @@ internal static partial class ParameterReads
 
     private sealed record RowStep : Step;
 
-    /// <summary>What a warning is about: a key left out, a kind a strict read fails on, a value a column can't convert, or a scalar top.</summary>
+    /// <summary>
+    /// What a warning is about: a key left out, a kind a strict read fails on, a value a column can't convert, a scalar top, or a
+    /// number a column can't hold, which it changes rather than fails on.
+    /// </summary>
     private enum Category
     {
         Missing,
         Strict,
         Conversion,
         Root,
+        Change,
     }
 
     /// <summary>
     /// A failing value to try: what it is called, its JSON text, or null for a key left out, and whether it fails only by an overflow,
-    /// which is an error only under the session's options.
+    /// which is an error only under the session's options. A number a column changes says what the column makes of it, where the
+    /// message can write that (<paramref name="Held"/>: <c>1.01</c> for <c>1.005</c> at <c>decimal(9,2)</c>).
     /// </summary>
-    private sealed record Candidate(string Description, string? Json, bool Overflow = false);
+    private sealed record Candidate(string Description, string? Json, bool Overflow = false, string? Held = null);
 
-    private sealed class Search(DeclaredParameter declared, Func<string, bool?> allows, ScalarType? type, string subject, bool overflowIsAnError, bool exponents)
+    private sealed partial class Search(DeclaredParameter declared, Func<string, bool?> allows, ScalarType? type, string subject, bool overflowIsAnError, bool exponents)
     {
         public List<Refusal> Found { get; } = [];
 
@@ -165,6 +172,8 @@ internal static partial class ParameterReads
                     Add(Category.Conversion, conversion.By, name, new Candidate("a number with a fraction", "0.5"));
                 foreach (var candidate in Past(conversion.Type, name, exponents))
                     Add(Category.Conversion, conversion.By, name, candidate);
+                foreach (var candidate in Changed(conversion.Type, steps))
+                    Add(Category.Change, conversion.By, name, candidate);
             }
 
             foreach (var (category, by, type, candidates) in groups)
@@ -203,6 +212,7 @@ internal static partial class ParameterReads
         {
             var witnesses = new List<string>();
             var described = new List<string>();
+            Candidate? first = null;
             var unsaid = false;
             var overflows = false;
             foreach (var candidate in candidates.DistinctBy(c => c.Json))
@@ -222,6 +232,7 @@ internal static partial class ParameterReads
                         }
 
                         witnesses.Add(witness);
+                        first ??= candidate;
                         if (!described.Contains(candidate.Description))
                             described.Add(candidate.Description);
                         break;
@@ -239,6 +250,12 @@ internal static partial class ParameterReads
             }
 
             var path = PathText(steps, witnesses[0]);
+            if (category == Category.Change && first is not null)
+            {
+                Found.Add(new Refusal(by, path, [.. witnesses], $"{subject} is declared to allow {witnesses[0]}, which the procedure changes: {by.Text} reads {path} as {type}, {Changing(node, type, path, first)}", Changes: true));
+                return;
+            }
+
             var message = category switch
             {
                 Category.Missing => $"{by.Text} reads {path} strict, and the declaration leaves \"{((KeyStep)steps[^1]).Name}\" optional there. Add \"{((KeyStep)steps[^1]).Name}\" to \"required\" in the declaration, or make that read lax if the procedure can do without it.",

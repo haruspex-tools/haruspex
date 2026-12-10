@@ -118,6 +118,39 @@ public class DeclaredSchemaCheckTests
     public void A_number_is_compared_exactly_whatever_its_size_or_exponent(string schema, string value, bool expected) =>
         Assert.Equal(expected, Allows(schema, value));
 
+    /// <summary>
+    /// A multiple is checked as draft 2020-12 defines it, the value divided by the step being an integer, on the exact values the
+    /// texts write. A validator that divides doubles finds 0.07 no multiple of 0.01 (7.000000000000001) and 0.3 none of 0.1
+    /// (2.9999999999999996); this doesn't. A step that isn't above 0 isn't a schema, so it is can't say.
+    /// </summary>
+    [Theory]
+    [InlineData("0.01", "0.07", true)]
+    [InlineData("0.01", "-0.07", true)]
+    [InlineData("0.1", "0.3", true)]
+    [InlineData("0.1", "0.30000000000000004", false)]
+    [InlineData("0.01", "1.005", false)]
+    [InlineData("0.01", "1.01", true)]
+    [InlineData("0.01", "1e-7", false)]
+    [InlineData("0.01", "1e+21", true)]
+    [InlineData("0.01", "0", true)]
+    [InlineData("0.01", "-0.0", true)]
+    [InlineData("0.0001", "1.00005", false)]
+    [InlineData("0.0001", "123.4567", true)]
+    [InlineData("1", "2.5", false)]
+    [InlineData("1", "12.5e1", true)]
+    [InlineData("0.5", "1", true)]
+    [InlineData("2.5", "12.5e1", true)]
+    [InlineData("3", "9", true)]
+    [InlineData("3", "7", false)]
+    [InlineData("3e2", "0.9e3", true)]
+    [InlineData("1e-400", "3e-400", true)]
+    [InlineData("1e-400", "3e-401", false)]
+    [InlineData("0", "1", null)]
+    [InlineData("-0.01", "1", null)]
+    [InlineData("1e-9999", "1", null)]
+    public void A_multiple_is_checked_exactly_on_the_values_its_texts_write(string step, string value, bool? expected) =>
+        Assert.Equal(expected, Allows($$"""{ "type": "number", "multipleOf": {{step}} }""", value));
+
     [Theory]
     [InlineData("""{ "anyOf": [{ "type": "string" }, { "type": "integer" }] }""", "1", true)]
     [InlineData("""{ "anyOf": [{ "type": "string" }, { "type": "integer" }] }""", "true", false)]
@@ -132,14 +165,13 @@ public class DeclaredSchemaCheckTests
 
     /// <summary>
     /// A keyword it doesn't check exactly is can't say for a value of the type it applies to, and nothing for another: a pattern's
-    /// regular expression is ECMA 262's, a format may or may not be asserted, and a multiple may be a fraction.
+    /// regular expression is ECMA 262's, and a format may or may not be asserted.
     /// </summary>
     [Theory]
     [InlineData("""{ "type": "string", "pattern": "^[a-z]+$" }""", "\"x\"", null)]
     [InlineData("""{ "pattern": "^[a-z]+$" }""", "1", true)]
     [InlineData("""{ "type": "string", "format": "date" }""", "\"x\"", null)]
     [InlineData("""{ "type": "string", "format": "email" }""", "\"a@b.example\"", null)]
-    [InlineData("""{ "type": "number", "multipleOf": 0.5 }""", "1", null)]
     [InlineData("""{ "multipleOf": 0.5 }""", "\"x\"", true)]
     [InlineData("""{ "type": "object", "patternProperties": { "^q": { "type": "integer" } } }""", """{ "qty": true }""", null)]
     [InlineData("""{ "type": "object", "patternProperties": { "^q": { "type": "integer" } } }""", "{}", true)]

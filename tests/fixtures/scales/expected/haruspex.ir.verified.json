@@ -12,9 +12,11 @@
     },
     "files": {
       "procedures/charge_fee.sql": "aa2e91dd46e7fb574698345c231205abaca0886be3bbe56734924b72ddb04ad1",
+      "procedures/count_axles.sql": "c466cd6cf3b2a078f3727361264ba14da07063b894dc56c1e0195973567d268c",
       "procedures/count_bays.sql": "f1d8bd70ee716d0d18ca46b254ee89d7cf43556417edb54341727d3382938bd3",
       "procedures/count_pallets.sql": "2d8ef66ed5ba08d16956b9da27a84dc36a8a09a524ff21f7e897c001aec55497",
       "procedures/log_drift.sql": "a9a37d520a274ed9796164d8df6690b431400257f1890759821dd8355dd61fb8",
+      "procedures/price_ticket.sql": "1ba7e059b47a9a0e594612a943a14c7dd23898a405b523d6ec46fbc810a4b576",
       "procedures/read_gauge.sql": "e29484bee5fd8f4c34ac1f400d8012aeeea87e2f9ffef7000f43665d30b368a5",
       "procedures/weigh_load.sql": "39c50e21ef19d0a33fe0024a2b230d6b308e8e453cd56a3f9ec8bf3ce5600cb0"
     }
@@ -47,6 +49,41 @@
             "kind": "array",
             "items": {
               "ref": "ChargeFeeRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "yard.count_axles",
+      "name": "CountAxles",
+      "kind": "procedure",
+      "at": "procedures/count_axles.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@load",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "CountAxlesLoad"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "CountAxlesRow"
             }
           },
           "mayBeAbsent": false,
@@ -152,6 +189,41 @@
             "kind": "array",
             "items": {
               "ref": "LogDriftRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "yard.price_ticket",
+      "name": "PriceTicket",
+      "kind": "procedure",
+      "at": "procedures/price_ticket.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@ticket",
+          "type": {
+            "kind": "string",
+            "sql": "nvarchar(max)"
+          },
+          "content": {
+            "ref": "PriceTicketTicket"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "PriceTicketRow"
             }
           },
           "mayBeAbsent": false,
@@ -306,6 +378,85 @@
               "rule": "json-null-or-absent",
               "at": "procedures/charge_fee.sql:3:41",
               "detail": "`$.fee` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    },
+    "CountAxlesLoad": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "yard.count_axles",
+        "path": "parameters.@load<json>"
+      },
+      "fields": [
+        {
+          "name": "axles",
+          "type": {
+            "kind": "number",
+            "min": {
+              "value": 1,
+              "inclusive": true,
+              "from": {
+                "declared": "yard.count_axles.@load"
+              }
+            },
+            "max": {
+              "value": 99999,
+              "inclusive": true,
+              "from": {
+                "declared": "yard.count_axles.@load"
+              }
+            }
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
+    "CountAxlesRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "yard.count_axles",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "axles",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(5,0)",
+            "digits": {
+              "precision": 5,
+              "scale": 0,
+              "from": {
+                "type": "decimal(5,0)"
+              }
+            },
+            "min": {
+              "value": -99999,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(5,0)"
+              }
+            },
+            "max": {
+              "value": 99999,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(5,0)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/count_axles.sql:3:41",
+              "detail": "`$.axles` may be left out, as the schema doesn't require it"
             }
           ]
         }
@@ -495,6 +646,85 @@
         }
       ]
     },
+    "PriceTicketRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "yard.price_ticket",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "price",
+          "type": {
+            "kind": "number",
+            "format": "decimal",
+            "sql": "decimal(9,2)",
+            "digits": {
+              "precision": 9,
+              "scale": 2,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            },
+            "min": {
+              "value": -9999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            },
+            "max": {
+              "value": 9999999.99,
+              "inclusive": true,
+              "from": {
+                "type": "decimal(9,2)"
+              }
+            }
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/price_ticket.sql:3:43",
+              "detail": "`$.price` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    },
+    "PriceTicketTicket": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "yard.price_ticket",
+        "path": "parameters.@ticket<json>"
+      },
+      "fields": [
+        {
+          "name": "price",
+          "type": {
+            "kind": "number",
+            "min": {
+              "value": 0,
+              "inclusive": true,
+              "from": {
+                "declared": "yard.price_ticket.@ticket"
+              }
+            },
+            "max": {
+              "value": 9999999.99,
+              "inclusive": true,
+              "from": {
+                "declared": "yard.price_ticket.@ticket"
+              }
+            }
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
     "ReadGaugeGauge": {
       "kind": "object",
       "open": true,
@@ -622,6 +852,13 @@
         }
       },
       {
+        "parameter": "yard.count_axles.@load",
+        "schema": "schemas/axles.schema.json",
+        "files": {
+          "schemas/axles.schema.json": "66059678950f70f440019e0da8283722101c4bbefb04cec697b95efb252eb6a5"
+        }
+      },
+      {
         "parameter": "yard.count_bays.@load",
         "schema": "schemas/bays.schema.json",
         "files": {
@@ -640,6 +877,13 @@
         "schema": "schemas/drift.schema.json",
         "files": {
           "schemas/drift.schema.json": "2ae162f7e9b193a226f17b36558a6c47f80db0ed256cb487d7e1691ae44d3083"
+        }
+      },
+      {
+        "parameter": "yard.price_ticket.@ticket",
+        "schema": "schemas/ticket.schema.json",
+        "files": {
+          "schemas/ticket.schema.json": "8af1b9396ce4c3ccb9e62de5edee0943f422daf1e37379188114c934be5f3b4c"
         }
       },
       {
@@ -667,6 +911,12 @@
       "via": "yard.charge_fee.@charge"
     },
     {
+      "object": "yard.count_axles",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "yard.count_axles.@load"
+    },
+    {
       "object": "yard.count_bays",
       "path": "results",
       "setting": "parameter-json",
@@ -683,6 +933,12 @@
       "path": "results",
       "setting": "parameter-json",
       "via": "yard.log_drift.@gauge"
+    },
+    {
+      "object": "yard.price_ticket",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "yard.price_ticket.@ticket"
     },
     {
       "object": "yard.read_gauge",

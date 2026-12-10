@@ -161,6 +161,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0189](0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md) | 9 Dec 2026 | A declared parameter's bounds are checked before it is sent |
 | [0190](0190-a-declared-integer-is-checked-whole-before-it-is-sent.md) | 9 Dec 2026 | A declared integer is checked whole before it is sent |
 | [0191](0191-a-shortest-path-s-aggregate-is-the-ordinary-aggregate-over-at-least-one-step.md) | 9 Dec 2026 | A `SHORTEST_PATH` aggregate is the ordinary aggregate over at least one step |
+| [0192](0192-a-declared-number-a-read-changes-is-warned-of.md) | 10 Dec 2026 | A declared number a read changes is warned of |
 
 ## Writing a record
 

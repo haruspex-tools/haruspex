@@ -323,8 +323,9 @@ public class DeclaredContradictionTests
     [InlineData("""{ "type": "integer", "minimum": 0, "maximum": 1000 }""", "256")]
     [InlineData("""{ "type": "integer", "exclusiveMinimum": -1, "maximum": 255 }""", null)]
     [InlineData("""{ "type": "integer", "exclusiveMinimum": -2, "maximum": 255 }""", "-1")]
-    // A bound the schema can't say of (multipleOf): silent.
-    [InlineData("""{ "type": "integer", "minimum": 0, "maximum": 1000, "multipleOf": 2 }""", null)]
+    // A step is checked exactly (since 6n-h): 256 is a multiple of 2, so it is warned of, and of 3 it isn't, nor is -1 at least 0.
+    [InlineData("""{ "type": "integer", "minimum": 0, "maximum": 1000, "multipleOf": 2 }""", "256")]
+    [InlineData("""{ "type": "integer", "minimum": 0, "maximum": 1000, "multipleOf": 3 }""", null)]
     public void A_declared_bound_decides_whether_a_number_past_the_range_is_allowed(string c, string? witness)
     {
         var found = Refused(Run(Column("tinyint"), Number(c), session: """{ "ansiWarnings": true }"""));

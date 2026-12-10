@@ -21,6 +21,33 @@ internal readonly record struct JsonNumber(string Digits, BigInteger Exponent, b
     public bool IsInteger => IsZero || Exponent >= 0;
 
     /// <summary>
+    /// Whether the value divided by <paramref name="step"/> is an integer, exactly, as draft 2020-12 defines <c>multipleOf</c>: both
+    /// are scaled to the lesser of their exponents, so the question is whether one whole number divides another. A validator that
+    /// divides doubles finds 0.07 no multiple of 0.01; this doesn't. Null where <paramref name="step"/> isn't above 0, which isn't a
+    /// schema, or where the exponents are more than <see cref="MostPlaces"/> apart, which would need a number of that many digits.
+    /// </summary>
+    public bool? IsMultipleOf(JsonNumber step)
+    {
+        if (step.IsZero || step.Negative)
+            return null;
+        if (IsZero)
+            return true;
+        var gap = Exponent - step.Exponent;
+        if (BigInteger.Abs(gap) > MostPlaces)
+            return null;
+        var value = BigInteger.Parse(Digits, CultureInfo.InvariantCulture);
+        var by = BigInteger.Parse(step.Digits, CultureInfo.InvariantCulture);
+        if (gap >= 0)
+            value *= BigInteger.Pow(10, (int)gap);
+        else
+            by *= BigInteger.Pow(10, (int)-gap);
+        return value % by == 0;
+    }
+
+    /// <summary>How far apart two exponents may be for <see cref="IsMultipleOf"/> to answer: far past any step a declaration writes.</summary>
+    private const int MostPlaces = 4096;
+
+    /// <summary>
     /// The value of a JSON number's text (<c>-?int(.frac)?([eE][+-]?digits)?</c>), or null for text that isn't one. The exponent
     /// is read as a whole number of any size, so no text is too large or too small to read.
     /// </summary>

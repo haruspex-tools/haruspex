@@ -106,7 +106,8 @@ caller's `ANSI_WARNINGS` and `ARITHABORT` (`ParameterReadObservationTests`):
   ±3.4028236e38. The schema decides as before (rule 4), so a declared `minimum`, `maximum`, `exclusiveMinimum` or
   `exclusiveMaximum` that refuses that value keeps the warning silent, and one that allows it doesn't. The generated function now
   checks those bounds too, so it refuses a caller's value past them before anything is sent
-  ([decision 0189](0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md)); the schema as written still decides here. Where the schema can't say, as for `multipleOf`, it is silent. A number is compared as the exact value its text writes, whatever
+  ([decision 0189](0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md)); the schema as written still decides here. Where the schema can't say, it is silent; it says of `multipleOf` exactly since 6n-h
+  (amended below). A number is compared as the exact value its text writes, whatever
   its size or exponent: a `decimal` rounded `1e-30` to 0, so `maximum: 0` allowed it, and couldn't hold `1e29` (fixed in 6n-f,
   `A_number_is_compared_exactly_whatever_its_size_or_exponent`).
   `float` is silent: no number a double holds is past its range.
@@ -150,3 +151,9 @@ caller's `ANSI_WARNINGS` and `ARITHABORT` (`ParameterReadObservationTests`):
 `DeclaredRangeObservationTests` sends each value named under each session the declaration allows and holds that the call fails,
 that it doesn't with both options off, and that the remedy in the SQL lets it through. In `waybills`, `ship.weigh` gains `1e-7`
 at `decimal(9,3)`, and `ship.narrow_lines` declares `int`'s range, so that it stays a declaration narrower than the read.
+
+**Amended** (6n-h, 10 Dec 2026). The schema is asked of `multipleOf` too, exactly, as draft 2020-12 defines it (the value divided
+by the step an integer, on the values the texts write), where it answered can't say. So a declared step that allows a value a read
+fails on is now warned of (256 at `tinyint` under `multipleOf: 2`), and one that refuses each value tried stays silent. A number a
+read changes rather than fails on is HAR2108's
+([decision 0192](0192-a-declared-number-a-read-changes-is-warned-of.md)).

@@ -105,14 +105,15 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         // functions it passes one to whole read of it (6n-b), from the definition that runs.
         var inferred = summaries.ParameterContents.Infer(procedure);
 
-        // Where a parameter's declaration allows a value a read certain to run fails on, the declaration still types it, and a warning
-        // quotes the value (decision 0183). Only a procedure's: whether a function's read runs depends on how it is called.
+        // Where a parameter's declaration allows a value a read certain to run fails on (decision 0183), or a number it changes
+        // (decision 0192), the declaration still types it, and a warning quotes the value. Only a procedure's: whether a function's
+        // read runs depends on how it is called.
         foreach (var parameter in procedure.Parameters)
         {
             if (summaries.DeclaredParameters.Declared(parameter) is not { } declared)
                 continue;
             foreach (var refusal in ParameterReads.Refusals(summaries.ParameterContents, procedure, declared, summaries.Session).Refusals)
-                summaries.Warn(InferenceCodes.DeclaredJsonRefused.At(refusal.By.At, refusal.Message));
+                summaries.Warn((refusal.Changes ? InferenceCodes.DeclaredJsonChanged : InferenceCodes.DeclaredJsonRefused).At(refusal.By.At, refusal.Message));
         }
         parameters = [.. parameters.Select(p => inferred.TryGetValue(new LocalName(p.Name), out var found) ? p with { InferredContent = found.Content, ContentNotInferred = found.NotInferred } : p)];
 
