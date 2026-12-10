@@ -63,6 +63,7 @@ public static class IrReasons
         IrNullRule.SessionState => "it reads the state of the session or the server, which holds no value in some states",
         IrNullRule.ComputedAgain => "the server may compute it again after a filter tested it",
         IrNullRule.NullAccepted => "the body tests it for null, but a null argument may still not fail the call",
+        IrNullRule.KeyUnusable => "it encrypts, decrypts or signs with a key that may not be usable: not open in the session, or not the key, passphrase, password or authenticator its bytes need",
         _ => throw new ArgumentOutOfRangeException(nameof(rule), rule, null),
     };
 

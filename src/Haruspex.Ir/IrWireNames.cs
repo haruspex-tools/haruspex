@@ -126,6 +126,7 @@ public static class IrWireNames
         IrNullRule.SessionState => "session-state",
         IrNullRule.ComputedAgain => "computed-again",
         IrNullRule.NullAccepted => "null-accepted",
+        IrNullRule.KeyUnusable => "key-unusable",
     };
 
     /// <summary>Why a value or a result is unknown (<c>reason</c>).</summary>

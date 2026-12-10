@@ -3673,6 +3673,60 @@ defines ([decision 0174](../../docs/decisions/0174-a-catalogue-lookup-is-nullabl
   version that is not an integer, is not modelled: the server converts it, which inference doesn't follow.
 - Each is there at every compatibility level from 100 (`The_security_functions_are_there_at_every_compatibility_level`).
 
+### Cryptographic functions
+
+The key, certificate, encryption, signing and random-byte functions (`Typer.Cryptographic.cs`) have the type the server fixes,
+whatever their arguments, and are nullable unless they are never NULL in any state. A call that encrypts, decrypts or signs with a
+key it may not be able to use is `key-unusable`, a reason of its own, wherever it is read
+([decision 0193](../../docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md)). Observed in
+`FunctionObservationTests.Cryptographic.cs`, with a master key, certificates and keys the tests make and drop.
+
+- **`KEY_ID(name)`**, **`CERT_ID(name)`** and **`ASYMKEY_ID(name)`** are `int`, **`KEY_GUID(name)`** is `uniqueidentifier`, and
+  **`KEY_NAME(ciphertext or guid)`** is `nvarchar(4000)`; **`CERTENCODED(id)`** is `varbinary(8000)`. Each is a catalogue lookup,
+  `out-of-range` whatever the project defines: NULL for a name, an id or a GUID that resolves to nothing, or to a key the caller
+  can't see, and for a NULL argument
+  (`A_key_or_certificate_function_is_null_for_a_name_or_id_that_resolves_to_nothing_and_for_a_null_argument`,
+  `A_key_or_certificate_function_is_null_for_what_the_caller_cannot_see`).
+- **`ENCRYPTBYKEY(guid, text [, flag, authenticator])`** is `varbinary(8000)`, `out-of-range` and `key-unusable`: NULL when the key
+  isn't open in the session (`A_symmetric_key_encryption_or_decryption_is_null_when_the_key_is_not_open_in_the_session`), for a
+  GUID of no key, and for a text whose ciphertext would pass 8,000 bytes. **`ENCRYPTBYPASSPHRASE`**, **`ENCRYPTBYCERT`** and
+  **`ENCRYPTBYASYMKEY`** are `varbinary(8000)` and `out-of-range`, for a text whose ciphertext would pass what the key takes and,
+  in the key forms, an id that resolves to nothing
+  (`An_encryption_is_null_for_a_text_whose_ciphertext_would_pass_8000_bytes_and_an_error_for_a_longer_max_text`). A `max` text is
+  still `varbinary(8000)`; one over 8,000 bytes is an error (8152). The authenticator's and the flag's reasons are not the call's:
+  a NULL authenticator or flag still encrypts.
+- **Every decryption**, `DECRYPTBYKEY`, `DECRYPTBYPASSPHRASE`, `DECRYPTBYCERT`, `DECRYPTBYASYMKEY`, `DECRYPTBYKEYAUTOCERT` and
+  `DECRYPTBYKEYAUTOASYMKEY`, is `varbinary(8000)` and `key-unusable`: NULL for a closed key, bytes that aren't its key's
+  ciphertext, a wrong passphrase or password, and an authenticator that is wrong, missing or not asked for
+  (`A_decryption_is_null_for_bytes_its_key_passphrase_password_or_authenticator_does_not_fit`). Those that name a certificate or
+  an asymmetric key are `out-of-range` as well. A wrong password to an asymmetric key is an error (15466), not NULL.
+- **A decrypted value is no proof the key was right.** At compatibility level 160, `DECRYPTBYCERT` and `DECRYPTBYASYMKEY` sometimes
+  give bytes for another key's ciphertext; at 170 they give NULL
+  (`At_level_160_a_decryption_by_another_certificate_or_asymmetric_key_may_give_bytes_and_at_170_gives_null`). This is the server's
+  behaviour, and the type claims only that the value may be NULL.
+- **`SIGNBYCERT`** and **`SIGNBYASYMKEY`** are `varbinary(8000)`, `out-of-range` and `key-unusable`, and **`CERTPRIVATEKEY`** is too:
+  NULL for a key that resolves to nothing, a protected private key without its password or with a wrong one, and a NULL text
+  (`Signing_is_null_for_a_key_that_resolves_to_nothing_a_password_that_does_not_fit_or_a_null_text`).
+- **`VERIFYSIGNEDBYCERT`** and **`VERIFYSIGNEDBYASYMKEY`** are `int`, NULL only for a NULL key id: an id that resolves to nothing,
+  or to a key the caller can't see, gives 0, as do a NULL text and a NULL signature. So they take the id's reasons alone, and no
+  value set is claimed (`Verifying_a_signature_is_null_only_for_a_null_key_id_and_0_for_one_that_resolves_to_nothing`).
+- **`IS_OBJECTSIGNED`** is `int`, `out-of-range`: NULL for an object not signed by that thumbprint, and for any NULL argument. It
+  gave only 1 or NULL, but no value set is claimed
+  (`Is_objectsigned_is_null_for_an_object_not_signed_by_that_thumbprint_and_for_any_null_argument`).
+- **`CRYPT_GEN_RANDOM(length [, seed])`** is `varbinary(8000)`. Of a literal length from 1 to 8,000 without a seed it is never null
+  and exactly that many bytes, a length the engine sets, as `HASHBYTES` of a literal algorithm's is. Any other is `out-of-range`:
+  NULL for a length outside 1 to 8,000 and a seed shorter than the length
+  (`Crypt_gen_random_is_exactly_its_length_from_1_to_8000_and_null_outside_it_or_for_a_seed_shorter_than_it`). It is marked as not
+  reading only its arguments, as `NEWID` is.
+- **`CERTPROPERTY`**, **`ASYMKEYPROPERTY`** and **`SYMKEYPROPERTY`** give `sql_variant`, whose value's type depends on the
+  property asked for, so they are unknown as `unsupported-sql-type`.
+- A bare NULL where the server refuses one (8116), and an argument of a type not observed (an id that isn't `int`, a password that
+  isn't a national string, a seed or a thumbprint that isn't `varbinary`), are not modelled
+  (`The_cryptographic_functions_refuse_a_bare_null_and_an_argument_of_a_type_they_do_not_read`).
+- Each is there at every compatibility level from 100 (`The_cryptographic_functions_are_there_at_every_compatibility_level`).
+- `OPEN SYMMETRIC KEY` and `CLOSE SYMMETRIC KEY` are not modelled as statements yet, so a procedure that runs one has no result
+  sets listed.
+
 ### Formatting, checksums and tests
 
 `FORMAT`, `CHECKSUM`, `BINARY_CHECKSUM` and `ISNUMERIC` (`Typer.Formatting.cs`) have a type the server fixes whatever
@@ -4048,6 +4102,7 @@ constructs this front end gives each reason for:
 | `unknown` | a value of unknown type |
 | `declared` | a value the config file declares may be null, in declared results |
 | `null-accepted` | a procedure's input parameter the body tests for NULL, where a NULL argument may still not fail the call ("Parameters a guard refuses NULL") |
+| `key-unusable` | an encryption, decryption or signature with a key that may not be open in the session, or not the key, passphrase, password or authenticator the bytes need ("Cryptographic functions") |
 
 ### Facets from types and constraints
 

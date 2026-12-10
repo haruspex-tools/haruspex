@@ -230,26 +230,30 @@ public static class IrJsonReader
 
     /// <summary>
     /// Refuses a label that says more or less than the document (decisions 0024 and 0162: labelled by content): a parameter's inferred
-    /// content, or why it isn't inferred, in a document labelled before 0.49, by its path, and a document labelled 0.49 that holds
-    /// neither, by its label's; the definition of a user's type in a document labelled 0.46 or 0.47, by its map's path, and a document
+    /// content, or why it isn't inferred, a whole number or a reason a key may not be usable, in a document labelled before 0.49, by
+    /// its path, and a document labelled 0.49 that holds none, by its label's; the definition of a user's type in a document labelled 0.46 or 0.47, by its map's path, and a document
     /// labelled 0.48 that holds none, by its label's; a side that says <c>optional</c> in a document labelled 0.46, by the side's path,
     /// and a document labelled 0.47 in which no side does, by its label's. Why: docs/decisions/0166-a-side-may-say-optional.md,
     /// docs/decisions/0170-the-ir-carries-an-xml-schema-collection-s-and-a-clr-type-s-definition.md and
-    /// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md.
+    /// docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md and
+    /// docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md.
     /// </summary>
     private static void AsLabelled(IrDocument document, string version)
     {
         if (version == document.Version)
             return;
 
-        // Inferred content (0.49) first: a document holding it is labelled 0.49 whatever else it holds.
+        // What 0.49 added first: a document holding it is labelled 0.49 whatever else it holds. A reason a key may not be usable is
+        // refused by its rule's path.
+        if (IrDocument.FirstKeyUnusable(document) is { } unusable && version != IrDocument.CurrentVersion)
+            throw new IrFormatException(unusable, $"is \"{IrWireNames.Of(IrNullRule.KeyUnusable)}\", which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
         if (IrDocument.FirstInferredContent(document) is { } inferred)
             throw new IrFormatException(inferred, $"is given, which a document holds only labelled {IrDocument.CurrentVersion}, and this one is labelled {version}.");
         if (version == IrDocument.CurrentVersion)
         {
             throw new IrFormatException(
                 "$.irVersion",
-                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, or a number is whole, and in this one none does. One in which none does is labelled {document.Version}.");
+                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, a number is whole, or a value may be null for a key it can't use, and in this one none does. One in which none does is labelled {document.Version}.");
         }
 
         if (document.HoldsUserTypeDefinitions)

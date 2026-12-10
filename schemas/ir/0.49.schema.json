@@ -6,7 +6,7 @@
   "type": "object",
   "properties": {
     "irVersion": {
-      "description": "The IR's version, which a reader checks before anything else, the oldest that says all the document says: 0.49 for a document in which a parameter has inferred content or says why it hasn't, or a number is whole, else 0.48 for one holding the definition of an xml schema collection, a CLR type or an assembly, else 0.47 for one in which a field's side says optional, else 0.46.",
+      "description": "The IR's version, which a reader checks before anything else, the oldest that says all the document says: 0.49 for a document in which a parameter has inferred content or says why it hasn't, a number is whole, or a value may be null for a key it can't use (key-unusable), else 0.48 for one holding the definition of an xml schema collection, a CLR type or an assembly, else 0.47 for one in which a field's side says optional, else 0.46.",
       "enum": [
         "0.46",
         "0.47",
@@ -680,6 +680,9 @@
                 }
               }
             }
+          },
+          {
+            "$ref": "#/$defs/noKeyUnusable"
           }
         ]
       }
@@ -919,6 +922,9 @@
                 }
               }
             }
+          },
+          {
+            "$ref": "#/$defs/noKeyUnusable"
           }
         ]
       }
@@ -1124,6 +1130,9 @@
                 }
               }
             }
+          },
+          {
+            "$ref": "#/$defs/noKeyUnusable"
           }
         ]
       }
@@ -1293,6 +1302,9 @@
                   }
                 }
               }
+            },
+            {
+              "$ref": "#/$defs/noKeyUnusable"
             }
           ]
         }
@@ -2848,7 +2860,8 @@
             "xml-value",
             "session-state",
             "computed-again",
-            "null-accepted"
+            "null-accepted",
+            "key-unusable"
           ]
         },
         "at": {
@@ -3280,6 +3293,40 @@
         "from"
       ],
       "additionalProperties": false
+    },
+    "noKeyUnusable": {
+      "description": "A value in which no reason's rule is key-unusable, nor in any value inside it: what a document labelled before 0.49 is (docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md). Every property named rule in the IR is a null rule, so this holds of every one.",
+      "allOf": [
+        {
+          "if": {
+            "type": "object"
+          },
+          "then": {
+            "type": "object",
+            "properties": {
+              "rule": {
+                "not": {
+                  "const": "key-unusable"
+                }
+              }
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/noKeyUnusable"
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "array"
+          },
+          "then": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/noKeyUnusable"
+            }
+          }
+        }
+      ]
     },
     "noWhole": {
       "description": "A type node in which no number is whole, nor in any node inside it: what each type node of a document labelled before 0.49 is.",

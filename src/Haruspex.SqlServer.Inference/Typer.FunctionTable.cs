@@ -203,6 +203,42 @@ internal sealed partial class Typer
 
     private const string IdBuildRefusals = "The_functions_that_build_an_id_take_integers_only";
 
+    private const string CryptoTypes = "The_cryptographic_functions_are_typed_as_the_server_describes_them_whatever_their_arguments";
+
+    private const string CryptoLevels = "The_cryptographic_functions_are_there_at_every_compatibility_level";
+
+    private const string CryptoRefusals = "The_cryptographic_functions_refuse_a_bare_null_and_an_argument_of_a_type_they_do_not_read";
+
+    private const string KeyNotOpen = "A_symmetric_key_encryption_or_decryption_is_null_when_the_key_is_not_open_in_the_session";
+
+    private const string NotFitting = "A_decryption_is_null_for_bytes_its_key_passphrase_password_or_authenticator_does_not_fit";
+
+    private const string TooLong = "An_encryption_is_null_for_a_text_whose_ciphertext_would_pass_8000_bytes_and_an_error_for_a_longer_max_text";
+
+    private const string KeyLookups = "A_key_or_certificate_function_is_null_for_a_name_or_id_that_resolves_to_nothing_and_for_a_null_argument";
+
+    private const string KeysHidden = "A_key_or_certificate_function_is_null_for_what_the_caller_cannot_see";
+
+    private const string Signing = "Signing_is_null_for_a_key_that_resolves_to_nothing_a_password_that_does_not_fit_or_a_null_text";
+
+    private const string Verifying = "Verifying_a_signature_is_null_only_for_a_null_key_id_and_0_for_one_that_resolves_to_nothing";
+
+    private const string OtherKeyAt160 = "At_level_160_a_decryption_by_another_certificate_or_asymmetric_key_may_give_bytes_and_at_170_gives_null";
+
+    private const string NoKey = "NULL for a key name that resolves to nothing the caller can see";
+
+    private const string NoCertificate = "NULL for a certificate id that resolves to nothing the caller can see";
+
+    private const string KeyClosed = "NULL when the symmetric key isn't open in the session";
+
+    private const string BytesNotFitting = "NULL for bytes that aren't the key's ciphertext, or an authenticator that doesn't fit them";
+
+    private const string PasswordNotFitting = "NULL for a protected private key whose password is missing or wrong";
+
+    private const string TextTooLong = "NULL for a text whose ciphertext would pass 8,000 bytes";
+
+    private static readonly ScalarType Cipher = new(BuiltInType.VarBinary, BuiltInType.MostBytes);
+
     private static FunctionTyping Typing(
         BuiltInFunction function, (int, int?)? arity, string rule, IrNullRule[] nulls, string[] observedIn,
         Func<Typer, ScalarExpression, ReadScope, Value>? type, bool readsOnlyItsArguments = true, OtherForms otherForms = OtherForms.FormNotModelled, Clause reads = Clause.None) =>
@@ -523,6 +559,35 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.PwdEncrypt, (1, 1), "varbinary(128)", [], ["Pwdencrypt_is_varbinary_128_and_null_only_for_a_null_password", SecurityTypes, SecurityLevels], (a, e, s) => a.PasswordHash(Call(e), s), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.PwdCompare, (2, 3), "int, NULL only for a NULL password or hash", [], ["Pwdcompare_is_int_and_null_only_for_a_null_password_or_hash", SecurityTypes, SecurityLevels], (a, e, s) => a.PasswordMatches(Call(e), s)),
         Typing(ScalarFunctions.LoginProperty, null, "not modelled: sql_variant", [], [SecurityTypes], (a, e, s) => a.Variant(e), readsOnlyItsArguments: false),
+
+        // ---- cryptographic (Typer.Cryptographic.cs; a key or certificate named is looked up as a catalogue lookup is, decision 0174,
+        // and a key used may not be usable, decision 0193) ----
+        Typing(ScalarFunctions.KeyId, (1, 1), "int", [OutOfRange], [KeyLookups, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, ScalarType.Of(BuiltInType.Int), [new(Keyed.Name)], a.OutOfRangeWhen(e, NoKey)), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.KeyGuid, (1, 1), "uniqueidentifier", [OutOfRange], [KeyLookups, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, ScalarType.Of(BuiltInType.UniqueIdentifier), [new(Keyed.Name)], a.OutOfRangeWhen(e, NoKey)), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.KeyName, (1, 1), "nvarchar(4000)", [OutOfRange], [KeyLookups, KeysHidden, KeyNotOpen, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, new ScalarType(BuiltInType.NVarChar, 4000), [new(Keyed.CipherOrGuid)], a.OutOfRangeWhen(e, "NULL for bytes that are no key's ciphertext, a GUID of no key, or a key the caller can't see")), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.CertId, (1, 1), "int", [OutOfRange], [KeyLookups, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, ScalarType.Of(BuiltInType.Int), [new(Keyed.Name)], a.OutOfRangeWhen(e, "NULL for a certificate name that resolves to nothing the caller can see")), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.AsymmetricKeyId, (1, 1), "int", [OutOfRange], [KeyLookups, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, ScalarType.Of(BuiltInType.Int), [new(Keyed.Name)], a.OutOfRangeWhen(e, "NULL for an asymmetric key name that resolves to nothing the caller can see")), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.CertProperty, null, "not modelled: sql_variant", [], [CryptoTypes], (a, e, s) => a.Variant(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.AsymmetricKeyProperty, null, "not modelled: sql_variant", [], [CryptoTypes], (a, e, s) => a.Variant(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.SymmetricKeyProperty, null, "not modelled: sql_variant", [], [CryptoTypes], (a, e, s) => a.Variant(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.CertEncoded, (1, 1), "varbinary(8000)", [OutOfRange], [KeyLookups, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, Cipher, [new(Keyed.Int)], a.OutOfRangeWhen(e, NoCertificate)), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.CertPrivateKey, (2, 3), "varbinary(8000)", [OutOfRange, KeyUnusable], [KeyLookups, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, Cipher, [new(Keyed.Int), new(Keyed.Name), KeyedArgument.Optional(Keyed.Name, bareNull: true)], a.OutOfRangeWhen(e, NoCertificate), a.Unusable(e, PasswordNotFitting)), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.EncryptByKey, (2, 4), "varbinary(8000), whatever the text's length", [OutOfRange, KeyUnusable], [KeyNotOpen, TooLong, NotFitting, KeyLookups, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, Cipher, [new(Keyed.Guid), new(Keyed.Bytes), KeyedArgument.Optional(Keyed.Int), KeyedArgument.Optional(Keyed.Bytes, bareNull: true)], a.OutOfRangeWhen(e, "NULL for a GUID of no key the caller can see, or a text whose ciphertext would pass 8,000 bytes"), a.Unusable(e, KeyClosed)), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.DecryptByKey, (1, 3), "varbinary(8000)", [KeyUnusable], [KeyNotOpen, NotFitting, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, Cipher, [new(Keyed.Bytes), new(Keyed.Int), new(Keyed.Bytes, BareNull: true)], a.Unusable(e, "NULL when the key the bytes name isn't open in the session, or for bytes that aren't its ciphertext, or an authenticator that doesn't fit them")), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.EncryptByPassPhrase, (2, 4), "varbinary(8000), whatever the text's length", [OutOfRange], [TooLong, NotFitting, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, Cipher, [new(Keyed.Bytes), new(Keyed.Bytes), KeyedArgument.Optional(Keyed.Int), KeyedArgument.Optional(Keyed.Bytes, bareNull: true)], a.OutOfRangeWhen(e, TextTooLong)), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.DecryptByPassPhrase, (2, 4), "varbinary(8000)", [KeyUnusable], [NotFitting, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, Cipher, [new(Keyed.Bytes), new(Keyed.Bytes), new(Keyed.Int), new(Keyed.Bytes, BareNull: true)], a.Unusable(e, "NULL for a wrong passphrase, bytes that aren't its ciphertext, or an authenticator that doesn't fit them")), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.EncryptByAsymmetricKey, (2, 2), "varbinary(8000), whatever the text's length", [OutOfRange], [TooLong, KeyLookups, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, Cipher, [new(Keyed.Int), new(Keyed.Bytes)], a.OutOfRangeWhen(e, "NULL for an asymmetric key id that resolves to nothing the caller can see, or a text too long for the key")), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.DecryptByAsymmetricKey, (2, 3), "varbinary(8000)", [OutOfRange, KeyUnusable], [NotFitting, OtherKeyAt160, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, Cipher, [new(Keyed.Int), new(Keyed.Bytes), KeyedArgument.Optional(Keyed.Password, bareNull: true)], a.OutOfRangeWhen(e, "NULL for an asymmetric key id that resolves to nothing the caller can see"), a.Unusable(e, BytesNotFitting + ", or a password that doesn't open the private key")), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.EncryptByCert, (2, 2), "varbinary(8000), whatever the text's length", [OutOfRange], [TooLong, KeyLookups, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, Cipher, [new(Keyed.Int), new(Keyed.Bytes)], a.OutOfRangeWhen(e, "NULL for a certificate id that resolves to nothing the caller can see, or a text too long for its key")), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.DecryptByCert, (2, 3), "varbinary(8000)", [OutOfRange, KeyUnusable], [NotFitting, OtherKeyAt160, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, Cipher, [new(Keyed.Int), new(Keyed.Bytes), KeyedArgument.Optional(Keyed.Password, bareNull: true)], a.OutOfRangeWhen(e, NoCertificate), a.Unusable(e, BytesNotFitting + ", or a password that doesn't open the private key")), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.DecryptByKeyAutoCert, (3, 5), "varbinary(8000)", [OutOfRange, KeyUnusable], [NotFitting, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, Cipher, [new(Keyed.Int), KeyedArgument.Optional(Keyed.Password, bareNull: true), new(Keyed.Bytes), new(Keyed.Int), new(Keyed.Bytes, BareNull: true)], a.OutOfRangeWhen(e, NoCertificate), a.Unusable(e, BytesNotFitting + ", or a key the certificate doesn't open")), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.DecryptByKeyAutoAsymmetricKey, (3, 5), "varbinary(8000)", [OutOfRange, KeyUnusable], [NotFitting, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, Cipher, [new(Keyed.Int), KeyedArgument.Optional(Keyed.Password, bareNull: true), new(Keyed.Bytes), new(Keyed.Int), new(Keyed.Bytes, BareNull: true)], a.OutOfRangeWhen(e, "NULL for an asymmetric key id that resolves to nothing the caller can see"), a.Unusable(e, BytesNotFitting + ", or a key the asymmetric key doesn't open")), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.SignByCert, (2, 3), "varbinary(8000)", [OutOfRange, KeyUnusable], [Signing, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, Cipher, [new(Keyed.Int), new(Keyed.Bytes), KeyedArgument.Optional(Keyed.Password, bareNull: true)], a.OutOfRangeWhen(e, NoCertificate), a.Unusable(e, PasswordNotFitting)), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.SignByAsymmetricKey, (2, 3), "varbinary(8000)", [OutOfRange, KeyUnusable], [Signing, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, Cipher, [new(Keyed.Int), new(Keyed.Bytes), KeyedArgument.Optional(Keyed.Password, bareNull: true)], a.OutOfRangeWhen(e, "NULL for an asymmetric key id that resolves to nothing the caller can see"), a.Unusable(e, PasswordNotFitting)), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.VerifySignedByCert, (3, 3), "int, NULL only for a NULL certificate id", [], [Verifying, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, ScalarType.Of(BuiltInType.Int), [new(Keyed.Int), KeyedArgument.Optional(Keyed.Bytes), KeyedArgument.Optional(Keyed.VarBinary)]), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.VerifySignedByAsymmetricKey, (3, 3), "int, NULL only for a NULL asymmetric key id", [], [Verifying, KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, ScalarType.Of(BuiltInType.Int), [new(Keyed.Int), KeyedArgument.Optional(Keyed.Bytes), KeyedArgument.Optional(Keyed.VarBinary)]), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.IsObjectSigned, (4, 4), "int", [OutOfRange], ["Is_objectsigned_is_null_for_an_object_not_signed_by_that_thumbprint_and_for_any_null_argument", KeysHidden, CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.Cryptographic(Call(e), s, ScalarType.Of(BuiltInType.Int), [new(Keyed.Name), new(Keyed.Int), new(Keyed.Name), new(Keyed.VarBinary)], a.OutOfRangeWhen(e, "NULL for an object not signed by that thumbprint's key, a class or kind it doesn't know, or an object the caller can't see")), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.CryptGenRandom, (1, 2), "varbinary(8000); exactly n bytes and never null for a literal n from 1 to 8,000 without a seed", [OutOfRange], ["Crypt_gen_random_is_exactly_its_length_from_1_to_8000_and_null_outside_it_or_for_a_seed_shorter_than_it", CryptoTypes, CryptoLevels, CryptoRefusals], (a, e, s) => a.RandomBytes(Call(e), s), readsOnlyItsArguments: false),
 
         // ---- rowsets, typed by the relation readers ----
         Typing(RowsetFunctions.GenerateSeries, (2, 3), "one column, value, of its arguments' type, never null", [], ["Generate_series_gives_value_of_its_arguments_type_never_null_and_no_rows_for_a_null_argument"], null, readsOnlyItsArguments: false),

@@ -67,12 +67,12 @@ public sealed record IrDocument(
     /// </summary>
     public string Version => HoldsInferredContent ? CurrentVersion : HoldsUserTypeDefinitions ? UserTypesVersion : HoldsOptionalSide ? OptionalSideVersion : ResetVersion;
 
-    /// <summary>Whether a parameter holds inferred content, or why it isn't inferred, or a number is whole (0.49).</summary>
+    /// <summary>Whether a parameter holds inferred content, or why it isn't inferred, or a number is whole, or a value may be null for a key it can't use (0.49).</summary>
     internal bool HoldsInferredContent => FirstInferredContent(this) is not null;
 
     /// <summary>
     /// The path of the first thing 0.49 added that the document holds, or null when it holds none: a parameter's inferred content or
-    /// why it isn't inferred, a key a strict read may require, or a whole number.
+    /// why it isn't inferred, a key a strict read may require, a whole number, or a reason a key may not be usable.
     /// </summary>
     internal static string? FirstInferredContent(IrDocument document)
     {
@@ -98,8 +98,17 @@ public sealed record IrDocument(
 
         // A whole number (0.49), which a parameter's declared integer gives. Why:
         // docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md.
-        return IrDocumentScalars.Of(document).FirstOrDefault(s => s.Scalar.Facets?.Whole is not null) is { Path: { } path } ? path + ".whole" : null;
+        if (IrDocumentScalars.Of(document).FirstOrDefault(s => s.Scalar.Facets?.Whole is not null) is { Path: { } path })
+            return path + ".whole";
+
+        // A reason a key may not be usable (0.49). Why:
+        // docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md.
+        return FirstKeyUnusable(document);
     }
+
+    /// <summary>The path of the first reason of the rule <see cref="IrNullRule.KeyUnusable"/> (0.49), to its <c>rule</c>; null when none is.</summary>
+    internal static string? FirstKeyUnusable(IrDocument document) =>
+        IrDocumentReasons.Of(document).FirstOrDefault(r => r.Reason.Rule == IrNullRule.KeyUnusable) is { Path: { } path } ? path + ".rule" : null;
 
     /// <summary>Whether it holds the definition of an <c>xml</c> schema collection, a CLR type or an assembly (0.48).</summary>
     internal bool HoldsUserTypeDefinitions => XmlSchemaCollections.Count > 0 || ClrTypes.Count > 0 || Assemblies.Count > 0;

@@ -4,7 +4,7 @@ This is the specification of haruspex's intermediate representation (the IR) in 
 version 0.49, which reads 0.46, the format reset before haruspex's first release, labels a document 0.47 only when a field's
 side says `optional`, labels it 0.48 only when it holds the definition of an `xml` schema collection or a CLR type, and labels it
 0.49, provisional until the maintainer settles it at the merge, only when a parameter's JSON is inferred or says why it isn't,
-or a number is `whole` ("Changelog", below): what a document holds,
+a number is `whole`, or a reason's rule is `key-unusable` ("Changelog", below): what a document holds,
 what each part claims, and what a program that writes or reads one must do. *Must*,
 *must not* and *may* have their usual meanings. The format's JSON Schema, generated from the model, is
 [`schemas/ir`](../../schemas/ir/README.md), a file per version, each at an address that names it; the reasons behind the format are in the
@@ -184,6 +184,7 @@ of program handle one.
 - must refuse an empty `description`;
 - must refuse a source's `paths` with fewer than two folders, a folder twice or an empty one, and `paths` beside `path`;
 - must refuse `whole` on a value that isn't a number, and in a document labelled before 0.49;
+- must refuse a reason whose rule is `key-unusable` in a document labelled before 0.49, by the path of its `rule`;
 - must refuse a binary value with a `format`, or with any facet but `length` or `maxLength`, and a binary value's length in
   `utf16` or with an `encoding`;
 - must refuse an XML value with a `format` or with any facet;
@@ -652,6 +653,7 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 | `session-state` | (0.38) it reads the state of the session or the server, which holds no value in some states: SQL Server's `SCOPE_IDENTITY()` and `@@IDENTITY` before an insert gives an identity, the error functions outside a `CATCH`, `CONTEXT_INFO()` before it is set, `@@REMSERVER` with no remote caller, `@@SERVERNAME` on a server with no local name, `SCHEMA_ID()` and `SCHEMA_NAME()` for a user whose default schema does not exist; where it is read never removes it; `detail` says which states; `at` is the call |
 | `computed-again` | (0.39) it is computed by a call the server may run again after a filter, a `CASE` branch or `COALESCE` tested it: SQL Server's CLR scalar function, or a T-SQL scalar function that reaches one, which the server copies into the filter and the select list; so the test proves nothing of what is read, and the value keeps its other reasons; `detail` names the call; `at` is the call |
 | `null-accepted` | (0.43) only on a parameter: the body tests it for NULL, as a guard would, but a NULL argument may still not fail the call; `at` is where the NULL's path is let through (a `RETURN` or the end, an assignment, a statement with an effect, or a construct not followed), and `detail` says which ("A parameter a NULL argument fails", below) |
+| `key-unusable` | (0.49, provisional) it is encrypted, decrypted or signed with a key the call may not be able to use, and gives null rather than an error: SQL Server's `ENCRYPTBYKEY` and `DECRYPTBYKEY` when the symmetric key isn't open in the session, a decryption of bytes that are another key's ciphertext or none, by a wrong passphrase or with an authenticator that doesn't fit, and a protected private key's missing or wrong password; where it is read never removes it; `detail` says which states; `at` is the call ([decision 0193](../../docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md)) |
 
 ## Unknowns and overrides
 
@@ -1111,7 +1113,9 @@ says, and means what it meant: this reader reads it. A reader refuses either in 
 0.49 on a document that holds neither. The reason `callee` was added on 8 Dec 2026 (6n-b), within 0.49, and the content a callee's
 reads give; a field's `mayBeRequired` and an array's `itemsMayBeNonNull` on 9 Dec 2026 (6n-d), within 0.49 as no release has
 carried it; a number's `whole` facet on 9 Dec 2026 (6n-g), within 0.49 too, and a document in which a number is whole is
-labelled 0.49 ("Facets", above; [decision 0190](../../docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md))
+labelled 0.49 ("Facets", above; [decision 0190](../../docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md));
+and the null rule `key-unusable` on 10 Dec 2026, within 0.49 too, and a document in which a reason has it is labelled 0.49
+("Null reasons", above; [decision 0193](../../docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md))
 ([decision 0163](../../docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)).
 
 *Widened in place* (5 Dec 2026, in 0.48). The null rule `out-of-range` ("Null reasons", above) says that it covers a name or an

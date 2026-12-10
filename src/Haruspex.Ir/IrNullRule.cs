@@ -220,4 +220,14 @@ public enum IrNullRule
     /// docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md.
     /// </summary>
     NullAccepted,
+
+    /// <summary>
+    /// It is encrypted, decrypted or signed with a key that may not be usable (in provisional 0.49), and gives NULL then rather than
+    /// an error: in SQL Server, a symmetric key not open in the session (<c>ENCRYPTBYKEY</c>, <c>DECRYPTBYKEY</c>), or a key,
+    /// passphrase, password or authenticator that doesn't fit the bytes it is given (bytes that are another key's ciphertext or no
+    /// ciphertext at all, a wrong passphrase, a protected private key's missing or wrong password). Where it is read never removes
+    /// it: an <c>OPEN SYMMETRIC KEY</c> before the call doesn't make the bytes the key's. <see cref="IrNullReason.Detail"/> says which
+    /// states. Why: docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md.
+    /// </summary>
+    KeyUnusable,
 }

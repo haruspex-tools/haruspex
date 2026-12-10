@@ -72,7 +72,7 @@ public static class IrJsonSchema
         ("description", $"An IR file of version {IrDocument.CurrentVersion}, {IrDocument.UserTypesVersion}, {IrDocument.OptionalSideVersion} or {IrDocument.ResetVersion}: the shapes haruspex inferred for a set of database objects, of one database or combining two, (0.47) a combined field's side that says optional, (0.48) the definitions of the xml schema collections, CLR types and assemblies its parameters take, and (0.49) a parameter's JSON inferred from what the body reads, and a whole number. The format is described in src/Haruspex.Ir/README.md."),
         ("type", "object"),
         ("properties", Node(
-            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document in which a parameter has inferred content or says why it hasn't, or a number is whole, else {IrDocument.UserTypesVersion} for one holding the definition of an xml schema collection, a CLR type or an assembly, else {IrDocument.OptionalSideVersion} for one in which a field's side says optional, else {IrDocument.ResetVersion}."), ("enum", Names(IrDocument.ResetVersion, IrDocument.OptionalSideVersion, IrDocument.UserTypesVersion, IrDocument.CurrentVersion)))),
+            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document in which a parameter has inferred content or says why it hasn't, a number is whole, or a value may be null for a key it can't use (key-unusable), else {IrDocument.UserTypesVersion} for one holding the definition of an xml schema collection, a CLR type or an assembly, else {IrDocument.OptionalSideVersion} for one in which a field's side says optional, else {IrDocument.ResetVersion}."), ("enum", Names(IrDocument.ResetVersion, IrDocument.OptionalSideVersion, IrDocument.UserTypesVersion, IrDocument.CurrentVersion)))),
             ("source", Source(
                 "Where the shapes were inferred from.",
                 ("baseline", Source("For a document combining two databases (0.24), where the other, the baseline, was read from.")))),
@@ -114,14 +114,14 @@ public static class IrJsonSchema
         // A document of one database says nothing only a combined one says; one combining two names its baseline (Shapes).
         ("anyOf", new JsonArray(Shape(combined: false), Shape(combined: true))),
 
-        // Labelled by content: inferred parameter content or a whole number exactly in a document labelled 0.49, a definition of a
-        // user's type in every one labelled 0.48 and in none before, and a side that says optional in every one labelled 0.47 and in
-        // none labelled 0.46 (Labelled).
+        // Labelled by content: inferred parameter content, a whole number or a key-unusable reason exactly in a document labelled
+        // 0.49, a definition of a user's type in every one labelled 0.48 and in none before, and a side that says optional in every
+        // one labelled 0.47 and in none labelled 0.46 (Labelled).
         ("allOf", new JsonArray(
-            Labelled(IrDocument.ResetVersion, Node(("allOf", new JsonArray(NoOptionalSide(), NoDefinitions(), NoInferredContent(), NoWhole())))),
-            Labelled(IrDocument.OptionalSideVersion, Node(("allOf", new JsonArray(Node(("not", NoOptionalSide())), NoDefinitions(), NoInferredContent(), NoWhole())))),
-            Labelled(IrDocument.UserTypesVersion, Node(("allOf", new JsonArray(Node(("not", NoDefinitions())), NoInferredContent(), NoWhole())))),
-            Labelled(IrDocument.CurrentVersion, Node(("not", Node(("allOf", new JsonArray(NoInferredContent(), NoWhole())))))))),
+            Labelled(IrDocument.ResetVersion, Node(("allOf", new JsonArray(NoOptionalSide(), NoDefinitions(), NoInferredContent(), NoWhole(), Ref("noKeyUnusable"))))),
+            Labelled(IrDocument.OptionalSideVersion, Node(("allOf", new JsonArray(Node(("not", NoOptionalSide())), NoDefinitions(), NoInferredContent(), NoWhole(), Ref("noKeyUnusable"))))),
+            Labelled(IrDocument.UserTypesVersion, Node(("allOf", new JsonArray(Node(("not", NoDefinitions())), NoInferredContent(), NoWhole(), Ref("noKeyUnusable"))))),
+            Labelled(IrDocument.CurrentVersion, Node(("not", Node(("allOf", new JsonArray(NoInferredContent(), NoWhole(), Ref("noKeyUnusable"))))))))),
         ("$defs", Definitions()));
 
     /// <summary>What a type node of the kind <paramref name="kind"/> must say of its property <paramref name="property"/>.</summary>
@@ -520,6 +520,18 @@ public static class IrJsonSchema
             ("precision", Integer()),
             ("scale", Integer()),
             ("from", Ref("factSource")))),
+        ("noKeyUnusable", Node(
+            ("description", "A value in which no reason's rule is key-unusable, nor in any value inside it: what a document labelled before 0.49 is (docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md). Every property named rule in the IR is a null rule, so this holds of every one."),
+            ("allOf", new JsonArray(
+                Node(
+                    ("if", Node(("type", "object"))),
+                    ("then", Node(
+                        ("type", "object"),
+                        ("properties", Node(("rule", Node(("not", Node(("const", IrWireNames.Of(IrNullRule.KeyUnusable)))))))),
+                        ("additionalProperties", Ref("noKeyUnusable"))))),
+                Node(
+                    ("if", Node(("type", "array"))),
+                    ("then", Node(("type", "array"), ("items", Ref("noKeyUnusable"))))))))),
         ("noWhole", Node(
             ("description", "A type node in which no number is whole, nor in any node inside it: what each type node of a document labelled before 0.49 is."),
             ("type", "object"),

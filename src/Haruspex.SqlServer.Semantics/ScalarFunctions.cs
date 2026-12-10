@@ -597,6 +597,84 @@ public static class ScalarFunctions
     /// <summary><c>LOGINPROPERTY</c>.</summary>
     public static readonly BuiltInFunction LoginProperty = new("loginproperty", FunctionForm.Scalar);
 
+    /// <summary><c>KEY_ID</c>.</summary>
+    public static readonly BuiltInFunction KeyId = new("key_id", FunctionForm.Scalar);
+
+    /// <summary><c>KEY_GUID</c>.</summary>
+    public static readonly BuiltInFunction KeyGuid = new("key_guid", FunctionForm.Scalar);
+
+    /// <summary><c>KEY_NAME</c>.</summary>
+    public static readonly BuiltInFunction KeyName = new("key_name", FunctionForm.Scalar);
+
+    /// <summary><c>CERT_ID</c>.</summary>
+    public static readonly BuiltInFunction CertId = new("cert_id", FunctionForm.Scalar);
+
+    /// <summary><c>ASYMKEY_ID</c>.</summary>
+    public static readonly BuiltInFunction AsymmetricKeyId = new("asymkey_id", FunctionForm.Scalar);
+
+    /// <summary><c>CERTPROPERTY</c>.</summary>
+    public static readonly BuiltInFunction CertProperty = new("certproperty", FunctionForm.Scalar);
+
+    /// <summary><c>ASYMKEYPROPERTY</c>.</summary>
+    public static readonly BuiltInFunction AsymmetricKeyProperty = new("asymkeyproperty", FunctionForm.Scalar);
+
+    /// <summary><c>SYMKEYPROPERTY</c>.</summary>
+    public static readonly BuiltInFunction SymmetricKeyProperty = new("symkeyproperty", FunctionForm.Scalar);
+
+    /// <summary><c>CERTENCODED</c>.</summary>
+    public static readonly BuiltInFunction CertEncoded = new("certencoded", FunctionForm.Scalar);
+
+    /// <summary><c>CERTPRIVATEKEY</c>.</summary>
+    public static readonly BuiltInFunction CertPrivateKey = new("certprivatekey", FunctionForm.Scalar);
+
+    /// <summary><c>ENCRYPTBYKEY</c>.</summary>
+    public static readonly BuiltInFunction EncryptByKey = new("encryptbykey", FunctionForm.Scalar);
+
+    /// <summary><c>DECRYPTBYKEY</c>.</summary>
+    public static readonly BuiltInFunction DecryptByKey = new("decryptbykey", FunctionForm.Scalar);
+
+    /// <summary><c>ENCRYPTBYPASSPHRASE</c>.</summary>
+    public static readonly BuiltInFunction EncryptByPassPhrase = new("encryptbypassphrase", FunctionForm.Scalar);
+
+    /// <summary><c>DECRYPTBYPASSPHRASE</c>.</summary>
+    public static readonly BuiltInFunction DecryptByPassPhrase = new("decryptbypassphrase", FunctionForm.Scalar);
+
+    /// <summary><c>ENCRYPTBYASYMKEY</c>.</summary>
+    public static readonly BuiltInFunction EncryptByAsymmetricKey = new("encryptbyasymkey", FunctionForm.Scalar);
+
+    /// <summary><c>DECRYPTBYASYMKEY</c>.</summary>
+    public static readonly BuiltInFunction DecryptByAsymmetricKey = new("decryptbyasymkey", FunctionForm.Scalar);
+
+    /// <summary><c>ENCRYPTBYCERT</c>.</summary>
+    public static readonly BuiltInFunction EncryptByCert = new("encryptbycert", FunctionForm.Scalar);
+
+    /// <summary><c>DECRYPTBYCERT</c>.</summary>
+    public static readonly BuiltInFunction DecryptByCert = new("decryptbycert", FunctionForm.Scalar);
+
+    /// <summary><c>DECRYPTBYKEYAUTOCERT</c>.</summary>
+    public static readonly BuiltInFunction DecryptByKeyAutoCert = new("decryptbykeyautocert", FunctionForm.Scalar);
+
+    /// <summary><c>DECRYPTBYKEYAUTOASYMKEY</c>.</summary>
+    public static readonly BuiltInFunction DecryptByKeyAutoAsymmetricKey = new("decryptbykeyautoasymkey", FunctionForm.Scalar);
+
+    /// <summary><c>SIGNBYCERT</c>.</summary>
+    public static readonly BuiltInFunction SignByCert = new("signbycert", FunctionForm.Scalar);
+
+    /// <summary><c>SIGNBYASYMKEY</c>.</summary>
+    public static readonly BuiltInFunction SignByAsymmetricKey = new("signbyasymkey", FunctionForm.Scalar);
+
+    /// <summary><c>VERIFYSIGNEDBYCERT</c>.</summary>
+    public static readonly BuiltInFunction VerifySignedByCert = new("verifysignedbycert", FunctionForm.Scalar);
+
+    /// <summary><c>VERIFYSIGNEDBYASYMKEY</c>.</summary>
+    public static readonly BuiltInFunction VerifySignedByAsymmetricKey = new("verifysignedbyasymkey", FunctionForm.Scalar);
+
+    /// <summary><c>IS_OBJECTSIGNED</c>.</summary>
+    public static readonly BuiltInFunction IsObjectSigned = new("is_objectsigned", FunctionForm.Scalar);
+
+    /// <summary><c>CRYPT_GEN_RANDOM</c>.</summary>
+    public static readonly BuiltInFunction CryptGenRandom = new("crypt_gen_random", FunctionForm.Scalar);
+
     /// <summary><c>REGEXP_REPLACE</c>.</summary>
     public static readonly BuiltInFunction RegexpReplace = new("regexp_replace", FunctionForm.Scalar);
 
@@ -679,5 +757,5 @@ public static class ScalarFunctions
     public static readonly BuiltInFunction EdgeIdFromParts = new("edge_id_from_parts", FunctionForm.Scalar);
 
     /// <summary>Every one, in the order above.</summary>
-    public static IReadOnlyList<BuiltInFunction> All { get; } = [DateDiff, DateDiffBig, DateAdd, DatePart, Year, Month, Day, DateName, EndOfMonth, DateFromParts, DateTimeFromParts, SmallDateTimeFromParts, DateTime2FromParts, TimeFromParts, DateTimeOffsetFromParts, DateTruncate, DateBucket, SwitchOffset, ToDateTimeOffset, AtTimeZone, IsDate, GetDate, GetUtcDate, SysDateTime, SysUtcDateTime, SysDateTimeOffset, CurrentTimestamp, LTrim, RTrim, Trim, Upper, Lower, Substring, Left, Right, Len, DataLength, Replace, StringEscape, FormatMessage, Concat, ConcatWithSeparator, Ascii, Unicode, CharOf, CharIndex, PatIndex, Replicate, Space, Reverse, Stuff, QuoteName, Str, Translate, Soundex, Difference, Round, Floor, Ceiling, Abs, Sign, Power, Square, Sqrt, Exp, Log, Log10, Sin, Cos, Tan, Cot, Asin, Acos, Atan, Atn2, Degrees, Radians, Pi, Cast, Convert, TryCast, TryConvert, IsNull, Coalesce, NullIf, Iif, Choose, Greatest, Least, JsonValue, JsonQuery, JsonObject, JsonArray, IsJson, NewId, HashBytes, Compress, Decompress, ParseName, DbName, RowCount, RowCountBig, TranCount, TransactionState, Error, ScopeIdentity, Identity, ErrorMessage, ErrorNumber, ErrorSeverity, ErrorState, ErrorLine, ErrorProcedure, IdentCurrent, UserName, NextValueFor, Spid, ProcId, NestLevel, Options, TextSize, LockTimeout, MaxConnections, MaxPrecision, LangId, Dbts, RemServer, MinActiveRowversion, HostId, CurrentRequestId, AppName, HostName, CurrentTransactionId, Version, Language, ServerName, ServiceName, CurrentUser, SessionUser, SystemUser, User, SuserId, SuserSid, SuserName, SuserSname, OriginalLogin, ContextInfo, GetAnsiNull, SessionContext, ConnectionProperty, SessionProperty, NewSequentialId, ObjectId, ObjectName, ObjectSchemaName, SchemaId, SchemaName, DbId, OriginalDbName, TypeId, TypeName, ColName, ColLength, IndexCol, DatabasePrincipalId, ObjectDefinition, StatsDate, FileId, FileIdExtended, FileName, FileGroupId, FileGroupName, FileProperty, FileGroupProperty, AppLockMode, AppLockTest, ObjectProperty, ObjectPropertyExtended, ColumnProperty, TypeProperty, IndexProperty, IndexKeyProperty, DatabasePropertyExtended, ServerProperty, AssemblyProperty, FullTextCatalogProperty, FullTextServiceProperty, IsMember, IsRoleMember, IsSrvRoleMember, HasPermsByName, HasDbAccess, Permissions, UserId, PwdEncrypt, PwdCompare, LoginProperty, RegexpReplace, RegexpSubstr, RegexpInstr, RegexpCount, Format, Rand, Checksum, BinaryChecksum, IsNumeric, JsonPathExists, JsonModify, Unistr, EditDistance, EditDistanceSimilarity, JaroWinklerDistance, JaroWinklerSimilarity, VectorDistance, VectorNorm, VectorNormalize, VectorProperty, AiGenerateEmbeddings, ObjectIdFromNodeId, ObjectIdFromEdgeId, GraphIdFromNodeId, GraphIdFromEdgeId, NodeIdFromParts, EdgeIdFromParts];
+    public static IReadOnlyList<BuiltInFunction> All { get; } = [DateDiff, DateDiffBig, DateAdd, DatePart, Year, Month, Day, DateName, EndOfMonth, DateFromParts, DateTimeFromParts, SmallDateTimeFromParts, DateTime2FromParts, TimeFromParts, DateTimeOffsetFromParts, DateTruncate, DateBucket, SwitchOffset, ToDateTimeOffset, AtTimeZone, IsDate, GetDate, GetUtcDate, SysDateTime, SysUtcDateTime, SysDateTimeOffset, CurrentTimestamp, LTrim, RTrim, Trim, Upper, Lower, Substring, Left, Right, Len, DataLength, Replace, StringEscape, FormatMessage, Concat, ConcatWithSeparator, Ascii, Unicode, CharOf, CharIndex, PatIndex, Replicate, Space, Reverse, Stuff, QuoteName, Str, Translate, Soundex, Difference, Round, Floor, Ceiling, Abs, Sign, Power, Square, Sqrt, Exp, Log, Log10, Sin, Cos, Tan, Cot, Asin, Acos, Atan, Atn2, Degrees, Radians, Pi, Cast, Convert, TryCast, TryConvert, IsNull, Coalesce, NullIf, Iif, Choose, Greatest, Least, JsonValue, JsonQuery, JsonObject, JsonArray, IsJson, NewId, HashBytes, Compress, Decompress, ParseName, DbName, RowCount, RowCountBig, TranCount, TransactionState, Error, ScopeIdentity, Identity, ErrorMessage, ErrorNumber, ErrorSeverity, ErrorState, ErrorLine, ErrorProcedure, IdentCurrent, UserName, NextValueFor, Spid, ProcId, NestLevel, Options, TextSize, LockTimeout, MaxConnections, MaxPrecision, LangId, Dbts, RemServer, MinActiveRowversion, HostId, CurrentRequestId, AppName, HostName, CurrentTransactionId, Version, Language, ServerName, ServiceName, CurrentUser, SessionUser, SystemUser, User, SuserId, SuserSid, SuserName, SuserSname, OriginalLogin, ContextInfo, GetAnsiNull, SessionContext, ConnectionProperty, SessionProperty, NewSequentialId, ObjectId, ObjectName, ObjectSchemaName, SchemaId, SchemaName, DbId, OriginalDbName, TypeId, TypeName, ColName, ColLength, IndexCol, DatabasePrincipalId, ObjectDefinition, StatsDate, FileId, FileIdExtended, FileName, FileGroupId, FileGroupName, FileProperty, FileGroupProperty, AppLockMode, AppLockTest, ObjectProperty, ObjectPropertyExtended, ColumnProperty, TypeProperty, IndexProperty, IndexKeyProperty, DatabasePropertyExtended, ServerProperty, AssemblyProperty, FullTextCatalogProperty, FullTextServiceProperty, IsMember, IsRoleMember, IsSrvRoleMember, HasPermsByName, HasDbAccess, Permissions, UserId, PwdEncrypt, PwdCompare, LoginProperty, KeyId, KeyGuid, KeyName, CertId, AsymmetricKeyId, CertProperty, AsymmetricKeyProperty, SymmetricKeyProperty, CertEncoded, CertPrivateKey, EncryptByKey, DecryptByKey, EncryptByPassPhrase, DecryptByPassPhrase, EncryptByAsymmetricKey, DecryptByAsymmetricKey, EncryptByCert, DecryptByCert, DecryptByKeyAutoCert, DecryptByKeyAutoAsymmetricKey, SignByCert, SignByAsymmetricKey, VerifySignedByCert, VerifySignedByAsymmetricKey, IsObjectSigned, CryptGenRandom, RegexpReplace, RegexpSubstr, RegexpInstr, RegexpCount, Format, Rand, Checksum, BinaryChecksum, IsNumeric, JsonPathExists, JsonModify, Unistr, EditDistance, EditDistanceSimilarity, JaroWinklerDistance, JaroWinklerSimilarity, VectorDistance, VectorNorm, VectorNormalize, VectorProperty, AiGenerateEmbeddings, ObjectIdFromNodeId, ObjectIdFromEdgeId, GraphIdFromNodeId, GraphIdFromEdgeId, NodeIdFromParts, EdgeIdFromParts];
 }

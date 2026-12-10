@@ -79,6 +79,7 @@ Why a value may be null, or a result absent or missing: the IR's `nullableBecaus
 | [`session-state`](session-state.md) | it reads the state of the session or the server, which holds no value in some states |
 | [`computed-again`](computed-again.md) | the server may compute it again after a filter tested it |
 | [`null-accepted`](null-accepted.md) | the body tests it for null, but a null argument may still not fail the call |
+| [`key-unusable`](key-unusable.md) | it encrypts, decrypts or signs with a key that may not be usable: not open in the session, or not the key, passphrase, password or authenticator its bytes need |
 
 ## Unknown reasons
 
