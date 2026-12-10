@@ -3700,13 +3700,14 @@ key it may not be able to use is `key-unusable`, a reason of its own, wherever i
   ciphertext, a wrong passphrase or password, and an authenticator that is wrong, missing or not asked for
   (`A_decryption_is_null_for_bytes_its_key_passphrase_password_or_authenticator_does_not_fit`). Those that name a certificate or
   an asymmetric key are `out-of-range` as well. A wrong password to an asymmetric key is an error (15466), not NULL.
-- **A decrypted value is no proof the key was right.** At compatibility level 160, `DECRYPTBYCERT` and `DECRYPTBYASYMKEY` sometimes
-  give bytes for another key's ciphertext; at 170 they give NULL
+- **A decrypted value is no proof the key was right.** At compatibility level 160, `DECRYPTBYCERT` and `DECRYPTBYASYMKEY` often
+  give bytes for another key's ciphertext (a certificate 42 times in 60, an asymmetric key all 60); at 170 they give NULL
   (`At_level_160_a_decryption_by_another_certificate_or_asymmetric_key_may_give_bytes_and_at_170_gives_null`). This is the server's
   behaviour, and the type claims only that the value may be NULL.
 - **`SIGNBYCERT`** and **`SIGNBYASYMKEY`** are `varbinary(8000)`, `out-of-range` and `key-unusable`, and **`CERTPRIVATEKEY`** is too:
-  NULL for a key that resolves to nothing, a protected private key without its password or with a wrong one, and a NULL text
-  (`Signing_is_null_for_a_key_that_resolves_to_nothing_a_password_that_does_not_fit_or_a_null_text`).
+  NULL for a key that resolves to nothing, a protected private key without its password, a certificate with a wrong one, and a
+  NULL text (`Signing_is_null_for_a_key_that_resolves_to_nothing_a_password_that_does_not_fit_or_a_null_text`). A wrong password
+  to an asymmetric key is an error (15466), not NULL.
 - **`VERIFYSIGNEDBYCERT`** and **`VERIFYSIGNEDBYASYMKEY`** are `int`, NULL only for a NULL key id: an id that resolves to nothing,
   or to a key the caller can't see, gives 0, as do a NULL text and a NULL signature. So they take the id's reasons alone, and no
   value set is claimed (`Verifying_a_signature_is_null_only_for_a_null_key_id_and_0_for_one_that_resolves_to_nothing`).

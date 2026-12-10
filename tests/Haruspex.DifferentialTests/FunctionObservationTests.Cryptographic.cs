@@ -225,7 +225,7 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task At_level_160_a_decryption_by_another_certificate_or_asymmetric_key_may_give_bytes_and_at_170_gives_null()
     {
-        // At 160 the server pads an RSA ciphertext so that another key's private key sometimes decrypts it to bytes rather than NULL;
+        // At 160 the server pads an RSA ciphertext so that another key's private key often decrypts it to bytes rather than NULL;
         // at 170 it pads it otherwise, 4 bytes longer, and every such decryption is NULL. So a value from a decryption is no proof the
         // key was the right one.
         var token = TestContext.Current.CancellationToken;

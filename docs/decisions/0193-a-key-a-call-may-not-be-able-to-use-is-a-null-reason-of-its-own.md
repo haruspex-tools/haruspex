@@ -15,7 +15,8 @@ authenticator its bytes need".
   (`DECRYPTBYKEY`, `DECRYPTBYPASSPHRASE`, `DECRYPTBYCERT`, `DECRYPTBYASYMKEY`, `DECRYPTBYKEYAUTOCERT`, `DECRYPTBYKEYAUTOASYMKEY`),
   for bytes that aren't its key's ciphertext, a wrong passphrase, or an authenticator that is wrong, missing or not asked for; and
   `DECRYPTBYCERT`, `DECRYPTBYASYMKEY`, `SIGNBYCERT`, `SIGNBYASYMKEY` and `CERTPRIVATEKEY`, for a protected private key whose
-  password is missing or wrong. The reason's detail says which states.
+  password is missing, or for a certificate's, wrong. A wrong password to an asymmetric key is an error (15466), not NULL. The
+  reason's detail says which states.
 - **Always, wherever it is read.** An `OPEN SYMMETRIC KEY` before the call doesn't make the bytes the key's, and the caller's session
   decides what is open, so position never removes it
   ([decision 0146](0146-a-session-value-is-nullable-unless-it-is-never-null-in-any-state.md)).
@@ -30,10 +31,11 @@ authenticator its bytes need".
   NULL where the server refuses one (8116), is not modelled.
 
 **Known server behaviour: a value is no proof the key was right.** At compatibility level 160, `DECRYPTBYCERT` and
-`DECRYPTBYASYMKEY` sometimes give bytes, not NULL, for another key's ciphertext: in 40 encryptions by one certificate decrypted by
-another, and 40 by one asymmetric key decrypted by another, some of each gave bytes at 160 and none did at 170, where the
-ciphertexts are 4 bytes longer (388 and 260 bytes, not 384 and 256)
-(`At_level_160_a_decryption_by_another_certificate_or_asymmetric_key_may_give_bytes_and_at_170_gives_null`). The rule claims
+`DECRYPTBYASYMKEY` often give bytes, not NULL, for another key's ciphertext: of 60 encryptions by one certificate decrypted by
+another, 42 gave bytes at 160, and of 60 by one asymmetric key decrypted by another, all 60 did. At 170 none of either did, and
+the ciphertexts are 4 bytes longer (388 and 260 bytes, not 384 and 256)
+(`At_level_160_a_decryption_by_another_certificate_or_asymmetric_key_may_give_bytes_and_at_170_gives_null`, which asserts only
+that some give bytes at 160 and none at 170). The rule claims
 only that the value may be NULL, which stays true; a caller can't read a non-NULL value as a check of the key.
 
 **What it rests on.** Observed against SQL Server 2025 at levels 160 and 170, in `FunctionObservationTests.Cryptographic.cs`, with a

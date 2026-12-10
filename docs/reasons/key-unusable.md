@@ -9,12 +9,14 @@ then rather than an error: `ENCRYPTBYKEY` and `DECRYPTBYKEY` when the symmetric 
 (`DECRYPTBYKEY`, `DECRYPTBYPASSPHRASE`, `DECRYPTBYCERT`, `DECRYPTBYASYMKEY`, `DECRYPTBYKEYAUTOCERT`, `DECRYPTBYKEYAUTOASYMKEY`) for
 bytes that are another key's ciphertext or no ciphertext at all, a wrong passphrase, or an authenticator that is wrong, missing or
 not asked for; and `DECRYPTBYCERT`, `DECRYPTBYASYMKEY`, `SIGNBYCERT`, `SIGNBYASYMKEY` and `CERTPRIVATEKEY` for a protected private
-key whose password is missing or wrong. The reason's detail says which states.
+key whose password is missing, or for a certificate's, wrong. A wrong password to an asymmetric key is an error (15466), not NULL.
+The reason's detail says which states.
 
 Where the value is read never removes it: an `OPEN SYMMETRIC KEY` before the call doesn't make the bytes the key's, and the caller's
 session decides what is open ([decision 0146](../decisions/0146-a-session-value-is-nullable-unless-it-is-never-null-in-any-state.md)).
-A value is no proof the key was right either: at compatibility level 160 a certificate or asymmetric key sometimes decrypts another
-key's ciphertext to bytes. `ISNULL` or `COALESCE` with a value never null removes it, as for any reason. Why:
+A value is no proof the key was right either: at compatibility level 160 a certificate often decrypts another key's ciphertext to
+bytes, and an asymmetric key did every time it was tried. `ISNULL` or `COALESCE` with a value never null removes it, as for any
+reason. Why:
 [decision 0193](../decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md).
 
 ## What it rests on
