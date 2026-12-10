@@ -159,9 +159,9 @@ public static partial class IrFit
                 if (was.Whole is not null && now.Whole is null && !IrIntegers.IsInteger(given.Format) && now.Digits is not { Scale: 0 })
                     Refuse(IrChangeKind.WholeChanged, path, Refusal, IrClaimText.Whole(was.Whole), IrClaimText.Whole(now.Whole));
 
-                // A step (0.49) is met by a step of which it is a multiple: another step, a whole number's 1, or a decimal's place.
-                if (was.Step is { } step && !(StepOf(given) is { } held && IrNumbers.IsMultipleOf(held, step.Value)))
-                    Refuse(IrChangeKind.StepChanged, path, Refusal, IrClaimText.Step(was.Step), IrClaimText.Step(now.Step));
+                // A step (0.49) is never refused here. It is only in a parameter's declared content, which the content judge weighs
+                // with a witness; where a result shares the type, the application's schema has it only as a note and takes any number
+                // (docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md), so a result's step dropped breaks nothing.
 
                 // An xml parameter typed by a schema collection, which the IR names but doesn't hold: one that narrows an element fails
                 // the old call under the same name (observed: 6926). Untyped xml takes any well-formed XML, whatever was sent before.

@@ -41,7 +41,8 @@ step written as a JSON number above 0, a power of ten or not, within a thousand 
   baseline's numbers are multiples of a step of their own (its declared step, 1 for a whole number, a decimal's place), two such
   multiples next to each other inside its bounds, of which one isn't a multiple of the new step; where they may be any number, half
   the new step past the first multiple inside a bound. Where no such number is inside the bounds, the change isn't a break. One that
-  drops the step, or takes a step dividing the baseline's, fits. The comparison reports it (`changed from a multiple of 0.01 to a
+  drops the step, or takes a step dividing the baseline's, fits. Where a result shares the type, the application's schema takes any
+  number, so a change of step there is no break either way. The comparison reports it (`changed from a multiple of 0.01 to a
   multiple of 0.05`). A combined document keeps, on a result, the greatest step both databases' steps are multiples of, and none
   where either has none; on a parameter, the least multiple of both, or the one there is.
 - **HAR2108.** The `multipleOf` remedy no longer says the generated function doesn't check it: `Declaring "multipleOf": 0.01 also

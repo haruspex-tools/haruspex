@@ -174,12 +174,15 @@ public partial class IrFitTests
           "required": ["speed"], "additionalProperties": false }
         """;
 
-    /// <summary>The procedure <see cref="Quote"/> with <c>@options</c> declared to hold <paramref name="schema"/>.</summary>
-    private static IrDocument Quoted(string schema)
+    /// <summary><see cref="Quote"/>, which also hands <c>@options</c> back as a result, so the result shares its declared type.</summary>
+    private const string QuoteBack = "CREATE PROCEDURE crate.quote @options nvarchar(max) AS SELECT JSON_VALUE(@options, '$.speed') AS speed; SELECT @options AS options;";
+
+    /// <summary>The procedure <see cref="Quote"/>, or <paramref name="procedure"/>, with <c>@options</c> declared to hold <paramref name="schema"/>.</summary>
+    private static IrDocument Quoted(string schema, string procedure = Quote)
     {
         using var dir = new TempDirectory();
         dir.File("db/tables.sql", Item);
-        dir.File("db/procedures.sql", Quote);
+        dir.File("db/procedures.sql", procedure);
         dir.File("schemas/options.schema.json", schema);
         var project = SqlProject.Load(Path.Combine(dir.Path, "db"));
         const string Config = """{ "parameters": { "crate.quote.@options": { "jsonSchema": "schemas/options.schema.json" } } }""";
@@ -273,6 +276,21 @@ public partial class IrFitTests
         // Between 3 and 3, every whole number is a multiple of 3.
         var three = Edit(Options, "\"note\": { \"type\": \"string\" }", "\"qty\": { \"type\": \"integer\", \"minimum\": 3, \"maximum\": 3 }");
         Assert.DoesNotContain(Content(Quoted(three), Quoted(Edit(three, "\"maximum\": 3", "\"maximum\": 3, \"multipleOf\": 3"))), f => f.StartsWith("refused", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A result that shares a declared type has its step only as a note (0194): the application's schema takes any number there, so
+    /// a candidate whose declaration drops the step is no break on the result, though the change is still reported.
+    /// </summary>
+    [Fact]
+    public void A_step_dropped_from_a_type_a_result_shares_fits_and_is_reported_as_a_change()
+    {
+        var cents = Edit(Options, "\"note\": { \"type\": \"string\" }", "\"qty\": { \"type\": \"number\", \"multipleOf\": 0.01 }");
+        var was = Quoted(cents, QuoteBack);
+        var now = Quoted(Edit(cents, ", \"multipleOf\": 0.01", ""), QuoteBack);
+
+        Assert.DoesNotContain(IrFit.Of(was, now, new IrFitOptions { Content = true, BaselineInferred = true }), f => f.Change.Kind == IrChangeKind.StepChanged);
+        Assert.Contains(IrComparison.Compare(was, now), c => c.Kind == IrChangeKind.StepChanged && c.ToString().Contains("results[1]", StringComparison.Ordinal));
     }
 
     /// <summary><see cref="Quote"/>'s <c>@options</c> declared to hold <paramref name="schema"/>, as the config reads it, which judges a JSON text.</summary>
