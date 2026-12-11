@@ -3620,7 +3620,8 @@ Observed in `FunctionObservationTests.Session.cs` and `FunctionObservationTests.
   default schema decides, so it is the one sequence of that name if only one schema has it. A sequence the project doesn't
   define, one in another database, and `NEXT VALUE FOR … OVER` are not modelled.
 - **`@@DATEFIRST`** is `tinyint`, 1 to 7, never null, though the server describes it as nullable: `SET DATEFIRST` refuses any
-  other and NULL (2742), and `SET LANGUAGE` sets the language's own unless `SET DATEFIRST` has set one in the session
+  other, a NULL variable (2742) and a NULL literal (2743), and `SET LANGUAGE` sets the language's own, though an earlier
+  `SET DATEFIRST` holds over it within the same batch
   (`Datefirst_is_a_tinyint_from_1_to_7_never_null_and_set_datefirst_refuses_others`), and it was a value in each state above.
 - **`SQL_VARIANT_PROPERTY`** gives `sql_variant`, whose value's type depends on the property, so it is unknown as
   `unsupported-sql-type` (`Session_context_connectionproperty_and_sessionproperty_are_sql_variant`).

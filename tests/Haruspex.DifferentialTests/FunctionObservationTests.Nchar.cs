@@ -1,3 +1,5 @@
+using Haruspex.SqlServer.Inference;
+
 namespace Haruspex.DifferentialTests;
 
 // NCHAR, the one string function whose result type depends on the database: nchar(1), or nvarchar(2) under a default collation
@@ -29,29 +31,31 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Nchar_is_nchar_1_or_nvarchar_2_under_a_supplementary_character_collation_and_null_outside_its_range()
     {
-        // nvarchar(2) under _SC and a version-140 collation that isn't binary; nchar(1) under any other, _UTF8 and 140's _BIN2 too.
-        // A COLLATE on the result changes its collation, never its type, nor which values it holds. Outside a supplementary
-        // collation a code past 65535 is NULL; inside one it is a surrogate pair up to 1114111, and NULL after. A surrogate code
-        // alone gives that one code unit under both. The same at 160 and 170.
-        const string Narrow = "a nchar(1), b nchar(1), c nchar(1) | below,zero,bmp_end,high,low,past,code_end,beyond,none,len,bytes: null,0x0000,0xFFFF,0x00D8,0x00DC,null,null,null,null,null,null";
-        const string Wide = "a nvarchar(2), b nvarchar(2), c nvarchar(2) | below,zero,bmp_end,high,low,past,code_end,beyond,none,len,bytes: null,0x0000,0xFFFF,0x00D8,0x00DC,0x00D800DC,0xFFDBFFDF,null,null,1,4";
+        // nvarchar(2) under _SC and a version-140 collation that isn't binary; nchar(1) under any other, _UTF8 and 140's _BIN and
+        // _BIN2 too. Each row expected is built from the type the typer gives under that collation (Typer.NcharType), so the server
+        // judges the code, not a list written beside it. A COLLATE on the result changes its collation, never its type, nor which
+        // values it holds. Outside a supplementary collation a code past 65535 is NULL; inside one it is a surrogate pair up to
+        // 1114111, and NULL after. A surrogate code alone gives that one code unit under both. The same at 160 and 170.
+        const string NarrowCodes = "below,zero,bmp_end,high,low,past,code_end,beyond,none,len,bytes: null,0x0000,0xFFFF,0x00D8,0x00DC,null,null,null,null,null,null";
+        const string WideCodes = "below,zero,bmp_end,high,low,past,code_end,beyond,none,len,bytes: null,0x0000,0xFFFF,0x00D8,0x00DC,0x00D800DC,0xFFDBFFDF,null,null,1,4";
         var token = TestContext.Current.CancellationToken;
         var seen = new List<string>();
         var expected = new List<string>();
-        foreach (var (collation, wide) in new[]
+        foreach (var collation in new[]
         {
-            ("SQL_Latin1_General_CP1_CI_AS", false), ("Latin1_General_100_BIN2", false), ("Latin1_General_100_BIN2_UTF8", false),
-            ("Japanese_XJIS_140_BIN2", false), ("Latin1_General_100_CI_AS_SC", true), ("Latin1_General_100_CI_AS_SC_UTF8", true),
-            ("Japanese_XJIS_140_CI_AS", true),
+            "SQL_Latin1_General_CP1_CI_AS", "Latin1_General_100_CI_AS", "Latin1_General_100_BIN2", "Latin1_General_100_BIN2_UTF8",
+            "Japanese_XJIS_140_BIN", "Japanese_XJIS_140_BIN2", "Latin1_General_100_CI_AS_SC", "Latin1_General_100_CI_AS_SC_UTF8",
+            "Japanese_XJIS_140_CI_AS", "Japanese_XJIS_140_CS_AS",
         })
         {
+            var type = Typer.NcharType(collation)?.Text ?? "unknown";
             await using var scratch = await server.ScratchAsync(collation);
             foreach (var level in new[] { 160, 170 })
             {
                 await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
                 var types = (await InScratch(scratch, NcharTypes, token))["c: ".Length..].Replace(";", ", ", StringComparison.Ordinal);
                 seen.Add($"{collation} {level}: {types} | {await InScratch(scratch, NcharCodes, token)}");
-                expected.Add($"{collation} {level}: {(wide ? Wide : Narrow)}");
+                expected.Add($"{collation} {level}: a {type}, b {type}, c {type} | {(type == "nvarchar(2)" ? WideCodes : NarrowCodes)}");
             }
         }
 

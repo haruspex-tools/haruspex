@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Haruspex.DifferentialTests;
 
 // The cursor functions, the trigger functions, IDENT_SEED, IDENT_INCR and @@DATEFIRST. Each has a type the server fixes, and is
@@ -373,8 +375,10 @@ public partial class FunctionObservationTests
     [Fact]
     public async Task Datefirst_is_a_tinyint_from_1_to_7_never_null_and_set_datefirst_refuses_others()
     {
-        // The server describes it as nullable, but each state gives 1 to 7: SET DATEFIRST refuses any other and NULL (2742), and
-        // SET LANGUAGE sets the language's own, unless SET DATEFIRST has set one in the session. A procedure's, a trigger's and activation's are the
+        // The server describes it as nullable, but each state gives 1 to 7: SET DATEFIRST refuses any other, a NULL variable (2742)
+        // and a NULL literal (2743), and SET LANGUAGE sets the language's own. An earlier SET DATEFIRST holds over a later SET
+        // LANGUAGE only within the same batch; in a later batch of the same session SET LANGUAGE sets the language's. Neither
+        // decides the type. A procedure's, a trigger's and activation's are the
         // session's (The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_a_transaction_or_activation).
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
@@ -395,13 +399,29 @@ public partial class FunctionObservationTests
                     SET LANGUAGE Deutsch;
                     SELECT @fresh AS fresh, @german AS german, @english AS english, @set AS [set], @@DATEFIRST AS kept;
                     """, token));
+            Assert.Equal("3 1", await AcrossBatches());
             Assert.Equal(
-                "2742 2742 2742",
+                "2742 2742 2742 2743",
                 string.Join(' ', [
                     await Outcome(scratch, "SET DATEFIRST 0;", token),
                     await Outcome(scratch, "SET DATEFIRST 8;", token),
                     await Outcome(scratch, "DECLARE @n int = NULL; SET DATEFIRST @n;", token),
+                    await Outcome(scratch, "SET DATEFIRST NULL;", token),
                 ]));
+        }
+
+        // SET DATEFIRST 3 in one batch, SET LANGUAGE Deutsch in the next, of one session: @@DATEFIRST after each.
+        async Task<string> AcrossBatches()
+        {
+            await using var session = await scratch.SessionAsync(token);
+            var seen = new List<string>();
+            foreach (var batch in new[] { "SET DATEFIRST 3; SELECT @@DATEFIRST;", "SET LANGUAGE Deutsch; SELECT @@DATEFIRST;" })
+            {
+                await using var command = session.Command(batch);
+                seen.Add(Convert.ToString(await command.ExecuteScalarAsync(token), CultureInfo.InvariantCulture)!);
+            }
+
+            return string.Join(' ', seen);
         }
     }
 }
