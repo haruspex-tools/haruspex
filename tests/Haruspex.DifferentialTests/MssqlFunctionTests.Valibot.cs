@@ -96,4 +96,68 @@ public partial class MssqlFunctionTests
             [("HaruspexParameterError", "reading"), ("HaruspexParameterError", "reading")],
             refused.Select(r => (r.Error!.Name, string.Join(".", Assert.Single(r.Error.Issues).Path))));
     }
+
+    [Fact]
+    public async Task Over_valibot_a_json_or_vector_column_takes_what_the_caller_passes_and_null_where_the_column_may_be()
+    {
+        // Decision 0196 through the Valibot module: a vector column's array is checked and sent as its JSON text, a json column's text as it is.
+        var responses = await RunWithTypes(
+            true,
+            [ProbeRows],
+            [EchoProbeRows],
+            new GeneratedFunctions.Call("rows", "echoProbeRows", Params(("rows", new[]
+            {
+                ProbeRow(2, """{"colour":"ünï€😀","sizes":[1,2]}""", new object[] { Greatest, -Greatest, 0.5 }, null),
+                ProbeRow(1, null, new object[] { 1, 0, 0 }, new object[] { 0.25, 4 }),
+            }))));
+
+        Assert.All(responses, r => Assert.True(r.Error is null, $"{r.Name}: {r.Error}"));
+        static string? Text(JsonElement row, string column) => row.GetProperty(column).GetString();
+        Assert.Equal(
+            [
+                ("1", null, "[1.0000000e+000,0.0000000e+000,0.0000000e+000]", "[2.5000000e-001,4.0000000e+000]"),
+                ("2", """{"colour":"ünï€😀","sizes":[1,2]}""", "[3.4028235e+038,-3.4028235e+038,5.0000000e-001]", null),
+            ],
+            responses[0].Value!.Value.EnumerateArray().Select(r => (r.GetProperty("id").ToString(), Text(r, "attrs"), Text(r, "embedding"), Text(r, "hint"))));
+    }
+
+    [Theory]
+    [InlineData("null where NOT NULL")]
+    [InlineData("two items")]
+    [InlineData("Infinity")]
+    [InlineData("past real")]
+    [InlineData("the text")]
+    public async Task Over_valibot_a_vector_column_s_value_the_server_would_refuse_is_refused_before_the_connection_is_touched(string what)
+    {
+        object? embedding = what switch
+        {
+            "null where NOT NULL" => null,
+            "two items" => new object[] { 1, 2 },
+            "Infinity" => new object[] { new MssqlDriver.JsValue("Infinity"), 1, 1 },
+            "past real" => new object[] { 340282356779733661637539395458142568448d, 1, 1 },
+            _ => "[1,2,3]",
+        };
+
+        var response = Assert.Single(await RunWithTypes(
+            true,
+            [ProbeRows],
+            [EchoProbeRows],
+            new GeneratedFunctions.Call(what, "echoProbeRows", Params(("rows", new[] { ProbeRow(1, null, embedding, null) })), Db: "untouchable")));
+
+        var error = response.Error!;
+        Assert.Equal(("HaruspexParameterError", "outlet.echo_probe_rows"), (error.Name, error.Procedure));
+        Assert.All(error.Issues, i => Assert.Equal(["rows", "0", "embedding"], i.Path.Take(3)));
+    }
+
+    [Fact]
+    public async Task Over_valibot_a_json_column_s_text_is_unchecked_so_text_that_isn_t_json_reaches_the_server_which_refuses_it()
+    {
+        var response = Assert.Single(await RunWithTypes(
+            true,
+            [ProbeRows],
+            [EchoProbeRows],
+            new GeneratedFunctions.Call("not json", "echoProbeRows", Params(("rows", new[] { ProbeRow(1, "{colour: teal}", new object[] { 1, 0, 0 }, null) })))));
+
+        Assert.Equal([13609, 8061], response.Error!.Preceding);
+    }
 }

@@ -167,7 +167,8 @@ internal static class JsonSchemaLowering
         var place = Place.Of(type);
         var row = type.Identity is { Owner: IrTypeOwner.TableType };
 
-        // A table type's row is sent, not read, so its values take the forms a client sends (SentScalars); its fields are scalars.
+        // A table type's row is sent, not read, so its values take the forms a client sends (SentScalars); its fields are scalars, or the JSON text of a
+        // json or vector column, described as the string sent (decision 0196).
         // A rowset's row as the mssql driver keys it: its columns without a name under one key, "" (IrKeyedRow, decision 0159).
         var fields = IrKeyedRow.Fields(type);
         var schema = Schema.OfType("object")

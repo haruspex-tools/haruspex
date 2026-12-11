@@ -33,4 +33,26 @@ public partial class JsonSchemaEmitterTests
         Assert.Null(row["code"]!["minLength"]);
         Assert.Equal(3, row["code"]!["maxLength"]!.GetValue<int>());
     }
+
+    [Fact]
+    public void A_table_type_s_json_or_vector_column_is_the_string_a_client_sends_and_a_vector_s_says_what_it_holds()
+    {
+        // Why: docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md.
+        var document = InferProcedure.Infer(
+            "shop.*",
+            ("type.sql", "CREATE TYPE shop.probe_list AS TABLE (attributes json NULL, embedding vector(3) NOT NULL);"),
+            ("procedures.sql", "CREATE PROCEDURE shop.send_probes @probes shop.probe_list READONLY AS SELECT 1 AS one;"));
+        var row = Definition(Emit(document), "ProbeListRow")["properties"]!;
+
+        Assert.Equal("application/json", row["attributes"]!["contentMediaType"]!.GetValue<string>());
+        Assert.Null(row["attributes"]!["contentSchema"]);
+        Assert.Equal(["string", "null"], row["attributes"]!["type"]!.AsArray().Select(t => t!.GetValue<string>()));
+
+        var embedding = row["embedding"]!;
+        Assert.Equal("string", embedding["type"]!.GetValue<string>());
+        Assert.Equal("application/json", embedding["contentMediaType"]!.GetValue<string>());
+        Assert.Equal("array", embedding["contentSchema"]!["type"]!.GetValue<string>());
+        Assert.Equal((3, 3), (embedding["contentSchema"]!["minItems"]!.GetValue<int>(), embedding["contentSchema"]!["maxItems"]!.GetValue<int>()));
+        Assert.Equal("number", embedding["contentSchema"]!["items"]!["type"]!.GetValue<string>());
+    }
 }

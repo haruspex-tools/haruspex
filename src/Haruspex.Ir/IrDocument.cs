@@ -67,12 +67,16 @@ public sealed record IrDocument(
     /// </summary>
     public string Version => HoldsInferredContent ? CurrentVersion : HoldsUserTypeDefinitions ? UserTypesVersion : HoldsOptionalSide ? OptionalSideVersion : ResetVersion;
 
-    /// <summary>Whether a parameter holds inferred content, or why it isn't inferred, or a number is whole or has a step, or a value may be null for a key it can't use (0.49).</summary>
+    /// <summary>
+    /// Whether a parameter holds inferred content, or why it isn't inferred, or a number is whole or has a step, or a table type's column
+    /// is JSON text, or a value may be null for a key it can't use (0.49).
+    /// </summary>
     internal bool HoldsInferredContent => FirstInferredContent(this) is not null;
 
     /// <summary>
     /// The path of the first thing 0.49 added that the document holds, or null when it holds none: a parameter's inferred content or
-    /// why it isn't inferred, a key a strict read may require, a whole number, a step, or a reason a key may not be usable.
+    /// why it isn't inferred, a key a strict read may require, a whole number, a step, a table type's column of JSON text, or a reason
+    /// a key may not be usable.
     /// </summary>
     internal static string? FirstInferredContent(IrDocument document)
     {
@@ -106,9 +110,29 @@ public sealed record IrDocument(
         if (IrDocumentScalars.Of(document).FirstOrDefault(s => s.Scalar.Facets?.Step is not null) is { Path: { } stepped })
             return stepped + ".step";
 
+        // A table type's column of JSON text (0.49), a json or vector column. Why:
+        // docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md.
+        if (FirstJsonTextColumn(document) is { } column)
+            return column;
+
         // A reason a key may not be usable (0.49). Why:
         // docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md.
         return FirstKeyUnusable(document);
+    }
+
+    /// <summary>The path of the first table type's column whose type is JSON text (0.49), to its <c>type</c>; null when none is.</summary>
+    private static string? FirstJsonTextColumn(IrDocument document)
+    {
+        foreach (var (key, tableType) in document.TableTypes.OrderBy(t => t.Key, StringComparer.Ordinal))
+        {
+            for (var i = 0; i < tableType.Columns.Count; i++)
+            {
+                if (tableType.Columns[i].Type is IrJsonText)
+                    return $"$.tableTypes{IrPath.Key(key)}.columns[{i}].type";
+            }
+        }
+
+        return null;
     }
 
     /// <summary>The path of the first reason of the rule <see cref="IrNullRule.KeyUnusable"/> (0.49), to its <c>rule</c>; null when none is.</summary>

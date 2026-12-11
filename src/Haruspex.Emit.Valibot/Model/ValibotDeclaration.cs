@@ -31,8 +31,9 @@ internal sealed record ValibotDeclaration(string Name, string? Summary, ValibotE
 
     /// <summary>
     /// Whether its type is what the schema takes (<c>v.InferInput</c>) rather than what it gives (<c>v.InferOutput</c>): a procedure's
-    /// parameters where one is declared to hold JSON, which a caller passes as the value and the schema turns into the text sent
-    /// (<see cref="ValibotExpression.JsonSent"/>). Elsewhere the two are the same type, and <c>v.InferOutput</c> is kept.
+    /// parameters where one is declared to hold JSON or is a vector, which a caller passes as the value and the schema turns into the
+    /// text sent (<see cref="ValibotExpression.JsonSent"/>), and a table type's row with a vector column, and the parameters that send
+    /// it. Elsewhere the two are the same type, and <c>v.InferOutput</c> is kept.
     /// </summary>
     public bool Input { get; init; }
 

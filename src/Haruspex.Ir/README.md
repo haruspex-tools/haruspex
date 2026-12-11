@@ -4,7 +4,8 @@ This is the specification of haruspex's intermediate representation (the IR) in 
 version 0.49, which reads 0.46, the format reset before haruspex's first release, labels a document 0.47 only when a field's
 side says `optional`, labels it 0.48 only when it holds the definition of an `xml` schema collection or a CLR type, and labels it
 0.49, provisional until the maintainer settles it at the merge, only when a parameter's JSON is inferred or says why it isn't,
-a number is `whole` or has a `step`, or a reason's rule is `key-unusable` ("Changelog", below): what a document holds,
+a number is `whole` or has a `step`, a table type's column is JSON text, or a reason's rule is `key-unusable` ("Changelog",
+below): what a document holds,
 what each part claims, and what a program that writes or reads one must do. *Must*,
 *must not* and *may* have their usual meanings. The format's JSON Schema, generated from the model, is
 [`schemas/ir`](../../schemas/ir/README.md), a file per version, each at an address that names it; the reasons behind the format are in the
@@ -187,11 +188,13 @@ of program handle one.
 - must refuse `step` on a value that isn't a number, a `step` whose `value` isn't above 0, and either in a document labelled
   before 0.49;
 - must refuse a reason whose rule is `key-unusable` in a document labelled before 0.49, by the path of its `rule`;
+- must refuse a table type's column whose `type` is JSON text in a document labelled before 0.49, by the path of its `type`;
 - must refuse a binary value with a `format`, or with any facet but `length` or `maxLength`, and a binary value's length in
   `utf16` or with an `encoding`;
 - must refuse an XML value with a `format` or with any facet;
 - must refuse a parameter's `tableType` that names no table type in `tableTypes`, a table type no parameter names, a parameter
-  that refers to a named type other than the rows of its table type, and a table type's row with a field that isn't a scalar;
+  that refers to a named type other than the rows of its table type, and a table type's row with a field that is neither a scalar nor JSON text, and a column of either kind
+  whose `type` is neither;
 - must refuse two objects with one `id`, two fields with one name in a type, and two parameters with one name in an object;
 - must refuse a rowset whose type is not rows: an array of a named type or of an unknown, a `union` of such arrays, an `unknown`,
   or a type the config file declared (an `import`, or arrays of one) ("Results", below);
@@ -236,7 +239,7 @@ in it, so it can't state:
   value or column, a parameter's `content` a parameter `declarations.parameters` declares, and a source's `builds` its `package`
   or a reference with a `sha256`; a declaration's `files` must hold
   its own `schema`; a table type must be one a parameter takes, a parameter may refer to a named type only as the rows of its table
-  type, a table type's row has scalar fields, and a key's columns are the table type's; a parameter's or a column's
+  type, a table type's row has fields that are scalars or JSON text, and a key's columns are the table type's; a parameter's or a column's
   `xmlSchemaCollection` must name a collection in `xmlSchemaCollections`, the one its `sql` names, and its `clrType` a type in
   `clrTypes`, whose `assembly`, and each name in an assembly's `references`, must name an assembly in `assemblies`;
 - **a definition nothing uses**: an `xml` schema collection or CLR type no parameter or column names, and an assembly no CLR type's
@@ -455,15 +458,17 @@ The **row** is what a client sends: every column of the type, in the type's orde
 parameter of the column's type is ([decision 0054](../../docs/decisions/0054-a-parameter-is-checked-against-its-declared-type.md)),
 nullable only where the column takes NULL, and each field's `from` is its column, named as a table's column is
 (`sales.line_list.note`), so that its derivation starts there. A result read from a table-valued parameter, or from a table
-variable of a table type, names the type's columns the same way, in its `from` and its reasons. The row's fields must be scalars. A type with a column no row can give (an identity,
+variable of a table type, names the type's columns the same way, in its `from` and its reasons. The row's fields must be scalars, or JSON text
+for a `json` or `vector(n)` column (0.49), typed as a parameter of the type is: any JSON text for `json`, and for `vector(n)` the
+array of exactly n reals within the range a `real` keeps ([decision 0196](../../docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md)). A type with a column no row can give (an identity,
 computed or `rowversion` column) has no row: its parameter's `type` is `unknown`, with its reason in `unknowns`, and the
 parameter still names the definition. A table-valued parameter's `hasDefault` is `true`: a caller may leave it out, and the
 procedure then reads no rows.
 
 The **definition** is the database's side: the type's `schema` and `name` as the database names them, where it is defined
 (`at`), and its `columns`, `keys` and `checks`. A column has its `name`; its `sql` type as the source spells it, left out only for
-a computed column; its `type`, a scalar with the facts its declaration and the type's CHECK constraints prove, left out when the
-type isn't modelled; whether it is `nullable`; `generated`, how the server fills it when a row can't (`identity`, `computed` or
+a computed column; its `type`, a scalar with the facts its declaration and the type's CHECK constraints prove, or (0.49) the
+JSON text of a `json` or `vector(n)` column, the same as its row's field, left out when the type isn't modelled; whether it is `nullable`; `generated`, how the server fills it when a row can't (`identity`, `computed` or
 `rowversion`), left out for any other; and its `collation`, given for a string column whose collation is known. A key lists its
 columns in key order, and `ignoresDuplicates` is `true` when a row whose key another has is dropped without an error rather than
 refused (left out when false). Each of `checks` is a CHECK constraint's condition as written, on one line, its comments and runs of white
@@ -1120,7 +1125,9 @@ labelled 0.49 ("Facets", above; [decision 0190](../../docs/decisions/0190-a-decl
 the null rule `key-unusable` on 10 Dec 2026, within 0.49 too, and a document in which a reason has it is labelled 0.49
 ("Null reasons", above; [decision 0193](../../docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md));
 and a number's `step` facet on 10 Dec 2026 (6n-i), within 0.49 too, and a document in which a number has one is labelled 0.49
-("Facets", above; [decision 0194](../../docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md))
+("Facets", above; [decision 0194](../../docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md));
+and a table type's column of JSON text on 10 Dec 2026, within 0.49 too, and a document in which one is labelled 0.49 ("Table
+types", above; [decision 0196](../../docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md))
 ([decision 0163](../../docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)).
 
 *Widened in place* (5 Dec 2026, in 0.48). The null rule `out-of-range` ("Null reasons", above) says that it covers a name or an

@@ -253,7 +253,7 @@ public static class IrJsonReader
         {
             throw new IrFormatException(
                 "$.irVersion",
-                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, or a value may be null for a key it can't use, and in this one none does. One in which none does is labelled {document.Version}.");
+                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, or a value may be null for a key it can't use, and in this one none does. One in which none does is labelled {document.Version}.");
         }
 
         if (document.HoldsUserTypeDefinitions)
@@ -471,8 +471,9 @@ public static class IrJsonReader
                 continue;
             if (!document.TableTypes.ContainsKey(key))
                 throw new IrFormatException($"$.types{IrPath.Key(name)}.identity.tableType", $"is \"{key}\", which names no table type in $.tableTypes.");
-            if (type.Fields.Select((f, i) => (f, i)).FirstOrDefault(p => p.f.Type is not IrScalar) is ({ } field, var i))
-                throw new IrFormatException($"$.types{IrPath.Key(name)}.fields[{i}].type", $"is not a scalar, but {field.Name} is a column of a table type's row, which is one.");
+            // A row's field is its column's type: a scalar, or JSON text for a json or vector column (0.49).
+            if (type.Fields.Select((f, i) => (f, i)).FirstOrDefault(p => p.f.Type is not (IrScalar or IrJsonText)) is ({ } field, var i))
+                throw new IrFormatException($"$.types{IrPath.Key(name)}.fields[{i}].type", $"is neither a scalar nor JSON text, but {field.Name} is a column of a table type's row, which is one of the two.");
         }
 
         if (document.TableTypes.Keys.FirstOrDefault(k => !named.Contains(k)) is { } unused)
@@ -631,7 +632,15 @@ public static class IrJsonReader
     {
         var column = new IrTableColumn(json.String("name"), json.OptionalString("sql"), json.Boolean("nullable"))
         {
-            Type = json.OptionalObject("type") is { } type ? Type(type) as IrScalar ?? throw new IrFormatException(type.Path, "is not a scalar; a table type's column is one, or leaves its type out.") : null,
+            // A scalar, or JSON text (0.49): a json or vector column is typed as a parameter of its type is.
+            Type = json.OptionalObject("type") is { } type
+                ? Type(type) switch
+                {
+                    IrScalar scalar => scalar,
+                    IrJsonText text => text,
+                    _ => throw new IrFormatException(type.Path, "is neither a scalar nor JSON text; a table type's column is one of the two, or leaves its type out."),
+                }
+                : null,
             Generated = json.OptionalName<IrColumnGeneration>("generated", IrWireNames.TryParse, "how a column is filled"),
             Collation = json.OptionalString("collation"),
             XmlSchemaCollection = json.OptionalString("xmlSchemaCollection"),

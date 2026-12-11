@@ -33,7 +33,7 @@ public static partial class IrCombination
                 : null;
 
         /// <summary>A combined table type's column, keeping its collection or CLR type only as <see cref="KeptCollection"/> and <see cref="KeptClrType"/> do.</summary>
-        private IrTableColumn Kept(IrTableColumn before, IrTableColumn after, IrScalar? combined) => after with
+        private IrTableColumn Kept(IrTableColumn before, IrTableColumn after, IrType? combined) => after with
         {
             XmlSchemaCollection = KeptCollection(before.XmlSchemaCollection, after.XmlSchemaCollection, combined),
             ClrType = combined is null ? KeptClrType(before.ClrType, after.ClrType) : null,

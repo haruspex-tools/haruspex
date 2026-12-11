@@ -53,8 +53,12 @@ internal static class IrDocumentScalars
         {
             foreach (var (column, i) in tableType.Columns.Select((c, i) => (c, i)))
             {
-                if (column.Type is { } scalar)
-                    yield return ($"$.tableTypes{IrPath.Key(key)}.columns[{i}].type", scalar);
+                // A column's type is a scalar, or JSON text holding scalars (0.49).
+                if (column.Type is { } type)
+                {
+                    foreach (var node in Within(type, $"$.tableTypes{IrPath.Key(key)}.columns[{i}].type"))
+                        yield return node;
+                }
             }
         }
     }

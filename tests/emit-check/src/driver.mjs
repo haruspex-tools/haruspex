@@ -13,7 +13,8 @@
 // { "js": "NaN" } (or "Infinity", "-Infinity", "-0"), a bigint { "bigInt": "<digits>" }, a Buffer { "bytes": "<base64>" }, a plain
 // Uint8Array, which a Buffer is, { "uint8Array": "<base64>" }, and a Float32Array { "float32Array": [<numbers>] }. A value
 // written { "stringify": <value> } is sent as JSON.stringify's text of that value, its "js" values read first at any depth, as a
-// generated function sends JSON it takes as a value; a schema the call "accepts" parses the value itself. A table-valued parameter is given as { "table": { "schema", "name",
+// generated function sends JSON it takes as a value; a schema the call "accepts" parses the value itself, and a table's rows as
+// objects of its columns by name. A table-valued parameter is given as { "table": { "schema", "name",
 // "columns": [{ "name", "type", "args" }], "rows": [[…], …] } }, sent as an sql.Table of those columns, in that order. An OUTPUT
 // parameter is given as { "output": { "type", "args" } }, bound with request.output and no value. A call with a "timeZone" runs with the process's TZ set to it, which
 // is where the driver turns a Date into the server's date and time. A call with "accepts": "<schema>" also parses its
@@ -72,8 +73,14 @@ const special = (value) =>
 // stringify, which only a value without a type has had a use for.
 const untyped = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value) && ('js' in value || 'stringify' in value || 'float32Array' in value) ? special(value) : value
-// What a schema the call accepts parses: the value a caller passes, which for { "stringify" } is the value, not its text.
-const given = (value) => (value !== null && typeof value === 'object' && 'stringify' in value ? revived(value.stringify) : special(value))
+// What a schema the call accepts parses: the value a caller passes, which for { "stringify" } is the value, not its text, and for
+// { "table" } its rows, each an object of its columns by name, as a generated function's caller passes them.
+const given = (value) =>
+  value !== null && typeof value === 'object' && 'stringify' in value
+    ? revived(value.stringify)
+    : value !== null && typeof value === 'object' && 'table' in value
+      ? value.table.rows.map((row) => Object.fromEntries(value.table.columns.map((column, i) => [column.name, given(row[i])])))
+      : special(value)
 const plain = (value) => (value !== null && typeof value === 'object' && 'type' in value ? value.value : value)
 const zone = process.env.TZ
 // Sets the process's TZ, or leaves it unset when it was: assigned undefined, it would be the string "undefined", a zone Node reads
