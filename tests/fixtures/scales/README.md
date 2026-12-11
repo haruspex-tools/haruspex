@@ -27,3 +27,4 @@ the SQL applied, that it doesn't under any.
 | `yard.log_drift` | Silent: a `float` column, past whose range no number a double holds is, and which holds every number a caller sends |
 | `yard.count_axles` | A `decimal(5,0)` column under a number from 1 to 99999: `1.5`, which it rounds to 2 (HAR2108); no range warning, as the declaration's range is inside the column's |
 | `yard.price_ticket` | Silent: a `decimal(9,2)` column under a `multipleOf` of 0.01 within its range, every number of which it holds |
+| `yard.log_tare` | Silent: a `float` column read from a `json` parameter, whose text the generated function checks for a number the `json` type would change or refuse ([decision 0195](../../../docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md)) |

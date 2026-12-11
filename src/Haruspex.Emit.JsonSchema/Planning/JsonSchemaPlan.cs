@@ -27,4 +27,11 @@ internal sealed class JsonSchemaPlan(IrDocument document, JsonSchemaOptions opti
     /// (docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md, after decision 0009).
     /// </summary>
     public IReadOnlySet<string> InferredTypes => field ??= IrTypeGraph.Of(Document).ReachableFrom(Document.Objects.SelectMany(o => o.Parameters).Select(p => p.InferredContent).OfType<IrType>());
+
+    /// <summary>
+    /// The named types the JSON of a parameter of the <c>json</c> type reaches, declared or inferred: what a caller sends as that type's
+    /// text, which rewrites a number written with an exponent
+    /// (docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md).
+    /// </summary>
+    public IReadOnlySet<string> JsonTypeContents => field ??= IrTypeGraph.Of(Document).ReachableFrom(Document.Objects.SelectMany(o => o.Parameters).Where(p => p.IsJsonType).Select(p => p.JsonContent).OfType<IrType>());
 }

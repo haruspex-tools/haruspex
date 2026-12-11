@@ -19,5 +19,6 @@
     "yard.log_drift.@gauge": { "jsonSchema": "schemas/drift.schema.json" },
     "yard.count_axles.@load": { "jsonSchema": "schemas/axles.schema.json" },
     "yard.price_ticket.@ticket": { "jsonSchema": "schemas/ticket.schema.json" },
+    "yard.log_tare.@tare": { "jsonSchema": "schemas/tare.schema.json" },
   },
 }

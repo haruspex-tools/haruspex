@@ -196,6 +196,49 @@ public class ZodParametersTests
     }
 
     [Fact]
+    public void A_json_parameter_s_text_says_what_the_json_type_does_to_a_number_it_holds()
+    {
+        // The caller's own text is sent as it is, so its numbers aren't checked; the note says what the type does to them
+        // (docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md).
+        var ts = Emitted(Parameter(new IrJsonText(null)));
+
+        Assert.Matches(@"/\*\* [^\n]*The json type reads a number written with an exponent as a double, and keeps that double rounded to 10 decimal places, refusing one of 10\^28 or more \(error 1007\)\.[^\n]*\*/\n  v: z\.string\(\)\.nullable\(\),", ts);
+        Assert.DoesNotContain("jsonTypeChanges", ts, StringComparison.Ordinal);
+    }
+
+    /// <summary>The <c>json</c> type's check of the text sent, as the generated schema writes it.</summary>
+    private const string JsonTypeCheck = ".pipe(z.string().refine((text) => jsonTypeChanges(text) === undefined, { error: (issue) => jsonTypeChanges(String(issue.input)) }))";
+
+    [Fact]
+    public void A_json_parameter_s_declared_json_is_checked_for_numbers_the_json_type_would_change()
+    {
+        var ts = Emitted(Parameter(new IrJsonText(null)) with { Content = new IrArray(new IrScalar(IrScalarKind.Number, null, null)) });
+
+        Assert.Contains("  v: z.array(z.number()).transform((value) => JSON.stringify(value))" + JsonTypeCheck + ".nullable(),", ts, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(ts, @"\nconst jsonTypeChanges = "));
+        Assert.Matches(@"/\*\* JSON the parameter is declared to hold: [^\n]*a number the json type would change or refuse[^\n]*\*/\n  v: ", ts);
+    }
+
+    [Fact]
+    public void A_json_parameter_s_inferred_json_is_checked_for_numbers_the_json_type_would_change()
+    {
+        var ts = Emitted(Parameter(new IrJsonText(null)) with { InferredContent = new IrArray(new IrScalar(IrScalarKind.Number, null, null)) });
+
+        Assert.Contains("JSON.stringify(value))" + JsonTypeCheck + ".nullable(),", ts, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("nvarchar(max)")]
+    [InlineData("varchar(max)")]
+    public void An_nvarchar_or_varchar_parameter_s_json_is_not_checked_for_the_json_type(string sql)
+    {
+        // Text keeps every number as written (JsonTypeNumberObservationTests): only the json type changes one.
+        var ts = Emitted(Parameter(new IrScalar(IrScalarKind.String, null, sql)) with { Content = new IrArray(new IrScalar(IrScalarKind.Number, null, null)) });
+
+        Assert.DoesNotContain("jsonTypeChanges", ts, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void An_unknown_parameter_is_unknown_with_its_reason()
     {
         var ts = Emitted(Parameter(new IrUnknownType(IrUnknownReason.UnsupportedSqlType)));

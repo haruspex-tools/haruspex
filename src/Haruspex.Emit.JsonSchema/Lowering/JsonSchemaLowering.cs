@@ -134,6 +134,10 @@ internal static class JsonSchemaLowering
         JsonSchemaCaveat.Doubles =>
             "Many validators read a JSON number as a double, which holds every integer up to 2^53 exactly, and keeps the " +
             "digits of a decimal of up to 15 significant digits.",
+        JsonSchemaCaveat.JsonTypeNumbers =>
+            "SQL Server's json type reads a number written with an exponent as a double and keeps it rounded to 10 decimal places, " +
+            "refusing one of 10^28 or more (error 1007); it keeps any other number as written. JSON.stringify writes an exponent below " +
+            "1e-6 and from 1e21.",
         _ => throw new ArgumentOutOfRangeException(nameof(caveat), caveat, "A caveat outside the closed set."),
     };
 
@@ -190,12 +194,18 @@ internal static class JsonSchemaLowering
         // parameter's inferred JSON reaches is closed whatever the setting: a key it doesn't list is one the body never reads (decision 0181).
         if ((!type.Open && (options.Objects == JsonSchemaObjects.Strict || plan.InferredTypes.Contains(name))) || row)
             schema = schema.With(Keyword.AdditionalProperties, new SchemaValue.Boolean(false));
-        return type.Identity switch
+        schema = type.Identity switch
         {
             { Owner: IrTypeOwner.TableType } identity => schema.Noted(new SchemaNote($"A row of the table type {identity.Object}, as a table-valued parameter sends it: every column, in the type's order.")),
             { } identity => schema.Noted(new SchemaNote($"The type at {identity.Path} in {identity.Object}.")),
             null => schema,
         };
+
+        // JSON a json parameter is sent: the type rewrites a number written with an exponent, which no keyword says, so a note does
+        // (docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md).
+        return plan.JsonTypeContents.Contains(name)
+            ? schema.Noted(new SchemaNote("Sent as a json parameter's text, where a number below 1e-6 of more than 10 decimal places is rounded, and one past 1e28 refused; the generated Zod checks it.", JsonSchemaCaveat.JsonTypeNumbers))
+            : schema;
     }
 
     /// <summary>

@@ -94,8 +94,8 @@ under all eight. No corpus declares a parameter's JSON, so no corpus gains a war
 
 **Found in passing.** The `json` type changes numbers at the call, before any read: a number written with an exponent is written
 out to ten places (`1e-11` is 0.0000000000, `5e-324` too), a plain number of more than 38 digits is cut to ten places or
-refused (1007), and `1e37`, `9.99e37` and `1e300` are refused. Which numbers the type keeps wasn't worked out here. The
-maintainer's worklist holds it as a slice of its own.
+refused (1007), and `1e37`, `9.99e37` and `1e300` are refused. Which numbers the type keeps wasn't worked out here; [decision
+0195](0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md) works it out and checks it.
 
 **In the code:** `ParameterReads.Changes.cs` (`Search.Changed`, `Search.Rounded`, `Search.Singles`, `Search.Changing`), called
 from `ParameterReads.Refusals.cs`; `InferenceCodes.DeclaredJsonChanged`; `JsonNumber.IsMultipleOf` and `DeclaredSchemaCheck` in

@@ -132,7 +132,13 @@ exponent of the text `JSON.stringify` writes as whole numbers and divides them a
 ([decision 0194](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md)).
 A declared `integer` is checked whole with `.refine` of `Number.isInteger`, never `.int()`, which refuses a whole number past
 2^53 that the declaration allows
-([decision 0190](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)). A
+([decision 0190](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)).
+Where the parameter is of the `json` type, the text `JSON.stringify` writes is checked with `.refine` of `jsonTypeChanges`, a helper
+the module defines once, which refuses a number the type would change or refuse: written with a negative exponent and more than 10
+decimal places (the type rounds it to 10), or past 1e28 (error 1007). It reads the text, so it sees every number sent, and the issue
+is the parameter's; its verdict is the server's on every double. A `json` parameter without content is a string, whose note says
+what the type does to a number
+([decision 0195](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md)). A
 `vector(n)` one takes the array, exactly n numbers each within the range a `real` keeps, and sends `JSON.stringify`'s text, so the
 parameters' exported type is `z.input`; a vector a result hands over is that text, which a caller passes on with `JSON.parse`
 ([decision 0188](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md)).

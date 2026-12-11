@@ -22,7 +22,7 @@ export type AddLinesRow = z.infer<typeof AddLinesRowSchema>
 export const AddLinesParamsSchema = z.strictObject({
   /** Rows of the table type till.line_list, sent as a table-valued parameter: left out, it is no rows; it can't be null. */
   lines: z.array(LineListRowSchema).optional(),
-  /** JSON text, sent as it is: what it should hold isn't typed yet. */
+  /** JSON text, sent as it is: what it should hold isn't typed yet. The json type reads a number written with an exponent as a double, and keeps that double rounded to 10 decimal places, refusing one of 10^28 or more (error 1007). */
   extras: z.string().nullable().optional(),
 })
 export type AddLinesParams = z.infer<typeof AddLinesParamsSchema>
