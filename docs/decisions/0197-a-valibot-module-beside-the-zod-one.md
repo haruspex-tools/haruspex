@@ -39,10 +39,14 @@ fractions of each length and each kind of suffix. No verdict differs. With `v.uu
 differ. `ValibotAcceptanceTests` runs every fixture's real output through the Valibot module, strip and strict, so no pattern
 refuses a value the server returns. The one difference accepted:
 
-- *A decimal's step.* Zod's `multipleOf` allows a tolerance, so it takes `0.1 + 0.2` (0.30000000000000004) as a multiple of 0.01; the
-  exact helper doesn't. Neither the driver nor `JSON.parse` gives that double for a `decimal(9, 2)`: each gives the double nearest
-  the value, which `JSON.stringify` writes as `0.3`. A declared step was already checked by the exact helper in both modules
-  ([decision 0194](0194-a-declared-step-is-checked-before-it-is-sent.md)).
+- *A decimal's step.* Zod's `multipleOf` allows a tolerance, and the exact helper doesn't. In a result, the tolerance takes
+  `0.1 + 0.2` (0.30000000000000004) as a multiple of 0.01, a double neither the driver nor `JSON.parse` gives for a
+  `decimal(9, 2)`: each gives the double nearest the value, which `JSON.stringify` writes as `0.3`. In a parameter, the caller makes
+  the double, and the difference is wider: the Valibot module refuses a value with places the server rounds away, which the Zod
+  one takes and the server changes (through the mssql driver, `1e-46` sent to a `decimal(5, 2)` arrives as 0.00,
+  `2390270291.3619576` to a `decimal(18, 6)` as 2390270291.361958, `18327737855.72499` to a `money` as 18327737855.7250). The
+  refusal is the sound verdict: the value the server would hold isn't the one the caller passed. A declared step was already
+  checked by the exact helper in both modules ([decision 0194](0194-a-declared-step-is-checked-before-it-is-sent.md)).
 
 The written-out part of a recursive type is the one thing tsc can't tie to its schema. The emit check compiles a parity file for
 every fixture, in which each type the Valibot module exports and the Zod module's of the same name must accept each other's values,
@@ -55,8 +59,13 @@ so a written type wider than its schema fails there (`EmitCheckTests.A_recursive
   `ValibotVerdictTests` shows a `decimal(38, 23)` value as the driver gives it accepted. Zod's tolerance takes these values, and
   its module checks the step.
 - *An object whose every key is optional takes an array*, and *a record takes an array*: Valibot reads an array as an object of its
-  indexes, where Zod refuses one. A union tries an array first, and an object with a required key still refuses one.
-  `ValibotVerdictTests` pins both.
+  indexes, where Zod refuses one: a plain object takes any array and gives `{}`, a strict one takes only `[]` and gives `{}`, and a
+  loose object and a record give an object of the indexes, `[{}]` as `{"0":{}}`. An object with a required key refuses one, unless
+  the key is `length`, which an array has: `v.object({ length: v.number() })` takes `[1, 2]`. A union tries its array variants
+  first, so an array a union can hold is taken as an array: `[]` is sent as `"[]"`, as the Zod module sends it
+  (`ValibotSentTextTests`). Where no array variant takes it, in a parameter, the array is sent as the object it was read as, where
+  the Zod module refuses the value. The parameter's TypeScript type refuses an array there, so only an untyped caller can pass one.
+  `ValibotObservationTests` pins each of these, and `ValibotVerdictTests` the all-optional object and the record.
 - *A recursive type's keys back into its cycle come last* in the object, after the others, as the `…Fields` spread puts them.
 - *A recursive type's input type is `unknown`*: its schema is annotated `v.GenericSchema<unknown, X>`, the type it parses to written
   out and the type it takes not, so a parameter's JSON of a recursive type is typed `unknown` before it is checked.

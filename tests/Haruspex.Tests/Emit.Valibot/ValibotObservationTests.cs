@@ -68,8 +68,9 @@ public class ValibotObservationTests
     public void Objects_take_arrays_tuples_drop_extra_items_and_a_described_optional_key_stays_optional() =>
         Assert.Equal(
             [
-                "a described optional key may be left out", "looseObject takes []", "object drops an unknown key", "object takes [1]", "object takes []",
-                "record takes [1]", "strictObject refuses an unknown key", "strictObject takes []", "strictTuple refuses an extra item", "tuple drops an extra item",
+                "a described optional key may be left out", "looseObject gives [{}] as {\"0\":{}}", "looseObject takes []", "object drops an unknown key",
+                "object takes [1]", "object takes []", "object with a required length takes [1, 2]", "record gives [{}] as {\"0\":{}}", "record takes [1]",
+                "strictObject refuses an unknown key", "strictObject takes []", "strictTuple refuses an extra item", "tuple drops an extra item",
             ],
             Holding("objects"));
 

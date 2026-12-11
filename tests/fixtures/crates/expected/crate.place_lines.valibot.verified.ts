@@ -71,7 +71,7 @@ export type PlaceLinesLines3 = v.InferOutput<typeof PlaceLinesLines3Schema>
 /** crate.place_lines: its parameters, checked before anything is sent. */
 export const PlaceLinesParamsSchema = v.strictObject({
   /** JSON inferred from what the procedure reads: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: v.nullable(v.pipe(v.union([PlaceLinesLinesSchema, v.array(PlaceLinesLines3Schema), v.strictObject({
+  lines: v.nullable(v.pipe(v.union([v.array(PlaceLinesLines3Schema), PlaceLinesLinesSchema, v.strictObject({
   ...PlaceLinesLines2Schema.entries,
   sku: v.optional(v.never()),
   qty: v.optional(v.never()),

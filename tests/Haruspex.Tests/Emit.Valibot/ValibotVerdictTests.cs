@@ -67,7 +67,9 @@ public class ValibotVerdictTests
         ("MoneyJsonRow", 12.505, false),
 
         // Zod's tolerance takes 0.1 + 0.2 as a multiple of 0.01, and the exact check doesn't. Neither the driver nor JSON.parse
-        // gives this double for a decimal(9, 2): each gives the double nearest the value, which JSON.stringify writes as 0.3.
+        // gives this double for a decimal(9, 2): each gives the double nearest the value, which JSON.stringify writes as 0.3. In a
+        // parameter the caller makes the double, and the exact check refuses places the server would round away, which Zod's
+        // tolerance takes (decision 0197).
         ("MoneyRow", 0.1 + 0.2, false),
 
         // At scale 23 the step is a note: what the driver gives is accepted, whatever its places (a stated limit, decision 0197).

@@ -55,7 +55,7 @@ export type ListPackedLines2 = v.InferOutput<typeof ListPackedLines2Schema>
 /** crate.list_packed: its parameters, checked before anything is sent. */
 export const ListPackedParamsSchema = v.strictObject({
   /** JSON inferred from what the procedure reads: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: v.nullable(v.pipe(v.union([ListPackedLinesSchema, v.array(v.nullable(ListPackedLines2Schema))]), v.transform((value) => JSON.stringify(value)), v.string())),
+  lines: v.nullable(v.pipe(v.union([v.array(v.nullable(ListPackedLines2Schema)), ListPackedLinesSchema]), v.transform((value) => JSON.stringify(value)), v.string())),
 })
 export type ListPackedParams = v.InferInput<typeof ListPackedParamsSchema>
 

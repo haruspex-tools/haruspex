@@ -229,14 +229,25 @@ internal sealed class TypeLowering(
     }
 
     /// <summary>
-    /// The positions of a union's variants, those of more keys first. <c>v.union</c> returns the first variant that accepts a
-    /// value, and a <c>v.object</c> strips the keys it doesn't know, so an object variant whose keys are a subset of another's
+    /// The positions of a union's variants, those that take an array first, then those of more keys. <c>v.union</c> returns the
+    /// first variant that accepts a value. An object whose keys are all optional, and a record, take an array as an object of its
+    /// indexes, and give an object: before an array variant, they would take its values, and <c>[]</c> would be sent as
+    /// <c>"{}"</c> (observed: <c>ValibotObservationTests</c>). An array variant takes no object, so putting it first changes no
+    /// other verdict. A <c>v.object</c> strips the keys it doesn't know, so an object variant whose keys are a subset of another's
     /// would accept the other's values and drop their extra keys. A rowset's columns are always all there, so a row only fits
     /// a variant whose keys it has, and putting more keys first makes the one it takes its own. An array of objects is ordered
     /// by its objects. Equal counts keep the IR's order.
     /// </summary>
     private IEnumerable<int> SupersetsFirst(EquatableArray<IrType> variants) =>
-        Enumerable.Range(0, variants.Count).OrderByDescending(i => KeyCount(variants[i])).ThenBy(i => i);
+        Enumerable.Range(0, variants.Count).OrderByDescending(i => TakesAnArray(variants[i])).ThenByDescending(i => KeyCount(variants[i])).ThenBy(i => i);
+
+    /// <summary>Whether a variant takes an array as an array: an array, a tuple, any JSON object or array, or a union of one.</summary>
+    private static bool TakesAnArray(IrType type) => type switch
+    {
+        IrArray or IrTuple or IrAnyJson { ObjectOrArray: true } => true,
+        IrUnion union => union.Variants.Any(TakesAnArray),
+        _ => false,
+    };
 
     private int KeyCount(IrType type) => type switch
     {

@@ -71,7 +71,7 @@ export type TryPlaceLines2 = v.InferOutput<typeof TryPlaceLines2Schema>
 /** crate.try_place: its parameters, checked before anything is sent. */
 export const TryPlaceParamsSchema = v.strictObject({
   /** JSON inferred from what the procedure reads: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: v.nullable(v.pipe(v.union([TryPlaceLinesSchema, v.array(v.nullable(TryPlaceLines2Schema))]), v.transform((value) => JSON.stringify(value)), v.string())),
+  lines: v.nullable(v.pipe(v.union([v.array(v.nullable(TryPlaceLines2Schema)), TryPlaceLinesSchema]), v.transform((value) => JSON.stringify(value)), v.string())),
 })
 export type TryPlaceParams = v.InferInput<typeof TryPlaceParamsSchema>
 

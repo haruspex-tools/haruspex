@@ -38,7 +38,7 @@ export type FirstLineLines2 = v.InferOutput<typeof FirstLineLines2Schema>
 /** crate.first_line: its parameters, checked before anything is sent. */
 export const FirstLineParamsSchema = v.strictObject({
   /** JSON inferred from what the procedure reads: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: v.nullable(v.pipe(v.union([FirstLineLinesSchema, v.array(v.nullable(FirstLineLines2Schema))]), v.transform((value) => JSON.stringify(value)), v.string())),
+  lines: v.nullable(v.pipe(v.union([v.array(v.nullable(FirstLineLines2Schema)), FirstLineLinesSchema]), v.transform((value) => JSON.stringify(value)), v.string())),
 })
 export type FirstLineParams = v.InferInput<typeof FirstLineParamsSchema>
 

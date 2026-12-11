@@ -182,6 +182,12 @@ public class EmitCheckTests
             var exitCode = HaruspexCli.Run(["generate", "--out", Path.Combine(generated, fixture.Name)], output, error, fixture.Folder);
             Assert.True(exitCode == 0, error.ToString());
         }
+
+        // The shop's Valibot module, whose override imports the application's own schema: under "valibot" that is a Valibot
+        // schema, so the import is pointed at the Valibot one (src/shop-types.valibot.ts), and the module must use it as it is.
+        var shop = ValibotEmitter.Emit(Fixture.Named("shop").Ir).Expected();
+        Assert.Contains("from '@shop/types'", shop, StringComparison.Ordinal);
+        File.WriteAllText(Path.Combine(generated, "shop-imports.valibot.ts"), shop.Replace("from '@shop/types'", "from '@shop/valibot-types'", StringComparison.Ordinal));
     }
 
     /// <summary>

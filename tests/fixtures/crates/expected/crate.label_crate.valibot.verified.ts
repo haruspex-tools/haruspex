@@ -43,7 +43,7 @@ export type LabelCrateLabel2 = v.InferOutput<typeof LabelCrateLabel2Schema>
 /** crate.label_crate: its parameters, checked before anything is sent. */
 export const LabelCrateParamsSchema = v.strictObject({
   /** JSON inferred from what the procedure reads: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  label: v.nullable(v.pipe(v.union([LabelCrateLabelSchema, v.array(v.nullable(LabelCrateLabel2Schema))]), v.transform((value) => JSON.stringify(value)), v.string())),
+  label: v.nullable(v.pipe(v.union([v.array(v.nullable(LabelCrateLabel2Schema)), LabelCrateLabelSchema]), v.transform((value) => JSON.stringify(value)), v.string())),
 })
 export type LabelCrateParams = v.InferInput<typeof LabelCrateParamsSchema>
 

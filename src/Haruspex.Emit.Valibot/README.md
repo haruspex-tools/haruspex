@@ -59,7 +59,7 @@ through the generated functions over it (`GeneratedFunctionTests`).
 
 - **No config file and no naming**, as the Zod emitter: it takes `ValibotOptions`, and names come from the IR.
 - **No check Valibot would make on its own where it decides otherwise than Zod.** The limits it states, in decision 0197, are
-  where Valibot can't be made to: an object whose every key is optional, and a record, take an array; a rowset's decimal of
+  where Valibot can't be made to: an object whose every key is optional, one keyed `length`, and a record, take an array; a rowset's decimal of
   scale 23 or more has its step as a note; and a recursive type's input type is `unknown`.
 
 It is part of [haruspex](https://github.com/haruspex-tools/haruspex), and pre-release: its API and its output will change. Its

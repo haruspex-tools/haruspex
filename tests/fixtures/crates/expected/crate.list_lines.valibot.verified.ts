@@ -48,7 +48,7 @@ export type ListLinesLines3 = v.InferOutput<typeof ListLinesLines3Schema>
 /** crate.list_lines: its parameters, checked before anything is sent. */
 export const ListLinesParamsSchema = v.strictObject({
   /** JSON inferred from what the procedure reads: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: v.nullable(v.pipe(v.union([ListLinesLinesSchema, v.array(ListLinesLines3Schema), v.strictObject({
+  lines: v.nullable(v.pipe(v.union([v.array(ListLinesLines3Schema), ListLinesLinesSchema, v.strictObject({
   ...ListLinesLines2Schema.entries,
   sku: v.optional(v.never()),
   qty: v.optional(v.never()),

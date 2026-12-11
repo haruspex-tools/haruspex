@@ -76,7 +76,7 @@ export const KitBadgesRowSchema = v.object({
   ...KitBadgesLatest2Schema.entries,
   none: v.optional(v.never()),
 })]),
-  share: v.union([KitBadgesShareSchema, v.strictTuple([])]),
+  share: v.union([v.strictTuple([]), KitBadgesShareSchema]),
   /**
    * Not known (json-shape-unknown); the IR's unknowns say why.
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.

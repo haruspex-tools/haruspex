@@ -76,7 +76,7 @@ export type MaybePlaceLines2 = v.InferOutput<typeof MaybePlaceLines2Schema>
 /** crate.maybe_place: its parameters, checked before anything is sent. */
 export const MaybePlaceParamsSchema = v.strictObject({
   /** JSON inferred from what the procedure reads: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: v.nullable(v.pipe(v.union([MaybePlaceLinesSchema, v.array(v.nullable(MaybePlaceLines2Schema))]), v.transform((value) => JSON.stringify(value)), v.string())),
+  lines: v.nullable(v.pipe(v.union([v.array(v.nullable(MaybePlaceLines2Schema)), MaybePlaceLinesSchema]), v.transform((value) => JSON.stringify(value)), v.string())),
   confirm: v.nullable(v.boolean()),
 })
 export type MaybePlaceParams = v.InferInput<typeof MaybePlaceParamsSchema>

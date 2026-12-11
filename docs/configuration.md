@@ -583,7 +583,10 @@ a silent cast. The IR lists every claim an override made under `overrides`, with
     returned in a rowset, a `FOR JSON` subquery `WITHOUT_ARRAY_WRAPPER`) that is the string, not what it parses to, so
     the schema must parse it itself, as `z.string().transform((t) => JSON.parse(t)).pipe(OrderSettings)` does; a plain
     `z.object(…)` there would reject every row. Inside live JSON (`FOR JSON`, `json_query`) it receives the parsed
-    value.
+    value. **The schema is the emitted module's library's.** Under `"valibot"` it is a Valibot schema, which the module uses as
+    it is, so a Zod one fails to compile: at JSON text,
+    `v.pipe(v.string(), v.transform((t) => JSON.parse(t) as unknown), OrderSettings)`. Both modules import `type` from the one
+    `import`, which can't be a Zod schema and a Valibot one at once, so a project that uses `type` emits one of the two.
   - `values: "exact"` with a required `why`: a value set that the database compares under its collation (where `'Open'`
     can pass a check for `'open'`) holds exactly its items, giving a `z.enum`. It needs a value set the IR already has,
     from a CHECK constraint on a column the value passes through unchanged.

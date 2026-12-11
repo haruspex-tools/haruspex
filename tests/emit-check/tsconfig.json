@@ -10,7 +10,7 @@
     "noEmit": true,
     "skipLibCheck": false,
     "types": [],
-    "paths": { "@shop/types": ["./src/shop-types.ts"], "server-only": ["./src/server-only.ts"] }
+    "paths": { "@shop/types": ["./src/shop-types.ts"], "@shop/valibot-types": ["./src/shop-types.valibot.ts"], "server-only": ["./src/server-only.ts"] }
   },
   "include": ["generated/**/*.ts", "src/**/*.ts"]
 }

@@ -71,7 +71,7 @@ export type PlaceOrderOrder3 = v.InferOutput<typeof PlaceOrderOrder3Schema>
 /** crate.place_order: its parameters, checked before anything is sent. */
 export const PlaceOrderParamsSchema = v.strictObject({
   /** JSON inferred from what the procedure reads: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  order: v.nullable(v.pipe(v.union([PlaceOrderOrderSchema, v.array(PlaceOrderOrder3Schema), v.strictObject({
+  order: v.nullable(v.pipe(v.union([v.array(PlaceOrderOrder3Schema), PlaceOrderOrderSchema, v.strictObject({
   ...PlaceOrderOrder2Schema.entries,
   sku: v.optional(v.never()),
   qty: v.optional(v.never()),

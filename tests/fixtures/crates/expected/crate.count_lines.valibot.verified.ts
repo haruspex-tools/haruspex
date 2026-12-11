@@ -30,7 +30,7 @@ export type CountLinesLines3 = v.InferOutput<typeof CountLinesLines3Schema>
 /** crate.count_lines: its parameters, checked before anything is sent. */
 export const CountLinesParamsSchema = v.strictObject({
   /** JSON inferred from what the procedure reads: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: v.nullable(v.pipe(v.union([CountLinesLinesSchema, v.array(CountLinesLines3Schema), v.strictObject({
+  lines: v.nullable(v.pipe(v.union([v.array(CountLinesLines3Schema), CountLinesLinesSchema, v.strictObject({
   ...CountLinesLines2Schema.entries,
   sku: v.optional(v.never()),
 })]), v.transform((value) => JSON.stringify(value)), v.string())),
