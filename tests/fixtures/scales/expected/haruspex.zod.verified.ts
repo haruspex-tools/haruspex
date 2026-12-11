@@ -17,7 +17,8 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 }
 
 // The first number in JSON text that SQL Server's json type would not keep as the double it was written from, or undefined. The type
-// keeps a number with an exponent rounded to 10 decimal places, and refuses one past 1e28 (error 1007); it keeps any other as written.
+// reads a number with an exponent as a double, keeps that double rounded to 10 decimal places and refuses one of 10^28 or more
+// (error 1007); it keeps any other as written. Exact on the text JSON.stringify writes.
 const jsonTypeChanges = (text: string): string | undefined => {
   for (const [token, fraction, exponent] of text.matchAll(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.(\d+))?(?:[eE]([+-]?\d+))?/g)) {
     if (exponent === undefined) continue

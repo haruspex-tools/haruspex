@@ -194,7 +194,7 @@ internal static class ParameterLowering
         IrScalar scalar => types.Type(scalar, IrEncoding.Json),
         // The caller's own text is sent as it is, its numbers unchecked: the note says what the json type does to them
         // (docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md).
-        IrJsonText when jsonType => new Noted(Z("string"), new ZodNote("JSON text, sent as it is: what it should hold isn't typed yet. The json type keeps a number written with an exponent rounded to 10 decimal places, and refuses one past 1e28 (error 1007).")),
+        IrJsonText when jsonType => new Noted(Z("string"), new ZodNote("JSON text, sent as it is: what it should hold isn't typed yet. The json type reads a number written with an exponent as a double, and keeps that double rounded to 10 decimal places, refusing one of 10^28 or more (error 1007).")),
         IrJsonText => new Noted(Z("string"), new ZodNote("JSON text, sent as it is: what it should hold isn't typed yet.")),
 
         // A table-valued parameter, or a type not modelled: z.unknown(), with the IR's reason.

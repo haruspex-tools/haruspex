@@ -2798,8 +2798,8 @@ The code is `ParameterReads.Changes.cs`, beside the refusals of the section befo
   step, which also ends the warning, and which the generated function checks (decision 0194).
 - **Silent.** `float`; `CAST`, `CONVERT` and `TRY_CAST` of `JSON_VALUE` and assignment of it, which round alike but aren't in the
   tree; a number none of those tried is; and what the section before leaves silent.
-- **The `json` type changes a number before any read.** A parameter of the type keeps a number written with an exponent rounded
-  to 10 decimal places, and refuses one past 1e28 (error 1007), whatever the session; any other it keeps as written. Inference
+- **The `json` type changes a number before any read.** A parameter of the type reads a number written with an exponent as a
+  double, and keeps that double rounded to 10 decimal places, refusing one of 10^28 or more (error 1007), whatever the session; any other it keeps as written. Inference
   says nothing of it: the type is `json-text` either way, and the reads see the kept number. The generated function refuses such a
   number before it is sent
   ([decision 0195](../../docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md)).

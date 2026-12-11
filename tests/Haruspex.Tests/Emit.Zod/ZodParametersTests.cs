@@ -202,7 +202,7 @@ public class ZodParametersTests
         // (docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md).
         var ts = Emitted(Parameter(new IrJsonText(null)));
 
-        Assert.Matches(@"/\*\* [^\n]*The json type keeps a number written with an exponent rounded to 10 decimal places, and refuses one past 1e28 \(error 1007\)\.[^\n]*\*/\n  v: z\.string\(\)\.nullable\(\),", ts);
+        Assert.Matches(@"/\*\* [^\n]*The json type reads a number written with an exponent as a double, and keeps that double rounded to 10 decimal places, refusing one of 10\^28 or more \(error 1007\)\.[^\n]*\*/\n  v: z\.string\(\)\.nullable\(\),", ts);
         Assert.DoesNotContain("jsonTypeChanges", ts, StringComparison.Ordinal);
     }
 

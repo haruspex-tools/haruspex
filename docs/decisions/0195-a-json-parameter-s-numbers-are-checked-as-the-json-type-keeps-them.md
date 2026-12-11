@@ -20,7 +20,7 @@ verdict is the server's on every double a caller passes: the type keeps a number
   rule), or a scalar the document says is `json` (`IrParameter.IsJsonType`). An `nvarchar` or `varchar` parameter's JSON isn't
   checked: text keeps every number as written.
 - **A `json` parameter without content**, whose text the caller writes, is sent as it is; its note now says what the type does to
-  a number: `The json type keeps a number written with an exponent rounded to 10 decimal places, and refuses one past 1e28 (error 1007).`
+  a number: `The json type reads a number written with an exponent as a double, and keeps that double rounded to 10 decimal places, refusing one of 10^28 or more (error 1007).`
 - **The JSON Schema emitter** can't say this with a keyword. A named type a `json` parameter's JSON reaches gets a note, "Sent as a
   json parameter's text, where a number below 1e-6 of more than 10 decimal places is rounded, and one past 1e28 refused; the
   generated Zod checks it.", resting on a new fact in the document's description (`JsonTypeNumbers`).

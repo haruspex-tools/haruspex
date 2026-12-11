@@ -136,7 +136,7 @@ internal static class JsonSchemaLowering
             "digits of a decimal of up to 15 significant digits.",
         JsonSchemaCaveat.JsonTypeNumbers =>
             "SQL Server's json type reads a number written with an exponent as a double and keeps it rounded to 10 decimal places, " +
-            "refusing one past 1e28 (error 1007); it keeps any other number as written. JSON.stringify writes an exponent below " +
+            "refusing one of 10^28 or more (error 1007); it keeps any other number as written. JSON.stringify writes an exponent below " +
             "1e-6 and from 1e21.",
         _ => throw new ArgumentOutOfRangeException(nameof(caveat), caveat, "A caveat outside the closed set."),
     };
