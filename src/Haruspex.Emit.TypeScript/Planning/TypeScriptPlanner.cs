@@ -1,59 +1,63 @@
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
-using Haruspex.Emit.Zod.Lowering;
-using Haruspex.Emit.Zod.Model;
 using Haruspex.Ir;
 
-namespace Haruspex.Emit.Zod.Planning;
+namespace Haruspex.Emit.TypeScript.Planning;
 
 /// <summary>
 /// The first stage: decides what the module declares and in what order, and refuses a document it can't write before
 /// anything is built. It reads the IR and its type graph, and knows the names TypeScript binds, but no syntax.
 /// </summary>
-internal static class ZodPlanner
+internal static class TypeScriptPlanner
 {
     /// <summary>The plan for <paramref name="document"/>.</summary>
+    /// <typeparam name="TOptions">The emitter's settings.</typeparam>
+    /// <param name="document">The document emitted.</param>
+    /// <param name="options">The emitter's settings, which the plan carries to the later stages.</param>
+    /// <param name="library">The name the module imports its validator under (<c>z</c>), which no imported name may take.</param>
     /// <returns>
     /// The plan; or, when a name is not an identifier, an import clashes or a type is read both as rows and as JSON, every
     /// such refusal.
     /// </returns>
-    public static Outcome<ZodPlan> Plan(IrDocument document, ZodOptions options)
+    public static Outcome<TypeScriptPlan<TOptions>> Plan<TOptions>(IrDocument document, TOptions options, string library)
+        where TOptions : class
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(library);
         var refusals = new List<Diagnostic>();
         var graph = IrTypeGraph.Of(document);
-        var imports = Imports(document, refusals);
+        var imports = Imports(document, library, refusals);
         var usesJsonText = Nodes(document).Any(t => t is IrJsonText { Content: not null });
         var entries = Entries(document, graph, refusals);
         ParameterNames(document, refusals);
-        return Outcome.Of(new ZodPlan(document, graph, options, imports, usesJsonText, entries), refusals);
+        return Outcome.Of(new TypeScriptPlan<TOptions>(document, graph, options, imports, usesJsonText, entries), refusals);
     }
 
     /// <summary>
     /// Every procedure by id, each after the named types its results reach that no earlier procedure reached, those in the
     /// graph's order, so that a schema is declared before the schemas that use it. A cycle has no such order; its references
-    /// back are getters (<see cref="ZodProperty.Getter"/>), which may name a schema declared later.
+    /// back are deferred (a getter, or a lazy schema), so they may name a schema declared later.
     /// </summary>
-    private static EquatableArray<ZodPlanEntry> Entries(IrDocument document, IrTypeGraph graph, List<Diagnostic> refusals)
+    private static EquatableArray<TypeScriptPlanEntry> Entries(IrDocument document, IrTypeGraph graph, List<Diagnostic> refusals)
     {
         var position = graph.DependenciesFirst.Select((name, i) => (name, i)).ToDictionary(x => x.name, x => x.i, StringComparer.Ordinal);
         var declared = new HashSet<string>(StringComparer.Ordinal);
-        var entries = new List<ZodPlanEntry>();
+        var entries = new List<TypeScriptPlanEntry>();
         foreach (var obj in document.Objects.OrderBy(o => o.Id, StringComparer.Ordinal))
         {
             RequireIdentifier(obj.Name, refusals);
             foreach (var set in obj.SetNames?.Where(TypeScriptNames.IsUnusableKey) ?? [])
-                refusals.Add(ZodCodes.SetNameUnusable.At(null, $"A result set of {obj.Id} is named {set}, which as a key of an object sets its prototype rather than adding a key; rename the set."));
-            foreach (var parameter in obj.Parameters.Where(p => TypeScriptNames.IsUnusableKey(ParameterLowering.Key(p))))
-                refusals.Add(ZodCodes.KeyUnusable.At(null, $"{obj.Id} has a parameter named {parameter.Name}, which as a key of its parameters' object Zod never checks and an object literal can't hold; rename the parameter."));
+                refusals.Add(TypeScriptCodes.SetNameUnusable.At(null, $"A result set of {obj.Id} is named {set}, which as a key of an object sets its prototype rather than adding a key; rename the set."));
+            foreach (var parameter in obj.Parameters.Where(p => TypeScriptNames.IsUnusableKey(TypeScriptModuleNames.Key(p))))
+                refusals.Add(TypeScriptCodes.KeyUnusable.At(null, $"{obj.Id} has a parameter named {parameter.Name}, which as a key of its parameters' object the schema never checks and an object literal can't hold; rename the parameter."));
             // A table type's row is sent, and is only scalars (the reader holds a document to both), so it is declared as it is,
             // once, before the first procedure that takes it.
             foreach (var row in obj.Parameters.SelectMany(p => IrTypeTree.References(p.Type)).Where(n => !declared.Contains(n)).Distinct())
             {
                 RequireIdentifier(row, refusals);
                 RequireUsableKeys(row, document.Types[row], $"which {obj.Id} takes", refusals);
-                entries.Add(new ZodPlanEntry.TableRow(row, document.Types[row]));
+                entries.Add(new TypeScriptPlanEntry.TableRow(row, document.Types[row]));
                 declared.Add(row);
             }
 
@@ -75,26 +79,26 @@ internal static class ZodPlanner
                 // write, so it is refused, as a name that isn't an identifier is.
                 if (graph.EncodingsOf(name) is not { Count: 1 } encodings)
                 {
-                    refusals.Add(ZodCodes.TwoEncodings.At(null, $"The type {name} is read both as rows and as JSON, so one schema can't check it."));
+                    refusals.Add(TypeScriptCodes.TwoEncodings.At(null, $"The type {name} is read both as rows and as JSON, so one schema can't check it."));
                     declared.Add(name);
                     continue;
                 }
 
                 if (encodings.Single() == IrEncoding.Rowset)
                     RequireDriverColumns(name, document.Types[name], obj, refusals);
-                entries.Add(new ZodPlanEntry.NamedType(name, document.Types[name], encodings.Single()));
+                entries.Add(new TypeScriptPlanEntry.NamedType(name, document.Types[name], encodings.Single()));
                 declared.Add(name);
             }
 
-            entries.Add(new ZodPlanEntry.Procedure(obj));
+            entries.Add(new TypeScriptPlanEntry.Procedure(obj));
         }
 
         return [.. entries];
     }
 
     /// <summary>
-    /// A procedure with parameters declares their schema under its name and <c>Params</c> (<see cref="ZodModule.ParametersOf"/>),
-    /// and one with <c>OUTPUT</c> parameters what they hold under its name and <c>Output</c> (<see cref="ZodModule.OutputOf"/>),
+    /// A procedure with parameters declares their schema under its name and <c>Params</c> (<see cref="TypeScriptModuleNames.ParametersOf"/>),
+    /// and one with <c>OUTPUT</c> parameters what they hold under its name and <c>Output</c> (<see cref="TypeScriptModuleNames.OutputOf"/>),
     /// names the config's naming never sees: so a procedure or type that already has one is refused, as a clash the config would
     /// have refused, naming both.
     /// </summary>
@@ -106,7 +110,7 @@ internal static class ZodPlanner
             foreach (var (name, what) in ParameterDeclarations(obj))
             {
                 if (taken.Contains(name))
-                    refusals.Add(ZodCodes.ParametersNameTaken.At(null, $"The {what} of {obj.Id} are declared as {name}, which is also the name of another procedure or type; rename one of them in the config file."));
+                    refusals.Add(TypeScriptCodes.ParametersNameTaken.At(null, $"The {what} of {obj.Id} are declared as {name}, which is also the name of another procedure or type; rename one of them in the config file."));
             }
         }
     }
@@ -115,9 +119,9 @@ internal static class ZodPlanner
     private static IEnumerable<(string Name, string What)> ParameterDeclarations(IrObject obj)
     {
         if (obj.Parameters.Count > 0)
-            yield return (ZodModule.ParametersOf(obj.Name), "parameters");
+            yield return (TypeScriptModuleNames.ParametersOf(obj.Name), "parameters");
         if (obj.Parameters.Any(p => p.IsOutput))
-            yield return (ZodModule.OutputOf(obj.Name), "OUTPUT parameters' values");
+            yield return (TypeScriptModuleNames.OutputOf(obj.Name), "OUTPUT parameters' values");
     }
 
     /// <summary>
@@ -125,7 +129,7 @@ internal static class ZodPlanner
     /// output is stable. An imported name must be an identifier, come from one module only, and not be one this module
     /// defines, or two declarations would clash.
     /// </summary>
-    private static EquatableArray<ZodImport> Imports(IrDocument document, List<Diagnostic> refusals)
+    private static EquatableArray<TypeScriptImport> Imports(IrDocument document, string library, List<Diagnostic> refusals)
     {
         var imports = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
         var modules = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -133,13 +137,13 @@ internal static class ZodPlanner
         {
             if (!IrIdentifiers.IsIdentifier(import.Name) || TypeScriptNames.IsReserved(import.Name))
             {
-                refusals.Add(ZodCodes.BadImportName.At(null, $"The imported name '{import.Name}' is not a valid TypeScript identifier."));
+                refusals.Add(TypeScriptCodes.BadImportName.At(null, $"The imported name '{import.Name}' is not a valid TypeScript identifier."));
                 continue;
             }
 
             if (modules.TryGetValue(import.Name, out var other) && other != import.From)
             {
-                refusals.Add(ZodCodes.ImportedTwice.At(null, $"'{import.Name}' is imported from both '{other}' and '{import.From}'."));
+                refusals.Add(TypeScriptCodes.ImportedTwice.At(null, $"'{import.Name}' is imported from both '{other}' and '{import.From}'."));
                 continue;
             }
 
@@ -150,18 +154,18 @@ internal static class ZodPlanner
         }
 
         var defined = document.Objects.Select(o => o.Name).Concat(document.Objects.SelectMany(o => ParameterDeclarations(o).Select(d => d.Name))).Concat(document.Types.Keys)
-            .SelectMany(n => new[] { n, ZodModule.SchemaOf(n) }).Append(ZodModule.ZodName).Append(ZodModule.JsonTextHelperName).Append(ZodModule.MultipleOfHelperName).Append(ZodModule.JsonTypeHelperName).Concat(ZodModule.CanonicalNames).ToHashSet(StringComparer.Ordinal);
+            .SelectMany(n => new[] { n, TypeScriptModuleNames.SchemaOf(n) }).Append(library).Append(TypeScriptModuleNames.JsonTextHelperName).Append(TypeScriptModuleNames.MultipleOfHelperName).Append(TypeScriptModuleNames.JsonTypeHelperName).Concat(TypeScriptModuleNames.CanonicalNames).ToHashSet(StringComparer.Ordinal);
         foreach (var name in modules.Keys.Where(defined.Contains).Order(StringComparer.Ordinal))
-            refusals.Add(ZodCodes.ImportClashes.At(null, $"The imported name '{name}' is also a name this module defines or uses."));
+            refusals.Add(TypeScriptCodes.ImportClashes.At(null, $"The imported name '{name}' is also a name this module defines or uses."));
 
-        return [.. imports.Select(i => new ZodImport(ModuleSpecifier(i.Key), [.. i.Value]))];
+        return [.. imports.Select(i => new TypeScriptImport(ModuleSpecifier(i.Key), [.. i.Value]))];
     }
 
     /// <summary>
     /// An IR module (<see cref="IrImport.From"/>) as an ES module specifier, in a module written beside the IR file, as the
     /// CLI writes <c>haruspex.zod.ts</c> beside <c>haruspex.ir.json</c>. The IR's path, relative to the IR file's folder and
     /// starting <c>./</c> or <c>../</c>, is already a relative specifier from that folder, and its other modules are bare
-    /// specifiers that the application's module resolution looks up, so each is written as it is. A Zod module written to
+    /// specifiers that the application's module resolution looks up, so each is written as it is. A module written to
     /// another folder would re-base the path here.
     /// </summary>
     private static string ModuleSpecifier(string from) => from;
@@ -173,14 +177,14 @@ internal static class ZodPlanner
             .SelectMany(IrTypeTree.Within);
 
     /// <summary>
-    /// A type's keys become keys of an object literal. A key Zod can't check (<see cref="TypeScriptNames.IsUnusableKey"/>) is
+    /// A type's keys become keys of an object literal. A key a schema can't check (<see cref="TypeScriptNames.IsUnusableKey"/>) is
     /// refused at the type's first declaration, naming the procedure that reaches it there, since SQL gives it (an alias, a
     /// <c>json_object</c> key, a declared result) and only SQL can rename it.
     /// </summary>
     private static void RequireUsableKeys(string name, IrObjectType type, string reachedBy, List<Diagnostic> refusals)
     {
         if (type.Fields.FirstOrDefault(f => f.Name is { } key && TypeScriptNames.IsUnusableKey(key)) is { } field)
-            refusals.Add(ZodCodes.KeyUnusable.At(null, $"The type {name}, {reachedBy}, has a key named {field.Name}, which Zod never checks and an object literal can't hold; name it otherwise in the SQL."));
+            refusals.Add(TypeScriptCodes.KeyUnusable.At(null, $"The type {name}, {reachedBy}, has a key named {field.Name}, which the schema never checks and an object literal can't hold; name it otherwise in the SQL."));
     }
 
     /// <summary>
@@ -193,7 +197,7 @@ internal static class ZodPlanner
     private static void RequireDriverColumns(string name, IrObjectType type, IrObject obj, List<Diagnostic> refusals)
     {
         if (type.Fields.FirstOrDefault(f => f.Name is { } key && TypeScriptNames.IsInheritedMember(key) && !TypeScriptNames.IsUnusableKey(key)) is { } field)
-            refusals.Add(ZodCodes.ColumnUnusable.At(null, $"The type {name}, which {obj.Id} returns as rows, has a column named {field.Name}, which the mssql driver hands over as an array of the member every object inherits and the value; name it otherwise in the SQL."));
+            refusals.Add(TypeScriptCodes.ColumnUnusable.At(null, $"The type {name}, which {obj.Id} returns as rows, has a column named {field.Name}, which the mssql driver hands over as an array of the member every object inherits and the value; name it otherwise in the SQL."));
     }
 
     /// <summary>
@@ -203,6 +207,6 @@ internal static class ZodPlanner
     private static void RequireIdentifier(string name, List<Diagnostic> refusals)
     {
         if (!IrIdentifiers.IsIdentifier(name) || TypeScriptNames.IsReserved(name))
-            refusals.Add(ZodCodes.BadName.At(null, $"The IR name '{name}' is not a valid TypeScript identifier."));
+            refusals.Add(TypeScriptCodes.BadName.At(null, $"The IR name '{name}' is not a valid TypeScript identifier."));
     }
 }

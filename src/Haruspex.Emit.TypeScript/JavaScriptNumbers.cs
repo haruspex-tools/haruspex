@@ -1,6 +1,5 @@
-using Haruspex.Emit.Zod.Model;
 
-namespace Haruspex.Emit.Zod.Printing;
+namespace Haruspex.Emit.TypeScript;
 
 /// <summary>
 /// A number written as a JavaScript literal. JavaScript reads every number literal as the nearest double, so a decimal the

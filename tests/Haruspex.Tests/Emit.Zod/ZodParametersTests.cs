@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Haruspex.Collections;
+using Haruspex.Emit.TypeScript;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 
@@ -280,7 +281,7 @@ public class ZodParametersTests
         };
 
         var refusal = Assert.Single(ZodEmitter.Emit(document).Diagnostics);
-        Assert.Equal(ZodCodes.ParametersNameTaken, refusal.Code);
+        Assert.Equal(TypeScriptCodes.ParametersNameTaken, refusal.Code);
     }
 
     // ---- vectors ------------------------------------------------------------------------------------------------------

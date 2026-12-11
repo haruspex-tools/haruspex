@@ -4,6 +4,7 @@ using Haruspex.Config;
 using Haruspex.Diagnostics;
 using Haruspex.Emit.JsonSchema;
 using Haruspex.Emit.Mssql;
+using Haruspex.Emit.TypeScript;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference;

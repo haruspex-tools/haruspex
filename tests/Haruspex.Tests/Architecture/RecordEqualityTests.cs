@@ -82,7 +82,7 @@ public class RecordEqualityTests
         ["Haruspex.Cli.ModuleRun+Loaded"] = "A step's value, holding the project read, which compares by identity: nothing compares two.",
         ["Haruspex.Cli.ModuleRun+Selection"] = "A step's value, handed to the next once: nothing compares two selections.",
         ["Haruspex.Cli.EmittedModule"] = "A step's value, handed to the next once: nothing compares two modules in memory.",
-        ["Haruspex.Emit.Zod.Planning.ZodPlan"] = "A stage's output, handed to the next once: nothing compares two plans.",
+        ["Haruspex.Emit.TypeScript.Planning.TypeScriptPlan`1"] = "A stage's output, handed to the next once: nothing compares two plans.",
         ["Haruspex.SqlServer.Inference.Facts+Frame"] = "What one query or branch proved, its sources a set by identity: the environment is read, never compared.",
         ["Haruspex.SqlServer.Inference.Cardinality+Fixing"] = "A condition and the sources it may fix, a set by identity, within one query's reading.",
         ["Haruspex.SqlServer.Inference.ReadScope"] = "What a source holds, keyed by the source by identity: two sources of one table in two scopes are equal as records.",

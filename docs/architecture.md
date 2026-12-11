@@ -28,7 +28,8 @@ others, published alone as a NuGet package from this repository. Each project un
 | `Haruspex.Yaml` | reading a YAML document into JSON text, by YAML 1.2's core schema, for a service's OpenAPI document | anything else: the JSON it is read as, what the document means | nothing; `YamlDotNet` | never |
 | `Haruspex.Schemas` | the JSON Schemas of the files haruspex writes (the IR's, the config file's, the JSON report's and the files list's), as committed in `schemas/`, and whether a document conforms to one | what a document means, how it is written, the IR model | nothing; `Corvus.Text.Json`, `Corvus.Text.Json.Validator` | never |
 | `Haruspex.Config` | the config file: selection patterns, overrides as transformations of the IR, naming rules, emitter settings | SQL syntax | Collections, Diagnostics, Model, Ir, Yaml | may |
-| `Haruspex.Emit.Zod` | the IR and its own target | SQL, the model, the config file | Collections, Diagnostics, Ir | may |
+| `Haruspex.Emit.TypeScript` | what the TypeScript schema emitters share: TypeScript's reserved names, numbers as JavaScript reads them, the names a schema module binds, and the plan of a module | SQL, the model, the config file, any validator's API | Collections, Diagnostics, Ir | never |
+| `Haruspex.Emit.Zod` | the IR and its own target | SQL, the model, the config file | Collections, Diagnostics, Ir, Emit.TypeScript | may |
 | `Haruspex.Emit.JsonSchema` | the IR and its own target | SQL, the model, the config file | Collections, Diagnostics, Ir | may |
 | `Haruspex.Emit.Mssql` | the IR, its own target (functions over the mssql driver) and the names a schema module declares | SQL, the model, the config file, the other emitters | Collections, Diagnostics, Ir | may |
 | `Haruspex.Cli` | composing all of the above | inference or emission logic of its own | every layer; `System.CommandLine` | may |

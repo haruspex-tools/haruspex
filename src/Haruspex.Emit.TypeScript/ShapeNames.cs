@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Haruspex.Emit.Zod.Lowering;
+namespace Haruspex.Emit.TypeScript;
 
 /// <summary>
 /// The names of the shapes a module declares once for several types and doesn't export: <c>shape</c> and the start of the

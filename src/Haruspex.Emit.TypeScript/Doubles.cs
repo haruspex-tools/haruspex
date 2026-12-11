@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 
-namespace Haruspex.Emit.Zod.Model;
+namespace Haruspex.Emit.TypeScript;
 
 /// <summary>
 /// What a number becomes in JavaScript, which reads every number, in JSON or in source, as the nearest double. The lowering

@@ -1,6 +1,6 @@
-using Haruspex.Emit.Zod;
+using Haruspex.Emit.TypeScript;
 
-namespace Haruspex.Tests.Emit.Zod;
+namespace Haruspex.Tests.Emit.TypeScript;
 
 /// <summary>The names TypeScript keeps for itself, which the emitter refuses as a binding and the CLI hands to the config.</summary>
 public class TypeScriptNamesTests

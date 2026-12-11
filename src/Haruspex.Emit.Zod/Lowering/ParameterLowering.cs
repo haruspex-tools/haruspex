@@ -1,4 +1,5 @@
 using System.Globalization;
+using Haruspex.Emit.TypeScript;
 using Haruspex.Emit.Zod.Model;
 using Haruspex.Ir;
 using static Haruspex.Emit.Zod.Model.ZodExpression;
@@ -59,8 +60,8 @@ internal static class ParameterLowering
         return new ZodDeclaration(ZodModule.OutputOf(obj.Name), $"{obj.Id}: what its OUTPUT parameters hold when it ends.", new ObjectSchema([.. properties], Strict: false));
     }
 
-    /// <summary>The parameter's key: its name without the <c>@</c> that every T-SQL parameter's name starts with.</summary>
-    public static string Key(IrParameter parameter) => parameter.Name.StartsWith('@') ? parameter.Name[1..] : parameter.Name;
+    /// <inheritdoc cref="TypeScriptModuleNames.Key"/>
+    public static string Key(IrParameter parameter) => TypeScriptModuleNames.Key(parameter);
 
     /// <summary>
     /// A parameter's property: its value, which may be null, and may be left out when the parameter has a default it may be left

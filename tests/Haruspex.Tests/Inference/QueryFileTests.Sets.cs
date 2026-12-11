@@ -1,6 +1,6 @@
 using Haruspex.Cli;
 using Haruspex.Diagnostics;
-using Haruspex.Emit.Zod;
+using Haruspex.Emit.TypeScript;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Sources;
 

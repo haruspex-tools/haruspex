@@ -17,7 +17,7 @@ Why three stages, rather than text written as the IR is walked, is argued in the
 ```mermaid
 flowchart LR
     document["IrDocument"] --> typeGraph["IrTypeGraph"]
-    document --> plan["ZodPlanner: a ZodPlan"]
+    document --> plan["TypeScriptPlanner: a TypeScriptPlan"]
     typeGraph --> plan
     options["ZodOptions: strip or strict objects"] --> plan
     plan --> lower["ZodLowering, TypeLowering and ParameterLowering: a ZodModule"]
@@ -210,7 +210,7 @@ rather than an object with keys.
 - **No config file.** It takes `ZodOptions`. The CLI reads `haruspex.json` and maps its settings across, so the emitter
   works the same wherever it is composed.
 - **No naming.** Names come from the IR, where the config's naming rules have already been applied. An IR name that isn't
-  a TypeScript identifier is refused with a diagnostic (`ZodCodes`), not something the emitter quietly rewrites.
+  a TypeScript identifier is refused with a diagnostic (`TypeScriptCodes`), not something the emitter quietly rewrites.
 - **No SQL.** It can't look at a procedure, only at what the IR says about it. Every claim it makes is one the inference
   layer already proved.
 

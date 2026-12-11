@@ -1,4 +1,4 @@
-namespace Haruspex.Emit.Zod;
+namespace Haruspex.Emit.TypeScript;
 
 /// <summary>
 /// The names TypeScript keeps for itself, which a generated binding (a schema's or a type's name) must not take. The IR's

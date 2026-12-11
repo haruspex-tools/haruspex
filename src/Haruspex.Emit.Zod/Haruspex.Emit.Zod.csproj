@@ -8,5 +8,6 @@
     <InternalsVisibleTo Include="Haruspex.Tests" />
     <ProjectReference Include="..\Haruspex.Diagnostics\Haruspex.Diagnostics.csproj" />
     <ProjectReference Include="..\Haruspex.Ir\Haruspex.Ir.csproj" />
+    <ProjectReference Include="..\Haruspex.Emit.TypeScript\Haruspex.Emit.TypeScript.csproj" />
   </ItemGroup>
 </Project>

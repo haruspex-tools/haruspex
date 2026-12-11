@@ -1,13 +1,12 @@
 using Haruspex.Diagnostics;
+using Haruspex.Emit.TypeScript.Planning;
 using Haruspex.Emit.Zod;
-using Haruspex.Emit.Zod.Model;
-using Haruspex.Emit.Zod.Planning;
 using Haruspex.Ir;
 
-namespace Haruspex.Tests.Emit.Zod;
+namespace Haruspex.Tests.Emit.TypeScript;
 
 /// <summary>The plan: what a module declares, in what order, what it imports, and what it refuses before building anything.</summary>
-public class ZodPlannerTests
+public class TypeScriptPlannerTests
 {
     private static readonly IrScalar Number = new(IrScalarKind.Number, IrFormat.Int32, "int");
 
@@ -23,18 +22,21 @@ public class ZodPlannerTests
 
     private static IrResult Rows(string row) => new(IrEncoding.Rowset, new IrArray(new IrRef(row)), []);
 
-    private static ZodPlan Plan(IrDocument document) => ZodPlanner.Plan(document, new ZodOptions()).Expected();
+    /// <summary>The emitter's settings, which the plan carries and never reads.</summary>
+    private static readonly object Options = new();
+
+    private static TypeScriptPlan<object> Plan(IrDocument document) => TypeScriptPlanner.Plan(document, Options, "z").Expected();
 
     /// <summary>What the plan refused, written as the CLI writes it.</summary>
     private static string Refused(IrDocument document) =>
-        Assert.Single(Assert.IsType<Failed<ZodPlan>>(ZodPlanner.Plan(document, new ZodOptions())).Diagnostics).ToString();
+        Assert.Single(Assert.IsType<Failed<TypeScriptPlan<object>>>(TypeScriptPlanner.Plan(document, Options, "z")).Diagnostics).ToString();
 
-    private static List<string> Order(ZodPlan plan) =>
+    private static List<string> Order(TypeScriptPlan<object> plan) =>
         [.. plan.Entries.Select(e => e switch
         {
-            ZodPlanEntry.NamedType named => named.Name,
-            ZodPlanEntry.TableRow row => row.Name,
-            ZodPlanEntry.Procedure procedure => procedure.Object.Id,
+            TypeScriptPlanEntry.NamedType named => named.Name,
+            TypeScriptPlanEntry.TableRow row => row.Name,
+            TypeScriptPlanEntry.Procedure procedure => procedure.Object.Id,
         })];
 
     [Fact]
@@ -75,8 +77,8 @@ public class ZodPlannerTests
             Procedure("s.p", Rows("Row"))));
 
         Assert.Equal(
-            [new ZodPlanEntry.NamedType("Payload", plan.Document.Types["Payload"], IrEncoding.Json), new ZodPlanEntry.NamedType("Row", plan.Document.Types["Row"], IrEncoding.Rowset)],
-            plan.Entries.OfType<ZodPlanEntry.NamedType>());
+            [new TypeScriptPlanEntry.NamedType("Payload", plan.Document.Types["Payload"], IrEncoding.Json), new TypeScriptPlanEntry.NamedType("Row", plan.Document.Types["Row"], IrEncoding.Rowset)],
+            plan.Entries.OfType<TypeScriptPlanEntry.NamedType>());
         Assert.True(plan.UsesJsonText);
     }
 
@@ -91,7 +93,7 @@ public class ZodPlannerTests
             new() { ["Row"] = Type(new IrImport("Zeta", "./b"), new IrImport("Alpha", "./b"), new IrImport("Mid", "@app/a"), new IrImport("Alpha", "./b")) },
             Procedure("s.p", Rows("Row"))));
 
-        Assert.Equal([new ZodImport("./b", ["Alpha", "Zeta"]), new ZodImport("@app/a", ["Mid"])], plan.Imports);
+        Assert.Equal([new TypeScriptImport("./b", ["Alpha", "Zeta"]), new TypeScriptImport("@app/a", ["Mid"])], plan.Imports);
     }
 
     [Fact]
@@ -123,7 +125,7 @@ public class ZodPlannerTests
                 "haruspex: error HAR5003: 'S' is imported from both './a' and './b'.",
                 "haruspex: error HAR5001: The IR name 'string' is not a valid TypeScript identifier.",
             ],
-            Assert.IsType<Failed<ZodPlan>>(ZodPlanner.Plan(document, new ZodOptions())).Diagnostics.Select(d => d.ToString()));
+            Assert.IsType<Failed<TypeScriptPlan<object>>>(TypeScriptPlanner.Plan(document, Options, "z")).Diagnostics.Select(d => d.ToString()));
     }
 
     [Fact]
@@ -150,7 +152,7 @@ public class ZodPlannerTests
         var document = Document(new() { ["Row"] = new([new IrField("__proto__", Number, IrPresence.Always, [])]) }, Procedure("s.p", Rows("Row")));
 
         Assert.Equal(
-            "haruspex: error HAR5008: The type Row, which s.p returns, has a key named __proto__, which Zod never checks and an object literal can't hold; name it otherwise in the SQL.",
+            "haruspex: error HAR5008: The type Row, which s.p returns, has a key named __proto__, which the schema never checks and an object literal can't hold; name it otherwise in the SQL.",
             Refused(document));
     }
 
@@ -160,7 +162,7 @@ public class ZodPlannerTests
         var document = Document([], new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@__proto__", Number, false, new IrPassedIn())], []));
 
         Assert.Equal(
-            "haruspex: error HAR5008: s.p has a parameter named @__proto__, which as a key of its parameters' object Zod never checks and an object literal can't hold; rename the parameter.",
+            "haruspex: error HAR5008: s.p has a parameter named @__proto__, which as a key of its parameters' object the schema never checks and an object literal can't hold; rename the parameter.",
             Refused(document));
     }
 
@@ -173,7 +175,7 @@ public class ZodPlannerTests
             new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@t", new IrArray(new IrRef("LinesRow")), true, new IrPassedTable("s.lines"))], []));
 
         Assert.Equal(
-            "haruspex: error HAR5008: The type LinesRow, which s.p takes, has a key named __proto__, which Zod never checks and an object literal can't hold; name it otherwise in the SQL.",
+            "haruspex: error HAR5008: The type LinesRow, which s.p takes, has a key named __proto__, which the schema never checks and an object literal can't hold; name it otherwise in the SQL.",
             Refused(document));
     }
 
