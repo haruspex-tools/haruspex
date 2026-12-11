@@ -55,7 +55,7 @@ internal static class ZodLowering
                 // What a caller sends, then what comes back: the results, and the OUTPUT parameters.
                 ZodPlanEntry.Procedure procedure => new[]
                 {
-                    ParameterLowering.Declaration(procedure.Object, types),
+                    ParameterLowering.Declaration(procedure.Object, types, plan.Document.Types),
                     Procedure(procedure.Object, types),
                     ParameterLowering.OutputDeclaration(procedure.Object, types),
                 }.OfType<ZodDeclaration>().Select(d => new PlacedDeclaration(d, procedure.Object, [])),

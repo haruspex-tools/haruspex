@@ -132,6 +132,6 @@ public static partial class IrFit
             return null;
         }
 
-        private static bool IsString(IrTableColumn column) => column.Type is { Kind: IrScalarKind.String };
+        private static bool IsString(IrTableColumn column) => column.Type is IrScalar { Kind: IrScalarKind.String };
     }
 }

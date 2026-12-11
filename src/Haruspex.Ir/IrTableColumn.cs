@@ -8,9 +8,15 @@ public sealed record IrTableColumn(string Name, string? Sql, bool Nullable)
 {
     /// <summary>
     /// Its type with the facts its declaration and the type's CHECK constraints prove of a value, as a parameter's type carries
-    /// them; null when its type isn't modelled.
+    /// them: a scalar, or for a column of <c>json</c> or <c>vector(n)</c> JSON text (0.49), as a parameter of that type is; null
+    /// when its type isn't modelled.
     /// </summary>
-    public IrScalar? Type { get; init; }
+    /// <remarks>
+    /// The server takes such a column's rows as text and parses each as it parses a parameter of the type, refusing one with that
+    /// parameter's error and then 8061 (observed: <c>TableTypeJsonObservationTests</c>). Why:
+    /// docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md.
+    /// </remarks>
+    public IrType? Type { get; init; }
 
     /// <summary>
     /// For a column of <c>xml</c> typed by a schema collection whose definition the document holds (0.48), the key of that definition

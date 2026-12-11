@@ -28,7 +28,9 @@ version doesn't move: these are nodes and facets a 0.49 reader already reads.
   (42204). The schema still lets the call leave it out, which only moves that failure to the server, as for any default
   haruspex doesn't read.
 - **What stays unknown.** A table type's `vector` column (and a `json` one), since the IR's table type holds a scalar column
-  only, though the server takes the column's rows as text with the same refusals; `vector(n, float16)`, which needs
+  only, though the server takes the column's rows as text with the same refusals
+  ([decision 0196](0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md), which amends this record, types
+  them); `vector(n, float16)`, which needs
   `PREVIEW_FEATURES` (0184). No alias type of `vector` can be made (42212). A query file's `vector` parameter has a type but no
   SQL text the mssql function's `sp_executesql` could declare it with, so that function is refused (HAR5202), as before.
 

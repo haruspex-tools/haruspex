@@ -380,6 +380,7 @@ Noda
 # value its check of a type refuses (EPARAM), and for the server's error (EREQUEST); and the property of its error that names
 # the procedure that raised it (procName)
 EJSON
+ENOTBEGUN
 EPARAM
 EREQUEST
 procName

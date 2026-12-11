@@ -164,6 +164,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0192](0192-a-declared-number-a-read-changes-is-warned-of.md) | 10 Dec 2026 | A declared number a read changes is warned of |
 | [0193](0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md) | 10 Dec 2026 | A key a call may not be able to use is a null reason of its own |
 | [0194](0194-a-declared-step-is-checked-before-it-is-sent.md) | 10 Dec 2026 | A declared step is checked before it is sent |
+| [0196](0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md) | 10 Dec 2026 | A table type's `json` or `vector` column is JSON text, as its parameter is |
 
 ## Writing a record
 

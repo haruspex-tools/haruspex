@@ -48,11 +48,23 @@ public sealed record IrTableType(string Schema, string Name, EquatableArray<IrTa
             // A column's collection or CLR type is defined apart (0.48), and compared apart: here, that the type's column is of it.
             Columns = [.. type.Columns.Select(c => c with
             {
-                Type = c.Type is { Facets: { } facets } scalar ? scalar with { Facets = Unplaced(facets) } : c.Type,
+                Type = c.Type is { } type ? Unplaced(type) : null,
                 XmlSchemaCollection = null,
                 ClrType = null,
             })],
         };
+
+    /// <summary>
+    /// A column's type with its facts' sources set aside: a scalar's, or those of the scalars JSON text holds (a vector's items, 0.49).
+    /// Any other node is kept as it is, so that two definitions differing in it never compare alike.
+    /// </summary>
+    private static IrType Unplaced(IrType type) => type switch
+    {
+        IrScalar { Facets: { } facets } scalar => scalar with { Facets = Unplaced(facets) },
+        IrJsonText { Content: { } content } text => text with { Content = Unplaced(content) },
+        IrArray array => array with { Items = Unplaced(array.Items) },
+        _ => type,
+    };
 
     private static IrFacets Unplaced(IrFacets facets)
     {

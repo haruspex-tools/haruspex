@@ -140,7 +140,11 @@ parameters' exported type is `z.input`; a vector a result hands over is that tex
 **A table-valued parameter** is an optional array of its table type's rows, never `null`, which the server refuses. A row's schema
 is named after the type (`LineListRowSchema`) and declared once for every procedure that takes it, before the first: a strict
 object of every column, in the type's order, each a required key checked as a parameter of the column's type, and `null` only
-where the column takes it. A type no row can be sent in (an identity, computed or `rowversion` column) is `z.unknown()`, as its IR
+where the column takes it. A `json` or `vector(n)` column is checked and sent as a parameter of its type is: a
+`vector(n)` column's array becomes `JSON.stringify`'s text, so the row's exported type is `z.input`, and a `json` column's text is
+unchecked until a rule for the numbers the server refuses in it is settled; the server refuses text that isn't JSON, a scalar at
+the top or nesting past 128 levels, with the parameter's own error and then 8061
+([decision 0196](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md)). A type no row can be sent in (an identity, computed or `rowversion` column) is `z.unknown()`, as its IR
 parameter is
 ([decision 0076](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0076-a-table-valued-parameter-is-an-array-of-strict-rows-of-its-type.md)).
 
