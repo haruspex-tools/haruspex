@@ -160,11 +160,9 @@ public static class CheckReader
     {
         if (collation is null || !CollationCatalogue.IsKnown(collation) || type.Scalar is not { IsString: true } scalar)
             return false;
-        var parts = collation.Split('_');
-        bool Has(string part) => parts.Any(t => t.Equals(part, StringComparison.OrdinalIgnoreCase));
         return scalar.IsNational
-            ? Has("SC") || (Has("140") && !Has("BIN") && !Has("BIN2"))
-            : Has("UTF8");
+            ? CollationCatalogue.ReadsSupplementaryCharacters(collation)
+            : collation.Split('_').Any(t => t.Equals("UTF8", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>

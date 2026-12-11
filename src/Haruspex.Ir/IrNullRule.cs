@@ -197,7 +197,8 @@ public enum IrNullRule
     /// It reads the state of the session, the call or the server, which may hold no value (0.38; the server since 5 Dec 2026, the
     /// format unchanged): in SQL Server, <c>SCOPE_IDENTITY()</c> and <c>@@IDENTITY</c> before an insert gives an identity, and after
     /// one into a table without one; the error functions (<c>ERROR_MESSAGE()</c> and the rest) outside a <c>CATCH</c>;
-    /// <c>@@SERVERNAME</c> on a server with no local name. Where it is read never removes it: a value that is NULL in some
+    /// <c>@@SERVERNAME</c> on a server with no local name; <c>COLUMNS_UPDATED()</c> outside a DML trigger and <c>EVENTDATA()</c>
+    /// outside a DDL trigger, a procedure a trigger runs included. Where it is read never removes it: a value that is NULL in some
     /// state is nullable in every one. <see cref="IrNullReason.Detail"/> says which state. Why:
     /// docs/decisions/0146-a-session-value-is-nullable-unless-it-is-never-null-in-any-state.md.
     /// </summary>

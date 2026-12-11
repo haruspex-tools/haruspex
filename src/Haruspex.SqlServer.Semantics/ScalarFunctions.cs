@@ -462,6 +462,42 @@ public static class ScalarFunctions
     /// <summary><c>NEWSEQUENTIALID</c>, which the server takes only in a column's default.</summary>
     public static readonly BuiltInFunction NewSequentialId = new("newsequentialid", FunctionForm.Scalar);
 
+    /// <summary><c>NCHAR</c>: named for what it gives, a character of a code, as <see cref="CharOf"/> is.</summary>
+    public static readonly BuiltInFunction NcharOf = new("nchar", FunctionForm.Scalar);
+
+    /// <summary><c>@@FETCH_STATUS</c>.</summary>
+    public static readonly BuiltInFunction FetchStatus = new("@@fetch_status", FunctionForm.Scalar);
+
+    /// <summary><c>@@CURSOR_ROWS</c>.</summary>
+    public static readonly BuiltInFunction CursorRows = new("@@cursor_rows", FunctionForm.Scalar);
+
+    /// <summary><c>CURSOR_STATUS</c>.</summary>
+    public static readonly BuiltInFunction CursorStatus = new("cursor_status", FunctionForm.Scalar);
+
+    /// <summary><c>@@DATEFIRST</c>.</summary>
+    public static readonly BuiltInFunction DateFirst = new("@@datefirst", FunctionForm.Scalar);
+
+    /// <summary><c>UPDATE(column)</c>, the trigger function, which the server takes only in a trigger.</summary>
+    public static readonly BuiltInFunction Updated = new("update", FunctionForm.Scalar);
+
+    /// <summary><c>COLUMNS_UPDATED</c>.</summary>
+    public static readonly BuiltInFunction ColumnsUpdated = new("columns_updated", FunctionForm.Scalar);
+
+    /// <summary><c>EVENTDATA</c>.</summary>
+    public static readonly BuiltInFunction EventData = new("eventdata", FunctionForm.Scalar);
+
+    /// <summary><c>TRIGGER_NESTLEVEL</c>.</summary>
+    public static readonly BuiltInFunction TriggerNestLevel = new("trigger_nestlevel", FunctionForm.Scalar);
+
+    /// <summary><c>IDENT_SEED</c>.</summary>
+    public static readonly BuiltInFunction IdentSeed = new("ident_seed", FunctionForm.Scalar);
+
+    /// <summary><c>IDENT_INCR</c>.</summary>
+    public static readonly BuiltInFunction IdentIncr = new("ident_incr", FunctionForm.Scalar);
+
+    /// <summary><c>SQL_VARIANT_PROPERTY</c>, whose result is <c>sql_variant</c>.</summary>
+    public static readonly BuiltInFunction SqlVariantProperty = new("sql_variant_property", FunctionForm.Scalar);
+
     /// <summary><c>OBJECT_ID</c>.</summary>
     public static readonly BuiltInFunction ObjectId = new("object_id", FunctionForm.Scalar);
 
@@ -757,5 +793,5 @@ public static class ScalarFunctions
     public static readonly BuiltInFunction EdgeIdFromParts = new("edge_id_from_parts", FunctionForm.Scalar);
 
     /// <summary>Every one, in the order above.</summary>
-    public static IReadOnlyList<BuiltInFunction> All { get; } = [DateDiff, DateDiffBig, DateAdd, DatePart, Year, Month, Day, DateName, EndOfMonth, DateFromParts, DateTimeFromParts, SmallDateTimeFromParts, DateTime2FromParts, TimeFromParts, DateTimeOffsetFromParts, DateTruncate, DateBucket, SwitchOffset, ToDateTimeOffset, AtTimeZone, IsDate, GetDate, GetUtcDate, SysDateTime, SysUtcDateTime, SysDateTimeOffset, CurrentTimestamp, LTrim, RTrim, Trim, Upper, Lower, Substring, Left, Right, Len, DataLength, Replace, StringEscape, FormatMessage, Concat, ConcatWithSeparator, Ascii, Unicode, CharOf, CharIndex, PatIndex, Replicate, Space, Reverse, Stuff, QuoteName, Str, Translate, Soundex, Difference, Round, Floor, Ceiling, Abs, Sign, Power, Square, Sqrt, Exp, Log, Log10, Sin, Cos, Tan, Cot, Asin, Acos, Atan, Atn2, Degrees, Radians, Pi, Cast, Convert, TryCast, TryConvert, IsNull, Coalesce, NullIf, Iif, Choose, Greatest, Least, JsonValue, JsonQuery, JsonObject, JsonArray, IsJson, NewId, HashBytes, Compress, Decompress, ParseName, DbName, RowCount, RowCountBig, TranCount, TransactionState, Error, ScopeIdentity, Identity, ErrorMessage, ErrorNumber, ErrorSeverity, ErrorState, ErrorLine, ErrorProcedure, IdentCurrent, UserName, NextValueFor, Spid, ProcId, NestLevel, Options, TextSize, LockTimeout, MaxConnections, MaxPrecision, LangId, Dbts, RemServer, MinActiveRowversion, HostId, CurrentRequestId, AppName, HostName, CurrentTransactionId, Version, Language, ServerName, ServiceName, CurrentUser, SessionUser, SystemUser, User, SuserId, SuserSid, SuserName, SuserSname, OriginalLogin, ContextInfo, GetAnsiNull, SessionContext, ConnectionProperty, SessionProperty, NewSequentialId, ObjectId, ObjectName, ObjectSchemaName, SchemaId, SchemaName, DbId, OriginalDbName, TypeId, TypeName, ColName, ColLength, IndexCol, DatabasePrincipalId, ObjectDefinition, StatsDate, FileId, FileIdExtended, FileName, FileGroupId, FileGroupName, FileProperty, FileGroupProperty, AppLockMode, AppLockTest, ObjectProperty, ObjectPropertyExtended, ColumnProperty, TypeProperty, IndexProperty, IndexKeyProperty, DatabasePropertyExtended, ServerProperty, AssemblyProperty, FullTextCatalogProperty, FullTextServiceProperty, IsMember, IsRoleMember, IsSrvRoleMember, HasPermsByName, HasDbAccess, Permissions, UserId, PwdEncrypt, PwdCompare, LoginProperty, KeyId, KeyGuid, KeyName, CertId, AsymmetricKeyId, CertProperty, AsymmetricKeyProperty, SymmetricKeyProperty, CertEncoded, CertPrivateKey, EncryptByKey, DecryptByKey, EncryptByPassPhrase, DecryptByPassPhrase, EncryptByAsymmetricKey, DecryptByAsymmetricKey, EncryptByCert, DecryptByCert, DecryptByKeyAutoCert, DecryptByKeyAutoAsymmetricKey, SignByCert, SignByAsymmetricKey, VerifySignedByCert, VerifySignedByAsymmetricKey, IsObjectSigned, CryptGenRandom, RegexpReplace, RegexpSubstr, RegexpInstr, RegexpCount, Format, Rand, Checksum, BinaryChecksum, IsNumeric, JsonPathExists, JsonModify, Unistr, EditDistance, EditDistanceSimilarity, JaroWinklerDistance, JaroWinklerSimilarity, VectorDistance, VectorNorm, VectorNormalize, VectorProperty, AiGenerateEmbeddings, ObjectIdFromNodeId, ObjectIdFromEdgeId, GraphIdFromNodeId, GraphIdFromEdgeId, NodeIdFromParts, EdgeIdFromParts];
+    public static IReadOnlyList<BuiltInFunction> All { get; } = [DateDiff, DateDiffBig, DateAdd, DatePart, Year, Month, Day, DateName, EndOfMonth, DateFromParts, DateTimeFromParts, SmallDateTimeFromParts, DateTime2FromParts, TimeFromParts, DateTimeOffsetFromParts, DateTruncate, DateBucket, SwitchOffset, ToDateTimeOffset, AtTimeZone, IsDate, GetDate, GetUtcDate, SysDateTime, SysUtcDateTime, SysDateTimeOffset, CurrentTimestamp, LTrim, RTrim, Trim, Upper, Lower, Substring, Left, Right, Len, DataLength, Replace, StringEscape, FormatMessage, Concat, ConcatWithSeparator, Ascii, Unicode, CharOf, CharIndex, PatIndex, Replicate, Space, Reverse, Stuff, QuoteName, Str, Translate, Soundex, Difference, Round, Floor, Ceiling, Abs, Sign, Power, Square, Sqrt, Exp, Log, Log10, Sin, Cos, Tan, Cot, Asin, Acos, Atan, Atn2, Degrees, Radians, Pi, Cast, Convert, TryCast, TryConvert, IsNull, Coalesce, NullIf, Iif, Choose, Greatest, Least, JsonValue, JsonQuery, JsonObject, JsonArray, IsJson, NewId, HashBytes, Compress, Decompress, ParseName, DbName, RowCount, RowCountBig, TranCount, TransactionState, Error, ScopeIdentity, Identity, ErrorMessage, ErrorNumber, ErrorSeverity, ErrorState, ErrorLine, ErrorProcedure, IdentCurrent, UserName, NextValueFor, Spid, ProcId, NestLevel, Options, TextSize, LockTimeout, MaxConnections, MaxPrecision, LangId, Dbts, RemServer, MinActiveRowversion, HostId, CurrentRequestId, AppName, HostName, CurrentTransactionId, Version, Language, ServerName, ServiceName, CurrentUser, SessionUser, SystemUser, User, SuserId, SuserSid, SuserName, SuserSname, OriginalLogin, ContextInfo, GetAnsiNull, SessionContext, ConnectionProperty, SessionProperty, NewSequentialId, NcharOf, FetchStatus, CursorRows, CursorStatus, DateFirst, Updated, ColumnsUpdated, EventData, TriggerNestLevel, IdentSeed, IdentIncr, SqlVariantProperty, ObjectId, ObjectName, ObjectSchemaName, SchemaId, SchemaName, DbId, OriginalDbName, TypeId, TypeName, ColName, ColLength, IndexCol, DatabasePrincipalId, ObjectDefinition, StatsDate, FileId, FileIdExtended, FileName, FileGroupId, FileGroupName, FileProperty, FileGroupProperty, AppLockMode, AppLockTest, ObjectProperty, ObjectPropertyExtended, ColumnProperty, TypeProperty, IndexProperty, IndexKeyProperty, DatabasePropertyExtended, ServerProperty, AssemblyProperty, FullTextCatalogProperty, FullTextServiceProperty, IsMember, IsRoleMember, IsSrvRoleMember, HasPermsByName, HasDbAccess, Permissions, UserId, PwdEncrypt, PwdCompare, LoginProperty, KeyId, KeyGuid, KeyName, CertId, AsymmetricKeyId, CertProperty, AsymmetricKeyProperty, SymmetricKeyProperty, CertEncoded, CertPrivateKey, EncryptByKey, DecryptByKey, EncryptByPassPhrase, DecryptByPassPhrase, EncryptByAsymmetricKey, DecryptByAsymmetricKey, EncryptByCert, DecryptByCert, DecryptByKeyAutoCert, DecryptByKeyAutoAsymmetricKey, SignByCert, SignByAsymmetricKey, VerifySignedByCert, VerifySignedByAsymmetricKey, IsObjectSigned, CryptGenRandom, RegexpReplace, RegexpSubstr, RegexpInstr, RegexpCount, Format, Rand, Checksum, BinaryChecksum, IsNumeric, JsonPathExists, JsonModify, Unistr, EditDistance, EditDistanceSimilarity, JaroWinklerDistance, JaroWinklerSimilarity, VectorDistance, VectorNorm, VectorNormalize, VectorProperty, AiGenerateEmbeddings, ObjectIdFromNodeId, ObjectIdFromEdgeId, GraphIdFromNodeId, GraphIdFromEdgeId, NodeIdFromParts, EdgeIdFromParts];
 }

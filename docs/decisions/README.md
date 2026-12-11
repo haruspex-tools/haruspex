@@ -165,6 +165,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0193](0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md) | 10 Dec 2026 | A key a call may not be able to use is a null reason of its own |
 | [0194](0194-a-declared-step-is-checked-before-it-is-sent.md) | 10 Dec 2026 | A declared step is checked before it is sent |
 | [0195](0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md) | 10 Dec 2026 | A `json` parameter's numbers are checked as the `json` type keeps them |
+| [0198](0198-nchar-s-type-is-the-database-collation-s.md) | 11 Dec 2026 | `NCHAR`'s type is the database collation's |
 
 ## Writing a record
 

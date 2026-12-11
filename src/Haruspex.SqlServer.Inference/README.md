@@ -3486,8 +3486,17 @@ sweep's grid.
   (`Ascii_is_a_byte_from_0_to_255_whatever_the_character_or_collation`). `UNICODE` claims no range but `int`'s: past 65535
   under a collation that reads supplementary characters, it depends on the collation, which isn't modelled.
 - **`CHAR(n)`**: `char(1)`; NULL outside 0 to 255, which a `tinyint` or a literal in range can't be; a `bigint` is converted
-  to `int` first, an overflow (`Char_is_char_1_and_null_outside_0_to_255_and_overflows_past_int`). `NCHAR` is not modelled:
-  under a supplementary-character collation it gives two UTF-16 units in an `nchar(1)`.
+  to `int` first, an overflow (`Char_is_char_1_and_null_outside_0_to_255_and_overflows_past_int`).
+- **`NCHAR(n)`**: its type is the database's default collation's, the first result type that is
+  ([decision 0198](../../docs/decisions/0198-nchar-s-type-is-the-database-collation-s.md)). Under a collation that reads
+  supplementary characters (`_SC`, or one of version 140 that is not binary), `nvarchar(2)`, a surrogate pair for a code past
+  65535, and NULL past 1114111; under any other, `nchar(1)`, and NULL past 65535. NULL below 0 under both, which a `tinyint` or a
+  literal in range can't be; a surrogate code alone is its one code unit. A `COLLATE` on the result changes neither
+  (`Nchar_is_nchar_1_or_nvarchar_2_under_a_supplementary_character_collation_and_null_outside_its_range`). Where the source
+  records no collation and the config file's `collation` doesn't give one, it is unknown, never one of the two guessed. As
+  `CHAR`'s, a `bigint` is converted to `int`, an overflow, and a code that isn't an integer is not modelled
+  (`Nchar_converts_its_code_to_int_so_a_bigint_past_it_overflows_and_a_decimal_is_cut`). The same test of the collation
+  decides how `LEN` counts in a CHECK (`CollationCatalogue.ReadsSupplementaryCharacters`).
 - **`CHARINDEX`**, **`PATINDEX`**: `int`, `bigint` when the string searched is max; NULL when an argument is; a start
   below 1 is 1 (`Charindex_and_patindex_are_int_or_bigint_over_max_and_null_only_for_a_null_argument`), and one wider than
   `int` may overflow, as `SUBSTRING`'s may (above).
@@ -3597,6 +3606,10 @@ Observed in `FunctionObservationTests.Session.cs` and `FunctionObservationTests.
   `out-of-range`: NULL for a name that names no table, a table without an identity, and a table the caller isn't allowed to
   see, which depends on the caller, not the project, so a table the project defines with an identity is no exception
   (`Ident_current_is_numeric_38_0_and_null_for_a_table_without_an_identity_a_missing_one_or_one_the_caller_cannot_see`).
+  **`IDENT_SEED(name)`** and **`IDENT_INCR(name)`** are the same: `numeric(38,0)`, always `out-of-range`, NULL for a table without
+  an identity, a name that names nothing and a table the caller has no permission on; a view that reads an identity column
+  gives its table's
+  (`Ident_seed_and_ident_incr_are_numeric_38_0_and_null_for_a_table_without_an_identity_a_missing_one_or_one_the_caller_cannot_see`).
 - **`USER_NAME(id)`** of an integer is `nvarchar(128)`, `out-of-range`: NULL for an id that names no user of the database. The
   id is converted to `int`, so a wider one may overflow (`User_name_of_an_id_is_nvarchar_128_and_null_for_an_id_that_names_no_user`).
 - **`NEXT VALUE FOR sequence`** is the sequence's type, an alias type's base type, `bigint` for one that declares none, and never
@@ -3606,6 +3619,35 @@ Observed in `FunctionObservationTests.Session.cs` and `FunctionObservationTests.
   (`An_unqualified_sequence_in_a_procedure_is_looked_for_in_the_procedures_schema_then_dbo`); in a query file the caller's
   default schema decides, so it is the one sequence of that name if only one schema has it. A sequence the project doesn't
   define, one in another database, and `NEXT VALUE FOR … OVER` are not modelled.
+- **`@@DATEFIRST`** is `tinyint`, 1 to 7, never null, though the server describes it as nullable: `SET DATEFIRST` refuses any
+  other and NULL (2742), and `SET LANGUAGE` sets the language's own unless `SET DATEFIRST` has set one in the session
+  (`Datefirst_is_a_tinyint_from_1_to_7_never_null_and_set_datefirst_refuses_others`), and it was a value in each state above.
+- **`SQL_VARIANT_PROPERTY`** gives `sql_variant`, whose value's type depends on the property, so it is unknown as
+  `unsupported-sql-type` (`Session_context_connectionproperty_and_sessionproperty_are_sql_variant`).
+
+### Cursors and triggers
+
+The cursor and trigger functions follow decision 0146 as the session's values do. Observed in
+`FunctionObservationTests.CursorsAndTriggers.cs`, at compatibility levels 160 and 170, with cursors, triggers and a user of the
+test's own.
+
+- **`@@FETCH_STATUS`** and **`@@CURSOR_ROWS`** are `int`, never null: before any cursor, and at each step of one (declared,
+  opened, fetched, past its end, a deleted row, closed, deallocated), and in each state the session's values were observed in
+  (`Fetch_status_and_cursor_rows_are_int_and_never_null_before_any_cursor_and_through_a_cursors_life`).
+- **`CURSOR_STATUS(source, name)`** of two strings is `smallint`, -3 to 1 (`min` and `max` `from` `{ "engine":
+  "CURSOR_STATUS" }`), never null: -3 for a name that names no cursor, and a NULL source or name an error (16902), so a
+  nullable argument adds no reason (`Cursor_status_is_a_smallint_from_minus_3_to_1_never_null_and_refuses_a_null_argument`).
+- **`COLUMNS_UPDATED()`** is `varbinary(4000)`, `session-state`: a value only inside a DML trigger, NULL in a procedure or
+  dynamic SQL a trigger runs, as in any other call
+  (`Columns_updated_is_varbinary_4000_and_null_outside_a_dml_trigger_even_in_a_procedure_one_runs`). **`EVENTDATA()`** is
+  untyped `xml`, `session-state`: a value only inside a DDL trigger, NULL in a procedure one runs
+  (`Eventdata_is_untyped_xml_and_null_outside_a_ddl_trigger_even_in_a_procedure_one_runs`). Whether a call runs inside a
+  trigger is the call's state, which the rule names; no procedure, function or query file haruspex types is one.
+- **`TRIGGER_NESTLEVEL()`** is `int`, never null; with an id, alone or with a type and a category, `int` NULL only when an
+  argument is. Two arguments are refused (225), and not modelled
+  (`Trigger_nestlevel_is_int_and_null_only_for_a_null_argument_in_and_out_of_a_trigger`).
+- **`UPDATE(column)`** is refused outside a trigger (140), so no body haruspex types holds one; in a condition it proves nothing,
+  as any other (`Update_of_a_column_is_refused_outside_a_trigger`).
 
 ### Catalogue functions
 

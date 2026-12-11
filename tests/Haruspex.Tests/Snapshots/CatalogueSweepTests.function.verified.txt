@@ -4277,6 +4277,213 @@ SESSIONPROPERTY(N'ab') -> unknown unsupported-sql-type: SESSIONPROPERTY(N'ab'): 
 SESSIONPROPERTY(1e0) -> unknown unsupported-sql-type: SESSIONPROPERTY(1e0): its result is sql_variant, which is not modelled yet.
 SESSIONPROPERTY($1) -> unknown unsupported-sql-type: SESSIONPROPERTY($1): its result is sql_variant, which is not modelled yet.
 NEWSEQUENTIALID() -> unknown unsupported-expression: NEWSEQUENTIALID(): the server takes NEWSEQUENTIALID only in a uniqueidentifier column's DEFAULT, and refuses a procedure that calls it (302).
+NCHAR(bt) -> unknown unsupported-expression: NCHAR(bt): NCHAR of a value that is not an integer is not modelled.
+NCHAR(ti) -> unknown unsupported-expression: NCHAR(ti): NCHAR is nchar(1) or nvarchar(2) by the database's default collation, which the source doesn't record; the config file's "collation" says which.
+NCHAR(si) -> unknown unsupported-expression: NCHAR(si): NCHAR is nchar(1) or nvarchar(2) by the database's default collation, which the source doesn't record; the config file's "collation" says which.
+NCHAR(i) -> unknown unsupported-expression: NCHAR(i): NCHAR is nchar(1) or nvarchar(2) by the database's default collation, which the source doesn't record; the config file's "collation" says which.
+NCHAR(bi) -> unknown unsupported-expression: NCHAR(bi): NCHAR is nchar(1) or nvarchar(2) by the database's default collation, which the source doesn't record; the config file's "collation" says which.
+NCHAR(d52) -> unknown unsupported-expression: NCHAR(d52): NCHAR of a value that is not an integer is not modelled.
+NCHAR(d380) -> unknown unsupported-expression: NCHAR(d380): NCHAR of a value that is not an integer is not modelled.
+NCHAR(d3838) -> unknown unsupported-expression: NCHAR(d3838): NCHAR of a value that is not an integer is not modelled.
+NCHAR(n102) -> unknown unsupported-expression: NCHAR(n102): NCHAR of a value that is not an integer is not modelled.
+NCHAR(m) -> unknown unsupported-expression: NCHAR(m): NCHAR of a value that is not an integer is not modelled.
+NCHAR(sm) -> unknown unsupported-expression: NCHAR(sm): NCHAR of a value that is not an integer is not modelled.
+NCHAR(f) -> unknown unsupported-expression: NCHAR(f): NCHAR of a value that is not an integer is not modelled.
+NCHAR(r) -> unknown unsupported-expression: NCHAR(r): NCHAR of a value that is not an integer is not modelled.
+NCHAR(f24) -> unknown unsupported-expression: NCHAR(f24): NCHAR of a value that is not an integer is not modelled.
+NCHAR(f25) -> unknown unsupported-expression: NCHAR(f25): NCHAR of a value that is not an integer is not modelled.
+NCHAR(c3) -> unknown unsupported-expression: NCHAR(c3): NCHAR of a value that is not an integer is not modelled.
+NCHAR(v10) -> unknown unsupported-expression: NCHAR(v10): NCHAR of a value that is not an integer is not modelled.
+NCHAR(vx) -> unknown unsupported-expression: NCHAR(vx): NCHAR of a value that is not an integer is not modelled.
+NCHAR(nc3) -> unknown unsupported-expression: NCHAR(nc3): NCHAR of a value that is not an integer is not modelled.
+NCHAR(nv10) -> unknown unsupported-expression: NCHAR(nv10): NCHAR of a value that is not an integer is not modelled.
+NCHAR(nvx) -> unknown unsupported-expression: NCHAR(nvx): NCHAR of a value that is not an integer is not modelled.
+NCHAR(dt) -> unknown unsupported-expression: NCHAR(dt): NCHAR of a value that is not an integer is not modelled.
+NCHAR(tm3) -> unknown unsupported-expression: NCHAR(tm3): NCHAR of a value that is not an integer is not modelled.
+NCHAR(dtm) -> unknown unsupported-expression: NCHAR(dtm): NCHAR of a value that is not an integer is not modelled.
+NCHAR(dt23) -> unknown unsupported-expression: NCHAR(dt23): NCHAR of a value that is not an integer is not modelled.
+NCHAR(sdt) -> unknown unsupported-expression: NCHAR(sdt): NCHAR of a value that is not an integer is not modelled.
+NCHAR(dto3) -> unknown unsupported-expression: NCHAR(dto3): NCHAR of a value that is not an integer is not modelled.
+NCHAR(u) -> unknown unsupported-expression: NCHAR(u): NCHAR of a value that is not an integer is not modelled.
+NCHAR(bin4) -> unknown unsupported-expression: NCHAR(bin4): NCHAR of a value that is not an integer is not modelled.
+NCHAR(vb10) -> unknown unsupported-expression: NCHAR(vb10): NCHAR of a value that is not an integer is not modelled.
+NCHAR(x) -> unknown unsupported-expression: NCHAR(x): NCHAR of a value that is not an integer is not modelled.
+NCHAR(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+NCHAR(j) -> unknown (no unknown recorded)
+NCHAR(1) -> unknown unsupported-expression: NCHAR(1): NCHAR is nchar(1) or nvarchar(2) by the database's default collation, which the source doesn't record; the config file's "collation" says which.
+NCHAR(12345) -> unknown unsupported-expression: NCHAR(12345): NCHAR is nchar(1) or nvarchar(2) by the database's default collation, which the source doesn't record; the config file's "collation" says which.
+NCHAR(2.50) -> unknown unsupported-expression: NCHAR(2.50): NCHAR of a value that is not an integer is not modelled.
+NCHAR('ab') -> unknown unsupported-expression: NCHAR('ab'): NCHAR of a value that is not an integer is not modelled.
+NCHAR(N'ab') -> unknown unsupported-expression: NCHAR(N'ab'): NCHAR of a value that is not an integer is not modelled.
+NCHAR(1e0) -> unknown unsupported-expression: NCHAR(1e0): NCHAR of a value that is not an integer is not modelled.
+NCHAR($1) -> unknown unsupported-expression: NCHAR($1): NCHAR of a value that is not an integer is not modelled.
+@@FETCH_STATUS -> int number/int32 {[-2147483648 2147483647]}
+@@CURSOR_ROWS -> int number/int32 {[-2147483648 2147483647]}
+CURSOR_STATUS('global', 'c') -> smallint number/int16 {[-3 1]}
+@@DATEFIRST -> tinyint number/uint8 {[1 7]}
+COLUMNS_UPDATED() -> varbinary(4000) bytes null:session-state {length<=4000}
+EVENTDATA() -> xml xml null:session-state
+TRIGGER_NESTLEVEL() -> int number/int32 {[-2147483648 2147483647]}
+TRIGGER_NESTLEVEL(bt) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(bt): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(ti) -> int number/int32 {[-2147483648 2147483647]}
+TRIGGER_NESTLEVEL(si) -> int number/int32 {[-2147483648 2147483647]}
+TRIGGER_NESTLEVEL(i) -> int number/int32 {[-2147483648 2147483647]}
+TRIGGER_NESTLEVEL(bi) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(bi): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(d52) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(d52): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(d380) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(d380): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(d3838) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(d3838): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(n102) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(n102): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(m) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(m): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(sm) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(sm): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(f) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(f): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(r) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(r): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(f24) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(f24): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(f25) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(f25): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(c3) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(c3): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(v10) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(v10): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(vx) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(vx): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(nc3) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(nc3): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(nv10) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(nv10): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(nvx) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(nvx): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(dt) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(dt): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(tm3) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(tm3): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(dtm) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(dtm): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(dt23) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(dt23): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(sdt) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(sdt): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(dto3) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(dto3): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(u) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(u): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(bin4) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(bin4): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(vb10) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(vb10): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(x) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(x): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+TRIGGER_NESTLEVEL(j) -> unknown (no unknown recorded)
+TRIGGER_NESTLEVEL(1) -> int number/int32 {[-2147483648 2147483647]}
+TRIGGER_NESTLEVEL(12345) -> int number/int32 {[-2147483648 2147483647]}
+TRIGGER_NESTLEVEL(2.50) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(2.50): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL('ab') -> unknown unsupported-expression: TRIGGER_NESTLEVEL('ab'): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(N'ab') -> unknown unsupported-expression: TRIGGER_NESTLEVEL(N'ab'): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL(1e0) -> unknown unsupported-expression: TRIGGER_NESTLEVEL(1e0): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+TRIGGER_NESTLEVEL($1) -> unknown unsupported-expression: TRIGGER_NESTLEVEL($1): TRIGGER_NESTLEVEL of an id that is not an integer of int or narrower, or a type or category that is not a string, is not modelled.
+IDENT_SEED(bt) -> unknown unsupported-expression: IDENT_SEED(bt): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(ti) -> unknown unsupported-expression: IDENT_SEED(ti): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(si) -> unknown unsupported-expression: IDENT_SEED(si): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(i) -> unknown unsupported-expression: IDENT_SEED(i): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(bi) -> unknown unsupported-expression: IDENT_SEED(bi): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(d52) -> unknown unsupported-expression: IDENT_SEED(d52): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(d380) -> unknown unsupported-expression: IDENT_SEED(d380): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(d3838) -> unknown unsupported-expression: IDENT_SEED(d3838): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(n102) -> unknown unsupported-expression: IDENT_SEED(n102): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(m) -> unknown unsupported-expression: IDENT_SEED(m): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(sm) -> unknown unsupported-expression: IDENT_SEED(sm): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(f) -> unknown unsupported-expression: IDENT_SEED(f): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(r) -> unknown unsupported-expression: IDENT_SEED(r): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(f24) -> unknown unsupported-expression: IDENT_SEED(f24): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(f25) -> unknown unsupported-expression: IDENT_SEED(f25): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(c3) -> numeric(38,0) number/decimal null:out-of-range {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+IDENT_SEED(v10) -> numeric(38,0) number/decimal null:out-of-range {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+IDENT_SEED(vx) -> numeric(38,0) number/decimal null:out-of-range {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+IDENT_SEED(nc3) -> numeric(38,0) number/decimal null:out-of-range {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+IDENT_SEED(nv10) -> numeric(38,0) number/decimal null:out-of-range {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+IDENT_SEED(nvx) -> numeric(38,0) number/decimal null:out-of-range {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+IDENT_SEED(dt) -> unknown unsupported-expression: IDENT_SEED(dt): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(tm3) -> unknown unsupported-expression: IDENT_SEED(tm3): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(dtm) -> unknown unsupported-expression: IDENT_SEED(dtm): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(dt23) -> unknown unsupported-expression: IDENT_SEED(dt23): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(sdt) -> unknown unsupported-expression: IDENT_SEED(sdt): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(dto3) -> unknown unsupported-expression: IDENT_SEED(dto3): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(u) -> unknown unsupported-expression: IDENT_SEED(u): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(bin4) -> unknown unsupported-expression: IDENT_SEED(bin4): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(vb10) -> unknown unsupported-expression: IDENT_SEED(vb10): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(x) -> unknown unsupported-expression: IDENT_SEED(x): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+IDENT_SEED(j) -> unknown (no unknown recorded)
+IDENT_SEED(1) -> unknown unsupported-expression: IDENT_SEED(1): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(12345) -> unknown unsupported-expression: IDENT_SEED(12345): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED(2.50) -> unknown unsupported-expression: IDENT_SEED(2.50): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED('ab') -> numeric(38,0) number/decimal null:out-of-range {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+IDENT_SEED(N'ab') -> numeric(38,0) number/decimal null:out-of-range {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+IDENT_SEED(1e0) -> unknown unsupported-expression: IDENT_SEED(1e0): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_SEED($1) -> unknown unsupported-expression: IDENT_SEED($1): IDENT_SEED of a value that is not a string is not modelled.
+IDENT_INCR(bt) -> unknown unsupported-expression: IDENT_INCR(bt): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(ti) -> unknown unsupported-expression: IDENT_INCR(ti): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(si) -> unknown unsupported-expression: IDENT_INCR(si): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(i) -> unknown unsupported-expression: IDENT_INCR(i): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(bi) -> unknown unsupported-expression: IDENT_INCR(bi): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(d52) -> unknown unsupported-expression: IDENT_INCR(d52): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(d380) -> unknown unsupported-expression: IDENT_INCR(d380): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(d3838) -> unknown unsupported-expression: IDENT_INCR(d3838): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(n102) -> unknown unsupported-expression: IDENT_INCR(n102): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(m) -> unknown unsupported-expression: IDENT_INCR(m): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(sm) -> unknown unsupported-expression: IDENT_INCR(sm): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(f) -> unknown unsupported-expression: IDENT_INCR(f): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(r) -> unknown unsupported-expression: IDENT_INCR(r): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(f24) -> unknown unsupported-expression: IDENT_INCR(f24): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(f25) -> unknown unsupported-expression: IDENT_INCR(f25): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(c3) -> numeric(38,0) number/decimal null:out-of-range {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+IDENT_INCR(v10) -> numeric(38,0) number/decimal null:out-of-range {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+IDENT_INCR(vx) -> numeric(38,0) number/decimal null:out-of-range {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+IDENT_INCR(nc3) -> numeric(38,0) number/decimal null:out-of-range {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+IDENT_INCR(nv10) -> numeric(38,0) number/decimal null:out-of-range {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+IDENT_INCR(nvx) -> numeric(38,0) number/decimal null:out-of-range {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+IDENT_INCR(dt) -> unknown unsupported-expression: IDENT_INCR(dt): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(tm3) -> unknown unsupported-expression: IDENT_INCR(tm3): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(dtm) -> unknown unsupported-expression: IDENT_INCR(dtm): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(dt23) -> unknown unsupported-expression: IDENT_INCR(dt23): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(sdt) -> unknown unsupported-expression: IDENT_INCR(sdt): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(dto3) -> unknown unsupported-expression: IDENT_INCR(dto3): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(u) -> unknown unsupported-expression: IDENT_INCR(u): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(bin4) -> unknown unsupported-expression: IDENT_INCR(bin4): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(vb10) -> unknown unsupported-expression: IDENT_INCR(vb10): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(x) -> unknown unsupported-expression: IDENT_INCR(x): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+IDENT_INCR(j) -> unknown (no unknown recorded)
+IDENT_INCR(1) -> unknown unsupported-expression: IDENT_INCR(1): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(12345) -> unknown unsupported-expression: IDENT_INCR(12345): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR(2.50) -> unknown unsupported-expression: IDENT_INCR(2.50): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR('ab') -> numeric(38,0) number/decimal null:out-of-range {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+IDENT_INCR(N'ab') -> numeric(38,0) number/decimal null:out-of-range {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+IDENT_INCR(1e0) -> unknown unsupported-expression: IDENT_INCR(1e0): IDENT_INCR of a value that is not a string is not modelled.
+IDENT_INCR($1) -> unknown unsupported-expression: IDENT_INCR($1): IDENT_INCR of a value that is not a string is not modelled.
+SQL_VARIANT_PROPERTY(bt, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(bt, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(ti, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(ti, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(si, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(si, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(i, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(i, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(bi, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(bi, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(d52, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(d52, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(d380, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(d380, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(d3838, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(d3838, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(n102, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(n102, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(m, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(m, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(sm, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(sm, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(f, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(f, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(r, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(r, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(f24, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(f24, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(f25, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(f25, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(c3, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(c3, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(v10, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(v10, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(vx, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(vx, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(nc3, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(nc3, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(nv10, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(nv10, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(nvx, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(nvx, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(dt, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(dt, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(tm3, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(tm3, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(dtm, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(dtm, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(dt23, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(dt23, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(sdt, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(sdt, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(dto3, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(dto3, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(u, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(u, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(bin4, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(bin4, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(vb10, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(vb10, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(x, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(x, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(sv, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(sv, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(j, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(j, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(1, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(1, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(12345, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(12345, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(2.50, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(2.50, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY('ab', 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY('ab', 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(N'ab', 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(N'ab', 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY(1e0, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY(1e0, 'BaseType'): its result is sql_variant, which is not modelled yet.
+SQL_VARIANT_PROPERTY($1, 'BaseType') -> unknown unsupported-sql-type: SQL_VARIANT_PROPERTY($1, 'BaseType'): its result is sql_variant, which is not modelled yet.
 APP_NAME() -> nvarchar(128) string {length<=128}
 HOST_NAME() -> nvarchar(128) string {length<=128}
 @@VERSION -> nvarchar(300) string {length<=300}

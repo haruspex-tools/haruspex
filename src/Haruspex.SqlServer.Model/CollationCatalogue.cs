@@ -41,6 +41,25 @@ public static class CollationCatalogue
     public static bool IsKnown(string name) => CodePages.ContainsKey(name ?? throw new ArgumentNullException(nameof(name)));
 
     /// <summary>
+    /// Whether <c>nchar</c> and <c>nvarchar</c> data under the collation reads a surrogate pair as one supplementary character:
+    /// under an <c>_SC</c> collation, or one of version 140 that is not binary, but not under <c>_UTF8</c> alone, nor 140's
+    /// <c>_BIN</c> and <c>_BIN2</c>. <c>LEN</c> then counts a pair as one character (observed:
+    /// <c>Len_counts_a_surrogate_pair_as_one_only_under_a_supplementary_character_collation</c>), and <c>NCHAR</c> is
+    /// <c>nvarchar(2)</c> rather than <c>nchar(1)</c> under a database's default collation of this kind (observed:
+    /// <c>Nchar_is_nchar_1_or_nvarchar_2_under_a_supplementary_character_collation_and_null_outside_its_range</c>). False for a
+    /// name that is no collation's. Why one test serves both: docs/decisions/0198-nchar-s-type-is-the-database-collation-s.md.
+    /// </summary>
+    /// <param name="name">The collation's name.</param>
+    public static bool ReadsSupplementaryCharacters(string name)
+    {
+        if (!IsKnown(name))
+            return false;
+        var parts = name.Split('_');
+        bool Has(string part) => parts.Any(t => t.Equals(part, StringComparison.OrdinalIgnoreCase));
+        return Has("SC") || (Has("140") && !Has("BIN") && !Has("BIN2"));
+    }
+
+    /// <summary>
     /// The code page <c>char</c> and <c>varchar</c> data is stored in under the collation, as <c>COLLATIONPROPERTY(name,
     /// 'CodePage')</c> gives it: <see cref="Utf8"/> for a <c>_UTF8</c> one, <see cref="UnicodeOnly"/> for one only Unicode data
     /// may use; null for a name that is no collation's.

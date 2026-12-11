@@ -152,14 +152,14 @@ public partial class ForJsonAutoTests
     public void Every_function_the_catalogue_writes_as_a_call_is_among_the_forms_observed()
     {
         // The rule keeps a call of any of them, so a function added to the catalogue needs a probe before this passes: all but NEXT
-        // VALUE FOR, which needs a sequence, NEWSEQUENTIALID, which the server refuses outside a column's default, and
-        // AI_GENERATE_EMBEDDINGS, which needs an external model.
+        // VALUE FOR, which needs a sequence, NEWSEQUENTIALID, which the server refuses outside a column's default, UPDATE(), which
+        // it refuses outside a trigger (140), and AI_GENERATE_EMBEDDINGS, which needs an external model.
         var kept = string.Join("\n", AutoPlacement.Flat);
         var grouped = string.Join("\n", AutoPlacement.FlatGrouped);
         static bool Called(string probes, BuiltInFunction f, string after) =>
             Regex.IsMatch(probes, $@"(?m)(?<![\w@]){Regex.Escape(f.Name)}{after}", RegexOptions.IgnoreCase);
 
-        Assert.Empty(ScalarFunctions.All.Where(f => f != ScalarFunctions.NextValueFor && f != ScalarFunctions.NewSequentialId && f != ScalarFunctions.AiGenerateEmbeddings && !Called(kept, f, @"(?!\w)")).Select(f => f.Code));
+        Assert.Empty(ScalarFunctions.All.Where(f => f != ScalarFunctions.NextValueFor && f != ScalarFunctions.NewSequentialId && f != ScalarFunctions.Updated && f != ScalarFunctions.AiGenerateEmbeddings && !Called(kept, f, @"(?!\w)")).Select(f => f.Code));
         Assert.Empty(AggregateFunctions.All.Where(f => !Called(grouped, f, @"\(")).Select(f => f.Code));
         Assert.Empty(WindowFunctions.All.Where(f => !Called(kept, f, @"\([^\n]*\bOVER\b")).Select(f => f.Code));
     }
