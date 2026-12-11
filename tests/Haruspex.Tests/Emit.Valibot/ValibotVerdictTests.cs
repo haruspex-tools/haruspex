@@ -11,8 +11,8 @@ namespace Haruspex.Tests.Emit.Valibot;
 /// <summary>
 /// What the generated Valibot decides, run in Node against the pinned Valibot (<c>tests/emit-check/src/schema-verdicts.mjs</c>): the
 /// cases the Zod modules are held to (<see cref="ZodVerdictTests"/>), and those where Valibot's own checks differ from Zod's and the
-/// emitter makes up the difference: a number that isn't finite, a decimal's places, a never-null column given null, and a key the
-/// parameters don't list. The stated limits of decision 0197 are pinned as they are, so that a change to them is seen.
+/// emitter makes up the difference: a number that isn't finite, a decimal's places, a never-null column given null, a tuple's extra
+/// item, a key the parameters don't list, and a parameter's length in UTF-16 code units. The stated limits of decision 0197 are pinned as they are, so that a change to them is seen.
 /// </summary>
 public class ValibotVerdictTests
 {
@@ -31,6 +31,12 @@ public class ValibotVerdictTests
 
     private static readonly IrScalar Int = new(IrScalarKind.Number, IrFormat.Int32, "int");
 
+    private static readonly IrScalar Float = new(IrScalarKind.Number, IrFormat.Float, "float");
+
+    /// <summary><c>nvarchar(5)</c>: five UTF-16 code units, which the server cuts a longer parameter's value to.</summary>
+    private static readonly IrScalar Nvarchar5 = new(IrScalarKind.String, null, "nvarchar(5)",
+        new IrFacets(Length: new IrLength(5, IsFixed: false, IrLengthUnit.Utf16, IrByteEncoding.Unknown, new IrFactSource(IrFactSourceKind.Type, "nvarchar"))));
+
     /// <summary>The rows: each a procedure's result, its fields named as the cases name them.</summary>
     private static readonly Dictionary<string, (IrEncoding Encoding, IrField[] Fields)> Rows = new(StringComparer.Ordinal)
     {
@@ -41,6 +47,8 @@ public class ValibotVerdictTests
         ["NullIntRow"] = (IrEncoding.Rowset, [new("v", Int, IrPresence.Always, [Null])]),
         ["OuterRow"] = (IrEncoding.Json, [new("v", new IrRef("Inner"), IrPresence.Always, [])]),
         ["MapRow"] = (IrEncoding.Json, [new("v", new IrRecord(Int, []), IrPresence.Always, [])]),
+        ["FloatRow"] = (IrEncoding.Rowset, [new("v", Float, IrPresence.Always, [])]),
+        ["PairRow"] = (IrEncoding.Json, [new("v", new IrTuple([new IrElement(Int, []), new IrElement(Int, [])]), IrPresence.Always, [])]),
     };
 
     private static JsonObject Number(string text) => new() { ["$number"] = text };
@@ -92,6 +100,17 @@ public class ValibotVerdictTests
         ("OuterRow", new JsonObject { ["a"] = 1 }, true),
         ("OuterRow", new JsonObject { ["a"] = "x" }, false),
 
+        // A float is any finite double: v.number() takes an infinity, which neither the driver nor JSON gives (decision 0197).
+        ("FloatRow", 1.5e300, true),
+        ("FloatRow", Number("Infinity"), false),
+        ("FloatRow", Number("-Infinity"), false),
+        ("FloatRow", Number("NaN"), false),
+
+        // A tuple holds its items and no more: v.tuple drops an extra item, where Zod's z.tuple refuses it (decision 0197).
+        ("PairRow", new JsonArray(1, 2), true),
+        ("PairRow", new JsonArray(1, 2, 3), false),
+        ("PairRow", new JsonArray(1), false),
+
         // A record takes an array as an object of its indexes too (a stated limit), each item checked as a value.
         ("MapRow", new JsonObject { ["x"] = 1 }, true),
         ("MapRow", new JsonArray(1, 2), true),
@@ -105,6 +124,7 @@ public class ValibotVerdictTests
         [
             .. Rows.Select(r => new IrObject($"s.{r.Key}", r.Key[..^"Row".Length], IrObjectKind.Procedure, "p.sql:1:1", [], [new IrResult(r.Value.Encoding, new IrArray(new IrRef(r.Key)), [])])),
             new IrObject("s.Take", "Take", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@a", Int, false, new IrPassedIn())], []),
+            new IrObject("s.Name", "Name", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@s", Nvarchar5, false, new IrPassedIn())], []),
         ],
         new Dictionary<string, IrObjectType>(Rows.ToDictionary(r => r.Key, r => new IrObjectType([.. r.Value.Fields])), StringComparer.Ordinal)
         {
@@ -123,13 +143,22 @@ public class ValibotVerdictTests
             Parameters(new JsonObject { ["a"] = 1 }, true),
             Parameters(new JsonObject { ["a"] = 1, ["b"] = 2 }, false),
             Parameters(new JsonObject { ["a"] = 2147483648 }, false),
+
+            // nvarchar(5) holds five UTF-16 code units: an emoji takes two, so 'abcd😀' is six, which the server would cut short,
+            // and 'abc😀' is five.
+            Parameters("Name", new JsonObject { ["s"] = "abc\U0001F600" }, true),
+            Parameters("Name", new JsonObject { ["s"] = "abcd\U0001F600" }, false),
+            Parameters("Name", new JsonObject { ["s"] = "abcde" }, true),
+            Parameters("Name", new JsonObject { ["s"] = "abcdef" }, false),
         ];
         ZodVerdictTests.Verdicts("module.ts", ValibotEmitter.Emit(Document()).Expected(), cases);
     }
 
-    private static JsonObject Parameters(JsonObject value, bool accepted) => new()
+    private static JsonObject Parameters(JsonObject value, bool accepted) => Parameters("Take", value, accepted);
+
+    private static JsonObject Parameters(string procedure, JsonObject value, bool accepted) => new()
     {
-        ["schema"] = ValibotModule.SchemaOf(ValibotModule.ParametersOf("Take")),
+        ["schema"] = ValibotModule.SchemaOf(ValibotModule.ParametersOf(procedure)),
         ["value"] = value,
         ["accepted"] = accepted,
     };

@@ -17,7 +17,8 @@
 // "columns": [{ "name", "type", "args" }], "rows": [[…], …] } }, sent as an sql.Table of those columns, in that order. An OUTPUT
 // parameter is given as { "output": { "type", "args" } }, bound with request.output and no value. A call with a "timeZone" runs with the process's TZ set to it, which
 // is where the driver turns a Date into the server's date and time. A call with "accepts": "<schema>" also parses its
-// parameters' values, as an object by name, with that schema of the module, and writes whether it accepted them.
+// parameters' values, as an object by name, with that schema of the module, and writes whether it accepted them: through
+// Standard Schema, which a Zod and a Valibot schema both implement, so either module may be the one run.
 //
 // Everything runs in one transaction, which is rolled back at the end (unless driver.json says "transaction": false, for a database
 // of the test's own), so the setup may create tables and procedures (the
@@ -99,7 +100,7 @@ try {
     const entry = { name: call.name, recordsets: [], error: null, check: null, accepted: null }
     if (call.accepts) {
       const values = Object.fromEntries(Object.entries(call.parameters ?? {}).map(([name, value]) => [name, given(plain(value))]))
-      entry.accepted = schemas[call.accepts].safeParse(values).success
+      entry.accepted = schemas[call.accepts]['~standard'].validate(values).issues === undefined
     }
     let result
     try {
