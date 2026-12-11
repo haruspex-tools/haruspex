@@ -81,9 +81,9 @@ internal static class ParameterLowering
     {
         if (parameter is { TableType: { } tableType, Type: IrArray { Items: IrRef row } })
             return TableValued(tableType, row);
-        var value = parameter.JsonContent is { } content ? Sent(content, parameter.Type, types, inferred: parameter.Content is null)
+        var value = parameter.JsonContent is { } content ? Sent(content, parameter.Type, parameter.IsJsonType, types, inferred: parameter.Content is null)
             : Vector(parameter) is (var vector, var dimensions) ? SentVector(vector, dimensions, types)
-            : Value(parameter.Type, types);
+            : Value(parameter.Type, types, jsonType: parameter.IsJsonType);
         if (parameter.Type is not IrUnknownType && !parameter.RefusesNull)
             value = value.Then("nullable");
         if (parameter.MayBeLeftOut || parameter.IsOutput)
@@ -105,11 +105,20 @@ internal static class ParameterLowering
     /// reads is sent the same way, its content lowered as it is sent (<see cref="TypeLowering.Sending"/>): its objects strict, and a
     /// number only one <c>JSON.stringify</c> writes as itself (docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md).
     /// </summary>
-    private static Noted Sent(IrType content, IrType type, TypeLowering types, bool inferred)
+    private static Noted Sent(IrType content, IrType type, bool jsonType, TypeLowering types, bool inferred)
     {
         var what = inferred ? "JSON inferred from what the procedure reads" : "JSON the parameter is declared to hold";
         var text = type is IrScalar { Kind: IrScalarKind.String } scalar ? Text(scalar, inTable: false) : Z("string");
         var escaped = type is IrScalar { Sql: { } sql } && (sql.StartsWith("varchar", StringComparison.OrdinalIgnoreCase) || sql.StartsWith("char", StringComparison.OrdinalIgnoreCase));
+        if (jsonType)
+        {
+            // The json type rewrites a number written with an exponent, so its text is checked for one it would change or refuse.
+            // Why: docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md.
+            return new Noted(
+                new JsonSent((inferred ? types.Sending : types.Declaring).Type(content, IrEncoding.Json), text.Then("refine", new JsonTypeKeeps(), new ObjectLiteral([new ZodProperty("error", new JsonTypeChange())]))),
+                new ZodNote(what + ": the value is checked against its schema, then sent as its JSON text, which is refused where it holds a number the json type would change or refuse: one below 1e-6 of more than 10 decimal places, or one past 1e28."));
+        }
+
         return new Noted(
             new JsonSent((inferred ? types.Sending : types.Declaring).Type(content, IrEncoding.Json), text, escaped),
             new ZodNote(escaped
@@ -166,7 +175,8 @@ internal static class ParameterLowering
     /// <param name="type">The parameter's type, or a table type's column's.</param>
     /// <param name="types">How a type the parameter doesn't check itself is checked.</param>
     /// <param name="inTable">Whether it is a column of a table-valued parameter's row, which the server refuses otherwise.</param>
-    private static ZodExpression Value(IrType type, TypeLowering types, bool inTable = false) => type switch
+    /// <param name="jsonType">Whether it is a parameter of the <c>json</c> type (<see cref="IrParameter.IsJsonType"/>).</param>
+    private static ZodExpression Value(IrType type, TypeLowering types, bool inTable = false, bool jsonType = false) => type switch
     {
         IrScalar { Kind: IrScalarKind.String } scalar => Text(scalar, inTable),
         IrScalar { Kind: IrScalarKind.Number, Format: IrFormat.Int64 } => BigInt(),
@@ -182,6 +192,9 @@ internal static class ParameterLowering
 
         // A boolean and a GUID are checked as a result in JSON is.
         IrScalar scalar => types.Type(scalar, IrEncoding.Json),
+        // The caller's own text is sent as it is, its numbers unchecked: the note says what the json type does to them
+        // (docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md).
+        IrJsonText when jsonType => new Noted(Z("string"), new ZodNote("JSON text, sent as it is: what it should hold isn't typed yet. The json type keeps a number written with an exponent rounded to 10 decimal places, and refuses one past 1e28 (error 1007).")),
         IrJsonText => new Noted(Z("string"), new ZodNote("JSON text, sent as it is: what it should hold isn't typed yet.")),
 
         // A table-valued parameter, or a type not modelled: z.unknown(), with the IR's reason.

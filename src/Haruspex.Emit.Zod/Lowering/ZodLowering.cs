@@ -24,12 +24,16 @@ internal static class ZodLowering
         var placed = Placed(plan);
         List<ZodDeclaration> declarations = [.. placed.Select(p => p.Declaration)];
         var header = Header(plan.Document.Source, plan.Document.Version, declarations, LeavesOutNullKeys(plan.Document, placed.SelectMany(p => p.Types)));
-        return new ZodModule([.. header], plan.Imports, plan.UsesJsonText, [.. declarations], plan.Document.Folds, UsesMultipleOf(declarations));
+        return new ZodModule([.. header], plan.Imports, plan.UsesJsonText, [.. declarations], plan.Document.Folds, UsesMultipleOf(declarations), UsesJsonType(declarations));
     }
 
     /// <summary>Whether a declaration checks a step, so that the module defines the helper the check calls.</summary>
     internal static bool UsesMultipleOf(IEnumerable<ZodDeclaration> declarations) =>
         declarations.SelectMany(d => ZodParts.Within(d.Schema)).Any(e => e is MultipleOfStep);
+
+    /// <summary>Whether a declaration checks JSON text for the <c>json</c> type, so that the module defines the helper the check calls.</summary>
+    internal static bool UsesJsonType(IEnumerable<ZodDeclaration> declarations) =>
+        declarations.SelectMany(d => ZodParts.Within(d.Schema)).Any(e => e is JsonTypeKeeps or JsonTypeChange);
 
     /// <summary>
     /// The plan's every entry as declarations, in the module's order, each with what it rests on, which decides the file it goes

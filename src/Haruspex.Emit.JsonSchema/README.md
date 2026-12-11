@@ -242,6 +242,10 @@ what its driver gives against the Zod's rules in its own language. For `FOR JSON
   `bigint` exactly only up to 2^53, and a wide decimal's bounds as the nearest doubles. An inclusive bound is never crossed by
   rounding; an exclusive one of no known scale is written inclusive, and says so.
 - **JSON text.** `contentSchema` is an annotation: a validator checks what the string parses to only when asked to.
+- **A `json` parameter's numbers.** SQL Server's `json` type rounds a number written with an exponent to 10 decimal places and
+  refuses one past 1e28, which no keyword says, so a named type a `json` parameter's JSON reaches has a note saying so; the Zod
+  module checks it
+  ([decision 0195](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md)).
 - **Imports.** A value the config file declares to be the application's own Zod schema is `{}` here, since the document can't
   refer to a TypeScript module, and its note names the schema.
 

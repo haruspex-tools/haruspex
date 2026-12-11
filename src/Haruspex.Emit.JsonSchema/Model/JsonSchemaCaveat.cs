@@ -26,4 +26,7 @@ internal enum JsonSchemaCaveat
 
     /// <summary>Many validators read a JSON number as a double, which holds only so many digits.</summary>
     Doubles,
+
+    /// <summary>SQL Server's <c>json</c> type rewrites a number written with an exponent, which no keyword says.</summary>
+    JsonTypeNumbers,
 }

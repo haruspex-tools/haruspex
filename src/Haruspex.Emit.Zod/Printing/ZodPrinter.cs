@@ -119,6 +119,32 @@ internal static class ZodPrinter
         """;
 
     /// <summary>
+    /// The <c>json</c> type's helper (<see cref="ZodExpression.JsonTypeKeeps"/>): the first number in JSON text whose value SQL Server's
+    /// <c>json</c> type would not keep, said, or <c>undefined</c> when it keeps every one. Each string token is matched from the left, so
+    /// each match starts at a real opening quote, and a number inside a string or a key is never read as one. The type keeps a number
+    /// written without an exponent as written; one written with an exponent it reads as a double and keeps rounded half away from zero
+    /// to 10 decimal places, refusing one 10^28 or more in size (error 1007), observed: <c>JsonTypeNumberObservationTests</c>. On the
+    /// text <c>JSON.stringify</c> writes, whose exponent is negative only below 1e-6 and positive only from 1e21, that keeps the
+    /// double's value exactly where a negative exponent's number has at most 10 decimal places, and a positive one's is at most the
+    /// double 1e28 in size, the largest below 10^28. Why: docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md.
+    /// </summary>
+    internal const string JsonTypeHelper = $$"""
+
+        // The first number in JSON text that SQL Server's json type would not keep as the double it was written from, or undefined. The type
+        // keeps a number with an exponent rounded to 10 decimal places, and refuses one past 1e28 (error 1007); it keeps any other as written.
+        const {{ZodModule.JsonTypeHelperName}} = (text: string): string | undefined => {
+          for (const [token, fraction, exponent] of text.matchAll(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.(\d+))?(?:[eE]([+-]?\d+))?/g)) {
+            if (exponent === undefined) continue
+            const power = Number(exponent)
+            if (power < 0 && (fraction ?? '').length - power > 10) return `The json type rounds ${token} to 10 decimal places`
+            if (power >= 0 && Math.abs(Number(token)) > 1e28) return `The json type refuses ${token}, past 1e28 (error 1007)`
+          }
+          return undefined
+        }
+
+        """;
+
+    /// <summary>
     /// The TSDoc tag on a binding exported only for the modules beside it: TypeScript's <c>stripInternal</c> and API tools
     /// leave such a name out of what a package offers.
     /// </summary>
@@ -138,6 +164,8 @@ internal static class ZodPrinter
             output.Append(JsonTextHelper);
         if (module.MultipleOfHelper)
             output.Append(MultipleOfHelper);
+        if (module.JsonTypeHelper)
+            output.Append(JsonTypeHelper);
         if (module.Folds is { Count: > 0 } folds)
         {
             output.Append(CanonicalHelper).Append("const folds = {\n");
@@ -212,6 +240,8 @@ internal static class ZodPrinter
             ZodExpression.IntegerTextRange integers => "(value) => /^-?\\d+$/.test(value) && BigInt(value) >= " + integers.Least + "n && BigInt(value) <= " + integers.Greatest + "n",
             ZodExpression.WholeNumber => "(value) => Number.isInteger(value)",
             ZodExpression.MultipleOfStep step => "(value) => " + ZodModule.MultipleOfHelperName + "(value, " + step.Digits + "n, " + step.Exponent.ToString(CultureInfo.InvariantCulture) + ")",
+            ZodExpression.JsonTypeKeeps => "(text) => " + ZodModule.JsonTypeHelperName + "(text) === undefined",
+            ZodExpression.JsonTypeChange => "(issue) => " + ZodModule.JsonTypeHelperName + "(String(issue.input))",
             ZodExpression.PowerOfTen power => power.Exponent == 0 ? "1" : "1e" + power.Exponent.ToString(CultureInfo.InvariantCulture),
             ZodExpression.ArrayLiteral array => "[" + List(array.Items) + "]",
             ZodExpression.ObjectLiteral obj => "{ " + string.Join(", ", obj.Properties.Select(p => Key(p.Key) + ": " + Expression(p.Value))) + " }",

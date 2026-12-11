@@ -226,6 +226,50 @@ public partial class MssqlFunctionTests
             refused.Select(r => (r.Error!.Name, string.Join(".", Assert.Single(r.Error.Issues).Path))));
     }
 
+    private const string LogRate = """
+        CREATE PROCEDURE outlet.log_rate @reading json
+        AS SELECT CAST(@reading AS nvarchar(max)) AS kept;
+        """;
+
+    /// <summary>
+    /// A <c>json</c> parameter's text is checked before anything is sent for a number the type would change or refuse
+    /// (docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md): 0.1, 1.5e-7 and 1e23 reach the server
+    /// and are kept as the same doubles, in the type's own spelling; 1e-11, which the type would keep as 0, and 1e29, which it refuses
+    /// (error 1007), are refused at the parameter with a database name that can't be reached, so with no connection touched.
+    /// </summary>
+    [Fact]
+    public async Task A_json_parameter_lets_a_number_the_type_keeps_reach_the_server_and_refuses_another_before_the_connection()
+    {
+        using var dir = new TempDirectory();
+        dir.File("db/schema.sql", "CREATE SCHEMA outlet;");
+        dir.File("db/log_rate.sql", LogRate);
+        dir.File("schemas/reading.schema.json", """{ "type": "object", "required": ["rate"], "properties": { "rate": { "type": "number" } } }""");
+        var project = SqlProject.Load(Path.Combine(dir.Path, "db"));
+        Assert.Empty(project.Diagnostics);
+        var config = ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "parameters": { "outlet.log_rate.@reading": { "jsonSchema": "schemas/reading.schema.json" } } }"""), Path.Combine(dir.Path, "haruspex.json"), dir.Path).Expected();
+        var module = project.Infer(project.Procedures, config).Expected();
+
+        var kept = await Run(
+            module,
+            [LogRate],
+            new GeneratedFunctions.Call("tenth", "logRate", Params(("reading", Params(("rate", 0.1))))),
+            new GeneratedFunctions.Call("small", "logRate", Params(("reading", Params(("rate", 1.5e-7))))),
+            new GeneratedFunctions.Call("large", "logRate", Params(("reading", Params(("rate", 1e23))))));
+        var refused = await Run(
+            module,
+            [LogRate],
+            new GeneratedFunctions.Call("rounded", "logRate", Params(("reading", Params(("rate", 1e-11)))), Db: "untouchable"),
+            new GeneratedFunctions.Call("past", "logRate", Params(("reading", Params(("rate", 1e29)))), Db: "untouchable"));
+
+        Assert.All(kept, k => Assert.Null(k.Error));
+        Assert.Equal(
+            ["{\"rate\":0.1}", "{\"rate\":0.0000001500}", "{\"rate\":99999999999999991611392.0000000000}"],
+            kept.Select(k => k.Value!.Value[0].GetProperty("kept").GetString()));
+        Assert.Equal(
+            [("HaruspexParameterError", "reading"), ("HaruspexParameterError", "reading")],
+            refused.Select(r => (r.Error!.Name, string.Join(".", Assert.Single(r.Error.Issues).Path))));
+    }
+
     private const string ReadBadge = """
         CREATE PROCEDURE outlet.read_badge @badge varchar(200) AS
         IF @badge IS NULL RETURN;

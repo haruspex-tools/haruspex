@@ -86,6 +86,15 @@ public sealed record IrParameter(string Name, IrType Type, bool HasDefault, IrPa
     public IrType? JsonContent => Content ?? InferredContent;
 
     /// <summary>
+    /// Whether the parameter is of SQL Server's <c>json</c> type: JSON text whose content its type doesn't give, as inference types one
+    /// (a <c>vector(n)</c>'s type gives its array), or a scalar the document says is <c>json</c>. The type rewrites a number written
+    /// with an exponent, which the emitters check or say
+    /// (docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md). Derived, not written.
+    /// </summary>
+    public bool IsJsonType =>
+        Type is IrJsonText { Content: null } || (Type is IrScalar { Sql: { } sql } && string.Equals(sql, "json", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
     /// What a NULL argument does (0.43): an input parameter's (<see cref="IrPassedIn.Null"/>), and untested for an <c>OUTPUT</c> or
     /// table-valued one, which holds none.
     /// </summary>

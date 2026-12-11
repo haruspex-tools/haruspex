@@ -12,15 +12,21 @@ namespace Haruspex.Tests.Emit.Zod;
 /// Whether a generated parameters schema gives a declaration's own verdict on every double asked about: each declared number is a
 /// parameter's JSON twice, as an object's key and as an array's items; each schema's verdict in Node, against the pinned Zod, is
 /// compared with <see cref="DeclaredSchemaCheck"/>'s on the text the generated function sends, which <c>JSON.stringify</c> writes
-/// (<c>tests/emit-check/src/declared-bounds.mjs</c>). Shared by <see cref="DeclaredBoundsAgreementTests"/> and
-/// <see cref="DeclaredIntegerAgreementTests"/>.
+/// (<c>tests/emit-check/src/declared-bounds.mjs</c>). Shared by <see cref="DeclaredBoundsAgreementTests"/>,
+/// <see cref="DeclaredIntegerAgreementTests"/>, <see cref="DeclaredStepAgreementTests"/> and <see cref="JsonTypeNumbersTests"/>, which
+/// sends the JSON through a <c>json</c> parameter, where the verdict is the declaration's and the type's together.
 /// </summary>
 internal static class DeclaredAgreement
 {
     /// <summary>Each verdict that differs, described; empty when every one agrees.</summary>
     /// <param name="numbers">Each declared number, as a JSON Schema.</param>
     /// <param name="values">The doubles a caller passes.</param>
-    public static List<string> Differences(IReadOnlyList<string> numbers, IReadOnlyList<double> values)
+    /// <param name="jsonType">
+    /// Whether the parameter is of the <c>json</c> type rather than <c>nvarchar(max)</c>: then a value is to be accepted only where the
+    /// declaration allows it and the type keeps every number of the text sent (<see cref="JsonTypeNumbers.KeepsEvery"/>).
+    /// </param>
+    /// <param name="inferred">Whether the JSON is the parameter's inferred content rather than its declared content.</param>
+    public static List<string> Differences(IReadOnlyList<string> numbers, IReadOnlyList<double> values, bool jsonType = false, bool inferred = false)
     {
         using var dir = new TempDirectory();
         var declarations = new List<(ParameterDeclaration Declaration, string Form)>();
@@ -45,7 +51,7 @@ internal static class DeclaredAgreement
 
         var document = new IrDocument(
             new IrSource("tsql"),
-            [.. declarations.Select(d => new IrObject($"shop.{d.Declaration.Owner.Name}", d.Declaration.Owner.Name, IrObjectKind.Procedure, "p.sql:1:1", [Lines(d.Declaration)], []))],
+            [.. declarations.Select(d => new IrObject($"shop.{d.Declaration.Owner.Name}", d.Declaration.Owner.Name, IrObjectKind.Procedure, "p.sql:1:1", [Lines(d.Declaration, jsonType, inferred)], []))],
             declarations.SelectMany(d => d.Declaration.Types.Select(t => (Name: Settled(d.Declaration), t.Value))).ToDictionary(t => t.Name, t => t.Value),
             []);
         var cases = new JsonObject
@@ -63,8 +69,10 @@ internal static class DeclaredAgreement
             {
                 var (accepted, sent) = (verdicts[s][v][0].GetBoolean(), verdicts[s][v][1].GetString()!);
                 var allowed = declaration.Allows(sent);
+                if (jsonType && allowed == true && !JsonTypeNumbers.KeepsEvery(sent))
+                    allowed = false;
                 if (allowed != accepted)
-                    wrong.Add($"{numbers[s / 2]} as {form}: {sent} ({values[v].ToString("R", CultureInfo.InvariantCulture)}) is {(accepted ? "accepted" : "refused")} by Zod, {(allowed is { } a ? a ? "allowed" : "refused" : "can't say")} by the declaration");
+                    wrong.Add($"{numbers[s / 2]} as {form}: {sent} ({values[v].ToString("R", CultureInfo.InvariantCulture)}) is {(accepted ? "accepted" : "refused")} by Zod, {(allowed is { } a ? a ? "allowed" : "refused" : "can't say")} by the {(jsonType ? "declaration and the json type" : "declaration")}");
             }
         }
 
@@ -72,14 +80,16 @@ internal static class DeclaredAgreement
     }
 
     /// <summary>
-    /// The parameter <c>@lines</c>, <c>nvarchar(max)</c>, declared to hold <paramref name="declaration"/>'s JSON, its object type
-    /// named as the config's naming would name it (<see cref="Settled"/>).
+    /// The parameter <c>@lines</c>, <c>nvarchar(max)</c> or of the <c>json</c> type (JSON text whose content the type doesn't give),
+    /// declared to hold <paramref name="declaration"/>'s JSON, or inferred to, its object type named as the config's naming would name
+    /// it (<see cref="Settled"/>).
     /// </summary>
-    private static IrParameter Lines(ParameterDeclaration declaration) =>
-        new("@lines", new IrScalar(IrScalarKind.String, null, "nvarchar(max)"), false, new IrPassedIn())
-        {
-            Content = declaration.Content is IrRef ? new IrRef(Settled(declaration)) : declaration.Content,
-        };
+    private static IrParameter Lines(ParameterDeclaration declaration, bool jsonType, bool inferred)
+    {
+        var content = declaration.Content is IrRef ? new IrRef(Settled(declaration)) : declaration.Content;
+        var parameter = new IrParameter("@lines", jsonType ? new IrJsonText() : new IrScalar(IrScalarKind.String, null, "nvarchar(max)"), false, new IrPassedIn());
+        return inferred ? parameter with { InferredContent = content } : parameter with { Content = content };
+    }
 
     /// <summary>The name of a declaration's one object type, an identifier: <c>O3Lines</c>.</summary>
     private static string Settled(ParameterDeclaration declaration) => "O" + declaration.Owner.Name[1..] + "Lines";

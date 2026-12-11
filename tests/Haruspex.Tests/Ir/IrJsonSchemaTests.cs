@@ -141,6 +141,7 @@ public class IrJsonSchemaTests
         (typeof(IrParameter), nameof(IrParameter.InferredContent), "parameter", "inferredContent"),
         (typeof(IrParameter), nameof(IrParameter.ContentNotInferred), "parameter", "contentNotInferred"),
         (typeof(IrParameter), nameof(IrParameter.JsonContent), "parameter", null), // derived: content or inferredContent; not written
+        (typeof(IrParameter), nameof(IrParameter.IsJsonType), "parameter", null), // derived from type; not written
         (typeof(IrContentNotInferred), nameof(IrContentNotInferred.Because), "contentNotInferred", "because"),
         (typeof(IrContentNotInferred), nameof(IrContentNotInferred.Detail), "contentNotInferred", "detail"),
         (typeof(IrContentNotInferred), nameof(IrContentNotInferred.At), "contentNotInferred", "at"),

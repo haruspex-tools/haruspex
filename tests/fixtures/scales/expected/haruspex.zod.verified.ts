@@ -16,6 +16,18 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
     : units % (digits * 10n ** BigInt(exponent - power)) === 0n
 }
 
+// The first number in JSON text that SQL Server's json type would not keep as the double it was written from, or undefined. The type
+// keeps a number with an exponent rounded to 10 decimal places, and refuses one past 1e28 (error 1007); it keeps any other as written.
+const jsonTypeChanges = (text: string): string | undefined => {
+  for (const [token, fraction, exponent] of text.matchAll(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.(\d+))?(?:[eE]([+-]?\d+))?/g)) {
+    if (exponent === undefined) continue
+    const power = Number(exponent)
+    if (power < 0 && (fraction ?? '').length - power > 10) return `The json type rounds ${token} to 10 decimal places`
+    if (power >= 0 && Math.abs(Number(token)) > 1e28) return `The json type refuses ${token}, past 1e28 (error 1007)`
+  }
+  return undefined
+}
+
 export const ChargeFeeRowSchema = z.object({
   /**
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent): `$.fee` may be left out, as the schema doesn't require it.
@@ -160,6 +172,35 @@ export type LogDriftParams = z.input<typeof LogDriftParamsSchema>
 /** yard.log_drift: returns rows. */
 export const LogDriftSchema = z.array(LogDriftRowSchema)
 export type LogDrift = z.infer<typeof LogDriftSchema>
+
+export const LogTareRowSchema = z.object({
+  /**
+   * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent): `$.tare` may be left out, as the schema doesn't require it.
+   * Why: haruspex explain yard.log_tare tare
+   */
+  tare: z.number().nullable(),
+})
+export type LogTareRow = z.infer<typeof LogTareRowSchema>
+
+export const LogTareTareSchema = z.looseObject({
+  /**
+   * May be left out: the schema a parameter is declared to hold doesn't require the key.
+   * Why: haruspex explain LogTareTare tare
+   */
+  tare: z.number().optional(),
+})
+export type LogTareTare = z.infer<typeof LogTareTareSchema>
+
+/** yard.log_tare: its parameters, checked before anything is sent. */
+export const LogTareParamsSchema = z.strictObject({
+  /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which is refused where it holds a number the json type would change or refuse: one below 1e-6 of more than 10 decimal places, or one past 1e28. */
+  tare: LogTareTareSchema.transform((value) => JSON.stringify(value)).pipe(z.string().refine((text) => jsonTypeChanges(text) === undefined, { error: (issue) => jsonTypeChanges(String(issue.input)) })).nullable(),
+})
+export type LogTareParams = z.input<typeof LogTareParamsSchema>
+
+/** yard.log_tare: returns rows. */
+export const LogTareSchema = z.array(LogTareRowSchema)
+export type LogTare = z.infer<typeof LogTareSchema>
 
 export const PriceTicketRowSchema = z.object({
   /**

@@ -13,14 +13,24 @@ namespace Haruspex.Emit.Zod.Model;
 /// that maps a value by one.
 /// </param>
 /// <param name="MultipleOfHelper">Whether the module defines the helper that <see cref="ZodExpression.MultipleOfStep"/> calls.</param>
+/// <param name="JsonTypeHelper">
+/// Whether the module defines the helper that <see cref="ZodExpression.JsonTypeKeeps"/> and <see cref="ZodExpression.JsonTypeChange"/> call.
+/// </param>
 internal sealed record ZodModule(
     EquatableArray<string> Header,
     EquatableArray<ZodImport> Imports,
     bool JsonTextHelper,
     EquatableArray<ZodDeclaration> Declarations,
     EquatableMap<string, IrFold>? Folds = null,
-    bool MultipleOfHelper = false)
+    bool MultipleOfHelper = false,
+    bool JsonTypeHelper = false)
 {
+    /// <summary>
+    /// The name the <c>json</c> type's helper binds in the module, which no imported name may take. It binds no type. It takes any JSON
+    /// text, so a check of other JSON the type holds may call it too.
+    /// </summary>
+    public const string JsonTypeHelperName = "jsonTypeChanges";
+
     /// <summary>The name the step helper binds in the module, which no imported name may take. It binds no type.</summary>
     public const string MultipleOfHelperName = "isMultipleOf";
 

@@ -183,6 +183,19 @@ internal abstract record ZodExpression
     public sealed record MultipleOfStep(string Digits, int Exponent) : ZodExpression;
 
     /// <summary>
+    /// A predicate on JSON text, <c>(text) =&gt; jsonTypeChanges(text) === undefined</c>, for <c>.refine</c>: SQL Server's <c>json</c> type
+    /// keeps the value of every number in the text, as <c>JSON.stringify</c> writes it. Paired with <see cref="JsonTypeChange"/>, the
+    /// refusal's message. Why: docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md.
+    /// </summary>
+    public sealed record JsonTypeKeeps : ZodExpression;
+
+    /// <summary>
+    /// The message of a refusal by <see cref="JsonTypeKeeps"/>, <c>(issue) =&gt; jsonTypeChanges(String(issue.input))</c>: which number
+    /// the <c>json</c> type would change or refuse, and how.
+    /// </summary>
+    public sealed record JsonTypeChange : ZodExpression;
+
+    /// <summary>
     /// A predicate on a string, <c>(value) =&gt; new TextEncoder().encode(value).length &lt;= n</c>, for <c>.refine</c>: at most
     /// <paramref name="Bytes"/> bytes of UTF-8, as a <c>varchar(n)</c> in a UTF-8 collation counts them.
     /// </summary>

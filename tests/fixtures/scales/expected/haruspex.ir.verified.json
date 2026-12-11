@@ -16,6 +16,7 @@
       "procedures/count_bays.sql": "f1d8bd70ee716d0d18ca46b254ee89d7cf43556417edb54341727d3382938bd3",
       "procedures/count_pallets.sql": "2d8ef66ed5ba08d16956b9da27a84dc36a8a09a524ff21f7e897c001aec55497",
       "procedures/log_drift.sql": "a9a37d520a274ed9796164d8df6690b431400257f1890759821dd8355dd61fb8",
+      "procedures/log_tare.sql": "2ed5abab57c7d7d556758bad261ae5d3e3b524b1553279b9cc47b06b74753f51",
       "procedures/price_ticket.sql": "1ba7e059b47a9a0e594612a943a14c7dd23898a405b523d6ec46fbc810a4b576",
       "procedures/read_gauge.sql": "e29484bee5fd8f4c34ac1f400d8012aeeea87e2f9ffef7000f43665d30b368a5",
       "procedures/weigh_load.sql": "39c50e21ef19d0a33fe0024a2b230d6b308e8e453cd56a3f9ec8bf3ce5600cb0"
@@ -189,6 +190,40 @@
             "kind": "array",
             "items": {
               "ref": "LogDriftRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "many"
+        }
+      ]
+    },
+    {
+      "id": "yard.log_tare",
+      "name": "LogTare",
+      "kind": "procedure",
+      "at": "procedures/log_tare.sql:3:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@tare",
+          "type": {
+            "kind": "json-text"
+          },
+          "content": {
+            "ref": "LogTareTare"
+          },
+          "hasDefault": false,
+          "output": false
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "LogTareRow"
             }
           },
           "mayBeAbsent": false,
@@ -646,6 +681,50 @@
         }
       ]
     },
+    "LogTareRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "yard.log_tare",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "tare",
+          "type": {
+            "kind": "number",
+            "format": "float",
+            "sql": "float"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "json-null-or-absent",
+              "at": "procedures/log_tare.sql:4:40",
+              "detail": "`$.tare` may be left out, as the schema doesn't require it"
+            }
+          ]
+        }
+      ]
+    },
+    "LogTareTare": {
+      "kind": "object",
+      "open": true,
+      "identity": {
+        "procedure": "yard.log_tare",
+        "path": "parameters.@tare<json>"
+      },
+      "fields": [
+        {
+          "name": "tare",
+          "type": {
+            "kind": "number"
+          },
+          "presence": "optional",
+          "nullable": false
+        }
+      ]
+    },
     "PriceTicketRow": {
       "kind": "object",
       "identity": {
@@ -886,6 +965,13 @@
         }
       },
       {
+        "parameter": "yard.log_tare.@tare",
+        "schema": "schemas/tare.schema.json",
+        "files": {
+          "schemas/tare.schema.json": "4d811f462d451ca8b5757f95a791c87f57127f0791f34def967f894f95deae90"
+        }
+      },
+      {
         "parameter": "yard.price_ticket.@ticket",
         "schema": "schemas/ticket.schema.json",
         "files": {
@@ -939,6 +1025,12 @@
       "path": "results",
       "setting": "parameter-json",
       "via": "yard.log_drift.@gauge"
+    },
+    {
+      "object": "yard.log_tare",
+      "path": "results",
+      "setting": "parameter-json",
+      "via": "yard.log_tare.@tare"
     },
     {
       "object": "yard.price_ticket",
