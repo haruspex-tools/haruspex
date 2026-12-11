@@ -166,9 +166,13 @@ internal static class ZodPlanner
     /// </summary>
     private static string ModuleSpecifier(string from) => from;
 
-    /// <summary>Every type node of the type table's fields and of the results, nested ones included.</summary>
+    /// <summary>
+    /// Every type node of the type table's fields and of the results, nested ones included; a table type's row's fields are left
+    /// out, since a row is lowered as parameters are (<c>ParameterLowering.TableRow</c>), its vector column as the array it takes,
+    /// never through the JSON text helper.
+    /// </summary>
     private static IEnumerable<IrType> Nodes(IrDocument document) =>
-        document.Types.Values.SelectMany(t => t.Fields.Select(f => f.Type))
+        document.Types.Values.Where(t => t.Identity is not { Owner: IrTypeOwner.TableType }).SelectMany(t => t.Fields.Select(f => f.Type))
             .Concat(document.Objects.SelectMany(o => o.Results ?? []).Select(r => r.Type))
             .SelectMany(IrTypeTree.Within);
 

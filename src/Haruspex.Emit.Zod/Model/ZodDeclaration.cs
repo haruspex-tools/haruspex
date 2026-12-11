@@ -31,8 +31,9 @@ internal sealed record ZodDeclaration(string Name, string? Summary, ZodExpressio
 
     /// <summary>
     /// Whether its type is what the schema takes (<c>z.input</c>) rather than what it gives (<c>z.infer</c>): a procedure's parameters
-    /// where one is declared to hold JSON, which a caller passes as the value and the schema turns into the text sent
-    /// (<see cref="ZodExpression.JsonSent"/>). Elsewhere the two are the same type, and <c>z.infer</c> is kept.
+    /// where one is declared to hold JSON or is a vector, which a caller passes as the value and the schema turns into the text sent
+    /// (<see cref="ZodExpression.JsonSent"/>), and a table type's row with a vector column, and the parameters that send it. Elsewhere
+    /// the two are the same type, and <c>z.infer</c> is kept.
     /// </summary>
     public bool Input { get; init; }
 }

@@ -41,14 +41,15 @@ public static partial class IrCombination
                 return NotSent(id, path, $"changed the columns of its table type from {IrClaimText.TableType(was)} to {IrClaimText.TableType(now)}, which the server matches by place, so one table can't be sent to both");
             }
 
-            var columns = new List<(IrTableColumn Column, IrScalar Type)>();
+            // A column of JSON text (a json or vector column, 0.49) is narrowed as a parameter of it is: kept where both are alike.
+            var columns = new List<(IrTableColumn Column, IrType Type)>();
             for (var i = 0; i < now.Columns.Count; i++)
             {
                 var (before, after) = (was.Columns[i], now.Columns[i]);
                 var (type, why) = before.Type is { } x && after.Type is { } y ? Narrower(x, y) : (null, "which haruspex doesn't model");
-                if (type is not IrScalar scalar)
+                if (type is not (IrScalar or IrJsonText))
                     return NotSent(id, path, $"changed the column {after.Name} of its table type from {before.Sql} to {after.Sql}, {why}");
-                columns.Add((Kept(before, after, scalar) with { Type = scalar, Nullable = before.Nullable && after.Nullable, Sql = scalar.Sql ?? after.Sql }, scalar));
+                columns.Add((Kept(before, after, type) with { Type = type, Nullable = before.Nullable && after.Nullable, Sql = (type as IrScalar)?.Sql ?? after.Sql }, type));
             }
 
             var meet = now with

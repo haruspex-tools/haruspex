@@ -42,9 +42,9 @@ public partial class IrJsonReaderTests
     }
 
     [Fact]
-    public void A_table_type_s_row_whose_column_is_not_a_scalar_is_refused()
+    public void A_table_type_s_row_whose_column_is_neither_a_scalar_nor_json_text_is_refused()
     {
-        var e = RefusedWhole(json => json["types"]!["LineListRow"]!["fields"]![0]!["type"] = JsonNode.Parse("""{ "kind": "json-text" }"""));
+        var e = RefusedWhole(json => json["types"]!["LineListRow"]!["fields"]![0]!["type"] = JsonNode.Parse("""{ "kind": "array", "items": { "kind": "string" } }"""));
 
         Assert.Equal("$.types.LineListRow.fields[0].type", e.Path);
     }

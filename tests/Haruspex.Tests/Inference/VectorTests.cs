@@ -193,18 +193,20 @@ public class VectorTests
     }
 
     [Fact]
-    public void A_table_valued_parameter_with_a_vector_column_stays_unknown_saying_a_table_type_s_column_holds_no_json_text()
+    public void A_table_valued_parameter_with_a_vector_column_takes_rows_of_the_json_text_a_vector_parameter_is()
     {
-        // The server takes the column's rows as text with the same refusals (VectorParameterObservationTests), but a table type's
-        // column in the IR holds a scalar only, so JSON text there needs a change to the IR first.
+        // The server takes the column's rows as text with a parameter's refusals, then 8061 (TableTypeJsonObservationTests), so the
+        // column is typed as the parameter is (decision 0196).
         var doc = InferProcedure.Infer(
             "shop.p",
             ("tables.sql", Tables + "\nCREATE TYPE shop.probes AS TABLE (id int NOT NULL, probe vector(3) NULL);\nGO\n"),
-            ("p.sql", "CREATE PROCEDURE shop.p @probes shop.probes READONLY AS\nSELECT q.id FROM @probes AS q;"));
+            ("p.sql", "CREATE PROCEDURE shop.p @probes shop.probes READONLY, @near vector(3) AS\nSELECT q.id FROM @probes AS q;"));
 
-        Assert.IsType<IrUnknownType>(Assert.Single(doc.Objects[0].Parameters).Type);
-        var unknown = Assert.Single(doc.Unknowns, u => u.Detail.Contains("shop.probes", StringComparison.Ordinal));
-        Assert.Contains("probe, of the type vector(3), which a table type's column can't be typed as yet: it is JSON text", unknown.Detail, StringComparison.Ordinal);
+        var parameters = doc.Objects[0].Parameters;
+        var row = doc.Types[Assert.IsType<IrRef>(Assert.IsType<IrArray>(parameters[0].Type).Items).Name];
+        Assert.Equal(parameters[1].Type, row.Fields[1].Type);
+        Assert.Equal("3", Dimensions(Assert.IsType<IrArray>(Assert.IsType<IrJsonText>(row.Fields[1].Type).Content)));
+        Assert.Empty(doc.Unknowns);
     }
 
     [Fact]

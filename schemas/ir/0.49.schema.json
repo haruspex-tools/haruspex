@@ -6,7 +6,7 @@
   "type": "object",
   "properties": {
     "irVersion": {
-      "description": "The IR's version, which a reader checks before anything else, the oldest that says all the document says: 0.49 for a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, or a value may be null for a key it can't use (key-unusable), else 0.48 for one holding the definition of an xml schema collection, a CLR type or an assembly, else 0.47 for one in which a field's side says optional, else 0.46.",
+      "description": "The IR's version, which a reader checks before anything else, the oldest that says all the document says: 0.49 for a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, or a value may be null for a key it can't use (key-unusable), else 0.48 for one holding the definition of an xml schema collection, a CLR type or an assembly, else 0.47 for one in which a field's side says optional, else 0.46.",
       "enum": [
         "0.46",
         "0.47",
@@ -682,6 +682,40 @@
             }
           },
           {
+            "type": "object",
+            "properties": {
+              "tableTypes": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "columns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "not": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "json-text"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
             "$ref": "#/$defs/noKeyUnusable"
           }
         ]
@@ -924,6 +958,40 @@
             }
           },
           {
+            "type": "object",
+            "properties": {
+              "tableTypes": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "columns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "not": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "json-text"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
             "$ref": "#/$defs/noKeyUnusable"
           }
         ]
@@ -1132,6 +1200,40 @@
             }
           },
           {
+            "type": "object",
+            "properties": {
+              "tableTypes": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "columns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "not": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "json-text"
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
             "$ref": "#/$defs/noKeyUnusable"
           }
         ]
@@ -1294,6 +1396,40 @@
                           "properties": {
                             "type": {
                               "$ref": "#/$defs/noWholeOrStep"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "tableTypes": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "columns": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "not": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "json-text"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ]
+                              }
                             }
                           }
                         }
@@ -2285,7 +2421,15 @@
           "type": "string"
         },
         "type": {
-          "$ref": "#/$defs/scalar"
+          "description": "Its type: a scalar, or for a column of json or vector(n) JSON text (0.49), as a parameter of that type is; left out when it isn't modelled.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/scalar"
+            },
+            {
+              "$ref": "#/$defs/jsonText"
+            }
+          ]
         },
         "nullable": {
           "description": "Whether a row may hold NULL in it.",

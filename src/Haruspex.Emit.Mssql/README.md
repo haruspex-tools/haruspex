@@ -70,7 +70,11 @@ files of several config files are ([decision 0074](https://github.com/haruspex-t
 - **A table-valued parameter is sent as an `sql.Table` of its type** (`TableValue`, built by the module's `table` helper): the
   type named by its schema and name apart, so that no name needs quoting, and every column declared in the type's order, each
   with the driver's type of a scalar parameter of its type, since the server matches the columns by place. A `bigint` is sent as
-  the string of its digits, which the server converts exactly. Left out, it is not bound, and the procedure reads no rows. A
+  the string of its digits, which the server converts exactly, and a `json` or `vector(n)` column's text as
+  `sql.NVarChar(sql.MAX)`, as a parameter's is. A row the server refuses fails the whole call before the procedure runs, and
+  ends the caller's transaction whatever the column refused it for (a `vector`'s 42204, an `int` column's 515): the next request
+  on that transaction fails with the driver's `ENOTBEGUN`
+  ([decision 0196](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md)). Left out, it is not bound, and the procedure reads no rows. A
   column whose type gives no driver type is refused (HAR5204)
   ([decision 0076](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0076-a-table-valued-parameter-is-an-array-of-strict-rows-of-its-type.md)).
 - **The database's error is the driver's own**, a `RequestError` with its number, state, class, procedure and line, passed

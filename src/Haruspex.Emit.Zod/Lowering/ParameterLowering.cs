@@ -26,7 +26,10 @@ namespace Haruspex.Emit.Zod.Lowering;
 internal static class ParameterLowering
 {
     /// <summary>The declaration of <paramref name="obj"/>'s parameters' schema, or null when it has none.</summary>
-    public static ZodDeclaration? Declaration(IrObject obj, TypeLowering types)
+    /// <param name="obj">The procedure or query.</param>
+    /// <param name="types">How a type the parameter doesn't check itself is checked.</param>
+    /// <param name="named">The document's named types, where a table-valued parameter's row is.</param>
+    public static ZodDeclaration? Declaration(IrObject obj, TypeLowering types, IReadOnlyDictionary<string, IrObjectType> named)
     {
         if (obj.Parameters.Count == 0)
             return null;
@@ -34,7 +37,10 @@ internal static class ParameterLowering
         return new ZodDeclaration(ZodModule.ParametersOf(obj.Name), $"{obj.Id}: its parameters, checked before anything is sent.", new ObjectSchema([.. properties], Strict: true))
         {
             Description = obj.Description,
-            Input = obj.Parameters.Any(p => p.JsonContent is not null || Vector(p) is not null),
+            // What the caller passes isn't what the schema gives where a value is sent as its JSON text: a parameter's, or a
+            // vector column's in a table-valued parameter's rows (docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md).
+            Input = obj.Parameters.Any(p => p.JsonContent is not null || Vector(p) is not null
+                || (p is { TableType: not null, Type: IrArray { Items: IrRef row } } && named.TryGetValue(row.Name, out var rows) && TakesVectors(rows))),
         };
     }
 
@@ -131,8 +137,17 @@ internal static class ParameterLowering
     /// parameter inference gives); null for every other, whose JSON text is any string or is declared or inferred
     /// (<see cref="IrParameter.JsonContent"/>).
     /// </summary>
-    private static (IrArray Array, int Dimensions)? Vector(IrParameter parameter) =>
-        parameter is { JsonContent: null, Type: IrJsonText { Content: IrArray { MinItems: { } n, MaxItems: { } m } array } } && n == m ? (array, n) : null;
+    private static (IrArray Array, int Dimensions)? Vector(IrParameter parameter) => parameter.JsonContent is null ? Vector(parameter.Type) : null;
+
+    /// <summary>
+    /// What JSON text whose content its type gives takes, the array of a <c>vector(n)</c> (the only such JSON text inference gives a
+    /// parameter or a table type's column); null for any other type.
+    /// </summary>
+    private static (IrArray Array, int Dimensions)? Vector(IrType type) =>
+        type is IrJsonText { Content: IrArray { MinItems: { } n, MaxItems: { } m } array } && n == m ? (array, n) : null;
+
+    /// <summary>Whether a table type's row has a <c>vector(n)</c> column, whose array the schema takes and gives as text.</summary>
+    private static bool TakesVectors(IrObjectType row) => row.Fields.Any(f => Vector(f.Type) is not null);
 
     /// <summary>
     /// A <c>vector(n)</c> parameter: the caller passes the array, which is checked (n numbers, each within what the server keeps),
@@ -164,12 +179,22 @@ internal static class ParameterLowering
     /// column takes NULL. Strict, as the parameters are, so a misspelt column is an error rather than a column sent as NULL
     /// (<c>docs/decisions/0076-a-table-valued-parameter-is-an-array-of-strict-rows-of-its-type.md</c>).
     /// </summary>
+    /// <remarks>
+    /// A <c>vector(n)</c> column takes the array a parameter of the type takes, sent as its JSON text (<see cref="SentVector"/>), so
+    /// its row's type is what the schema takes (<c>z.input</c>); a <c>json</c> column is its text, unchecked, as a <c>json</c>
+    /// parameter is. The server parses each row's text as it parses such a parameter, and refuses one it can't with that parameter's
+    /// error, then 8061 (docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md).
+    /// </remarks>
     public static ZodDeclaration TableRow(string name, IrObjectType row, TypeLowering types)
     {
         // A table type's columns all have names: only a rowset's row has a column without one, which the IR's reader holds to.
-        var properties = row.Fields.Select(f => new ZodProperty(f.Name ?? throw new InvalidOperationException("A table type's column has a name."), f.Nullable ? Value(f.Type, types, inTable: true).Then("nullable") : Value(f.Type, types, inTable: true)));
+        var properties = row.Fields.Select(f =>
+        {
+            var value = Vector(f.Type) is (var vector, var dimensions) ? SentVector(vector, dimensions, types) : Value(f.Type, types, inTable: true);
+            return new ZodProperty(f.Name ?? throw new InvalidOperationException("A table type's column has a name."), f.Nullable ? value.Then("nullable") : value);
+        });
         var summary = row.Identity is { Object: var tableType } ? $"A row of the table type {tableType}, as a table-valued parameter sends it." : null;
-        return new ZodDeclaration(name, summary, new ObjectSchema([.. properties], Strict: true));
+        return new ZodDeclaration(name, summary, new ObjectSchema([.. properties], Strict: true)) { Input = TakesVectors(row) };
     }
 
     /// <param name="type">The parameter's type, or a table type's column's.</param>

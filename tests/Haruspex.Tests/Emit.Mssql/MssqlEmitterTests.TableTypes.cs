@@ -21,7 +21,7 @@ public partial class MssqlEmitterTests
         {
             Identity = new IrTypeIdentity(IrTypeOwner.TableType, "shop.line list", "<shop.line list>"),
         };
-        var definition = new IrTableType("shop", "line list", [.. columns.Select(c => new IrTableColumn(c.Name, (c.Type as IrScalar)?.Sql, false) { Type = c.Type as IrScalar })], "t.sql:1:1");
+        var definition = new IrTableType("shop", "line list", [.. columns.Select(c => new IrTableColumn(c.Name, (c.Type as IrScalar)?.Sql ?? "json", false) { Type = c.Type })], "t.sql:1:1");
         var addLines = Procedure("AddLines", [new IrParameter("@lines", new IrArray(new IrRef("LineListRow")), HasDefault: true, Passing: new IrPassedTable("shop.line list"))], Rows);
         return document with
         {
@@ -58,6 +58,17 @@ public partial class MssqlEmitterTests
         var ts = MssqlEmitter.Emit(WithTableValued(Document(), ("at", new IrScalar(kind, format, sql)))).Expected();
 
         Assert.Contains("[['at', sql.VarChar(sql.MAX)]]", ts, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_json_or_vector_column_is_declared_to_the_driver_as_a_json_or_vector_parameter_is()
+    {
+        // Observed: a json or vector column takes its text as nvarchar(max). The function binds what the schema gives, the text, as
+        // a vector parameter's is. Why: docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md.
+        var vector = new IrJsonText(new IrArray(new IrScalar(IrScalarKind.Number, IrFormat.Float, "real")) { MinItems = 3, MaxItems = 3 });
+        var ts = MssqlEmitter.Emit(WithTableValued(Document(), ("j", new IrJsonText()), ("v", vector))).Expected();
+
+        Assert.Contains("[['j', sql.NVarChar(sql.MAX)], ['v', sql.NVarChar(sql.MAX)]]", ts, StringComparison.Ordinal);
     }
 
     [Fact]
