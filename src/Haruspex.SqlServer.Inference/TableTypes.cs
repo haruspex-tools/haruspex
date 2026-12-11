@@ -107,6 +107,29 @@ internal static class TableTypes
             : null;
 
     /// <summary>
+    /// Why a table type's <c>vector</c> column inference didn't type is in no database, or isn't modelled, as SQL Server says of its
+    /// definition (observed in <c>TableTypeJsonObservationTests</c>): a base type of float16 needs the preview features (195), any
+    /// other but float32 is unknown to it (195), and dimensions of 0 (1001) or past 1998 (2717) are refused.
+    /// </summary>
+    private static string VectorRefused(string sql)
+    {
+        var arguments = sql["vector(".Length..].TrimEnd(')').Split(',', StringSplitOptions.TrimEntries);
+        if (arguments is [_, var baseType] && !string.Equals(baseType, "float32", StringComparison.OrdinalIgnoreCase))
+        {
+            return string.Equals(baseType, "float16", StringComparison.OrdinalIgnoreCase)
+                ? "whose base type SQL Server refuses in a table type (195) unless its preview features are on, and which haruspex doesn't model"
+                : "whose base type SQL Server doesn't know (195), so no database holds it";
+        }
+
+        return int.TryParse(arguments[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var dimensions) switch
+        {
+            true when dimensions == 0 => "whose dimensions SQL Server refuses (1001 for none), so no database holds it",
+            true when dimensions > 1998 => "whose dimensions SQL Server refuses (2717 past 1998), so no database holds it",
+            _ => "which is not modelled yet, so a row of it isn't typed",
+        };
+    }
+
+    /// <summary>
     /// What a client may send: an array of rows, or unknown, saying why, when some column is one a row can't give, or of a type
     /// a client can't be told how to send.
     /// </summary>
@@ -122,13 +145,8 @@ internal static class TableTypes
                 IrColumnGeneration.Rowversion => $"a rowversion column, {column.Name}, so no row can be sent in it (error 273, even for none); the parameter can only be left out",
                 null when column.Type is null && JsonByAlias(model, declared) is { } alias =>
                     $"its column {column.Name}, of the alias type {alias} of {column.Sql}, which SQL Server refuses to create ({(string.Equals(column.Sql, "json", StringComparison.OrdinalIgnoreCase) ? "13657" : "42212")}), so no database holds it",
-                null when column.Type is null && column.Sql is { } sql && sql.StartsWith("vector(", StringComparison.OrdinalIgnoreCase)
-                    && sql.Contains("float16", StringComparison.OrdinalIgnoreCase) =>
-                    $"its column {column.Name}, of the type {sql}, whose base type SQL Server refuses in a table type (195) unless its preview features are on, and which haruspex doesn't model",
-
-                // A vector of dimensions the server doesn't take (vector(1999) is 2717), so no database holds it.
                 null when column.Type is null && column.Sql is { } sql && sql.StartsWith("vector(", StringComparison.OrdinalIgnoreCase) =>
-                    $"its column {column.Name}, of the type {sql}, whose dimensions SQL Server refuses (2717 past 1998), so no database holds it",
+                    $"its column {column.Name}, of the type {sql}, {VectorRefused(sql)}",
                 null when column.Type is null => $"its column {column.Name}, of the type {column.Sql ?? "(none)"}, which is not modelled yet, so a row of it isn't typed",
                 null => null,
             };

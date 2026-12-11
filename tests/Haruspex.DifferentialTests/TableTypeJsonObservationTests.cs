@@ -358,6 +358,9 @@ public class TableTypeJsonObservationTests(SqlServerFixture server)
             ("vector key", "CREATE TYPE dbo.obs_jr_vector_key AS TABLE (v vector(3) NOT NULL UNIQUE);", "1750"),
             ("vector(1998)", "CREATE TYPE dbo.obs_jr_most AS TABLE (v vector(1998) NULL);", "made"),
             ("vector(1999)", "CREATE TYPE dbo.obs_jr_more AS TABLE (v vector(1999) NULL);", "2717"),
+            ("vector(0)", "CREATE TYPE dbo.obs_jr_none AS TABLE (v vector(0) NULL);", "1001"),
+            ("vector of float64", "CREATE TYPE dbo.obs_jr_double AS TABLE (v vector(3, float64) NULL);", "195"),
+            ("vector of float32", "CREATE TYPE dbo.obs_jr_single AS TABLE (v vector(3, float32) NULL);", "made"),
             ("json check", "CREATE TYPE dbo.obs_jr_check AS TABLE (j json NULL CHECK (JSON_VALUE(j, '$.a') IS NOT NULL));", "made"),
             ("json default", "CREATE TYPE dbo.obs_jr_default AS TABLE (j json NOT NULL DEFAULT '{}');", "made"),
         ];
