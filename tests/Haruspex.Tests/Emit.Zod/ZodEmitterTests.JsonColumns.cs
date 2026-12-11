@@ -38,6 +38,15 @@ public partial class ZodEmitterTests
     }
 
     [Fact]
+    public void Parameters_whose_only_vector_is_a_table_valued_parameter_s_column_are_the_type_the_schema_takes()
+    {
+        // No parameter of its own is a vector, so only the row's vector column makes the parameters' type the array a caller gives.
+        var ts = ZodEmitter.Emit(InferProcedure.Infer("shop.*", ("type.sql", Probes), ("procedures.sql", "CREATE PROCEDURE shop.send_rows @rows shop.probes READONLY AS SELECT 1 AS one;")), new ZodOptions()).Expected();
+
+        Assert.Contains("export type SendRowsParams = z.input<typeof SendRowsParamsSchema>", ts, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_row_of_json_columns_alone_is_the_type_its_schema_gives()
     {
         var ts = ZodEmitter.Emit(
