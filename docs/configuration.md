@@ -221,6 +221,10 @@ alone:
 
 - `"zod"`, the default: `haruspex.zod.ts`, a TypeScript module of Zod schemas and their types
   ([the Zod emitter](../src/Haruspex.Emit.Zod/README.md)).
+- `"valibot"`: `haruspex.valibot.ts`, the same checks as Valibot schemas and their types, under the same names, for an application
+  that uses Valibot rather than Zod; it needs Valibot 1.6.0 or a later 1.x
+  ([the Valibot emitter](../src/Haruspex.Emit.Valibot/README.md),
+  [decision 0197](decisions/0197-a-valibot-module-beside-the-zod-one.md), which states where it can't check as Zod does).
 - `"json-schema"`: `haruspex.jsonschema.json`, one JSON Schema document (draft 2020-12), for any language with a JSON Schema
   validator. Each procedure's results are the definition under its name in `$defs`, `#/$defs/GetOrder`, the same name the Zod
   module exports; every value is described as SQL Server's `FOR JSON` writes it, a rowset's rows as an array of objects as
@@ -230,12 +234,14 @@ alone:
 
 - `"mssql"`: `haruspex.mssql.ts`, the database module's functions, one for each procedure and query file, which check its
   parameters, run it through the mssql driver and check what comes back ([the mssql emitter](../src/Haruspex.Emit.Mssql/README.md)). They import
-  the schemas and types from `haruspex.zod.ts`, so `"mssql"` needs `"zod"` beside it.
+  the schemas and types from `haruspex.zod.ts`, or `haruspex.valibot.ts`, so `"mssql"` needs `"zod"` or `"valibot"` beside it,
+  and not both: the functions check through one schema module, and `generate` refuses both, naming them.
 - `"mapping"`: `haruspex.mapping.ts`, TypeScript types with which the application's own mapper accounts for every key of a
   generated row, using it or ignoring it with a reason, so that once the module is regenerated, a key the row gains, at any
   depth, is a compile error in the mapper ([the layers](layers.md#a-mapper-that-accounts-for-every-key),
   [decision 0066](decisions/0066-a-mapper-accounts-for-every-key-of-a-generated-row.md)). It is types only, the same for every
-  module, and works on the types `haruspex.zod.ts` declares, so `"mapping"` needs `"zod"` beside it.
+  module, and works on the types `haruspex.zod.ts` or `haruspex.valibot.ts` declares, so `"mapping"` needs `"zod"` or `"valibot"`
+  beside it.
 
 ```jsonc
 "emit": ["zod", "json-schema"]   // both, each from the same IR
@@ -243,6 +249,10 @@ alone:
 
 ```jsonc
 "emit": ["zod", "mssql"]   // the schemas, and the functions that use them
+```
+
+```jsonc
+"emit": ["valibot", "mssql"]   // the same, with Valibot's schemas
 ```
 
 **The functions belong on the server.** They take a connection, and a connection holds the database's credentials; and the
@@ -406,7 +416,7 @@ can tell from its first lines whether it applies. A file that uses every setting
   "out": "src/db",                          // where haruspex.ir.json and what "emit" names go
   "split": "schema",                        // a module per schema; see "Splitting the output into modules"
 
-  "emit": ["zod", "mssql"],                 // and "json-schema", "mapping"; see "What is written"
+  "emit": ["zod", "mssql"],                 // and "valibot", "json-schema", "mapping"; see "What is written"
   "serverOnly": false,                      // with "mssql", true: the functions import 'server-only'; see "What is written"
   "objects": "strip",                       // or "strict"
   "comments": "surprises",                  // or "none", "all"; see "Comments"

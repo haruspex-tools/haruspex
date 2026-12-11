@@ -41,6 +41,11 @@ flowchart LR
   is quoted and escaped, which keys need quotes, how a comment is kept from ending early, where lines break. It decides
   nothing about what the module says.
 
+The Valibot emitter has the same three stages, and shares the plan and the helpers a module defines (`TypeScriptHelpers`); its
+lowering is its own (`ValibotLowering`, over `ValibotExpression`), because the two libraries differ in what a check decides, not
+only in how it is spelt: `v.multipleOf` refuses true multiples of a decimal step, and `v.uuid()` refuses a GUID SQL Server may hold
+([decision 0197](../decisions/0197-a-valibot-module-beside-the-zod-one.md)).
+
 ## Why not string templates
 
 The obvious way to write code is to build its text while walking the input: return a field's code and its comment as a pair

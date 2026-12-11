@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Haruspex.Emit.Valibot;
+using Haruspex.Emit.Valibot.Model;
 using Haruspex.Emit.Zod;
 using Haruspex.Emit.Zod.Model;
 using Haruspex.Ir;
@@ -14,7 +16,8 @@ namespace Haruspex.Tests.Emit.Zod;
 /// compared with <see cref="DeclaredSchemaCheck"/>'s on the text the generated function sends, which <c>JSON.stringify</c> writes
 /// (<c>tests/emit-check/src/declared-bounds.mjs</c>). Shared by <see cref="DeclaredBoundsAgreementTests"/>,
 /// <see cref="DeclaredIntegerAgreementTests"/>, <see cref="DeclaredStepAgreementTests"/> and <see cref="JsonTypeNumbersTests"/>, which
-/// sends the JSON through a <c>json</c> parameter, where the verdict is the declaration's and the type's together.
+/// sends the JSON through a <c>json</c> parameter, where the verdict is the declaration's and the type's together; and by their
+/// Valibot twins, which run the same declarations and doubles through a Valibot module, against the pinned Valibot.
 /// </summary>
 internal static class DeclaredAgreement
 {
@@ -26,7 +29,8 @@ internal static class DeclaredAgreement
     /// declaration allows it and the type keeps every number of the text sent (<see cref="JsonTypeNumbers.KeepsEvery"/>).
     /// </param>
     /// <param name="inferred">Whether the JSON is the parameter's inferred content rather than its declared content.</param>
-    public static List<string> Differences(IReadOnlyList<string> numbers, IReadOnlyList<double> values, bool jsonType = false, bool inferred = false)
+    /// <param name="valibot">Whether the module is Valibot's rather than Zod's.</param>
+    public static List<string> Differences(IReadOnlyList<string> numbers, IReadOnlyList<double> values, bool jsonType = false, bool inferred = false, bool valibot = false)
     {
         using var dir = new TempDirectory();
         var declarations = new List<(ParameterDeclaration Declaration, string Form)>();
@@ -56,11 +60,11 @@ internal static class DeclaredAgreement
             []);
         var cases = new JsonObject
         {
-            ["schemas"] = new JsonArray([.. declarations.Select(d => new JsonObject { ["schema"] = ZodModule.SchemaOf(ZodModule.ParametersOf(d.Declaration.Owner.Name)), ["key"] = "lines", ["form"] = d.Form })]),
+            ["schemas"] = new JsonArray([.. declarations.Select(d => new JsonObject { ["schema"] = valibot ? ValibotModule.SchemaOf(ValibotModule.ParametersOf(d.Declaration.Owner.Name)) : ZodModule.SchemaOf(ZodModule.ParametersOf(d.Declaration.Owner.Name)), ["key"] = "lines", ["form"] = d.Form })]),
             ["values"] = new JsonArray([.. values.Select(v => (JsonNode)BitConverter.DoubleToUInt64Bits(v).ToString("x16", CultureInfo.InvariantCulture))]),
         };
 
-        var verdicts = Run(ZodEmitter.Emit(document).Expected(), cases);
+        var verdicts = Run(valibot ? ValibotEmitter.Emit(document).Expected() : ZodEmitter.Emit(document).Expected(), cases);
         var wrong = new List<string>();
         for (var s = 0; s < declarations.Count; s++)
         {
@@ -72,7 +76,7 @@ internal static class DeclaredAgreement
                 if (jsonType && allowed == true && !JsonTypeNumbers.KeepsEvery(sent))
                     allowed = false;
                 if (allowed != accepted)
-                    wrong.Add($"{numbers[s / 2]} as {form}: {sent} ({values[v].ToString("R", CultureInfo.InvariantCulture)}) is {(accepted ? "accepted" : "refused")} by Zod, {(allowed is { } a ? a ? "allowed" : "refused" : "can't say")} by the {(jsonType ? "declaration and the json type" : "declaration")}");
+                    wrong.Add($"{numbers[s / 2]} as {form}: {sent} ({values[v].ToString("R", CultureInfo.InvariantCulture)}) is {(accepted ? "accepted" : "refused")} by {(valibot ? "Valibot" : "Zod")}, {(allowed is { } a ? a ? "allowed" : "refused" : "can't say")} by the {(jsonType ? "declaration and the json type" : "declaration")}");
             }
         }
 
@@ -100,7 +104,7 @@ internal static class DeclaredAgreement
         EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the declared numbers' verdicts were not observed");
         EmitCheckPackage.EnsureInstalled(RepositoryPaths.EmitCheck);
 
-        // Under accept/, which git ignores, so that the module's import of zod resolves to the package's own.
+        // Under accept/, which git ignores, so that the module's import of zod or valibot resolves to the package's own.
         var folder = Path.Combine(RepositoryPaths.EmitCheck, "accept", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try

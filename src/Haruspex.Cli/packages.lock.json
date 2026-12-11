@@ -59,6 +59,14 @@
           "Haruspex.Ir": "[0.0.0-preview, )"
         }
       },
+      "haruspex.emit.valibot": {
+        "type": "Project",
+        "dependencies": {
+          "Haruspex.Diagnostics": "[0.0.0-preview, )",
+          "Haruspex.Emit.TypeScript": "[0.0.0-preview, )",
+          "Haruspex.Ir": "[0.0.0-preview, )"
+        }
+      },
       "haruspex.emit.zod": {
         "type": "Project",
         "dependencies": {

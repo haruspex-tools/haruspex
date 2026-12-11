@@ -31,6 +31,24 @@ public class TypeScriptPlannerTests
     private static string Refused(IrDocument document) =>
         Assert.Single(Assert.IsType<Failed<TypeScriptPlan<object>>>(TypeScriptPlanner.Plan(document, Options, "z")).Diagnostics).ToString();
 
+    /// <summary>
+    /// A module that imports its validator as a namespace (Valibot's <c>import * as v</c>) refuses a procedure or type of that name,
+    /// whose exported type couldn't share it (TS2395); one that imports it by name (Zod's <c>{ z }</c>) takes one.
+    /// </summary>
+    [Fact]
+    public void A_name_the_validator_s_namespace_takes_is_refused_only_where_it_is_imported_as_a_namespace()
+    {
+        var procedure = new IrObject("s.v", "v", IrObjectKind.Procedure, "p.sql:1:1", [], [Rows("Row")]);
+        var document = Document(new() { ["Row"] = Type(Number) }, procedure);
+
+        Assert.Equal(
+            "haruspex: error HAR5001: The IR name 'v' is the name the module imports its validator under, which a type can't share; name it otherwise.",
+            Assert.Single(Assert.IsType<Failed<TypeScriptPlan<object>>>(TypeScriptPlanner.Plan(document, Options, "v", namespaceImport: true)).Diagnostics).ToString());
+        Assert.IsType<Succeeded<TypeScriptPlan<object>>>(TypeScriptPlanner.Plan(document, Options, "v"));
+        var row = Document(new() { ["v"] = Type(Number) }, Procedure("s.p", Rows("v")));
+        Assert.IsType<Failed<TypeScriptPlan<object>>>(TypeScriptPlanner.Plan(row, Options, "v", namespaceImport: true));
+    }
+
     private static List<string> Order(TypeScriptPlan<object> plan) =>
         [.. plan.Entries.Select(e => e switch
         {

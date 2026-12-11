@@ -105,5 +105,5 @@ remedy HAR2108 names holds against callers of the generated function, and a numb
 
 **In the code:** `DeclaredSchema.StepOf`, `DeclaredSchema.Keywords` and `DeclaredSchema.Enum` in the config reader; `IrStep`,
 `IrFacets.Step`, `IrNumbers.IsMultipleOf`, `IrJsonSchema.NoWholeOrStep`, `IrFit.StepOf` in the IR; `Facets.Stepped`,
-`ZodExpression.MultipleOfStep` and `ZodPrinter.MultipleOfHelper` in the Zod emitter; `Numbers.Of` in the JSON Schema emitter;
+`ZodExpression.MultipleOfStep` in the Zod emitter, and `TypeScriptHelpers.MultipleOfHelper`, which it shares; `Numbers.Of` in the JSON Schema emitter;
 `Search.Changing` in the inference.

@@ -41,15 +41,16 @@ internal static class HaruspexCli
 
     public const string IrFileName = "haruspex.ir.json";
     public const string ZodFileName = "haruspex.zod.ts";
+    public const string ValibotFileName = "haruspex.valibot.ts";
     public const string JsonSchemaFileName = "haruspex.jsonschema.json";
 
     /// <summary>
-    /// The name of the database module's functions file, written beside the Zod module, whose schemas it imports by the specifier
-    /// <see cref="ZodModuleSpecifier"/>.
+    /// The name of the database module's functions file, written beside the Zod or Valibot module, whose schemas it imports by the
+    /// specifier <see cref="ZodModuleSpecifier"/> or <see cref="ValibotModuleSpecifier"/>.
     /// </summary>
     public const string MssqlFileName = "haruspex.mssql.ts";
 
-    /// <summary>The name of the mapping helper's file, written beside the Zod module, whose types its mappers account for.</summary>
+    /// <summary>The name of the mapping helper's file, written beside the schema module, whose types its mappers account for.</summary>
     public const string MappingFileName = "haruspex.mapping.ts";
 
     /// <summary>
@@ -58,6 +59,9 @@ internal static class HaruspexCli
     /// <c>bundler</c>), as bundlers do; an import without an extension resolves under a bundler only.
     /// </summary>
     public const string ZodModuleSpecifier = "./haruspex.zod.js";
+
+    /// <summary>How the functions file imports the Valibot module beside it, as <see cref="ZodModuleSpecifier"/> the Zod module.</summary>
+    public const string ValibotModuleSpecifier = "./haruspex.valibot.js";
 
     /// <summary>Runs the command in the process's own console, from its working directory.</summary>
     public static int Run(string[] args, TextWriter output, TextWriter error) =>

@@ -14,6 +14,9 @@ const repository = path.resolve(here, "..", "..");
 /** The least zod the generated module is sound on: ZodEmitter.LeastZod, to which NamedVersionsTests holds this. */
 export const leastZod = "4.6.7";
 
+/** The least valibot the generated Valibot module is sound on: ValibotEmitter.LeastValibot, to which NamedVersionsTests holds this. */
+export const leastValibot = "1.6.0";
+
 const common = {
   license: "Apache-2.0",
   repository: { type: "git", url: "git+https://github.com/haruspex-tools/haruspex.git" },
@@ -40,8 +43,10 @@ export function mainManifest(version) {
     // The generated module imports zod, and is sound only from the release its checks were observed on (ZodEmitter.LeastZod):
     // 4.4.3 counts a string's length in UTF-16 code units. Optional, since a project may emit only JSON Schema; npm then
     // installs nothing for it, but warns when the project's own zod is outside the range.
-    peerDependencies: { zod: `>=${leastZod} <5` },
-    peerDependenciesMeta: { zod: { optional: true } },
+    // The Valibot module imports valibot, from the release its checks were observed on (ValibotEmitter.LeastValibot), and is
+    // optional on the same terms: a project names one of the two, or neither.
+    peerDependencies: { zod: `>=${leastZod} <5`, valibot: `>=${leastValibot} <2` },
+    peerDependenciesMeta: { zod: { optional: true }, valibot: { optional: true } },
   };
 }
 

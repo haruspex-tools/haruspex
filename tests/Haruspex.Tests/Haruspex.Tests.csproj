@@ -38,6 +38,7 @@
     <ProjectReference Include="..\..\src\Haruspex.Yaml\Haruspex.Yaml.csproj" />
     <ProjectReference Include="..\..\src\Haruspex.Schemas\Haruspex.Schemas.csproj" />
     <ProjectReference Include="..\..\src\Haruspex.Emit.TypeScript\Haruspex.Emit.TypeScript.csproj" />
+    <ProjectReference Include="..\..\src\Haruspex.Emit.Valibot\Haruspex.Emit.Valibot.csproj" />
     <ProjectReference Include="..\..\src\Haruspex.Emit.Zod\Haruspex.Emit.Zod.csproj" />
     <ProjectReference Include="..\..\src\Haruspex.Emit.JsonSchema\Haruspex.Emit.JsonSchema.csproj" />
     <ProjectReference Include="..\..\src\Haruspex.Emit.Mssql\Haruspex.Emit.Mssql.csproj" />

@@ -116,6 +116,7 @@ internal sealed partial class CodeReferences
         typeof(Haruspex.Schemas.HaruspexSchema).Assembly,
         typeof(ZodEmitter).Assembly,
         typeof(Haruspex.Emit.TypeScript.TypeScriptNames).Assembly,
+        typeof(Haruspex.Emit.Valibot.ValibotEmitter).Assembly,
         typeof(JsonSchemaEmitter).Assembly,
         typeof(Haruspex.Emit.Mssql.MssqlEmitter).Assembly,
         typeof(SqlProject).Assembly,

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Haruspex.Emit.Mssql;
+using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 
@@ -7,8 +8,8 @@ namespace Haruspex.DifferentialTests.Server;
 
 /// <summary>
 /// Calls the test database through the functions haruspex generates for a document, in Node, as an application does: the
-/// script <c>tests/emit-check/src/functions.mjs</c>, with the Zod module and the functions written beside it as the CLI writes
-/// them, and the driver version the package pins.
+/// script <c>tests/emit-check/src/functions.mjs</c>, with the Zod or Valibot module and the functions written beside it as the CLI
+/// writes them, and the driver version the package pins.
 /// </summary>
 internal static class GeneratedFunctions
 {
@@ -28,8 +29,9 @@ internal static class GeneratedFunctions
     /// When given, the module is written split into these modules, each a Zod file and a functions file named after it with the
     /// shared Zod file beside them, as a config file's <c>split</c> writes them; every module's functions are called.
     /// </param>
+    /// <param name="valibot">Whether the schema module is the Valibot one, as <c>"emit": ["valibot", "mssql"]</c> writes it, rather than Zod's.</param>
     public static async Task<IReadOnlyList<Response>> RunAsync(
-        SqlServerFixture server, IrDocument document, IReadOnlyList<string> setup, IReadOnlyList<Call> calls, CancellationToken token, bool strict = false, IrModules? modules = null, ScratchDatabase? committed = null)
+        SqlServerFixture server, IrDocument document, IReadOnlyList<string> setup, IReadOnlyList<Call> calls, CancellationToken token, bool strict = false, IrModules? modules = null, ScratchDatabase? committed = null, bool valibot = false)
     {
         await server.RequireAsync();
         EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the generated functions were not run");
@@ -40,19 +42,26 @@ internal static class GeneratedFunctions
         try
         {
             var zod = new ZodOptions { Objects = strict ? ZodObjects.Strict : ZodObjects.Strip };
-            var mssql = new MssqlOptions { RefusesExtraResultSets = strict };
+            var library = valibot ? "valibot" : "zod";
+            var mssql = new MssqlOptions { RefusesExtraResultSets = strict, SchemaModule = $"./haruspex.{library}.js" };
             string[] functions;
             if (modules is null)
             {
-                await File.WriteAllTextAsync(Path.Combine(folder, "haruspex.zod.ts"), ZodEmitter.Emit(document, zod).Expected(), token).ConfigureAwait(false);
+                var schemas = valibot
+                    ? ValibotEmitter.Emit(document, new ValibotOptions { Objects = strict ? ValibotObjects.Strict : ValibotObjects.Strip }).Expected()
+                    : ZodEmitter.Emit(document, zod).Expected();
+                await File.WriteAllTextAsync(Path.Combine(folder, $"haruspex.{library}.ts"), schemas, token).ConfigureAwait(false);
                 await File.WriteAllTextAsync(Path.Combine(folder, "haruspex.mssql.ts"), MssqlEmitter.Emit(document, mssql).Expected(), token).ConfigureAwait(false);
                 functions = ["haruspex.mssql.ts"];
             }
             else
             {
-                foreach (var (module, text) in ZodEmitter.Emit(document, zod, modules).Expected())
-                    await File.WriteAllTextAsync(Path.Combine(folder, $"{module}.zod.ts"), text, token).ConfigureAwait(false);
-                foreach (var (module, text) in MssqlEmitter.Emit(document, mssql, modules, m => $"./{m}.zod.js").Expected())
+                var schemas = valibot
+                    ? ValibotEmitter.Emit(document, new ValibotOptions { Objects = strict ? ValibotObjects.Strict : ValibotObjects.Strip }, modules).Expected()
+                    : ZodEmitter.Emit(document, zod, modules).Expected();
+                foreach (var (module, text) in schemas)
+                    await File.WriteAllTextAsync(Path.Combine(folder, $"{module}.{library}.ts"), text, token).ConfigureAwait(false);
+                foreach (var (module, text) in MssqlEmitter.Emit(document, mssql, modules, m => $"./{m}.{library}.js").Expected())
                     await File.WriteAllTextAsync(Path.Combine(folder, $"{module}.mssql.ts"), text, token).ConfigureAwait(false);
                 functions = [.. modules.Names.Select(m => $"{m}.mssql.ts")];
             }

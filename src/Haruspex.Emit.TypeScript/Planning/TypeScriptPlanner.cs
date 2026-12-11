@@ -15,11 +15,15 @@ internal static class TypeScriptPlanner
     /// <param name="document">The document emitted.</param>
     /// <param name="options">The emitter's settings, which the plan carries to the later stages.</param>
     /// <param name="library">The name the module imports its validator under (<c>z</c>), which no imported name may take.</param>
+    /// <param name="namespaceImport">
+    /// Whether the validator is imported as a namespace, <c>import * as v</c>, which no declared type may then take either: a
+    /// local namespace and an exported type of one name can't merge (TS2395).
+    /// </param>
     /// <returns>
     /// The plan; or, when a name is not an identifier, an import clashes or a type is read both as rows and as JSON, every
     /// such refusal.
     /// </returns>
-    public static Outcome<TypeScriptPlan<TOptions>> Plan<TOptions>(IrDocument document, TOptions options, string library)
+    public static Outcome<TypeScriptPlan<TOptions>> Plan<TOptions>(IrDocument document, TOptions options, string library, bool namespaceImport = false)
         where TOptions : class
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -31,6 +35,8 @@ internal static class TypeScriptPlanner
         var usesJsonText = Nodes(document).Any(t => t is IrJsonText { Content: not null });
         var entries = Entries(document, graph, refusals);
         ParameterNames(document, refusals);
+        if (namespaceImport)
+            RequireOtherThan(document, library, refusals);
         return Outcome.Of(new TypeScriptPlan<TOptions>(document, graph, options, imports, usesJsonText, entries), refusals);
     }
 
@@ -198,6 +204,16 @@ internal static class TypeScriptPlanner
     {
         if (type.Fields.FirstOrDefault(f => f.Name is { } key && TypeScriptNames.IsInheritedMember(key) && !TypeScriptNames.IsUnusableKey(key)) is { } field)
             refusals.Add(TypeScriptCodes.ColumnUnusable.At(null, $"The type {name}, which {obj.Id} returns as rows, has a column named {field.Name}, which the mssql driver hands over as an array of the member every object inherits and the value; name it otherwise in the SQL."));
+    }
+
+    /// <summary>
+    /// A procedure or type named as the namespace the module imports its validator under (<c>v</c>), whose exported type would
+    /// clash with the import (TS2395); a naming rule that keeps case may give one.
+    /// </summary>
+    private static void RequireOtherThan(IrDocument document, string library, List<Diagnostic> refusals)
+    {
+        if (document.Objects.Select(o => o.Name).Concat(document.Types.Keys).Contains(library, StringComparer.Ordinal))
+            refusals.Add(TypeScriptCodes.BadName.At(null, $"The IR name '{library}' is the name the module imports its validator under, which a type can't share; name it otherwise."));
     }
 
     /// <summary>

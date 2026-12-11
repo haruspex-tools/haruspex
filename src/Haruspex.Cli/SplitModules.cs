@@ -4,6 +4,7 @@ using Haruspex.Diagnostics;
 using Haruspex.Emit.JsonSchema;
 using Haruspex.Emit.Mssql;
 using Haruspex.Emit.TypeScript;
+using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 
@@ -43,9 +44,10 @@ internal static class SplitModules
         var files = config.Emitters.Select(emitter => emitter switch
         {
             Emitter.Zod => Named(ZodEmitter.Emit(document, new ZodOptions { Objects = strict ? ZodObjects.Strict : ZodObjects.Strip, SharedModule = ZodSpecifier(IrModules.Shared), Comments = config.Comments }, modules), ZodSuffix),
+            Emitter.Valibot => Named(ValibotEmitter.Emit(document, new ValibotOptions { Objects = strict ? ValibotObjects.Strict : ValibotObjects.Strip, SharedModule = ValibotSpecifier(IrModules.Shared), Comments = config.Comments }, modules), ValibotSuffix),
             Emitter.JsonSchema => Named(JsonSchemaEmitter.Emit(document, new JsonSchemaOptions { Objects = strict ? JsonSchemaObjects.Strict : JsonSchemaObjects.Strip, SharedDocument = IrModules.Shared + JsonSchemaSuffix, Comments = config.Comments }, modules), JsonSchemaSuffix),
             Emitter.Mssql => Named(
-                MssqlEmitter.Emit(document, new MssqlOptions { ServerOnly = config.ServerOnly, IsReserved = TypeScriptNames.IsReserved, RefusesExtraResultSets = strict, Comments = config.Comments }, modules, ZodSpecifier),
+                MssqlEmitter.Emit(document, new MssqlOptions { ServerOnly = config.ServerOnly, IsReserved = TypeScriptNames.IsReserved, RefusesExtraResultSets = strict, Comments = config.Comments }, modules, config.Emitters.Contains(Emitter.Valibot) ? ValibotSpecifier : ZodSpecifier),
                 MssqlSuffix),
             Emitter.Mapping => new Succeeded<EquatableArray<EmittedFile>>([new EmittedFile(HaruspexCli.MappingFileName, MappingModule.Text)]),
         });
@@ -55,12 +57,18 @@ internal static class SplitModules
     /// <summary>What follows a module's name in its Zod file's: <c>sales.zod.ts</c>, as <see cref="HaruspexCli.ZodFileName"/> follows <c>haruspex</c>.</summary>
     private const string ZodSuffix = ".zod.ts";
 
+    /// <summary>What follows a module's name in its Valibot file's: <c>sales.valibot.ts</c>.</summary>
+    private const string ValibotSuffix = ".valibot.ts";
+
     private const string JsonSchemaSuffix = ".jsonschema.json";
 
     private const string MssqlSuffix = ".mssql.ts";
 
     /// <summary>How a module's Zod file is imported from beside it, with the <c>.js</c> an ECMAScript module needs (<see cref="HaruspexCli.ZodModuleSpecifier"/>).</summary>
     private static string ZodSpecifier(string module) => $"./{module}.zod.js";
+
+    /// <summary>How a module's Valibot file is imported from beside it, as <see cref="ZodSpecifier"/> a Zod file.</summary>
+    private static string ValibotSpecifier(string module) => $"./{module}.valibot.js";
 
     /// <summary>An emitter's files by module, each named after its module, the modules in ordinal order and the shared file last.</summary>
     private static Outcome<EquatableArray<EmittedFile>> Named(Outcome<EquatableMap<string, string>> emitted, string suffix) =>

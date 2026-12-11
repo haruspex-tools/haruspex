@@ -372,7 +372,7 @@ public static class ConfigReader
             for (var i = 0; i < array.Items.Count; i++)
             {
                 var item = array.Items[i];
-                switch (Choice(item, Index(path, i), "zod", "json-schema", "mssql", "mapping"))
+                switch (Choice(item, Index(path, i), "zod", "valibot", "json-schema", "mssql", "mapping"))
                 {
                     case null:
                         valid = false;
@@ -387,17 +387,25 @@ public static class ConfigReader
                 }
             }
 
-            // The functions import the Zod module's schemas, so they can't be written without it.
-            if (valid && emitters.Contains(Emitter.Mssql) && !emitters.Contains(Emitter.Zod))
+            // The functions import the schema module's schemas, so they can't be written without one; and they import one module
+            // under one name, so they can't be written beside two.
+            var schemas = emitters.Contains(Emitter.Zod) || emitters.Contains(Emitter.Valibot);
+            if (valid && emitters.Contains(Emitter.Mssql) && !schemas)
             {
-                Report(ConfigCodes.NeedsAnother, value, path, "names \"mssql\" without \"zod\": the functions import the Zod module's schemas, so name both.");
+                Report(ConfigCodes.NeedsAnother, value, path, "names \"mssql\" without \"zod\" or \"valibot\": the functions import the schema module's schemas, so name one of them too.");
                 valid = false;
             }
 
-            // The helper works on the types the Zod module declares; without them it has nothing to account for.
-            if (valid && emitters.Contains(Emitter.Mapping) && !emitters.Contains(Emitter.Zod))
+            if (valid && emitters.Contains(Emitter.Mssql) && emitters.Contains(Emitter.Zod) && emitters.Contains(Emitter.Valibot))
             {
-                Report(ConfigCodes.NeedsAnother, value, path, "names \"mapping\" without \"zod\": the mapping helper works on the types the Zod module declares, so name both.");
+                Report(ConfigCodes.WrongKind, value, path, "names \"mssql\" with both \"zod\" and \"valibot\": the functions check through one schema module, so pick one of the two.");
+                valid = false;
+            }
+
+            // The helper works on the types the schema module declares; without them it has nothing to account for.
+            if (valid && emitters.Contains(Emitter.Mapping) && !schemas)
+            {
+                Report(ConfigCodes.NeedsAnother, value, path, "names \"mapping\" without \"zod\" or \"valibot\": the mapping helper works on the types the schema module declares, so name one of them too.");
                 valid = false;
             }
 
@@ -406,6 +414,7 @@ public static class ConfigReader
             static Emitter Of(string name) => name switch
             {
                 "zod" => Emitter.Zod,
+                "valibot" => Emitter.Valibot,
                 "json-schema" => Emitter.JsonSchema,
                 "mssql" => Emitter.Mssql,
                 _ => Emitter.Mapping,
