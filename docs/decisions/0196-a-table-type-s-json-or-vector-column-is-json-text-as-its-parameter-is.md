@@ -40,7 +40,8 @@ document in which a column is JSON text is labelled 0.49, as no release has carr
   and 13670 in a `vector` one. A vector column's schema never sends it; a `json` column's unchecked text may, and the
   server refuses it.
 - Text sent as `nvarchar` or `varchar` of any length that holds it, `ntext`, `xml` or `nchar` is taken; a declared length too
-  short is 8037 and `text` is 206. The driver refuses `varbinary`, `float`, `int` and a JavaScript array in a cell itself, and
+  short is 8037 and `text` is 206. Sent as `varchar`, a character its code page can't hold is stored as `?` without an error, so
+  the function sends `nvarchar`, and an end-to-end test sends text outside every code page. The driver refuses `varbinary`, `float`, `int` and a JavaScript array in a cell itself, and
   sends nothing.
 - The generated row schema's verdict on a vector column is the server's on every value tried, nullable and NOT NULL: each edge
   of the range, `-0`, numbers too small for a `real`, the refusals, and 200 numbers drawn with a fixed seed

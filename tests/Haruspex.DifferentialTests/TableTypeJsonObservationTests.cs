@@ -167,6 +167,22 @@ public class TableTypeJsonObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task Text_sent_as_varchar_loses_what_its_code_page_can_t_hold_without_an_error()
+    {
+        // The database's code page (1252 here) holds ü, ï and €, not the emoji, which varchar's conversion makes "??" and the
+        // json column takes as it is. Sent as nvarchar, as the generated function sends it, the text arrives whole.
+        const string Text = "{\"a\":\"ünï€😀\"}";
+        foreach (var level in Levels)
+        {
+            var (responses, _) = await AtLevel(level, [Send("varchar", Table([[1, Text, null]], type: "VarChar")), Send("nvarchar", Table([[1, Text, null]]))]);
+
+            Assert.Equal(
+                [$"{level} varchar: {{\"a\":\"ünï€??\"}}", $"{level} nvarchar: {Text}"],
+                responses.Select(r => $"{level} {r.Name}: {System.Text.Json.JsonDocument.Parse(Outcome(r)).RootElement[0].GetProperty("j").GetString()}"));
+        }
+    }
+
+    [Fact]
     public async Task A_json_or_vector_column_takes_text_of_a_string_type_long_enough_to_hold_it()
     {
         // Each declared type with a good row for both columns, then a bad json and a bad vector; the generated function declares

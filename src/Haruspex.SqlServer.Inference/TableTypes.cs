@@ -122,8 +122,13 @@ internal static class TableTypes
                 IrColumnGeneration.Rowversion => $"a rowversion column, {column.Name}, so no row can be sent in it (error 273, even for none); the parameter can only be left out",
                 null when column.Type is null && JsonByAlias(model, declared) is { } alias =>
                     $"its column {column.Name}, of the alias type {alias} of {column.Sql}, which SQL Server refuses to create ({(string.Equals(column.Sql, "json", StringComparison.OrdinalIgnoreCase) ? "13657" : "42212")}), so no database holds it",
-                null when column.Type is null && column.Sql is { } sql && sql.StartsWith("vector(", StringComparison.OrdinalIgnoreCase) =>
+                null when column.Type is null && column.Sql is { } sql && sql.StartsWith("vector(", StringComparison.OrdinalIgnoreCase)
+                    && sql.Contains("float16", StringComparison.OrdinalIgnoreCase) =>
                     $"its column {column.Name}, of the type {sql}, whose base type SQL Server refuses in a table type (195) unless its preview features are on, and which haruspex doesn't model",
+
+                // A vector of dimensions the server doesn't take (vector(1999) is 2717), so no database holds it.
+                null when column.Type is null && column.Sql is { } sql && sql.StartsWith("vector(", StringComparison.OrdinalIgnoreCase) =>
+                    $"its column {column.Name}, of the type {sql}, whose dimensions SQL Server refuses (2717 past 1998), so no database holds it",
                 null when column.Type is null => $"its column {column.Name}, of the type {column.Sql ?? "(none)"}, which is not modelled yet, so a row of it isn't typed",
                 null => null,
             };

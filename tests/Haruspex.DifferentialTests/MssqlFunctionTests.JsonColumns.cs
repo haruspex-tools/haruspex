@@ -36,17 +36,19 @@ public partial class MssqlFunctionTests
             [EchoProbeRows, MeasureLongRows],
             new GeneratedFunctions.Call("rows", "echoProbeRows", Params(("rows", new[]
             {
-                ProbeRow(2, """{"colour":"teal","sizes":[1,2]}""", new object[] { Greatest, -Greatest, 0.5 }, null),
+                ProbeRow(2, """{"colour":"ünï€😀","sizes":[1,2]}""", new object[] { Greatest, -Greatest, 0.5 }, null),
                 ProbeRow(1, null, new object[] { 1, 0, 0 }, new object[] { 0.25, 4 }),
             }))),
             new GeneratedFunctions.Call("longest", "measureLongRows", Params(("rows", new[] { new Dictionary<string, object?> { ["v"] = longest } }))));
 
         Assert.All(responses, r => Assert.True(r.Error is null, $"{r.Name}: {r.Error}"));
+
+        // Text outside any code page comes back whole: declared varchar, it would be stored as "?" without an error.
         static string? Text(System.Text.Json.JsonElement row, string column) => row.GetProperty(column).GetString();
         Assert.Equal(
             [
                 ("1", null, "[1.0000000e+000,0.0000000e+000,0.0000000e+000]", "[2.5000000e-001,4.0000000e+000]"),
-                ("2", """{"colour":"teal","sizes":[1,2]}""", "[3.4028235e+038,-3.4028235e+038,5.0000000e-001]", null),
+                ("2", """{"colour":"ünï€😀","sizes":[1,2]}""", "[3.4028235e+038,-3.4028235e+038,5.0000000e-001]", null),
             ],
             responses[0].Value!.Value.EnumerateArray().Select(r => (r.GetProperty("id").ToString(), Text(r, "attrs"), Text(r, "embedding"), Text(r, "hint"))));
 

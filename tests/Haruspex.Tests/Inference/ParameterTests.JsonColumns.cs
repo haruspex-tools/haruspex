@@ -65,6 +65,9 @@ public partial class ParameterTests
         "CREATE TYPE shop.probe_list AS TABLE (probe_id int NOT NULL, hint vector(3, float16) NULL);",
         "its column hint, of the type vector(3,float16), whose base type SQL Server refuses in a table type (195) unless its preview features are on")]
     [InlineData(
+        "CREATE TYPE shop.probe_list AS TABLE (probe_id int NOT NULL, hint vector(1999) NULL);",
+        "its column hint, of the type vector(1999), whose dimensions SQL Server refuses (2717 past 1998), so no database holds it")]
+    [InlineData(
         "CREATE TYPE shop.doc FROM json;\nGO\nCREATE TYPE shop.probe_list AS TABLE (probe_id int NOT NULL, d shop.doc NULL);",
         "its column d, of the alias type shop.doc of json, which SQL Server refuses to create (13657), so no database holds it")]
     [InlineData(
