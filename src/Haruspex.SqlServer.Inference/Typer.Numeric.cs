@@ -158,9 +158,23 @@ internal sealed partial class Typer
     // ABS of the least int, bigint or money overflows; tinyint and smallint become int, and a decimal is symmetric.
     private Value Abs(NumberCall n) => Typed(n.Result, With(n, n.Type.Type.IsAnyOf(BuiltInType.Int, BuiltInType.BigInt, BuiltInType.Money)), n.Call);
 
-    // SIGN gives -1, 0 or 1: a decimal of places only gains an integer digit to hold 1, within 38.
-    private Value Sign(NumberCall n) =>
-        Typed(n.Result.IsDecimal && n.Result.Precision == n.Result.Scale ? n.Result with { Precision = Math.Min(n.Result.Precision + 1, 38), Scale = Math.Min(n.Result.Scale, 37) } : n.Result, n.Because, n.Call);
+    /// <summary>
+    /// The compatibility level from which <c>SIGN</c> of a <c>decimal(38,38)</c> reads every place. Below it the server first
+    /// rounds the argument to the result's type, <c>decimal(38,37)</c>, a place fewer, so with NUMERIC_ROUNDABORT on it is an
+    /// error, or NULL where ANSI_WARNINGS and ARITHABORT are both off, whatever the value (observed:
+    /// <c>Sign_of_a_decimal_of_38_places_rounds_it_below_level_130</c>).
+    /// </summary>
+    private const int SignReadsEveryPlaceLevel = 130;
+
+    // SIGN gives -1, 0 or 1: a decimal of places only gains an integer digit to hold 1, within 38, where it loses a place.
+    private Value Sign(NumberCall n)
+    {
+        if (!n.Result.IsDecimal || n.Result.Precision != n.Result.Scale)
+            return Typed(n.Result, n.Because, n.Call);
+        var result = n.Result with { Precision = Math.Min(n.Result.Precision + 1, 38), Scale = Math.Min(n.Result.Scale, 37) };
+        var rounds = result.Scale < n.Result.Scale && model.Settings?.CompatibilityLevel is not >= SignReadsEveryPlaceLevel;
+        return Typed(result, NullReasons.Join(n.Because, rounds ? PrecisionLoss(n.Call) : []), n.Call);
+    }
 
     // SQUARE of an exact type or a real is far within float's range (10^76 at most); of a float it can pass it.
     private Value Square(NumberCall n) => Typed(ScalarType.Of(BuiltInType.Float), With(n, n.Type.IsApproximate && n.Type.Type == BuiltInType.Float), n.Call);

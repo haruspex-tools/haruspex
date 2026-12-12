@@ -113,8 +113,11 @@
           "maximum": 922337203685477.5807
         },
         "sign_frac": {
-          "description": "SQL type decimal(38,37). At most 37 decimal places, which multipleOf would check inexactly. decimal(38,37) has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. Its type is decimal(38,37), where ledger.line.frac is decimal(38,38): what it is computed with makes it another type. Why: haruspex explain ledger.line_functions sign_frac",
-          "type": "number",
+          "description": "SQL type decimal(38,37). At most 37 decimal places, which multipleOf would check inexactly. decimal(38,37) has more digits than a double holds, so a validator that reads numbers as doubles checks it on the nearest doubles. May be null: precision-loss (procedures/line_functions.sql:19:8). Its type is decimal(38,37), where ledger.line.frac is decimal(38,38): what it is computed with makes it another type. May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss). To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's \"session\". Why: haruspex explain ledger.line_functions sign_frac",
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": -9.9999999999999999999999999999999999999,
           "maximum": 9.9999999999999999999999999999999999999
         },

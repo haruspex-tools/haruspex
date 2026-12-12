@@ -573,7 +573,13 @@
             }
           },
           "presence": "always",
-          "nullable": false,
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "precision-loss",
+              "at": "procedures/line_functions.sql:19:8"
+            }
+          ],
           "from": [
             {
               "column": "ledger.line.frac",

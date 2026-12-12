@@ -1388,11 +1388,12 @@ it cannot. Which expressions round is decided by the types, not the values, exce
 | `/` | the result's scale is below s1 + (p2 − s2) + 1, the dividend's places, the divisor's integer digits and one more, whatever the values: never when the scale is not cut, though 1 / 3 is inexact, nor when it is cut by less (`decimal(10,0) / decimal(20,10)` keeps 18 places of 21) | `Arithmetic.Rounds` |
 | a column of `OPENJSON … WITH` of a decimal type | always: a document's numbers and strings may have any number of places (into `money`, never) | `Typer.OpenJsonColumn` |
 | `AVG` of a decimal, grouped or over a window | always, whatever its places, one value or many, exact or not | `Typer.AverageRounds` |
+| `SIGN` of a `decimal(38,38)` | at a compatibility level not known to be 130 or above, whatever the value: below 130 it is rounded to `decimal(38,37)` first | `Typer.Sign` |
 | a call of a function declared `RETURNS NULL ON NULL INPUT` | an argument rounds into its parameter, which makes the call NULL without running it (`null-input`) | `Typer.MayBeNullInput` |
 
 What never rounds so, under any of the options: a conversion to an integer (it truncates), to `money` or `smallmoney`, to
-`float` or `real`, or from them to a decimal; `ROUND`, `FLOOR`, `CEILING`, `SIGN` and `POWER` of a decimal, which compute their
-own result; `%`; `SUM`; `AVG` of `money` or an integer; `money`'s own arithmetic; `PARSE` and `TRY_PARSE`; `NULLIF`, which
+`float` or `real`, or from them to a decimal; `ROUND`, `FLOOR`, `CEILING`, `SIGN` (but as above) and `POWER` of a decimal, which
+compute their own result; `%`; `SUM`; `AVG` of `money` or an integer; `money`'s own arithmetic; `PARSE` and `TRY_PARSE`; `NULLIF`, which
 returns its first argument. Where the server refuses rather than rounds, nothing is claimed either: a procedure's argument of
 more places, or an `OUTPUT` parameter copied back to fewer, fails (8114) whatever the options, and a column declared
 `NOT NULL` refuses the NULL (515), so a column read later is as its declaration says; one declared `NULL` is nullable already.
@@ -1441,7 +1442,10 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   and no value can round up past them (observed at both ends). Otherwise `arithmetic-overflow`.
 - **`FLOOR` and `CEILING`** of a decimal always fit `decimal(p, 0)` (`CEILING` of `decimal(2,2)` is 1); of `money` at its ends
   they overflow. **`ABS`** overflows `int`, `bigint` and `money` at their least value, not `smallint` (an `int`), a decimal or
-  `smallmoney`. **`SIGN`** never overflows.
+  `smallmoney`. **`SIGN`** never overflows, but below compatibility level 130 it rounds a `decimal(38,38)` to its own
+  `decimal(38,37)` first, so there, and where the level isn't known, it has `precision-loss`
+  (`Sign_of_a_decimal_of_38_places_rounds_it_below_level_130`;
+  [decision 0201](../../docs/decisions/0201-a-level-not-known-gives-no-claim-that-is-wrong-at-a-supported-one.md)).
 - **`POWER(x, y)`** is computed in `float` and converted to x's type: it may overflow it, divide by zero (0 to a negative
   power, 8134), or be outside its domain (a negative to a fractional power, 3623). With a whole literal exponent n of at least
   0 only the overflow is left, and that cannot happen when x's integer digits n times over stay strictly below what the type

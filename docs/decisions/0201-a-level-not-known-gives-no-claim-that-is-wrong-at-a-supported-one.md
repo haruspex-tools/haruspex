@@ -14,6 +14,22 @@ covers only a construct some levels lack, which is typed where the level isn't k
   (`Json_converted_with_a_style_to_its_own_type_is_json_below_level_130_and_text_from_it`). Its text is the same at every level, so
   it is typed where only that is read: directly a column of rows, under `json_query`, or assigned
   (`Json_converted_with_a_style_is_the_same_text_at_every_level_where_only_its_text_is_read`).
+- **`SIGN` of a `decimal(38,38)`**: never NULL from 130, and below it rounded to a place fewer first, which NUMERIC_ROUNDABORT on
+  makes an error or NULL (`Sign_of_a_decimal_of_38_places_rounds_it_below_level_130`). So it has `precision-loss` where the level
+  isn't known, and the caller's declared session removes it as it does anywhere. It isn't `arithmetic-overflow`, though the error
+  is the same 8115: only NUMERIC_ROUNDABORT brings it, as the sign of 0.5 shows:
+
+  | NUMERIC_ROUNDABORT | ANSI_WARNINGS | ARITHABORT | 100 to 120 | 130 to 170 |
+  |---|---|---|---|---|
+  | off | on | on | 1 | 1 |
+  | off | on | off | 1 | 1 |
+  | off | off | on | 1 | 1 |
+  | off | off | off | 1 | 1 |
+  | on | on | on | 8115 | 1 |
+  | on | on | off | 8115 | 1 |
+  | on | off | on | 8115 | 1 |
+  | on | off | off | NULL | 1 |
+
 - **A `CASE` over JSON on `IS NOT NULL`**, which below 160 the server may fold and nest as JSON
   (`A_column_proved_not_null_is_folded_in_is_not_null_at_levels_130_to_150_under_recompile_and_then_nests_as_json_outside_for_json`,
   [decision 0088](0088-a-type-that-depends-on-folding-is-typed-where-the-server-never-folds.md)), already followed this rule.
