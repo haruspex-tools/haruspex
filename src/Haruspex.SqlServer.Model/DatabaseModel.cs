@@ -98,7 +98,7 @@ public sealed class DatabaseModel
     /// </summary>
     public DatabaseModel WithDeclaredCollation(string? collation) => collation is null || DefaultCollation is not null
         ? this
-        : With(Settings, collation, CompatibilityLevel);
+        : With(Settings, collation, CompatibilityLevel, LevelIsDeclared);
 
     /// <summary>
     /// The database's compatibility level, which decides what some functions and expressions give: the one its source records
@@ -114,15 +114,29 @@ public sealed class DatabaseModel
     /// </summary>
     public DatabaseModel WithLevel(int? level) => level is null || CompatibilityLevel is not null
         ? this
-        : With(Settings, DefaultCollation, level);
+        : With(Settings, DefaultCollation, level, declared: false);
+
+    /// <summary>
+    /// This model, with <paramref name="level"/> as its <see cref="CompatibilityLevel"/> if its source gives none, as the config file
+    /// declares it. A source that gives one keeps its own.
+    /// </summary>
+    public DatabaseModel WithDeclaredLevel(int? level) => level is null || CompatibilityLevel is not null
+        ? this
+        : With(Settings, DefaultCollation, level, declared: true);
+
+    /// <summary>
+    /// Whether <see cref="CompatibilityLevel"/> is the config file's rather than the source's, so that a reason resting on it names
+    /// what the reader would change (docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md).
+    /// </summary>
+    public bool LevelIsDeclared { get; init; }
 
     /// <summary>
     /// This model, with <paramref name="settings"/> as the database's, as a package built from the same scripts records them: a
     /// test reads a folder this way to compare it with its package, which records a compatibility level a folder can't.
     /// </summary>
-    public DatabaseModel WithSettings(DatabaseSettings settings) => With(settings, DefaultCollation, level: null);
+    public DatabaseModel WithSettings(DatabaseSettings settings) => With(settings, DefaultCollation, level: null, declared: false);
 
-    private DatabaseModel With(DatabaseSettings? settings, string? collation, int? level) =>
+    private DatabaseModel With(DatabaseSettings? settings, string? collation, int? level, bool declared) =>
         new(Tables, UserTypes, Procedures, Functions, Views, Synonyms, Triggers, CascadingKeys, TableRedefinitions)
         {
             Settings = settings,
@@ -130,6 +144,7 @@ public sealed class DatabaseModel
             Databases = Databases,
             DefaultCollation = collation,
             CompatibilityLevel = level,
+            LevelIsDeclared = declared,
             ExtendedProperties = ExtendedProperties,
             Descriptions = Descriptions,
             XmlSchemaCollections = XmlSchemaCollections,

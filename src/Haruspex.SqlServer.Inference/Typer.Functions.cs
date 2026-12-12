@@ -296,7 +296,7 @@ internal sealed partial class Typer
         {
             return LocalRelationValues.Unknown(Unsupported(
                 IrUnknownReason.UnsupportedSource,
-                $"STRING_SPLIT needs compatibility level {StringSplitLevel}; at the project's, {level}, SQL Server doesn't find it (208).",
+                $"STRING_SPLIT needs compatibility level {StringSplitLevel}; at {LevelSource()}, {level}, SQL Server doesn't find it (208).",
                 at));
         }
 

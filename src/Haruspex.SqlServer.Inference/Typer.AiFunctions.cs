@@ -32,7 +32,7 @@ internal sealed partial class Typer
         {
             return LocalRelationValues.Unknown(Unsupported(
                 IrUnknownReason.UnsupportedSource,
-                $"AI_GENERATE_CHUNKS needs compatibility level {ChunksLevel}; at the project's, {level}, SQL Server doesn't parse it (102).",
+                $"AI_GENERATE_CHUNKS needs compatibility level {ChunksLevel}; at {LevelSource()}, {level}, SQL Server doesn't parse it (102).",
                 at));
         }
 

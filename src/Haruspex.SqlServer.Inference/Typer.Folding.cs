@@ -300,10 +300,16 @@ internal sealed partial class Typer
     /// <summary>What is known of the database's compatibility level, as a clause that ends a reason resting on it.</summary>
     private string LevelGiven() => (model.CompatibilityLevel, model.Settings) switch
     {
-        ({ } known, _) => $"the project's level is {known}",
+        ({ } known, _) => model.LevelIsDeclared ? $"{LevelSource()} is {known}" : $"{LevelSource()} level is {known}",
         (null, null) => "the scripts don't record the database's level (the config file's compatibilityLevel declares it)",
         _ => "the project doesn't give the database's level (a .sqlproj's CompatibilityMode or DSP does, or the config file's compatibilityLevel)",
     };
+
+    /// <summary>
+    /// What gives the database's known compatibility level, for a reason that names the level after it: the project or package, or
+    /// the config file's setting, which is then what the reader would change.
+    /// </summary>
+    private string LevelSource() => model.LevelIsDeclared ? "the config file's compatibilityLevel" : "the project's";
 
     /// <summary>A searched CASE's or IIF's conditions, its results (the NULL literal among them) and its last result, if any; null for anything else.</summary>
     private static (IReadOnlyList<BooleanExpression> Conditions, IReadOnlyList<ScalarExpression> Results, ScalarExpression? Last)? Branches(TSqlFragment at) => at switch

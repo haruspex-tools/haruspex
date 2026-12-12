@@ -71,7 +71,7 @@ public sealed record HaruspexConfig
     /// <summary>
     /// The database's compatibility level (<c>compatibilityLevel</c>), one of <see cref="CompatibilityLevels"/>, for a source that
     /// doesn't record one, or null when the file doesn't say: what it decides is then claimed only where it holds at every level
-    /// (<c>DatabaseModel.WithLevel</c>, docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md).
+    /// (<c>DatabaseModel.WithDeclaredLevel</c>, docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md).
     /// </summary>
     public int? CompatibilityLevel { get; init; }
 

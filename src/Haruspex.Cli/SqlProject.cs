@@ -109,7 +109,7 @@ internal sealed class SqlProject
 
     /// <summary>The model read, with what the config file declares of its database that its source doesn't record.</summary>
     private static DatabaseModel Declared(DatabaseModel read, string? collation, int? compatibilityLevel) =>
-        read.WithDeclaredCollation(collation).WithLevel(compatibilityLevel);
+        read.WithDeclaredCollation(collation).WithDeclaredLevel(compatibilityLevel);
 
     /// <summary>
     /// The IR's source record with the compatibility level the config file declares, where the source records none and so it is the

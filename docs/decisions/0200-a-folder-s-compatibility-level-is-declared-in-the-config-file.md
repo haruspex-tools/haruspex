@@ -15,7 +15,8 @@ or 170. Any other value is an error at the setting ([HAR3005](../diagnostics/HAR
    ([decision 0067](0067-a-function-a-compatibility-level-lacks-is-unknown-only-at-a-level-known-to-lack-it.md)).
 3. With none declared, a source that gives none gets only what holds at every level
    ([decision 0201](0201-a-level-not-known-gives-no-claim-that-is-wrong-at-a-supported-one.md)), and each reason that rests on the
-   level names the setting.
+   level names the setting. Where the level is known, a reason that names it says what gave it: the setting, or the
+   project.
 4. The IR records the level only where the declared one was used, as `source.compatibilityLevel`, and on the baseline's source
    too. `check` reports it changing, and each generated file's header says it. The property is in IR 0.49, and only a document that
    holds it is labelled so on its account ([decision 0163](0163-what-no-release-has-carried-changes-without-compatibility.md)).

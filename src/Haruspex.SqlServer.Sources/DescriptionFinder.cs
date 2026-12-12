@@ -113,6 +113,7 @@ public static class DescriptionFinder
             Databases = model.Databases,
             DefaultCollation = model.DefaultCollation,
             CompatibilityLevel = model.CompatibilityLevel,
+            LevelIsDeclared = model.LevelIsDeclared,
             ExtendedProperties = model.ExtendedProperties,
             XmlSchemaCollections = model.XmlSchemaCollections,
             Sequences = model.Sequences,

@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Haruspex.Cli;
 
@@ -86,13 +88,16 @@ public class DeclaredLevelTests
         return (JsonNode.Parse(File.ReadAllText(Path.Combine(folder.Path, "out", HaruspexCli.IrFileName)))!.AsObject(), error); // Never null: the writer writes an object.
     }
 
+    /// <summary>JSON whose apostrophes stay as they are, so that a reason reads in it as it is written.</summary>
+    private static readonly JsonSerializerOptions Plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     /// <summary>What a document claims: all it holds but its source and the label that follows from it.</summary>
     private static string Claims(JsonObject ir)
     {
         var claims = ir.DeepClone().AsObject();
         claims.Remove("source");
         claims.Remove("irVersion");
-        return claims.ToJsonString();
+        return claims.ToJsonString(Plain);
     }
 
     private static int? Recorded(JsonObject ir) => ir["source"]!["compatibilityLevel"]?.GetValue<int>();
@@ -107,11 +112,36 @@ public class DeclaredLevelTests
         var folder = Generated(declared).Ir;
         var recorded = Generated(project).Ir;
 
-        Assert.Equal(Claims(recorded), Claims(folder));
+        // Where a reason names the level it names what gave it, which is all that differs.
+        var named = Claims(folder)
+            .Replace("at the config file's compatibilityLevel, ", "at the project's, ", StringComparison.Ordinal)
+            .Replace("the config file's compatibilityLevel is ", "the project's level is ", StringComparison.Ordinal);
+        Assert.Equal(Claims(recorded), named);
         Assert.Equal(level, Recorded(folder));
         Assert.Equal("0.49", folder["irVersion"]!.GetValue<string>());
         Assert.Null(Recorded(recorded));
         Assert.NotEqual("0.49", recorded["irVersion"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_reason_that_names_the_level_names_the_setting_only_where_the_setting_gave_it(bool declared)
+    {
+        // At 120 each rowset function is missing and IS NOT NULL may be folded, so every message that names the level is here. The
+        // project's is beside a setting that disagrees, which gives nothing.
+        using var folder = declared ? Folder(120) : Folder(170, Dsp(170) + Mode("120"));
+        var (at, given) = declared
+            ? ("at the config file's compatibilityLevel, 120, SQL Server", "and the config file's compatibilityLevel is 120")
+            : ("at the project's, 120, SQL Server", "and the project's level is 120");
+
+        var details = Generated(folder).Ir["unknowns"]!.AsArray().Select(u => u!["detail"]!.GetValue<string>()).ToList();
+
+        Assert.Contains(details, d => d.Contains($"STRING_SPLIT needs compatibility level 130; {at} doesn't find it (208).", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains($"REGEXP_MATCHES needs compatibility level 170; {at} doesn't find it (208).", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains($"AI_GENERATE_CHUNKS needs compatibility level 170; {at} doesn't parse it (102).", StringComparison.Ordinal));
+        Assert.Contains(details, d => d.Contains(given, StringComparison.Ordinal));
+        Assert.DoesNotContain(details, d => d.Contains(declared ? "the project's" : "compatibilityLevel", StringComparison.Ordinal));
     }
 
     [Fact]
