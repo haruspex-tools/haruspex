@@ -1191,7 +1191,9 @@ padded with zeros, never NULL ("Binary values" below).
 `Converted_json_stays_json_only_as_its_own_type_or_json` and
 `A_conversion_cuts_or_pads_json_as_any_string_and_varchar_replaces_what_its_code_page_lacks`. The server marks live JSON by its
 type: converted to that same type, or to `json`, it is still JSON, which `FOR JSON` and the constructors nest unescaped;
-converted to any other type, or with any style (even 0), it is text, which they escape. Built JSON (a `FOR JSON` subquery, a
+converted to any other type, or with any style (even 0), it is text, which they escape. Below compatibility level 130 the
+server ignores a style given with the value's own type, a NULL one included, so there the JSON is still JSON
+(`Json_converted_with_a_style_to_its_own_type_is_json_below_level_130_and_text_from_it`). Built JSON (a `FOR JSON` subquery, a
 constructor) is `nvarchar(max)`, a constructor `RETURNING json` is `json`, and `json_query` follows its argument
 (`nvarchar(4000)` over a literal). So:
 
@@ -1199,12 +1201,17 @@ constructor) is `nvarchar(max)`, a constructor `RETURNING json` is `json`, and `
 |---|---|
 | `json` | live JSON of the same shape; JSON text with known content (`WITHOUT_ARRAY_WRAPPER`) made live, as `json_query` makes it. The `json` type parses the text again and writes a float as a number of 10 places (`1.5e-11` as `0.0000000000`, and one of `1e38` or more is refused, 1007), as a constructor `RETURNING json` does (`Json_converted_to_json_rewrites_a_float_as_a_decimal_of_ten_places`); the shape holds because a float in JSON claims no facets |
 | its own type, no style | the same live JSON (`CAST((SELECT … FOR JSON PATH) AS nvarchar(max))`) |
-| `nvarchar(max)` from another type, or with a style | `json-text` with its content, which holds any JSON unchanged |
+| its own type, with a style | at a level known to be 130 or above, as the rows below; at one known to be below, the same live JSON; where the level isn't known, unknown, unless only its text is read |
+| `nvarchar(max)` from another type | `json-text` with its content, which holds any JSON unchanged |
 | any other string type | a string of that type: cut short past its length without an error, `nchar` padded, `varchar` writing `?` for a character its code page lacks |
 | a type that is not a string | not modelled |
 
 Each is null when the JSON is. When live JSON's own type isn't known (`json_query`, a `CASE`), a conversion to `nvarchar(max)`
-or `nvarchar(4000)`, which it may be, is unknown; to any other string type it is a string of that type. **`varchar(max)` holds
+or `nvarchar(4000)`, which it may be, is unknown, but with a style from level 130, where it is text either way; to any other
+string type it is a string of that type. Only the text of a styled conversion is read where it is directly a column the
+statement returns as rows, or under `json_query`, or assigned, so there it is typed whatever the level
+(`Json_converted_with_a_style_is_the_same_text_at_every_level_where_only_its_text_is_read`;
+[decision 0201](../../docs/decisions/0201-a-level-not-known-gives-no-claim-that-is-wrong-at-a-supported-one.md)). **`varchar(max)` holds
 any JSON whose characters its code page has**, but its content isn't claimed: JSON text here is `nvarchar(max)` throughout
 (`Typer.TypeOf`, the joins), so a `varchar(max)` JSON text would need its type carried beside its content; and which
 characters the code page has depends on the database's collation. It is a string of `varchar(max)`.
@@ -1381,11 +1388,12 @@ it cannot. Which expressions round is decided by the types, not the values, exce
 | `/` | the result's scale is below s1 + (p2 − s2) + 1, the dividend's places, the divisor's integer digits and one more, whatever the values: never when the scale is not cut, though 1 / 3 is inexact, nor when it is cut by less (`decimal(10,0) / decimal(20,10)` keeps 18 places of 21) | `Arithmetic.Rounds` |
 | a column of `OPENJSON … WITH` of a decimal type | always: a document's numbers and strings may have any number of places (into `money`, never) | `Typer.OpenJsonColumn` |
 | `AVG` of a decimal, grouped or over a window | always, whatever its places, one value or many, exact or not | `Typer.AverageRounds` |
+| `SIGN` of a `decimal(38,38)` | at a compatibility level not known to be 130 or above, whatever the value: below 130 it is rounded to `decimal(38,37)` first | `Typer.Sign` |
 | a call of a function declared `RETURNS NULL ON NULL INPUT` | an argument rounds into its parameter, which makes the call NULL without running it (`null-input`) | `Typer.MayBeNullInput` |
 
 What never rounds so, under any of the options: a conversion to an integer (it truncates), to `money` or `smallmoney`, to
-`float` or `real`, or from them to a decimal; `ROUND`, `FLOOR`, `CEILING`, `SIGN` and `POWER` of a decimal, which compute their
-own result; `%`; `SUM`; `AVG` of `money` or an integer; `money`'s own arithmetic; `PARSE` and `TRY_PARSE`; `NULLIF`, which
+`float` or `real`, or from them to a decimal; `ROUND`, `FLOOR`, `CEILING`, `SIGN` (but as above) and `POWER` of a decimal, which
+compute their own result; `%`; `SUM`; `AVG` of `money` or an integer; `money`'s own arithmetic; `PARSE` and `TRY_PARSE`; `NULLIF`, which
 returns its first argument. Where the server refuses rather than rounds, nothing is claimed either: a procedure's argument of
 more places, or an `OUTPUT` parameter copied back to fewer, fails (8114) whatever the options, and a column declared
 `NOT NULL` refuses the NULL (515), so a column read later is as its declaration says; one declared `NULL` is nullable already.
@@ -1434,7 +1442,10 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   and no value can round up past them (observed at both ends). Otherwise `arithmetic-overflow`.
 - **`FLOOR` and `CEILING`** of a decimal always fit `decimal(p, 0)` (`CEILING` of `decimal(2,2)` is 1); of `money` at its ends
   they overflow. **`ABS`** overflows `int`, `bigint` and `money` at their least value, not `smallint` (an `int`), a decimal or
-  `smallmoney`. **`SIGN`** never overflows.
+  `smallmoney`. **`SIGN`** never overflows, but below compatibility level 130 it rounds a `decimal(38,38)` to its own
+  `decimal(38,37)` first, so there, and where the level isn't known, it has `precision-loss`
+  (`Sign_of_a_decimal_of_38_places_rounds_it_below_level_130`;
+  [decision 0201](../../docs/decisions/0201-a-level-not-known-gives-no-claim-that-is-wrong-at-a-supported-one.md)).
 - **`POWER(x, y)`** is computed in `float` and converted to x's type: it may overflow it, divide by zero (0 to a negative
   power, 8134), or be outside its domain (a negative to a fractional power, 3623). With a whole literal exponent n of at least
   0 only the overflow is left, and that cannot happen when x's integer digits n times over stay strictly below what the type
@@ -1528,11 +1539,14 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   "What the server folds" below). A CASE or IIF with a result of `nvarchar(max)` JSON built here is typed in four places:
   - **Anywhere**, as JSON text of what its results hold, when every condition compares a table's stored column with a literal
     other than NULL, or tests one for NULL, and the last result is absent, NULL, a string literal or `json_query` of one.
-    `IS NOT NULL` counts only where the project's compatibility level is known to be 160 or above: at 130 to 150, under
+    `IS NOT NULL` counts only where the project's compatibility level is known to be 160 or above: below it, under
     `OPTION (RECOMPILE)`, the server folds it to TRUE wherever it proves the column never NULL, and the constructors and
     aggregates then nest the CASE as JSON
-    (`A_column_proved_not_null_is_folded_in_is_not_null_at_levels_130_to_150_under_recompile_and_then_nests_as_json_outside_for_json`).
-    A folder of scripts records no level; a `.sqlproj`'s `CompatibilityMode` or `DSP` and a `.dacpac` do.
+    (`A_column_proved_not_null_is_folded_in_is_not_null_at_levels_130_to_150_under_recompile_and_then_nests_as_json_outside_for_json`,
+    `A_case_on_is_not_null_of_a_column_proved_not_null_nests_as_json_under_recompile_at_every_level_below_160`).
+    A folder of scripts records no level, so the config file's `compatibilityLevel` declares it
+    ([decision 0200](../../docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md)); a `.sqlproj`'s
+    `CompatibilityMode` or `DSP` and a `.dacpac` do.
   - **Directly a column of `FOR JSON`**, `PATH` or `AUTO`, as JSON text, whatever its conditions and last result, when the first
     condition is never constant ("When it derives a type", below): `FOR JSON` decides how it nests when it derives the type
     (`A_case_directly_a_column_of_for_json_is_text_wherever_its_first_condition_is_not_folded_when_the_type_is_derived`). Not
@@ -1704,7 +1718,7 @@ types: folding changes none of them. The rule for an int's digits above keeps it
 
 Where the plan folds a value, the server's reach differs by place. Only `OPTION (RECOMPILE)` folds a parameter's or a
 variable's value: a procedure `WITH RECOMPILE`, `EXEC … WITH RECOMPILE`, a statement recompiled when a temporary table appears
-and level 170's optional parameter plan optimisation don't. At 130 to 150 under `OPTION (RECOMPILE)` it also folds `IS NOT NULL`
+and level 170's optional parameter plan optimisation don't. Below 160 under `OPTION (RECOMPILE)` it also folds `IS NOT NULL`
 of a column it proves never NULL, from 160 never. And `CHOOSE(1, …)`, or an inline function's column over its parameter called
 with a literal, are folded at 150 and above as written.
 

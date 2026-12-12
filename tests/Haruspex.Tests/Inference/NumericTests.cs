@@ -403,7 +403,7 @@ public class NumericTests
         Assert.Equal(
             """
             a: decimal(6,5)
-            b: decimal(38,37)
+            b: decimal(38,37) precision-loss
             c: int
             e: int
             g: money

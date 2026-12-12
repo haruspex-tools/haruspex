@@ -50,7 +50,8 @@ the range, the type's or a CHECK's, compared exactly. A date or time in JSON is 
 in: seconds always, and a fraction of exactly its scale or none. A value set that is true only under the database's collation is a note, not an enum, because the value that
 arrives may differ in case or trailing spaces. When the IR records the options the callers' sessions were declared to set
 (`source.session`: `ansiWarnings`, `arithAbort`, `concatNullYieldsNull`, `numericRoundAbort`), the header says them too, since
-the schemas are true only for callers that set them; with none declared, it says nothing, as nothing was assumed.
+the schemas are true only for callers that set them; with none declared, it says nothing, as nothing was assumed. So it is with a
+declared compatibility level (`source.compatibilityLevel`) and the packages declared builds (`source.builds`).
 
 What a value looks like depends on how it arrives, and the module follows what actually arrives:
 

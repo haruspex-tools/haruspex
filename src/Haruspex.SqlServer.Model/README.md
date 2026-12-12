@@ -68,8 +68,9 @@ foreach (var table in model.Tables)
   so it is never read as some other collation's.
 - **What the source records of the database itself is kept, and only that.** A source that records the database's settings
   (a DACPAC does) gives its collation, compatibility level and `SET` defaults (`DatabaseSettings`); a folder of scripts
-  doesn't, and `DatabaseModel.Settings` is null. They are recorded, not applied: a column's collation is the one it declares,
-  and a caller's options are the caller's. What the source refers to but couldn't read, such as a referenced package that
+  doesn't, and `DatabaseModel.Settings` is null. The `SET` defaults are recorded, not applied: a caller's options are the
+  caller's. The collation and the level are applied, from `DatabaseModel.DefaultCollation` and
+  `DatabaseModel.CompatibilityLevel`, which hold them where the rest can't be read. What the source refers to but couldn't read, such as a referenced package that
   wasn't found, is listed (`DatabaseModel.Unread`), so a name missing from the model can say where it may be.
 - **An object changed after its definition says so.** When the source changes an object (`ALTER TABLE`, `DROP PROCEDURE`,
   `ALTER FUNCTION`) and doesn't say which runs last, the model records a `Redefinition` rather than applying one. Within one

@@ -9,7 +9,7 @@ namespace Haruspex.Cli;
 /// schema at its own tag (<c>https://haruspex.tools/schemas/v1.2.3/haruspex.schema.json</c>), so that a file it wrote is checked
 /// against what that release reads, whatever <c>main</c> holds later; every other build, a preview's included, names it at
 /// <c>main</c> (<c>schemas/main/</c>), which no tag pins and which moves with the code. The site serves each tag's schemas as that
-/// tag holds them (<see cref="HaruspexSite.Schemas"/>). The IR's schemas name their own version in their file names instead
+/// tag holds them but for their <c>$id</c>, which it makes the address named here (<see cref="HaruspexSite.Schemas"/>, <c>site/schema-id.mjs</c>). The IR's schemas name their own version in their file names instead
 /// (<c>IrJsonSchema.Id</c>), so they need no tag. A release is a build marked so (<see cref="Terminal.IsRelease"/>), as
 /// packaging/npm/README.md says, from the commit tagged <c>v</c> and its version.
 /// </summary>

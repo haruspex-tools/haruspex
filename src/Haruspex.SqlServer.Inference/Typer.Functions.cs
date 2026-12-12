@@ -292,11 +292,11 @@ internal sealed partial class Typer
     {
         var reference = symbol.Syntax;
         var at = At(reference);
-        if (model.Settings?.CompatibilityLevel is < StringSplitLevel and var level)
+        if (model.CompatibilityLevel is < StringSplitLevel and var level)
         {
             return LocalRelationValues.Unknown(Unsupported(
                 IrUnknownReason.UnsupportedSource,
-                $"STRING_SPLIT needs compatibility level {StringSplitLevel}; at the project's, {level}, SQL Server doesn't find it (208).",
+                $"STRING_SPLIT needs compatibility level {StringSplitLevel}; at {LevelSource()}, {level}, SQL Server doesn't find it (208).",
                 at));
         }
 

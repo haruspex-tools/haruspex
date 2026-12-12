@@ -353,7 +353,7 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.Floor, (1, 1), "the argument's type, widened, a decimal of no places", [ArithmeticOverflow], [Rounding, RoundingOverflow], (a, e, s) => a.Numeric(Call(e), s, a.FloorOrCeiling)),
         Typing(ScalarFunctions.Ceiling, (1, 1), "the argument's type, widened, a decimal of no places", [ArithmeticOverflow], [Rounding, RoundingOverflow], (a, e, s) => a.Numeric(Call(e), s, a.FloorOrCeiling)),
         Typing(ScalarFunctions.Abs, (1, 1), "the argument's type, widened", [ArithmeticOverflow], [Rounding, RoundingOverflow], (a, e, s) => a.Numeric(Call(e), s, a.Abs)),
-        Typing(ScalarFunctions.Sign, (1, 1), "the argument's type, widened", [], [Rounding, RoundingOverflow], (a, e, s) => a.Numeric(Call(e), s, a.Sign)),
+        Typing(ScalarFunctions.Sign, (1, 1), "the argument's type, widened", [IrNullRule.PrecisionLoss], [Rounding, RoundingOverflow, "Sign_of_a_decimal_of_38_places_rounds_it_below_level_130"], (a, e, s) => a.Numeric(Call(e), s, a.Sign)),
         Typing(ScalarFunctions.Power, (2, 2), "the first argument's type, a decimal of 38 digits", [ArithmeticOverflow, DomainError], [Floats, "Power_computes_in_float_and_overflows_or_divides_by_zero_as_its_type_allows"], (a, e, s) => a.Numeric(Call(e), s, a.Power)),
         Typing(ScalarFunctions.Square, (1, 1), "float", [ArithmeticOverflow], [Floats, Domains], (a, e, s) => a.Numeric(Call(e), s, a.Square)),
         Typing(ScalarFunctions.Exp, (1, 1), "float", [ArithmeticOverflow], [Floats, Domains], (a, e, s) => a.Numeric(Call(e), s, a.Exp)),

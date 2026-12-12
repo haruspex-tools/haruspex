@@ -4,8 +4,8 @@ This is the specification of haruspex's intermediate representation (the IR) in 
 version 0.49, which reads 0.46, the format reset before haruspex's first release, labels a document 0.47 only when a field's
 side says `optional`, labels it 0.48 only when it holds the definition of an `xml` schema collection or a CLR type, and labels it
 0.49, provisional until the maintainer settles it at the merge, only when a parameter's JSON is inferred or says why it isn't,
-a number is `whole` or has a `step`, a table type's column is JSON text, or a reason's rule is `key-unusable` ("Changelog",
-below): what a document holds,
+a number is `whole` or has a `step`, a table type's column is JSON text, a reason's rule is `key-unusable`, or a source's
+`compatibilityLevel` is given ("Changelog", below): what a document holds,
 what each part claims, and what a program that writes or reads one must do. *Must*,
 *must not* and *may* have their usual meanings. The format's JSON Schema, generated from the model, is
 [`schemas/ir`](../../schemas/ir/README.md), a file per version, each at an address that names it; the reasons behind the format are in the
@@ -135,7 +135,8 @@ A **document** is a JSON text, UTF-8 without a byte order mark, whose root is an
 of program handle one.
 
 **A writer** (a front end, or a tool that transforms documents):
-- must write `irVersion` as `"0.48"` for a document that holds a definition in `xmlSchemaCollections`, `clrTypes` or
+- must write `irVersion` as `"0.49"` for a document that holds anything 0.49 added ("Changelog", below), as `"0.48"` for any other
+  that holds a definition in `xmlSchemaCollections`, `clrTypes` or
   `assemblies`, as `"0.47"` for any other in which a field's side says `optional`, and as `"0.46"` for the rest, and a document
   that this page and the schema allow;
 - should name the build that wrote it (`source.writtenBy`), as every document haruspex's command line writes does, and must name
@@ -189,6 +190,7 @@ of program handle one.
   before 0.49;
 - must refuse a reason whose rule is `key-unusable` in a document labelled before 0.49, by the path of its `rule`;
 - must refuse a table type's column whose `type` is JSON text in a document labelled before 0.49, by the path of its `type`;
+- must refuse a source's `compatibilityLevel` that is no whole number above 0, and one in a document labelled before 0.49;
 - must refuse a binary value with a `format`, or with any facet but `length` or `maxLength`, and a binary value's length in
   `utf16` or with an `encoding`;
 - must refuse an XML value with a `format` or with any facet;
@@ -405,6 +407,12 @@ can't say ([decision 0120](../../docs/decisions/0120-an-extract-s-key-constraint
 and must not be written empty. A baseline lists its own. It is an assumption the claims rest on, as `session` is, so a comparison
 reports a package listed in one document and not the other, at `source.builds["sales.dacpac"]` (or the baseline's)
 ([decision 0122](../../docs/decisions/0122-the-ir-records-the-packages-declared-builds.md)).
+
+`source.compatibilityLevel` (0.49) is the database's compatibility level as the config file declares it, a whole number above 0
+such as `120`, for a source that doesn't record one, such as a folder of scripts. Every claim in the document assumes it. It is left
+out when none is declared, and when the source records its own level, which is used instead: a declared level that wasn't used isn't
+an assumption. A baseline has its own. A comparison reports it changing, at `source.compatibilityLevel` (or the baseline's)
+([decision 0200](../../docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md)).
 
 `source.paths` (0.32) lists the folders of a source read from several folders of scripts as one database, each by its name as
 found on disk, relative to the config file's folder, with `/`: in the case the disk has it, as each location and `files` name
@@ -724,9 +732,10 @@ from declared finds each kind here.
 | a claim made over what was inferred | an entry in `overrides`, by its `setting`: `not-null`, `type`, `exact-values`, `results`, `column-json`, `endpoint-json`, `parameter-json` or `function-json` ("Unknowns and overrides", above) |
 | the JSON a column, an endpoint, a parameter or a CLR function holds | the declarations themselves, under `declarations`: `columns`, `endpoints`, `parameters` and `functions`, each with the hash of every file it read ("Column declarations", "Endpoint declarations", "Parameter declarations" and "Function declarations", below) |
 | that a package was built from a project, so its keys are enforced | `source.builds`, and the baseline's ("A document", above) |
+| the database's compatibility level, where its source doesn't record it | `source.compatibilityLevel`, and the baseline's ("A document", above) |
 | what the callers' sessions set | `source.session` ("A document", above) |
 
-The first four are claims about values; the last two are premises every claim in the document rests on, written once in `source`.
+The first four are claims about values; the last three are premises every claim in the document rests on, written once in `source`.
 
 ## Paths
 
@@ -1127,7 +1136,9 @@ the null rule `key-unusable` on 10 Dec 2026, within 0.49 too, and a document in 
 and a number's `step` facet on 10 Dec 2026 (6n-i), within 0.49 too, and a document in which a number has one is labelled 0.49
 ("Facets", above; [decision 0194](../../docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md));
 and a table type's column of JSON text on 10 Dec 2026, within 0.49 too, and a document in which one is labelled 0.49 ("Table
-types", above; [decision 0196](../../docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md))
+types", above; [decision 0196](../../docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md));
+and a source's `compatibilityLevel` on 12 Dec 2026, within 0.49 too, and a document whose source or baseline has one is labelled
+0.49 ("A document", above; [decision 0200](../../docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md))
 ([decision 0163](../../docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)).
 
 *Widened in place* (5 Dec 2026, in 0.48). The null rule `out-of-range` ("Null reasons", above) says that it covers a name or an

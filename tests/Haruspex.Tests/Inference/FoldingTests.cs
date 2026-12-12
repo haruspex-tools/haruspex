@@ -150,7 +150,7 @@ public partial class FoldingTests
     public void A_case_over_json_on_is_not_null_is_typed_only_at_a_level_known_to_be_160_or_above(int? level, bool typed)
     {
         // A_column_proved_not_null_is_folded_in_is_not_null_at_levels_130_to_150_under_recompile_and_then_nests_as_json_outside_for_json:
-        // at 130 to 150 the server may fold IS NOT NULL to TRUE, and json_object then nests the CASE as JSON. A folder of
+        // below 160 the server may fold IS NOT NULL to TRUE, and json_object then nests the CASE as JSON. A folder of
         // scripts records no level; a project records one. IS NULL is never folded to TRUE that way, so it is text at any level.
         const string Body = """
             CREATE PROCEDURE dbo.p AS
@@ -193,7 +193,7 @@ public partial class FoldingTests
         {
             Assert.IsType<IrUnknownType>(a);
             var why = level is null ? "the scripts don't record the database's level" : $"the project's level is {level}";
-            Assert.Contains(doc.Unknowns, u => u.Detail.Contains("130 to 150 under OPTION (RECOMPILE)", StringComparison.Ordinal) && u.Detail.Contains(why, StringComparison.Ordinal));
+            Assert.Contains(doc.Unknowns, u => u.Detail.Contains("below compatibility level 160 under OPTION (RECOMPILE)", StringComparison.Ordinal) && u.Detail.Contains(why, StringComparison.Ordinal));
         }
     }
 

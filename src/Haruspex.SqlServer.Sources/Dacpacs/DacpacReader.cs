@@ -48,7 +48,7 @@ public static class DacpacReader
         // Each other database the package refers to, read with the packages of its own database; its references to a third
         // database are recorded, not followed (decision 0040).
         var databases = others.ToDictionary(o => o.Key, o => OtherDatabase(o.Key, o.Value, packages, diagnostics), StringComparer.OrdinalIgnoreCase);
-        var model = own.ToModel(PackageReader.Settings(root), unread, databases);
+        var model = own.ToModel(PackageReader.Settings(root), unread, databases).WithLevel(root.CompatibilityMode);
         diagnostics.AddRange(CaseVariants.In(model));
         return new DacpacReadResult(model, new LoadedPackage(root.Name, root.Path, root.Sha256), [.. packages.References], [.. diagnostics])
         {
@@ -77,6 +77,6 @@ public static class DacpacReader
         var unread = packages.ReadInto(declarations, [root], null, quiet: name.Equals(Master, StringComparison.OrdinalIgnoreCase));
         declarations.SettleSynonyms();
         diagnostics.AddRange(declarations.Diagnostics);
-        return declarations.ToModel(PackageReader.Settings(root), unread);
+        return declarations.ToModel(PackageReader.Settings(root), unread).WithLevel(root.CompatibilityMode);
     }
 }

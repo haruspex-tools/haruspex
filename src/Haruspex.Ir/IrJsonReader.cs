@@ -253,7 +253,7 @@ public static class IrJsonReader
         {
             throw new IrFormatException(
                 "$.irVersion",
-                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, or a value may be null for a key it can't use, and in this one none does. One in which none does is labelled {document.Version}.");
+                $"is \"{version}\", which labels a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, a value may be null for a key it can't use, or a source's compatibility level is declared, and in this one none does. One in which none does is labelled {document.Version}.");
         }
 
         if (document.HoldsUserTypeDefinitions)
@@ -662,7 +662,7 @@ public static class IrJsonReader
         return key;
     }
 
-    /// <summary>A source's own properties: its dialect, its package and references, the packages declared builds, and the callers' session.</summary>
+    /// <summary>A source's own properties: its dialect, its package and references, the packages declared builds, the compatibility level declared and the callers' session.</summary>
     private static IrSource DocumentSource(IrJsonObject json)
     {
         var source = new IrSource(json.String("dialect"))
@@ -670,6 +670,7 @@ public static class IrJsonReader
             WrittenBy = json.OptionalObject("writtenBy") is { } build ? Build(build) : null,
             Path = json.OptionalString("path"),
             Paths = Paths(json),
+            CompatibilityLevel = CompatibilityLevel(json),
             Session = Session(json.OptionalObject("session")),
             Files = Files(json.OptionalObject("files")),
             Package = Package(json),
@@ -677,6 +678,13 @@ public static class IrJsonReader
         };
         return source with { Builds = Builds(json, source) };
     }
+
+    /// <summary>The database's declared compatibility level (0.49), left out when none is declared, and never 0.</summary>
+    private static int? CompatibilityLevel(IrJsonObject json) => json.OptionalCount("compatibilityLevel") switch
+    {
+        0 => throw new IrFormatException(json.PathOf("compatibilityLevel"), "is 0, which is no compatibility level: one that isn't declared is left out."),
+        var level => level,
+    };
 
     /// <summary>The build that wrote a source's claims (0.30): its version, never empty, and its commit when it knew it.</summary>
     private static IrBuild Build(IrJsonObject json)
