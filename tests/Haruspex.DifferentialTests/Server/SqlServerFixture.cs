@@ -290,17 +290,37 @@ public sealed class SqlServerFixture : IAsyncLifetime
     {
         await RequireAsync().ConfigureAwait(false);
         var room = await rooms.EnterAsync(token).ConfigureAwait(false);
-        var connection = new SqlConnection(WriteConnectionString(room.Database));
+        try
+        {
+            return await WriteInAsync(room.Database, room, token).ConfigureAwait(false);
+        }
+        catch
+        {
+            room.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>A room no other session is given until it is disposed, for a test of what one write session leaves the next.</summary>
+    internal async Task<RoomPool.Room> RoomAsync(CancellationToken token)
+    {
+        await RequireAsync().ConfigureAwait(false);
+        return await rooms.EnterAsync(token).ConfigureAwait(false);
+    }
+
+    /// <summary>A write session in the room <paramref name="database"/>, which its caller holds; disposing the session disposes <paramref name="pass"/>.</summary>
+    internal async Task<WriteSession> WriteInAsync(string database, IDisposable? pass, CancellationToken token)
+    {
+        var connection = new SqlConnection(WriteConnectionString(database));
         try
         {
             await connection.OpenAsync(token).ConfigureAwait(false);
             var transaction = (SqlTransaction)await connection.BeginTransactionAsync(token).ConfigureAwait(false);
-            return new WriteSession(connection, transaction, room);
+            return new WriteSession(connection, transaction, pass);
         }
         catch
         {
             await connection.DisposeAsync().ConfigureAwait(false);
-            room.Dispose();
             throw;
         }
     }

@@ -48,6 +48,8 @@ So **no session that writes shares a database with any other session**:
   reader does. A room is made the first time every room so far is taken, up to one a processor (xunit runs that many tests
   at once), and is handed to the next write session once the last has rolled back. The mssql driver in Node, which
   connects by itself, takes a room the same way (`SqlServerFixture.DriverAsync`).
+- A session that sends `EXECUTE AS` gives its connection back to no one: an error before the `REVERT` would leave it
+  impersonating, and SQL Server kills such a session when the next test takes it.
 - `No_test_opens_a_connection_of_its_own` fails if a file outside the fixture names `SqlConnection`,
   `SqlClientFactory` or `DbProviderFactories`. It is there to catch a mistake, not to stop someone set on
   going around it.
