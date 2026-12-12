@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using DotNet.Testcontainers.Containers;
 using Haruspex.DifferentialTests.Server;
@@ -368,7 +369,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
         return System.Text.Json.JsonSerializer.Serialize(new
         {
             server = comma < 0 ? source : source[..comma],
-            port = comma < 0 ? 1433 : int.Parse(source[(comma + 1)..], System.Globalization.CultureInfo.InvariantCulture),
+            port = comma < 0 ? 1433 : int.Parse(source[(comma + 1)..], CultureInfo.InvariantCulture),
             user = builder.UserID,
             password = builder.Password,
             database = builder.InitialCatalog,
@@ -478,7 +479,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
         try
         {
-            RecentLeftovers = await DropLeftoversAsync().ConfigureAwait(false);
+            RecentLeftovers = await DropLeftoversAsync(DatabasePrefix, TimeSpan.FromDays(1)).ConfigureAwait(false);
 
             // DisposeAsync is not always reached when the process is stopped by SIGTERM (an IDE's stop button,
             // `timeout`, `docker stop`), so the databases are also dropped then, and at process exit. The handlers are
@@ -564,7 +565,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// taken its list none is created: the check and the naming are one step, so no CREATE can slip in between the drop's
     /// list and its end (seen on 25 Nov 2026: rooms a SIGTERM caught while being made were left behind).
     /// </summary>
-    private async Task CreateAsync(string name, string? collation = null)
+    internal async Task CreateAsync(string name, string? collation = null)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (creating)
@@ -666,11 +667,15 @@ public sealed class SqlServerFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// Drops databases left by earlier runs whose process was killed before it could drop them. Only ones more
-    /// than a day old, so a run going on at the same time against the same server keeps its database. Returns the
-    /// younger ones, which the tests name as a warning so a leftover is noticed at once.
+    /// Drops databases left by earlier runs whose process was killed before it could drop them, and withdraws the trust of
+    /// any assembly they left. Only ones older than <paramref name="age"/>, a day when a run starts, so a run going on at the
+    /// same time against the same server keeps its database. Returns the younger ones, which the tests name as a warning so a
+    /// leftover is noticed at once.
     /// </summary>
-    private async Task<IReadOnlyList<string>> DropLeftoversAsync()
+    /// <param name="prefix">How the names begin.</param>
+    /// <param name="age">How old one must be to be dropped.</param>
+    /// <returns>The databases not dropped, as they are not that old.</returns>
+    internal async Task<IReadOnlyList<string>> DropLeftoversAsync(string prefix, TimeSpan age)
     {
         var leftovers = new List<string>();
         var recent = new List<string>();
@@ -678,9 +683,10 @@ public sealed class SqlServerFixture : IAsyncLifetime
         {
             await connection.OpenAsync().ConfigureAwait(false);
             await using var command = new SqlCommand(
-                "SELECT name, CASE WHEN create_date < DATEADD(day, -1, GETDATE()) THEN 1 ELSE 0 END FROM sys.databases WHERE name LIKE @prefix AND source_database_id IS NULL ORDER BY name;",
+                "SELECT name, CASE WHEN create_date < DATEADD(second, -@age, GETDATE()) THEN 1 ELSE 0 END FROM sys.databases WHERE name LIKE @prefix AND source_database_id IS NULL ORDER BY name;",
                 connection);
-            command.Parameters.AddWithValue("@prefix", DatabasePrefix.Replace("_", "[_]", StringComparison.Ordinal) + "%");
+            command.Parameters.AddWithValue("@prefix", prefix.Replace("_", "[_]", StringComparison.Ordinal) + "%");
+            command.Parameters.AddWithValue("@age", (int)age.TotalSeconds);
             await using var reader = await command.ExecuteReaderAsync().ConfigureAwait(false);
             while (await reader.ReadAsync().ConfigureAwait(false))
                 (reader.GetInt32(1) == 1 ? leftovers : recent).Add(reader.GetString(0));
@@ -690,7 +696,9 @@ public sealed class SqlServerFixture : IAsyncLifetime
             await DropAsync(name).ConfigureAwait(false);
 
         // And the trust of any assembly whose database a killed run dropped without withdrawing it.
-        await ExecuteOnMasterAsync(WithdrawTrusts($"description LIKE N'{DatabasePrefix.TrimEnd('_').Replace("_", "[_]", StringComparison.Ordinal)}%' AND create_date < DATEADD(day, -1, SYSUTCDATETIME())")).ConfigureAwait(false);
+        await ExecuteOnMasterAsync(WithdrawTrusts(string.Create(
+            CultureInfo.InvariantCulture,
+            $"description LIKE N'{prefix.TrimEnd('_').Replace("_", "[_]", StringComparison.Ordinal)}%' AND create_date < DATEADD(second, -{(int)age.TotalSeconds}, SYSUTCDATETIME())"))).ConfigureAwait(false);
         return recent;
     }
 
