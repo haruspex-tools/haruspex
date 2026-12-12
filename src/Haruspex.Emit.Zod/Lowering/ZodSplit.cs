@@ -1,6 +1,6 @@
 using Haruspex.Collections;
+using Haruspex.Emit.TypeScript.Planning;
 using Haruspex.Emit.Zod.Model;
-using Haruspex.Emit.Zod.Planning;
 using Haruspex.Ir;
 
 namespace Haruspex.Emit.Zod.Lowering;
@@ -27,7 +27,7 @@ internal static class ZodSplit
     /// <param name="plan">The whole module's plan.</param>
     /// <param name="modules">The document split into modules.</param>
     /// <param name="sharedModule">The specifier a module imports the shared file by.</param>
-    public static EquatableMap<string, ZodModule> Lower(ZodPlan plan, IrModules modules, string sharedModule)
+    public static EquatableMap<string, ZodModule> Lower(TypeScriptPlan<ZodOptions> plan, IrModules modules, string sharedModule)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(modules);
@@ -50,11 +50,11 @@ internal static class ZodSplit
                 throw new InvalidOperationException($"The file of {file} refers to {stray}, which the file of {declaredIn[stray]} declares; a module may import only the shared file.");
 
             var imports = plan.Imports
-                .Select(i => new ZodImport(i.From, [.. i.Names.Where(names.Contains)]))
+                .Select(i => new TypeScriptImport(i.From, [.. i.Names.Where(names.Contains)]))
                 .Where(i => i.Names.Count > 0)
                 .ToList();
             if (elsewhere.Count > 0)
-                imports.Add(new ZodImport(sharedModule, [.. elsewhere]));
+                imports.Add(new TypeScriptImport(sharedModule, [.. elsewhere]));
             var folds = expressions.OfType<ZodExpression.Canonical>().Select(c => c.Fold).ToHashSet(StringComparer.Ordinal);
             var leavesOutNullKeys = ZodLowering.LeavesOutNullKeys(plan.Document, placed.Where(p => p.Home == file).SelectMany(p => p.Types));
             var header = ZodLowering.Header(plan.Document.Source, plan.Document.Version, declarations, leavesOutNullKeys).ToList();

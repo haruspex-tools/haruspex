@@ -79,4 +79,4 @@ on 9 Dec 2026, choosing parameters only.
 `check` gives a user is one the generated code keeps.
 
 **In the code:** `DeclaredSchema.Bound` in the config reader; `JsonNumber` and `DeclaredSchemaCheck.Number`; `Facets.Declared` and
-`Facets.OnTheGrid`, `TypeLowering.Declaring` and `ZodPlan.DeclaredOnlyTypes` in the Zod emitter.
+`Facets.OnTheGrid`, `TypeLowering.Declaring` and `TypeScriptPlan.DeclaredOnlyTypes` in the Zod emitter.

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 
@@ -36,9 +37,25 @@ public class NamedVersionsTests
 
         Assert.Equal(Pinned("zod"), least);
         Assert.Contains($"export const leastZod = \"{least}\";", File.ReadAllText(Path.Combine(RepositoryPaths.Root, "packaging", "npm", "packages.mjs")), StringComparison.Ordinal);
-        Assert.Contains("peerDependencies: { zod: `>=${leastZod} <5` }", File.ReadAllText(Path.Combine(RepositoryPaths.Root, "packaging", "npm", "packages.mjs")), StringComparison.Ordinal);
+        Assert.Contains("peerDependencies: { zod: `>=${leastZod} <5`, ", File.ReadAllText(Path.Combine(RepositoryPaths.Root, "packaging", "npm", "packages.mjs")), StringComparison.Ordinal);
         Assert.Contains($"[Zod](https://zod.dev) {least} or a later 4.x", File.ReadAllText(Path.Combine(RepositoryPaths.Root, "README.md")), StringComparison.Ordinal);
         Assert.Contains($"The module needs zod {least} or a later 4.x", File.ReadAllText(Path.Combine(RepositoryPaths.Root, "docs", "quick-start.md")), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The least Valibot the Valibot module is sound on is the one the emit check pins, so every observation of what Valibot accepts
+    /// was made on it, and the npm package's peer range and the README state the same one.
+    /// </summary>
+    [Fact]
+    public void The_least_valibot_is_the_pinned_one_and_every_place_states_it()
+    {
+        var least = ValibotEmitter.LeastValibot;
+        var packages = File.ReadAllText(Path.Combine(RepositoryPaths.Root, "packaging", "npm", "packages.mjs"));
+
+        Assert.Equal(Pinned("valibot"), least);
+        Assert.Contains($"export const leastValibot = \"{least}\";", packages, StringComparison.Ordinal);
+        Assert.Contains("valibot: `>=${leastValibot} <2` }", packages, StringComparison.Ordinal);
+        Assert.Contains($"[Valibot](https://valibot.dev) {least} or a later 1.x", File.ReadAllText(Path.Combine(RepositoryPaths.Root, "README.md")), StringComparison.Ordinal);
     }
 
     /// <summary>

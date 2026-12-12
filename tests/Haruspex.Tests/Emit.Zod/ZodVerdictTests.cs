@@ -20,7 +20,7 @@ public class ZodVerdictTests
     private static readonly IrFactSource Check = new(IrFactSourceKind.Check, "dbo.ck");
 
     /// <summary>Each case's type, by name: a row of one key, <c>v</c>, of this scalar, in this encoding.</summary>
-    private static readonly Dictionary<string, (IrEncoding Encoding, IrScalar Scalar)> Types = new(StringComparer.Ordinal)
+    internal static readonly Dictionary<string, (IrEncoding Encoding, IrScalar Scalar)> Types = new(StringComparer.Ordinal)
     {
         ["BigRow"] = (IrEncoding.Rowset, BigInt(new IrBound("-9223372036854775808", true, Type), new IrBound("9223372036854775807", true, Type))),
         ["AtLeastZeroRow"] = (IrEncoding.Rowset, BigInt(new IrBound("0", true, Check), new IrBound("9223372036854775807", true, Type))),
@@ -42,7 +42,7 @@ public class ZodVerdictTests
 
     private static IrScalar DateTime(IrScalarKind kind, IrFormat? format, string? sql) => new(kind, format, sql);
 
-    private static readonly (string Type, JsonNode? Value, bool Accepted)[] Cases =
+    internal static readonly (string Type, JsonNode? Value, bool Accepted)[] Cases =
     [
         // A bigint in a row: the digits a JavaScript bigint's toString() writes, in its type's range.
         ("BigRow", "0", true),
@@ -141,13 +141,13 @@ public class ZodVerdictTests
             new JsonArray([.. Cases.Where(c => Types[c.Type].Encoding == IrEncoding.Json).Select(c => Case("definition", c.Type, c.Value, c.Accepted))]));
 
     /// <summary>A procedure for each type, returning rows of it, so that each type has a schema of its own under its name.</summary>
-    private static IrDocument Document() => new(
+    internal static IrDocument Document() => new(
         new IrSource("tsql"),
         [.. Types.Select(t => new IrObject($"s.{t.Key}", t.Key[..^"Row".Length], IrObjectKind.Procedure, "p.sql:1:1", [], [new IrResult(t.Value.Encoding, new IrArray(new IrRef(t.Key)), [])]))],
         Types.ToDictionary(t => t.Key, t => new IrObjectType([new IrField("v", t.Value.Scalar, IrPresence.Always, [])])),
         []);
 
-    private static JsonObject Case(string kind, string name, JsonNode? value, bool accepted) => new()
+    internal static JsonObject Case(string kind, string name, JsonNode? value, bool accepted) => new()
     {
         [kind] = name,
         ["value"] = new JsonObject { ["v"] = value?.DeepClone() },
@@ -155,12 +155,12 @@ public class ZodVerdictTests
     };
 
     /// <summary>Runs <c>schema-verdicts.mjs</c> on <paramref name="cases"/> against <paramref name="text"/>, written as <paramref name="file"/>.</summary>
-    private static void Verdicts(string file, string text, JsonArray cases)
+    internal static void Verdicts(string file, string text, JsonArray cases)
     {
         EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the schemas' verdicts were not observed");
         EmitCheckPackage.EnsureInstalled(RepositoryPaths.EmitCheck);
 
-        // Under accept/, which git ignores, so that the module's import of zod resolves to the package's own.
+        // Under accept/, which git ignores, so that the module's import of zod or valibot resolves to the package's own.
         var folder = Path.Combine(RepositoryPaths.EmitCheck, "accept", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try

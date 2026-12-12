@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
-using Haruspex.Emit.Zod;
+using Haruspex.Emit.TypeScript;
 using Haruspex.Schemas;
 using Haruspex.Tests.Schemas;
 

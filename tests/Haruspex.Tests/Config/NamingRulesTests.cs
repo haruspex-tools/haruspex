@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using Haruspex.Emit.Zod;
+using Haruspex.Emit.TypeScript;
 
 namespace Haruspex.Tests.Config;
 

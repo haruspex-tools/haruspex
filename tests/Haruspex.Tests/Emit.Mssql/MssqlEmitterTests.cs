@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Haruspex.Diagnostics;
 using Haruspex.Emit.Mssql;
 using Haruspex.Emit.Mssql.Planning;
+using Haruspex.Emit.TypeScript;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 

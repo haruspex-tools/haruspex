@@ -14,6 +14,8 @@
     <Project Path="src/Haruspex.Config/Haruspex.Config.csproj" />
     <Project Path="src/Haruspex.Yaml/Haruspex.Yaml.csproj" />
     <Project Path="src/Haruspex.Schemas/Haruspex.Schemas.csproj" />
+    <Project Path="src/Haruspex.Emit.TypeScript/Haruspex.Emit.TypeScript.csproj" />
+    <Project Path="src/Haruspex.Emit.Valibot/Haruspex.Emit.Valibot.csproj" />
     <Project Path="src/Haruspex.Emit.Zod/Haruspex.Emit.Zod.csproj" />
     <Project Path="src/Haruspex.Emit.JsonSchema/Haruspex.Emit.JsonSchema.csproj" />
     <Project Path="src/Haruspex.Emit.Mssql/Haruspex.Emit.Mssql.csproj" />

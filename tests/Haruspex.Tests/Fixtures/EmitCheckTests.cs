@@ -1,5 +1,9 @@
+using System.Text;
 using Haruspex.Cli;
+using Haruspex.Diagnostics;
 using Haruspex.Emit.Mssql;
+using Haruspex.Emit.TypeScript;
+using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 
@@ -31,6 +35,50 @@ public class EmitCheckTests
         Assert.True(
             EmitCheckPackage.TryRun("node", [Path.Combine("node_modules", "typescript", "bin", "tsc"), "--noEmit", "-p", "tsconfig.nodenext.json"], RepositoryPaths.EmitCheck, out var nodeOutput, out var nodeWhy),
             $"tsc rejected the generated modules under nodenext ({nodeWhy}):\n{nodeOutput}");
+    }
+
+    /// <summary>
+    /// A plant: the part of a recursive type the Valibot module writes out by hand, wider than its schema. TypeScript can't infer a
+    /// recursive schema's type, so the module writes that part (<c>ValibotPrinter</c>), and nothing ties it to the schema: an
+    /// annotation of a wider type compiles. The parity file (<see cref="Parity"/>) compares it with Zod's inferred type, and fails.
+    /// </summary>
+    [Fact]
+    public void A_recursive_type_written_wider_than_its_schema_fails_the_parity_check()
+    {
+        EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the recursive type's plant was not compiled");
+        EmitCheckPackage.EnsureInstalled(RepositoryPaths.EmitCheck);
+        var document = Fixture.All.Single(f => f.Name == "trees").Ir;
+        var module = ValibotEmitter.Emit(document).Expected();
+        const string Written = "  components?: ComponentsNode[] | undefined\n";
+        Assert.Contains(Written, module, StringComparison.Ordinal);
+        var planted = module.Replace(Written, "  components?: ComponentsNode[] | string | undefined\n", StringComparison.Ordinal);
+
+        // Under accept/, which git ignores, so that the modules' imports resolve to the package's own; compiled as the generated
+        // modules are, by a config that extends theirs.
+        var folder = Path.Combine(RepositoryPaths.EmitCheck, "accept", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "trees.valibot.ts"), planted);
+            File.WriteAllText(Path.Combine(folder, "trees.zod.ts"), ZodEmitter.Emit(document).Expected());
+            File.WriteAllText(Path.Combine(folder, "trees.parity.ts"), Parity("trees", module));
+            File.WriteAllText(Path.Combine(folder, "tsconfig.json"), """{ "extends": "../../tsconfig.nodenext.json", "include": ["*.ts"] }""");
+            var tsc = Path.Combine(RepositoryPaths.EmitCheck, "node_modules", "typescript", "bin", "tsc");
+            Assert.False(EmitCheckPackage.TryRun("node", [tsc, "--noEmit", "-p", "."], folder, out var output, out _), "tsc accepted a recursive type wider than its schema.");
+            Assert.Contains("trees.parity.ts", output, StringComparison.Ordinal);
+            Assert.Contains("ComponentsNodeAgrees", output.Split('\n').First(l => l.Contains("trees.parity.ts", StringComparison.Ordinal)) + File.ReadAllLines(Path.Combine(folder, "trees.parity.ts"))[LineOf(output)], StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>The 0-based line of the parity file tsc reports first, from its <c>trees.parity.ts(line,column)</c>.</summary>
+    private static int LineOf(string output)
+    {
+        var at = output.IndexOf("trees.parity.ts(", StringComparison.Ordinal) + "trees.parity.ts(".Length;
+        return int.Parse(output[at..output.IndexOf(',', at)], System.Globalization.CultureInfo.InvariantCulture) - 1;
     }
 
     /// <summary>
@@ -69,7 +117,10 @@ public class EmitCheckTests
             $"A generated function did not run as documented against the test double ({why}):\n{output}");
     }
 
-    /// <summary>Every fixture's module in <c>generated</c> under <paramref name="package"/>.</summary>
+    /// <summary>
+    /// Every fixture's module in <c>generated</c> under <paramref name="package"/>, Zod's and Valibot's, each with the functions that
+    /// import it; and, where the package compiles them, each fixture's parity file (<see cref="Parity"/>).
+    /// </summary>
     private static void WriteGenerated(string package)
     {
         // Emptied first, so a module left by an earlier run, of a fixture since renamed or removed, can't pass for one.
@@ -85,6 +136,7 @@ public class EmitCheckTests
             File.WriteAllText(Path.Combine(generated, $"{fixture.Name}.zod.ts"), ZodEmitter.Emit(fixture.Ir).Expected());
             var options = new MssqlOptions { SchemaModule = $"./{fixture.Name}.zod.js", IsReserved = TypeScriptNames.IsReserved };
             File.WriteAllText(Path.Combine(generated, $"{fixture.Name}.mssql.ts"), MssqlEmitter.Emit(fixture.Ir, options).Expected());
+            WriteValibot(generated, fixture.Name, fixture.Ir, package == RepositoryPaths.EmitCheck);
         }
 
         // A module combined with a baseline, of the forms only combining writes: keys that may be left out whatever their value,
@@ -94,12 +146,32 @@ public class EmitCheckTests
             Path.Combine(generated, "combined.mssql.ts"),
             MssqlEmitter.Emit(Combined(), new MssqlOptions { SchemaModule = "./combined.zod.js", IsReserved = TypeScriptNames.IsReserved }).Expected());
 
+        WriteValibot(generated, "combined", Combined(), package == RepositoryPaths.EmitCheck);
+
         // Procedures named as the module's own helpers and the global types it writes, which must still compile.
         File.WriteAllText(Path.Combine(generated, "names.zod.ts"), ZodEmitter.Emit(HelperNames()).Expected());
+        // Valibot is imported as a namespace, v, which a declaration can't share (TypeScriptPlannerTests): the rest are its names, and
+        // a key of any JSON value, so that the module's schema of one must take a name the procedure jsonValue leaves it.
+        var names = HelperNames();
+        var types = names.Types.ToDictionary(t => t.Key, t => t.Key == "JsonValueRow" ? t.Value with { Fields = [.. t.Value.Fields, new IrField("doc", new IrAnyJson(), IrPresence.Always, [])] } : t.Value, StringComparer.Ordinal);
+        var valibotNames = ValibotEmitter.Emit(names with { Objects = [.. names.Objects.Where(o => o.Name != "v")], Types = types }).Expected();
+        Assert.Contains("const jsonValue2: v.GenericSchema<jsonValue2>", valibotNames, StringComparison.Ordinal);
+        File.WriteAllText(Path.Combine(generated, "names.valibot.ts"), valibotNames);
 
         // The mapping helper, which is the same for every module, once: src/mapping-usage.ts checks it against the fixtures' types,
         // and the lint holds it to the rules every generated file meets.
         File.WriteAllText(Path.Combine(generated, HaruspexCli.MappingFileName), MappingModule.Text);
+
+        // The same checks against the Valibot modules' types, which the helper works on as it does on Zod's: a folder of its own,
+        // which only tsconfig.json compiles, as it does src/.
+        if (package == RepositoryPaths.EmitCheck)
+        {
+            Directory.CreateDirectory(Path.Combine(generated, "valibot"));
+            var usage = File.ReadAllText(Path.Combine(package, "src", "mapping-usage.ts"))
+                .Replace("from '../generated/", "from '../", StringComparison.Ordinal)
+                .Replace(".zod'", ".valibot'", StringComparison.Ordinal);
+            File.WriteAllText(Path.Combine(generated, "valibot", "mapping-usage.ts"), usage);
+        }
 
         // A project fixture through the CLI, with its config file: the shop's strict objects, overrides and an import
         // that tsconfig.json maps to src/shop-types.ts.
@@ -110,6 +182,55 @@ public class EmitCheckTests
             var exitCode = HaruspexCli.Run(["generate", "--out", Path.Combine(generated, fixture.Name)], output, error, fixture.Folder);
             Assert.True(exitCode == 0, error.ToString());
         }
+
+        // The shop's Valibot module, whose override imports the application's own schema: under "valibot" that is a Valibot
+        // schema, so the import is pointed at the Valibot one (src/shop-types.valibot.ts), and the module must use it as it is.
+        var shop = ValibotEmitter.Emit(Fixture.Named("shop").Ir).Expected();
+        Assert.Contains("from '@shop/types'", shop, StringComparison.Ordinal);
+        File.WriteAllText(Path.Combine(generated, "shop-imports.valibot.ts"), shop.Replace("from '@shop/types'", "from '@shop/valibot-types'", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// <paramref name="name"/>'s Valibot module, <c>name.valibot.ts</c>, with the functions that import it, <c>name.valibot-mssql.ts</c>,
+    /// the same functions as Zod's: they check through Standard Schema, which both libraries implement. With
+    /// <paramref name="parity"/>, its parity file too.
+    /// </summary>
+    private static void WriteValibot(string generated, string name, IrDocument document, bool parity)
+    {
+        var module = ValibotEmitter.Emit(document).Expected();
+        File.WriteAllText(Path.Combine(generated, $"{name}.valibot.ts"), module);
+        var options = new MssqlOptions { SchemaModule = $"./{name}.valibot.js", IsReserved = TypeScriptNames.IsReserved };
+        File.WriteAllText(Path.Combine(generated, $"{name}.valibot-mssql.ts"), MssqlEmitter.Emit(document, options).Expected());
+        if (parity)
+            File.WriteAllText(Path.Combine(generated, $"{name}.parity.ts"), Parity(name, module));
+    }
+
+    /// <summary>
+    /// A file that compiles only where every type <paramref name="name"/>'s Valibot module exports and its Zod module's type of the
+    /// same name accept each other's values: the two are read from the same IR by separate code, so a type one of them gets wrong,
+    /// such as a recursive type's written-out part wider than its schema (<c>ValibotPrinter</c>), shows as a difference. A brand
+    /// is each library's own marker on a string, so each is read, at any depth, as the plain string it marks.
+    /// </summary>
+    internal static string Parity(string name, string valibotModule)
+    {
+        var types = valibotModule.Split('\n').Where(l => l.StartsWith("export type ", StringComparison.Ordinal))
+            .Select(l => l["export type ".Length..l.IndexOf(' ', "export type ".Length)]).ToList();
+        var text = new StringBuilder()
+            .Append("// Each type of the Valibot module and the Zod module's of the same name accept each other's values.\n")
+            .Append("import type * as v from 'valibot'\n")
+            .Append("import type * as z from 'zod'\n")
+            .Append("import type * as V from './").Append(name).Append(".valibot.js'\n")
+            .Append("import type * as Z from './").Append(name).Append(".zod.js'\n\n")
+            .Append("type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false\n")
+            .Append("type Expect<T extends true> = T\n\n");
+        // Only a module that brands needs the brands read away, which a type of any JSON value, recursive, would take too deep (TS2589).
+        var brands = valibotModule.Contains("v.brand(", StringComparison.Ordinal);
+        if (brands)
+            text.Append("type Plain<T> = T extends z.$brand<'Xml'> | v.Brand<'Xml'> ? string : T extends Date | Buffer ? T : T extends object ? { [K in keyof T]: Plain<T[K]> } : T\n");
+        var (open, close) = brands ? ("Plain<", ">") : ("", "");
+        foreach (var type in types)
+            text.Append("export type ").Append(type).Append("Agrees = Expect<Same<").Append(open).Append("V.").Append(type).Append(close).Append(", ").Append(open).Append("Z.").Append(type).Append(close).Append(">>\n");
+        return text.ToString();
     }
 
     /// <summary>
@@ -124,7 +245,7 @@ public class EmitCheckTests
     {
         const string Tables = "CREATE TABLE names.item (id int NOT NULL PRIMARY KEY, state varchar(10) COLLATE Latin1_General_100_CI_AS NOT NULL CHECK (state IN ('open', 'shut')));";
         string[] pascal = ["fold", "record", "map", "set", "array", "readonly_array", "partial", "promise", "object", "string", "date", "buffer", "json"];
-        string[] camel = ["z", "json_text", "canonical_of", "canonical_form", "folds"];
+        string[] camel = ["z", "json_text", "canonical_of", "canonical_form", "folds", "v", "json_value", "is_multiple_of"];
         var procedures = string.Join(
             "\nGO\n",
             pascal.Concat(camel).Select(name =>
@@ -169,7 +290,15 @@ public class EmitCheckTests
     /// however many it checks, and still checks each: <c>src/json-text-once.mjs</c> counts the calls.
     /// </summary>
     [Fact]
-    public void The_json_text_helper_builds_its_content_s_schema_once_however_many_values_it_checks()
+    public void The_json_text_helper_builds_its_content_s_schema_once_however_many_values_it_checks() =>
+        BuiltOnce("zod", ZodEmitter.Emit);
+
+    /// <summary>The Valibot module's helper is built on the first value checked too, and kept.</summary>
+    [Fact]
+    public void The_valibot_json_text_helper_builds_its_content_s_schema_once_however_many_values_it_checks() =>
+        BuiltOnce("valibot", ValibotEmitter.Emit);
+
+    private static void BuiltOnce(string library, Func<IrDocument, Outcome<string>> emit)
     {
         EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the JSON text helper was not run");
         EmitCheckPackage.EnsureInstalled(RepositoryPaths.EmitCheck);
@@ -178,7 +307,7 @@ public class EmitCheckTests
             [new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [], [new IrResult(IrEncoding.Rowset, new IrArray(new IrRef("PRow")), [])])],
             new Dictionary<string, IrObjectType> { ["PRow"] = new([new IrField("v", new IrJsonText(new IrAnyJson()), IrPresence.Always, [])]) },
             []);
-        var module = ZodEmitter.Emit(document).Expected();
+        var module = emit(document).Expected();
         Assert.Contains("const jsonText = ", module, StringComparison.Ordinal);
 
         // Under accept/, which git ignores, so that the module's import of zod resolves to the package's own.
@@ -188,7 +317,7 @@ public class EmitCheckTests
         {
             File.WriteAllText(Path.Combine(folder, "module.ts"), module + "export { jsonText }\n");
             Assert.True(
-                EmitCheckPackage.TryRun("node", [Path.Combine("src", "json-text-once.mjs"), folder], RepositoryPaths.EmitCheck, out var output, out var why),
+                EmitCheckPackage.TryRun("node", [Path.Combine("src", "json-text-once.mjs"), folder, library], RepositoryPaths.EmitCheck, out var output, out var why),
                 $"The JSON text helper built its content other than once ({why}):\n{output}");
         }
         finally

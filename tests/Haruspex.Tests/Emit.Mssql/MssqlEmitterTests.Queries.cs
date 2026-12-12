@@ -1,5 +1,5 @@
 using Haruspex.Emit.Mssql;
-using Haruspex.Emit.Zod;
+using Haruspex.Emit.TypeScript;
 using Haruspex.Ir;
 
 namespace Haruspex.Tests.Emit.Mssql;

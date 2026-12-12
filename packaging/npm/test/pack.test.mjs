@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { committed } from "../licenses.mjs";
 import { pack } from "../pack.mjs";
-import { leastZod, mainManifest, platformManifest, stageMain } from "../packages.mjs";
+import { leastValibot, leastZod, mainManifest, platformManifest, stageMain } from "../packages.mjs";
 import { previewVersion } from "../version.mjs";
 
 const require = createRequire(import.meta.url);
@@ -90,10 +90,10 @@ test("the main package lists every platform package as an optional dependency at
   assert.equal(manifest.license, "Apache-2.0");
 });
 
-test("the main package asks for the least zod the module is sound on, and only where the project has zod", () => {
+test("the main package asks for the least zod and valibot the modules are sound on, and only where the project has them", () => {
   const manifest = mainManifest(version);
-  assert.deepEqual(manifest.peerDependencies, { zod: `>=${leastZod} <5` });
-  assert.deepEqual(manifest.peerDependenciesMeta, { zod: { optional: true } });
+  assert.deepEqual(manifest.peerDependencies, { zod: `>=${leastZod} <5`, valibot: `>=${leastValibot} <2` });
+  assert.deepEqual(manifest.peerDependenciesMeta, { zod: { optional: true }, valibot: { optional: true } });
 });
 
 test("a platform package is installed only where its binary runs", () => {

@@ -175,6 +175,8 @@
           "Haruspex.Diagnostics": "[0.0.0-preview, )",
           "Haruspex.Emit.JsonSchema": "[0.0.0-preview, )",
           "Haruspex.Emit.Mssql": "[0.0.0-preview, )",
+          "Haruspex.Emit.TypeScript": "[0.0.0-preview, )",
+          "Haruspex.Emit.Valibot": "[0.0.0-preview, )",
           "Haruspex.Emit.Zod": "[0.0.0-preview, )",
           "Haruspex.Ir": "[0.0.0-preview, )",
           "Haruspex.Schemas": "[0.0.0-preview, )",
@@ -217,10 +219,27 @@
           "Haruspex.Ir": "[0.0.0-preview, )"
         }
       },
+      "haruspex.emit.typescript": {
+        "type": "Project",
+        "dependencies": {
+          "Haruspex.Collections": "[0.0.0-preview, )",
+          "Haruspex.Diagnostics": "[0.0.0-preview, )",
+          "Haruspex.Ir": "[0.0.0-preview, )"
+        }
+      },
+      "haruspex.emit.valibot": {
+        "type": "Project",
+        "dependencies": {
+          "Haruspex.Diagnostics": "[0.0.0-preview, )",
+          "Haruspex.Emit.TypeScript": "[0.0.0-preview, )",
+          "Haruspex.Ir": "[0.0.0-preview, )"
+        }
+      },
       "haruspex.emit.zod": {
         "type": "Project",
         "dependencies": {
           "Haruspex.Diagnostics": "[0.0.0-preview, )",
+          "Haruspex.Emit.TypeScript": "[0.0.0-preview, )",
           "Haruspex.Ir": "[0.0.0-preview, )"
         }
       },

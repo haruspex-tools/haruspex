@@ -1,3 +1,4 @@
+using Haruspex.Emit.TypeScript.Planning;
 using Haruspex.Emit.Zod.Model;
 using Haruspex.Emit.Zod.Printing;
 using static Haruspex.Emit.Zod.Model.ZodExpression;
@@ -84,7 +85,7 @@ public class ZodPrinterTests
     {
         var module = new ZodModule(
             ["First line.", "Second line."],
-            [new ZodImport("./it's", ["A", "B"])],
+            [new TypeScriptImport("./it's", ["A", "B"])],
             JsonTextHelper: true,
             [new ZodDeclaration("Get", "s.get: returns rows\n*/ evil.", Z("unknown"))]);
 

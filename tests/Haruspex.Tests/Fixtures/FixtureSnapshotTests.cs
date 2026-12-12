@@ -1,5 +1,6 @@
 using Haruspex.Cli;
 using Haruspex.Emit.JsonSchema;
+using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 using Haruspex.Tests.Cli;
@@ -9,7 +10,7 @@ namespace Haruspex.Tests.Fixtures;
 
 /// <summary>
 /// What haruspex must produce from each fixture, kept in the fixture's <c>expected/</c> folder: for a fixture checked per
-/// procedure, one snapshot each of the IR, the Zod and the JSON Schema per procedure; for a project for the CLI, the files
+/// procedure, one snapshot each of the IR, the Zod, the Valibot and the JSON Schema per procedure; for a project for the CLI, the files
 /// <c>haruspex generate</c> writes with its config. A snapshot is a claim about what SQL Server returns, so a change to one
 /// is reviewed against the engine's behaviour, never accepted unread.
 /// </summary>
@@ -26,8 +27,8 @@ public class FixtureSnapshotTests
         Directory.GetFiles(folder).Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal)
             .Select(file => (file, Path.GetFileNameWithoutExtension(file), Path.GetExtension(file).TrimStart('.')));
 
-    /// <summary>What each of a procedure's snapshots ends with: its IR, its Zod and its JSON Schema.</summary>
-    private static readonly string[] SnapshotSuffixes = [".ir.verified.json", ".zod.verified.ts", ".jsonschema.verified.json"];
+    /// <summary>What each of a procedure's snapshots ends with: its IR, its Zod, its Valibot and its JSON Schema.</summary>
+    private static readonly string[] SnapshotSuffixes = [".ir.verified.json", ".zod.verified.ts", ".valibot.verified.ts", ".jsonschema.verified.json"];
 
     /// <summary>Every fixture procedure, with its fixture. Procedure ids are unique across fixtures.</summary>
     private static readonly Dictionary<string, Fixture> FixtureOf =
@@ -44,7 +45,7 @@ public class FixtureSnapshotTests
     [MemberData(nameof(FixtureNames))]
     public void The_fixture_loads_without_diagnostics(string fixture) => Assert.Empty(Fixture.Named(fixture).Project.Diagnostics);
 
-    // Each procedure has its three snapshots, and each snapshot a procedure: a renamed or deleted procedure leaves no
+    // Each procedure has its four snapshots, and each snapshot a procedure: a renamed or deleted procedure leaves no
     // reviewed file behind that nothing checks.
     [Theory]
     [MemberData(nameof(FixtureNames))]
@@ -54,6 +55,7 @@ public class FixtureSnapshotTests
         var procedures = Fixture.Named(fixture).Project.Procedures.Select(p => p.ToString()).Order(StringComparer.Ordinal).ToList();
         Assert.Equal(procedures, Snapshots(expected, ".ir.verified.json"));
         Assert.Equal(procedures, Snapshots(expected, ".zod.verified.ts"));
+        Assert.Equal(procedures, Snapshots(expected, ".valibot.verified.ts"));
         Assert.Equal(procedures, Snapshots(expected, ".jsonschema.verified.json"));
         Assert.DoesNotContain(Reviewed(expected), f => !SnapshotSuffixes.Any(suffix => f.EndsWith(suffix, StringComparison.Ordinal)));
     }
@@ -92,6 +94,12 @@ public class FixtureSnapshotTests
     [MemberData(nameof(Procedures))]
     public void Each_procedure_emits_the_reviewed_zod(string procedure) =>
         Snapshot.Match(ZodEmitter.Emit(IrJsonReader.Read(IrJsonWriter.Write(Infer(procedure)))).Expected(), FixtureOf[procedure].Expected, $"{procedure}.zod", "ts");
+
+    // The Valibot is emitted from the IR as its file gives it back, as the Zod is.
+    [Theory]
+    [MemberData(nameof(Procedures))]
+    public void Each_procedure_emits_the_reviewed_valibot(string procedure) =>
+        Snapshot.Match(ValibotEmitter.Emit(IrJsonReader.Read(IrJsonWriter.Write(Infer(procedure)))).Expected(), FixtureOf[procedure].Expected, $"{procedure}.valibot", "ts");
 
     // The JSON Schema is emitted from the IR as its file gives it back, as the Zod is.
     [Theory]

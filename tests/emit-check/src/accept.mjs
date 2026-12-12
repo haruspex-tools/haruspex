@@ -1,6 +1,7 @@
-// Runs real output through the generated Zod: the differential tests' acceptance check
-// (Haruspex.DifferentialTests/ZodAcceptanceTests.cs) writes a folder holding a fixture's generated module and
-// cases.json, the output of every run of the fixture, and calls this with the folder. Exit code 1 when any schema
+// Runs real output through the generated Zod or Valibot: the differential tests' acceptance checks
+// (Haruspex.DifferentialTests/ZodAcceptanceTests.cs, ValibotAcceptanceTests.cs) write a folder holding a fixture's generated
+// module and cases.json, the output of every run of the fixture, and call this with the folder. Each schema is run through
+// Standard Schema's validate, which both libraries implement and the generated functions call. Exit code 1 when any schema
 // rejects its run's output.
 //
 // cases.json is { "module": "<file>.zod.ts", "strictModule": "<file>.zod.ts", "cases": [{ "run", "schema", "value" }] },
@@ -10,12 +11,12 @@
 // mssql driver delivers them, with dates as { "$date": "…" } turned into Date objects here, and binary values as
 // { "$bytes": "<base64>" } into Buffers.
 //
-// A schema must also keep every key of the output: z.object strips the keys it doesn't know, and every key SQL Server
+// A schema must also keep every key of the output: z.object and v.object strip the keys they don't know, and every key SQL Server
 // writes is one the IR knows, so a dropped key means the parse took the wrong variant of a union (a row of a superset
 // read by a subset), which would hide a column from the application without an error.
 //
 // That check can't see inside JSON text, whose content a refinement parses and throws away, so a key the schema names wrongly
-// there, left out when null, would pass. strictModule, the same IR emitted with ZodObjects.Strict, closes every object: it
+// there, left out when null, would pass. strictModule, the same IR emitted with ZodObjects.Strict (ValibotObjects.Strict), closes every object: it
 // accepts only what the default module does and refuses a key it doesn't list, wherever it is.
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -51,18 +52,21 @@ const dropped = (input, output, at) => {
 let rejected = 0
 for (const { run, schema, value } of cases) {
   for (const { label, schemas } of modules) {
-    const result = schemas[schema].safeParse(value)
-    const lost = result.success ? dropped(value, result.data, '') : []
+    const result = schemas[schema]['~standard'].validate(value)
+    const success = result.issues === undefined
+    const lost = success ? dropped(value, result.value, '') : []
     if (lost.length > 0) {
       rejected++
       console.log(`${run}: ${schema}${label} accepted the output but dropped ${lost.slice(0, 10).join(', ')}`)
-    } else if (!result.success) {
+    } else if (!success) {
       rejected++
       console.log(`${run}: ${schema}${label} rejected the output:`)
-      for (const issue of result.error.issues.slice(0, 10)) {
-        // Zod 4 leaves the value out of an issue unless asked, so it is looked up by the issue's path.
-        const got = issue.path.reduce((v, key) => (v == null ? v : v[key]), value)
-        console.log(`  ${issue.path.join('.')}: ${issue.message} (got ${JSON.stringify(got)})`)
+      for (const issue of result.issues.slice(0, 10)) {
+        // A path's segment is a key or, in Valibot's, { key }. Zod 4 leaves the value out of an issue unless asked, so it is
+        // looked up by the issue's path.
+        const keys = (issue.path ?? []).map((segment) => (typeof segment === 'object' ? segment.key : segment))
+        const got = keys.reduce((v, key) => (v == null ? v : v[key]), value)
+        console.log(`  ${keys.join('.')}: ${issue.message} (got ${JSON.stringify(got)})`)
       }
     }
   }

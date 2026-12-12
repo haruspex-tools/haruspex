@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>What the TypeScript schema emitters share: TypeScript's reserved names, numbers as JavaScript reads them, and the plan of a module.</Description>
+  </PropertyGroup>
+  <!-- Shared by the emitters of TypeScript validators, each of which writes its own library's code. It reads only the IR, and
+       knows no validator: neither emitter refers to the other, only both to this. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Haruspex.Emit.Valibot" />
+    <InternalsVisibleTo Include="Haruspex.Emit.Zod" />
+    <InternalsVisibleTo Include="Haruspex.Tests" />
+    <ProjectReference Include="..\Haruspex.Collections\Haruspex.Collections.csproj" />
+    <ProjectReference Include="..\Haruspex.Diagnostics\Haruspex.Diagnostics.csproj" />
+    <ProjectReference Include="..\Haruspex.Ir\Haruspex.Ir.csproj" />
+  </ItemGroup>
+</Project>

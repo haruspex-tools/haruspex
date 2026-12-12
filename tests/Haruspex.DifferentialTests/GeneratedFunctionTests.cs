@@ -24,7 +24,14 @@ public class GeneratedFunctionTests(SqlServerFixture server)
 
     [Theory]
     [MemberData(nameof(Fixtures))]
-    public async Task Every_run_returns_through_its_generated_function(string fixture)
+    public Task Every_run_returns_through_its_generated_function(string fixture) => EveryRun(fixture, valibot: false);
+
+    /// <summary>The same, with the Valibot module beside the functions, as <c>"emit": ["valibot", "mssql"]</c> writes it.</summary>
+    [Theory]
+    [MemberData(nameof(Fixtures))]
+    public Task Every_run_returns_through_its_generated_function_over_the_valibot_module(string fixture) => EveryRun(fixture, valibot: true);
+
+    private async Task EveryRun(string fixture, bool valibot)
     {
         var document = Fixture.Named(fixture).Ir;
         var runs = Runs.All.Where(r => r.Fixture == fixture).ToList();
@@ -35,7 +42,7 @@ public class GeneratedFunctionTests(SqlServerFixture server)
         foreach (var (setup, batch) in batches.Where(b => b.Runs.Count > 0))
         {
             var calls = batch.Select(r => Call(document.Objects.Single(o => o.Id == r.Procedure), r)).ToList();
-            var responses = await GeneratedFunctions.RunAsync(server, document, setup, calls, TestContext.Current.CancellationToken);
+            var responses = await GeneratedFunctions.RunAsync(server, document, setup, calls, TestContext.Current.CancellationToken, valibot: valibot);
             failed.AddRange(responses.Where(r => r.Error is not null).Select(r => $"{r.Name}: {r.Error!.Name}: {r.Error.Message}"));
         }
 

@@ -23,7 +23,7 @@ The first digit is the step, and the hundreds group a step's codes by what they 
 | HAR30xx | reading the config file | `ConfigCodes` |
 | HAR31xx | the JSON Schemas and OpenAPI documents it names; from HAR3150, warnings about a keyword or format in one that isn't checked | `ConfigCodes` |
 | HAR40xx, HAR41xx, HAR42xx, HAR43xx | applying the config file: selection, overrides and declarations, declared results, naming | `ConfigCodes` |
-| HAR50xx, HAR51xx, HAR52xx | emitting: Zod, JSON Schema, the `mssql` module | `ZodCodes`, `JsonSchemaCodes`, `MssqlCodes` |
+| HAR50xx, HAR51xx, HAR52xx | emitting: Zod, JSON Schema, the `mssql` module | `TypeScriptCodes`, `JsonSchemaCodes`, `MssqlCodes` |
 | HAR60xx | the command line and files | `CliCodes` |
 
 A gap in the numbers is a code no release carried, removed rather than retired, whose number is never given out again
@@ -201,7 +201,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR5005](HAR5005.md) | error | A type read both as rows and as JSON |
 | [HAR5006](HAR5006.md) | error | A procedure's parameters' name is taken |
 | [HAR5007](HAR5007.md) | error | A result set's name can't be a key |
-| [HAR5008](HAR5008.md) | error | A key Zod can't check |
+| [HAR5008](HAR5008.md) | error | A key a schema can't check |
 | [HAR5009](HAR5009.md) | error | A column the driver can't hand over |
 | [HAR5101](HAR5101.md) | error | One name for two definitions |
 | [HAR5201](HAR5201.md) | error | A procedure's function can't take its name |

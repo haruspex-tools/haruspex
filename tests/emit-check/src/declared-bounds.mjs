@@ -1,7 +1,7 @@
 // Runs doubles through a generated module's parameters schemas, each of one parameter declared to hold JSON with a bounded
 // or whole number, and writes what each decides and the text it would send: the evidence that the generated check of a declared bound
 // gives the declaration's own verdict on the text JSON.stringify writes. Called by DeclaredBoundsAgreementTests as
-// `node src/declared-bounds.mjs <folder>`, the folder holding module.ts, a generated Zod module, and cases.json,
+// `node src/declared-bounds.mjs <folder>`, the folder holding module.ts, a generated Zod or Valibot module, and cases.json,
 // { "schemas": [{ "schema", "key", "form" }], "values": [hex] }: each schema an export of the module, the parameter's key, and
 // whether the number is sent as { "v": number } ("object") or [number] ("array"); each value a double's 64 bits in hexadecimal,
 // so that no digit is lost on the way. Writes verdicts.json beside them: for each schema, for each value, [accepted, text],
@@ -25,8 +25,9 @@ const doubles = values.map((hex) => {
 const verdicts = schemas.map(({ schema, key, form }) =>
   doubles.map((x) => {
     const sent = form === 'object' ? { v: x } : [x]
-    const result = module[schema].safeParse({ [key]: sent })
-    return result.success ? [true, result.data[key]] : [false, JSON.stringify(sent)]
+    // Through Standard Schema, which both libraries implement and the generated functions call.
+    const result = module[schema]['~standard'].validate({ [key]: sent })
+    return result.issues === undefined ? [true, result.value[key]] : [false, JSON.stringify(sent)]
   }),
 )
 

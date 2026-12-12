@@ -42,6 +42,8 @@
     <ProjectReference Include="..\Haruspex.SqlServer.Sources\Haruspex.SqlServer.Sources.csproj" />
     <ProjectReference Include="..\Haruspex.SqlServer.Inference\Haruspex.SqlServer.Inference.csproj" />
     <ProjectReference Include="..\Haruspex.Config\Haruspex.Config.csproj" />
+    <ProjectReference Include="..\Haruspex.Emit.TypeScript\Haruspex.Emit.TypeScript.csproj" />
+    <ProjectReference Include="..\Haruspex.Emit.Valibot\Haruspex.Emit.Valibot.csproj" />
     <ProjectReference Include="..\Haruspex.Emit.Zod\Haruspex.Emit.Zod.csproj" />
     <ProjectReference Include="..\Haruspex.Emit.JsonSchema\Haruspex.Emit.JsonSchema.csproj" />
     <ProjectReference Include="..\Haruspex.Emit.Mssql\Haruspex.Emit.Mssql.csproj" />

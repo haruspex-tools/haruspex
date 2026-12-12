@@ -50,5 +50,5 @@ object's prototype rather than adding a key, so the schema had no such key. Obse
 array the driver hands over for the other names, so writing either would be confidently wrong. A refusal names the key and
 the fix, an alias, which costs one word of SQL. None of these names is one a real column is likely to have.
 
-**In the code:** `TypeScriptNames.IsUnusableKey`, `TypeScriptNames.IsInheritedMember`, `ZodPlanner.RequireUsableKeys`,
-`ZodPlanner.RequireDriverColumns`, and the parameter check in `FunctionPlanner.Plan`.
+**In the code:** `TypeScriptNames.IsUnusableKey`, `TypeScriptNames.IsInheritedMember`, `TypeScriptPlanner.RequireUsableKeys`,
+`TypeScriptPlanner.RequireDriverColumns`, and the parameter check in `FunctionPlanner.Plan`.

@@ -16,7 +16,7 @@ public class DeclaredIntegerAgreementTests
     /// Each declared integer: alone, with bounds on either side (inclusive, exclusive, fractional, past 2^53 and past 1e21), nullable,
     /// of each format the generated check doesn't already hold to whole numbers, and listing values, fractions among them.
     /// </summary>
-    private static readonly string[] Integers =
+    internal static readonly string[] Integers =
     [
         """{ "type": "integer" }""",
         """{ "type": "integer", "minimum": 0, "exclusiveMaximum": 256 }""",
@@ -45,7 +45,7 @@ public class DeclaredIntegerAgreementTests
     /// subnormal doubles; and random ones, as bits (any magnitude), as whole numbers of any size, and as short decimals.
     /// </summary>
 #pragma warning disable CA5394 // A seeded Random gives the same values on every run, which is the point; nothing here is secret.
-    private static List<double> Values(Random random)
+    internal static List<double> Values(Random random)
     {
         var values = new List<double> { 0, -0.0, double.Epsilon, -double.Epsilon, 0.5, -0.5, 1.5, 2.5, 255.5, 1e-7 };
         double[] wholes =

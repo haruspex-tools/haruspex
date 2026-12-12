@@ -1,7 +1,8 @@
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
+using Haruspex.Emit.TypeScript.Planning;
 using Haruspex.Emit.Zod.Lowering;
-using Haruspex.Emit.Zod.Planning;
+using Haruspex.Emit.Zod.Model;
 using Haruspex.Emit.Zod.Printing;
 using Haruspex.Ir;
 
@@ -13,7 +14,7 @@ namespace Haruspex.Emit.Zod;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Three stages, each with one job: <see cref="ZodPlanner"/> decides what is declared, in what order and under what names;
+/// Three stages, each with one job: <see cref="TypeScriptPlanner"/> decides what is declared, in what order and under what names;
 /// <see cref="ZodLowering"/> turns each IR type into a small model of Zod expressions; <see cref="ZodPrinter"/> writes the
 /// model as TypeScript, and is the only stage that knows its syntax. The guide argues for the split:
 /// <c>docs/internals/11-emitting-code.md</c>.
@@ -34,19 +35,19 @@ public static class ZodEmitter
     public const string LeastZod = "4.6.7";
 
     /// <summary>Emits the module with the default options.</summary>
-    /// <returns>The module's text; or, when the document can't be written as TypeScript, every refusal (<see cref="ZodCodes"/>).</returns>
+    /// <returns>The module's text; or, when the document can't be written as TypeScript, every refusal (<see cref="TypeScript.TypeScriptCodes"/>).</returns>
     public static Outcome<string> Emit(IrDocument document) => Emit(document, new ZodOptions());
 
     /// <summary>Emits the module.</summary>
     /// <returns>
     /// The module's text; or, when the document can't be written as TypeScript (a name that is not an identifier, an import
-    /// that clashes), every refusal (<see cref="ZodCodes"/>). The plan refuses before anything is built.
+    /// that clashes), every refusal (<see cref="TypeScript.TypeScriptCodes"/>). The plan refuses before anything is built.
     /// </returns>
     public static Outcome<string> Emit(IrDocument document, ZodOptions options)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(options);
-        return ZodPlanner.Plan(document, options).Select(plan => ZodPrinter.Print(ZodLowering.Lower(plan)));
+        return TypeScriptPlanner.Plan(document, options, ZodModule.ZodName).Select(plan => ZodPrinter.Print(ZodLowering.Lower(plan)));
     }
 
     /// <summary>
@@ -61,7 +62,7 @@ public static class ZodEmitter
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(modules);
-        return ZodPlanner.Plan(document, options)
+        return TypeScriptPlanner.Plan(document, options, ZodModule.ZodName)
             .Select(plan => ZodSplit.Lower(plan, modules, options.SharedModule).ToEquatableMap(m => m.Key, m => ZodPrinter.Print(m.Value)));
     }
 }
