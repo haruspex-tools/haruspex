@@ -2,6 +2,9 @@
 
 **Date:** 16 Nov 2026
 
+**Amended** by [decision 0202](0202-a-decimal-sent-is-held-to-its-places-exactly.md): the Zod module checks a decimal's places
+exactly, where it had a tolerance.
+
 **Decision.** A procedure's parameter keeps its declared type's facts in the IR (a length, digits, a range), in the
 database's default collation, as a column of that type would. They are true of the value inside the body, since SQL Server
 converts what a caller sends to the declared type. And they are the rule a client checks a value against before sending

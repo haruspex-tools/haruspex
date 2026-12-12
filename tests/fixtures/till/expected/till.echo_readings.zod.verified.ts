@@ -6,11 +6,24 @@
 //   elsewhere n bounds the length from above.
 import { z } from 'zod'
 
+// Whether the number JSON.stringify writes for a value is a multiple of digits * 10 ** exponent, exactly: the text's digits and
+// exponent are read as whole numbers, so nothing is rounded.
+const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean => {
+  const parts = /^-?(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(String(value))
+  if (parts === null) return false
+  const fraction = parts[2] ?? ''
+  const units = BigInt((parts[1] ?? '') + fraction)
+  const power = Number(parts[3] ?? '0') - fraction.length
+  return power >= exponent
+    ? (units * 10n ** BigInt(power - exponent)) % digits === 0n
+    : units % (digits * 10n ** BigInt(exponent - power)) === 0n
+}
+
 /** A row of the table type till.reading_list, as a table-valued parameter sends it. */
 export const ReadingListRowSchema = z.strictObject({
   taken_on: z.iso.date(),
   taken_at: z.iso.datetime({ local: true }).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/, { error: "Expected a datetime2(0) such as 2026-11-16T08:30:00, in whole seconds and no offset" }).nullable(),
-  amount: z.number().min(-999.99).max(999.99).multipleOf(1e-2).nullable(),
+  amount: z.number().min(-999.99).max(999.99).refine((value) => isMultipleOf(value, 1n, -2), { error: "Not a multiple of 0.01" }).nullable(),
   token: z.guid().nullable(),
   flagged: z.boolean().nullable(),
   total: z.union([z.int(), z.bigint().min(-9223372036854775808n).max(9223372036854775807n), z.string().regex(/^-?\d{1,19}$/).refine((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, { error: "Outside the range of bigint" })]).nullable(),

@@ -50,6 +50,24 @@ public class ParameterAcceptanceTests(SqlServerFixture server)
         Of("decimal(5,2)", "Decimal", 1.234, Expected.Changed, 5, 2),
         Of("decimal(5,2)", "Decimal", 999.995, Expected.Changed, 5, 2),
         Of("decimal(5,2)", "Decimal", 1000, Expected.Changed, 5, 2),
+
+        // A place too many that is tiny beside the value, which Zod's multipleOf takes by its tolerance and the server rounds away,
+        // with the values on the step nearest each, and numbers JavaScript writes with an exponent.
+        Of("decimal(5,2)", "Decimal", 1e-46, Expected.Changed, 5, 2),
+        Of("decimal(5,2)", "Decimal", 0, Expected.Kept, 5, 2),
+        Of("decimal(5,2)", "Decimal", 0.01, Expected.Kept, 5, 2),
+        Of("decimal(5,2)", "Decimal", 1.0500000000000003, Expected.Changed, 5, 2),
+        Of("decimal(5,2)", "Decimal", 1.05, Expected.Kept, 5, 2),
+        Of("decimal(18,6)", "Decimal", 2390270291.3619576, Expected.Changed, 18, 6),
+        Of("decimal(18,6)", "Decimal", 2390270291.361957, Expected.Kept, 18, 6),
+        Of("decimal(18,6)", "Decimal", 2390270291.361958, Expected.Kept, 18, 6),
+        Of("decimal(9,7)", "Decimal", 1e-7, Expected.Kept, 9, 7),
+        Of("decimal(9,7)", "Decimal", 1.5e-7, Expected.Changed, 9, 7),
+        Of("decimal(38,0)", "Decimal", 1e21, Expected.Kept, 38, 0),
+        Of("money", "Decimal", 18327737855.72499, Expected.Changed, 19, 4),
+        Of("money", "Decimal", 18327737855.7249, Expected.Kept, 19, 4),
+        Of("money", "Decimal", 18327737855.725, Expected.Kept, 19, 4),
+        Of("smallmoney", "Decimal", 1.0500000000000003, Expected.Changed, 10, 4),
         Of("money", "Decimal", 1.2345, Expected.Kept, 19, 4),
         Of("money", "Decimal", 1.23456, Expected.Changed, 19, 4),
         Of("smallmoney", "Decimal", 214748.3647, Expected.Kept, 10, 4),
@@ -207,8 +225,7 @@ public class ParameterAcceptanceTests(SqlServerFixture server)
         return type switch
         {
             "nchar" or "char" => kept.TrimEnd(' ') == text.TrimEnd(' '),
-            "decimal" or "money" or "smallmoney" or "tinyint" or "smallint" or "int" or "bigint" =>
-                decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && decimal.Parse(kept, NumberStyles.Float, CultureInfo.InvariantCulture) == d,
+            "decimal" or "money" or "smallmoney" or "tinyint" or "smallint" or "int" or "bigint" => ExactNumber.Same(text, kept),
             "float" => double.Parse(kept, CultureInfo.InvariantCulture) == double.Parse(text, CultureInfo.InvariantCulture),
             "uniqueidentifier" => Guid.TryParse(text, out var g) && Guid.Parse(kept, CultureInfo.InvariantCulture) == g,
             "date" => DateOnly.TryParse(text, CultureInfo.InvariantCulture, out var day) && DateOnly.Parse(kept, CultureInfo.InvariantCulture) == day,

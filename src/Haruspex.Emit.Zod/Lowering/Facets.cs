@@ -28,7 +28,10 @@ namespace Haruspex.Emit.Zod.Lowering;
 /// every precision and scale, including 0.07, 1.1 and 123.45 (a one-off sweep of ten million found none either),
 /// and the differential tests run every seeded JSON result through the generated schemas.
 /// Past about 2^50 steps the tolerance exceeds half a step and the check accepts anything, which is weaker, never
-/// wrong.</para>
+/// wrong. That is so of what is read. Of what is sent it would be wrong: the tolerance takes a value with a place too many, which the
+/// server rounds without an error (1.0500000000000003 to <c>decimal(5,2)</c>). So a decimal sent, as a parameter, a table-valued
+/// parameter's column or a parameter's JSON, has its step checked exactly, on the digits of the text its double writes
+/// (<see cref="MultipleOfStep"/>): docs/decisions/0202-a-decimal-sent-is-held-to-its-places-exactly.md.</para>
 /// <para><b>Rowsets.</b> The mssql (tedious) driver builds a decimal or money value as a double from its integer
 /// parts and divides by a power of ten. That is the nearest double only while the integer fits in 2^53 (precision
 /// 15 or less); beyond it the double may land a little past a bound, so for wider types bounds and values are
@@ -36,7 +39,8 @@ namespace Haruspex.Emit.Zod.Lowering;
 /// can refuse anything. While the integer is below 2^53 and the scale is 22 or less, the driver divides two exact doubles, so
 /// its value is the double <c>JSON.parse</c> gives, which the sweep covers. Past 2^53 the ratio to the step is so large that
 /// Zod's tolerance accepts every value. Only a scale above 22 adds a rounding, since 10^s is then not a double, and
-/// <c>multiple-of.mjs</c> divides as the driver does at each such scale. The differential tests hand rowset values to the
+/// <c>multiple-of.mjs</c> divides as the driver does at each such scale. The exact check would refuse some of those, so it is
+/// never written on a row. The differential tests hand rowset values to the
 /// schemas as SqlClient reads them, converted to the nearest double, not through the driver's arithmetic.</para>
 /// <para><b>Bigints in rowsets.</b> A bigint arrives as the string of its digits (observed:
 /// <c>MssqlDriverObservationTests.A_rowset_bigint_arrives_as_the_text_of_its_digits</c>), so it is checked as text: digits in the
@@ -143,7 +147,7 @@ internal static partial class Facets
     /// <summary>A number as it arrives in <paramref name="json"/> or a row, with its range, step and value set as checks.</summary>
     /// <param name="scalar">The number.</param>
     /// <param name="json">Whether it is read from JSON, rather than a row.</param>
-    /// <param name="sent">Whether it is JSON a caller sends as a parameter's inferred content.</param>
+    /// <param name="sent">Whether a caller sends it: a parameter, a table-valued parameter's column, or a parameter's inferred JSON.</param>
     /// <param name="declared">Whether it is JSON a caller sends as a parameter's declared content, which no result reads.</param>
     public static ZodExpression Number(IrScalar scalar, bool json, bool sent = false, bool declared = false)
     {
@@ -153,7 +157,7 @@ internal static partial class Facets
         var upper = facets?.Max is { From.Kind: IrFactSourceKind.Declared } max ? max : null;
         if (facets is not null && (lower is not null || upper is not null))
             facets = facets with { Min = lower is null ? facets.Min : null, Max = upper is null ? facets.Max : null };
-        return Stepped(Whole(Declared(Unstated(scalar, facets, json, sent), lower, upper, declared), scalar, json, sent, declared), scalar, declared);
+        return Stepped(Whole(Declared(Unstated(scalar, facets, json, sent, declared), lower, upper, declared), scalar, json, sent, declared), scalar, declared);
     }
 
     /// <summary>
@@ -179,8 +183,18 @@ internal static partial class Facets
         if (!declared)
             return WithNotes(inner, [.. notes, new ZodNote($"A multiple of {step.Value}, not checked here: JSON.parse rounds the number first, so the text its double writes may not be the one sent.", ZodCaveat.Doubles)]);
         var (digits, exponent) = StepParts(step.Value);
-        return WithNotes(inner.Then("refine", new MultipleOfStep(digits, exponent), new ObjectLiteral([new ZodProperty("error", new Text($"Not a multiple of {step.Value}"))])), notes);
+        return WithNotes(Exactly(inner, digits, exponent, step.Value), notes);
     }
+
+    /// <summary>
+    /// <paramref name="code"/> refusing a number that is no multiple of <paramref name="digits"/> times ten to the
+    /// <paramref name="exponent"/>, on the text its double writes, with an error that names the step as <paramref name="step"/>.
+    /// </summary>
+    private static ZodExpression Exactly(ZodExpression code, string digits, int exponent, string step) =>
+        code.Then("refine", new MultipleOfStep(digits, exponent), new ObjectLiteral([new ZodProperty("error", new Text($"Not a multiple of {step}"))]));
+
+    /// <summary>The step of a decimal of <paramref name="scale"/> places, written out: 0.01 for two, 1 for none.</summary>
+    private static string Step(int scale) => scale == 0 ? "1" : "0." + new string('0', scale - 1) + "1";
 
     /// <summary>A step's exact decimal text as its significant digits, with no trailing zero, and the power of ten after them.</summary>
     private static (string Digits, int Exponent) StepParts(string step)
@@ -229,7 +243,7 @@ internal static partial class Facets
     }
 
     /// <summary>A number with every fact but a declaration's bounds, which <see cref="Declared"/> adds.</summary>
-    private static ZodExpression Unstated(IrScalar scalar, IrFacets? facets, bool json, bool sent)
+    private static ZodExpression Unstated(IrScalar scalar, IrFacets? facets, bool json, bool sent, bool declared)
     {
         switch (scalar.Format)
         {
@@ -300,7 +314,7 @@ internal static partial class Facets
                 }
 
                 if (digits is not null && !integers)
-                    code = code.Then("multipleOf", new PowerOfTen(-digits.Scale));
+                    code = sent || declared ? Exactly(code, "1", -digits.Scale, Step(digits.Scale)) : code.Then("multipleOf", new PowerOfTen(-digits.Scale));
                 return exactInDriver || (facets?.Min is null && facets?.Max is null && facets?.Values is null)
                     ? code
                     : new Noted(code, new ZodNote($"The driver may round {scalar.Sql ?? "a decimal"} past its bounds in a row, so they are not checked.", ZodCaveat.DriverDecimals));

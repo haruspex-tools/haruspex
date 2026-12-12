@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Numerics;
 using System.Text.Json.Nodes;
 using Haruspex.Emit.JsonSchema;
 using Haruspex.Emit.Zod;
@@ -128,6 +130,31 @@ public class ZodVerdictTests
             "module.ts",
             ZodEmitter.Emit(Document()).Expected(),
             new JsonArray([.. Cases.Select(c => Case("schema", ZodModule.SchemaOf(c.Type), c.Value, c.Accepted))]));
+
+    /// <summary>
+    /// A rowset's decimal of scale 23 or more, as the driver gives it: the unscaled integer divided by 10^s, which is no double there,
+    /// so the quotient may be written with more places than the scale. The exact check a decimal sent has would refuse such a value,
+    /// so a row's step is <c>.multipleOf</c>, whose tolerance takes it
+    /// (docs/decisions/0202-a-decimal-sent-is-held-to-its-places-exactly.md).
+    /// </summary>
+    [Fact]
+    public void A_row_s_decimal_of_a_scale_past_22_is_taken_as_the_driver_divides_it()
+    {
+        static double Driver(string digits, double power) => (double)BigInteger.Parse(digits, CultureInfo.InvariantCulture) / power;
+        static IrObjectType Row(int scale) => new([new IrField("v", new IrScalar(IrScalarKind.Number, IrFormat.Decimal, $"decimal(38,{scale})", new IrFacets(Digits: new IrDigits(38, scale, Type))), IrPresence.Always, [])]);
+        var rows = new Dictionary<string, IrObjectType> { ["Wide23Row"] = Row(23), ["Wide30Row"] = Row(30) };
+        var document = new IrDocument(
+            new IrSource("tsql"),
+            [.. rows.Keys.Select(r => new IrObject($"s.{r}", r[..^"Row".Length], IrObjectKind.Procedure, "p.sql:1:1", [], [new IrResult(IrEncoding.Rowset, new IrArray(new IrRef(r)), [])]))],
+            rows,
+            []);
+        var taken = Enumerable.Range(1, 200)
+            .SelectMany(units => new[] { ("Wide23Row", Driver($"{units}", 1e23)), ("Wide30Row", Driver($"{units}", 1e30)) })
+            .Append(("Wide23Row", Driver("12345678901234567890123", 1e23)))
+            .Append(("Wide30Row", Driver("99999999999999999999999999999999999999", 1e30)));
+
+        Verdicts("module.ts", ZodEmitter.Emit(document).Expected(), new JsonArray([.. taken.Select(t => Case("schema", ZodModule.SchemaOf(t.Item1), t.Item2, true))]));
+    }
 
     /// <summary>
     /// The JSON Schema document holds a date or time in JSON to the same forms, validated by Ajv. A rowset's <c>bigint</c> is

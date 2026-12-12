@@ -4,8 +4,9 @@
 
 **Decision.** The JSON Schema emitter writes a decimal of no places, `decimal(p, 0)`, as `integer`, and a decimal of some places
 as `number` with its bounds and no `multipleOf`; its description says how many places it has ("At most 2 decimal places, which
-multipleOf would check inexactly"), and the document's description says why once. The Zod emitter keeps `.multipleOf(1e-s)`,
-because Zod's test of a step is shown never to reject a true value.
+multipleOf would check inexactly"), and the document's description says why once. The Zod emitter keeps `.multipleOf(1e-s)` on a
+result, because Zod's test of a step is shown never to reject a true value; a decimal a caller sends it checks exactly
+([decision 0202](0202-a-decimal-sent-is-held-to-its-places-exactly.md)).
 
 **Context.** `decimal(7,2)` holds only multiples of 0.01, and JSON Schema has the keyword for it: `multipleOf: 0.01`. Its
 specification defines it on the mathematical values. Most validators read a JSON number as a binary double and divide: Ajv

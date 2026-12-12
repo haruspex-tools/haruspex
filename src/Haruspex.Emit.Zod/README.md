@@ -41,7 +41,7 @@ What a module looks like is shown, procedure by procedure, in
 
 **It claims everything the IR states, and nothing more**
 ([decision 0005](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0005-claim-everything-the-engine-guarantees.md)).
-Each fact the IR carries becomes a Zod check: lengths, integer and decimal ranges, decimal steps (`.multipleOf`), exact
+Each fact the IR carries becomes a Zod check: lengths, integer and decimal ranges, decimal steps, exact
 value sets as `z.enum` or `z.literal`, and whether a field may be null or absent. A fact the target can't hold exactly is
 left out, and a note above the property says why, in one sentence; a fact many notes rest on is stated once, in the
 module's header. For example, the driver may round a wide `decimal` in a rowset past its bounds, so they are left out. A
@@ -130,6 +130,9 @@ A declared `multipleOf` is checked with `.refine` of `isMultipleOf`, a helper th
 exponent of the text `JSON.stringify` writes as whole numbers and divides them as `bigint`, so nothing is rounded; Zod's
 `.multipleOf` has a tolerance that takes 1.0500000000000003 as a multiple of 0.01. In a type a result shares, the step is a note
 ([decision 0194](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0194-a-declared-step-is-checked-before-it-is-sent.md)).
+The places of a `decimal` or `money` value a caller sends are checked the same way, since the server rounds one with more without an
+error; a result's, already the server's, with `.multipleOf`
+([decision 0202](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0202-a-decimal-sent-is-held-to-its-places-exactly.md)).
 A declared `integer` is checked whole with `.refine` of `Number.isInteger`, never `.int()`, which refuses a whole number past
 2^53 that the declaration allows
 ([decision 0190](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)).

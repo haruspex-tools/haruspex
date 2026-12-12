@@ -168,6 +168,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0196](0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md) | 10 Dec 2026 | A table type's `json` or `vector` column is JSON text, as its parameter is |
 | [0197](0197-a-valibot-module-beside-the-zod-one.md) | 11 Dec 2026 | A Valibot module beside the Zod one |
 | [0198](0198-nchar-s-type-is-the-database-collation-s.md) | 11 Dec 2026 | `NCHAR`'s type is the database collation's |
+| [0202](0202-a-decimal-sent-is-held-to-its-places-exactly.md) | 12 Dec 2026 | A decimal sent is held to its places exactly |
 
 ## Writing a record
 

@@ -285,14 +285,15 @@ internal static class ParameterLowering
     private static ObjectLiteral Error(string message) => new([new ZodProperty("error", new Text(message))]);
 
     /// <summary>
-    /// A number, held to its type's range and places as a number in JSON is (<see cref="Facets.Number"/>): a value of more places
-    /// is rounded and an integer's fraction dropped, without an error. A decimal of more digits than a double keeps can't be
-    /// sent exactly as a JavaScript number, and a floating-point type rounds to the nearest value it holds (<c>real</c> to about
-    /// seven digits), which the notes say: rounding is what floating point does, so it is said rather than refused.
+    /// A number, held to its type's range and places as a number in JSON a caller sends is (<see cref="Facets.Number"/>): a value
+    /// of more places is rounded and an integer's fraction dropped, without an error, so a decimal's places are checked exactly.
+    /// A decimal of more digits than a double keeps can't be sent exactly as a JavaScript number, and a floating-point type
+    /// rounds to the nearest value it holds (<c>real</c> to about seven digits), which the notes say: rounding is what floating
+    /// point does, so it is said rather than refused.
     /// </summary>
     private static ZodExpression Number(IrScalar scalar)
     {
-        var code = Facets.Number(scalar, json: true);
+        var code = Facets.Number(scalar, json: true, sent: true);
         if (scalar.Format == IrFormat.Float)
             return new Noted(code, new ZodNote($"{scalar.Sql ?? "The number"} is binary floating point, so a value is sent as the nearest one it holds."));
         return scalar.Facets?.Digits is { Precision: > 15 } digits

@@ -344,7 +344,7 @@ And what each can't say, which its output widens and notes:
 | The IR says | Zod | JSON Schema |
 |---|---|---|
 | a value set that holds up to a collation's fold (`canonical`) | said: the value is mapped to its item first | a note on a plain string: a validator can't fold |
-| a decimal's places | `.multipleOf`, which Zod tests with a tolerance shown never to reject a true value | a note: most validators test `multipleOf` in binary floating point, and 0.07 is no multiple of 0.01 there |
+| a decimal's places | in a result, `.multipleOf`, which Zod tests with a tolerance shown never to reject a true value; in what a caller sends, where that tolerance would take a value the server rounds, an exact check of the digits the number is written with | a note: most validators test `multipleOf` in binary floating point, and 0.07 is no multiple of 0.01 there |
 | a length in UTF-16 code units or bytes | a maximum of code points, which Zod counts; a fixed length or a minimum is a minimum only of the fewest code points it can hold (`IrLength.FewestCodePoints`), exact only in a single-byte collation | the same, since JSON Schema counts code points too |
 | a `bigint` past 2^53 | a string in a rowset, a double in JSON | exact in the file, a double in most validators |
 | JSON text of known content | parsed and checked | `contentSchema`, which a validator checks only when asked |

@@ -11,6 +11,19 @@
 import { z } from 'zod'
 import { ProductAttributesSchema } from '@shop/types'
 
+// Whether the number JSON.stringify writes for a value is a multiple of digits * 10 ** exponent, exactly: the text's digits and
+// exponent are read as whole numbers, so nothing is rounded.
+const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean => {
+  const parts = /^-?(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(String(value))
+  if (parts === null) return false
+  const fraction = parts[2] ?? ''
+  const units = BigInt((parts[1] ?? '') + fraction)
+  const power = Number(parts[3] ?? '0') - fraction.length
+  return power >= exponent
+    ? (units * 10n ** BigInt(power - exponent)) % digits === 0n
+    : units % (digits * 10n ** BigInt(exponent - power)) === 0n
+}
+
 export const BasketCardLineSchema = z.strictObject({
   line_no: z.int32(),
   quantity: z.int32(),
@@ -55,7 +68,7 @@ export const ProductsUnderParamsSchema = z.strictObject({
    * decimal(38,19) has 38 digits, more than a JavaScript number keeps, so a value of more than 15 digits is sent as the nearest double.
    * decimal(38,19) runs from -9999999999999999999.9999999999999999999 to 9999999999999999999.9999999999999999999, which JavaScript reads as the nearest doubles.
    */
-  max_price: z.number().min(-10000000000000000000).max(10000000000000000000).multipleOf(1e-19).nullable(),
+  max_price: z.number().min(-10000000000000000000).max(10000000000000000000).refine((value) => isMultipleOf(value, 1n, -19), { error: "Not a multiple of 0.0000000000000000001" }).nullable(),
   /** varchar(8) counts bytes and its collation isn't declared, so a value of 8 characters or fewer may take more; its function sends it as varchar(8), and the server refuses it (error 8016), where sent otherwise it is cut short. A character its code page lacks is replaced. */
   status: z.string().refine((value) => value.length <= 8, { error: "More than 8 UTF-16 code units, which varchar(8) would cut short" }).nullable(),
   skip: z.union([z.int(), z.bigint().min(-9223372036854775808n).max(9223372036854775807n), z.string().regex(/^-?\d{1,19}$/).refine((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, { error: "Outside the range of bigint" })]).nullable(),

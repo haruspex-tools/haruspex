@@ -142,11 +142,21 @@ public class ZodParametersTests
         Assert.Equal("z.string()", Schema(new IrScalar(IrScalarKind.String, null, "nvarchar(max)")));
 
     [Fact]
-    public void A_decimal_is_held_to_its_range_and_places() =>
+    public void A_decimal_is_held_to_its_range_and_exactly_to_its_places() =>
+
+        // Never .multipleOf, whose tolerance takes 1.0500000000000003 as a multiple of 0.01, which the server rounds.
         Assert.Equal(
-            "z.number().min(-999.99).max(999.99).multipleOf(1e-2)",
+            "z.number().min(-999.99).max(999.99).refine((value) => isMultipleOf(value, 1n, -2), { error: \"Not a multiple of 0.01\" })",
             Schema(new IrScalar(IrScalarKind.Number, IrFormat.Decimal, "decimal(5,2)", new IrFacets(
                 Digits: new IrDigits(5, 2, Type), Min: new IrBound("-999.99", true, Type), Max: new IrBound("999.99", true, Type)))));
+
+    [Theory]
+    [InlineData(38, 0, "z.number().refine((value) => isMultipleOf(value, 1n, 0), { error: \"Not a multiple of 1\" })")]
+    [InlineData(38, 38, "z.number().refine((value) => isMultipleOf(value, 1n, -38), { error: \"Not a multiple of 0.00000000000000000000000000000000000001\" })")]
+    // A whole decimal a double holds is checked whole, which is exact.
+    [InlineData(15, 0, "z.int()")]
+    public void A_decimal_s_step_is_its_scale_at_any_precision(int precision, int scale, string schema) =>
+        Assert.Equal(schema, Schema(new IrScalar(IrScalarKind.Number, IrFormat.Decimal, $"decimal({precision},{scale})", new IrFacets(Digits: new IrDigits(precision, scale, Type)))));
 
     [Theory]
     [InlineData(IrFormat.Int32, "z.int32()")]

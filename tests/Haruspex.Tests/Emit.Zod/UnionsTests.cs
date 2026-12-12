@@ -15,6 +15,7 @@ public class UnionsTests
         ["an equal variant"] = (Z("string").Then("max", new Number("5")), Z("string").Then("max", new Number("5"))),
         ["a bare number over a bounded int"] = (Z("number"), Z("int").Then("min", new Number("0")).Then("max", new Number("255"))),
         ["a bare number over a literal"] = (Z("number"), Z("literal", new ArrayLiteral([new Number("1")]))),
+        ["a bare number over a decimal sent, whose places a refine checks"] = (Z("number"), Z("number").Then("min", new Number("0")).Then("refine", new MultipleOfStep("1", -2), new ObjectLiteral([]))),
         ["a longer maximum over a shorter one"] = (Z("string").Then("max", new Number("60")), Z("string").Then("max", new Number("13"))),
         ["a maximum over an enum that fits it"] = (Z("string").Then("max", new Number("5")), Z("enum", new ArrayLiteral([new Text("SPARE")]))),
         ["a maximum over an enum value of as many code points, though more code units"] = (Z("string").Then("max", new Number("2")), Z("enum", new ArrayLiteral([new Text("\U0001F600\U0001F600")]))),
@@ -50,6 +51,14 @@ public class UnionsTests
     [MemberData(nameof(NotCoveredNames))]
     public void A_variant_with_a_value_the_other_refuses_is_not_covered(string name) =>
         Assert.False(Unions.Covers(NotCovered[name].Wider, NotCovered[name].Narrower));
+
+    /// <summary>
+    /// Only a step's refine is known to be a check of a number's value: any other is kept, though this one's values are all numbers,
+    /// since which refines only narrow is said one by one.
+    /// </summary>
+    [Fact]
+    public void A_number_with_a_refine_that_is_no_step_is_kept() =>
+        Assert.False(Unions.Covers(Z("number"), Z("number").Then("refine", new WholeNumber(), new ObjectLiteral([]))));
 
     [Fact]
     public void Of_two_equal_variants_the_first_stays_and_a_union_of_one_is_that_variant() =>
