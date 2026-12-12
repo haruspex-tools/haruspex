@@ -574,6 +574,39 @@ public partial class SqlProjectReaderTests
         Assert.Equal(["a"], Procedures(read));
     }
 
+    [Theory]
+    [InlineData(Dsp + "<CompatibilityMode>120</CompatibilityMode><ArithAbort>$(FromTheBuildServer)</ArithAbort>", 120)]
+    [InlineData(Dsp + "<ArithAbort>$(FromTheBuildServer)</ArithAbort>", 160)]
+    [InlineData(Dsp + "<CompatibilityMode>120</CompatibilityMode><DefaultCollation>$(FromTheBuildServer)</DefaultCollation>", 120)]
+    [InlineData("<DSP>$(FromTheBuildServer)</DSP><CompatibilityMode>120</CompatibilityMode>", 120)]
+    [InlineData(Dsp + "<CompatibilityMode>$(FromTheBuildServer)</CompatibilityMode>", null)]
+    [InlineData(Dsp + "<CompatibilityMode>newest</CompatibilityMode>", null)]
+    [InlineData("<DSP>$(FromTheBuildServer)</DSP>", null)]
+    public void A_level_the_project_is_sure_of_is_read_alone_when_another_setting_isn_t(string properties, int? level)
+    {
+        // CompatibilityMode decides whatever the DSP is, so a doubt about the DSP leaves it sure; a doubt about CompatibilityMode
+        // leaves nothing sure, since the DSP's number is the level only where CompatibilityMode isn't set.
+        using var folder = new TempDirectory();
+        var read = Read(folder, Sdk(properties: properties), ("p/a.sql", Proc("a")));
+
+        Assert.Null(read.Model.Settings);
+        Assert.Equal(level, read.Model.CompatibilityLevel);
+        Assert.Contains(read.Diagnostics, d => d.Code == SourceCodes.PartNotRead);
+    }
+
+    [Fact]
+    public void A_level_that_differs_as_release_is_said_where_another_setting_isn_t_read()
+    {
+        using var folder = new TempDirectory();
+        var read = Read(
+            folder,
+            Sdk(properties: Dsp + "<ArithAbort>$(FromTheBuildServer)</ArithAbort><CompatibilityMode>150</CompatibilityMode><CompatibilityMode Condition=\"'$(Configuration)' == 'Release'\">120</CompatibilityMode>"),
+            ("p/a.sql", Proc("a")));
+
+        Assert.Equal(150, read.Model.CompatibilityLevel);
+        Assert.Contains(read.Diagnostics, d => d.Message.Contains("builds differently as Release than as Debug: the database's settings", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void A_choose_doubts_what_it_sets_and_nothing_else_and_a_script_it_may_take_out_isn_t_read()
     {

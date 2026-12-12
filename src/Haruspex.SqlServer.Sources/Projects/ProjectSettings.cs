@@ -31,15 +31,16 @@ internal static partial class ProjectSettings
 
     /// <summary>
     /// The settings of <paramref name="project"/>, or null when one isn't read, each such reported in
-    /// <paramref name="diagnostics"/>; and the collation, which is read alone when another setting isn't, since it is the one a
-    /// read applies.
+    /// <paramref name="diagnostics"/>; and the collation and the compatibility level, which are read alone when another
+    /// setting isn't, since they are the ones a read applies. A level not read alone would be lost beside a setting it has
+    /// nothing to do with, and a level the config file declares would then take its place unsaid.
     /// </summary>
-    public static DatabaseSettings? Read(EvaluatedProject project, ICollection<Diagnostic> diagnostics, out string? collation)
+    public static DatabaseSettings? Read(EvaluatedProject project, ICollection<Diagnostic> diagnostics, out string? collation, out int? level)
     {
         ArgumentNullException.ThrowIfNull(project);
         var read = true;
         collation = Text(project, ProjectXml.DefaultCollation, diagnostics) is { } named ? (named.Length > 0 ? named : DefaultCollation) : null;
-        var level = Level(project, diagnostics, ref read);
+        level = Level(project, diagnostics, ref read);
         bool Flag(string name, bool absent) => Switch(project, name, absent, diagnostics) ?? (read = false);
 
         var settings = new DatabaseSettings(
@@ -91,7 +92,10 @@ internal static partial class ProjectSettings
         return null;
     }
 
-    /// <summary>The compatibility level: <c>CompatibilityMode</c>, else the DSP's number; null when neither gives one.</summary>
+    /// <summary>
+    /// The compatibility level: <c>CompatibilityMode</c>, whatever the DSP, else the DSP's number; null when neither gives one, or
+    /// when <c>CompatibilityMode</c> is doubted or isn't a level, since it could then be any, whatever the DSP's number.
+    /// </summary>
     private static int? Level(EvaluatedProject project, ICollection<Diagnostic> diagnostics, ref bool read)
     {
         var mode = Text(project, ProjectXml.CompatibilityMode, diagnostics);
@@ -116,7 +120,7 @@ internal static partial class ProjectSettings
             return null;
         }
 
-        return dsp is not null && Provider().Match(dsp) is { Success: true } match
+        return mode is not null && dsp is not null && Provider().Match(dsp) is { Success: true } match
             ? int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)
             : null;
     }

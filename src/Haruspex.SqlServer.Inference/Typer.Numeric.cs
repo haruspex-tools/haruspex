@@ -172,7 +172,7 @@ internal sealed partial class Typer
         if (!n.Result.IsDecimal || n.Result.Precision != n.Result.Scale)
             return Typed(n.Result, n.Because, n.Call);
         var result = n.Result with { Precision = Math.Min(n.Result.Precision + 1, 38), Scale = Math.Min(n.Result.Scale, 37) };
-        var rounds = result.Scale < n.Result.Scale && model.Settings?.CompatibilityLevel is not >= SignReadsEveryPlaceLevel;
+        var rounds = result.Scale < n.Result.Scale && model.CompatibilityLevel is not >= SignReadsEveryPlaceLevel;
         return Typed(result, NullReasons.Join(n.Because, rounds ? PrecisionLoss(n.Call) : []), n.Call);
     }
 

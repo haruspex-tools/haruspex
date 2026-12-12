@@ -245,8 +245,10 @@ where it may be defined (`DatabaseModel.Unread`), so the cause is found once rat
 
 **What the database itself says.** A package records the database's settings: its default collation, compatibility level
 and the defaults of its `SET` options. It writes each only where it differs from DacFx's own default, so an option absent is
-at that default, and an extract taken at its provider's level records no level, which is then the provider's. The model keeps them (`DatabaseSettings`), and applies none: a column's collation is
-the one it declares, and a caller's options are the caller's ([decision
+at that default, and an extract taken at its provider's level records no level, which is then the provider's. The model keeps them
+(`DatabaseSettings`), and applies two: the collation a column without `COLLATE` takes, and the compatibility level, which
+decides what some functions give. Each is read alone where another setting can't be, as in a project with a property that isn't
+evaluated. The `SET` defaults are never applied: a caller's options are the caller's ([decision
 0038](../decisions/0038-the-callers-session-is-declared.md)).
 
 **Where things are, in a package.** A package keeps no file names, so a location names the package and the object, and a

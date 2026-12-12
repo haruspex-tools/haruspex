@@ -80,4 +80,30 @@ public partial class FunctionTests
             Assert.Contains(doc.Unknowns, u => u.Detail.Contains("compatibility level 130", StringComparison.Ordinal) && u.Reason == IrUnknownReason.UnsupportedSource);
         }
     }
+
+    [Fact]
+    public void String_split_is_unknown_in_a_project_at_a_level_below_130_whose_other_settings_can_t_be_read()
+    {
+        // The project is sure of its level, so the claim rests on it though a setting it has nothing to do with isn't read.
+        using var dir = new TempDirectory();
+        dir.File("db/tables.sql", Tables);
+        dir.File("db/p.sql", "CREATE PROCEDURE dbo.p AS\nSELECT v.value AS a FROM dbo.t AS t CROSS APPLY STRING_SPLIT(t.s, ',') AS v;");
+        var loaded = SqlProject.LoadProject(
+            dir.File("db/db.sqlproj", """
+                <Project Sdk="Microsoft.Build.Sql/2.3.0">
+                  <PropertyGroup>
+                    <Name>db</Name>
+                    <DSP>Microsoft.Data.Tools.Schema.Sql.Sql170DatabaseSchemaProvider</DSP>
+                    <CompatibilityMode>120</CompatibilityMode>
+                    <ArithAbort>$(FromTheBuildServer)</ArithAbort>
+                  </PropertyGroup>
+                </Project>
+                """),
+            []);
+
+        var doc = loaded.Infer(loaded.Procedures).Expected();
+
+        Unknown(doc, "a");
+        Assert.Contains(doc.Unknowns, u => u.Detail.Contains("compatibility level 130", StringComparison.Ordinal));
+    }
 }

@@ -28,7 +28,7 @@ internal sealed partial class Typer
     {
         var reference = symbol.Syntax;
         var at = At(reference);
-        if (model.Settings?.CompatibilityLevel is < ChunksLevel and var level)
+        if (model.CompatibilityLevel is < ChunksLevel and var level)
         {
             return LocalRelationValues.Unknown(Unsupported(
                 IrUnknownReason.UnsupportedSource,

@@ -287,7 +287,7 @@ internal sealed partial class Typer
                 + "and a derived table's or a function's column nests as its reader nests it" + remedy;
         }
 
-        if (conditions.FirstOrDefault(TestsNotNull) is { } notNull && model.Settings?.CompatibilityLevel is not >= NotNullNeverFoldedLevel)
+        if (conditions.FirstOrDefault(TestsNotNull) is { } notNull && model.CompatibilityLevel is not >= NotNullNeverFoldedLevel)
         {
             return $"over JSON it nests as JSON in json_object, json_array, json_modify and the JSON aggregates where the server folds {Text(notNull)} "
                 + $"to TRUE, which it does below compatibility level {NotNullNeverFoldedLevel} under OPTION (RECOMPILE) wherever it can prove the column is never "
@@ -298,11 +298,11 @@ internal sealed partial class Typer
     }
 
     /// <summary>What is known of the database's compatibility level, as a clause that ends a reason resting on it.</summary>
-    private string LevelGiven() => model.Settings switch
+    private string LevelGiven() => (model.CompatibilityLevel, model.Settings) switch
     {
-        null => "the scripts don't record the database's level",
-        { CompatibilityLevel: null } => "the project doesn't give the database's level (a .sqlproj's CompatibilityMode or DSP does)",
-        { CompatibilityLevel: var known } => $"the project's level is {known}",
+        ({ } known, _) => $"the project's level is {known}",
+        (null, null) => "the scripts don't record the database's level",
+        _ => "the project doesn't give the database's level (a .sqlproj's CompatibilityMode or DSP does)",
     };
 
     /// <summary>A searched CASE's or IIF's conditions, its results (the NULL literal among them) and its last result, if any; null for anything else.</summary>

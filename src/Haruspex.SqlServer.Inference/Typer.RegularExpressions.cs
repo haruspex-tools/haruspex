@@ -186,7 +186,7 @@ internal sealed partial class Typer
         var at = At(reference);
         var name = symbol.Function.Name.ToUpperInvariant();
         LocalRelationValues Fails(string detail) => LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedSource, $"{Text(reference)}: {detail}", at));
-        if (model.Settings?.CompatibilityLevel is < RegexpTableLevel and var level)
+        if (model.CompatibilityLevel is < RegexpTableLevel and var level)
             return Fails($"{name} needs compatibility level {RegexpTableLevel}; at the project's, {level}, SQL Server doesn't find it (208).");
         if (reference.Parameters.Count is not (2 or 3))
             return Fails($"{name} takes two or three arguments.");

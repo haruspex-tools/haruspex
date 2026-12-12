@@ -98,21 +98,38 @@ public sealed class DatabaseModel
     /// </summary>
     public DatabaseModel WithDeclaredCollation(string? collation) => collation is null || DefaultCollation is not null
         ? this
-        : With(Settings, collation);
+        : With(Settings, collation, CompatibilityLevel);
+
+    /// <summary>
+    /// The database's compatibility level, which decides what some functions and expressions give: the one its source records
+    /// (<see cref="Settings"/>), or else the one its source gives though its other settings aren't known (<see cref="WithLevel"/>);
+    /// null when nothing says, and then a claim that a level could make wrong isn't made
+    /// (docs/decisions/0201-a-level-not-known-gives-no-claim-that-is-wrong-at-a-supported-one.md).
+    /// </summary>
+    public int? CompatibilityLevel { get => Settings?.CompatibilityLevel ?? field; init; }
+
+    /// <summary>
+    /// This model, with <paramref name="level"/> as its <see cref="CompatibilityLevel"/> if none is known. A source that records
+    /// one keeps its own.
+    /// </summary>
+    public DatabaseModel WithLevel(int? level) => level is null || CompatibilityLevel is not null
+        ? this
+        : With(Settings, DefaultCollation, level);
 
     /// <summary>
     /// This model, with <paramref name="settings"/> as the database's, as a package built from the same scripts records them: a
     /// test reads a folder this way to compare it with its package, which records a compatibility level a folder can't.
     /// </summary>
-    public DatabaseModel WithSettings(DatabaseSettings settings) => With(settings, DefaultCollation);
+    public DatabaseModel WithSettings(DatabaseSettings settings) => With(settings, DefaultCollation, level: null);
 
-    private DatabaseModel With(DatabaseSettings? settings, string? collation) =>
+    private DatabaseModel With(DatabaseSettings? settings, string? collation, int? level) =>
         new(Tables, UserTypes, Procedures, Functions, Views, Synonyms, Triggers, CascadingKeys, TableRedefinitions)
         {
             Settings = settings,
             Unread = Unread,
             Databases = Databases,
             DefaultCollation = collation,
+            CompatibilityLevel = level,
             ExtendedProperties = ExtendedProperties,
             Descriptions = Descriptions,
             XmlSchemaCollections = XmlSchemaCollections,

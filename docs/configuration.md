@@ -100,7 +100,8 @@ full, such as a script with another sqlcmd command or an include through a varia
 The database's settings are the project's properties (`DefaultCollation`, `CompatibilityMode` or the `DSP`'s version,
 `AnsiNulls`, `QuotedIdentifier` and the other options), with the values a build gives one the project doesn't set: the
 collation `SQL_Latin1_General_CP1_CI_AS`, every option on but `NUMERIC_ROUNDABORT`. So a project gives the collation a folder
-lacks, and the value sets it decides ("The database's collation", below).
+lacks, and the value sets it decides ("The database's collation", below). Where one of them can't be read
+([HAR1008](diagnostics/HAR1008.md)), the collation and the compatibility level are still the project's, if they can.
 
 Each project of the same database it refers to (a `ProjectReference` naming no other database) is read too, from its own
 `.sqlproj` and with its scripts' own settings, as a DACPAC's packages are; one that isn't there is a warning

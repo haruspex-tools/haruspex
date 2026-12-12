@@ -429,6 +429,19 @@ public partial class DacpacReaderTests
     }
 
     [Fact]
+    public void A_package_that_names_no_collation_still_gives_its_level()
+    {
+        using var dir = new TempDirectory();
+        var path = Path.Combine(dir.Path, "app.dacpac");
+        TestPackage.Write(path, TestPackage.Procedure("dbo", "p", "SELECT 1 AS one;"), collation: null);
+
+        var model = DacpacReader.Read(path).Model;
+
+        Assert.Null(model.Settings);
+        Assert.Equal(170, model.CompatibilityLevel);
+    }
+
+    [Fact]
     public void Every_option_is_read_as_the_package_writes_it_absent_at_dacfx_s_default()
     {
         var on = Atelier.Value.Model.Settings;

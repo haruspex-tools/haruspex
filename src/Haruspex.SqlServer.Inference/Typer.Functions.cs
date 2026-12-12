@@ -292,7 +292,7 @@ internal sealed partial class Typer
     {
         var reference = symbol.Syntax;
         var at = At(reference);
-        if (model.Settings?.CompatibilityLevel is < StringSplitLevel and var level)
+        if (model.CompatibilityLevel is < StringSplitLevel and var level)
         {
             return LocalRelationValues.Unknown(Unsupported(
                 IrUnknownReason.UnsupportedSource,

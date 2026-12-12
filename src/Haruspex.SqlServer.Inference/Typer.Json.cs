@@ -104,7 +104,7 @@ internal sealed partial class Typer
         // Live JSON is nvarchar(max) (built), nvarchar(4000) (json_query over a shorter string, observed with
         // sp_describe_first_result_set) or json, so only the first two can be its own type when it isn't known.
         var mayBeOwn = own is null ? to.Type == BuiltInType.NVarChar && (to.IsMax || to.Length == 4000) : own.Text == to.Text;
-        var level = model.Settings?.CompatibilityLevel;
+        var level = model.CompatibilityLevel;
         if (mayBeOwn && !(styled && (level >= StyleMakesTextLevel || TextEitherWay(call, scope))))
         {
             if (styled && level is null)
