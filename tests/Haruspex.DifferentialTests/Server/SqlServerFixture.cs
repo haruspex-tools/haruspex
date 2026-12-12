@@ -404,6 +404,34 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// <param name="collation">As <see cref="ScratchAsync"/>'s.</param>
     internal Task<ClrDatabase> ClrAsync(string? collation = null) => clrRooms.EnterAsync(collation);
 
+    /// <summary>
+    /// What the server recorded, in the last two minutes, of the connections it ended or could not read, the latest first: every
+    /// client's, as it does not say whose they were. Asking never fails; if the server can't be asked, the answer says why.
+    /// </summary>
+    internal string EndedConnections()
+    {
+        try
+        {
+            using var connection = new SqlConnection(new SqlConnectionStringBuilder(server) { InitialCatalog = "master" }.ConnectionString);
+            connection.Open();
+            using var command = new SqlCommand("""
+                SELECT TOP (10) CONVERT(nvarchar(max), IIF(CHARINDEX(N'<Stack>', r.record) > 0, LEFT(r.record, CHARINDEX(N'<Stack>', r.record) - 1), r.record))
+                FROM sys.dm_os_ring_buffers AS r CROSS JOIN sys.dm_os_sys_info AS i
+                WHERE r.ring_buffer_type = N'RING_BUFFER_CONNECTIVITY' AND i.ms_ticks - r.timestamp < 120000
+                ORDER BY r.timestamp DESC;
+                """, connection);
+            using var reader = command.ExecuteReader();
+            var records = new List<string>();
+            while (reader.Read())
+                records.Add(reader.GetString(0));
+            return records.Count == 0 ? "The server recorded no connection ended in the last two minutes." : "The server's record of the last two minutes, every client's connections:\n" + string.Join("\n", records);
+        }
+        catch (SqlException e)
+        {
+            return "The server's record could not be read: " + e.Message;
+        }
+    }
+
     /// <summary>Validates a run's output against the IR (<see cref="IrValidator"/>).</summary>
     public async Task<ValidationReport> ValidateAsync(ProcedureRun run)
     {
