@@ -17,10 +17,28 @@ public partial class FunctionObservationTests
     /// </summary>
     [Collection<RunningAlone>]
 #pragma warning disable CA1034 // xunit runs only a public class, and it belongs with the other functions' observations.
-    public sealed class Cryptographic(SqlServerFixture server)
+    public sealed class Cryptographic(SqlServerFixture server, SharedDatabase keys) : IClassFixture<SharedDatabase>
 #pragma warning restore CA1034
     {
         private Task<CallOutcome> Run(string[] setup, string call) => ObservedCall.Run(server, setup, call);
+
+        /// <summary>
+        /// As <see cref="Run"/>, in the database that holds <see cref="Keys"/>: making them takes the server over a second, and each
+        /// call is rolled back, so every one finds them as they were made.
+        /// </summary>
+        private async Task<CallOutcome> RunWithKeys(string call, params string[] setup)
+        {
+            var token = TestContext.Current.CancellationToken;
+            await using var session = await keys.WriteAsync(server, Keys, token);
+            foreach (var batch in setup)
+            {
+                await using var create = session.Command(batch);
+                await create.ExecuteNonQueryAsync(token);
+            }
+
+            await using var command = session.Command(call);
+            return await ObservedCall.Read(command, errorsAsMessages: false, token);
+        }
 
         private Task<string> Describe(string select, string[]? setup = null) => FirstResultSet.Describe(server, select, setup);
 
@@ -95,7 +113,7 @@ public partial class FunctionObservationTests
             // A property holds a value whose type depends on the property asked for: no one type is its own.
             Assert.Equal(
                 "a,b,c,d: nvarchar,datetime,varbinary,varbinary",
-                (await Run(Keys, """
+                (await RunWithKeys("""
                     DECLARE @c int = CERT_ID(N'obs_cert'), @a int = ASYMKEY_ID(N'obs_asymmetric');
                     SELECT SQL_VARIANT_PROPERTY(CERTPROPERTY(@c, 'Subject'), 'BaseType') AS a, SQL_VARIANT_PROPERTY(CERTPROPERTY(@c, 'Expiry_Date'), 'BaseType') AS b,
                         SQL_VARIANT_PROPERTY(CERTPROPERTY(@c, 'SID'), 'BaseType') AS c, SQL_VARIANT_PROPERTY(ASYMKEYPROPERTY(@a, 'sid'), 'BaseType') AS d;
@@ -145,7 +163,7 @@ public partial class FunctionObservationTests
             // open. KEY_NAME still names the key of a ciphertext whose key is closed.
             Assert.Equal(
                 "a,b,c,d,e,f,g: null,v,hello,null,null,null,obs_sym",
-                (await Run(Keys, """
+                (await RunWithKeys("""
                     DECLARE @t varchar(10) = 'hello', @g uniqueidentifier = KEY_GUID(N'obs_sym');
                     DECLARE @closed varchar(4) = IIF(ENCRYPTBYKEY(@g, @t) IS NULL, 'null', 'v');
                     OPEN SYMMETRIC KEY obs_sym DECRYPTION BY CERTIFICATE obs_cert;
@@ -166,7 +184,7 @@ public partial class FunctionObservationTests
             // missing, NULL or not asked for. A NULL authenticator or flag to the encryption still encrypts.
             Assert.Equal(
                 "a,b,c,d,e,f,g,h,i,j,k,l: hello,null,null,null,hello,null,null,null,null,null,v,v",
-                (await Run(Keys, """
+                (await RunWithKeys("""
                     DECLARE @t varchar(10) = 'hello', @nb varbinary(10) = NULL, @na varchar(10) = NULL, @nf int = NULL;
                     OPEN SYMMETRIC KEY obs_other DECRYPTION BY CERTIFICATE obs_cert;
                     DECLARE @other varbinary(8000) = ENCRYPTBYKEY(KEY_GUID(N'obs_other'), @t);
@@ -184,7 +202,7 @@ public partial class FunctionObservationTests
             // A passphrase: a wrong one, bytes that are no ciphertext, a NULL passphrase or bytes, and a wrong or missing authenticator.
             Assert.Equal(
                 "a,b,c,d,e,f,g,h,i,j,k: hello,null,null,null,null,hello,null,null,null,null,v",
-                (await Run(Keys, """
+                (await RunWithKeys("""
                     DECLARE @p nvarchar(100) = (SELECT value FROM dbo.obs_secret WHERE name = N'phrase'), @nn nvarchar(10) = NULL, @nb varbinary(10) = NULL, @na varchar(10) = NULL;
                     DECLARE @c varbinary(8000) = ENCRYPTBYPASSPHRASE(@p, 'hello'), @ca varbinary(8000) = ENCRYPTBYPASSPHRASE(@p, 'hello', 1, 'auth');
                     SELECT CONVERT(varchar(10), DECRYPTBYPASSPHRASE(@p, @c)) AS a, IIF(DECRYPTBYPASSPHRASE(N'wrong', @c) IS NULL, 'null', 'v') AS b,
@@ -199,7 +217,7 @@ public partial class FunctionObservationTests
             // key's password missing, wrong or not asked for. (A wrong password to an asymmetric key is an error, 15466.)
             Assert.Equal(
                 "a,b,c,d,e,f,g,h,i,j,k,l,m: hello,null,null,null,hello,null,null,null,hello,null,null,hello,null",
-                (await Run(Keys, """
+                (await RunWithKeys("""
                     DECLARE @cert int = CERT_ID(N'obs_cert'), @cert2 int = CERT_ID(N'obs_cert2'), @cert_pw int = CERT_ID(N'obs_cert_pw'), @asymmetric int = ASYMKEY_ID(N'obs_asymmetric'),
                         @asymmetric_pw int = ASYMKEY_ID(N'obs_asymmetric_pw'), @t varchar(10) = 'hello', @nb varbinary(10) = NULL, @nn nvarchar(10) = NULL;
                     DECLARE @cpw nvarchar(100) = (SELECT value FROM dbo.obs_secret WHERE name = N'cert_pw'), @apw nvarchar(100) = (SELECT value FROM dbo.obs_secret WHERE name = N'asymmetric_pw');
@@ -213,7 +231,7 @@ public partial class FunctionObservationTests
                         IIF(DECRYPTBYASYMKEY(@asymmetric, @ea_pw) IS NULL, 'null', 'v') AS k, CONVERT(varchar(10), DECRYPTBYASYMKEY(@asymmetric_pw, @ea_pw, @apw)) AS l,
                         IIF(DECRYPTBYASYMKEY(@asymmetric_pw, @ea_pw) IS NULL, 'null', 'v') AS m;
                     """)).ToString());
-            Assert.Equal(15466, (await Run(Keys, "SELECT DECRYPTBYASYMKEY(ASYMKEY_ID(N'obs_asymmetric_pw'), ENCRYPTBYASYMKEY(ASYMKEY_ID(N'obs_asymmetric_pw'), 'x'), N'wrong') AS v;")).Error);
+            Assert.Equal(15466, (await RunWithKeys("SELECT DECRYPTBYASYMKEY(ASYMKEY_ID(N'obs_asymmetric_pw'), ENCRYPTBYASYMKEY(ASYMKEY_ID(N'obs_asymmetric_pw'), 'x'), N'wrong') AS v;")).Error);
 
             // The forms that open the key themselves: bytes that are no ciphertext, NULL bytes, a wrong authenticator, a key protected by an
             // asymmetric key given to the certificate's form, and a certificate that names nothing. A NULL password reads the certificate's
@@ -221,7 +239,7 @@ public partial class FunctionObservationTests
             // form has decrypted a key protected by the certificate in one session and not in another, so no claim rests on it.)
             Assert.Equal(
                 "a,b,c,d,e,f,g,h,i,j: hello,hello,null,null,null,null,null,hello,null,0",
-                (await Run(Keys, """
+                (await RunWithKeys("""
                     DECLARE @cert int = CERT_ID(N'obs_cert'), @asymmetric int = ASYMKEY_ID(N'obs_asymmetric'), @t varchar(10) = 'hello', @nb varbinary(10) = NULL;
                     OPEN SYMMETRIC KEY obs_sym DECRYPTION BY CERTIFICATE obs_cert;
                     DECLARE @k varbinary(8000) = ENCRYPTBYKEY(KEY_GUID(N'obs_sym'), @t), @ka varbinary(8000) = ENCRYPTBYKEY(KEY_GUID(N'obs_sym'), @t, 1, 'auth');
@@ -277,7 +295,7 @@ public partial class FunctionObservationTests
             Assert.Equal(
                 "n,key,key_auth,phrase,phrase_auth,cert,asymmetric: 1,52,68,36,52,388,260 | 190,244,260,228,244,388,260 | 200,260,276,244,260,388,null | 7930,7988,null,7972,7988,null,null | "
                 + "7943,7988,null,7972,null,null,null | 7944,null,null,7988,null,null,null | 7959,null,null,7988,null,null,null | 7960,null,null,null,null,null,null | 8000,null,null,null,null,null,null",
-                (await Run(Keys, """
+                (await RunWithKeys("""
                     OPEN SYMMETRIC KEY obs_sym DECRYPTION BY CERTIFICATE obs_cert;
                     DECLARE @l TABLE (n int); INSERT @l VALUES (1), (190), (200), (7930), (7943), (7944), (7959), (7960), (8000);
                     SELECT n, DATALENGTH(ENCRYPTBYKEY(KEY_GUID(N'obs_sym'), t)) AS [key], DATALENGTH(ENCRYPTBYKEY(KEY_GUID(N'obs_sym'), t, 1, 'auth')) AS key_auth,
@@ -290,8 +308,8 @@ public partial class FunctionObservationTests
             // A max text past 8,000 bytes is an error to every encryption, under the caller's options too.
             foreach (var call in new[] { "ENCRYPTBYPASSPHRASE(N'p', @big)", "ENCRYPTBYKEY(KEY_GUID(N'obs_sym'), @big)", "ENCRYPTBYCERT(CERT_ID(N'obs_cert'), @big)" })
             {
-                Assert.Equal(8152, (await Run(Keys, $"DECLARE @big varchar(max) = REPLICATE(CONVERT(varchar(max), 'k'), 9000); SELECT DATALENGTH({call}) AS v;")).Error);
-                Assert.Equal(8152, (await Run(Keys, $"SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; DECLARE @big varchar(max) = REPLICATE(CONVERT(varchar(max), 'k'), 9000); SELECT DATALENGTH({call}) AS v;")).Error);
+                Assert.Equal(8152, (await RunWithKeys($"DECLARE @big varchar(max) = REPLICATE(CONVERT(varchar(max), 'k'), 9000); SELECT DATALENGTH({call}) AS v;")).Error);
+                Assert.Equal(8152, (await RunWithKeys($"SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; DECLARE @big varchar(max) = REPLICATE(CONVERT(varchar(max), 'k'), 9000); SELECT DATALENGTH({call}) AS v;")).Error);
             }
         }
 
@@ -300,7 +318,7 @@ public partial class FunctionObservationTests
         {
             Assert.Equal(
                 "a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u: null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null",
-                (await Run(Keys, """
+                (await RunWithKeys("""
                     DECLARE @nn nvarchar(10) = NULL, @ni int = NULL, @nb varbinary(10) = NULL, @ng uniqueidentifier = NULL, @t varchar(10) = 'hello';
                     SELECT KEY_ID(N'obs_nothing') AS a, KEY_ID(@nn) AS b, KEY_GUID(N'obs_nothing') AS c, KEY_GUID(@nn) AS d, CERT_ID(N'obs_nothing') AS e, CERT_ID(@nn) AS f,
                         ASYMKEY_ID(N'obs_nothing') AS g, ASYMKEY_ID(@nn) AS h, KEY_NAME(0x0102) AS i, KEY_NAME(NEWID()) AS j, KEY_NAME(@nb) AS k, KEY_NAME(@ng) AS l,
@@ -312,7 +330,7 @@ public partial class FunctionObservationTests
             // And each gives a value for what it finds, the key named by a GUID or a ciphertext whether open or not.
             Assert.Equal(
                 "a,b,c,d,e,f,g,h,i: v,v,v,v,obs_sym,v,v,v,v",
-                (await Run(Keys, """
+                (await RunWithKeys("""
                     DECLARE @x nvarchar(100) = CONVERT(nvarchar(36), NEWID()) + N'Ee5!', @cpw nvarchar(100) = (SELECT value FROM dbo.obs_secret WHERE name = N'cert_pw');
                     SELECT IIF(KEY_ID(N'obs_sym') IS NULL, 'null', 'v') AS a, IIF(KEY_GUID(N'obs_sym') IS NULL, 'null', 'v') AS b, IIF(CERT_ID(N'obs_cert') IS NULL, 'null', 'v') AS c,
                         IIF(ASYMKEY_ID(N'obs_asymmetric') IS NULL, 'null', 'v') AS d, KEY_NAME(KEY_GUID(N'obs_sym')) AS e, IIF(CERTENCODED(CERT_ID(N'obs_cert')) IS NULL, 'null', 'v') AS f,
@@ -323,7 +341,7 @@ public partial class FunctionObservationTests
             // CERTPRIVATEKEY of a protected certificate without its password, or with a wrong one, is NULL.
             Assert.Equal(
                 "a,b: null,null",
-                (await Run(Keys, """
+                (await RunWithKeys("""
                     DECLARE @x nvarchar(100) = CONVERT(nvarchar(36), NEWID()) + N'Ee5!';
                     SELECT IIF(CERTPRIVATEKEY(CERT_ID(N'obs_cert_pw'), @x) IS NULL, 'null', 'v') AS a, IIF(CERTPRIVATEKEY(CERT_ID(N'obs_cert_pw'), @x, N'wrong') IS NULL, 'null', 'v') AS b;
                     """)).ToString());
@@ -336,7 +354,7 @@ public partial class FunctionObservationTests
             // signature by one is NULL, and a verification 0. A key opened before EXECUTE AS stays open to the user.
             Assert.Equal(
                 "a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x: null,null,null,null,null,null,null,null,null,null,v,v,null,null,null,null,null,null,0,0,null,null,null,null",
-                (await Run(Keys, """
+                (await RunWithKeys("""
                     DECLARE @cert int = CERT_ID(N'obs_cert'), @asymmetric int = ASYMKEY_ID(N'obs_asymmetric'), @kid int = KEY_ID(N'obs_sym'), @t varchar(10) = 'hello',
                         @thumb varbinary(32) = (SELECT thumbprint FROM sys.certificates WHERE name = N'obs_cert'), @oid int = OBJECT_ID(N'dbo.obs_signed'),
                         @x nvarchar(100) = CONVERT(nvarchar(36), NEWID()) + N'Ee5!';
@@ -366,7 +384,7 @@ public partial class FunctionObservationTests
             var password = "Aa1!" + Guid.NewGuid().ToString("N");
             Assert.Equal(
                 "a,b,c,d,e,f,g: null,null,null,null,null,0,null",
-                (await Run([.. Keys, $"CREATE LOGIN {login} WITH PASSWORD = N'{password}', CHECK_POLICY = OFF;", $"CREATE USER {login} FOR LOGIN {login};"], $"""
+                (await RunWithKeys($"""
                     DECLARE @cert int = CERT_ID(N'obs_cert'), @t varchar(10) = 'hello';
                     DECLARE @sc varbinary(8000) = SIGNBYCERT(@cert, @t), @ec varbinary(8000) = ENCRYPTBYCERT(@cert, @t);
                     EXECUTE AS LOGIN = '{login}';
@@ -374,7 +392,7 @@ public partial class FunctionObservationTests
                         IIF(KEY_GUID(N'obs_sym') IS NULL, 'null', 'v') AS d, IIF(DECRYPTBYCERT(@cert, @ec) IS NULL, 'null', 'v') AS e,
                         ISNULL(CONVERT(varchar(4), VERIFYSIGNEDBYCERT(@cert, @t, @sc)), 'null') AS f, IIF(CERTENCODED(@cert) IS NULL, 'null', 'v') AS g;
                     REVERT;
-                    """)).ToString());
+                    """, $"CREATE LOGIN {login} WITH PASSWORD = N'{password}', CHECK_POLICY = OFF;", $"CREATE USER {login} FOR LOGIN {login};")).ToString());
         }
 
         [Fact]
@@ -383,7 +401,7 @@ public partial class FunctionObservationTests
             // A signature is as long whatever the text's length, 8,000 bytes too. A wrong password to an asymmetric key is an error, 15466.
             Assert.Equal(
                 "a,b,c,d,e,f,g,h,i,j,k,l,m: 392,264,392,null,null,null,392,null,null,null,null,264,null",
-                (await Run(Keys, """
+                (await RunWithKeys("""
                     DECLARE @cert int = CERT_ID(N'obs_cert'), @cert_pw int = CERT_ID(N'obs_cert_pw'), @asymmetric int = ASYMKEY_ID(N'obs_asymmetric'), @asymmetric_pw int = ASYMKEY_ID(N'obs_asymmetric_pw'),
                         @t varchar(10) = 'hello', @ni int = NULL, @nn nvarchar(10) = NULL, @nt varchar(10) = NULL;
                     DECLARE @cpw nvarchar(100) = (SELECT value FROM dbo.obs_secret WHERE name = N'cert_pw'), @apw nvarchar(100) = (SELECT value FROM dbo.obs_secret WHERE name = N'asymmetric_pw');
@@ -393,7 +411,7 @@ public partial class FunctionObservationTests
                         DATALENGTH(SIGNBYCERT(@cert_pw, @t, @nn)) AS h, DATALENGTH(SIGNBYCERT(@cert, @nt)) AS i, DATALENGTH(SIGNBYCERT(@ni, @t)) AS j,
                         DATALENGTH(SIGNBYASYMKEY(-5, @t)) AS k, DATALENGTH(SIGNBYASYMKEY(@asymmetric_pw, @t, @apw)) AS l, DATALENGTH(SIGNBYASYMKEY(@asymmetric_pw, @t)) AS m;
                     """)).ToString());
-            Assert.Equal(15466, (await Run(Keys, "SELECT SIGNBYASYMKEY(ASYMKEY_ID(N'obs_asymmetric_pw'), 'x', N'wrong') AS v;")).Error);
+            Assert.Equal(15466, (await RunWithKeys("SELECT SIGNBYASYMKEY(ASYMKEY_ID(N'obs_asymmetric_pw'), 'x', N'wrong') AS v;")).Error);
         }
 
         [Fact]
@@ -403,7 +421,7 @@ public partial class FunctionObservationTests
             // an id that names nothing, of either kind; NULL only for a NULL id.
             Assert.Equal(
                 "a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q: 1,0,0,0,0,0,0,0,0,0,null,1,0,0,0,0,null",
-                (await Run(Keys, """
+                (await RunWithKeys("""
                     DECLARE @cert int = CERT_ID(N'obs_cert'), @cert2 int = CERT_ID(N'obs_cert2'), @asymmetric int = ASYMKEY_ID(N'obs_asymmetric'), @t varchar(10) = 'hello',
                         @ni int = NULL, @nb varbinary(10) = NULL, @nt varchar(10) = NULL;
                     DECLARE @sc varbinary(8000) = SIGNBYCERT(@cert, @t), @sa varbinary(8000) = SIGNBYASYMKEY(@asymmetric, @t);
@@ -423,7 +441,7 @@ public partial class FunctionObservationTests
             // an object, class or kind that names nothing, the other kind of key, bytes that are no thumbprint, and each NULL argument.
             Assert.Equal(
                 "a,b,c,d,e,f,g,h,i,j,k,l,m: 1,1,null,null,null,null,null,null,null,null,null,null,null",
-                (await Run(Keys, """
+                (await RunWithKeys("""
                     DECLARE @thumb varbinary(32) = (SELECT thumbprint FROM sys.certificates WHERE name = N'obs_cert'),
                         @thumb2 varbinary(32) = (SELECT thumbprint FROM sys.certificates WHERE name = N'obs_cert2'), @o int = OBJECT_ID(N'dbo.obs_signed'),
                         @nn nvarchar(10) = NULL, @ni int = NULL, @nb varbinary(10) = NULL;
@@ -460,14 +478,9 @@ public partial class FunctionObservationTests
         [Fact]
         public async Task The_cryptographic_functions_refuse_a_bare_null_and_an_argument_of_a_type_they_do_not_read()
         {
-            // The server refuses each as it compiles the batch, which runs none of it, so one set of keys serves them all.
+            // The server refuses each as it compiles the batch, which runs none of it, so one session serves them all.
             var token = TestContext.Current.CancellationToken;
-            await using var session = await server.WriteAsync(token);
-            foreach (var batch in Keys)
-            {
-                await using var create = session.Command(batch);
-                await create.ExecuteNonQueryAsync(token);
-            }
+            await using var session = await keys.WriteAsync(server, Keys, token);
 
             // A bare NULL is refused where an id, a name, a GUID, a passphrase, a text, bytes or a length is read (8116); an integer of
             // another width than int, an integer where a string is read, and a string where bytes or a GUID are read, too.
@@ -489,7 +502,7 @@ public partial class FunctionObservationTests
             }
 
             // Where a password, an authenticator or a seed is read, a bare NULL is taken.
-            Assert.Null((await Run(Keys, """
+            Assert.Null((await RunWithKeys("""
                 SELECT DECRYPTBYKEYAUTOCERT(1, NULL, 0x01) AS a, DECRYPTBYKEYAUTOASYMKEY(1, NULL, 0x01) AS b, DECRYPTBYCERT(1, 0x01, NULL) AS c,
                     DECRYPTBYASYMKEY(1, 0x01, NULL) AS d, SIGNBYCERT(1, 'x', NULL) AS e, SIGNBYASYMKEY(1, 'x', NULL) AS f, CERTPRIVATEKEY(1, N'Aa1!aaaaaaaa', NULL) AS g,
                     DECRYPTBYKEY(0x01, 1, NULL) AS h, ENCRYPTBYKEY(NEWID(), 'x', 1, NULL) AS i, ENCRYPTBYPASSPHRASE(N'p', 'x', 1, NULL) AS j,
