@@ -325,6 +325,20 @@ public partial class IrComparisonTests
     }
 
     [Fact]
+    public void The_declared_compatibility_level_is_a_claim_of_the_whole_document_and_of_its_baseline()
+    {
+        var hand = Hand(new() { ["Row"] = Row(Field("id", Int)) }, "Row");
+        IrDocument Level(int? level, int? baseline = null) =>
+            hand with { Source = hand.Source with { CompatibilityLevel = level, Baseline = new IrSource("tsql") { CompatibilityLevel = baseline } } };
+
+        Assert.Equal(["source.compatibilityLevel: changed from none declared to 120"], Changes(Level(null), Level(120)));
+        Assert.Equal(["source.compatibilityLevel: changed from 120 to 160"], Changes(Level(120), Level(160)));
+        Assert.Equal(["source.compatibilityLevel: changed from 120 to none declared"], Changes(Level(120), Level(null)));
+        Assert.Equal(["source.baseline.compatibilityLevel: changed from 120 to 130"], Changes(Level(160, 120), Level(160, 130)));
+        Assert.Empty(IrComparison.Compare(Level(120, 130), Level(120, 130)));
+    }
+
+    [Fact]
     public void A_package_declared_a_build_or_no_longer_is_a_change_of_the_whole_document_naming_it()
     {
         var before = Hand(new() { ["Row"] = Row(Field("id", Int)) }, "Row");

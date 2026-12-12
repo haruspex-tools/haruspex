@@ -69,6 +69,19 @@ public sealed record HaruspexConfig
     public string? Collation { get; init; }
 
     /// <summary>
+    /// The database's compatibility level (<c>compatibilityLevel</c>), one of <see cref="CompatibilityLevels"/>, for a source that
+    /// doesn't record one, or null when the file doesn't say: what it decides is then claimed only where it holds at every level
+    /// (<c>DatabaseModel.WithLevel</c>, docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md).
+    /// </summary>
+    public int? CompatibilityLevel { get; init; }
+
+    /// <summary>
+    /// The compatibility levels SQL Server 2025 supports, which <c>ALTER DATABASE … SET COMPATIBILITY_LEVEL</c> takes and refuses any
+    /// other than (error 15048, observed: Each_compatibility_level_the_config_file_takes_is_one_the_server_sets_and_no_other_is).
+    /// </summary>
+    public static IReadOnlyList<int> CompatibilityLevels { get; } = [100, 110, 120, 130, 140, 150, 160, 170];
+
+    /// <summary>
     /// The application's query files (<c>queries</c>): folders, files and patterns relative to <see cref="Directory"/>, in the order
     /// written; empty when the file names none. <see cref="QuerySelection"/> finds the files.
     /// </summary>

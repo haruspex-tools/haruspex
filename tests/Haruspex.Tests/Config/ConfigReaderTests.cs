@@ -156,6 +156,38 @@ public class ConfigReaderTests
         Assert.Contains("no collation's name", Assert.Single(wrong.Diagnostics).Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void The_compatibility_level_is_read_where_it_is_one_the_server_supports()
+    {
+        Assert.Equal([100, 110, 120, 130, 140, 150, 160, 170], HaruspexConfig.CompatibilityLevels);
+        Assert.All(HaruspexConfig.CompatibilityLevels, level => Assert.Equal(level, Read($$"""{ "compatibilityLevel": {{level}} }""").Expected().CompatibilityLevel));
+        Assert.Null(Read("{}").Expected().CompatibilityLevel);
+
+        // The schema takes 120.0 as the number 120, so the reader does.
+        Assert.Equal(120, Read("""{ "compatibilityLevel": 120.0 }""").Expected().CompatibilityLevel);
+    }
+
+    [Theory]
+    [InlineData("\"120\"")]
+    [InlineData("90")]
+    [InlineData("125")]
+    [InlineData("120.5")]
+    [InlineData("180")]
+    [InlineData("-120")]
+    [InlineData("1e400")]
+    [InlineData("null")]
+    [InlineData("true")]
+    [InlineData("[120]")]
+    public void A_compatibility_level_that_is_no_number_the_server_supports_is_an_error_at_the_setting(string value)
+    {
+        var wrong = Read($$"""{ "compatibilityLevel": {{value}} }""");
+
+        var diagnostic = Assert.Single(wrong.Diagnostics);
+        Assert.Equal(ConfigCodes.WrongKind, diagnostic.Code);
+        Assert.True(diagnostic.IsError);
+        Assert.Contains("must be a compatibility level SQL Server 2025 supports, as a number: 100, 110, 120, 130, 140, 150, 160 or 170.", diagnostic.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     // A misspelt name would otherwise be read as a single-byte collation's, and a char(n) typed as exactly n characters.
     [InlineData("Latin1_General_100_CI_AS_SC_UFT8")]
@@ -320,8 +352,8 @@ public class ConfigReaderTests
     {
         // The file as a whole, and its settings' types.
         { "[]", "haruspex.json:1:1: error HAR3005: must be an object." },
-        { """{ "colour": "red" }""", "haruspex.json:1:3: error HAR3004: colour: unknown setting \"colour\". The settings here are $schema, source, baseline, references, builds, collation, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge." },
-        { """{ "include": ["sales.*"] }""", "haruspex.json:1:3: error HAR3004: include: unknown setting \"include\". The settings here are $schema, source, baseline, references, builds, collation, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge." },
+        { """{ "colour": "red" }""", "haruspex.json:1:3: error HAR3004: colour: unknown setting \"colour\". The settings here are $schema, source, baseline, references, builds, collation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge." },
+        { """{ "include": ["sales.*"] }""", "haruspex.json:1:3: error HAR3004: include: unknown setting \"include\". The settings here are $schema, source, baseline, references, builds, collation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge." },
         { """{ "$schema": 1 }""", "haruspex.json:1:14: error HAR3005: $schema: must be a string." },
         { """{ "source": "" }""", "haruspex.json:1:13: error HAR3005: source: must not be empty." },
         { """{ "baseline": "" }""", "haruspex.json:1:15: error HAR3005: baseline: must not be empty." },

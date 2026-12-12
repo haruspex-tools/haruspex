@@ -69,14 +69,14 @@ public sealed record IrDocument(
 
     /// <summary>
     /// Whether a parameter holds inferred content, or why it isn't inferred, or a number is whole or has a step, or a table type's column
-    /// is JSON text, or a value may be null for a key it can't use (0.49).
+    /// is JSON text, or a value may be null for a key it can't use, or its source's or baseline's compatibility level is declared (0.49).
     /// </summary>
     internal bool HoldsInferredContent => FirstInferredContent(this) is not null;
 
     /// <summary>
     /// The path of the first thing 0.49 added that the document holds, or null when it holds none: a parameter's inferred content or
-    /// why it isn't inferred, a key a strict read may require, a whole number, a step, a table type's column of JSON text, or a reason
-    /// a key may not be usable.
+    /// why it isn't inferred, a key a strict read may require, a whole number, a step, a table type's column of JSON text, a declared
+    /// compatibility level, or a reason a key may not be usable.
     /// </summary>
     internal static string? FirstInferredContent(IrDocument document)
     {
@@ -114,6 +114,13 @@ public sealed record IrDocument(
         // docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md.
         if (FirstJsonTextColumn(document) is { } column)
             return column;
+
+        // A compatibility level the config file declares (0.49), for the source or its baseline. Why:
+        // docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md.
+        if (document.Source.CompatibilityLevel is not null)
+            return "$.source.compatibilityLevel";
+        if (document.Source.Baseline?.CompatibilityLevel is not null)
+            return "$.source.baseline.compatibilityLevel";
 
         // A reason a key may not be usable (0.49). Why:
         // docs/decisions/0193-a-key-a-call-may-not-be-able-to-use-is-a-null-reason-of-its-own.md.

@@ -68,8 +68,8 @@ public partial class JsonTracingTests
     [Theory]
     [InlineData("CONVERT(nvarchar(max), {0}, 0)", "to its own type", "without the style it nests as JSON at every level")]
     [InlineData("TRY_CONVERT(nvarchar(max), {0}, @id)", "to its own type", "without the style it nests as JSON at every level")]
-    [InlineData("CONVERT(nvarchar(max), json_query(N'[1]'), 0)", "to what may be its own type", "the scripts don't record the database's level.")]
-    [InlineData("CONVERT(nvarchar(4000), json_query(N'[1]'), 0)", "to what may be its own type", "the scripts don't record the database's level.")]
+    [InlineData("CONVERT(nvarchar(max), json_query(N'[1]'), 0)", "to what may be its own type", "the scripts don't record the database's level (the config file's compatibilityLevel declares it)")]
+    [InlineData("CONVERT(nvarchar(4000), json_query(N'[1]'), 0)", "to what may be its own type", "the scripts don't record the database's level (the config file's compatibilityLevel declares it)")]
     public void Json_converted_with_a_style_to_a_type_it_may_have_is_unknown_where_the_level_is_not_known(string conversion, string target, string ending)
     {
         InferConverted(conversion, null, out var doc);

@@ -11,6 +11,7 @@ config key collation
 config key columns
 config key columns.*.jsonSchema
 config key comments
+config key compatibilityLevel
 config key descriptions
 config key emit
 config key endpoints

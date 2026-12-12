@@ -373,6 +373,8 @@ it otherwise can't. Each is a statement about your project that haruspex can't s
 - **The source is a folder of `.sql` files** and a table has a `CHECK` that lists its values: declare the database's
   [`collation`](#the-databases-collation-collation). A folder doesn't record it, and without it such a set of strings is a
   comment, not an enum.
+- **The source is a folder of `.sql` files** and a reason says the scripts don't record the database's level: declare its
+  [`compatibilityLevel`](#the-databases-compatibility-level-compatibilitylevel).
 - **The database is kept as folders side by side** (`tables`, `procedures`) beside folders that aren't its own, such as the
   application's query files: list them as [`source`](#several-folders-source-as-a-list). A folder that holds them all would
   read the others as the database's scripts too.
@@ -402,6 +404,7 @@ can tell from its first lines whether it applies. A file that uses every setting
   "baseline": "release/database",           // the database before the change being made; see "The baseline"
   "references": ["../shared/bin/Release"],  // more folders to find the DACPACs a .dacpac or .sqlproj refers to in
   "collation": "Latin1_General_100_CI_AS",  // the database's default, for a folder of .sql files; see "The database's collation"
+  "compatibilityLevel": 160,                // the database's, for a folder of .sql files; see "The database's compatibility level"
   "descriptions": ["MS_Description"],       // the extended properties that describe; see "Descriptions"
   "queries": "sql",                         // the application's query files: a folder, files or patterns; see "Query files"
   "out": "src/db",                          // where haruspex.ir.json and what "emit" names go
@@ -518,6 +521,36 @@ haruspex has proven (`SQL_Latin1_General_CP1_CI_AS`, `Latin1_General_CI_AS`, `La
 `"paid"` ([decision 0043](decisions/0043-a-value-set-is-canonical-by-a-fold-observed-from-the-server.md)). Any other set, and
 every set of an `nchar` or `nvarchar` column, is a comment saying the values match as the database compares strings; an
 override can still declare it exact (`"values": "exact"`).
+
+## The database's compatibility level: `compatibilityLevel`
+
+**For a folder of `.sql` files** whose procedures use something that depends on the level.
+
+What some functions and expressions give depends on the database's compatibility level: `STRING_SPLIT` isn't there below 130, for
+one, and JSON converted with a style nests as JSON below 130 and as text from it. A `.dacpac` records the level and a `.sqlproj`
+gives it, by its `CompatibilityMode` or its `DSP`. A folder of scripts doesn't, so `compatibilityLevel` declares it. With no level
+known, haruspex claims only what holds at every level, and where the levels differ the reason says so.
+
+Ask the database for it:
+
+```sql
+SELECT compatibility_level FROM sys.databases WHERE name = DB_NAME();
+```
+
+It is a number, one of 100, 110, 120, 130, 140, 150, 160 and 170, the levels SQL Server 2025 supports. Any other value is an error
+at the setting ([HAR3005](diagnostics/HAR3005.md)).
+
+- **A source's own level wins.** A package's or a project's is the one used, and one that disagrees with `compatibilityLevel` is a
+  warning ([HAR6050](diagnostics/HAR6050.md)). A project whose `CompatibilityMode` haruspex can't evaluate says so
+  ([HAR1008](diagnostics/HAR1008.md)), and the declared level is then used.
+- **A level may take a claim away.** Declared 120, `STRING_SPLIT` is unknown, since a database at 120 doesn't have it.
+- **It is your word**, so change it when the database's level changes. An `ALTER DATABASE` in a script isn't read for it. The IR
+  records the level where it was used (`source.compatibilityLevel`), each generated file's header says it, and `check` fails when it
+  changes.
+- **A baseline that is a folder takes it too.** When a release changes the level, the baseline's is the old one, which this one
+  setting can't say: give the baseline as a `.dacpac` or a `.sqlproj`, which has its own, or as its IR file.
+
+[Decision 0200](decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md) gives the reasons.
 
 ## Descriptions: `descriptions`
 
@@ -1406,6 +1439,7 @@ so a setting and what it leaves in the document don't always share a name. Setti
 | `references` | `source.references`, each package read with its `sha256` |
 | `builds` | `source.builds` |
 | `collation` | no field of its own, but what it decides: a string value set's `match` (`canonical`, with its `fold` in `folds`, or `collation`), a table type's string column's `collation`, and the lengths of `char` and `varchar` |
+| `compatibilityLevel` | `source.compatibilityLevel`, where the source records no level and so the declared one was used |
 | `descriptions` | `description` on objects, parameters and fields |
 | `queries` | objects of kind `query`, with their `text` |
 | `schemas`, `naming`, `schemas.*.prefix` and `schemas.*.naming` | which objects there are, and each `name`; a type's `nameDeclared` when `paths.*.name` named it |

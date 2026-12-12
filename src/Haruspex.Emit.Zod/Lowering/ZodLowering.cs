@@ -102,6 +102,9 @@ internal static class ZodLowering
         if (IrSourceText.Builds(source) is { } builds)
             yield return builds;
 
+        if (IrSourceText.CompatibilityLevel(source) is { } level)
+            yield return level;
+
         if (leavesOutNullKeys)
             yield return IrFieldText.KeyLeftOutWhenNull + ", so a key they may leave out is optional rather than nullable.";
 

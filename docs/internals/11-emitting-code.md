@@ -189,7 +189,8 @@ single-byte collation) there is nothing to explain, and no note.
 So each note names only its own case, and the header states the general facts the module's notes use, each once, and only
 those. One fact is not about any property: what the callers' sessions were declared to set, which the IR records
 (`IrSource.Session`). Every claim about an overflow or a loss of precision rests on it, so the header says it, and says nothing
-when nothing was declared ([decision 0038](../decisions/0038-the-callers-session-is-declared.md)).
+when nothing was declared ([decision 0038](../decisions/0038-the-callers-session-is-declared.md)). The packages and the
+compatibility level the config file declares are said so too (`IrSourceText`).
 
 **A surprise says why.** A note states a fact; a field whose nullability, presence or type differs from what its column
 declares needs a reason, or it reads as a bug. The IR records each field's derivation (the columns it is read from, and each

@@ -69,10 +69,10 @@ public static class IrJsonSchema
         ("$schema", "https://json-schema.org/draft/2020-12/schema"),
         ("$id", Id),
         ("title", "haruspex.ir.json"),
-        ("description", $"An IR file of version {IrDocument.CurrentVersion}, {IrDocument.UserTypesVersion}, {IrDocument.OptionalSideVersion} or {IrDocument.ResetVersion}: the shapes haruspex inferred for a set of database objects, of one database or combining two, (0.47) a combined field's side that says optional, (0.48) the definitions of the xml schema collections, CLR types and assemblies its parameters take, and (0.49) a parameter's JSON inferred from what the body reads, a whole number and a number's step. The format is described in src/Haruspex.Ir/README.md."),
+        ("description", $"An IR file of version {IrDocument.CurrentVersion}, {IrDocument.UserTypesVersion}, {IrDocument.OptionalSideVersion} or {IrDocument.ResetVersion}: the shapes haruspex inferred for a set of database objects, of one database or combining two, (0.47) a combined field's side that says optional, (0.48) the definitions of the xml schema collections, CLR types and assemblies its parameters take, and (0.49) a parameter's JSON inferred from what the body reads, a whole number, a number's step and a compatibility level declared in the config file. The format is described in src/Haruspex.Ir/README.md."),
         ("type", "object"),
         ("properties", Node(
-            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, or a value may be null for a key it can't use (key-unusable), else {IrDocument.UserTypesVersion} for one holding the definition of an xml schema collection, a CLR type or an assembly, else {IrDocument.OptionalSideVersion} for one in which a field's side says optional, else {IrDocument.ResetVersion}."), ("enum", Names(IrDocument.ResetVersion, IrDocument.OptionalSideVersion, IrDocument.UserTypesVersion, IrDocument.CurrentVersion)))),
+            ("irVersion", Node(("description", $"The IR's version, which a reader checks before anything else, the oldest that says all the document says: {IrDocument.CurrentVersion} for a document in which a parameter has inferred content or says why it hasn't, a number is whole or has a step, a table type's column is JSON text, a value may be null for a key it can't use (key-unusable), or a source's compatibility level is declared, else {IrDocument.UserTypesVersion} for one holding the definition of an xml schema collection, a CLR type or an assembly, else {IrDocument.OptionalSideVersion} for one in which a field's side says optional, else {IrDocument.ResetVersion}."), ("enum", Names(IrDocument.ResetVersion, IrDocument.OptionalSideVersion, IrDocument.UserTypesVersion, IrDocument.CurrentVersion)))),
             ("source", Source(
                 "Where the shapes were inferred from.",
                 ("baseline", Source("For a document combining two databases (0.24), where the other, the baseline, was read from.")))),
@@ -114,14 +114,14 @@ public static class IrJsonSchema
         // A document of one database says nothing only a combined one says; one combining two names its baseline (Shapes).
         ("anyOf", new JsonArray(Shape(combined: false), Shape(combined: true))),
 
-        // Labelled by content: inferred parameter content, a whole number, a step, a table type's column of JSON text or a key-unusable
+        // Labelled by content: inferred parameter content, a whole number, a step, a table type's column of JSON text, a declared compatibility level or a key-unusable
         // reason exactly in a document labelled 0.49, a definition of a user's type in every one labelled 0.48 and in none before, and a side that says optional in every
         // one labelled 0.47 and in none labelled 0.46 (Labelled).
         ("allOf", new JsonArray(
-            Labelled(IrDocument.ResetVersion, Node(("allOf", new JsonArray(NoOptionalSide(), NoDefinitions(), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), Ref("noKeyUnusable"))))),
-            Labelled(IrDocument.OptionalSideVersion, Node(("allOf", new JsonArray(Node(("not", NoOptionalSide())), NoDefinitions(), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), Ref("noKeyUnusable"))))),
-            Labelled(IrDocument.UserTypesVersion, Node(("allOf", new JsonArray(Node(("not", NoDefinitions())), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), Ref("noKeyUnusable"))))),
-            Labelled(IrDocument.CurrentVersion, Node(("not", Node(("allOf", new JsonArray(NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), Ref("noKeyUnusable"))))))))),
+            Labelled(IrDocument.ResetVersion, Node(("allOf", new JsonArray(NoOptionalSide(), NoDefinitions(), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noKeyUnusable"))))),
+            Labelled(IrDocument.OptionalSideVersion, Node(("allOf", new JsonArray(Node(("not", NoOptionalSide())), NoDefinitions(), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noKeyUnusable"))))),
+            Labelled(IrDocument.UserTypesVersion, Node(("allOf", new JsonArray(Node(("not", NoDefinitions())), NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noKeyUnusable"))))),
+            Labelled(IrDocument.CurrentVersion, Node(("not", Node(("allOf", new JsonArray(NoInferredContent(), NoWholeOrStep(), NoJsonTextColumn(), NoDeclaredLevel(), Ref("noKeyUnusable"))))))))),
         ("$defs", Definitions()));
 
     /// <summary>What a type node of the kind <paramref name="kind"/> must say of its property <paramref name="property"/>.</summary>
@@ -183,6 +183,17 @@ public static class IrJsonSchema
         var column = Node(("type", "object"), ("properties", Node(("type", Node(("not", jsonText))))));
         var tableType = Node(("type", "object"), ("properties", Node(("columns", ArrayOf(column)))));
         return Node(("type", "object"), ("properties", Node(("tableTypes", Node(("type", "object"), ("additionalProperties", tableType))))));
+    }
+
+    /// <summary>
+    /// A document whose source and baseline have no compatibility level declared: what a document labelled before 0.49 is
+    /// (docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md).
+    /// </summary>
+    private static JsonObject NoDeclaredLevel()
+    {
+        var source = Lacking("compatibilityLevel");
+        source["properties"] = Node(("baseline", Lacking("compatibilityLevel")));
+        return Node(("type", "object"), ("properties", Node(("source", source))));
     }
 
     /// <summary>
@@ -258,6 +269,11 @@ public static class IrJsonSchema
                 ("minItems", 1),
                 ("uniqueItems", true),
                 ("items", Text("A package's file name, as package or a reference names it.")))),
+            ("compatibilityLevel", Node(
+                ("description", "The database's compatibility level as the config file declares it, such as 120, for a source that doesn't record one (0.49). Every claim assumes it. Left out when none is declared, and when the source records its own, which is used instead."),
+                ("type", "integer"),
+                ("minimum", 1),
+                ("maximum", int.MaxValue))),
             ("session", Node(
                 ("description", "The options the callers' sessions are declared to set, by the dialect's name for each: true for on, false for off. Left out when none is declared."),
                 ("type", "object"),

@@ -282,6 +282,7 @@ split into parts along the constructs it covers. The families today:
 | JSON in `varchar` text, through its code page | `CodePageReadTests`, `CodePageTextTests` | `CodePageObservationTests` | none | "JSON declared for a column", [decision 0145](docs/decisions/0145-varchar-json-is-read-through-its-code-page.md) |
 | A key a writer may escape, read by a path | `EscapedKeyTests`, `KeySpellingTests` | `EscapedKeyObservationTests` | none | "Paths into JSON", [decision 0147](docs/decisions/0147-a-key-a-writer-may-escape-may-be-missing-from-a-path.md) |
 | Read uncommitted | `ReadUncommittedTests` | `ReadUncommittedObservationTests` | `tests/fixtures/tabs` | [decision 0016](docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md) |
+| The compatibility level | `SqlProjectReaderTests`, `DeclaredLevelTests` | `CompatibilityLevelObservationTests` | | [decision 0200](docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md), [decision 0201](docs/decisions/0201-a-level-not-known-gives-no-claim-that-is-wrong-at-a-supported-one.md) |
 | The callers' session | `SessionTests` | `SessionObservationTests` | `tests/fixtures/meters` | "The callers' session" |
 | Masked columns | `MaskingTests` | `MaskingObservationTests` | `tests/fixtures/fittings` | "Masked columns", [decision 0118](docs/decisions/0118-a-masked-column-claims-only-its-type-nullability-and-greatest-length.md) |
 | Precision lost | `PrecisionLossTests` | `PrecisionLossObservationTests`, `PrecisionLossGridTests` | `tests/fixtures/assays` | "Precision lost" |

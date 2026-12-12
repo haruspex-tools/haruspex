@@ -206,6 +206,9 @@ public enum IrChangeKind
     /// </summary>
     BuildsChanged,
 
+    /// <summary>The compatibility level the database is declared to have in the config file changed, or is now or no longer declared (0.49).</summary>
+    CompatibilityLevelChanged,
+
     /// <summary>
     /// A folder is now read as part of the source, or no longer is (0.32): the database is made of other scripts. Compared only where
     /// either document's source was read from several folders.

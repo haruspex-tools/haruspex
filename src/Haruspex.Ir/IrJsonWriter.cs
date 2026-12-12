@@ -439,6 +439,10 @@ public static class IrJsonWriter
             json.WriteEndArray();
         }
 
+        // Left out when none is declared or the source records its own: the format says "none" one way.
+        if (source.CompatibilityLevel is { } level)
+            json.WriteNumber("compatibilityLevel", level);
+
         if (source.Session.Count > 0)
         {
             // Left out when nothing is declared: then every claim holds whatever the callers set.

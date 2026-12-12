@@ -12,6 +12,8 @@ The rule names why, not which engine: in SQL Server the caller's session makes t
 
 To change it, declare the callers' `NUMERIC_ROUNDABORT` off in the config file's `"session"`.
 
+For `SIGN` of a `decimal(38,38)` in a database at level 130 or above whose source doesn't record its level, such as a folder of scripts, declare the level instead, as the config file's [`compatibilityLevel`](../configuration.md#the-databases-compatibility-level-compatibilitylevel).
+
 ## What it rests on
 
 Observed against SQL Server in `Numeric_roundabort_on_makes_a_loss_of_precision_null_when_ansi_warnings_and_arithabort_are_both_off` (`SessionObservationTests`), and for `SIGN` in `Sign_of_a_decimal_of_38_places_rounds_it_below_level_130` (`PrecisionLossObservationTests`).

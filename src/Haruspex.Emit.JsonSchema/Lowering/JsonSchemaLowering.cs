@@ -97,6 +97,9 @@ internal static class JsonSchemaLowering
         if (IrSourceText.Builds(source) is { } builds)
             yield return builds;
 
+        if (IrSourceText.CompatibilityLevel(source) is { } level)
+            yield return level;
+
         var schemas = definitions.SelectMany(d => Within(d.Schema)).ToList();
         var caveats = schemas.SelectMany(s => s.Notes).Select(n => n.Caveat).OfType<JsonSchemaCaveat>();
 

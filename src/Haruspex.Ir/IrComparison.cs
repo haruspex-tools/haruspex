@@ -68,12 +68,25 @@ public static class IrComparison
         if (before.Source.Session != after.Source.Session)
             changes.Add(new IrChange(IrChangeKind.SessionChanged, "", "source.session", IrClaimText.Session(before.Source.Session), IrClaimText.Session(after.Source.Session)));
         Builds(before.Source, after.Source, "source.builds", changes);
+        Level(before.Source, after.Source, "source.compatibilityLevel", changes);
         Folders(before.Source, after.Source, "source.paths", changes);
         if (before.Source.Baseline is { } was && after.Source.Baseline is { } now)
         {
             Builds(was, now, "source.baseline.builds", changes);
+            Level(was, now, "source.baseline.compatibilityLevel", changes);
             Folders(was, now, "source.baseline.paths", changes);
         }
+    }
+
+    /// <summary>
+    /// The compatibility level declared in one source and not in the other, or another there (0.49). Every claim rests on it, as on a
+    /// declared session, so a change of it is reported even where no claim the document shows changes.
+    /// Why: docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md.
+    /// </summary>
+    private static void Level(IrSource before, IrSource after, string path, List<IrChange> changes)
+    {
+        if (before.CompatibilityLevel != after.CompatibilityLevel)
+            changes.Add(new IrChange(IrChangeKind.CompatibilityLevelChanged, "", path, IrClaimText.Level(before.CompatibilityLevel), IrClaimText.Level(after.CompatibilityLevel)));
     }
 
     /// <summary>

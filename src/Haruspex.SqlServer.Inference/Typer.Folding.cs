@@ -301,8 +301,8 @@ internal sealed partial class Typer
     private string LevelGiven() => (model.CompatibilityLevel, model.Settings) switch
     {
         ({ } known, _) => $"the project's level is {known}",
-        (null, null) => "the scripts don't record the database's level",
-        _ => "the project doesn't give the database's level (a .sqlproj's CompatibilityMode or DSP does)",
+        (null, null) => "the scripts don't record the database's level (the config file's compatibilityLevel declares it)",
+        _ => "the project doesn't give the database's level (a .sqlproj's CompatibilityMode or DSP does, or the config file's compatibilityLevel)",
     };
 
     /// <summary>A searched CASE's or IIF's conditions, its results (the NULL literal among them) and its last result, if any; null for anything else.</summary>

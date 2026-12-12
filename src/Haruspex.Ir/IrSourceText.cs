@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Haruspex.Ir;
 
 /// <summary>
@@ -38,5 +40,25 @@ public static class IrSourceText
         return packages.Count == 1
             ? $"Its types assume that {listed} was built from a project, as the config file declares, so its primary keys and unique constraints hold."
             : $"Its types assume that {listed} were built from projects, as the config file declares, so their primary keys and unique constraints hold.";
+    }
+
+    /// <summary>
+    /// For a document whose claims rest on a compatibility level the config file declared (<see cref="IrSource.CompatibilityLevel"/>,
+    /// its baseline's included), that assumption: <c>Its types assume that the database's compatibility level is 120, as the config
+    /// file declares.</c> Null when none was declared or the source records its own, so a document without one says nothing new.
+    /// </summary>
+    /// <remarks>
+    /// A declared level is the user's word, as a declared session is, so it is said where the types are read
+    /// (docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md).
+    /// </remarks>
+    public static string? CompatibilityLevel(IrSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        List<string> levels = [];
+        if (source.CompatibilityLevel is { } own)
+            levels.Add(string.Create(CultureInfo.InvariantCulture, $"the database's compatibility level is {own}"));
+        if (source.Baseline?.CompatibilityLevel is { } baseline)
+            levels.Add(string.Create(CultureInfo.InvariantCulture, $"the baseline's compatibility level is {baseline}"));
+        return levels.Count == 0 ? null : $"Its types assume that {string.Join(" and ", levels)}, as the config file declares.";
     }
 }

@@ -1544,7 +1544,9 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
     aggregates then nest the CASE as JSON
     (`A_column_proved_not_null_is_folded_in_is_not_null_at_levels_130_to_150_under_recompile_and_then_nests_as_json_outside_for_json`,
     `A_case_on_is_not_null_of_a_column_proved_not_null_nests_as_json_under_recompile_at_every_level_below_160`).
-    A folder of scripts records no level; a `.sqlproj`'s `CompatibilityMode` or `DSP` and a `.dacpac` do.
+    A folder of scripts records no level, so the config file's `compatibilityLevel` declares it
+    ([decision 0200](../../docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md)); a `.sqlproj`'s
+    `CompatibilityMode` or `DSP` and a `.dacpac` do.
   - **Directly a column of `FOR JSON`**, `PATH` or `AUTO`, as JSON text, whatever its conditions and last result, when the first
     condition is never constant ("When it derives a type", below): `FOR JSON` decides how it nests when it derives the type
     (`A_case_directly_a_column_of_for_json_is_text_wherever_its_first_condition_is_not_folded_when_the_type_is_derived`). Not

@@ -4,7 +4,7 @@ namespace Haruspex.Ir;
 
 /// <summary>
 /// Where the shapes were inferred from: the dialect, the package they were read from when there is one, and what the callers'
-/// sessions are declared to set and which packages are declared builds; and, for a document combining two databases, where the other was read from.
+/// sessions are declared to set, which packages are declared builds and which compatibility level the database is declared to have; and, for a document combining two databases, where the other was read from.
 /// </summary>
 /// <param name="Dialect">The SQL dialect of the source, such as <c>tsql</c>.</param>
 public sealed record IrSource(string Dialect)
@@ -60,6 +60,20 @@ public sealed record IrSource(string Dialect)
         get;
         init => field = [.. (value ?? throw new ArgumentNullException(nameof(value))).Order(StringComparer.Ordinal)];
     } = [];
+
+    /// <summary>
+    /// The database's compatibility level as the config file declares it (<c>compatibilityLevel</c>, 0.49), above 0, for a source
+    /// that doesn't record one, such as a folder of scripts. Null when none is declared or the source records its own, which is the
+    /// database's and is used instead, and then the file leaves <c>compatibilityLevel</c> out. A level decides what some functions
+    /// and expressions give, so this is an assumption every claim rests on, and comparing two documents (<see cref="IrComparison"/>)
+    /// reports it changing.
+    /// Why: docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md.
+    /// </summary>
+    public int? CompatibilityLevel
+    {
+        get;
+        init => field = value is not < 1 ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A compatibility level is above 0.");
+    }
 
     /// <summary>
     /// Where the source was read from, as the config file names it (0.25): relative to the config file's folder, with <c>/</c>

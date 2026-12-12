@@ -167,6 +167,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0195](0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md) | 10 Dec 2026 | A `json` parameter's numbers are checked as the `json` type keeps them |
 | [0196](0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md) | 10 Dec 2026 | A table type's `json` or `vector` column is JSON text, as its parameter is |
 | [0198](0198-nchar-s-type-is-the-database-collation-s.md) | 11 Dec 2026 | `NCHAR`'s type is the database collation's |
+| [0200](0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md) | 12 Dec 2026 | A folder's compatibility level is declared in the config file |
 | [0201](0201-a-level-not-known-gives-no-claim-that-is-wrong-at-a-supported-one.md) | 12 Dec 2026 | A level that isn't known gives no claim that is wrong at a supported one |
 
 ## Writing a record

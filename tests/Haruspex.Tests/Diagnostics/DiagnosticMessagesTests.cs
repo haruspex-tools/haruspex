@@ -471,6 +471,10 @@ public class DiagnosticMessagesTests
         (6049, () => AgainstBaseline(
             "CREATE PROCEDURE lib.shelve @books nvarchar(max) AS SELECT id, note FROM OPENJSON(@books) WITH (id int '$.id', note nvarchar(50) '$.note');",
             "CREATE PROCEDURE lib.shelve @books nvarchar(max) AS SELECT id, CAST(NULL AS nvarchar(50)) AS note FROM OPENJSON(@books) WITH (id int '$.id');")),
+        (6050, () => Cli(
+            [],
+            """{ "source": "atelier.dacpac", "out": "out", "compatibilityLevel": 120, "schemas": { "studio": { "include": ["list_pots"] } } }""",
+            arrange: f => File.Copy(Path.Combine(RepositoryPaths.Root, "tests", "dacpacs", "atelier", "atelier.dacpac"), Path.Combine(f.Path, "atelier.dacpac")))),
         (6028, () => AgainstBaseline(GetBook, GetBook + "\nSELECT count(*) AS books FROM lib.book;", "\"emit\": [\"zod\", \"mssql\"]")),
         (6029, () => AgainstBaseline(GetBook, GetBook, baseline: "release/Library.dacpac")),
         (6030, () => AgainstBaseline(GetBook, GetBook, baseline: "release.ir.json", arrange: f => f.File("release.ir.json", "{ \"irVersion\": \"0.9\" }"))),

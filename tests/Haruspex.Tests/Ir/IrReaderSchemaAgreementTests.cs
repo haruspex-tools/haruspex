@@ -335,6 +335,15 @@ public class IrReaderSchemaAgreementTests
         ["a step below 0"] = (Inferred, json => Numbers(json).First()["step"] = Step("-0.01"), null),
         ["a step in a document labelled 0.48"] = (UserTypes, json => Numbers(json).First()["step"] = Step("0.01"), null),
         ["a step in a union in a document labelled 0.46"] = (Everything, json => Numbers(json).First(n => n.GetPath().Contains("variants", StringComparison.Ordinal))["step"] = Step("0.01"), null),
+        // A declared compatibility level (0.49): a whole number above 0, only under 0.49, the baseline's too.
+        ["a compatibility level of 0"] = (Inferred, json => json["source"]!["compatibilityLevel"] = 0, null),
+        ["a compatibility level below 0"] = (Inferred, json => json["source"]!["compatibilityLevel"] = -120, null),
+        ["a compatibility level written as text"] = (Inferred, json => json["source"]!["compatibilityLevel"] = "120", null),
+        ["a compatibility level written null"] = (Inferred, json => json["source"]!["compatibilityLevel"] = null, null),
+        ["a compatibility level in a document labelled 0.48"] = (UserTypes, json => json["source"]!["compatibilityLevel"] = 120, null),
+        ["a compatibility level in a document labelled 0.46"] = (Everything, json => json["source"]!["compatibilityLevel"] = 120, null),
+        ["a baseline's compatibility level in a document labelled 0.46"] = (Combined, json => json["source"]!["baseline"]!["compatibilityLevel"] = 120, null),
+
         ["inferred content beside declared content"] = (Inferred, json => InferredParameter(json, "@items")["content"] = JsonNode.Parse("""{ "kind": "string" }"""), null),
         ["inferred content beside why it isn't inferred"] = (Inferred, json => InferredParameter(json, "@items")["contentNotInferred"] = InferredParameter(json, "@notes")["contentNotInferred"]!.DeepClone(), null),
         ["why it isn't inferred beside declared content"] = (Inferred, json => InferredParameter(json, "@notes")["content"] = JsonNode.Parse("""{ "kind": "string" }"""), null),

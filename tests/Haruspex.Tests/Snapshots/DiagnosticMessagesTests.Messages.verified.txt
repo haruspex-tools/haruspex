@@ -158,7 +158,7 @@ HAR3003
 haruspex.json:1:97: error HAR3003: objects: The key "objects" is written twice in one object.
 
 HAR3004
-haruspex.json:1:77: error HAR3004: colour: unknown setting "colour". The settings here are $schema, source, baseline, references, builds, collation, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge.
+haruspex.json:1:77: error HAR3004: colour: unknown setting "colour". The settings here are $schema, source, baseline, references, builds, collation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge.
 
 HAR3005
 haruspex.json:1:88: error HAR3005: objects: must be "strip" or "strict", not "loose".
@@ -576,4 +576,7 @@ db/p1.sql:1:1: warning HAR6048: lib.get_book results: the claims declared of its
 
 HAR6049
 db/p1.sql:1:1: warning HAR6049: lib.shelve parameters["@books"]<json>.note: removed (one of string, number, boolean, nullable), and the application may send {"note":0}, and the procedure no longer reads the key, which it sets aside. Nothing fails: the application already running sends it until it is redeployed.
+
+HAR6050
+haruspex.json: warning HAR6050: "compatibilityLevel" is 120, but atelier.dacpac records 170, the database's own, which is the one used.
 

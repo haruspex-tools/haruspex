@@ -80,11 +80,12 @@ internal sealed class SqlProject
     /// <param name="directory">The folder.</param>
     /// <param name="collation">The config file's <c>collation</c>.</param>
     /// <param name="descriptions">The config file's <c>descriptions</c>: the extended properties read as descriptions.</param>
-    public static SqlProject Load(string directory, string? collation = null, IReadOnlyCollection<string>? descriptions = null)
+    /// <param name="compatibilityLevel">The config file's <c>compatibilityLevel</c>, used only when the source records none.</param>
+    public static SqlProject Load(string directory, string? collation = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null)
     {
         var read = SqlScriptFolder.Read(directory);
-        var (model, diagnostics) = Described(read.Model.WithDeclaredCollation(collation), read.Diagnostics, descriptions);
-        return new SqlProject(model, diagnostics, _ => directory);
+        var (model, diagnostics) = Described(Declared(read.Model, collation, compatibilityLevel), read.Diagnostics, descriptions);
+        return new SqlProject(model, diagnostics, _ => directory, source => WithDeclaredLevel(source, read.Model, compatibilityLevel));
     }
 
     /// <summary>
@@ -96,14 +97,27 @@ internal sealed class SqlProject
     /// <param name="collation">The config file's <c>collation</c>, since a folder doesn't say.</param>
     /// <param name="named">Each folder as the user wrote it, for messages; by default as <paramref name="folders"/> gives it.</param>
     /// <param name="descriptions">The config file's <c>descriptions</c>: the extended properties read as descriptions.</param>
-    public static SqlProject LoadFolders(string directory, IReadOnlyList<string> folders, string? collation = null, IReadOnlyList<string>? named = null, IReadOnlyCollection<string>? descriptions = null)
+    /// <param name="compatibilityLevel">The config file's <c>compatibilityLevel</c>, used only when the source records none.</param>
+    public static SqlProject LoadFolders(string directory, IReadOnlyList<string> folders, string? collation = null, IReadOnlyList<string>? named = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null)
     {
         var read = SqlScriptFolder.ReadFolders(directory, folders, named);
-        var (model, diagnostics) = Described(read.Model.WithDeclaredCollation(collation), read.Diagnostics, descriptions);
+        var (model, diagnostics) = Described(Declared(read.Model, collation, compatibilityLevel), read.Diagnostics, descriptions);
 
         // The folders as found on disk, as the locations name them, so that a change of case alone in the list changes nothing.
-        return new SqlProject(model, diagnostics, _ => directory, source => source with { Paths = read.Folders });
+        return new SqlProject(model, diagnostics, _ => directory, source => WithDeclaredLevel(source, read.Model, compatibilityLevel) with { Paths = read.Folders });
     }
+
+    /// <summary>The model read, with what the config file declares of its database that its source doesn't record.</summary>
+    private static DatabaseModel Declared(DatabaseModel read, string? collation, int? compatibilityLevel) =>
+        read.WithDeclaredCollation(collation).WithLevel(compatibilityLevel);
+
+    /// <summary>
+    /// The IR's source record with the compatibility level the config file declares, where the source records none and so it is the
+    /// one used: an assumption the claims rest on, as a declared build is
+    /// (docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md).
+    /// </summary>
+    private static IrSource WithDeclaredLevel(IrSource source, DatabaseModel read, int? compatibilityLevel) =>
+        read.CompatibilityLevel is null ? source with { CompatibilityLevel = compatibilityLevel } : source;
 
     /// <summary>
     /// The model with its descriptions found under the config file's names (<c>MS_Description</c> unless it gives others), and
@@ -117,6 +131,9 @@ internal sealed class SqlProject
 
     /// <summary>The database's default collation, as the source records it or else as the config file declares it; null when neither does.</summary>
     public string? DefaultCollation => model.DefaultCollation;
+
+    /// <summary>The database's compatibility level, as the source records it or else as the config file declares it; null when neither does.</summary>
+    public int? CompatibilityLevel => model.CompatibilityLevel;
 
     /// <summary>The database's own settings, as the source records them (<see cref="DatabaseModel.Settings"/>); null for a folder.</summary>
     internal DatabaseSettings? Settings => model.Settings;
@@ -137,24 +154,26 @@ internal sealed class SqlProject
     /// <param name="collation">The config file's <c>collation</c>, used only when the project's isn't read (it always records one otherwise).</param>
     /// <param name="builds">The config file's <c>builds</c>: referenced packages declared built from a project.</param>
     /// <param name="descriptions">The config file's <c>descriptions</c>: the extended properties read as descriptions.</param>
-    public static SqlProject LoadProject(string project, IReadOnlyList<string> references, string? collation = null, IReadOnlyCollection<string>? builds = null, IReadOnlyCollection<string>? descriptions = null) =>
-        LoadProject(project, SqlProjectReader.Read(project, references, builds), collation, descriptions);
+    /// <param name="compatibilityLevel">The config file's <c>compatibilityLevel</c>, used only when the source records none.</param>
+    public static SqlProject LoadProject(string project, IReadOnlyList<string> references, string? collation = null, IReadOnlyCollection<string>? builds = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null) =>
+        LoadProject(project, SqlProjectReader.Read(project, references, builds), collation, descriptions, compatibilityLevel);
 
     /// <summary>The project at <paramref name="project"/>, from what reading it found.</summary>
     /// <param name="project">The <c>.sqlproj</c>.</param>
     /// <param name="read">What reading it found.</param>
     /// <param name="collation">The config file's <c>collation</c>.</param>
     /// <param name="descriptions">The config file's <c>descriptions</c>: the extended properties read as descriptions.</param>
-    internal static SqlProject LoadProject(string project, SqlProjectReadResult read, string? collation = null, IReadOnlyCollection<string>? descriptions = null)
+    /// <param name="compatibilityLevel">The config file's <c>compatibilityLevel</c>, used only when the source records none.</param>
+    internal static SqlProject LoadProject(string project, SqlProjectReadResult read, string? collation = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null)
     {
         var folder = Path.GetDirectoryName(Path.GetFullPath(project)) ?? ".";
         var packages = Folders(read.References.Select(r => r.Found).OfType<LoadedPackage>());
-        var (model, diagnostics) = Described(read.Model.WithDeclaredCollation(collation), read.Diagnostics, descriptions);
+        var (model, diagnostics) = Described(Declared(read.Model, collation, compatibilityLevel), read.Diagnostics, descriptions);
         return new SqlProject(
             model,
             diagnostics,
             file => packages.GetValueOrDefault(file.Split('/')[0], folder),
-            source => source with { References = Recorded(read.References), Builds = Builds(null, read.References, read.ReadAsBuilds) });
+            source => WithDeclaredLevel(source, read.Model, compatibilityLevel) with { References = Recorded(read.References), Builds = Builds(null, read.References, read.ReadAsBuilds) });
     }
 
     /// <summary>
@@ -166,13 +185,14 @@ internal sealed class SqlProject
     /// <param name="collation">The config file's <c>collation</c>, used only when the package records none.</param>
     /// <param name="builds">The config file's <c>builds</c>: packages declared built from a project, whose key constraints hold.</param>
     /// <param name="descriptions">The config file's <c>descriptions</c>: the extended properties read as descriptions.</param>
-    public static SqlProject LoadPackage(string package, IReadOnlyList<string> references, string? collation = null, IReadOnlyCollection<string>? builds = null, IReadOnlyCollection<string>? descriptions = null)
+    /// <param name="compatibilityLevel">The config file's <c>compatibilityLevel</c>, used only when the source records none.</param>
+    public static SqlProject LoadPackage(string package, IReadOnlyList<string> references, string? collation = null, IReadOnlyCollection<string>? builds = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null)
     {
         var read = DacpacReader.Read(package, references, builds);
         var folders = Folders(read.References.Select(r => r.Found).Prepend(read.Package).OfType<LoadedPackage>());
         var beside = Path.GetDirectoryName(Path.GetFullPath(package)) ?? ".";
-        var (model, diagnostics) = Described(read.Model.WithDeclaredCollation(collation), read.Diagnostics, descriptions);
-        return new SqlProject(model, diagnostics, file => folders.GetValueOrDefault(file.Split('/')[0], beside), source => Recorded(source, read));
+        var (model, diagnostics) = Described(Declared(read.Model, collation, compatibilityLevel), read.Diagnostics, descriptions);
+        return new SqlProject(model, diagnostics, file => folders.GetValueOrDefault(file.Split('/')[0], beside), source => Recorded(WithDeclaredLevel(source, read.Model, compatibilityLevel), read));
     }
 
     /// <summary>

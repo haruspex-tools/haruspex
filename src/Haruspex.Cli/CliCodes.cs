@@ -113,6 +113,12 @@ internal static class CliCodes
     /// </summary>
     public static DiagnosticCode BaselineContentNotRefused { get; } = new(6049, DiagnosticSeverity.Warning, "JSON a parameter's procedure sets aside or may not take");
 
+    /// <summary>
+    /// The config file's <c>compatibilityLevel</c> beside a DACPAC or a project file that gives another: the package's or the
+    /// project's is the database's, so it is the one used.
+    /// </summary>
+    public static DiagnosticCode CompatibilityLevelOverruled { get; } = new(6050, DiagnosticSeverity.Warning, "A compatibility level the package records otherwise");
+
     /// <summary>A procedure's function returns another shape than it did for the baseline, so its callers change when next built.</summary>
     public static DiagnosticCode ReturnShapeChanged { get; } = new(6028, DiagnosticSeverity.Warning, "A function's return shape changes");
 
