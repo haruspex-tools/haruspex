@@ -35,7 +35,7 @@ public class ClrJsonObservationTests(SqlServerFixture server)
     [InlineData("nvarchar(max)")]
     public async Task A_clr_functions_text_is_read_by_the_json_functions_as_any_strings_is(string declared)
     {
-        await using var clr = await ClrDatabase.CreateAsync(server);
+        await using var clr = await server.ClrAsync();
         await clr.ExecuteAsync($"CREATE FUNCTION dbo.s(@t nvarchar(4000)) RETURNS {declared} AS EXTERNAL NAME Shelf.[Values].S_SqlString;");
         await clr.ExecuteAsync($"CREATE FUNCTION dbo.t(@t nvarchar(4000)) RETURNS TABLE (v {declared}) AS EXTERNAL NAME Shelf.[Values].T_SqlString;");
 
@@ -77,7 +77,7 @@ public class ClrJsonObservationTests(SqlServerFixture server)
     [Fact]
     public async Task The_server_takes_the_property_on_a_clr_scalar_function_and_on_a_clr_table_functions_column()
     {
-        await using var clr = await ClrDatabase.CreateAsync(server);
+        await using var clr = await server.ClrAsync();
         await clr.ExecuteAsync("CREATE FUNCTION dbo.s(@t nvarchar(4000)) RETURNS nvarchar(max) AS EXTERNAL NAME Shelf.[Values].S_SqlString;");
         await clr.ExecuteAsync("CREATE FUNCTION dbo.t(@t nvarchar(4000)) RETURNS TABLE (v nvarchar(max)) AS EXTERNAL NAME Shelf.[Values].T_SqlString;");
 
@@ -105,7 +105,7 @@ public class ClrJsonObservationTests(SqlServerFixture server)
             "CREATE PROCEDURE dbo.lines AS SELECT r.id, json_value(l.v, '$.sku') AS sku, j.qty FROM dbo.req AS r CROSS APPLY dbo.t(r.body) AS l CROSS APPLY OPENJSON(l.v) WITH (sku nvarchar(20), qty int) AS j;",
         ];
         const string plan = """{ "type": "object", "required": ["tier"], "properties": { "tier": { "enum": ["free", "pro"] }, "sku": { "type": "string" }, "qty": { "type": "integer", "format": "int32" } } }""";
-        await using var clr = await ClrDatabase.CreateAsync(server);
+        await using var clr = await server.ClrAsync();
         foreach (var batch in objects)
             await clr.ExecuteAsync(batch);
         await clr.ExecuteAsync("""INSERT dbo.req VALUES (1, N'{"tier":"pro","sku":"A-1","qty":3}'), (2, NULL), (3, N'{"tier":"free","extra":[1]}');""");

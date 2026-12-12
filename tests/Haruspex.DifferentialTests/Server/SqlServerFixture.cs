@@ -55,6 +55,14 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
     private readonly RoomPool rooms;
 
+    // The databases the CLR observations run in, with an assembly created in them.
+    private readonly ClrRooms clrRooms;
+
+    // One CREATE DATABASE at a time. The server makes them one at a time anyway, each holding the model database, and fails one
+    // that has waited 20 seconds for it (error 1807, seen on 11 Dec 2026 with several runs on a server), so a run waits here,
+    // where a wait costs no statement its timeout.
+    private readonly SemaphoreSlim creation = new(1, 1);
+
     // Everything the fixture sets up, done by the first test that needs the server, once.
     private readonly Lazy<Task> ready;
 
@@ -121,6 +129,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
         // As many rooms as tests run at once (xunit's default, a thread a processor), so a write session waits only for a
         // room's first deploy.
         rooms = new(Math.Max(2, Environment.ProcessorCount), Patience, MakeRoomAsync);
+        clrRooms = new(this, Math.Max(2, Environment.ProcessorCount), Patience);
     }
 
     /// <summary>Databases of earlier runs found at the start and less than a day old, so not dropped (see <see cref="DropLeftoversAsync"/>).</summary>
@@ -193,6 +202,8 @@ public sealed class SqlServerFixture : IAsyncLifetime
         finally
         {
             rooms.Dispose();
+            clrRooms.Dispose();
+            creation.Dispose();
             if (container is not null)
             {
                 // A server that stopped during the tests fails them with connection errors that don't say why; its log does.
@@ -389,6 +400,10 @@ public sealed class SqlServerFixture : IAsyncLifetime
         return new ScratchDatabase(connection.ConnectionString, () => DropAsync(name));
     }
 
+    /// <summary>A database with the CLR assembly created in it, the calling test's own until it is disposed (<see cref="ClrRooms"/>).</summary>
+    /// <param name="collation">As <see cref="ScratchAsync"/>'s.</param>
+    internal Task<ClrDatabase> ClrAsync(string? collation = null) => clrRooms.EnterAsync(collation);
+
     /// <summary>Validates a run's output against the IR (<see cref="IrValidator"/>).</summary>
     public async Task<ValidationReport> ValidateAsync(ProcedureRun run)
     {
@@ -533,7 +548,21 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
         try
         {
-            await ExecuteOnMasterAsync($"CREATE DATABASE {Quote(name)}{(collation is null ? "" : " COLLATE " + collation)};").ConfigureAwait(false);
+            await creation.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                lock (creating)
+                {
+                    if (stopping)
+                        throw new InvalidOperationException("The test run is stopping, so no database is made.");
+                }
+
+                await ExecuteOnMasterAsync($"CREATE DATABASE {Quote(name)}{(collation is null ? "" : " COLLATE " + collation)};").ConfigureAwait(false);
+            }
+            finally
+            {
+                creation.Release();
+            }
         }
         finally
         {
@@ -631,9 +660,31 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
         foreach (var name in leftovers)
             await DropAsync(name).ConfigureAwait(false);
+
+        // And the trust of any assembly whose database a killed run dropped without withdrawing it.
+        await ExecuteOnMasterAsync(WithdrawTrusts($"description LIKE N'{DatabasePrefix.TrimEnd('_').Replace("_", "[_]", StringComparison.Ordinal)}%' AND create_date < DATEADD(day, -1, SYSUTCDATETIME())")).ConfigureAwait(false);
         return recent;
     }
 
+    /// <summary>
+    /// A batch that withdraws the server's trust of every assembly <paramref name="which"/> finds. Another run may withdraw one
+    /// first, and <c>sp_drop_trusted_assembly</c> of a hash not trusted is error 10346, which is no failure here (observed:
+    /// <c>A_hash_another_run_withdrew_first_is_withdrawn_again_without_an_error</c>).
+    /// </summary>
+    private static string WithdrawTrusts(string which) => $"""
+        DECLARE @trusted varbinary(64);
+        WHILE 1 = 1
+        BEGIN
+            SET @trusted = (SELECT TOP (1) hash FROM sys.trusted_assemblies WHERE {which});
+            IF @trusted IS NULL BREAK;
+            {ClrRoom.Withdraw("@trusted")}
+        END;
+        """;
+
+    /// <summary>
+    /// Drops a database of the tests', its snapshot first, and then withdraws the trust of the assembly made for it, which is
+    /// described by the database's name (<see cref="ClrRoom"/>): whatever drops the database withdraws it, and no other's.
+    /// </summary>
     private async Task DropAsync(string name)
     {
         // Tests may still be running when SIGTERM starts the drop, and one of them can take the single user's place
@@ -657,6 +708,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
                     EXEC (@kill);
                     EXEC (@drop);
                     IF DB_ID(N'{literal}') IS NOT NULL BEGIN ALTER DATABASE {Quote(name)} SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE {Quote(name)}; END;
+                    {WithdrawTrusts($"description = N'{literal}'")}
                     """).ConfigureAwait(false);
                 return;
             }

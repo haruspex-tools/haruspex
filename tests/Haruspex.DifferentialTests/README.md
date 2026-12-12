@@ -50,6 +50,13 @@ So **no session that writes shares a database with any other session**:
   connects by itself, takes a room the same way (`SqlServerFixture.DriverAsync`).
 - A session that sends `EXECUTE AS` gives its connection back to no one: an error before the `REVERT` would leave it
   impersonating, and SQL Server kills such a session when the next test takes it.
+- **The CLR observations have rooms of another kind** (`Server/ClrRooms.cs`): an empty database with an assembly of its own
+  created in it. A test commits what it does there. When it leaves, its objects are dropped, and the room goes to the next
+  test only if its options and its whole catalogue are then as they were when it was made; if not, it is dropped and
+  another is made. The server trusts each assembly by its hash, and whatever drops the database withdraws that trust and no
+  other.
+- A run creates one database at a time, as the server does anyway, so that no `CREATE DATABASE` waits past the 20 seconds
+  the server allows it (error 1807).
 - `No_test_opens_a_connection_of_its_own` fails if a file outside the fixture names `SqlConnection`,
   `SqlClientFactory` or `DbProviderFactories`. It is there to catch a mistake, not to stop someone set on
   going around it.
