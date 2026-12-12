@@ -3,6 +3,7 @@ using Haruspex.Cli;
 using Haruspex.Diagnostics;
 using Haruspex.Emit.Mssql;
 using Haruspex.Emit.TypeScript;
+using Haruspex.Emit.TypeScript.Printing;
 using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
@@ -327,18 +328,33 @@ public class EmitCheckTests
     }
 
     /// <summary>
-    /// The evidence for emitting <c>decimal(p, s)</c> as <c>.multipleOf(1e-s)</c>: Zod 4.6.7 must accept every
-    /// decimal of each scale, as <c>JSON.parse</c> reads it, without a floating-point false failure, and must still
-    /// reject a value with too many decimal places. <c>src/multiple-of.mjs</c> says how it sweeps.
+    /// The evidence for the two checks of a <c>decimal(p, s)</c>: Zod 4.6.7's <c>.multipleOf(1e-s)</c>, and the helper a module
+    /// defines, <c>isMultipleOf</c>. Each must accept every decimal of each scale, as <c>JSON.parse</c> reads it and, where a module
+    /// calls it on a row, as the mssql driver divides it, and must refuse a value with too many decimal places.
+    /// <c>src/multiple-of.mjs</c> says how it sweeps.
     /// </summary>
     [Fact]
-    public void Zod_checks_a_decimal_step_without_floating_point_false_failures()
+    public void A_decimal_s_step_is_checked_without_floating_point_false_failures()
     {
-        EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "Zod's multipleOf was not checked");
+        EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the checks of a decimal's step were not run");
         EmitCheckPackage.EnsureInstalled(RepositoryPaths.EmitCheck);
 
-        Assert.True(
-            EmitCheckPackage.TryRun("node", [Path.Combine("src", "multiple-of.mjs")], RepositoryPaths.EmitCheck, out var output, out var why),
-            $"multipleOf gave false failures ({why}):\n{output}");
+        var folder = Path.Combine(RepositoryPaths.EmitCheck, "accept", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "helper.ts"), $$"""
+                {{TypeScriptHelpers.MultipleOfHelper}}
+                export { {{TypeScriptModuleNames.MultipleOfHelperName}} }
+
+                """);
+            Assert.True(
+                EmitCheckPackage.TryRun("node", [Path.Combine("src", "multiple-of.mjs"), folder], RepositoryPaths.EmitCheck, out var output, out var why),
+                $"A check of a decimal's step decided wrongly ({why}):\n{output}");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 }

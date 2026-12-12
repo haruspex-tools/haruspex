@@ -93,8 +93,9 @@ the emit check compiles with no longer has. The example application, `examples/g
 against the module committed beside it (`ExampleAppTests`). The same package holds
 `tests/emit-check/src/declared-bounds.mjs`, through which `DeclaredBoundsAgreementTests` gives the generated check of a
 parameter's declared bounds doubles and reads its verdicts and the text it sends,
-`tests/emit-check/src/multiple-of.mjs`, the evidence that Zod checks a decimal's step without floating-point false
-failures, `tests/emit-check/src/json-text-once.mjs`, the evidence that the JSON text helper builds its content's schema once,
+`tests/emit-check/src/multiple-of.mjs`, the evidence that neither Zod's check of a decimal's step nor the
+one a module defines refuses a true multiple, `tests/emit-check/src/json-text-once.mjs`, the evidence that the JSON text
+helper builds its content's schema once,
 `tests/emit-check/src/schema-verdicts.mjs`, the evidence that the generated schemas refuse the forms SQL Server and the driver
 never hand over,
 `tests/emit-check/src/accept.mjs`, through which the differential tests run real output into the generated schemas,
