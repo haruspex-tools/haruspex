@@ -10,7 +10,7 @@ editors complete and check the file as you type. `haruspex init` writes a starte
 release reads. Every other build, a preview's included, names it on `main`,
 `https://haruspex.tools/schemas/main/haruspex.schema.json`, which moves: it may offer a setting newer than the
 haruspex you run, which that haruspex refuses as an unknown key. Whichever you name, haruspex reads `$schema` only as text; the
-schema file's own `$id` is its address on `main`.
+schema file's own `$id` is the address it is served at.
 
 **An unknown key is an error**, with its path and line. It is never ignored, because a misspelt setting would
 otherwise silently do nothing.
