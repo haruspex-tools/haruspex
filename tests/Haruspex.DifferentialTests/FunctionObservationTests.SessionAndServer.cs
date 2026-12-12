@@ -19,32 +19,35 @@ public partial class FunctionObservationTests
                IIF(@@DBTS IS NULL, 'N', 'v'), IIF(MIN_ACTIVE_ROWVERSION() IS NULL, 'N', 'v'), IIF(HOST_ID() IS NULL, 'N', 'v'),
                IIF(CURRENT_REQUEST_ID() IS NULL, 'N', 'v'), IIF(APP_NAME() IS NULL, 'N', 'v'), IIF(HOST_NAME() IS NULL, 'N', 'v'),
                IIF(@@VERSION IS NULL, 'N', 'v'), IIF(@@LANGUAGE IS NULL, 'N', 'v'), IIF(CURRENT_TRANSACTION_ID() IS NULL, 'N', 'v'),
-               IIF(ORIGINAL_DB_NAME() IS NULL, 'N', 'v'))
+               IIF(ORIGINAL_DB_NAME() IS NULL, 'N', 'v'), IIF(@@DATEFIRST IS NULL, 'N', 'v'), IIF(@@FETCH_STATUS IS NULL, 'N', 'v'),
+               IIF(@@CURSOR_ROWS IS NULL, 'N', 'v'), IIF(CURSOR_STATUS('global', 'obs_none') IS NULL, 'N', 'v'))
         """;
 
-    private const string EveryValue = "vvvvvvvvvvvvvvvvvvv";
+    private const string EveryValue = "vvvvvvvvvvvvvvvvvvvvvvv";
 
     [Fact]
     public async Task The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_a_transaction_or_activation()
     {
         // These types: varbinary(8), not a rowversion column's binary(8), for @@DBTS and MIN_ACTIVE_ROWVERSION. The server describes
-        // the first thirteen as never null and the last six as nullable, as it does XACT_STATE, but gave a value in every state
+        // the first thirteen as never null, the next six and @@DATEFIRST as nullable, as it does XACT_STATE, and the cursor values as
+        // never null; each gave a value in every state
         // below, and in a startup procedure (A_startup_procedure_gets_every_value_and_servername_is_null_on_a_server_with_no_local_name).
         const string Columns = """
             SELECT @@SPID AS a, @@PROCID AS b, @@NESTLEVEL AS c, @@OPTIONS AS d, @@TEXTSIZE AS e, @@LOCK_TIMEOUT AS f,
                    @@MAX_CONNECTIONS AS g, @@MAX_PRECISION AS h, @@LANGID AS i, @@DBTS AS j, MIN_ACTIVE_ROWVERSION() AS k,
                    HOST_ID() AS l, CURRENT_REQUEST_ID() AS m, APP_NAME() AS n, HOST_NAME() AS o, @@VERSION AS p, @@LANGUAGE AS q,
-                   CURRENT_TRANSACTION_ID() AS r, ORIGINAL_DB_NAME() AS s
+                   CURRENT_TRANSACTION_ID() AS r, ORIGINAL_DB_NAME() AS s, @@DATEFIRST AS t, @@FETCH_STATUS AS u, @@CURSOR_ROWS AS v,
+                   CURSOR_STATUS('global', 'obs_none') AS w
             """;
         Assert.Equal(
             "a smallint, b int, c int, d int, e int, f int, g int, h tinyint, i smallint, j varbinary(8), k varbinary(8), l char(10), m int, "
-            + "n nvarchar(128), o nvarchar(128), p nvarchar(300), q nvarchar(128), r bigint, s nvarchar(128)",
+            + "n nvarchar(128), o nvarchar(128), p nvarchar(300), q nvarchar(128), r bigint, s nvarchar(128), t tinyint, u int, v int, w smallint",
             await Describe(Columns));
         Assert.Equal(
-            "n: 0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1",
+            "n: 0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0",
             (await Run([], $"""
                 SELECT STRING_AGG(CAST(is_nullable AS varchar(5)), ',') WITHIN GROUP (ORDER BY column_ordinal) AS n
-                FROM sys.dm_exec_describe_first_result_set(N'{Columns}', NULL, 0);
+                FROM sys.dm_exec_describe_first_result_set(N'{Columns.Replace("'", "''", StringComparison.Ordinal)}', NULL, 0);
                 """)).ToString());
 
         var token = TestContext.Current.CancellationToken;
@@ -203,8 +206,19 @@ public partial class FunctionObservationTests
     public async Task Session_context_connectionproperty_and_sessionproperty_are_sql_variant()
     {
         Assert.Equal(
-            "a sql_variant, b sql_variant, c sql_variant",
-            await Describe("SELECT SESSION_CONTEXT(N'obs_key') AS a, CONNECTIONPROPERTY('net_transport') AS b, SESSIONPROPERTY('ANSI_NULLS') AS c"));
+            "a sql_variant, b sql_variant, c sql_variant, d sql_variant",
+            await Describe("SELECT SESSION_CONTEXT(N'obs_key') AS a, CONNECTIONPROPERTY('net_transport') AS b, SESSIONPROPERTY('ANSI_NULLS') AS c, SQL_VARIANT_PROPERTY(1, 'BaseType') AS d"));
+
+        // SQL_VARIANT_PROPERTY's own value is of a type its property decides: a name, a number, a collation, or NULL for a property
+        // it doesn't know and one the value has none of.
+        Assert.Equal(
+            "a,b,c,d,e: int,4,SQL_Latin1_General_CP1_CI_AS,null,null",
+            (await Run([], """
+                SELECT CAST(SQL_VARIANT_PROPERTY(CAST(1 AS sql_variant), 'BaseType') AS nvarchar(20)) AS a,
+                       CAST(SQL_VARIANT_PROPERTY(CAST(1 AS sql_variant), 'MaxLength') AS nvarchar(20)) AS b,
+                       CAST(SQL_VARIANT_PROPERTY(CAST(N'x' COLLATE SQL_Latin1_General_CP1_CI_AS AS sql_variant), 'Collation') AS nvarchar(60)) AS c,
+                       SQL_VARIANT_PROPERTY(CAST(1 AS sql_variant), 'Collation') AS d, SQL_VARIANT_PROPERTY(CAST(1 AS sql_variant), 'obs_none') AS e;
+                """)).ToString());
 
         // Each value of its own base type, as set or as the property is; NULL for a key never set or a property it doesn't know.
         Assert.Equal(
@@ -324,12 +338,14 @@ public partial class FunctionObservationTests
                 s_max_connections int NULL, s_max_precision tinyint NULL, s_langid smallint NULL, s_dbts varbinary(8) NULL,
                 s_min_active_rowversion varbinary(8) NULL, s_host_id char(10) NULL, s_current_request_id int NULL, s_app_name nvarchar(128) NULL,
                 s_host_name nvarchar(128) NULL, s_version nvarchar(300) NULL, s_language nvarchar(128) NULL, s_current_transaction_id bigint NULL,
-                s_original_db_name nvarchar(128) NULL, service_name nvarchar(128) NULL);
+                s_original_db_name nvarchar(128) NULL, s_datefirst tinyint NULL, s_fetch_status int NULL, s_cursor_rows int NULL,
+                s_cursor_status smallint NULL, service_name nvarchar(128) NULL);
             EXECUTE (N'CREATE PROCEDURE dbo.obs_startup AS
                 INSERT INTO dbo.obs_started
                 SELECT @@SPID, @@PROCID, @@NESTLEVEL, @@OPTIONS, @@TEXTSIZE, @@LOCK_TIMEOUT, @@MAX_CONNECTIONS, @@MAX_PRECISION, @@LANGID,
                        @@DBTS, MIN_ACTIVE_ROWVERSION(), HOST_ID(), CURRENT_REQUEST_ID(), APP_NAME(), HOST_NAME(), @@VERSION, @@LANGUAGE,
-                       CURRENT_TRANSACTION_ID(), ORIGINAL_DB_NAME(), @@SERVICENAME;');
+                       CURRENT_TRANSACTION_ID(), ORIGINAL_DB_NAME(), @@DATEFIRST, @@FETCH_STATUS, @@CURSOR_ROWS,
+                       CURSOR_STATUS(''global'', ''obs_none''), @@SERVICENAME;');
             EXECUTE sp_procoption N'dbo.obs_startup', 'startup', 'on';
             SELECT IIF(@@SERVERNAME IS NULL, 0, 1) AS named;
             DECLARE @name sysname = @@SERVERNAME;
@@ -347,7 +363,8 @@ public partial class FunctionObservationTests
                    IIF(s_dbts IS NULL, 'N', 'v'), IIF(s_min_active_rowversion IS NULL, 'N', 'v'), IIF(s_host_id IS NULL, 'N', 'v'),
                    IIF(s_current_request_id IS NULL, 'N', 'v'), IIF(s_app_name IS NULL, 'N', 'v'), IIF(s_host_name IS NULL, 'N', 'v'),
                    IIF(s_version IS NULL, 'N', 'v'), IIF(s_language IS NULL, 'N', 'v'), IIF(s_current_transaction_id IS NULL, 'N', 'v'),
-                   IIF(s_original_db_name IS NULL, 'N', 'v')) AS flags,
+                   IIF(s_original_db_name IS NULL, 'N', 'v'), IIF(s_datefirst IS NULL, 'N', 'v'), IIF(s_fetch_status IS NULL, 'N', 'v'),
+                   IIF(s_cursor_rows IS NULL, 'N', 'v'), IIF(s_cursor_status IS NULL, 'N', 'v')) AS flags,
                    DATALENGTH(s_app_name) AS app_name, DATALENGTH(s_host_name) AS host_name, DATALENGTH(s_original_db_name) AS original_db_name, service_name
             FROM dbo.obs_started;
             """;

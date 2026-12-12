@@ -1,5 +1,6 @@
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference.Lattice;
+using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
@@ -65,6 +66,49 @@ internal sealed partial class Typer
             because = NullReasons.Join(because, Overflow(call));
         return Typed(ScalarType.CharacterString(national: false, varying: false, 1), because, call);
     }
+
+    /// <summary>
+    /// <c>NCHAR(n)</c>: the type <see cref="NcharType"/> gives for the database's default collation, NULL when n is below 0 or past
+    /// the last code the collation reads (observed:
+    /// Nchar_is_nchar_1_or_nvarchar_2_under_a_supplementary_character_collation_and_null_outside_its_range), which a tinyint and a
+    /// literal in range can't be. As CHAR's, a bigint is converted to int first, which may overflow, and an argument of another
+    /// type is not modelled (observed: Nchar_converts_its_code_to_int_so_a_bigint_past_it_overflows_and_a_decimal_is_cut). A
+    /// database whose collation isn't known gives no type: decision 0198.
+    /// </summary>
+    private Value NcharOf(FunctionCall call, ReadScope scope)
+    {
+        var value = Expression(call.Parameters[0], scope);
+        if (value.Shape is UnknownShape)
+            return value;
+        if (IntegerOf(value) is not { } type)
+            return NotModelled(call, "NCHAR of a value that is not an integer is not modelled.");
+        if (NcharType(model.DefaultCollation) is not { } result)
+            return NotModelled(call, "NCHAR is nchar(1) or nvarchar(2) by the database's default collation, which the source doesn't record; the config file's \"collation\" says which.");
+        var last = result.Type == BuiltInType.NVarChar ? 0x10FFFF : 0xFFFF;
+        var because = value.NullableBecause;
+        if (NumberOf(call.Parameters[0]) is not { } code || code < 0 || code > last)
+        {
+            if (type.Type != BuiltInType.TinyInt)
+                because = NullReasons.Join(because, [OutOfRangeAt(call)]);
+        }
+
+        if (type.Type == BuiltInType.BigInt && NumberOf(call.Parameters[0]) is null)
+            because = NullReasons.Join(because, Overflow(call));
+        return Typed(result, because, call);
+    }
+
+    /// <summary>
+    /// What <c>NCHAR</c> gives under a database's default collation: <c>nvarchar(2)</c> under one that reads supplementary
+    /// characters (<see cref="CollationCatalogue.ReadsSupplementaryCharacters"/>), a surrogate pair for a code past 65535;
+    /// <c>nchar(1)</c> under any other; null when the collation isn't known, never one guessed. A <c>COLLATE</c> on the result
+    /// changes neither (observed: Nchar_is_nchar_1_or_nvarchar_2_under_a_supplementary_character_collation_and_null_outside_its_range).
+    /// </summary>
+    internal static ScalarType? NcharType(string? collation) =>
+        collation is null || !CollationCatalogue.IsKnown(collation)
+            ? null
+            : CollationCatalogue.ReadsSupplementaryCharacters(collation)
+                ? ScalarType.CharacterString(national: true, varying: true, 2)
+                : ScalarType.CharacterString(national: true, varying: false, 1);
 
     /// <summary>
     /// <c>CHARINDEX(find, s [, start])</c> and <c>PATINDEX(pattern, s)</c>: int, bigint when s is max; NULL when an argument

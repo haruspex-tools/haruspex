@@ -162,6 +162,18 @@ internal sealed partial class Typer
 
     private const string Variants = "Session_context_connectionproperty_and_sessionproperty_are_sql_variant";
 
+    private const string NcharKinds = "Nchar_is_nchar_1_or_nvarchar_2_under_a_supplementary_character_collation_and_null_outside_its_range";
+
+    private const string NcharCodes = "Nchar_converts_its_code_to_int_so_a_bigint_past_it_overflows_and_a_decimal_is_cut";
+
+    private const string Fetches = "Fetch_status_and_cursor_rows_are_int_and_never_null_before_any_cursor_and_through_a_cursors_life";
+
+    private const string Triggered = "Trigger_nestlevel_is_int_and_null_only_for_a_null_argument_in_and_out_of_a_trigger";
+
+    private const string OutsideTrigger = "Columns_updated_is_varbinary_4000_and_null_outside_a_dml_trigger_even_in_a_procedure_one_runs";
+
+    private const string IdentityProperties = "Ident_seed_and_ident_incr_are_numeric_38_0_and_null_for_a_table_without_an_identity_a_missing_one_or_one_the_caller_cannot_see";
+
     private const string Lookups = "A_lookup_by_name_or_id_is_null_for_one_that_names_nothing_and_for_a_null_argument";
 
     private const string Hidden = "A_lookup_is_null_for_an_object_the_caller_cannot_see";
@@ -318,6 +330,7 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.Ascii, (1, 1), "int, 0 to 255", [OutOfRange], [Codes, "Ascii_is_a_byte_from_0_to_255_whatever_the_character_or_collation"], (a, e, s) => Within(a.FirstCode(Call(e), s), 0, 255, "ASCII")),
         Typing(ScalarFunctions.Unicode, (1, 1), "int", [OutOfRange], [Codes], (a, e, s) => a.FirstCode(Call(e), s)),
         Typing(ScalarFunctions.CharOf, (1, 1), "char(1)", [OutOfRange, ArithmeticOverflow], ["Char_is_char_1_and_null_outside_0_to_255_and_overflows_past_int"], (a, e, s) => a.CharOf(Call(e), s)),
+        Typing(ScalarFunctions.NcharOf, (1, 1), "nchar(1), or nvarchar(2) under a database's supplementary-character collation; not modelled where the collation isn't known", [OutOfRange, ArithmeticOverflow], [NcharKinds, NcharCodes], (a, e, s) => a.NcharOf(Call(e), s)),
         Typing(ScalarFunctions.CharIndex, (2, 3), "int, bigint over max", [ArithmeticOverflow], [Positions, WideStarts], (a, e, s) => a.Position(Call(e), s)),
         Typing(ScalarFunctions.PatIndex, (2, 2), "int, bigint over max", [], [Positions], (a, e, s) => a.Position(Call(e), s)),
         Typing(ScalarFunctions.Replicate, (2, 2), "the string varying, as long as a literal count allows up to 8000 bytes", [OutOfRange], [Counts], (a, e, s) => a.Replicate(Call(e), s)),
@@ -522,6 +535,19 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.ConnectionProperty, null, "not modelled: sql_variant", [], [Variants], (a, e, s) => a.Variant(e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.SessionProperty, null, "not modelled: sql_variant", [], [Variants], (a, e, s) => a.Variant(e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.NewSequentialId, null, "not modelled: refused outside a column's default", [], ["Newsequentialid_is_refused_outside_a_columns_default"], (a, e, s) => a.NotModelled(e, "the server takes NEWSEQUENTIALID only in a uniqueidentifier column's DEFAULT, and refuses a procedure that calls it (302)."), readsOnlyItsArguments: false),
+
+        // ---- cursors, triggers and the identity's properties (Typer.CursorsAndTriggers.cs) ----
+        Typing(ScalarFunctions.FetchStatus, null, "int, never null", [], [Fetches, NeverNull, Restarted], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.CursorRows, null, "int, never null", [], [Fetches, NeverNull, Restarted], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.CursorStatus, (2, 2), "smallint, -3 to 1, never null", [], ["Cursor_status_is_a_smallint_from_minus_3_to_1_never_null_and_refuses_a_null_argument", NeverNull, Restarted], (a, e, s) => a.CursorStatus(Call(e), s), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.DateFirst, null, "tinyint, 1 to 7, never null", [], ["Datefirst_is_a_tinyint_from_1_to_7_never_null_and_set_datefirst_refuses_others", NeverNull, Restarted], (a, e, s) => Within(a.Typed(ScalarType.Of(BuiltInType.TinyInt), [], e), 1, 7, "@@DATEFIRST"), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.Updated, (1, 1), "not modelled: refused outside a trigger", [], ["Update_of_a_column_is_refused_outside_a_trigger"], (a, e, s) => a.NotModelled(e, "the server takes UPDATE(column) only in a trigger, and refuses a procedure or function that holds it (140)."), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.ColumnsUpdated, (0, 0), "varbinary(4000)", [SessionState], [OutsideTrigger], (a, e, s) => a.Typed(new ScalarType(BuiltInType.VarBinary, 4000), [a.SessionStateAt(e, "NULL outside a DML trigger, even in a procedure or dynamic SQL one runs")], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.EventData, (0, 0), "xml", [SessionState], ["Eventdata_is_untyped_xml_and_null_outside_a_ddl_trigger_even_in_a_procedure_one_runs"], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Xml), [a.SessionStateAt(e, "NULL outside a DDL trigger, even in a procedure one runs")], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.TriggerNestLevel, (0, 3), "int, never null without arguments", [], [Triggered], (a, e, s) => a.TriggerNestLevel(Call(e), s), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.IdentSeed, (1, 1), "numeric(38,0)", [OutOfRange], [IdentityProperties], (a, e, s) => a.IdentityProperty(Call(e), s, "IDENT_SEED"), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.IdentIncr, (1, 1), "numeric(38,0)", [OutOfRange], [IdentityProperties], (a, e, s) => a.IdentityProperty(Call(e), s, "IDENT_INCR"), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.SqlVariantProperty, (2, 2), "not modelled: sql_variant", [], [Variants], (a, e, s) => a.Variant(e)),
 
         // ---- the catalogue (Typer.Catalogue.cs) ----
         Typing(ScalarFunctions.ObjectId, (1, 2), "int", [OutOfRange], [Lookups, Hidden, CatalogueTypes, CatalogueLevels], (a, e, s) => a.Lookup(Call(e), s, ScalarType.Of(BuiltInType.Int), Looked.Name, Looked.Name), readsOnlyItsArguments: false),

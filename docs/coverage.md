@@ -15,9 +15,9 @@ type something, it claims nothing about it, and the unknown's reason links to wh
 | What | Count |
 |---|---:|
 | Built-in functions the reference documents | 340 |
-| In the catalogue | 284 |
-| Not in it, and unknown where they are called | 54 |
-| Not in it, and read without an unknown, as a condition that proves nothing | 2 |
+| In the catalogue | 296 |
+| Not in it, and unknown where they are called | 43 |
+| Not in it, and read without an unknown, as a condition that proves nothing | 1 |
 | Constructs ScriptDom parses | 567 |
 | Modelled, wholly or in part | 185 |
 | Read, changing no result | 31 |
@@ -185,30 +185,30 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### Cursor functions
 
-0 of 3 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/cursor-functions-transact-sql?view=sql-server-ver17).
+3 of 3 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/cursor-functions-transact-sql?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
-| `@@CURSOR_ROWS` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `@@FETCH_STATUS` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `CURSOR_STATUS` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `@@CURSOR_ROWS` | `scalar.@@cursor_rows` | int, never null |  | [Fetch_status_and_cursor_rows_are_int_and_never_null_before_any_cursor_and_through_a_cursors_life](../tests/Haruspex.DifferentialTests/FunctionObservationTests.CursorsAndTriggers.cs), [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_a_transaction_or_activation](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs), [A_startup_procedure_gets_every_value_and_servername_is_null_on_a_server_with_no_local_name](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
+| `@@FETCH_STATUS` | `scalar.@@fetch_status` | int, never null |  | [Fetch_status_and_cursor_rows_are_int_and_never_null_before_any_cursor_and_through_a_cursors_life](../tests/Haruspex.DifferentialTests/FunctionObservationTests.CursorsAndTriggers.cs), [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_a_transaction_or_activation](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs), [A_startup_procedure_gets_every_value_and_servername_is_null_on_a_server_with_no_local_name](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
+| `CURSOR_STATUS` | `scalar.cursor_status` | smallint, -3 to 1, never null |  | [Cursor_status_is_a_smallint_from_minus_3_to_1_never_null_and_refuses_a_null_argument](../tests/Haruspex.DifferentialTests/FunctionObservationTests.CursorsAndTriggers.cs), [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_a_transaction_or_activation](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs), [A_startup_procedure_gets_every_value_and_servername_is_null_on_a_server_with_no_local_name](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
 
 ### Data type functions
 
-2 of 6 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/data-type-functions-transact-sql?view=sql-server-ver17).
+5 of 6 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/data-type-functions-transact-sql?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
 | `DATALENGTH` | `scalar.datalength` | int, bigint over max |  | [Len_and_datalength_are_int_or_bigint_over_max_and_len_ignores_trailing_spaces](../tests/Haruspex.DifferentialTests/FunctionObservationTests.cs) |
-| `IDENT_SEED` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `IDENT_SEED` | `scalar.ident_seed` | numeric(38,0) | `out-of-range` | [Ident_seed_and_ident_incr_are_numeric_38_0_and_null_for_a_table_without_an_identity_a_missing_one_or_one_the_caller_cannot_see](../tests/Haruspex.DifferentialTests/FunctionObservationTests.CursorsAndTriggers.cs) |
 | `IDENT_CURRENT` | `scalar.ident_current` | numeric(38,0) | `out-of-range` | [Ident_current_is_numeric_38_0_and_null_for_a_table_without_an_identity_a_missing_one_or_one_the_caller_cannot_see](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Session.cs) |
 | `IDENTITY` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `IDENT_INCR` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `SQL_VARIANT_PROPERTY` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `IDENT_INCR` | `scalar.ident_incr` | numeric(38,0) | `out-of-range` | [Ident_seed_and_ident_incr_are_numeric_38_0_and_null_for_a_table_without_an_identity_a_missing_one_or_one_the_caller_cannot_see](../tests/Haruspex.DifferentialTests/FunctionObservationTests.CursorsAndTriggers.cs) |
+| `SQL_VARIANT_PROPERTY` | `scalar.sql_variant_property` | not modelled: sql_variant |  | [Session_context_connectionproperty_and_sessionproperty_are_sql_variant](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
 
 ### Date and time data types and functions
 
-27 of 31 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/date-and-time-data-types-and-functions-transact-sql?view=sql-server-ver17).
+28 of 31 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/date-and-time-data-types-and-functions-transact-sql?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
@@ -238,7 +238,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 | `EOMONTH` | `scalar.eomonth` | date |  | [Date_functions_are_typed_by_their_kind_and_dateadd_by_its_dates_type](../tests/Haruspex.DifferentialTests/FunctionObservationTests.cs), [A_date_function_is_null_when_an_argument_is_but_eomonth_ignores_a_null_offset](../tests/Haruspex.DifferentialTests/FunctionObservationTests.cs), [Json_value_eomonth_string_agg_and_percentiles_refuse_arguments_they_cannot_read](../tests/Haruspex.DifferentialTests/FunctionObservationTests.cs) |
 | `SWITCHOFFSET` | `scalar.switchoffset` | datetimeoffset of the date's fractional digits | `arithmetic-overflow` | [Switchoffset_and_todatetimeoffset_are_datetimeoffset_of_the_dates_fractional_digits](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Dates.cs) |
 | `TODATETIMEOFFSET` | `scalar.todatetimeoffset` | datetimeoffset of the date's fractional digits | `arithmetic-overflow` | [Switchoffset_and_todatetimeoffset_are_datetimeoffset_of_the_dates_fractional_digits](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Dates.cs) |
-| `@@DATEFIRST` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `@@DATEFIRST` | `scalar.@@datefirst` | tinyint, 1 to 7, never null |  | [Datefirst_is_a_tinyint_from_1_to_7_never_null_and_set_datefirst_refuses_others](../tests/Haruspex.DifferentialTests/FunctionObservationTests.CursorsAndTriggers.cs), [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_a_transaction_or_activation](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs), [A_startup_procedure_gets_every_value_and_servername_is_null_on_a_server_with_no_local_name](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
 | `@@LANGUAGE` | `scalar.@@language` | nvarchar(128), never null |  | [The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_a_transaction_or_activation](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs), [A_startup_procedure_gets_every_value_and_servername_is_null_on_a_server_with_no_local_name](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
 | `ISDATE` | `scalar.isdate` | int, 0 or 1, never null |  | [Isdate_is_an_int_never_null](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Dates.cs), [Isdate_and_isjson_give_0_or_1_and_isjson_null_for_null](../tests/Haruspex.DifferentialTests/FunctionObservationTests.MathsAndLogic.cs) |
 | `CURRENT_TIMEZONE` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
@@ -461,7 +461,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### String functions
 
-30 of 33 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/toc.json?view=sql-server-ver17).
+31 of 33 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/toc.json?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
@@ -478,7 +478,7 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 | `LEN` | `scalar.len` | int, bigint over max |  | [Len_and_datalength_are_int_or_bigint_over_max_and_len_ignores_trailing_spaces](../tests/Haruspex.DifferentialTests/FunctionObservationTests.cs) |
 | `LOWER` | `scalar.lower` | the string's length, varying |  | [Trimming_and_case_keep_the_strings_length_and_make_a_fixed_length_string_varying](../tests/Haruspex.DifferentialTests/FunctionObservationTests.cs) |
 | `LTRIM` | `scalar.ltrim` | the string's length, varying |  | [Trimming_and_case_keep_the_strings_length_and_make_a_fixed_length_string_varying](../tests/Haruspex.DifferentialTests/FunctionObservationTests.cs) |
-| `NCHAR` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `NCHAR` | `scalar.nchar` | nchar(1), or nvarchar(2) under a database's supplementary-character collation; not modelled where the collation isn't known | `out-of-range`, `arithmetic-overflow` | [Nchar_is_nchar_1_or_nvarchar_2_under_a_supplementary_character_collation_and_null_outside_its_range](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Nchar.cs), [Nchar_converts_its_code_to_int_so_a_bigint_past_it_overflows_and_a_decimal_is_cut](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Nchar.cs) |
 | `PATINDEX` | `scalar.patindex` | int, bigint over max |  | [Charindex_and_patindex_are_int_or_bigint_over_max_and_null_only_for_a_null_argument](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Strings.cs) |
 | `QUOTENAME` | `scalar.quotename` | nvarchar(258) | `out-of-range` | [Quotename_is_nvarchar_258_and_null_past_128_characters_or_for_a_quote_it_cannot_use](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Strings.cs) |
 | `REPLACE` | `scalar.replace` | varchar(8000) or nvarchar(4000), max when the string is |  | [Replace_widens_to_8000_bytes_unless_its_string_is_max](../tests/Haruspex.DifferentialTests/FunctionObservationTests.cs) |
@@ -569,14 +569,14 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### Trigger functions
 
-0 of 4 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/trigger-functions-transact-sql?view=sql-server-ver17).
+4 of 4 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/trigger-functions-transact-sql?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
-| `COLUMNS_UPDATED` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `EVENTDATA` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `TRIGGER_NESTLEVEL` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `UPDATE` | | not modelled, and no unknown where it is read as a condition: `IF UPDATE(qty) SELECT 1 AS e;` | | |
+| `COLUMNS_UPDATED` | `scalar.columns_updated` | varbinary(4000) | `session-state` | [Columns_updated_is_varbinary_4000_and_null_outside_a_dml_trigger_even_in_a_procedure_one_runs](../tests/Haruspex.DifferentialTests/FunctionObservationTests.CursorsAndTriggers.cs) |
+| `EVENTDATA` | `scalar.eventdata` | xml | `session-state` | [Eventdata_is_untyped_xml_and_null_outside_a_ddl_trigger_even_in_a_procedure_one_runs](../tests/Haruspex.DifferentialTests/FunctionObservationTests.CursorsAndTriggers.cs) |
+| `TRIGGER_NESTLEVEL` | `scalar.trigger_nestlevel` | int, never null without arguments |  | [Trigger_nestlevel_is_int_and_null_only_for_a_null_argument_in_and_out_of_a_trigger](../tests/Haruspex.DifferentialTests/FunctionObservationTests.CursorsAndTriggers.cs) |
+| `UPDATE` | `scalar.update` | not modelled: refused outside a trigger |  | [Update_of_a_column_is_refused_outside_a_trigger](../tests/Haruspex.DifferentialTests/FunctionObservationTests.CursorsAndTriggers.cs) |
 
 ### Vector functions
 

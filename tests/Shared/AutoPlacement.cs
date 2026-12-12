@@ -153,6 +153,8 @@ internal static class AutoPlacement
         "VECTOR_NORMALIZE(CAST(A.mx AS vector(1)), 'norminf')", "VECTORPROPERTY(CAST(A.mx AS vector(1)), 'Dimensions')",
         "OBJECT_ID_FROM_NODE_ID(A.s)", "OBJECT_ID_FROM_EDGE_ID(A.s)", "GRAPH_ID_FROM_NODE_ID(A.s)", "GRAPH_ID_FROM_EDGE_ID(A.s)",
         "NODE_ID_FROM_PARTS(A.n, B.n)", "EDGE_ID_FROM_PARTS(A.n, B.n)",
+        "NCHAR(A.n)", "@@FETCH_STATUS", "@@CURSOR_ROWS", "CURSOR_STATUS('global', N'c')", "@@DATEFIRST", "COLUMNS_UPDATED()", "EVENTDATA()",
+        "TRIGGER_NESTLEVEL()", "TRIGGER_NESTLEVEL(A.n)", "IDENT_SEED(A.s)", "IDENT_INCR(A.s)", "SQL_VARIANT_PROPERTY(A.n, 'BaseType')",
     ];
 
     /// <summary>
@@ -189,7 +191,6 @@ internal static class AutoPlacement
     [
         "A.s COLLATE Latin1_General_BIN", "CAST(A.n AS bigint)", "CAST(A.s AS nvarchar(30))", "IIF(@p=1, A.n, 0)", "IIF(@p=1, A.n, B.n)",
         "CASE WHEN A.n > 0 THEN A.n END", "COALESCE(@p, A.n)", "COALESCE(1, A.n)", "COALESCE(CAST(A.n AS int), B.n)", "NULLIF(A.n, B.n)", "NULLIF(A.n, @p)", "CASE WHEN 1=1 THEN NULL ELSE A.n END",
-        "NCHAR(A.n)",
     ];
 
     // ---- SELECT … INTO and IDENTITY ---------------------------------------------------------------------------------
