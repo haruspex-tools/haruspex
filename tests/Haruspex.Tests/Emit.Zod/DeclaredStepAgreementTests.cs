@@ -24,7 +24,7 @@ public class DeclaredStepAgreementTests
     /// Each declared step: alone on a number; written with an exponent and with a trailing zero; on an integer, a step that is whole
     /// and one that isn't; nullable; with bounds; and beside a list, of which only the multiples are values.
     /// </summary>
-    private static readonly string[] Declarations =
+    internal static readonly string[] Declarations =
     [
         .. Steps.Select(s => $$"""{ "type": "number", "multipleOf": {{s}} }"""),
         """{ "type": "number", "multipleOf": 1e-2 }""",
@@ -52,7 +52,7 @@ public class DeclaredStepAgreementTests
     /// side, and their negatives; and random ones, as bits (any magnitude), as short decimals, and as random multiples of each step.
     /// </summary>
 #pragma warning disable CA5394 // A seeded Random gives the same values on every run, which is the point; nothing here is secret.
-    private static List<double> Values(Random random)
+    internal static List<double> Values(Random random)
     {
         var values = new List<double> { 0, -0.0, double.Epsilon, -double.Epsilon, double.MaxValue, -double.MaxValue, 1.005, 0.07, 0.30000000000000004, 1e-7, 1.5e-7 };
         foreach (var edge in (double[])[9007199254740992, 9007199254740994, 1e21, 1e22, 1.0500000000000003])

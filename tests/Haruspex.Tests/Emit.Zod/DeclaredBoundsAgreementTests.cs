@@ -17,7 +17,7 @@ public class DeclaredBoundsAgreementTests
     /// Each declared number: the bounds 6n-e's remedies write, bounds a double keeps the digits of, bounds whose nearest double is
     /// written otherwise (so that the check is the double next to it), both forms on one side, and bounds at a double's edges.
     /// </summary>
-    private static readonly string[] Numbers =
+    internal static readonly string[] Numbers =
     [
         """{ "type": "number", "minimum": 0 }""",
         """{ "type": "number", "exclusiveMinimum": 0 }""",
@@ -59,7 +59,7 @@ public class DeclaredBoundsAgreementTests
     /// around 2^53; and random ones, as bits (any magnitude), as short decimals near each bound, and as short decimals of any size.
     /// </summary>
 #pragma warning disable CA5394 // A seeded Random gives the same values on every run, which is the point; nothing here is secret.
-    private static List<double> Values(Random random)
+    internal static List<double> Values(Random random)
     {
         var values = new List<double> { 0, -0.0, double.Epsilon, -double.Epsilon, double.MaxValue, -double.MaxValue, 1e21, -1e21, 1e-7, -1e-7, 1e-6 };
         for (var n = -3; n <= 3; n++)

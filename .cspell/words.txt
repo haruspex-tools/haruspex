@@ -259,6 +259,7 @@ zizmorcore
 nologo
 optout
 pgtyped
+picklist
 scriban
 mklink
 chcp

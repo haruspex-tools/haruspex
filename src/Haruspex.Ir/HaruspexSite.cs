@@ -14,7 +14,7 @@ public static class HaruspexSite
 
     /// <summary>
     /// The config file's and the report's schemas, under the name of what they were taken from: <c>main/</c>, or a release's tag
-    /// (<c>v1.2.3/</c>), whose schemas are that tag's.
+    /// (<c>v1.2.3/</c>), whose schemas are that tag's, each with its address there as its <c>$id</c>.
     /// </summary>
     public const string Schemas = Host + "/schemas/";
 

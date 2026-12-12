@@ -12,14 +12,18 @@ namespace Haruspex.DifferentialTests;
 public partial class MssqlFunctionTests
 {
     /// <summary>Runs <paramref name="calls"/> against <paramref name="procedures"/>, its table types <paramref name="types"/> created first and committed.</summary>
-    private async Task<IReadOnlyList<GeneratedFunctions.Response>> RunWithTypes(string[] types, string[] procedures, params GeneratedFunctions.Call[] calls)
+    private Task<IReadOnlyList<GeneratedFunctions.Response>> RunWithTypes(string[] types, string[] procedures, params GeneratedFunctions.Call[] calls) =>
+        RunWithTypes(false, types, procedures, calls);
+
+    /// <summary>As <see cref="RunWithTypes(string[], string[], GeneratedFunctions.Call[])"/>, through the Valibot module when <paramref name="valibot"/>.</summary>
+    private async Task<IReadOnlyList<GeneratedFunctions.Response>> RunWithTypes(bool valibot, string[] types, string[] procedures, params GeneratedFunctions.Call[] calls)
     {
         var token = TestContext.Current.CancellationToken;
         await using var database = await server.ScratchAsync();
         await database.ExecuteAsync("CREATE SCHEMA outlet;", token);
         foreach (var type in types)
             await database.ExecuteAsync(type, token);
-        return await GeneratedFunctions.RunAsync(server, Module([.. types, .. procedures]), procedures, calls, token, committed: database);
+        return await GeneratedFunctions.RunAsync(server, Module([.. types, .. procedures]), procedures, calls, token, committed: database, valibot: valibot);
     }
 
     /// <summary>JSON as written, a <c>+</c> left as it is.</summary>

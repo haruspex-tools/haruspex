@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Haruspex.Emit.Zod.Printing;
+using Haruspex.Emit.TypeScript.Printing;
 
 namespace Haruspex.Tests.Emit.Zod;
 
@@ -18,7 +18,7 @@ namespace Haruspex.Tests.Emit.Zod;
 public class JsonTypeNumbersTests
 {
     /// <summary>Each number declared, alone, nullable, and with bounds that let a refused number through.</summary>
-    private static readonly string[] Declarations =
+    internal static readonly string[] Declarations =
     [
         """{ "type": "number" }""",
         """{ "type": ["number", "null"] }""",
@@ -116,7 +116,7 @@ public class JsonTypeNumbersTests
     /// ties at the tenth place below 1e-6 and their neighbours, multiples of <c>1e-10</c>, and random ones of every magnitude.
     /// </summary>
 #pragma warning disable CA5394 // A seeded Random gives the same values on every run, which is the point; nothing here is secret.
-    private static List<double> Values(Random random)
+    internal static List<double> Values(Random random)
     {
         var values = new List<double> { 0, -0.0, double.Epsilon, -double.Epsilon, double.MaxValue, -double.MaxValue, 1e-7, 1.5e-7, 2.5e-10 };
         foreach (var edge in (double[])[1e-6, 1e-10, 1.5e-10, 5e-11, 1e21, 1e23, 1e28])
@@ -168,7 +168,7 @@ public class JsonTypeNumbersTests
         Directory.CreateDirectory(folder);
         try
         {
-            File.WriteAllText(Path.Combine(folder, "module.ts"), ZodPrinter.JsonTypeHelper + "\nexport { jsonTypeChanges }\n");
+            File.WriteAllText(Path.Combine(folder, "module.ts"), TypeScriptHelpers.JsonTypeHelper + "\nexport { jsonTypeChanges }\n");
             File.WriteAllText(Path.Combine(folder, "cases.json"), new JsonObject { ["texts"] = new JsonArray([.. texts.Select(t => (JsonNode)t)]) }.ToJsonString());
             Assert.True(
                 EmitCheckPackage.TryRun("node", [Path.Combine("src", "json-type-numbers.mjs"), folder], RepositoryPaths.EmitCheck, out var output, out var why),

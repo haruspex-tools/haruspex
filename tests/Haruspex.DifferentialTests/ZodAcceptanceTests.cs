@@ -72,24 +72,31 @@ public class ZodAcceptanceTests(SqlServerFixture server)
     private const string Planted = "meters";
 
     /// <summary>Runs every output of a fixture's runs through the Zod emitted for <paramref name="document"/>, strip and strict.</summary>
-    private async Task<(bool Accepted, string Output, string? Why)> Accept(string fixture, IrDocument document)
+    private Task<(bool Accepted, string Output, string? Why)> Accept(string fixture, IrDocument document) =>
+        Accept(server, fixture, document, "zod", ZodEmitter.Emit(document).Expected(), ZodEmitter.Emit(document, new ZodOptions { Objects = ZodObjects.Strict }).Expected());
+
+    /// <summary>
+    /// Runs every output of a fixture's runs through <paramref name="module"/> and <paramref name="strictModule"/>, emitted for
+    /// <paramref name="document"/> by the emitter <paramref name="library"/> names (<c>zod</c>, <c>valibot</c>), each through Standard
+    /// Schema, which both libraries implement and the generated functions call.
+    /// </summary>
+    internal static async Task<(bool Accepted, string Output, string? Why)> Accept(SqlServerFixture server, string fixture, IrDocument document, string library, string module, string strictModule)
     {
         await server.RequireAsync();
-        EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the generated Zod was not run against real output");
+        EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, $"the generated {library} module was not run against real output");
 
         var folder = Path.Combine(RepositoryPaths.EmitCheck, "accept", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {
-            await File.WriteAllTextAsync(Path.Combine(folder, $"{fixture}.zod.ts"), ZodEmitter.Emit(document).Expected(), TestContext.Current.CancellationToken);
-            var strict = ZodEmitter.Emit(document, new ZodOptions { Objects = ZodObjects.Strict }).Expected();
-            await File.WriteAllTextAsync(Path.Combine(folder, $"{fixture}.strict.zod.ts"), strict, TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(folder, $"{fixture}.{library}.ts"), module, TestContext.Current.CancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(folder, $"{fixture}.strict.{library}.ts"), strictModule, TestContext.Current.CancellationToken);
             using (var cases = File.Create(Path.Combine(folder, "cases.json")))
             using (var json = new Utf8JsonWriter(cases))
             {
                 json.WriteStartObject();
-                json.WriteString("module", $"{fixture}.zod.ts");
-                json.WriteString("strictModule", $"{fixture}.strict.zod.ts");
+                json.WriteString("module", $"{fixture}.{library}.ts");
+                json.WriteString("strictModule", $"{fixture}.strict.{library}.ts");
                 json.WriteStartArray("cases");
                 foreach (var run in Runs.All.Where(r => r.Fixture == fixture))
                 {

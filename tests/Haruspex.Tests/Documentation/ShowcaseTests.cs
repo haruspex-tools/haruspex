@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Haruspex.Cli;
 using Haruspex.Emit.Mssql;
+using Haruspex.Emit.TypeScript;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 using SampleCorpus = Haruspex.Tests.Corpus.Corpus;

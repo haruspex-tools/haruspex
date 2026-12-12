@@ -88,7 +88,10 @@ schemas of the config file and of the JSON report at the tag's address, `https:/
 isn't `<HaruspexUpcomingVersion>` in [`Directory.Build.props`](../../Directory.Build.props), the version the table of deprecations
 is measured against ([decision 0171](../../docs/decisions/0171-a-name-is-deprecated-before-it-is-removed.md)). Every IR file a release
 writes names that version and commit as its writer (`source.writtenBy`). Pushing the tag also publishes the tag's schemas at
-that address (the site is built from `main` and every tag; [site/README.md](../../site/README.md)). The IR's schemas name their
+that address (the site is built from `main` and every tag; [site/README.md](../../site/README.md)). The config file's schema in
+the release's `haruspex` package has that address as its `$id`, as the site's copy does, and a preview's has `main`'s: the
+repository's file names `main`, and the pack script writes the release's address in its place with the site's own function
+([`schema-id.mjs`](../../site/schema-id.mjs)), changing no other byte and refusing any other `$id`. The IR's schemas name their
 version in their file names (`schemas/ir/<version>.schema.json`), on `main`, and need no tag.
 
 ### What the maintainer does

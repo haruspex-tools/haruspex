@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { committed } from "../licenses.mjs";
 import { pack } from "../pack.mjs";
-import { leastZod, mainManifest, platformManifest } from "../packages.mjs";
+import { leastValibot, leastZod, mainManifest, platformManifest, stageMain } from "../packages.mjs";
 import { previewVersion } from "../version.mjs";
 
 const require = createRequire(import.meta.url);
@@ -90,10 +90,10 @@ test("the main package lists every platform package as an optional dependency at
   assert.equal(manifest.license, "Apache-2.0");
 });
 
-test("the main package asks for the least zod the module is sound on, and only where the project has zod", () => {
+test("the main package asks for the least zod and valibot the modules are sound on, and only where the project has them", () => {
   const manifest = mainManifest(version);
-  assert.deepEqual(manifest.peerDependencies, { zod: `>=${leastZod} <5` });
-  assert.deepEqual(manifest.peerDependenciesMeta, { zod: { optional: true } });
+  assert.deepEqual(manifest.peerDependencies, { zod: `>=${leastZod} <5`, valibot: `>=${leastValibot} <2` });
+  assert.deepEqual(manifest.peerDependenciesMeta, { zod: { optional: true }, valibot: { optional: true } });
 });
 
 test("a platform package is installed only where its binary runs", () => {
@@ -124,8 +124,37 @@ test("the main package holds the launcher, the config schema, the licence and a 
     "lib/launcher.js",
     "package.json",
   ]);
-  const schema = fs.readFileSync(new URL("../../../schemas/haruspex.schema.json", import.meta.url), "utf8");
-  assert.ok(main.files.find((f) => f.path === "haruspex.schema.json").size === Buffer.byteLength(schema));
+});
+
+const schemaFile = new URL("../../../schemas/haruspex.schema.json", import.meta.url);
+
+/** The text of `file` in the tarball at `tarball`. */
+function inTarball(tarball, file) {
+  const listed = spawnSync("tar", ["-xOzf", path.basename(tarball), `package/${file}`], { cwd: path.dirname(tarball), encoding: "utf8" });
+  assert.equal(listed.status, 0, listed.stderr);
+  return listed.stdout;
+}
+
+test("a preview's config schema is the repository's, byte for byte, its $id main's address", () => {
+  const schema = inTarball(packed.find((p) => p.name === "haruspex").tarball, "haruspex.schema.json");
+  assert.equal(schema, fs.readFileSync(schemaFile, "utf8"));
+  assert.equal(JSON.parse(schema).$id, "https://haruspex.tools/schemas/main/haruspex.schema.json");
+});
+
+test("a main package isn't laid out with a schema that names another address", () => {
+  // A repository whose schema already names a release: right for that release, wrong for a preview or another release.
+  const schema = path.join(root, "named-0.1.0.schema.json");
+  const main = "https://haruspex.tools/schemas/main/haruspex.schema.json";
+  fs.writeFileSync(schema, fs.readFileSync(schemaFile, "utf8").replace(main, main.replace("main", "v0.1.0")));
+  const stage = (name, version, at) => {
+    const folder = path.join(root, name);
+    fs.mkdirSync(folder);
+    stageMain(folder, version, at, schema);
+    return folder;
+  };
+  assert.deepEqual(fs.readFileSync(path.join(stage("stage-own", "0.1.0", "v0.1.0"), "haruspex.schema.json")), fs.readFileSync(schema));
+  assert.throws(() => stage("stage-preview", version, "main"), /v0\.1\.0.*main/s);
+  assert.throws(() => stage("stage-other", "0.2.0", "v0.2.0"), (e) => ["v0.1.0", "v0.2.0", "on main"].every((part) => e.message.includes(part)));
 });
 
 test("each platform package holds its binary, with the licences that came with it and a readme", () => {
@@ -260,11 +289,15 @@ test("packs a release at its version, each package naming the others at it", () 
     release.map((p) => path.basename(p.tarball)).sort(),
     ["haruspex-0.1.0.tgz", ...packable.map((p) => `haruspex.tools-${p.os}-${p.cpu}-0.1.0.tgz`)].sort(),
   );
-  const listed = spawnSync("tar", ["-xOzf", path.join(out, "haruspex-0.1.0.tgz"), "package/package.json"], { encoding: "utf8" });
-  assert.equal(listed.status, 0, listed.stderr);
-  const manifest = JSON.parse(listed.stdout);
+  const manifest = JSON.parse(inTarball(path.join(out, "haruspex-0.1.0.tgz"), "package.json"));
   assert.equal(manifest.version, "0.1.0");
   assert.deepEqual(manifest.optionalDependencies, Object.fromEntries(platforms.map((p) => [p.packageName, "0.1.0"])));
+
+  // Its config schema names the release's own address, as the site's copy at that address does, and is otherwise the repository's.
+  const [main, own] = ["main", "v0.1.0"].map((at) => `"$id": "https://haruspex.tools/schemas/${at}/haruspex.schema.json"`);
+  const source = fs.readFileSync(schemaFile, "utf8");
+  assert.ok(source.includes(main));
+  assert.equal(inTarball(path.join(out, "haruspex-0.1.0.tgz"), "haruspex.schema.json"), source.replace(main, own));
 });
 
 test("refuses a preview's binaries for a release, and a release's for a preview", () => {

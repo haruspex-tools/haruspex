@@ -262,17 +262,19 @@ public class DeclaredLevelTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Each_file_s_header_says_the_declared_level_only_when_there_is_one(bool declared)
+    [InlineData("zod", HaruspexCli.ZodFileName, false)]
+    [InlineData("zod", HaruspexCli.ZodFileName, true)]
+    [InlineData("valibot", HaruspexCli.ValibotFileName, false)]
+    [InlineData("valibot", HaruspexCli.ValibotFileName, true)]
+    public void Each_file_s_header_says_the_declared_level_only_when_there_is_one(string library, string module, bool declared)
     {
         const string Sentence = "Its types assume that the database's compatibility level is 120, as the config file declares.";
         using var folder = Folder(null);
-        folder.File("haruspex.json", Config("db", declared ? 120 : null, " \"emit\": [\"zod\", \"json-schema\", \"mssql\"],"));
+        folder.File("haruspex.json", Config("db", declared ? 120 : null, " \"emit\": [\"LIB\", \"json-schema\", \"mssql\"],").Replace("LIB", library, StringComparison.Ordinal));
 
         Generated(folder);
 
-        foreach (var file in new[] { HaruspexCli.ZodFileName, HaruspexCli.MssqlFileName, HaruspexCli.JsonSchemaFileName })
+        foreach (var file in new[] { module, HaruspexCli.MssqlFileName, HaruspexCli.JsonSchemaFileName })
         {
             // A module's comment wraps a long line, which joined again reads as written.
             var text = File.ReadAllText(Path.Combine(folder.Path, "out", file)).ReplaceLineEndings("\n").Replace("\n// ", " ", StringComparison.Ordinal);

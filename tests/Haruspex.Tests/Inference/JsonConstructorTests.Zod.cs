@@ -1,4 +1,5 @@
 using Haruspex.Diagnostics;
+using Haruspex.Emit.TypeScript;
 using Haruspex.Emit.Zod;
 
 namespace Haruspex.Tests.Inference;
@@ -33,6 +34,6 @@ public partial class JsonConstructorTests
 
         Assert.Contains(doc.Types.Values.SelectMany(t => t.Fields), f => f.Name == "__proto__");
         var refused = Assert.Single(Assert.IsType<Failed<string>>(ZodEmitter.Emit(doc)).Diagnostics);
-        Assert.Equal(ZodCodes.KeyUnusable, refused.Code);
+        Assert.Equal(TypeScriptCodes.KeyUnusable, refused.Code);
     }
 }

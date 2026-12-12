@@ -47,6 +47,23 @@ both the files and their addresses.
 **Limits.** GitHub Pages can't redirect, so a page's address answers with a page that sends the reader on, not with an HTTP
 redirect. Each address of a page is a folder, and Pages adds its trailing slash with a redirect of its own.
 
+**Amended** (12 Dec 2026). A schema's `$id` is the address that serves it: `/schemas/v1.2.3/` in a release's copy and
+`/schemas/main/` in every other. Until now each tag's schemas were served with their bytes unchanged, and the repository's files
+name `main`, so a validator that keeps schemas by `$id` would have filed every release's under one address, `main`'s. One function
+(`site/schema-id.mjs`) writes the release's address over `main`'s and changes no other byte, for the site and for the copy of the
+config file's schema in the release's npm package. It takes a tag's file that
+already names its own address as it is, and refuses any other `$id`, and a release's copy that names `/schemas/main/` anywhere else,
+where a `$ref` would lead out of the release. An IR schema names its own version's address everywhere, and is refused if it names
+another.
+
+- *Committing the release's addresses before the tag, and `main`'s again after it*, was rejected: `main`'s own schemas would be wrong
+  in between, and each release would have two more steps to forget.
+- A refused tag fails every later build of the site, since a tag can't be edited, though the last deployment stays up. `SiteTests`
+  therefore builds the site from the repository's own schemas, tagged, on every commit.
+- The copy embedded in the binary stays as committed ([decision 0164](0164-every-file-haruspex-writes-is-checked-against-its-schema.md)).
+  It has no address, only the check before a write reads it, one schema at a time, and HAR6045 names the file and the rule, not
+  the `$id`.
+
 **In the code:** `HaruspexSite` in `src/Haruspex.Ir`, from which `SchemaAddress`, `IrJsonSchema.Id`, `IrReasons.Pages`,
-`DiagnosticPages`, `Init` and the help build their addresses; `site/build.mjs` and `.github/workflows/site.yml`; `AddressTests` and
-`SiteTests`.
+`DiagnosticPages`, `Init` and the help build their addresses; `site/build.mjs`, `site/schema-id.mjs` and `.github/workflows/site.yml`; `packaging/npm/packages.mjs`; `AddressTests`,
+`SiteTests` and `NpmPackagingTests`.

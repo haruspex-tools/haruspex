@@ -20,7 +20,7 @@ The Zod emitter does the same, in three stages:
 ```mermaid
 flowchart LR
     ir["IrDocument"] --> typeGraph["IrTypeGraph"]
-    ir --> plan["plan: ZodPlanner"]
+    ir --> plan["plan: TypeScriptPlanner"]
     typeGraph --> plan
     plan --> lower["lower: ZodLowering"]
     lower --> model["ZodModule of Zod expressions"]
@@ -28,10 +28,11 @@ flowchart LR
     print --> text["haruspex.zod.ts"]
 ```
 
-- **Plan** (`ZodPlanner`) decides what the module declares, in what order and under what names, and refuses a document it
+- **Plan** (`TypeScriptPlanner`) decides what the module declares, in what order and under what names, and refuses a document it
   can't write before anything is built: a name TypeScript reserves, a schema imported from two modules, a type that one
-  result reads as rows and another as JSON. Its output, `ZodPlan`, is a list of entries, each a named object type or a
-  procedure.
+  result reads as rows and another as JSON. Its output, `TypeScriptPlan`, is a list of entries, each a named object type or a
+  procedure. Nothing in it is Zod's, so it lives in `Haruspex.Emit.TypeScript`, which any emitter of a TypeScript validator plans
+  with, with the names such a module binds and the numbers as JavaScript reads them.
 - **Lower** (`ZodLowering`, with `TypeLowering` for one type and `Facets` for a scalar's facts) turns each entry into a
   declaration built from a small model of Zod expressions (`ZodExpression`): a call chain on `z`, an object schema, a union, a
   reference to a schema declared elsewhere, JSON text, and a note for the reader. This is where every claim the IR makes
@@ -39,6 +40,11 @@ flowchart LR
 - **Print** (`ZodPrinter`) writes the model as TypeScript. It is the only stage that knows TypeScript's syntax: how a string
   is quoted and escaped, which keys need quotes, how a comment is kept from ending early, where lines break. It decides
   nothing about what the module says.
+
+The Valibot emitter has the same three stages, and shares the plan and the helpers a module defines (`TypeScriptHelpers`); its
+lowering is its own (`ValibotLowering`, over `ValibotExpression`), because the two libraries differ in what a check decides, not
+only in how it is spelt: `v.multipleOf` refuses true multiples of a decimal step, and `v.uuid()` refuses a GUID SQL Server may hold
+([decision 0197](../decisions/0197-a-valibot-module-beside-the-zod-one.md)).
 
 ## Why not string templates
 
@@ -90,7 +96,7 @@ The plan also refuses, before anything is built, what the module can't say. The 
 own rule, but a name TypeScript reserves (`string`, `class`) can't name a binding, and an imported schema must come from one
 module and not take a name the module declares. A type one result reads as rows and another as JSON would need two schemas,
 since its scalars arrive differently in each; haruspex never makes one, but an IR is a file anything can write. These are refused
-as diagnostics (`ZodCodes`), every one the plan finds, and
+as diagnostics (`TypeScriptCodes`), every one the plan finds, and
 the emitter returns them in place of a module ([decision 0037](../decisions/0037-steps-return-outcomes.md)); the CLI reports
 them as mistakes in the config file.
 

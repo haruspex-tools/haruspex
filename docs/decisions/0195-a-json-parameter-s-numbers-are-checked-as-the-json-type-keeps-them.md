@@ -104,5 +104,5 @@ on the text, the issue at the parameter; the note on a `json` parameter without 
 without a word or refuse with error 1007; every number it lets through is kept as the double the caller passed.
 
 **In the code:** `IrParameter.IsJsonType` in the IR; `ParameterLowering.Sent`, `ZodExpression.JsonTypeKeeps`,
-`ZodExpression.JsonTypeChange` and `ZodPrinter.JsonTypeHelper` in the Zod emitter; `JsonSchemaPlan.JsonTypeContents` and the
+`ZodExpression.JsonTypeChange` in the Zod emitter, and `TypeScriptHelpers.JsonTypeHelper`, which it shares; `JsonSchemaPlan.JsonTypeContents` and the
 caveat `JsonTypeNumbers` in the JSON Schema emitter.

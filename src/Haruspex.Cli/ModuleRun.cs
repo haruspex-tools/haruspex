@@ -4,6 +4,8 @@ using Haruspex.Config;
 using Haruspex.Diagnostics;
 using Haruspex.Emit.JsonSchema;
 using Haruspex.Emit.Mssql;
+using Haruspex.Emit.TypeScript;
+using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference;
@@ -408,14 +410,17 @@ internal static class ModuleRun
         {
             Emitter.Zod => ZodEmitter.Emit(document, new ZodOptions { Objects = strict ? ZodObjects.Strict : ZodObjects.Strip, Comments = plan.Config.Comments })
                 .Select(text => new EmittedFile(HaruspexCli.ZodFileName, text)),
+            Emitter.Valibot => ValibotEmitter.Emit(document, new ValibotOptions { Objects = strict ? ValibotObjects.Strict : ValibotObjects.Strip, Comments = plan.Config.Comments })
+                .Select(text => new EmittedFile(HaruspexCli.ValibotFileName, text)),
             Emitter.JsonSchema => JsonSchemaEmitter.Emit(document, new JsonSchemaOptions { Objects = strict ? JsonSchemaObjects.Strict : JsonSchemaObjects.Strip, Comments = plan.Config.Comments })
                 .Select(text => new EmittedFile(HaruspexCli.JsonSchemaFileName, text)),
 
-            // TypeScript's reserved words are the Zod emitter's knowledge, handed to this one as they are to the config's naming.
+            // TypeScript's reserved words are the TypeScript emitters' knowledge, handed to this one as they are to the config's naming.
+            // The functions import the one schema module the config names (ConfigReader refuses both).
             // "objects": "strict" refuses a result set the functions don't know, as it refuses a key the schemas don't.
             Emitter.Mssql => MssqlEmitter.Emit(
                     document,
-                    new MssqlOptions { SchemaModule = HaruspexCli.ZodModuleSpecifier, ServerOnly = plan.Config.ServerOnly, IsReserved = TypeScriptNames.IsReserved, RefusesExtraResultSets = strict, Comments = plan.Config.Comments })
+                    new MssqlOptions { SchemaModule = plan.Config.Emitters.Contains(Emitter.Valibot) ? HaruspexCli.ValibotModuleSpecifier : HaruspexCli.ZodModuleSpecifier, ServerOnly = plan.Config.ServerOnly, IsReserved = TypeScriptNames.IsReserved, RefusesExtraResultSets = strict, Comments = plan.Config.Comments })
                 .Select(text => new EmittedFile(HaruspexCli.MssqlFileName, text)),
             Emitter.Mapping => new Succeeded<EmittedFile>(new EmittedFile(HaruspexCli.MappingFileName, MappingModule.Text)),
         });

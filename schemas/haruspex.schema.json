@@ -125,11 +125,12 @@
       ]
     },
     "emit": {
-      "description": "What generate writes beside haruspex.ir.json, each from the IR alone: \"zod\", haruspex.zod.ts, a module of Zod schemas and TypeScript types; \"json-schema\", haruspex.jsonschema.json, one JSON Schema (2020-12) document with each procedure's results in $defs under its name; \"mssql\", haruspex.mssql.ts, a function for each procedure that calls it through the mssql driver, importing the Zod module's schemas, so it needs \"zod\" beside it; \"mapping\", haruspex.mapping.ts, TypeScript types with which a mapper accounts for every key of a generated row, the same for every module, needing \"zod\" beside it. check compares each. [\"zod\"] by default.",
+      "description": "What generate writes beside haruspex.ir.json, each from the IR alone: \"zod\", haruspex.zod.ts, a module of Zod schemas and TypeScript types; \"valibot\", haruspex.valibot.ts, the same checks as Valibot schemas; \"json-schema\", haruspex.jsonschema.json, one JSON Schema (2020-12) document with each procedure's results in $defs under its name; \"mssql\", haruspex.mssql.ts, a function for each procedure that calls it through the mssql driver, importing the schema module's schemas, so it needs \"zod\" or \"valibot\" beside it, and not both; \"mapping\", haruspex.mapping.ts, TypeScript types with which a mapper accounts for every key of a generated row, the same for every module, needing \"zod\" or \"valibot\" beside it. check compares each. [\"zod\"] by default.",
       "type": "array",
       "items": {
         "enum": [
           "zod",
+          "valibot",
           "json-schema",
           "mssql",
           "mapping"
@@ -137,27 +138,67 @@
       },
       "minItems": 1,
       "uniqueItems": true,
-      "anyOf": [
+      "allOf": [
         {
-          "description": "It names \"zod\": what no item is not.",
-          "not": {
-            "items": {
+          "anyOf": [
+            {
+              "description": "It names \"zod\": what no item is not.",
               "not": {
-                "const": "zod"
+                "items": {
+                  "not": {
+                    "const": "zod"
+                  }
+                }
+              }
+            },
+            {
+              "description": "Or it names \"valibot\".",
+              "not": {
+                "items": {
+                  "not": {
+                    "const": "valibot"
+                  }
+                }
+              }
+            },
+            {
+              "description": "Or it names neither \"mssql\" nor \"mapping\", which need a schema module beside them.",
+              "items": {
+                "not": {
+                  "enum": [
+                    "mssql",
+                    "mapping"
+                  ]
+                }
               }
             }
-          }
+          ]
         },
         {
-          "description": "Or it names neither \"mssql\" nor \"mapping\", which need \"zod\" beside them.",
-          "items": {
-            "not": {
-              "enum": [
-                "mssql",
-                "mapping"
-              ]
+          "description": "And it doesn't name \"mssql\" with both \"zod\" and \"valibot\": the functions check through one schema module.",
+          "anyOf": [
+            {
+              "items": {
+                "not": {
+                  "const": "mssql"
+                }
+              }
+            },
+            {
+              "items": {
+                "not": {
+                  "const": "zod"
+                }
+              }
+            },
+            {
+              "items": {
+                "not": {
+                  "const": "valibot"
+                }
+              }
             }
-          }
+          ]
         }
       ]
     },

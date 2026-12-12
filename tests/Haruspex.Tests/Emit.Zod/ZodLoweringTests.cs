@@ -1,8 +1,9 @@
 using System.Globalization;
+using Haruspex.Emit.TypeScript;
+using Haruspex.Emit.TypeScript.Planning;
 using Haruspex.Emit.Zod;
 using Haruspex.Emit.Zod.Lowering;
 using Haruspex.Emit.Zod.Model;
-using Haruspex.Emit.Zod.Planning;
 using Haruspex.Ir;
 using static Haruspex.Emit.Zod.Model.ZodExpression;
 
@@ -16,7 +17,7 @@ public class ZodLoweringTests
 
     private static IrField Field(string name, IrType type) => new(name, type, IrPresence.Always, []);
 
-    private static ZodModule Lower(IrDocument document, ZodOptions? options = null) => ZodLowering.Lower(ZodPlanner.Plan(document, options ?? new ZodOptions()).Expected());
+    private static ZodModule Lower(IrDocument document, ZodOptions? options = null) => ZodLowering.Lower(TypeScriptPlanner.Plan(document, options ?? new ZodOptions(), ZodModule.ZodName).Expected());
 
     private static IrDocument Document(Dictionary<string, IrObjectType> types, params IrResult[]? results) => new(
         new IrSource("tsql"),

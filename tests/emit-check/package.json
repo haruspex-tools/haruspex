@@ -1,7 +1,7 @@
 {
   "name": "haruspex-emit-check",
   "private": true,
-  "description": "Type-checks the Zod that haruspex generates from the test fixtures, and checks its JSON Schema with Ajv. Driven by EmitCheckTests and JsonSchemaMetaSchemaTests.",
+  "description": "Type-checks the Zod and Valibot that haruspex generates from the test fixtures, and checks its JSON Schema with Ajv. Driven by EmitCheckTests and JsonSchemaMetaSchemaTests.",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
@@ -13,6 +13,7 @@
     "ajv-formats": "3.0.1",
     "mssql": "12.7.14",
     "typescript": "7.0.2",
+    "valibot": "1.6.0",
     "zod": "4.6.7"
   }
 }

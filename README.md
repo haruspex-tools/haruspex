@@ -402,6 +402,7 @@ each is for.
 - **Several modules:** a module per schema ([`split`](docs/configuration.md#splitting-the-output-into-modules-split)), or per plugin ([`check --all`](src/Haruspex.Cli/README.md)).
 - **Why a type is what it is:** a field's derivation from the committed IR ([`explain`](docs/command-line.md#explain)).
 - **Tools and CI:** the report as JSON, SARIF or GitHub annotations ([the formats](docs/command-line.md#formats)).
+- **Valibot:** the same checks as Valibot schemas, which the functions take as they take Zod's ([the Valibot emitter](src/Haruspex.Emit.Valibot/README.md)).
 - **Other languages:** the same claims as one JSON Schema document ([the JSON Schema emitter](src/Haruspex.Emit.JsonSchema/README.md)).
 - **The schemas alone:** for an application that calls the driver itself ([reading each result](docs/database-module.md#calling-the-driver-yourself)).
 - **Every key accounted for:** a mapper the compiler stops when a row gains a key ([the mapping helper](docs/layers.md#a-mapper-that-accounts-for-every-key)).
@@ -576,7 +577,9 @@ The application installs [Zod](https://zod.dev) 4.6.7 or a later 4.x, and [mssql
 itself; the package declares that range of zod as an optional peer dependency. 4.6.7 is the least release the tests check, and
 4.4.3 is known not to be enough: it counts a string's length in UTF-16 code units, so it refuses values a length declared in
 code points allows. The tests compile
-every generated module in strict mode with zod 4.6.7, mssql 12.7.14 and TypeScript 7.0.2.
+every generated module in strict mode with zod 4.6.7, mssql 12.7.14 and TypeScript 7.0.2. With `"valibot"` in `"emit"` in place
+of `"zod"`, the application installs [Valibot](https://valibot.dev) 1.6.0 or a later 1.x instead, which the package declares as an
+optional peer dependency too; 1.6.0 is the release the tests check, and compile the Valibot modules with.
 
 ## How it is built
 

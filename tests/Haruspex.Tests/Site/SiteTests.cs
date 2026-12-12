@@ -55,24 +55,41 @@ public partial class SiteTests(BuiltSite built) : IClassFixture<BuiltSite>
         Assert.Equal(expected.Order(StringComparer.Ordinal), site.Files);
     }
 
+    /// <summary>
+    /// <c>main</c>'s schemas are served byte for byte, and a release's but for the <c>$id</c>, which names the address the release
+    /// writes (<see cref="SchemaAddress"/>). The site's build refuses a schema that names any other address, and a tag can't be
+    /// edited, so a wrong one here would stop every deployment once it was tagged: this build finds it first, the IR's included.
+    /// </summary>
     [Fact]
-    public void Each_schema_is_served_as_the_repository_holds_it()
+    public void Each_schema_is_served_as_the_repository_holds_it_but_for_a_release_s_id()
     {
+        var release = new Terminal { Version = $"{Release}+0123abcd00000000000000000000000000000000", IsRelease = true };
+        var preview = new Terminal { Version = "0.0.0-preview-0123abcd+0123abcd00000000000000000000000000000000", IsRelease = false };
         foreach (var file in Directory.GetFiles(Repository("schemas"), "*.json"))
         {
             var name = System.IO.Path.GetFileName(file);
-            Assert.Equal(File.ReadAllText(file), Served($"{HaruspexSite.Schemas}main/{name}"));
-            Assert.Equal(File.ReadAllText(file), Served($"{HaruspexSite.Schemas}v{Release}/{name}"));
+            var (main, tagged) = (SchemaAddress.Of(name, preview), SchemaAddress.Of(name, release));
+            var text = File.ReadAllText(file);
+            Assert.Equal(main, Id(text));
+            Assert.Equal(text, Served(main));
+            Assert.Equal(text.Replace($"\"$id\": \"{main}\"", $"\"$id\": \"{tagged}\"", StringComparison.Ordinal), Served(tagged));
+            Assert.Equal(tagged, Id(Served(tagged)!));
         }
 
         foreach (var file in Directory.GetFiles(Repository("schemas", "ir"), "*.schema.json"))
         {
-            using var schema = JsonDocument.Parse(File.ReadAllText(file));
-            var id = schema.RootElement.GetProperty("$id").GetString()!;
-            Assert.Equal(File.ReadAllText(file), Served(id));
+            var address = HaruspexSite.IrSchemas + System.IO.Path.GetFileName(file);
+            Assert.Equal(address, Id(File.ReadAllText(file)));
+            Assert.Equal(File.ReadAllText(file), Served(address));
         }
 
         Assert.NotNull(Served(IrJsonSchema.Id));
+
+        static string? Id(string text)
+        {
+            using var schema = JsonDocument.Parse(text);
+            return schema.RootElement.GetProperty("$id").GetString();
+        }
     }
 
     [Fact]

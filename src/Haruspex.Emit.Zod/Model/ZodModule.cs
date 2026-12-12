@@ -1,4 +1,6 @@
 using Haruspex.Collections;
+using Haruspex.Emit.TypeScript;
+using Haruspex.Emit.TypeScript.Planning;
 using Haruspex.Ir;
 
 namespace Haruspex.Emit.Zod.Model;
@@ -18,55 +20,34 @@ namespace Haruspex.Emit.Zod.Model;
 /// </param>
 internal sealed record ZodModule(
     EquatableArray<string> Header,
-    EquatableArray<ZodImport> Imports,
+    EquatableArray<TypeScriptImport> Imports,
     bool JsonTextHelper,
     EquatableArray<ZodDeclaration> Declarations,
     EquatableMap<string, IrFold>? Folds = null,
     bool MultipleOfHelper = false,
     bool JsonTypeHelper = false)
 {
-    /// <summary>
-    /// The name the <c>json</c> type's helper binds in the module, which no imported name may take. It binds no type. It takes any JSON
-    /// text, so a check of other JSON the type holds may call it too.
-    /// </summary>
-    public const string JsonTypeHelperName = "jsonTypeChanges";
+    /// <inheritdoc cref="TypeScriptModuleNames.JsonTypeHelperName"/>
+    public const string JsonTypeHelperName = TypeScriptModuleNames.JsonTypeHelperName;
 
-    /// <summary>The name the step helper binds in the module, which no imported name may take. It binds no type.</summary>
-    public const string MultipleOfHelperName = "isMultipleOf";
+    /// <inheritdoc cref="TypeScriptModuleNames.MultipleOfHelperName"/>
+    public const string MultipleOfHelperName = TypeScriptModuleNames.MultipleOfHelperName;
 
-    /// <summary>
-    /// The names the canonical value sets' helper and its folds bind in the module, which no imported name may take. Both are values:
-    /// the helper binds no type, so no declaration's type can clash with it.
-    /// </summary>
-    public static IReadOnlyList<string> CanonicalNames { get; } = ["canonicalOf", "folds"];
+    /// <inheritdoc cref="TypeScriptModuleNames.CanonicalNames"/>
+    public static IReadOnlyList<string> CanonicalNames => TypeScriptModuleNames.CanonicalNames;
 
-    /// <summary>The name the JSON text helper binds in the module, which no imported name may take.</summary>
-    public const string JsonTextHelperName = "jsonText";
+    /// <inheritdoc cref="TypeScriptModuleNames.JsonTextHelperName"/>
+    public const string JsonTextHelperName = TypeScriptModuleNames.JsonTextHelperName;
 
     /// <summary>The name Zod is imported under, which no imported name may take.</summary>
     public const string ZodName = "z";
 
-    /// <summary>What follows a type's name in the name of its schema: <c>Order</c> and <c>OrderSchema</c>.</summary>
-    public const string SchemaSuffix = "Schema";
+    /// <inheritdoc cref="TypeScriptModuleNames.SchemaOf"/>
+    public static string SchemaOf(string name) => TypeScriptModuleNames.SchemaOf(name);
 
-    /// <summary>The name of the schema of the type <paramref name="name"/>.</summary>
-    public static string SchemaOf(string name) => name + SchemaSuffix;
+    /// <inheritdoc cref="TypeScriptModuleNames.ParametersOf"/>
+    public static string ParametersOf(string name) => TypeScriptModuleNames.ParametersOf(name);
 
-    /// <summary>
-    /// What follows a procedure's name in the name of its parameters' type: <c>GetOrder</c> and <c>GetOrderParams</c>, whose
-    /// schema is <c>GetOrderParamsSchema</c>.
-    /// </summary>
-    public const string ParametersSuffix = "Params";
-
-    /// <summary>The name of the type of the parameters of the procedure named <paramref name="name"/>.</summary>
-    public static string ParametersOf(string name) => name + ParametersSuffix;
-
-    /// <summary>
-    /// What follows a procedure's name in the name of the type of what its <c>OUTPUT</c> parameters hold when it ends:
-    /// <c>RingUp</c> and <c>RingUpOutput</c>.
-    /// </summary>
-    public const string OutputSuffix = "Output";
-
-    /// <summary>The name of the type of what the <c>OUTPUT</c> parameters of the procedure named <paramref name="name"/> hold.</summary>
-    public static string OutputOf(string name) => name + OutputSuffix;
+    /// <inheritdoc cref="TypeScriptModuleNames.OutputOf"/>
+    public static string OutputOf(string name) => TypeScriptModuleNames.OutputOf(name);
 }

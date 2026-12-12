@@ -11,6 +11,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { schemaFor } from "./schema-id.mjs";
 
 /** Where the pages the site leads to are kept: the repository, whose own address may change without any of the site's. */
 export const repository = "https://github.com/haruspex-tools/haruspex";
@@ -22,6 +23,12 @@ const releaseTag = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 export function releaseTags(names) {
   return names.filter((name) => releaseTag.test(name));
 }
+
+/** What the maintainer does about a tag's schema the site can't serve: the tag can't be edited, and every build reads it. */
+const badTag =
+  "The site can't be deployed until this is settled, and the last deployment stays up. The tag can't be edited, and a new release " +
+  "alone leaves it here to be read, so make site/schema-id.mjs on main accept what it holds; if the release itself is wrong, " +
+  "correct the file on main and make a new release as well.";
 
 /** The release tags among `names`, newest version first (`v1.10.0` before `v1.2.3`). */
 function newestFirst(names) {
@@ -60,7 +67,7 @@ function escape(text) {
  *
  * - `/` (`index.html`): leads to the repository.
  * - `/schemas/main/<file>.json`: the config file's, the report's and the files list's schemas, `schemas/*.json` in the working tree.
- * - `/schemas/v1.2.3/<file>.json`: the same schemas as each release's tag holds them.
+ * - `/schemas/v1.2.3/<file>.json`: the same schemas as each release's tag holds them, but for the `$id`, which is this address.
  * - `/schemas/ir/<version>.schema.json`: every IR schema main or any tag holds; main's where both do, else the newest tag's.
  * - `/diagnostics/`, `/diagnostics/HAR2009`: lead to `docs/diagnostics/README.md` and `docs/diagnostics/HAR2009.md` on main.
  * - `/reasons/`, `/reasons/count-overflow`: lead to `docs/reasons/README.md` and `docs/reasons/count-overflow.md` on main.
@@ -68,6 +75,10 @@ function escape(text) {
  *
  * A page that main no longer holds but a release does leads to the page at the newest release that holds it, as an IR schema
  * main dropped is still served: a release writes these addresses into its users' files, so none may stop answering.
+ *
+ * A schema whose `$id` isn't the address expected of it fails the build (`schemaFor`), and the last deployment stays up. A tag can't
+ * be edited and every build reads every tag, so a release's would fail them all: SiteTests builds the site from the repository's own
+ * schemas, tagged, so that CI refuses one before it can be.
  *
  * A shallow clone is refused: it may lack the tags, and a site built without them would take every release's schemas offline.
  * A page is a folder's `index.html`, so that its address needs no extension: GitHub Pages answers `/diagnostics/HAR2009` by
@@ -89,13 +100,18 @@ export function buildSite(checkout, out) {
 
   page("", "haruspex", repository);
 
-  for (const file of jsonFiles(checkout, "schemas")) write(`schemas/main/${file}`, fs.readFileSync(path.join(checkout, "schemas", file)));
+  const onMain = (folder, file, at) =>
+    schemaFor(fs.readFileSync(path.join(checkout, ...folder.split("/"), file)), file, at, `${folder}/${file} on main`);
+  const tagged = (tag, folder, file, at) =>
+    schemaFor(gitBytes(checkout, ["show", `${tag}:${folder}/${file}`]), file, at, `${folder}/${file} at the tag ${tag}`, badTag);
 
-  const irSchemas = new Map(jsonFiles(checkout, "schemas/ir").map((file) => [file, fs.readFileSync(path.join(checkout, "schemas", "ir", file))]));
+  for (const file of jsonFiles(checkout, "schemas")) write(`schemas/main/${file}`, onMain("schemas", file, "main"));
+
+  const irSchemas = new Map(jsonFiles(checkout, "schemas/ir").map((file) => [file, onMain("schemas/ir", file, "ir")]));
   for (const tag of tags) {
-    for (const file of tagFiles(checkout, tag, "schemas", ".json")) write(`schemas/${tag}/${file}`, gitBytes(checkout, ["show", `${tag}:schemas/${file}`]));
+    for (const file of tagFiles(checkout, tag, "schemas", ".json")) write(`schemas/${tag}/${file}`, tagged(tag, "schemas", file, tag));
     for (const file of tagFiles(checkout, tag, "schemas/ir", ".json"))
-      if (!irSchemas.has(file)) irSchemas.set(file, gitBytes(checkout, ["show", `${tag}:schemas/ir/${file}`]));
+      if (!irSchemas.has(file)) irSchemas.set(file, tagged(tag, "schemas/ir", file, "ir"));
   }
   for (const [file, bytes] of irSchemas) write(`schemas/ir/${file}`, bytes);
 

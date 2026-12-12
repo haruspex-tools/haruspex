@@ -1,8 +1,9 @@
 using System.Collections.Frozen;
 using System.Globalization;
 using Haruspex.Collections;
+using Haruspex.Emit.TypeScript;
+using Haruspex.Emit.TypeScript.Planning;
 using Haruspex.Emit.Zod.Model;
-using Haruspex.Emit.Zod.Planning;
 using Haruspex.Emit.Zod.Printing;
 using Haruspex.Ir;
 using static Haruspex.Emit.Zod.Model.ZodExpression;
@@ -18,7 +19,7 @@ namespace Haruspex.Emit.Zod.Lowering;
 internal static class ZodLowering
 {
     /// <summary>The module the plan describes.</summary>
-    public static ZodModule Lower(ZodPlan plan)
+    public static ZodModule Lower(TypeScriptPlan<ZodOptions> plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
         var placed = Placed(plan);
@@ -39,7 +40,7 @@ internal static class ZodLowering
     /// The plan's every entry as declarations, in the module's order, each with what it rests on, which decides the file it goes
     /// in when the module is split (<see cref="ZodSplit"/>).
     /// </summary>
-    internal static IReadOnlyList<PlacedDeclaration> Placed(ZodPlan plan)
+    internal static IReadOnlyList<PlacedDeclaration> Placed(TypeScriptPlan<ZodOptions> plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
         var shapes = SharedShapes(plan);
@@ -53,11 +54,11 @@ internal static class ZodLowering
         [
             .. plan.Entries.SelectMany(entry => entry switch
             {
-                ZodPlanEntry.NamedType named => Named(named, plan, types, shared, shapes, hosted),
-                ZodPlanEntry.TableRow row => [new PlacedDeclaration(ParameterLowering.TableRow(row.Name, row.Type, types), null, [row.Name])],
+                TypeScriptPlanEntry.NamedType named => Named(named, plan, types, shared, shapes, hosted),
+                TypeScriptPlanEntry.TableRow row => [new PlacedDeclaration(ParameterLowering.TableRow(row.Name, row.Type, types), null, [row.Name])],
 
                 // What a caller sends, then what comes back: the results, and the OUTPUT parameters.
-                ZodPlanEntry.Procedure procedure => new[]
+                TypeScriptPlanEntry.Procedure procedure => new[]
                 {
                     ParameterLowering.Declaration(procedure.Object, types, plan.Document.Types),
                     Procedure(procedure.Object, types),
@@ -151,7 +152,7 @@ internal static class ZodLowering
     /// So every exported name is its own type's, and none depends on which procedure came first
     /// (<c>docs/decisions/0071-a-shared-shape-is-named-by-declaration-or-by-its-structure.md</c>).
     /// </summary>
-    private static IEnumerable<PlacedDeclaration> Named(ZodPlanEntry.NamedType named, ZodPlan plan, TypeLowering types, TypeLowering shared, SharedShapeNames shapes, HashSet<string> hosted)
+    private static IEnumerable<PlacedDeclaration> Named(TypeScriptPlanEntry.NamedType named, TypeScriptPlan<ZodOptions> plan, TypeLowering types, TypeLowering shared, SharedShapeNames shapes, HashSet<string> hosted)
     {
         if (!shapes.Host.TryGetValue(named.Name, out var host))
         {
@@ -190,9 +191,9 @@ internal static class ZodLowering
     /// refers to, so a shape is named after the shapes inside it are: by a name the config file declared for one of its types, the
     /// ordinally first when several were, and otherwise by its schema's text, in which a shape inside it appears by its own name.
     /// </remarks>
-    private static SharedShapeNames SharedShapes(ZodPlan plan)
+    private static SharedShapeNames SharedShapes(TypeScriptPlan<ZodOptions> plan)
     {
-        var named = plan.Entries.OfType<ZodPlanEntry.NamedType>().ToList();
+        var named = plan.Entries.OfType<TypeScriptPlanEntry.NamedType>().ToList();
         var sameAs = named.ToDictionary(n => n.Name, n => n.Name, StringComparer.Ordinal);
         while (true)
         {
@@ -265,7 +266,7 @@ internal static class ZodLowering
     /// Whether each property says why its field is what it is: not for a shape several types share, which is compared and declared
     /// without them, so that comments never stop a shape being shared.
     /// </param>
-    private static ZodDeclaration ObjectType(ZodPlanEntry.NamedType named, ZodPlan plan, TypeLowering types, bool explained)
+    private static ZodDeclaration ObjectType(TypeScriptPlanEntry.NamedType named, TypeScriptPlan<ZodOptions> plan, TypeLowering types, bool explained)
     {
         // A field that refers back into its own cycle (a tree's children) is a getter, Zod 4's form for recursive objects:
         // the schema it names may not be declared yet, and TypeScript infers the type through a getter without casts. Every
@@ -293,7 +294,7 @@ internal static class ZodLowering
     /// Why each field of a type that shares its shape is what it is, a line each, the field's name first, for the comment above
     /// its export.
     /// </summary>
-    private static EquatableArray<string> Explanation(IrObjectType type, string name, ZodPlan plan) =>
+    private static EquatableArray<string> Explanation(IrObjectType type, string name, TypeScriptPlan<ZodOptions> plan) =>
     [
         .. IrKeyedRow.Fields(type).SelectMany(field => IrFieldText.Keyed(plan.Document, name, field, plan.Options.Comments).Select(line => $"{(field.Name is "" ? "\"\"" : field.Name)}: {line}")),
     ];

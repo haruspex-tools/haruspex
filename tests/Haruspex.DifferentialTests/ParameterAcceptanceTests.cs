@@ -1,5 +1,6 @@
 using System.Globalization;
 using Haruspex.DifferentialTests.Server;
+using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
 
 namespace Haruspex.DifferentialTests;
@@ -125,12 +126,18 @@ public class ParameterAcceptanceTests(SqlServerFixture server)
         return $"CREATE PROCEDURE {ProcedureOf(declared)} @v {declared} AS SELECT CONVERT(nvarchar(max), @v{style}) AS v;";
     }
 
-    [Fact]
-    public async Task A_value_the_parameter_schema_accepts_arrives_as_it_was_sent()
+    /// <summary>
+    /// Each case through the parameters' schema of the Zod module, and again of the Valibot one, each held to the same verdicts:
+    /// what it accepts arrives as it was sent, and what the server would change or refuse it refuses before the call.
+    /// </summary>
+    [Theory]
+    [InlineData("zod")]
+    [InlineData("valibot")]
+    public async Task A_value_the_parameter_schema_accepts_arrives_as_it_was_sent(string library)
     {
         var declared = Cases.Select(c => c.Declared).Distinct().ToList();
         var document = InferProcedure.Infer("shop.*", [("schema.sql", "CREATE SCHEMA shop;"), .. declared.Select(d => ($"{ProcedureOf(d)}.sql", Echo(d)))]);
-        var module = ZodEmitter.Emit(document).Expected();
+        var module = (library == "valibot" ? ValibotEmitter.Emit(document) : ZodEmitter.Emit(document)).Expected();
         var calls = Cases.Select((c, i) => new MssqlDriver.Call(
             $"{i}: {c.Declared} {c.Sent.Value}",
             ParseJson: false,
