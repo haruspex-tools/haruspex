@@ -121,6 +121,25 @@ public partial class FoldingObservationTests
     }
 
     [Fact]
+    public async Task A_case_on_is_not_null_of_a_column_proved_not_null_nests_as_json_under_recompile_at_every_level_below_160()
+    {
+        // The same from level 100, read without OPENJSON, which needs 130: declared NOT NULL, kept from NULL by a CHECK, and by a
+        // WHERE. FOR JSON decides before the plan, so it nests text at every level.
+        string[] json = [.. EveryLevel.Where(l => l < 160).Select(l => $"{l} recompile")];
+        string[] text = [.. EveryLevel.SelectMany(l => l < 160 ? new[] { $"{l}" } : [$"{l}", $"{l} recompile"])];
+        var folded = $"text @ {string.Join(", ", text)} | json @ {string.Join(", ", json)}";
+        const string Case = "CASE WHEN p.id IS NOT NULL THEN JSON_OBJECT('id': p.id) END";
+        Assert.Equal(
+            [folded, folded, folded],
+            [
+                .. await StyledNesting(InJsonObject, EveryLevel, [Case]),
+                .. await StyledNesting("JSON_OBJECT('j': {c}) FROM k2.label AS p", EveryLevel, ["CASE WHEN p.code IS NOT NULL THEN JSON_OBJECT('id': p.id) END"]),
+                .. await StyledNesting("JSON_OBJECT('j': {c}) FROM k2.product AS p WHERE p.ref > 0", EveryLevel, ["CASE WHEN p.ref IS NOT NULL THEN JSON_OBJECT('id': p.id) END"]),
+            ]);
+        Assert.Equal(["text"], await StyledNesting(InForJson, EveryLevel, [Case]));
+    }
+
+    [Fact]
     public async Task A_case_directly_a_column_of_for_json_is_text_wherever_its_first_condition_is_not_folded_when_the_type_is_derived()
     {
         // FOR JSON decides how a column nests when it derives the column's type, so a CASE or IIF there with a result of

@@ -237,10 +237,11 @@ internal sealed partial class Typer
     };
 
     /// <summary>
-    /// The compatibility level from which the server never folds <c>IS NOT NULL</c> of a column it can prove is never NULL. At
-    /// 130, 140 and 150, under OPTION (RECOMPILE), it folds the test to TRUE where the column is declared NOT NULL, a CHECK keeps
+    /// The compatibility level from which the server never folds <c>IS NOT NULL</c> of a column it can prove is never NULL. Below
+    /// it, under OPTION (RECOMPILE), it folds the test to TRUE where the column is declared NOT NULL, a CHECK keeps
     /// it from NULL, or a WHERE or a join rejects NULL (observed:
-    /// <c>A_column_proved_not_null_is_folded_in_is_not_null_at_levels_130_to_150_under_recompile_and_then_nests_as_json_outside_for_json</c>).
+    /// <c>A_column_proved_not_null_is_folded_in_is_not_null_at_levels_130_to_150_under_recompile_and_then_nests_as_json_outside_for_json</c>
+    /// and, from level 100, <c>A_case_on_is_not_null_of_a_column_proved_not_null_nests_as_json_under_recompile_at_every_level_below_160</c>).
     /// Which proofs the optimiser finds is not modelled, so every such test counts, at a level not known to be this or above.
     /// </summary>
     private const int NotNullNeverFoldedLevel = 160;
@@ -289,7 +290,7 @@ internal sealed partial class Typer
         if (conditions.FirstOrDefault(TestsNotNull) is { } notNull && model.Settings?.CompatibilityLevel is not >= NotNullNeverFoldedLevel)
         {
             return $"over JSON it nests as JSON in json_object, json_array, json_modify and the JSON aggregates where the server folds {Text(notNull)} "
-                + "to TRUE, which it does at compatibility levels 130 to 150 under OPTION (RECOMPILE) wherever it can prove the column is never "
+                + $"to TRUE, which it does below compatibility level {NotNullNeverFoldedLevel} under OPTION (RECOMPILE) wherever it can prove the column is never "
                 + $"NULL (observed); it is typed only at a level known to be {NotNullNeverFoldedLevel} or above, and {LevelGiven()}" + remedy;
         }
 

@@ -344,7 +344,7 @@
       "object": "store.product_refs",
       "path": "results[1][].summary<json>.ref",
       "reason": "unsupported-expression",
-      "detail": "CASE WHEN p.ref IS NOT NULL THEN JSON_OBJECT('id': p.ref) END: over JSON it nests as JSON in json_object, json_array, json_modify and the JSON aggregates where the server folds p.ref IS NOT NULL to TRUE, which it does at compatibility levels 130 to 150 under OPTION (RECOMPILE) wherever it can prove the column is never NULL (observed); it is typed only at a level known to be 160 or above, and the scripts don't record the database's level; json_query around it makes it JSON wherever it nests.",
+      "detail": "CASE WHEN p.ref IS NOT NULL THEN JSON_OBJECT('id': p.ref) END: over JSON it nests as JSON in json_object, json_array, json_modify and the JSON aggregates where the server folds p.ref IS NOT NULL to TRUE, which it does below compatibility level 160 under OPTION (RECOMPILE) wherever it can prove the column is never NULL (observed); it is typed only at a level known to be 160 or above, and the scripts don't record the database's level; json_query around it makes it JSON wherever it nests.",
       "at": "procedures/product_refs.sql:16:27"
     }
   ],

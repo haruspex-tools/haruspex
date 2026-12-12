@@ -1539,10 +1539,11 @@ third (a NULL third argument rounds); each reads only its arguments, so a `COALE
   "What the server folds" below). A CASE or IIF with a result of `nvarchar(max)` JSON built here is typed in four places:
   - **Anywhere**, as JSON text of what its results hold, when every condition compares a table's stored column with a literal
     other than NULL, or tests one for NULL, and the last result is absent, NULL, a string literal or `json_query` of one.
-    `IS NOT NULL` counts only where the project's compatibility level is known to be 160 or above: at 130 to 150, under
+    `IS NOT NULL` counts only where the project's compatibility level is known to be 160 or above: below it, under
     `OPTION (RECOMPILE)`, the server folds it to TRUE wherever it proves the column never NULL, and the constructors and
     aggregates then nest the CASE as JSON
-    (`A_column_proved_not_null_is_folded_in_is_not_null_at_levels_130_to_150_under_recompile_and_then_nests_as_json_outside_for_json`).
+    (`A_column_proved_not_null_is_folded_in_is_not_null_at_levels_130_to_150_under_recompile_and_then_nests_as_json_outside_for_json`,
+    `A_case_on_is_not_null_of_a_column_proved_not_null_nests_as_json_under_recompile_at_every_level_below_160`).
     A folder of scripts records no level; a `.sqlproj`'s `CompatibilityMode` or `DSP` and a `.dacpac` do.
   - **Directly a column of `FOR JSON`**, `PATH` or `AUTO`, as JSON text, whatever its conditions and last result, when the first
     condition is never constant ("When it derives a type", below): `FOR JSON` decides how it nests when it derives the type
@@ -1715,7 +1716,7 @@ types: folding changes none of them. The rule for an int's digits above keeps it
 
 Where the plan folds a value, the server's reach differs by place. Only `OPTION (RECOMPILE)` folds a parameter's or a
 variable's value: a procedure `WITH RECOMPILE`, `EXEC … WITH RECOMPILE`, a statement recompiled when a temporary table appears
-and level 170's optional parameter plan optimisation don't. At 130 to 150 under `OPTION (RECOMPILE)` it also folds `IS NOT NULL`
+and level 170's optional parameter plan optimisation don't. Below 160 under `OPTION (RECOMPILE)` it also folds `IS NOT NULL`
 of a column it proves never NULL, from 160 never. And `CHOOSE(1, …)`, or an inline function's column over its parameter called
 with a literal, are folded at 150 and above as written.
 
