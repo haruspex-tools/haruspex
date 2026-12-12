@@ -27,8 +27,8 @@ taken by `.multipleOf`:
 | `{"v":1.0500000000000003}` | `OPENJSON … WITH (v decimal(5,2))` | `1.05` |
 
 The exact check refuses each, and takes the values on the step beside it (`ParameterAcceptanceTests`,
-`MssqlFunctionTests.A_decimal_the_server_would_round_is_refused_before_anything_is_sent_and_its_neighbours_arrive`). `SentDecimalAgreementTests` holds both modules to the server, and to each other, on seeded
-values.
+`MssqlFunctionTests.A_decimal_the_server_would_round_is_refused_before_anything_is_sent_and_its_neighbours_arrive`).
+`SentDecimalAgreementTests` holds both modules to the server, and to each other, on seeded values.
 
 **Why a result keeps the tolerance.** There it costs nothing: a result's value is already the server's, so the check can only be
 weaker than it might be, never wrong. And in a row of scale 23 or more the exact check would be wrong. The driver divides by 10^s,
