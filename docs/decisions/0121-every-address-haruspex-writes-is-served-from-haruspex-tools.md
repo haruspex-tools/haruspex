@@ -50,7 +50,8 @@ redirect. Each address of a page is a folder, and Pages adds its trailing slash 
 **Amended** (12 Dec 2026). A schema's `$id` is the address that serves it: `/schemas/v1.2.3/` in a release's copy and
 `/schemas/main/` in every other. Until now each tag's schemas were served with their bytes unchanged, and the repository's files
 name `main`, so a validator that keeps schemas by `$id` would have filed every release's under one address, `main`'s. One function
-(`site/schema-id.mjs`) writes the release's address over `main`'s and changes no other byte. It takes a tag's file that
+(`site/schema-id.mjs`) writes the release's address over `main`'s and changes no other byte, for the site and for the copy of the
+config file's schema in the release's npm package. It takes a tag's file that
 already names its own address as it is, and refuses any other `$id`, and a release's copy that names `/schemas/main/` anywhere else,
 where a `$ref` would lead out of the release. An IR schema names its own version's address everywhere, and is refused if it names
 another.
@@ -64,5 +65,5 @@ another.
   the `$id`.
 
 **In the code:** `HaruspexSite` in `src/Haruspex.Ir`, from which `SchemaAddress`, `IrJsonSchema.Id`, `IrReasons.Pages`,
-`DiagnosticPages`, `Init` and the help build their addresses; `site/build.mjs`, `site/schema-id.mjs` and `.github/workflows/site.yml`; `AddressTests` and
-`SiteTests`.
+`DiagnosticPages`, `Init` and the help build their addresses; `site/build.mjs`, `site/schema-id.mjs` and `.github/workflows/site.yml`; `packaging/npm/packages.mjs`; `AddressTests`,
+`SiteTests` and `NpmPackagingTests`.

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { schemaFor } from "../../site/schema-id.mjs";
 import { copyLicenses } from "./licenses.mjs";
 
 const require = createRequire(import.meta.url);
@@ -64,15 +65,21 @@ function writeJson(file, value) {
   fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-/** Lays out the main package in an empty folder, ready for `npm pack`. */
-export function stageMain(folder, version) {
+/**
+ * Lays out the main package in an empty folder, ready for `npm pack`. `at` is where the site serves the config schema this package
+ * holds, which becomes its `$id`: `main` for a preview, and a release's tag (`v0.1.0`), as its binary names it (SchemaAddress in
+ * src/Haruspex.Cli). `schema` is the repository's file unless a test gives another.
+ */
+export function stageMain(folder, version, at, schema = path.join(repository, "schemas", "haruspex.schema.json")) {
   const source = path.join(here, "haruspex");
   fs.cpSync(path.join(source, "bin"), path.join(folder, "bin"), { recursive: true });
   fs.cpSync(path.join(source, "lib"), path.join(folder, "lib"), { recursive: true });
   fs.copyFileSync(path.join(source, "README.md"), path.join(folder, "README.md"));
   fs.copyFileSync(path.join(repository, "LICENSE"), path.join(folder, "LICENSE"));
   // So that a haruspex.json can name its schema in node_modules and an editor finds it with no network.
-  fs.copyFileSync(path.join(repository, "schemas", "haruspex.schema.json"), path.join(folder, "haruspex.schema.json"));
+  const file = "haruspex.schema.json";
+  const next = "Correct the file on main; a release's tag can't be edited, so one already pushed needs a new version.";
+  fs.writeFileSync(path.join(folder, file), schemaFor(fs.readFileSync(schema), file, at, `schemas/${file}, packed as ${version}`, next));
   writeJson(path.join(folder, "package.json"), mainManifest(version));
 }
 

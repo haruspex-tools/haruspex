@@ -98,7 +98,8 @@ export function pack({ binaries, out, commit, release, only, host = process.plat
 
   const staging = fs.mkdtempSync(path.join(os.tmpdir(), "haruspex-npm-"));
   try {
-    const packages = [{ name: "haruspex", stage: (folder) => stageMain(folder, version) }];
+    const at = release === undefined ? "main" : `v${version}`;
+    const packages = [{ name: "haruspex", stage: (folder) => stageMain(folder, version, at) }];
     for (const { platform, binary } of found) {
       packages.push({ name: platform.packageName, stage: (folder) => stagePlatform(folder, platform, version, binary) });
     }
