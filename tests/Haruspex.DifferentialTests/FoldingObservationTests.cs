@@ -7,8 +7,8 @@ namespace Haruspex.DifferentialTests;
 
 /// <summary>
 /// What SQL Server folds to a constant where the answer changes a type: the integer digits an int counts beside a decimal, and
-/// whether a value nests as JSON or as escaped text. Each expression is run at every compatibility level from 130 to 170, as it
-/// is and with <c>OPTION (RECOMPILE)</c>, with parameters <c>@d</c> (21), <c>@r</c> (7) and <c>@v</c> (<c>N'[9]'</c>); an answer that is the same
+/// whether a value nests as JSON or as escaped text. Each expression is run at every compatibility level from 130 to 170 (from 100 where
+/// the answer changes below 130), as it is and with <c>OPTION (RECOMPILE)</c>, with parameters <c>@d</c> (21), <c>@r</c> (7) and <c>@v</c> (<c>N'[9]'</c>); an answer that is the same
 /// everywhere is given alone, and one that is not names where each answer came from, so a rule that changes with the level or
 /// the plan shows as such. Types are read as the server describes them (<c>sys.dm_exec_describe_first_result_set</c>) and as
 /// the value carries them (<c>SQL_VARIANT_PROPERTY</c>), which must agree. The rules rest on these

@@ -53,7 +53,8 @@ internal sealed partial class Typer
     //
     // Observed on SQL Server 2025 RTM-CU10 and kept as tests (JsonTracingObservationTests, "conversions"): live JSON converted
     // to its own type, or to json, is still JSON, which FOR JSON and the constructors nest unescaped; converted to any other
-    // type, or with a style (even 0) to a string type, it is text, which they escape. So a FOR JSON subquery (nvarchar(max)) cast to nvarchar(max) stays JSON, while a json
+    // type, or with a style (even 0) to a string type, it is text, which they escape; but below compatibility level 130 the
+    // server ignores a style given with its own type, so it is still JSON there (FromLiveJson). So a FOR JSON subquery (nvarchar(max)) cast to nvarchar(max) stays JSON, while a json
     // value cast to nvarchar(max) becomes text holding it, and either cast to nvarchar(4000) is text cut short. JSON text built
     // WITHOUT_ARRAY_WRAPPER cast to json is JSON again.
 
@@ -77,29 +78,58 @@ internal sealed partial class Typer
     }
 
     /// <summary>
+    /// The compatibility level from which a style given to <c>CONVERT</c> with live JSON's own type makes it text. Below it the
+    /// server ignores the style, a NULL one included, so the conversion changes nothing and the JSON is still JSON (observed:
+    /// <c>Json_converted_with_a_style_to_its_own_type_is_json_below_level_130_and_text_from_it</c>).
+    /// </summary>
+    private const int StyleMakesTextLevel = 130;
+
+    /// <summary>
     /// Live JSON converted to a type other than json: unchanged when the type is its own and no style is given; text holding it when the type is
     /// <c>nvarchar(max)</c>, which holds any JSON unchanged; a string of the type, cut or padded, for any other string type
     /// (and <c>varchar(max)</c>, whose code page may replace a character with <c>?</c>, so its content is not claimed); not
-    /// modelled for any other type, or when its own type is not known and may be the target's.
+    /// modelled for any other type, or when its own type is not known and may be the target's. With a style, its own type gives
+    /// text at a level known to be <see cref="StyleMakesTextLevel"/> or above, the JSON at one known to be below, and is
+    /// not modelled where the level isn't known, unless only the text is read (<see cref="TextEitherWay"/>). To any other type
+    /// it is text at every level.
     /// </summary>
     /// <param name="shape">The target type's shape.</param>
     /// <param name="styled">Whether CONVERT is given a style, which leaves the text as it is but makes it text.</param>
-    private Value FromLiveJson(Value value, ScalarExpression operand, ScalarType to, Shape shape, TSqlFragment call, bool styled)
+    private Value FromLiveJson(Value value, ScalarExpression operand, ScalarType to, Shape shape, TSqlFragment call, ReadScope scope, bool styled)
     {
         if (!to.IsString)
             return NotModelled(call, "a conversion of JSON is not modelled yet.");
-        var own = styled ? null : LiveJsonType(operand);
-        if (own?.Text == to.Text)
-            return value;
+        var own = LiveJsonType(operand);
 
         // Live JSON is nvarchar(max) (built), nvarchar(4000) (json_query over a shorter string, observed with
         // sp_describe_first_result_set) or json, so only the first two can be its own type when it isn't known.
-        if (!styled && own is null && to.Type == BuiltInType.NVarChar && (to.IsMax || to.Length == 4000))
-            return NotModelled(call, "whether converted JSON stays JSON depends on its own type, which isn't known here.");
+        var mayBeOwn = own is null ? to.Type == BuiltInType.NVarChar && (to.IsMax || to.Length == 4000) : own.Text == to.Text;
+        var level = model.Settings?.CompatibilityLevel;
+        if (mayBeOwn && !(styled && (level >= StyleMakesTextLevel || TextEitherWay(call, scope))))
+        {
+            if (styled && level is null)
+            {
+                return NotModelled(
+                    call,
+                    $"JSON converted with a style to {(own is null ? "what may be " : "")}its own type nests as JSON below compatibility level {StyleMakesTextLevel}, where the server ignores the style, "
+                        + $"and as text from {StyleMakesTextLevel} (observed); it is typed at a known level, and {LevelGiven()}" + (own is null ? "." : "; without the style it nests as JSON at every level."));
+            }
+
+            return own is null ? NotModelled(call, "whether converted JSON stays JSON depends on its own type, which isn't known here.") : value;
+        }
+
         return SqlTypes.IsNVarCharMax((ScalarShape)shape)
             ? new Value(new JsonTextShape(value.Shape), value.NullableBecause)
             : Value.Computed(shape, value.NullableBecause);
     }
+
+    /// <summary>
+    /// Whether only the text of an expression over JSON is read, so that it makes no difference whether it is JSON or text: it
+    /// is under <c>json_query</c> or assigned (<see cref="ReadScope.FoldingMoot"/>), or directly a column the statement returns
+    /// as rows (observed: Json_converted_with_a_style_is_the_same_text_at_every_level_where_only_its_text_is_read).
+    /// </summary>
+    private static bool TextEitherWay(TSqlFragment at, ReadScope scope) =>
+        ReferenceEquals(at, scope.FoldingMoot) || IsColumnReturned(at, scope);
 
     /// <summary>
     /// The SQL type of live JSON, read from the expression that makes it: <c>nvarchar(max)</c> when built here as text

@@ -439,7 +439,7 @@ internal sealed partial class Typer
         if (DimensionsOf(value) is not null)
             return FromVector(value, to, shape, call, attempt);
         if (value.IsLiveJson)
-            return FromLiveJson(value, operand, to, shape, call, styled);
+            return FromLiveJson(value, operand, to, shape, call, scope, styled);
 
         var from = OperandOf(value, operand);
 

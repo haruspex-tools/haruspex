@@ -3,8 +3,8 @@ using static Haruspex.TestSupport.IrNavigation;
 
 namespace Haruspex.Tests.Inference;
 
-// CAST and CONVERT of JSON built here. Observed: Converted_json_stays_json_only_as_its_own_type_or_json and
-// A_conversion_cuts_or_pads_json_as_any_string_and_varchar_replaces_what_its_code_page_lacks.
+// CAST and CONVERT of JSON built here. Observed: Converted_json_stays_json_only_as_its_own_type_or_json,
+// Json_converted_with_a_style_to_its_own_type_is_json_below_level_130_and_text_from_it and A_conversion_cuts_or_pads_json_as_any_string_and_varchar_replaces_what_its_code_page_lacks.
 public partial class JsonTracingTests
 {
     private const string LineQuery = "(SELECT l.sku, l.qty FROM sales.order_line AS l WHERE l.order_id = o.order_id FOR JSON PATH)";
@@ -40,17 +40,88 @@ public partial class JsonTracingTests
     }
 
     [Theory]
-    [InlineData("CAST(CAST({0} AS json) AS nvarchar(max))")]
-    [InlineData("CONVERT(nvarchar(max), {0}, 0)")]
-    [InlineData("TRY_CONVERT(nvarchar(max), {0}, 1)")]
-    public void Json_of_another_type_or_converted_with_a_style_to_nvarchar_max_is_text_holding_it(string conversion)
+    [InlineData("CAST(CAST({0} AS json) AS nvarchar(max))", null)]
+    [InlineData("CONVERT(nvarchar(max), CAST({0} AS json), 0)", null)]
+    [InlineData("CONVERT(nvarchar(max), {0}, 0)", 130)]
+    [InlineData("TRY_CONVERT(nvarchar(max), {0}, 1)", 170)]
+    public void Json_of_another_type_or_converted_with_a_style_from_level_130_to_nvarchar_max_is_text_holding_it(string conversion, int? level)
     {
-        var doc = Infer($"SELECT o.order_id, {conversion.Replace("{0}", LineQuery, StringComparison.Ordinal)} AS lines FROM sales.[order] AS o FOR JSON PATH;");
+        var lines = Field(InferConverted(conversion, level, out var doc), "lines");
 
-        var lines = Field(doc, "lines");
         AssertLines(doc, Assert.IsType<IrJsonText>(lines.Type).Content!);
         Assert.Equal([IrNullRule.EmptySubquery], Rules(lines));
     }
+
+    // Json_converted_with_a_style_to_its_own_type_is_json_below_level_130_and_text_from_it: the style is ignored below 130.
+    [Theory]
+    [InlineData("CONVERT(nvarchar(max), {0}, 0)", 100)]
+    [InlineData("CONVERT(nvarchar(max), {0}, 0)", 120)]
+    [InlineData("TRY_CONVERT(nvarchar(max), {0}, 1)", 120)]
+    public void Json_converted_to_its_own_type_with_a_style_is_still_json_at_a_level_known_to_be_below_130(string conversion, int level)
+    {
+        var lines = Field(InferConverted(conversion, level, out var doc), "lines");
+
+        AssertLines(doc, lines.Type);
+        Assert.Equal([IrNullRule.EmptySubquery], Rules(lines));
+    }
+
+    [Theory]
+    [InlineData("CONVERT(nvarchar(max), {0}, 0)", "to its own type", "without the style it nests as JSON at every level")]
+    [InlineData("TRY_CONVERT(nvarchar(max), {0}, @id)", "to its own type", "without the style it nests as JSON at every level")]
+    [InlineData("CONVERT(nvarchar(max), json_query(N'[1]'), 0)", "to what may be its own type", "the scripts don't record the database's level.")]
+    [InlineData("CONVERT(nvarchar(4000), json_query(N'[1]'), 0)", "to what may be its own type", "the scripts don't record the database's level.")]
+    public void Json_converted_with_a_style_to_a_type_it_may_have_is_unknown_where_the_level_is_not_known(string conversion, string target, string ending)
+    {
+        InferConverted(conversion, null, out var doc);
+
+        var detail = Unknown(doc, "lines").Detail;
+        Assert.Contains(target, detail, StringComparison.Ordinal);
+        Assert.Contains("compatibility level 130", detail, StringComparison.Ordinal);
+        Assert.Contains("the scripts don't record the database's level", detail, StringComparison.Ordinal);
+        Assert.EndsWith(ending.TrimEnd('.') + ".", detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Json_of_a_type_not_known_converted_with_a_style_is_text_from_level_130_and_unknown_below()
+    {
+        const string Conversion = "CONVERT(nvarchar(max), json_query(N'[1]'), 0)";
+        Assert.IsType<IrJsonText>(Field(InferConverted(Conversion, 130, out _), "lines").Type);
+
+        InferConverted(Conversion, 120, out var below);
+        Assert.Contains("depends on its own type", Unknown(below, "lines").Detail, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(120)]
+    [InlineData(170)]
+    public void Json_converted_with_a_style_is_json_text_where_only_its_text_is_read_whatever_the_level(int? level)
+    {
+        // Json_converted_with_a_style_is_the_same_text_at_every_level_where_only_its_text_is_read.
+        var styled = $"CONVERT(nvarchar(max), {LineQuery}, 0)";
+        var rows = InferAt(level, $"SELECT {styled} AS lines, CONVERT(nvarchar(4000), json_query(N'[1]'), 0) AS short FROM sales.[order] AS o;");
+        AssertLines(rows, Assert.IsType<IrJsonText>(Field(rows, "lines").Type).Content!);
+        Assert.Equal("nvarchar(4000)", Assert.IsType<IrScalar>(Field(rows, "short").Type).Sql);
+
+        var queried = InferAt(level, $"SELECT json_query({styled}) AS lines FROM sales.[order] AS o FOR JSON PATH;");
+        AssertLines(queried, Field(queried, "lines").Type);
+
+        var assigned = InferAt(level, $"DECLARE @lines nvarchar(max); SELECT @lines = {styled} FROM sales.[order] AS o WHERE o.order_id = @id; SELECT json_query(@lines) AS lines FOR JSON PATH;");
+        AssertLines(assigned, Field(assigned, "lines").Type);
+    }
+
+    [Fact]
+    public void Json_converted_with_a_style_in_a_derived_table_is_unknown_where_the_level_is_not_known()
+    {
+        // Read again by FOR JSON, the derived table's column nests as the level decides.
+        var doc = Infer($"SELECT d.lines FROM (SELECT CONVERT(nvarchar(max), {LineQuery}, 0) AS lines FROM sales.[order] AS o) AS d FOR JSON PATH;");
+
+        Assert.Contains("compatibility level 130", Unknown(doc, "lines").Detail, StringComparison.Ordinal);
+    }
+
+    /// <summary>The procedure whose FOR JSON column <c>lines</c> is <paramref name="conversion"/> of an order's lines, at a level, or in a folder.</summary>
+    private static IrDocument InferConverted(string conversion, int? level, out IrDocument doc) =>
+        doc = InferAt(level, $"SELECT o.order_id, {conversion.Replace("{0}", LineQuery, StringComparison.Ordinal)} AS lines FROM sales.[order] AS o FOR JSON PATH;");
 
     [Theory]
     [InlineData("nvarchar(4000)", "nvarchar(4000)")]

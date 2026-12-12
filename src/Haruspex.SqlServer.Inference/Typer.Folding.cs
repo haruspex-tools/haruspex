@@ -202,7 +202,11 @@ internal sealed partial class Typer
     /// <c>A_case_directly_a_column_the_statement_returns_as_rows_is_the_same_text_whether_or_not_the_server_folds_it</c>).
     /// </summary>
     private static bool ReturnedAsRows(TSqlFragment at, ReadScope scope) =>
-        scope.ReturnedAsRows is { } query && ReferenceEquals(scope.Query, query) && at is SearchedCaseExpression or SimpleCaseExpression or IIfCall
+        at is SearchedCaseExpression or SimpleCaseExpression or IIfCall && IsColumnReturned(at, scope);
+
+    /// <summary>Whether an expression is directly a column of the query whose rows the statement returns as rows (<see cref="ReadScope.ReturnedAsRows"/>).</summary>
+    private static bool IsColumnReturned(TSqlFragment at, ReadScope scope) =>
+        scope.ReturnedAsRows is { } query && ReferenceEquals(scope.Query, query)
         && query.SelectElements.Any(e => e is SelectScalarExpression scalar && ReferenceEquals(Strip(scalar.Expression), at));
 
     /// <summary>
@@ -284,19 +288,21 @@ internal sealed partial class Typer
 
         if (conditions.FirstOrDefault(TestsNotNull) is { } notNull && model.Settings?.CompatibilityLevel is not >= NotNullNeverFoldedLevel)
         {
-            var level = model.Settings switch
-            {
-                null => "the scripts don't record the database's level",
-                { CompatibilityLevel: null } => "the project doesn't give the database's level (a .sqlproj's CompatibilityMode or DSP does)",
-                { CompatibilityLevel: var known } => $"the project's level is {known}",
-            };
             return $"over JSON it nests as JSON in json_object, json_array, json_modify and the JSON aggregates where the server folds {Text(notNull)} "
                 + "to TRUE, which it does at compatibility levels 130 to 150 under OPTION (RECOMPILE) wherever it can prove the column is never "
-                + $"NULL (observed); it is typed only at a level known to be {NotNullNeverFoldedLevel} or above, and {level}" + remedy;
+                + $"NULL (observed); it is typed only at a level known to be {NotNullNeverFoldedLevel} or above, and {LevelGiven()}" + remedy;
         }
 
         return null;
     }
+
+    /// <summary>What is known of the database's compatibility level, as a clause that ends a reason resting on it.</summary>
+    private string LevelGiven() => model.Settings switch
+    {
+        null => "the scripts don't record the database's level",
+        { CompatibilityLevel: null } => "the project doesn't give the database's level (a .sqlproj's CompatibilityMode or DSP does)",
+        { CompatibilityLevel: var known } => $"the project's level is {known}",
+    };
 
     /// <summary>A searched CASE's or IIF's conditions, its results (the NULL literal among them) and its last result, if any; null for anything else.</summary>
     private static (IReadOnlyList<BooleanExpression> Conditions, IReadOnlyList<ScalarExpression> Results, ScalarExpression? Last)? Branches(TSqlFragment at) => at switch

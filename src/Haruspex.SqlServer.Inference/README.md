@@ -1191,7 +1191,9 @@ padded with zeros, never NULL ("Binary values" below).
 `Converted_json_stays_json_only_as_its_own_type_or_json` and
 `A_conversion_cuts_or_pads_json_as_any_string_and_varchar_replaces_what_its_code_page_lacks`. The server marks live JSON by its
 type: converted to that same type, or to `json`, it is still JSON, which `FOR JSON` and the constructors nest unescaped;
-converted to any other type, or with any style (even 0), it is text, which they escape. Built JSON (a `FOR JSON` subquery, a
+converted to any other type, or with any style (even 0), it is text, which they escape. Below compatibility level 130 the
+server ignores a style given with the value's own type, a NULL one included, so there the JSON is still JSON
+(`Json_converted_with_a_style_to_its_own_type_is_json_below_level_130_and_text_from_it`). Built JSON (a `FOR JSON` subquery, a
 constructor) is `nvarchar(max)`, a constructor `RETURNING json` is `json`, and `json_query` follows its argument
 (`nvarchar(4000)` over a literal). So:
 
@@ -1199,12 +1201,17 @@ constructor) is `nvarchar(max)`, a constructor `RETURNING json` is `json`, and `
 |---|---|
 | `json` | live JSON of the same shape; JSON text with known content (`WITHOUT_ARRAY_WRAPPER`) made live, as `json_query` makes it. The `json` type parses the text again and writes a float as a number of 10 places (`1.5e-11` as `0.0000000000`, and one of `1e38` or more is refused, 1007), as a constructor `RETURNING json` does (`Json_converted_to_json_rewrites_a_float_as_a_decimal_of_ten_places`); the shape holds because a float in JSON claims no facets |
 | its own type, no style | the same live JSON (`CAST((SELECT … FOR JSON PATH) AS nvarchar(max))`) |
-| `nvarchar(max)` from another type, or with a style | `json-text` with its content, which holds any JSON unchanged |
+| its own type, with a style | at a level known to be 130 or above, as the rows below; at one known to be below, the same live JSON; where the level isn't known, unknown, unless only its text is read |
+| `nvarchar(max)` from another type | `json-text` with its content, which holds any JSON unchanged |
 | any other string type | a string of that type: cut short past its length without an error, `nchar` padded, `varchar` writing `?` for a character its code page lacks |
 | a type that is not a string | not modelled |
 
 Each is null when the JSON is. When live JSON's own type isn't known (`json_query`, a `CASE`), a conversion to `nvarchar(max)`
-or `nvarchar(4000)`, which it may be, is unknown; to any other string type it is a string of that type. **`varchar(max)` holds
+or `nvarchar(4000)`, which it may be, is unknown, but with a style from level 130, where it is text either way; to any other
+string type it is a string of that type. Only the text of a styled conversion is read where it is directly a column the
+statement returns as rows, or under `json_query`, or assigned, so there it is typed whatever the level
+(`Json_converted_with_a_style_is_the_same_text_at_every_level_where_only_its_text_is_read`;
+[decision 0201](../../docs/decisions/0201-a-level-not-known-gives-no-claim-that-is-wrong-at-a-supported-one.md)). **`varchar(max)` holds
 any JSON whose characters its code page has**, but its content isn't claimed: JSON text here is `nvarchar(max)` throughout
 (`Typer.TypeOf`, the joins), so a `varchar(max)` JSON text would need its type carried beside its content; and which
 characters the code page has depends on the database's collation. It is a string of `varchar(max)`.

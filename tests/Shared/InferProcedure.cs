@@ -36,4 +36,28 @@ internal static class InferProcedure
         Assert.True(project.Diagnostics.Count == 0, string.Join("\n", project.Diagnostics));
         return project.Infer(project.Select([ObjectPattern.Parse(include)]).Procedures, HaruspexConfig.None(".") with { Session = session });
     }
+
+    /// <summary>
+    /// As <c>Infer</c>, of every procedure in a <c>.sqlproj</c> whose <c>CompatibilityMode</c> is <paramref name="level"/>: a
+    /// folder of scripts gives no level.
+    /// </summary>
+    public static IrDocument InferAtLevel(int level, params (string File, string Sql)[] files)
+    {
+        using var dir = new TempDirectory();
+        foreach (var (file, sql) in files)
+            dir.File($"db/{file}", sql);
+        var project = SqlProject.LoadProject(
+            dir.File("db/db.sqlproj", $"""
+                <Project Sdk="Microsoft.Build.Sql/2.3.0">
+                  <PropertyGroup>
+                    <Name>db</Name>
+                    <DSP>Microsoft.Data.Tools.Schema.Sql.Sql170DatabaseSchemaProvider</DSP>
+                    <CompatibilityMode>{level}</CompatibilityMode>
+                  </PropertyGroup>
+                </Project>
+                """),
+            []);
+        Assert.True(project.Diagnostics.Count == 0, string.Join("\n", project.Diagnostics));
+        return project.Infer(project.Procedures).Expected();
+    }
 }
