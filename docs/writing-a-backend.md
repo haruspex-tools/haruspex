@@ -53,11 +53,13 @@ and to give a reason where it says unknown. Code written from the IR keeps that 
 1. **Claim only what your target checks or says.** Where the target can't say a claim exactly, write a wider one, never a narrower
    one. A wider check lets a wrong value through; a narrower one fails a correct call.
 2. **Say what you widened, in the code you write.** A reader of the output can't tell a claim you dropped from one haruspex
-   never made unless a comment says so.
+   never made unless a comment says so. Go through every property of a type, not only those you use.
 3. **Never drop a kind of type you don't handle.** End a `switch` over `type.kind` with every kind named, or with an error. In
    TypeScript the compiler tells you which kinds are left.
 4. **An unknown is an unknown.** Write the target's widest type for it, with its reason beside it.
-5. **Write the same output for the same IR.** A document's parts are in a fixed order, so going through them in order is
+5. **Escape every name you write.** A column's name may hold a quote or a line break. `JSON.stringify` makes it safe inside a
+   string, and nothing makes it safe in a comment but taking the line breaks out: what follows one is code, and runs.
+6. **Write the same output for the same IR.** A document's parts are in a fixed order, so going through them in order is
    enough. Add no date and no path of your machine.
 
 ## A whole backend
@@ -69,7 +71,7 @@ would install it, on the IR of [the example application](../examples/greenhouse/
 Run it with the package installed beside it:
 
 ```sh
-node predicates.mjs haruspex.ir.json > predicates.js
+node predicates.mjs haruspex.ir.json > checks.mjs
 ```
 
 For the procedure `garden.get_plant`, it writes:
@@ -137,7 +139,7 @@ target that holds the value exactly, such as a `decimal` in C#, must take the bo
 ### A string, and a value set
 
 A length counts UTF-16 code units, bytes or code points, and its `unit` says which. The example checks the first, which is a
-JavaScript string's own `length`, and notes the others.
+JavaScript string's own `length`, and the last, which spreading the string gives, and notes a length in bytes.
 
 A value set lists the values a `CHECK` constraint allows, and its `match` says whether the value that arrives is one of them as
 written. Only `exact` promises that. Under a collation that ignores case, `'Open'` passes a constraint that lists `'open'`, so

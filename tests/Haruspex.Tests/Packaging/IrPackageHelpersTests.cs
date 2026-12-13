@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Haruspex.Emit.TypeScript;
@@ -27,6 +29,31 @@ public class IrPackageHelpersTests
         Assert.Equal(files.Count, answers["documents"]!.AsObject().Count);
         Assert.All(files, file => Same(Answer(read[file.Value]), answers["documents"]![file.Key]));
         Assert.All(names.Select((name, i) => (name, i)), n => Same(NameAnswer(n.name), answers["names"]![n.i]));
+    }
+
+    /// <summary>
+    /// The package folds a name's case as <see cref="StringComparer.OrdinalIgnoreCase"/> does, which haruspex's reader compares by:
+    /// asked of every character there is, since the two languages' capitals differ in a few dozen. One .NET's Unicode version hasn't
+    /// assigned is left out: Node's version may be newer, and know its capital.
+    /// </summary>
+    [Fact]
+    public void Every_character_s_case_is_folded_as_haruspex_folds_it()
+    {
+        using var folder = new TempDirectory();
+        var first = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var ours = new List<string>();
+        foreach (var rune in Enumerable.Range(0, 0x110000).Where(Rune.IsValid).Select(c => new Rune(c)))
+        {
+            if (!first.TryAdd(rune.ToString(), rune.Value))
+                ours.Add($"{rune.Value:x} is {first[rune.ToString()]:x}");
+        }
+
+        var theirs = JsonSerializer.Deserialize<List<int[]>>(IrPackage.Run("folds.mjs", folder))!
+            .Where(pair => pair.All(c => Rune.GetUnicodeCategory(new Rune(c)) != UnicodeCategory.OtherNotAssigned))
+            .Select(pair => $"{pair[0]:x} is {pair[1]:x}");
+
+        Assert.True(ours.Count > 1000);
+        Assert.Equal(ours, theirs);
     }
 
     private static void Same(object ours, JsonNode? theirs) =>

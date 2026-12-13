@@ -22,6 +22,21 @@ export const pathKey = (key) => {
   return `[${json.replace(escaped, escape)}]`;
 };
 
+/**
+ * A name with its letters' case folded as haruspex folds it to compare two (.NET's ordinal comparison that ignores case):
+ * character by character, so one never becomes two. JavaScript's capitals differ in two ways. Those of U+0131 and U+017F are the
+ * ASCII I and S, which haruspex keeps apart from them. And a Greek letter with an iota below has a capital of one
+ * character that toUpperCase gives as two, so such a pair meets in its small letter. A script newer than haruspex's Unicode
+ * version may still be folded here and not there.
+ * @param {string} name
+ */
+export const folded = (name) => name.replace(/[^]/gu, (c) => {
+  const capital = c.toUpperCase();
+  if ([...capital].length === 1) return capital < "\u0080" && c >= "\u0080" ? c : capital;
+  const small = c.toLowerCase();
+  return [...small].length === 1 ? small : c;
+});
+
 const reserved = new Set([
   // ECMAScript's reserved words, strict mode's included, since a module runs in strict mode.
   ..."await break case catch class const continue debugger default delete do else enum export extends false finally for function".split(" "),

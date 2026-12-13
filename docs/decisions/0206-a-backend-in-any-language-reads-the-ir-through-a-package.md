@@ -17,8 +17,9 @@ rounds to 99999999999999997748809823456034029568, inside the range the column al
 
 **The reader gives haruspex's own verdict.** `IrPackageReaderTests` asks both readers about the same texts: every committed
 document, every broken file of `IrReaderSchemaAgreementTests`, and two samples with each value replaced, removed or given twice,
-about 17,000 texts. They agree on all of them but two kinds, which the format refuses and haruspex's reader takes: an empty map of
-`assemblies`, and a reason of the rule `null-accepted` among the reasons of a combined field's side. No writer writes either.
+about 17,000 texts. They agree on all of them but two kinds, and a third the tests ask about alone. The format refuses each and haruspex's reader takes
+it: an empty map of `assemblies`, a reason of the rule `null-accepted` among the reasons of a combined field's side, and an
+endpoint's `method` that is none of the five. No writer writes any of them.
 
 **What a type can't say.** A keyword with no counterpart in a TypeScript type, such as `minItems`, leaves the type wider, and the
 comment above it names the keyword. A keyword the script doesn't know stops it, so a rule of a new kind is never left out

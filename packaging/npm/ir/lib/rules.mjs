@@ -1,7 +1,7 @@
 // The rules of the format a JSON Schema can't say: what compares one place in the document with another. Each is the rule
 // haruspex's own reader holds a document to (src/Haruspex.Ir/IrJsonReader.cs), and the tests hold the two to one verdict.
 import { IrFormatError } from "./error.mjs";
-import { pathKey } from "./names.mjs";
+import { folded, pathKey } from "./names.mjs";
 import { children, references } from "./walk.mjs";
 
 /** @typedef {import("../types.d.mts").IrDocument} IrDocument */
@@ -27,12 +27,6 @@ const refuse = (path, problem) => {
 
 /** @param {string} text */
 const quoted = (text) => JSON.stringify(text);
-
-/**
- * A name as the server compares it: in capitals, character by character, where a capital is one character too.
- * @param {string} name
- */
-const folded = (name) => name.replace(/[^]/g, (c) => (c.toUpperCase().length === 1 ? c.toUpperCase() : c));
 
 /** The place of the first of `names` that an earlier one is; undefined names are none. @param {readonly (string | undefined)[]} names */
 const repeated = (names) => {

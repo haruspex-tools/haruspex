@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Haruspex.Ir;
 using Haruspex.Tests.Ir;
@@ -79,8 +80,9 @@ public class IrPackageReaderTests
         json["objects"]!.AsArray().SelectMany(o => o!["parameters"]!.AsArray()).Select(p => p!.AsObject()).First(which);
 
     /// <summary>
-    /// The two edits the package refuses and haruspex's reader reads, each refused by the format: an empty map of assemblies, by its
-    /// schema, and <c>null-accepted</c> among a side's reasons, by the README's "anywhere but a parameter". No writer writes either.
+    /// The two kinds of edit the package refuses and haruspex's reader reads, each refused by the format: an empty map of assemblies,
+    /// by its schema, and <c>null-accepted</c> among a side's reasons, by the README's "anywhere but a parameter". No writer writes
+    /// either. An endpoint's method is a third such value (<see cref="An_endpoint_s_method_the_format_lacks_is_refused_by_the_package"/>).
     /// </summary>
     private static bool IsRefusedByTheFormatAlone(JsonEdit edit) =>
         edit.What == "$/assemblies: made {}" || (edit.What.Contains("/sides/", StringComparison.Ordinal) && edit.What.EndsWith("/rule: made \"null-accepted\"", StringComparison.Ordinal));
@@ -113,6 +115,44 @@ public class IrPackageReaderTests
             Assert.Contains(null, ours);
             Assert.True(ours.Count(path => path is not null) > 1000);
         }
+    }
+
+    /// <summary>
+    /// The schema lists the methods, and haruspex's reader takes any. No edit of a sample shows it, since a sample's endpoint is named
+    /// by a claim, so the document with its method changed is refused for the claim first.
+    /// </summary>
+    [Fact]
+    public void An_endpoint_s_method_the_format_lacks_is_refused_by_the_package()
+    {
+        var json = JsonNode.Parse(File.ReadAllText(Path.Combine(RepositoryPaths.Root, "tests", "ir-versions", "0.47.ir.json")))!;
+        json["declarations"]!["endpoints"]![0]!["method"] = "FETCH";
+        var text = json.ToJsonString();
+
+        Assert.Null(Refusal(text));
+        Assert.Equal("$.declarations.endpoints[0].method", Of(new Dictionary<string, string>(StringComparer.Ordinal) { ["fetch"] = text })["fetch"]);
+    }
+
+    /// <summary>
+    /// A table type's columns are named apart ignoring case, as haruspex folds it and not as JavaScript does: SQL Server makes a type
+    /// with the columns <c>[I]</c> and <c>[ı]</c>, so haruspex writes a document with both.
+    /// </summary>
+    [Theory]
+    [InlineData("I", "\u0131", true)]
+    [InlineData("S", "\u017f", true)]
+    [InlineData("\u00df", "SS", true)]
+    [InlineData("I", "i", false)]
+    [InlineData("\u1f88", "\u1f80", false)]
+    [InlineData("\ud801\udc00", "\ud801\udc28", false)]
+    public void Two_columns_whose_names_differ_in_case_alone_are_one_name_to_both_readers(string one, string other, bool apart)
+    {
+        var json = JsonNode.Parse(IrJsonWriter.Write(IrSamples.Inferred))!;
+        var columns = json["tableTypes"]!.AsObject().First().Value!["columns"]!.AsArray();
+        foreach (var name in (string[])[one, other])
+            columns.Add(JsonNode.Parse($$"""{ "name": {{JsonSerializer.Serialize(name)}}, "sql": "int", "nullable": true }"""));
+        var text = json.ToJsonString();
+
+        Assert.Equal(apart, Refusal(text) is null);
+        Assert.Equal(apart, Of(new Dictionary<string, string>(StringComparer.Ordinal) { ["columns"] = text })["columns"] is null);
     }
 
     private static Dictionary<string, string?> Of(IReadOnlyDictionary<string, string> documents) =>
