@@ -25,7 +25,8 @@ What every project needs to get typed results. Read in order, these give a worki
    their options, the environment variables they read and their exit codes; [the CLI's README](../src/Haruspex.Cli/README.md)
    for what a run guarantees; and [the diagnostics](diagnostics/README.md), when it reports a problem: each code has a page
    saying what it means and what to do.
-7. [What haruspex models](coverage.md), to see before you start whether your procedures use something it reads as unknown.
+7. [Upgrading haruspex](upgrading.md), when a new version is out: the steps, and what each release changes.
+8. [What haruspex models](coverage.md), to see before you start whether your procedures use something it reads as unknown.
 
 ### Advanced features
 
@@ -139,6 +140,7 @@ A few words have a fixed meaning everywhere in the documentation.
 | [The guide](internals/README.md) | How haruspex works and why a static analyser is built this way, in twelve chapters. |
 | [Architecture](architecture.md) | The layers, one project each, and what each may know; held to the code by a test. |
 | [What an upgrade can change](versioning.md) | What haruspex's version numbers promise from 1.0: its own choices change only in a major version, the claims in a minor one, and the IR's versions follow a rule of their own; and how you find out what changed. |
+| [Upgrading haruspex](upgrading.md) | The steps from one version to a later one, which a test runs, and what each release changes in the config file, the command line, the IR and the generated code. |
 | [The SQL Server versions observed](sql-server-versions.md) | Which SQL Server the tests ran, at which compatibility levels, and what differs between the levels; its tables are held to the server by a test. |
 | [Decisions](decisions/README.md) | Each design decision, with its context, the alternatives and why they lost. |
 | [Release notes](releases/README.md) | What each release does and doesn't do, and its "Type changes": every rule that changed what haruspex claims. |

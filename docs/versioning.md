@@ -1,7 +1,8 @@
 # What an upgrade can change
 
 Until 1.0 haruspex is pre-release, and anything may change. This page says what its version numbers promise from 1.0: for the
-code your application compiles against, and for the IR file, `haruspex.ir.json`, that `check --baseline` reads.
+code your application compiles against, and for the IR file, `haruspex.ir.json`, that `check --baseline` reads. How to move a project
+to a new version, step by step, is in [the upgrade guide](upgrading.md).
 
 ## Two kinds of change
 

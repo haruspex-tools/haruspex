@@ -1,0 +1,119 @@
+# Upgrading haruspex
+
+How to move a project from one version of haruspex to a later one. A new version may correct a claim it made of your database or prove
+a new one, and it writes the generated code its own way, so an upgrade is a change to review, like a change to the database. The
+steps are the same for every upgrade; [what each release changes](#what-each-release-changes) is the part that differs.
+
+What a version number promises is in [what an upgrade can change](versioning.md). Until 1.0, any release may change anything.
+
+## Before you upgrade
+
+Read two things for each release you pass over, not only the one you move to:
+
+- its [release notes](releases/README.md), whose "Type changes" section names each rule that changed what haruspex claims, which
+  way and why;
+- its row in [the table below](#what-each-release-changes), which says what you may have to do.
+
+Commit the lock file, so that everyone and CI run one version of haruspex, and upgrade in a change of its own. The generated code
+then changes for one reason only.
+
+## The steps
+
+They assume the output folder is `src/db`, and that the generated files are committed, `haruspex.ir.json` with them. With several
+modules, give `check` and `generate` `--all`, and run step 4 for each, with `--config`. If your config file names a
+[baseline](configuration.md#the-baseline-baseline), step 4's replaces it for that run alone.
+
+**1. Start from output that is up to date.** With the version you have:
+
+```sh haruspex-upgrade before
+npx haruspex check
+```
+
+It must pass. If it doesn't, the database has changed since the last `generate`: generate and commit first.
+
+**2. Install the new version**, named in full, and the version of Zod or Valibot its release notes ask for:
+
+```sh
+npm install --save-dev haruspex@<version>
+```
+
+**3. See what changes**, before anything is written:
+
+```sh haruspex-upgrade changes
+npx haruspex check
+```
+
+It fails when it finds any change, which is expected here. Nothing but haruspex is different, so each change it reports is the upgrade's:
+
+- **A change of claim** ([HAR6014](diagnostics/HAR6014.md)), such as a field that became nullable. The release notes say why the
+  rule changed.
+- **A change to the text alone** ([HAR6015](diagnostics/HAR6015.md)): the claims are the same, and the new version writes a module
+  differently.
+- **A deprecated name** in the config file ([HAR3026](diagnostics/HAR3026.md)) or on the command line
+  ([HAR6047](diagnostics/HAR6047.md)), a warning that says what to write instead. Change it now; a later version removes it.
+
+**4. Ask whether the application already running still fits**, before `generate` writes over the IR it was built with:
+
+```sh haruspex-upgrade fit
+npx haruspex check --baseline src/db/haruspex.ir.json --fit-only
+```
+
+An error here ([HAR6026](diagnostics/HAR6026.md)) means that the old version claimed something of your database that the new one
+doesn't. The database hasn't changed, so the running application can meet that value today, and its schema would refuse it. Deploying
+the application with the new types is the fix.
+
+**5. Generate**, and read the difference:
+
+```sh haruspex-upgrade generate
+npx haruspex generate
+```
+
+```sh
+git diff src/db
+```
+
+The IR always differs, because it names the version that wrote it. Then compile the application. A field that became nullable may
+fail to compile where the code assumed it never was, which is a place to fix.
+
+**6. Check again, and commit** the lock file, the generated files and your own changes together:
+
+```sh haruspex-upgrade after
+npx haruspex check
+```
+
+**7. Move `$schema`**, if your `haruspex.json` names a release's: the address holds the version,
+`https://haruspex.tools/schemas/v<version>/haruspex.schema.json`, so an editor that reads the old one doesn't know the new
+version's settings. The run reads it only as text, so nothing fails if you leave it.
+
+To go back, install the old version and generate again. Don't keep the new version's files with it: an older haruspex refuses an IR
+newer than it knows.
+
+## If the new version can't read your IR
+
+Steps 3 and 4 compare with the IR the old version wrote, and a version of haruspex reads some versions of the IR and not others. Where
+it can't, `check` says so ([HAR6012](diagnostics/HAR6012.md)), and so does a baseline ([HAR6030](diagnostics/HAR6030.md)). `generate`
+still writes new files, and can't list what changed. So:
+
+- skip step 4, since no other file says what the old version claimed;
+- read `git diff src/db` for what changed.
+
+## An IR kept as a baseline
+
+Some projects keep an IR file where another run reads it, such as [a database's pipeline](command-line.md#checking-against-a-baseline)
+that checks each application against that application's committed IR. The haruspex that reads the file must be one that knows its
+version of the IR: an older one refuses a newer file. So where one repository's haruspex reads an IR another's wrote, upgrade the one
+that reads first.
+
+## What each release changes
+
+A row for each release, newest first, saying what it changes for a project that uses the one before it.
+
+| Release | Config file | Command line | IR | Generated code |
+|---|---|---|---|---|
+| [0.1.0](releases/0.1.0.md) | The first release | The first release | Writes 0.49, or 0.46, 0.47 or 0.48 for a document that holds nothing newer. Reads those four. | The first release |
+
+There is no release before 0.1.0 to upgrade from. Files [a preview](../README.md#a-preview-from-npm-tarballs) wrote may hold a format no release
+carries: install the release, generate again and review the whole module.
+
+A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
+written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

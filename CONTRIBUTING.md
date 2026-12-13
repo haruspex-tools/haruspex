@@ -210,7 +210,8 @@ diagram parses. Run all three before committing a change to prose:
 tests/prose/check.sh
 ```
 
-A change that finds SQL Server answering
+A change to the config file, the command line, the IR or the generated code adds what a user has to do about it to the next
+release's row in [the upgrade guide](docs/upgrading.md), in the same change. One that finds SQL Server answering
 differently at another compatibility level adds a row to [the versions page](docs/sql-server-versions.md) and its list.
 
 Two tests hold the guide, the decision log and the READMEs to the code: every code reference in them must resolve
