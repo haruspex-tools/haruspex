@@ -287,7 +287,7 @@ internal static class ParameterLowering
     /// </summary>
     private static ValibotExpression Number(IrScalar scalar)
     {
-        var code = Facets.Number(scalar, json: true);
+        var code = Facets.Number(scalar, json: true, sent: true);
         if (scalar.Format == IrFormat.Float)
             return new Noted(code, new ValibotNote($"{scalar.Sql ?? "The number"} is binary floating point, so a value is sent as the nearest one it holds."));
         return scalar.Facets?.Digits is { Precision: > 15 } digits

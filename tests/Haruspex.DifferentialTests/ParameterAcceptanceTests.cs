@@ -72,6 +72,12 @@ public class ParameterAcceptanceTests(SqlServerFixture server)
         Of("money", "Decimal", 1.23456, Expected.Changed, 19, 4),
         Of("smallmoney", "Decimal", 214748.3647, Expected.Kept, 10, 4),
         Of("smallmoney", "Decimal", 214748.3648, Expected.Changed, 10, 4),
+
+        // Past the type's range by less than a double can say: its own bound at the nearest double, which the server changes or refuses.
+        Of("decimal(38,37)", "Decimal", 10, Expected.Changed, 38, 37),
+        Of("decimal(20,10)", "Decimal", 10000000000, Expected.Changed, 20, 10),
+        Of("money", "Decimal", 922337203685477.6, Expected.Changed, 19, 4),
+        Of("money", "Decimal", -922337203685477.6, Expected.Changed, 19, 4),
         Of("tinyint", "TinyInt", 255, Expected.Kept),
         Of("tinyint", "TinyInt", 256, Expected.Changed),
         Of("tinyint", "TinyInt", -1, Expected.Changed),

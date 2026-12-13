@@ -43,9 +43,9 @@ export const PriceBandParamsSchema = z.strictObject({
   highest: z.number().min(-9999999.99).max(9999999.99).refine((value) => isMultipleOf(value, 1n, -2), { error: "Not a multiple of 0.01" }).nullable().optional(),
   /**
    * money has 19 digits, more than a JavaScript number keeps, so a value of more than 15 digits is sent as the nearest double.
-   * money runs from -922337203685477.5808 to 922337203685477.5807, which JavaScript reads as the nearest doubles.
+   * money runs from -922337203685477.5808 to 922337203685477.5807, and the bounds checked are the least and greatest numbers JavaScript writes inside that.
    */
-  rate: z.number().min(-922337203685477.6).max(922337203685477.6).refine((value) => isMultipleOf(value, 1n, -4), { error: "Not a multiple of 0.0001" }).nullable().optional(),
+  rate: z.number().min(-922337203685477.5).max(922337203685477.5).refine((value) => isMultipleOf(value, 1n, -4), { error: "Not a multiple of 0.0001" }).nullable().optional(),
   fee: z.number().min(-214748.3648).max(214748.3647).refine((value) => isMultipleOf(value, 1n, -4), { error: "Not a multiple of 0.0001" }).nullable().optional(),
 })
 export type PriceBandParams = z.infer<typeof PriceBandParamsSchema>

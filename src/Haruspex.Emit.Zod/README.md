@@ -134,6 +134,9 @@ exponent of the text `JSON.stringify` writes as whole numbers and divides them a
 The places of a `decimal` or `money` value a caller sends are checked the same way, since the server rounds one with more without an
 error; a result's, already the server's, with `.multipleOf`
 ([decision 0202](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0202-a-decimal-sent-is-held-to-its-places-exactly.md)).
+Its range is checked exactly too, at the double inside the type's bound where no double is written as the bound, since a number past
+the type by less than that is one the server changes or refuses; a result's is checked at the nearest double
+([decision 0204](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md)).
 A declared `integer` is checked whole with `.refine` of `Number.isInteger`, never `.int()`, which refuses a whole number past
 2^53 that the declaration allows
 ([decision 0190](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)).

@@ -66,9 +66,9 @@ export type ProductsUnderProductsRow = z.infer<typeof ProductsUnderProductsRowSc
 export const ProductsUnderParamsSchema = z.strictObject({
   /**
    * decimal(38,19) has 38 digits, more than a JavaScript number keeps, so a value of more than 15 digits is sent as the nearest double.
-   * decimal(38,19) runs from -9999999999999999999.9999999999999999999 to 9999999999999999999.9999999999999999999, which JavaScript reads as the nearest doubles.
+   * decimal(38,19) runs from -9999999999999999999.9999999999999999999 to 9999999999999999999.9999999999999999999, and the bounds checked are the least and greatest numbers JavaScript writes inside that.
    */
-  max_price: z.number().min(-10000000000000000000).max(10000000000000000000).refine((value) => isMultipleOf(value, 1n, -19), { error: "Not a multiple of 0.0000000000000000001" }).nullable(),
+  max_price: z.number().min(-9999999999999998000).max(9999999999999998000).refine((value) => isMultipleOf(value, 1n, -19), { error: "Not a multiple of 0.0000000000000000001" }).nullable(),
   /** varchar(8) counts bytes and its collation isn't declared, so a value of 8 characters or fewer may take more; its function sends it as varchar(8), and the server refuses it (error 8016), where sent otherwise it is cut short. A character its code page lacks is replaced. */
   status: z.string().refine((value) => value.length <= 8, { error: "More than 8 UTF-16 code units, which varchar(8) would cut short" }).nullable(),
   skip: z.union([z.int(), z.bigint().min(-9223372036854775808n).max(9223372036854775807n), z.string().regex(/^-?\d{1,19}$/).refine((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, { error: "Outside the range of bigint" })]).nullable(),

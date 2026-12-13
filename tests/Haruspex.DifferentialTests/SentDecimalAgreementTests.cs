@@ -173,9 +173,9 @@ public class SentDecimalAgreementTests(SqlServerFixture server)
             else
                 refused++;
 
-            // Text with an exponent in JSON is refused by the conversion (error 8114), aloud; and the greatest values of a wide type are past it as
-            // the nearest double, which the server refuses too (8115). Neither is changed.
-            var aloud = s.Json && z.Error?.Number is 8114 or 8115;
+            // Text with an exponent in JSON is refused by the conversion (error 8114), aloud, not changed. A value past the type's range
+            // (8115) never gets there.
+            var aloud = s.Json && z.Error?.Number == 8114;
             if (z.Accepted == true ? !kept && !aloud : kept)
                 wrong.Add($"{z.Name}: {(z.Accepted == true ? "accepted" : "refused")}, and it arrives as {arrived ?? $"error {z.Error?.Code} {z.Error?.Number}"}");
         }
