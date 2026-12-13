@@ -1278,11 +1278,15 @@ description, or its refusal, through the whole pipeline), and the values in
 | Operator | Operands | Type |
 |---|---|---|
 | `&`, `\|`, `^` | two integers; a `bit` beside an integer or a `bit`; a string beside either | the wider integer; the integer; the integer or `bit` |
-| `<<`, `>>` (SQL Server 2022) | two integers | the left one's |
+| `<<`, `>>` (SQL Server 2022) | an integer or a binary value, by an integer | the left one's; `varbinary(8000)` for `varbinary(max)` |
 | `~` | an integer or a `bit` | its own |
 | `\|\|` (SQL Server 2025) | a string beside a string, a number, a date or time, or a GUID | a varying string, national when either is, max when either is, else as long as both up to 8000 bytes (4000 characters) |
 
-Every other pair the server refuses (402, 8117): a decimal, money, a float, a date or a GUID beside a bitwise operator, two
+A shift of a binary value moves its bits as one number and keeps its length; a `varbinary(max)` past 8,000 bytes is an error
+(8152), not NULL, under any options (`A_shift_of_a_binary_value_keeps_its_type_and_one_past_8000_bytes_is_an_error`). The shifts
+have the same types at every compatibility level from 100 (`The_shifts_have_the_same_types_at_every_compatibility_level`).
+
+Every other pair the server refuses (402, 8116, 8117): a decimal, money, a float, a date or a GUID beside a bitwise operator, two
 strings, a `bit` beside `||`, two values that are not strings beside `||`. So it is unknown, naming the pair. For `||` a value
 that is not a string counts the length of its longest text: `tinyint` 4, `smallint` 6, `int` 12, `bigint` 24, `decimal` and
 `numeric` 41, `money` 40, `float` and `real` 23, a date, a time or a GUID 40, whatever its precision or fractional digits

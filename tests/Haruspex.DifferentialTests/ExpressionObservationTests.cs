@@ -290,6 +290,56 @@ public partial class ExpressionObservationTests(SqlServerFixture server)
         Assert.Equal(245, (await Run("SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; SELECT 'x' & 1 AS x;")).Error);
     }
 
+    [Fact]
+    public async Task A_shift_of_a_binary_value_keeps_its_type_and_one_past_8000_bytes_is_an_error()
+    {
+        Assert.Equal(
+            "a binary(4), b varbinary(8), c varbinary(8000), d varbinary(1), e binary(4), f varbinary(8), g varbinary(8000)",
+            await Describe("""
+                SELECT b << 1 AS a, v << 1 AS b, m << 1 AS c, 0x0F << 1 AS d, b >> 1 AS e, v >> 1 AS f, m >> 1 AS g
+                FROM (SELECT CAST(5 AS binary(4)) AS b, CAST(0x0102 AS varbinary(8)) AS v, CAST(0x0102 AS varbinary(max)) AS m) AS x
+                """));
+
+        // The value keeps its length, its bits shifted as one number, the other way for a negative count and all of them out past
+        // the width; NULL when either operand is.
+        Assert.Equal(
+            "a,b,c,d,e,f,g: 0x0000000A,0x0204,0x0081,0x0081,0x0000,null,null",
+            (await Run("""
+                DECLARE @v varbinary(8) = 0x0102, @none varbinary(8) = NULL, @n int = NULL;
+                SELECT CONVERT(varchar(20), CAST(5 AS binary(4)) << 1, 1) AS a, CONVERT(varchar(20), @v << 1, 1) AS b, CONVERT(varchar(20), @v >> 1, 1) AS c,
+                       CONVERT(varchar(20), @v << -1, 1) AS d, CONVERT(varchar(20), @v << 16, 1) AS e, @none << 1 AS f, @v >> @n AS g;
+                """)).ToString());
+
+        // varbinary(max) is read as varbinary(8000): a value of 8,000 bytes is shifted, and a longer one is an error, not NULL,
+        // under the caller's options too.
+        static string Shifted(int bytes, string op) => $"DECLARE @m varbinary(max) = CAST(REPLICATE(CAST('a' AS varchar(max)), {bytes}) AS varbinary(max)); SELECT DATALENGTH(@m {op} 1) AS n;";
+        foreach (var op in new[] { "<<", ">>" })
+        {
+            Assert.Equal("n: 8000", (await Run(Shifted(8000, op))).ToString());
+            Assert.Equal(8152, (await Run(Shifted(8001, op))).Error);
+            Assert.Equal(8152, (await Run("SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; " + Shifted(8001, op))).Error);
+        }
+
+        // There is no compound assignment of a shift (102).
+        Assert.Equal(102, (await Run("DECLARE @i int = 1; SET @i <<= 1;")).Error);
+        Assert.Equal(102, (await Run("DECLARE @i int = 1; SET @i >>= 1;")).Error);
+    }
+
+    [Fact]
+    public async Task The_shifts_have_the_same_types_at_every_compatibility_level()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        {
+            await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
+            await using var connection = await scratch.OpenAsync(token);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT STRING_AGG(system_type_name, ', ') FROM sys.dm_exec_describe_first_result_set(N'SELECT 1 << 1 AS a, 0x0102 << 1 AS b, CAST(0x01 AS binary(4)) >> 1 AS c, CAST(0x01 AS varbinary(max)) >> 1 AS d', NULL, 0);";
+            Assert.Equal((level, "int, varbinary(2), binary(4), varbinary(8000)"), (level, (string?)await command.ExecuteScalarAsync(token)));
+        }
+    }
+
     // ---- arithmetic and SUM -----------------------------------------------------------------------------------------
 
     [Fact]

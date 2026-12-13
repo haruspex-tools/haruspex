@@ -547,7 +547,7 @@ BinaryExpressionType.Concat | \|\| | modelled | Bitwise operators, shifts and th
 BinaryExpressionType.BitwiseAnd | & | modelled | Bitwise operators, shifts and the concatenation operator | The wider integer; a bit beside an integer the integer; a string converted to the other's type. | SELECT id & 1 AS a FROM dbo.toy;
 BinaryExpressionType.BitwiseOr | \| | modelled | Bitwise operators, shifts and the concatenation operator | As &. | SELECT id \| 1 AS a FROM dbo.toy;
 BinaryExpressionType.BitwiseXor | ^ | modelled | Bitwise operators, shifts and the concatenation operator | As &. | SELECT id ^ 1 AS a FROM dbo.toy;
-BinaryExpressionType.LeftShift | << | modelled | Bitwise operators, shifts and the concatenation operator | The left integer's type; never overflows. | SELECT id << 1 AS a FROM dbo.toy;
+BinaryExpressionType.LeftShift | << | modelled | Bitwise operators, shifts and the concatenation operator | The left integer's or binary value's type; never overflows. | SELECT id << 1 AS a FROM dbo.toy;
 BinaryExpressionType.RightShift | >> | modelled | Bitwise operators, shifts and the concatenation operator | As <<. | SELECT id >> 1 AS a FROM dbo.toy;
 UnaryExpressionType.Negative | -x | modelled | Decimal arithmetic | The number's type; a tinyint becomes a smallint; NULL when it overflows under the caller's options. | SELECT -id AS a FROM dbo.toy;
 UnaryExpressionType.Positive | +x | modelled | Decimal arithmetic | The number's type. | SELECT +id AS a FROM dbo.toy;

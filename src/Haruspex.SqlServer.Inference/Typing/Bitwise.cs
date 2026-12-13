@@ -32,10 +32,17 @@ internal static class Bitwise
     }
 
     /// <summary>
-    /// <c>a &lt;&lt; n</c> and <c>a &gt;&gt; n</c>: a's type, when both are integers (not a bit, not a string). A shift past the type's
-    /// width gives 0, a negative one shifts the other way, and <c>&gt;&gt;</c> fills with zeros, so nothing overflows.
+    /// <c>a &lt;&lt; n</c> and <c>a &gt;&gt; n</c>: a's type, when a is an integer (not a bit, not a string) or a binary value and n
+    /// an integer. A shift past the width gives 0, a negative one shifts the other way, and <c>&gt;&gt;</c> fills with zeros, so
+    /// nothing overflows. A <c>varbinary(max)</c> is read as <c>varbinary(8000)</c>, and a longer value is an error under any options
+    /// (<c>A_shift_of_a_binary_value_keeps_its_type_and_one_past_8000_bytes_is_an_error</c>).
     /// </summary>
-    public static ScalarType? Shifted(ScalarType left, ScalarType right) => left.IsInteger && right.IsInteger ? left : null;
+    public static ScalarType? Shifted(ScalarType left, ScalarType right) => (left, right) switch
+    {
+        ({ IsInteger: true }, { IsInteger: true }) => left,
+        ({ IsBinary: true }, { IsInteger: true }) => left.IsMax ? ScalarType.ByteString(varying: true, BuiltInType.MostBytes) : left,
+        _ => null,
+    };
 
     /// <summary><c>~a</c>: a's type, when it is an integer or a bit; anything else is refused (8117).</summary>
     public static ScalarType? Not(ScalarType operand) => operand.IsInteger || operand.IsBit ? operand : null;

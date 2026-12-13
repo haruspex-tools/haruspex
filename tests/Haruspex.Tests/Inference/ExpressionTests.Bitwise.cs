@@ -20,6 +20,17 @@ public partial class ExpressionTests
         Assert.Equal(expected, Typed(Procedure($"SELECT {expression} AS x FROM dbo.t AS t;"), "x"));
 
     [Theory]
+    // A binary value is shifted too, and keeps its type; varbinary(max) is read as varbinary(8000), an error past it
+    // (A_shift_of_a_binary_value_keeps_its_type_and_one_past_8000_bytes_is_an_error).
+    [InlineData("CAST(0x01 AS binary(4)) << 1", "binary(4)")]
+    [InlineData("CAST(0x01 AS varbinary(8)) >> t.tiny", "varbinary(8) nullable-column")]
+    [InlineData("CAST(t.short AS varbinary(8)) << t.id", "varbinary(8) nullable-column")]
+    [InlineData("CAST(0x01 AS varbinary(max)) << t.big", "varbinary(8000) nullable-column")]
+    [InlineData("0x0F >> 1", "varbinary(1)")]
+    public void A_shift_of_a_binary_value_keeps_its_type_and_max_becomes_8000(string expression, string expected) =>
+        Assert.Equal(expected, Typed(Procedure($"SELECT {expression} AS x FROM dbo.t AS t;"), "x"));
+
+    [Theory]
     // A string beside an integer is converted to its type, which may overflow, as a CAST may (Conversions.Table).
     [InlineData("t.code & t.id", "int nullable-column arithmetic-overflow")]
     [InlineData("t.tiny | t.short", "tinyint nullable-column nullable-column arithmetic-overflow")]
@@ -45,6 +56,9 @@ public partial class ExpressionTests
     [InlineData("t.id << CAST(1 AS bit)")]
     [InlineData("t.amount >> 1")]
     [InlineData("t.short << 1")]
+    [InlineData("0x0F << CAST(1 AS bit)")]
+    [InlineData("t.id << 0x01")]
+    [InlineData("0x0F >> 0x01")]
     [InlineData("t.id || t.small")]
     [InlineData("CAST(1 AS bit) || t.label")]
     [InlineData("~t.amount")]

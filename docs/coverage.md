@@ -931,7 +931,7 @@ And these 245 statements aren't modelled: each ends what haruspex can list, so t
 | `&` | `BinaryExpressionType.BitwiseAnd` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#bitwise-operators-shifts-and-the-concatenation-operator) | The wider integer; a bit beside an integer the integer; a string converted to the other's type. |
 | `\|` | `BinaryExpressionType.BitwiseOr` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#bitwise-operators-shifts-and-the-concatenation-operator) | As &. |
 | `^` | `BinaryExpressionType.BitwiseXor` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#bitwise-operators-shifts-and-the-concatenation-operator) | As &. |
-| `<<` | `BinaryExpressionType.LeftShift` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#bitwise-operators-shifts-and-the-concatenation-operator) | The left integer's type; never overflows. |
+| `<<` | `BinaryExpressionType.LeftShift` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#bitwise-operators-shifts-and-the-concatenation-operator) | The left integer's or binary value's type; never overflows. |
 | `>>` | `BinaryExpressionType.RightShift` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#bitwise-operators-shifts-and-the-concatenation-operator) | As <<. |
 | `-x` | `UnaryExpressionType.Negative` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#decimal-arithmetic) | The number's type; a tinyint becomes a smallint; NULL when it overflows under the caller's options. |
 | `+x` | `UnaryExpressionType.Positive` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#decimal-arithmetic) | The number's type. |

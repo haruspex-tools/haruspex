@@ -10,7 +10,7 @@ namespace Haruspex.DifferentialTests;
 /// a grid of types, and where the server refuses a pair, haruspex leaves it unknown. The rules are in
 /// <c>Typing/Bitwise.cs</c> (Haruspex.SqlServer.Inference's README.md, "Bitwise operators, shifts and the concatenation operator"); this checks them through the
 /// whole pipeline: a procedure is inferred from SQL and each column's type compared with the server's description of the same
-/// expression, or its refusal. Binary types are left out, since haruspex doesn't model them.
+/// expression, or its refusal. Binary types are beside the shifts alone.
 /// </summary>
 public class BitwiseGridTests(SqlServerFixture server)
 {
@@ -23,11 +23,18 @@ public class BitwiseGridTests(SqlServerFixture server)
         ("dd", "date"), ("t3", "time(3)"), ("dt", "datetime"), ("dt2", "datetime2(0)"), ("dto", "datetimeoffset"), ("g", "uniqueidentifier"),
     ];
 
+    /// <summary>The binary columns, of each kind and of the lengths at either side of where varbinary(max) is cut to 8000.</summary>
+    private static readonly (string Name, string Type)[] Binaries = [("b4", "binary(4)"), ("vb8", "varbinary(8)"), ("vb8k", "varbinary(8000)"), ("vbm", "varbinary(max)")];
+
     private static readonly string[] Operators = ["&", "|", "^", "<<", ">>", "||"];
+
+    private static readonly string[] Shifts = ["<<", ">>"];
 
     private static List<string> Expressions() =>
     [
         .. Operators.SelectMany(op => Columns.SelectMany(a => Columns.Select(b => $"{a.Name} {op} {b.Name}"))),
+        .. Shifts.SelectMany(op => Binaries.SelectMany(a => Columns.Concat(Binaries).Select(b => $"{a.Name} {op} {b.Name}"))),
+        .. Shifts.SelectMany(op => Columns.SelectMany(a => Binaries.Select(b => $"{a.Name} {op} {b.Name}"))),
         .. Columns.Select(a => $"~{a.Name}"),
     ];
 
@@ -58,7 +65,7 @@ public class BitwiseGridTests(SqlServerFixture server)
     /// </summary>
     private async Task<Dictionary<string, string>> Describe(List<string> expressions)
     {
-        var row = "(SELECT " + string.Join(", ", Columns.Select(c => $"CAST(NULL AS {c.Type}) AS {c.Name}")) + ") AS g";
+        var row = "(SELECT " + string.Join(", ", Columns.Concat(Binaries).Select(c => $"CAST(NULL AS {c.Type}) AS {c.Name}")) + ") AS g";
         var values = string.Join(",\n", expressions.Select((e, i) => $"(N'{Name(i)}', N'SELECT {e.Replace("'", "''", StringComparison.Ordinal)} AS x FROM {row}')"));
         var outcome = await ObservedCall.Run(server, [], $"""
             SET NOCOUNT ON;
@@ -86,7 +93,7 @@ public class BitwiseGridTests(SqlServerFixture server)
         var dir = Directory.CreateTempSubdirectory("haruspex-grid-");
         try
         {
-            var columns = string.Join(", ", Columns.Select(c => $"{c.Name} {c.Type} NOT NULL"));
+            var columns = string.Join(", ", Columns.Concat(Binaries).Select(c => $"{c.Name} {c.Type} NOT NULL"));
             File.WriteAllText(Path.Join(dir.FullName, "tables.sql"), $"CREATE TABLE dbo.g (id int NOT NULL PRIMARY KEY, {columns});\n");
             File.WriteAllText(Path.Join(dir.FullName, "p.sql"), $"CREATE PROCEDURE dbo.p AS\nSELECT {string.Join(",\n       ", expressions.Select((e, i) => $"{e} AS {Name(i)}"))} FROM dbo.g;\n");
 
