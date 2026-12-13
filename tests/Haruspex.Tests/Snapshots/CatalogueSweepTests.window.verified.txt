@@ -2,6 +2,8 @@ ROW_NUMBER() OVER (ORDER BY id) -> bigint number/int64 {[-9223372036854775808 92
 RANK() OVER (ORDER BY id) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
 DENSE_RANK() OVER (ORDER BY id) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
 NTILE(2) OVER (ORDER BY id) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
+CUME_DIST() OVER (ORDER BY id) -> float number/float {[0 1]}
+PERCENT_RANK() OVER (ORDER BY id) -> float number/float {[0 1]}
 COUNT(bt) OVER () -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT(ti) OVER () -> int number/int32 null:count-overflow {[-2147483648 2147483647]}
 COUNT(si) OVER () -> int number/int32 null:count-overflow {[-2147483648 2147483647]}

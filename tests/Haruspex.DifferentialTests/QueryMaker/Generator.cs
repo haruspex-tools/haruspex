@@ -178,7 +178,7 @@ internal sealed partial class Generator(int seed)
 
         // Forms haruspex leaves unknown (docs/coverage.md): a clause, a statement's ending or a function.
         private static readonly string[] UnmodelledForms =
-            ["group-by-all", "for-xml-raw", "xmlnamespaces", "cume-dist", "sql-variant", "try-parse", "checksum-agg"];
+            ["group-by-all", "for-xml-raw", "xmlnamespaces", "checksum-over", "sql-variant", "try-parse", "checksum-agg"];
 
         // ---- statements ---------------------------------------------------------------------------
 
@@ -249,7 +249,7 @@ internal sealed partial class Generator(int seed)
                 // FOR XML must end the statement, before its semicolon: the body list's last statement ends with ";", so this
                 // reads as a second statement; it is written so instead.
                 "for-xml-raw" or "group-by-all" or "xmlnamespaces" => Node.Text("\nSELECT 1 AS c1 FOR XML RAW;"),
-                "cume-dist" => Node.Text("\nSELECT CUME_DIST() OVER (ORDER BY s.station_id) AS c1 FROM qm.station AS s;"),
+                "checksum-over" => Node.Text("\nSELECT CHECKSUM_AGG(s.station_id) OVER () AS c1 FROM qm.station AS s;"),
                 "sql-variant" => Node.Text("\nSELECT CAST(SQL_VARIANT_PROPERTY(s.station_id, 'Precision') AS int) AS c1 FROM qm.station AS s;"),
                 "try-parse" => Node.Text("\nSELECT TRY_PARSE(s.name AS int) AS c1 FROM qm.station AS s;"),
                 "checksum-agg" => Node.Text("\nSELECT CHECKSUM_AGG(s.station_id) AS c1 FROM qm.station AS s;"),
@@ -839,11 +839,11 @@ internal sealed partial class Generator(int seed)
                 Roll() < 0.5 ? Node.Optional("PARTITION BY ", Key(), ordered ? " " : "") : Node.Empty,
                 ordered ? Node.Of(Role.Fixed, null, "ORDER BY ", Key()) : Node.Empty, ")");
             Use("window");
-            if (unmodelled == "cume-dist" && family == Family.Float)
+            if (unmodelled == "checksum-over" && family == Family.Int)
             {
-                Use("unmodelled:cume-dist");
+                Use("unmodelled:checksum-over");
                 unmodelled = null;
-                return Node.Expr(family, Roll() < 0.5 ? "CUME_DIST()" : "PERCENT_RANK()", Over(true));
+                return Node.Expr(family, "CHECKSUM_AGG(CAST(", Expression(rows, Family.Bit, MaxDepth - 1), " AS int))", Over(false));
             }
 
             return Next(4) switch

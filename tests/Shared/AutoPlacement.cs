@@ -74,7 +74,7 @@ internal static class AutoPlacement
         "FIRST_VALUE(A.n) OVER (ORDER BY A.n)", "FIRST_VALUE(A.n) OVER (PARTITION BY A.id ORDER BY A.id)",
         "FIRST_VALUE(A.n) OVER (ORDER BY B.n ROWS BETWEEN CURRENT ROW AND CURRENT ROW)",
         "MAX(A.n) OVER (ORDER BY B.n ROWS BETWEEN CURRENT ROW AND CURRENT ROW)", "LAG(A.n, 0) OVER (ORDER BY B.n)",
-        "LEAD(A.n, 0) OVER (ORDER BY A.n)", "ROW_NUMBER() OVER (ORDER BY A.n)", "COUNT(*) OVER ()", "UPPER(A.s)",
+        "LEAD(A.n, 0) OVER (ORDER BY A.n)", "ROW_NUMBER() OVER (ORDER BY A.n)", "CUME_DIST() OVER (ORDER BY A.n)", "PERCENT_RANK() OVER (ORDER BY A.n)", "COUNT(*) OVER ()", "UPPER(A.s)",
         "CONCAT(A.s, B.s)", "CONCAT(A.s, N'')", "ABS(A.n)", "CAST((SELECT A.n) AS int)", "IIF(1=1, (SELECT A.n), 0)",
         "COALESCE(NULL, (SELECT A.n))", "IIF(1=1, MAX(A.n) OVER (), 0)", "CAST(MAX(A.n) OVER () AS int)",
         "CAST(CAST(A.n + 0 AS int) AS int)", "IIF(1=1, CAST(A.n + 0 AS int), 0)", "IIF(1=1, UPPER(A.s), N'')",

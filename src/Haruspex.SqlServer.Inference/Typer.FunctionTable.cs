@@ -110,6 +110,10 @@ internal sealed partial class Typer
 
     private const string ApproximateOnce = "The_approximate_percentiles_differ_between_computations_and_a_query_computes_each_once";
 
+    private const string Places = "Cume_dist_and_percent_rank_are_floats_from_0_to_1_and_never_null";
+
+    private const string PlaceRefusals = "Cume_dist_and_percent_rank_refuse_an_argument_a_frame_and_a_window_without_order";
+
     private const string TimeZones = "The_servers_time_zone_is_nvarchar_128_and_no_null_was_seen_on_linux";
 
     private const string FuzzyLevels = "The_fuzzy_matching_functions_need_no_preview_features_and_are_there_at_every_compatibility_level";
@@ -521,6 +525,8 @@ internal sealed partial class Typer
         WindowRow(WindowFunctions.PercentileCont, (1, 1), "float", [], [Ranking, Refusals], new WindowRule(WindowResult.PercentileBetweenValues), reads: Clause.WithinGroup),
         WindowRow(WindowFunctions.PercentileDisc, (1, 1), "the argument, with its facets", [], [Ranking, Refusals], new WindowRule(WindowResult.PercentileOfValues), reads: Clause.WithinGroup),
         WindowRow(WindowFunctions.Product, (1, 1), "as the aggregate", [ArithmeticOverflow, IrNullRule.PrecisionLoss, EmptyFrame], [Products, "Product_over_a_window_is_null_over_an_empty_frame_and_refuses_distinct"], new WindowRule(WindowResult.Product, EmptyFrame: true)),
+        WindowRow(WindowFunctions.CumeDist, (0, 0), "float, 0 to 1, never null", [], [Places, PlaceRefusals], new WindowRule(WindowResult.Fraction)),
+        WindowRow(WindowFunctions.PercentRank, (0, 0), "float, 0 to 1, never null", [], [Places, PlaceRefusals], new WindowRule(WindowResult.Fraction)),
 
         // ---- the session and the database (Typer.Session.cs) ----
         Typing(ScalarFunctions.RowCount, null, "int, never null", [], [Counters], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
@@ -778,7 +784,8 @@ internal sealed partial class Typer
     /// STRING_SPLIT's ordinal, a bigint from 1; and the fuzzy-matching functions' ranges
     /// (The_fuzzy_matching_functions_stay_within_their_ranges_over_strings_at_their_edges): EDIT_DISTANCE from 0 (and at most one more
     /// than a literal maximum from 0, <see cref="EditDistanceMost"/>), the similarities
-    /// 0 to 100, and JARO_WINKLER_DISTANCE, a float, 0 to 1, whose inclusive bounds hold however the float is rounded on its way.
+    /// 0 to 100, and JARO_WINKLER_DISTANCE, a float, 0 to 1, whose inclusive bounds hold however the float is rounded on its way; and CUME_DIST's
+    /// and PERCENT_RANK's, floats too, 0 to 1 (Cume_dist_and_percent_rank_are_floats_from_0_to_1_and_never_null).
     /// </summary>
     private static Value Within(Value value, long least, long greatest, string function)
     {

@@ -53,6 +53,11 @@ internal sealed partial class Typer
                 // Never null: a fixed result's rule names its type (the window rules of the function table).
                 return Typed(ScalarType.Of(rule.Type!), rule.CountOverflow ? CountPastInt(call) : [], call);
 
+            case WindowResult.Fraction:
+                // A place among the partition's rows, the current one among them, so never null, whatever the rows are ordered by
+                // (observed: Cume_dist_and_percent_rank_are_floats_from_0_to_1_and_never_null).
+                return Within(Typed(ScalarType.Of(BuiltInType.Float), [], call), 0, 1, function.Name.ToUpperInvariant());
+
             case WindowResult.Sum:
             {
                 var argument = Expression(call.Parameters[0], scope);

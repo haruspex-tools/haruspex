@@ -122,6 +122,7 @@ internal static class CatalogueSweep
     public static readonly string[] Windows =
     [
         "ROW_NUMBER() OVER (ORDER BY id)", "RANK() OVER (ORDER BY id)", "DENSE_RANK() OVER (ORDER BY id)", "NTILE(2) OVER (ORDER BY id)",
+        "CUME_DIST() OVER (ORDER BY id)", "PERCENT_RANK() OVER (ORDER BY id)",
         "COUNT({0}) OVER ()", "COUNT_BIG({0}) OVER ()", "SUM({0}) OVER ()", "AVG({0}) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING)",
         "STDEV({0}) OVER ()", "STDEVP({0}) OVER ()", "VAR({0}) OVER ()", "VARP({0}) OVER ()", "MIN({0}) OVER ()",
         "MAX({0}) OVER (PARTITION BY id)", "FIRST_VALUE({0}) OVER (ORDER BY id)", "LAST_VALUE({0}) OVER (ORDER BY id)",

@@ -6,6 +6,9 @@ internal enum WindowResult
     /// <summary>A type of its own, whatever its argument: <c>ROW_NUMBER</c> is bigint.</summary>
     Fixed,
 
+    /// <summary>A float from 0 to 1, the current row's place in its partition: <c>CUME_DIST</c> and <c>PERCENT_RANK</c>.</summary>
+    Fraction,
+
     /// <summary>The type <c>SUM</c> gives its argument.</summary>
     Sum,
 

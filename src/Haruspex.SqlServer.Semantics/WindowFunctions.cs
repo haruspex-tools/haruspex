@@ -66,6 +66,12 @@ public static class WindowFunctions
     /// <summary><c>PRODUCT</c>.</summary>
     public static readonly BuiltInFunction Product = new("product", FunctionForm.Window);
 
+    /// <summary><c>CUME_DIST</c>.</summary>
+    public static readonly BuiltInFunction CumeDist = new("cume_dist", FunctionForm.Window);
+
+    /// <summary><c>PERCENT_RANK</c>.</summary>
+    public static readonly BuiltInFunction PercentRank = new("percent_rank", FunctionForm.Window);
+
     /// <summary>Every one, in the order above.</summary>
-    public static IReadOnlyList<BuiltInFunction> All { get; } = [RowNumber, Rank, DenseRank, NTile, Count, CountBig, Sum, Avg, Stdev, StdevP, Var, VarP, Min, Max, FirstValue, LastValue, Lag, Lead, PercentileCont, PercentileDisc, Product];
+    public static IReadOnlyList<BuiltInFunction> All { get; } = [RowNumber, Rank, DenseRank, NTile, Count, CountBig, Sum, Avg, Stdev, StdevP, Var, VarP, Min, Max, FirstValue, LastValue, Lag, Lead, PercentileCont, PercentileDisc, Product, CumeDist, PercentRank];
 }

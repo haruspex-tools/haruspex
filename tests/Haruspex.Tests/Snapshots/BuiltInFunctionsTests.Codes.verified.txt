@@ -315,6 +315,8 @@ window.lead
 window.percentile_cont
 window.percentile_disc
 window.product
+window.cume_dist
+window.percent_rank
 rowset.generate_series
 rowset.openjson
 rowset.openxml

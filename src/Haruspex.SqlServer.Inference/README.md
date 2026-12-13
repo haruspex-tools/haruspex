@@ -4207,9 +4207,11 @@ holds the current row. Observed in `FunctionObservationTests`.
 
 - **`ROW_NUMBER`**, **`RANK`**, **`DENSE_RANK`**, **`NTILE`**: `bigint`, never null (`NTILE` of NULL or 0 is an error, 4116)
   (`Ranking_is_never_null_and_percentiles_are_null_only_over_all_null_input`).
+- **`CUME_DIST`**, **`PERCENT_RANK`**: `float`, from 0 to 1 (a bound from the engine), never null, over a key that is NULL, peers and
+  a partition of one row too (`Cume_dist_and_percent_rank_are_floats_from_0_to_1_and_never_null`).
 - **`COUNT`** (`int`) and **`COUNT_BIG`** (`bigint`): 0 over an empty frame, never NULL; but `COUNT` keeps `count-overflow`, as
   without a window: it is the same `int`, and a partition of more than 2,147,483,647 rows cannot be read to observe otherwise.
-- **`SUM`**, **`MIN`**, **`MAX`**: typed as the aggregates (`SUM`'s overflow rule included); NULL when every value in the frame
+- **`SUM`**, **`PRODUCT`**, **`MIN`**, **`MAX`**: typed as the aggregates (`SUM`'s and `PRODUCT`'s overflow included); NULL when every value in the frame
   is, so with the argument's reasons, and when the frame may be empty (`empty-frame`), over a column never null too. `MIN` and
   `MAX` keep the argument's facets. `AVG` and the rest are not modelled, with a window or without.
 - **A frame may be empty** only when it is given (`ROWS …`) and may leave out the current row: it starts after it
