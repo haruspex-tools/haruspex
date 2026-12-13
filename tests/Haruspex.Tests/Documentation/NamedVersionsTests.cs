@@ -2,13 +2,14 @@ using System.Text.Json;
 using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
+using Haruspex.Tests.Surface;
 
 namespace Haruspex.Tests.Documentation;
 
 /// <summary>
 /// The versions the documentation names are the ones the code holds: of zod, mssql and TypeScript, the ones the tests compile the
 /// generated code with, pinned in <c>tests/emit-check/package.json</c>, so that a reader told "these are known to work" is told the
-/// truth after an update; and of the IR, the one its writer writes.
+/// truth after an update; and of the IR, the ones its writer writes.
 /// </summary>
 public class NamedVersionsTests
 {
@@ -68,6 +69,34 @@ public class NamedVersionsTests
         var first = File.ReadLines(Path.Combine(RepositoryPaths.Root, "src", "Haruspex.Ir", "README.md")).First();
 
         Assert.Equal($"# Haruspex.Ir: the IR format, version {IrDocument.CurrentVersion}", first);
+    }
+
+    /// <summary>
+    /// The notes of the version the next release will carry name the IR version the code writes, and each older one it may label a
+    /// document with. A released version's notes are held no more, since <c>HaruspexUpcomingVersion</c> moves on after each release
+    /// (packaging/npm/README.md), and what it wrote doesn't change.
+    /// </summary>
+    [Fact]
+    public void The_upcoming_release_s_notes_name_the_IR_versions_it_writes()
+    {
+        var notes = $"docs/releases/{PublicSurface.Upcoming}.md";
+        var path = Path.Combine(RepositoryPaths.Root, notes);
+        Assert.SkipUnless(File.Exists(path), $"{notes} isn't written yet.");
+
+        var text = File.ReadAllText(path).ReplaceLineEndings("\n");
+        var start = text.IndexOf("\n## The IR\n", StringComparison.Ordinal);
+        Assert.True(start >= 0, $"{notes} has no section \"The IR\": add one that says which IR version the release writes.");
+        var end = text.IndexOf("\n## ", start + 1, StringComparison.Ordinal);
+        var section = (end < 0 ? text[start..] : text[start..end]).Replace('\n', ' ');
+
+        Assert.True(
+            section.Contains($"writes IR version {IrDocument.CurrentVersion} ", StringComparison.Ordinal),
+            $"{notes}, \"The IR\", must say \"This release writes IR version {IrDocument.CurrentVersion} (`irVersion` …)\": that is IrDocument.CurrentVersion, and {PublicSurface.Upcoming} isn't released yet. If it is, move HaruspexUpcomingVersion on in Directory.Build.props.");
+        var older = IrDocument.ReadableVersions.Where(v => v != IrDocument.CurrentVersion).ToList();
+        var missing = older.Where(v => !section.Contains(v, StringComparison.Ordinal)).ToList();
+        Assert.True(
+            missing.Count == 0,
+            $"{notes}, \"The IR\", must name each older version a document may be labelled with, {string.Join(", ", older)}, and leaves out {string.Join(", ", missing)}.");
     }
 
     private static string Pinned(string package)
