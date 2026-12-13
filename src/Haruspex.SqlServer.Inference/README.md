@@ -1281,6 +1281,7 @@ description, or its refusal, through the whole pipeline), and the values in
 | `<<`, `>>` (SQL Server 2022) | an integer or a binary value, by an integer | the left one's; `varbinary(8000)` for `varbinary(max)` |
 | `~` | an integer or a `bit` | its own |
 | `\|\|` (SQL Server 2025) | a string beside a string, a number, a date or time, or a GUID | a varying string, national when either is, max when either is, else as long as both up to 8000 bytes (4000 characters) |
+| `\|\|` | two binary values | as `+`: `binary` when both are, else `varbinary`, as long as both up to 8000 bytes, max when either is |
 
 A shift of a binary value moves its bits as one number and keeps its length; a `varbinary(max)` past 8,000 bytes is an error
 (8152), not NULL, under any options (`A_shift_of_a_binary_value_keeps_its_type_and_one_past_8000_bytes_is_an_error`). The shifts
@@ -1290,12 +1291,15 @@ nothing overflows, and past 8,000 bytes it is the same error
 (`A_bitwise_operator_reads_a_binary_value_as_the_integer_beside_it`).
 
 Every other pair the server refuses (402, 8116, 8117): a decimal, money, a float, a date or a GUID beside a bitwise operator, two
-strings or two binary values, a `bit` beside `||`, two values that are not strings beside `||`. So it is unknown, naming the pair. For `||` a value
+strings or two binary values, a `bit` beside `||`, any other two values that are not strings beside `||`, and a binary
+value beside a string. So it is unknown, naming the pair. For `||` a value
 that is not a string counts the length of its longest text: `tinyint` 4, `smallint` 6, `int` 12, `bigint` 24, `decimal` and
 `numeric` 41, `money` 40, `float` and `real` 23, a date, a time or a GUID 40, whatever its precision or fractional digits
 (where `CONCAT` counts its own, which isn't modelled beyond `int` and `bit`).
 
-Each is null when an operand is, `||` too with `CONCAT_NULL_YIELDS_NULL` off, where `+` keeps the string. None overflows: a
+Each is null when an operand is, `||` too with `CONCAT_NULL_YIELDS_NULL` off, where `+` keeps the string or the binary
+value (`Two_bars_join_two_binary_values_as_plus_does_but_are_null_when_either_is_under_any_options`). `||` of a `rowversion` and a
+binary value, which the server joins, isn't modelled, nor is `+`. None overflows: a
 shift past the type's width gives 0, a negative one shifts the other way, `>>` fills with zeros, and `||` cuts at 8000 bytes
 without an error. A string beside an integer is converted to the integer's type, which may overflow as a `CAST` may (NULL
 under the caller's options, `arithmetic-overflow`; 244 by default), or fail if it isn't a number (245, an error either way).

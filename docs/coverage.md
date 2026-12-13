@@ -927,7 +927,7 @@ And these 245 statements aren't modelled: each ends what haruspex can list, so t
 | `*` | `BinaryExpressionType.Multiply` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#decimal-arithmetic) | As +, a decimal of the digits the product needs. |
 | `/` | `BinaryExpressionType.Divide` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#decimal-arithmetic) | As +; NULL when dividing by zero under the caller's options. |
 | `%` | `BinaryExpressionType.Modulo` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#decimal-arithmetic) | As /. |
-| `\|\|` | `BinaryExpressionType.Concat` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#bitwise-operators-shifts-and-the-concatenation-operator) | A varying string as long as both, up to 8000 bytes; NULL when either is, whatever CONCAT_NULL_YIELDS_NULL says. |
+| `\|\|` | `BinaryExpressionType.Concat` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#bitwise-operators-shifts-and-the-concatenation-operator) | A varying string as long as both, up to 8000 bytes, or two binary values as + joins them; NULL when either is, whatever CONCAT_NULL_YIELDS_NULL says. |
 | `&` | `BinaryExpressionType.BitwiseAnd` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#bitwise-operators-shifts-and-the-concatenation-operator) | The wider integer; a bit beside an integer the integer; a string converted to the other's type, and a binary value read as it. |
 | `\|` | `BinaryExpressionType.BitwiseOr` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#bitwise-operators-shifts-and-the-concatenation-operator) | As &. |
 | `^` | `BinaryExpressionType.BitwiseXor` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#bitwise-operators-shifts-and-the-concatenation-operator) | As &. |

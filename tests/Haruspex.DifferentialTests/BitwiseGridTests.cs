@@ -10,7 +10,7 @@ namespace Haruspex.DifferentialTests;
 /// a grid of types, and where the server refuses a pair, haruspex leaves it unknown. The rules are in
 /// <c>Typing/Bitwise.cs</c> (Haruspex.SqlServer.Inference's README.md, "Bitwise operators, shifts and the concatenation operator"); this checks them through the
 /// whole pipeline: a procedure is inferred from SQL and each column's type compared with the server's description of the same
-/// expression, or its refusal. Binary types are beside every operator but <c>||</c>.
+/// expression, or its refusal. Binary types are beside every operator, a rowversion beside all but <c>||</c>, where it isn't modelled.
 /// </summary>
 public class BitwiseGridTests(SqlServerFixture server)
 {
@@ -38,7 +38,9 @@ public class BitwiseGridTests(SqlServerFixture server)
         .. Operators.SelectMany(op => Columns.SelectMany(a => Columns.Select(b => $"{a.Name} {op} {b.Name}"))),
         .. OnBits.SelectMany(op => Others.SelectMany(a => Columns.Concat(Others).Select(b => $"{a.Name} {op} {b.Name}"))),
         .. OnBits.SelectMany(op => Columns.SelectMany(a => Others.Select(b => $"{a.Name} {op} {b.Name}"))),
-        .. Columns.Select(a => $"~{a.Name}"),
+        .. Binaries.SelectMany(a => Columns.Concat(Binaries).Select(b => $"{a.Name} || {b.Name}")),
+        .. Columns.SelectMany(a => Binaries.Select(b => $"{a.Name} || {b.Name}")),
+        .. Columns.Concat(Others).Select(a => $"~{a.Name}"),
     ];
 
     [Fact]

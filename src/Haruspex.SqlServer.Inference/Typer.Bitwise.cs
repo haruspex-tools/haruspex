@@ -48,6 +48,10 @@ internal sealed partial class Typer
             "||" => Bitwise.Concatenated(l.Type, r.Type),
             _ => Bitwise.Logical(l.Type, r.Type),
         };
+        // The server joins a rowversion to a binary value as + does, which isn't modelled for either (observed:
+        // Two_bars_join_two_binary_values_as_plus_does_but_are_null_when_either_is_under_any_options).
+        if (type is null && symbol == "||" && (Versioned(l.Type) || Versioned(r.Type)))
+            return NotModelled(binary, "|| of a rowversion is not modelled yet.");
         if (type is null)
             return NotModelled(binary, $"SQL Server refuses {l.Type.Text} {symbol} {r.Type.Text}.");
 
@@ -60,6 +64,8 @@ internal sealed partial class Typer
 
         return Typed(type, because, binary);
     }
+
+    private static bool Versioned(ScalarType type) => type.Family == TypeFamily.RowVersion;
 
     /// <summary>What converting a string operand to an integer's type adds: an overflow, unless every value fits.</summary>
     private EquatableArray<IrNullReason> StringConverted(Value value, ScalarExpression expression, Operand operand, ScalarType to, TSqlFragment at) =>

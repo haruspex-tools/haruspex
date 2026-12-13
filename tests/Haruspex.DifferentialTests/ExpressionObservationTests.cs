@@ -359,6 +359,62 @@ public partial class ExpressionObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task Two_bars_join_two_binary_values_as_plus_does_but_are_null_when_either_is_under_any_options()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        {
+            await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
+            await using var connection = await scratch.OpenAsync(token);
+            async Task<CallOutcome> Outcome(string sql)
+            {
+                await using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // Observation tests' own batches.
+                command.CommandText = sql;
+#pragma warning restore CA2100
+                return await ObservedCall.Read(command, errorsAsMessages: false, token);
+            }
+
+            foreach (var op in new[] { "||", "+" })
+            {
+                // Lengths that add to more than 8,000 are 8,000, and cut without an error; max is not cut.
+                Assert.Equal(
+                    "c: bb binary(5);bv varbinary(5);vb varbinary(5);b8 binary(8000);v8 varbinary(8000);vm varbinary(max);mm varbinary(max);rb varbinary(44)",
+                    (await Outcome($"""
+                        SELECT name + ' ' + system_type_name AS c FROM sys.dm_exec_describe_first_result_set(N'
+                        SELECT b4 {op} b1 AS bb, b1 {op} v4 AS bv, v4 {op} b1 AS vb, b5k {op} b5k AS b8, v8k {op} b1 AS v8, v8k {op} vm AS vm, vm {op} vm AS mm, rv {op} b4 AS rb
+                        FROM (SELECT CAST(1 AS binary(1)) AS b1, CAST(1 AS binary(4)) AS b4, CAST(1 AS varbinary(4)) AS v4, CAST(1 AS binary(5000)) AS b5k,
+                                     CAST(1 AS varbinary(8000)) AS v8k, CAST(0x01 AS varbinary(max)) AS vm, CAST(1 AS rowversion) AS rv) AS x', NULL, 0) ORDER BY column_ordinal;
+                        """)).ToString());
+                Assert.Equal(
+                    "j,v8,vm: 0x01020A,8000,8001",
+                    (await Outcome($"""
+                        DECLARE @a varbinary(8) = 0x0102, @v varbinary(8000) = CAST(REPLICATE('a', 8000) AS varbinary(8000)), @m varbinary(max) = 0x01;
+                        SELECT CONVERT(varchar(20), @a {op} 0x0A, 1) AS j, DATALENGTH(@v {op} 0x01) AS v8, DATALENGTH(@v {op} @m) AS vm;
+                        """)).ToString());
+            }
+
+            // With CONCAT_NULL_YIELDS_NULL off, + keeps the value beside a NULL and || does not.
+            foreach (var (setting, plus) in new[] { ("ON", "null,null"), ("OFF", "0x01,0x01") })
+            {
+                Assert.Equal(
+                    $"l,r,pl,pr: null,null,{plus}",
+                    (await Outcome($"""
+                        SET CONCAT_NULL_YIELDS_NULL {setting};
+                        DECLARE @n varbinary(4) = NULL;
+                        SELECT @n || 0x01 AS l, 0x01 || @n AS r, CONVERT(varchar(20), @n + 0x01, 1) AS pl, CONVERT(varchar(20), 0x01 + @n, 1) AS pr;
+                        """)).ToString());
+            }
+
+            // Beside anything but a binary value it is refused, where + reads an integer.
+            Assert.Equal(402, (await Outcome("SELECT 0x01 || 'a' AS x;")).Error);
+            Assert.Equal(402, (await Outcome("SELECT N'a' || 0x01 AS x;")).Error);
+            Assert.Equal(402, (await Outcome("SELECT 0x01 || 1 AS x;")).Error);
+        }
+    }
+
+    [Fact]
     public async Task The_shifts_have_the_same_types_at_every_compatibility_level()
     {
         var token = TestContext.Current.CancellationToken;

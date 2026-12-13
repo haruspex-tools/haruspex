@@ -543,7 +543,7 @@ BinaryExpressionType.Subtract | - | modelled | Decimal arithmetic | As +. | SELE
 BinaryExpressionType.Multiply | * | modelled | Decimal arithmetic | As +, a decimal of the digits the product needs. | SELECT price * 2 AS a FROM dbo.toy;
 BinaryExpressionType.Divide | / | modelled | Decimal arithmetic | As +; NULL when dividing by zero under the caller's options. | SELECT price / 2 AS a FROM dbo.toy;
 BinaryExpressionType.Modulo | % | modelled | Decimal arithmetic | As /. | SELECT id % 2 AS a FROM dbo.toy;
-BinaryExpressionType.Concat | \|\| | modelled | Bitwise operators, shifts and the concatenation operator | A varying string as long as both, up to 8000 bytes; NULL when either is, whatever CONCAT_NULL_YIELDS_NULL says. | SELECT name \|\| N'!' AS a FROM dbo.toy;
+BinaryExpressionType.Concat | \|\| | modelled | Bitwise operators, shifts and the concatenation operator | A varying string as long as both, up to 8000 bytes, or two binary values as + joins them; NULL when either is, whatever CONCAT_NULL_YIELDS_NULL says. | SELECT name \|\| N'!' AS a FROM dbo.toy;
 BinaryExpressionType.BitwiseAnd | & | modelled | Bitwise operators, shifts and the concatenation operator | The wider integer; a bit beside an integer the integer; a string converted to the other's type, and a binary value read as it. | SELECT id & 1 AS a FROM dbo.toy;
 BinaryExpressionType.BitwiseOr | \| | modelled | Bitwise operators, shifts and the concatenation operator | As &. | SELECT id \| 1 AS a FROM dbo.toy;
 BinaryExpressionType.BitwiseXor | ^ | modelled | Bitwise operators, shifts and the concatenation operator | As &. | SELECT id ^ 1 AS a FROM dbo.toy;

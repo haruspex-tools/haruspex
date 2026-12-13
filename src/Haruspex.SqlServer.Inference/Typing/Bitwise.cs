@@ -53,10 +53,13 @@ internal static class Bitwise
     /// <summary>
     /// <c>a || b</c>: a varying string, national when either is, max when either is, else as long as both together up to 8000
     /// bytes (4000 characters for nvarchar), where at least one is a string. Another type is written as text as long as its
-    /// longest (<see cref="TextLength"/>). Two values that are not strings, and a bit beside anything, are refused (402).
+    /// longest (<see cref="TextLength"/>). Two binary values join as <c>+</c> joins them (<see cref="Joined"/>). Any other two values
+    /// that are not strings, a binary value beside a string, and a bit beside anything, are refused (402).
     /// </summary>
     public static ScalarType? Concatenated(ScalarType left, ScalarType right)
     {
+        if (left.IsBinary && right.IsBinary)
+            return Joined(left, right);
         if (!left.IsString && !right.IsString)
             return null;
         if (TextLength(left) is not { } l || TextLength(right) is not { } r)
@@ -64,6 +67,14 @@ internal static class Bitwise
         var max = left.IsMax || right.IsMax;
         return ScalarType.CharacterString(left.IsNational || right.IsNational, varying: true, max ? -1 : l + r);
     }
+
+    /// <summary>
+    /// Two binary values joined, by <c>+</c> or <c>||</c>: binary when both are, else varbinary, as long as both up to 8000 bytes, max
+    /// if either is (observed: Binary_plus_is_as_long_as_both_up_to_8000_bytes_and_fixed_only_when_both_are,
+    /// Two_bars_join_two_binary_values_as_plus_does_but_are_null_when_either_is_under_any_options).
+    /// </summary>
+    public static ScalarType Joined(ScalarType left, ScalarType right) =>
+        ScalarType.ByteString(varying: left.IsVarying || right.IsVarying, left.IsMax || right.IsMax ? -1 : left.Length + right.Length);
 
     /// <summary>
     /// The length <c>||</c> gives a value as text (observed with <c>sp_describe_first_result_set</c>, the same whatever the

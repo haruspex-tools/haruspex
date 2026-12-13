@@ -61,6 +61,25 @@ public partial class ExpressionTests
         Assert.Equal(expected, Typed(Procedure($"SELECT {expression} AS x FROM dbo.t AS t;"), "x"));
 
     [Theory]
+    // As + gives, but null when either is, whatever the callers' CONCAT_NULL_YIELDS_NULL
+    // (Two_bars_join_two_binary_values_as_plus_does_but_are_null_when_either_is_under_any_options).
+    [InlineData("CAST(0x01 AS binary(4)) || CAST(0x01 AS binary(1))", "binary(5)")]
+    [InlineData("0x0F || CAST(t.short AS varbinary(8))", "varbinary(9) nullable-column")]
+    [InlineData("CAST(0x01 AS varbinary(8000)) || 0x01", "varbinary(8000)")]
+    [InlineData("CAST(t.short AS varbinary(max)) || 0x01", "varbinary(max) nullable-column")]
+    public void Two_bars_join_two_binary_values_as_plus_does(string expression, string expected) =>
+        Assert.Equal(expected, Typed(Procedure($"SELECT {expression} AS x FROM dbo.t AS t;"), "x"));
+
+    [Fact]
+    public void Two_bars_beside_a_rowversion_are_unknown_without_saying_sql_server_refuses_them()
+    {
+        var doc = Procedure("SELECT CAST(0x01 AS rowversion) || 0x01 AS x;");
+
+        Assert.Equal("unknown: unsupported-expression", Sql(doc, "x"));
+        Assert.Contains("|| of a rowversion is not modelled yet", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("t.amount & t.id")]
     [InlineData("t.ratio | 1")]
     [InlineData("t.short ^ t.code")]
@@ -74,6 +93,8 @@ public partial class ExpressionTests
     [InlineData("t.id << 0x01")]
     [InlineData("0x0F >> 0x01")]
     [InlineData("t.id || t.small")]
+    [InlineData("0x01 || t.label")]
+    [InlineData("t.id || 0x01")]
     [InlineData("CAST(1 AS bit) || t.label")]
     [InlineData("~t.amount")]
     [InlineData("~t.label")]

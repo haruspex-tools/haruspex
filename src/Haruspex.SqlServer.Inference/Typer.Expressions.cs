@@ -543,7 +543,7 @@ internal sealed partial class Typer
     private Value Plus(BinaryExpression plus, Value left, Value right, ScalarType l, ScalarType r)
     {
         var type = l.IsBinary
-            ? ScalarType.ByteString(varying: l.IsVarying || r.IsVarying, l.IsMax || r.IsMax ? -1 : l.Length + r.Length)
+            ? Bitwise.Joined(l, r)
             : ScalarType.CharacterString(l.IsNational || r.IsNational, varying: l.IsVarying || r.IsVarying, l.IsMax || r.IsMax ? -1 : l.Length + r.Length);
         var sum = Typed(
             type,
