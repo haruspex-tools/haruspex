@@ -171,6 +171,33 @@ public partial class MssqlEmitterTests
         Assert.Contains("request.input('spec', sql.Xml, p.spec)", module.Value, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void A_procedure_with_a_json_output_parameter_has_no_function_unless_the_parameter_may_be_left_out()
+    {
+        // A_json_output_parameter_fails_the_call_whatever_it_is_bound_as and A_json_output_parameter_with_a_default_works_when_it_is_left_out
+        // (mssql 12.7.14). One that only takes json keeps its function, as does one whose JSON text is a vector's or whose string holds JSON.
+        var json = new IrJsonText();
+        var vector = new IrJsonText(new IrArray(new IrScalar(IrScalarKind.Number, IrFormat.Float, "real")) { MinItems = 3, MaxItems = 3 });
+        var emitted = MssqlEmitter.Emit(Document(
+            Procedure("Describe", [Parameter("@spec", json, output: true)], Rows),
+            Procedure("Offer", [Parameter("@spec", json, output: true) with { HasDefault = true }], Rows),
+            Procedure("Take", [Parameter("@spec", json)], Rows),
+            Procedure("Embed", [Parameter("@spec", vector, output: true)], Rows),
+            Procedure("Say", [Parameter("@spec", new IrScalar(IrScalarKind.String, null, "nvarchar(max)"), output: true)], Rows)));
+
+        var module = Assert.IsType<Succeeded<string>>(emitted);
+        var warning = Assert.Single(module.Diagnostics);
+        Assert.Equal(("HAR5206", DiagnosticSeverity.Warning), (warning.Code.ToString(), warning.Severity));
+        Assert.Contains("shop.Describe has a json OUTPUT parameter, @spec", warning.Message, StringComparison.Ordinal);
+        // Whoever calls it is told, where they call it, and nobody else is.
+        Assert.Contains("/**\n * Calls shop.Offer.\n * Leave out spec: the mssql driver can't receive a json OUTPUT parameter, and a call that gives one, even as null, fails with error 257.\n */\nexport async function offer(", module.Value, StringComparison.Ordinal);
+        Assert.Single(module.Value.Split('\n'), line => line.Contains("Leave out", StringComparison.Ordinal));
+        Assert.Equal(["embed", "offer", "say", "take"], Functions().Matches(module.Value).Select(m => m.Groups["name"].Value).Order(StringComparer.Ordinal));
+    }
+
+    [GeneratedRegex(@"^export async function (?<name>\w+)\(", RegexOptions.Multiline)]
+    private static partial Regex Functions();
+
     private static IrScalar Decimal(int precision, int scale) =>
         new(IrScalarKind.Number, IrFormat.Decimal, $"decimal({precision},{scale})", new IrFacets(Digits: new IrDigits(precision, scale, Type)));
 

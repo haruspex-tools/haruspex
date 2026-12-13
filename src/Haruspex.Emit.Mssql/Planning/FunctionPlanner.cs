@@ -85,7 +85,16 @@ internal static class FunctionPlanner
             // warning; the module's other functions are written.
             if (obj.Parameters.FirstOrDefault(p => p is { IsOutput: true, Type: IrScalar { Kind: IrScalarKind.Xml } }) is { } xml)
             {
-                refusals.Add(MssqlCodes.XmlOutputCannotBeReceived.At(null, $"{obj.Id} has an xml OUTPUT parameter, {xml.Name}, which the mssql driver (12.7.14) can't receive: the call fails with error 257 however it is bound, so the module has no function for it. Return the XML in a result set instead, or convert it to nvarchar(max) in the procedure."));
+                refusals.Add(MssqlCodes.OutputCannotBeReceived.At(null, $"{obj.Id} has an xml OUTPUT parameter, {xml.Name}, which the mssql driver (12.7.14) can't receive: the call fails with error 257 however it is bound, so the module has no function for it. Return the XML in a result set instead, or convert it to nvarchar(max) in the procedure."));
+                continue;
+            }
+
+            // Nor a json one, with the same error (A_json_output_parameter_fails_the_call_whatever_it_is_bound_as). One with a default may
+            // be left out, and the call then works (A_json_output_parameter_with_a_default_works_when_it_is_left_out), so its function is
+            // written, with a comment that says to leave it out.
+            if (obj.Parameters.FirstOrDefault(p => !p.MayBeLeftOut && IsJsonOutput(p)) is { } json)
+            {
+                refusals.Add(MssqlCodes.OutputCannotBeReceived.At(null, $"{obj.Id} has a json OUTPUT parameter, {json.Name}, which the mssql driver (12.7.14) can't receive: the call fails with error 257 however it is bound, so the module has no function for it. Return the JSON in a result set instead, or convert it to nvarchar(max) in the procedure."));
                 continue;
             }
 
@@ -95,6 +104,12 @@ internal static class FunctionPlanner
 
         return Outcome.Of<IReadOnlyList<MssqlFunction>>(functions, refusals);
     }
+
+    /// <summary>
+    /// Whether <paramref name="parameter"/> is an <c>OUTPUT</c> one of the type <c>json</c>. JSON text without content is that type's alone: a
+    /// <c>vector</c>'s has content, and a string that holds JSON is a string.
+    /// </summary>
+    public static bool IsJsonOutput(IrParameter parameter) => parameter is { IsOutput: true, Type: IrJsonText { Content: null } };
 
     /// <summary>
     /// The function of <paramref name="obj"/>, named <paramref name="name"/>: what it binds and how it reads each result set. Its

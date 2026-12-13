@@ -302,6 +302,14 @@ internal static class MssqlPrinter
     }
 
     /// <summary>
+    /// A line for each <c>json</c> <c>OUTPUT</c> parameter, which the driver can't receive: the function is written because the call works without
+    /// it (HAR5206), so whoever calls it is told to leave it out.
+    /// </summary>
+    private static IEnumerable<string> Unreceived(IrObject procedure) =>
+        procedure.Parameters.Where(FunctionPlanner.IsJsonOutput).Select(p =>
+            $"Leave out {SchemaModuleNames.Key(p.Name).Replace("@", "\\@", StringComparison.Ordinal)}: the mssql driver can't receive a json OUTPUT parameter, and a call that gives one, even as null, fails with error 257.");
+
+    /// <summary>
     /// The schemas the functions use, by name and sorted, and the types through one namespace, <c>types</c>, both from the schema
     /// module. A type is named for its procedure, and so, under camel-case naming, is the procedure's function, which a named
     /// import of the type would clash with.
@@ -346,7 +354,7 @@ internal static class MssqlPrinter
         var fields = Fields(function).ToList();
 
         var what = (function.Batch is null ? "Calls " : "Runs the query file ") + procedure.Id + ".";
-        string[] lines = [.. DescriptionLines(procedure.Description), what, .. explanation];
+        string[] lines = [.. DescriptionLines(procedure.Description), what, .. Unreceived(procedure), .. explanation];
         output.Append('\n').Append(lines is [var one]
             ? "/** " + Comment(one) + " */\n"
             : "/**\n" + string.Concat(lines.Select(line => " * " + Comment(line) + "\n")) + " */\n");

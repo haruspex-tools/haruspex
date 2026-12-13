@@ -249,6 +249,38 @@ public partial class MssqlDriverObservationTests(SqlServerFixture server)
     }
 
     [Fact]
+    public async Task A_json_output_parameter_fails_the_call_whatever_it_is_bound_as()
+    {
+        // As an xml one does: the mssql module writes no function for a procedure with one that must be given (HAR5206).
+        static MssqlDriver.Call Bound(string type, params object[] arguments) =>
+            new(type, ParseJson: false, Procedure: "dbo.obs_driver_json_out", Parameters: new Dictionary<string, object?> { ["v"] = new MssqlDriver.OutputValue(new(type, arguments)) });
+        var calls = await MssqlDriver.RunAsync(
+            server,
+            null,
+            ["""CREATE PROCEDURE dbo.obs_driver_json_out @v json OUTPUT AS SET @v = N'{"a":1}';"""],
+            [Bound("NVarChar", "MAX"), Bound("VarChar", "MAX"), Bound("Xml")],
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal([257, 257, 257], calls.Select(c => c.Error?.Number));
+    }
+
+    [Fact]
+    public async Task A_json_output_parameter_with_a_default_works_when_it_is_left_out()
+    {
+        // So its function is written, and only a call that gives the parameter fails.
+        var calls = await MssqlDriver.RunAsync(
+            server,
+            null,
+            ["""CREATE PROCEDURE dbo.obs_driver_json_spare @v json = NULL OUTPUT AS SET @v = N'{"a":1}'; SELECT 1 AS n;"""],
+            [new("left out", ParseJson: false, Procedure: "dbo.obs_driver_json_spare")],
+            TestContext.Current.CancellationToken);
+
+        var response = Assert.Single(calls);
+        Assert.Null(response.Error);
+        Assert.Equal(1, OnlyRow(response).Row.GetProperty("n").GetInt32());
+    }
+
+    [Fact]
     public async Task A_rowset_bigint_arrives_as_the_text_of_its_digits()
     {
         // As a JavaScript bigint's toString() writes it: a minus and never a plus, no leading zero, 0 and never -0, and every digit
