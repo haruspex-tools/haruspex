@@ -203,6 +203,8 @@ public partial class FunctionObservationTests
         {
             await scratch.ExecuteAsync($"CREATE LOGIN {login} WITH PASSWORD = N'{password}', DEFAULT_DATABASE = [{await NameOf(gone, token)}], CHECK_POLICY = OFF; CREATE USER {login} FOR LOGIN {login};", token);
             await gone.ExecuteAsync($"CREATE USER {login} FOR LOGIN {login};", token);
+            // SqlClient names the database it is given; the sessions after it are the script's, which runs the same call.
+            Assert.Equal($"v: {here}", await InScratch(scratch, "SELECT ORIGINAL_DB_NAME() AS v;", token));
             Assert.Equal("empty", await OriginalDbName(scratch, null, "db"));
             Assert.Equal(here, await OriginalDbName(scratch, null, "none"));
             Assert.Equal("empty", await OriginalDbName(scratch, (login, password), "db"));
