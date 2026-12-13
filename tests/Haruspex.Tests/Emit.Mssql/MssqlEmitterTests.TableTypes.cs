@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.Emit.Mssql;
@@ -59,6 +60,33 @@ public partial class MssqlEmitterTests
 
         Assert.Contains("[['at', sql.VarChar(sql.MAX)]]", ts, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void A_wide_decimal_or_money_column_is_declared_as_text_and_names_the_helper_its_numbers_go_through()
+    {
+        var ts = MssqlEmitter.Emit(WithTableValued(Document(), ("id", Int), ("rate", Decimal(38, 30)), ("price", Money), ("part", Decimal(9, 2)))).Expected();
+
+        Assert.Contains(
+            "[['id', sql.Int], ['rate', sql.VarChar(41), decimalText], ['price', sql.VarChar(41), decimalText], ['part', sql.Decimal(9, 2)]]",
+            ts,
+            StringComparison.Ordinal);
+        Assert.Contains("  columns: readonly (readonly [string, sql.ISqlType | (() => sql.ISqlType), ((value: number) => string | null)?])[],\n", ts, StringComparison.Ordinal);
+        Assert.Contains("        return convert && typeof given === 'number' ? convert(given) : cell(given)\n", ts, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_table_of_no_wide_decimal_is_built_as_it_was_whatever_else_the_module_sends()
+    {
+        // The helper changes only for a module that has a column to convert.
+        static string Table(IrDocument document) => TableHelper().Match(MssqlEmitter.Emit(document).Expected()).Value;
+
+        var plain = Table(WithTableValued(Document()));
+        Assert.Contains("for (const row of rows) value.rows.add(...columns.map(([column]) => cell(row[column])))\n", plain, StringComparison.Ordinal);
+        Assert.Equal(plain, Table(WithTableValued(Document(Procedure("P", [Parameter("@v", Money)], Rows)))));
+    }
+
+    [GeneratedRegex(@"\nfunction table\(.*?\n\}\n", RegexOptions.Singleline)]
+    private static partial Regex TableHelper();
 
     [Fact]
     public void A_json_or_vector_column_is_declared_to_the_driver_as_a_json_or_vector_parameter_is()

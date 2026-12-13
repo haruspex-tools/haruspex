@@ -174,6 +174,8 @@ no record was deleted to make them.
 | [0201](0201-a-level-not-known-gives-no-claim-that-is-wrong-at-a-supported-one.md) | 12 Dec 2026 | A level that isn't known gives no claim that is wrong at a supported one |
 | [0202](0202-a-decimal-sent-is-held-to-its-places-exactly.md) | 12 Dec 2026 | A decimal sent is held to its places exactly |
 | [0203](0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md) | 13 Dec 2026 | A `json` value's text is checked for what the server was seen to refuse |
+| [0204](0204-a-number-sent-to-a-decimal-is-its-shortest-text.md) | 13 Dec 2026 | A number sent to a decimal is its shortest text |
+| [0206](0206-a-backend-in-any-language-reads-the-ir-through-a-package.md) | 13 Dec 2026 | A backend outside haruspex reads the IR through a package |
 
 ## Writing a record
 

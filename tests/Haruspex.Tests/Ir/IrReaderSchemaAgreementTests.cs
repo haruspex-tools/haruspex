@@ -385,6 +385,9 @@ public class IrReaderSchemaAgreementTests
 
     public static TheoryData<string> BreakageNames { get; } = [.. Breakages.Keys];
 
+    /// <summary>Every broken file, by what is broken in it, for the IR package's reader to refuse as this one does (<c>IrPackageReaderTests</c>).</summary>
+    internal static Dictionary<string, string> BrokenFiles() => Breakages.Keys.ToDictionary(name => name, Broken, StringComparer.Ordinal);
+
     /// <summary>Every breakage is refused by the reader, and by the schema exactly when its case says JSON Schema can state the rule.</summary>
     [Theory]
     [MemberData(nameof(BreakageNames))]
