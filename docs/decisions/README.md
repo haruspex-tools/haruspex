@@ -3,8 +3,8 @@
 The decisions haruspex's design rests on, one short record each: when it was made, what was decided, the context, the
 alternatives, and why they lost. The code and the guide link here rather than repeat the argument. A record describes the
 decision as it stands; when one is reversed, the record says so and links its successor, and is not deleted. A number is
-set aside when work that may need a record starts, so a number whose work needed none is never used: the log has 30
-gaps today, from 0049 to 0136, and no record was deleted to make them.
+set aside when work that may need a record starts, so a number whose work needed none is never used: the log has gaps, and
+no record was deleted to make them.
 
 | Record | Date | Decision |
 |---|---|---|
@@ -112,9 +112,11 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0122](0122-the-ir-records-the-packages-declared-builds.md) | 25 Nov 2026 | The IR records the packages declared builds |
 | [0127](0127-a-source-may-be-several-folders.md) | 26 Nov 2026 | A source may be several folders |
 | [0128](0128-a-column-s-description-reaches-the-fields-that-are-that-column.md) | 26 Nov 2026 | A column's description reaches the fields that are that column |
+| [0133](0133-an-xml-value-is-a-kind-of-its-own-a-branded-string.md) | 26 Nov 2026 | An `xml` value is a kind of its own, a branded string |
 | [0135](0135-a-full-text-search-s-key-is-its-key-column-s-type-and-its-rank-is-nullable.md) | 26 Nov 2026 | A full-text search's key is its key column's type, and its rank is nullable |
 | [0137](0137-xml-s-nodes-query-for-xml-and-openxml-are-typed-as-the-server-gives-them.md) | 26 Nov 2026 | XML's `nodes()`, `query()`, `FOR XML` subqueries and `OPENXML` are typed as the server gives them |
 | [0139](0139-xml-is-typed-from-its-schema-collection-where-the-schema-proves-it.md) | 26 Nov 2026 | XML is typed from its schema collection where the schema proves it |
+| [0140](0140-a-rest-response-is-typed-from-a-schema-declared-for-its-endpoint.md) | 27 Nov 2026 | A REST response is typed from a schema declared for its endpoint |
 | [0141](0141-a-column-s-json-schema-may-be-named-in-the-sql.md) | 27 Nov 2026 | A column's JSON Schema may be named in the SQL |
 | [0142](0142-a-call-s-declared-result-sets-are-its-type.md) | 27 Nov 2026 | A call's declared result sets are its type |
 | [0143](0143-a-parameter-s-json-may-be-declared.md) | 27 Nov 2026 | A parameter's JSON may be declared |
