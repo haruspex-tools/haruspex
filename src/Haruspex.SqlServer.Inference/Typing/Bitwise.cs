@@ -14,19 +14,22 @@ internal static class Bitwise
 {
     /// <summary>
     /// <c>a &amp; b</c>, <c>a | b</c>, <c>a ^ b</c>: two integers give the wider; a bit beside an integer the integer, two bits a bit;
-    /// a string beside an integer or a bit is converted to that type, which it is. Anything else is refused (402): two strings, a
-    /// decimal, money, a float, a date or a GUID.
+    /// a string beside an integer or a bit is converted to that type, which it is. A binary value or a rowversion beside either is
+    /// read as that type too, from its last bytes, so a longer one is cut and never overflows; a value past 8,000 bytes is an
+    /// error under any options (<c>A_bitwise_operator_reads_a_binary_value_as_the_integer_beside_it</c>). Anything else is refused
+    /// (402): two strings, two binary values, a decimal, money, a float, a date or a GUID.
     /// </summary>
     public static ScalarType? Logical(ScalarType left, ScalarType right)
     {
         static bool Bits(ScalarType t) => t.IsInteger || t.IsBit;
+        static bool ReadAsBits(ScalarType t) => t.IsString || t.IsBinary || t.Family == TypeFamily.RowVersion;
         return (left, right) switch
         {
             ({ IsInteger: true }, { IsInteger: true }) => left.IntegerDigits >= right.IntegerDigits ? left : right,
             ({ IsBit: true }, _) when Bits(right) => right,
             (_, { IsBit: true }) when Bits(left) => left,
-            ({ IsString: true }, _) when Bits(right) => right,
-            (_, { IsString: true }) when Bits(left) => left,
+            _ when ReadAsBits(left) && Bits(right) => right,
+            _ when ReadAsBits(right) && Bits(left) => left,
             _ => null,
         };
     }

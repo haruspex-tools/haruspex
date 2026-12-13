@@ -31,6 +31,17 @@ public partial class ExpressionTests
         Assert.Equal(expected, Typed(Procedure($"SELECT {expression} AS x FROM dbo.t AS t;"), "x"));
 
     [Theory]
+    // A binary value is read as the integer or bit beside it, on either side, and cannot overflow
+    // (A_bitwise_operator_reads_a_binary_value_as_the_integer_beside_it).
+    [InlineData("t.id & 0x0F", "int")]
+    [InlineData("0x0102030405060708090A | t.tiny", "tinyint nullable-column")]
+    [InlineData("CAST(t.short AS varbinary(max)) ^ t.small", "smallint nullable-column")]
+    [InlineData("CAST(0x01 AS binary(4)) & t.big", "bigint nullable-column")]
+    [InlineData("CAST(1 AS bit) | CAST(0x01 AS rowversion)", "bit")]
+    public void A_binary_value_beside_a_bitwise_operator_is_read_as_the_integer_beside_it(string expression, string expected) =>
+        Assert.Equal(expected, Typed(Procedure($"SELECT {expression} AS x FROM dbo.t AS t;"), "x"));
+
+    [Theory]
     // A string beside an integer is converted to its type, which may overflow, as a CAST may (Conversions.Table).
     [InlineData("t.code & t.id", "int nullable-column arithmetic-overflow")]
     [InlineData("t.tiny | t.short", "tinyint nullable-column nullable-column arithmetic-overflow")]
@@ -53,6 +64,9 @@ public partial class ExpressionTests
     [InlineData("t.amount & t.id")]
     [InlineData("t.ratio | 1")]
     [InlineData("t.short ^ t.code")]
+    [InlineData("0x01 & 0x01")]
+    [InlineData("0x01 | t.short")]
+    [InlineData("t.amount ^ 0x01")]
     [InlineData("t.id << CAST(1 AS bit)")]
     [InlineData("t.amount >> 1")]
     [InlineData("t.short << 1")]
