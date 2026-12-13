@@ -47,11 +47,17 @@ public partial class UpgradeGuideTests
         {
             runs[step] = Run(project, arguments, step == "before" ? Old : New);
             if (step == "before")
+            {
                 project.File("db/shop.sql", Sql("weight decimal(6,2) NULL", "IF @id IS NULL THROW 50001, N'An id is required.', 1;"));
+                WriteTheModuleOtherwise(project);
+            }
         }
 
         Assert.Equal(["before 0", "changes 1", "fit 1", "generate 0", "after 0"], runs.Select(r => $"{r.Key} {r.Value.Exit}"));
         Assert.Contains("HAR6014: shop.list_parcels results[0][].weight: became nullable", runs["changes"].Printed, StringComparison.Ordinal);
+
+        // The module's text differs too, which check says only when no claim changed.
+        Assert.DoesNotContain("HAR6015", runs["changes"].Printed, StringComparison.Ordinal);
         Assert.Contains("HAR6026: shop.list_parcels results[0][].weight: became nullable", runs["fit"].Printed, StringComparison.Ordinal);
         Assert.Contains("HAR6026: shop.get_parcel parameters[\"@id\"]: now refuses NULL", runs["fit"].Printed, StringComparison.Ordinal);
         Assert.Equal(["fit"], runs.Where(r => r.Value.Printed.Contains("HAR6043", StringComparison.Ordinal)).Select(r => r.Key));
@@ -69,10 +75,7 @@ public partial class UpgradeGuideTests
         {
             runs[step] = Run(project, arguments, step == "before" ? Old : New);
             if (step == "before")
-            {
-                var module = Path.Combine(project.Path, "src", "db", HaruspexCli.ZodFileName);
-                File.WriteAllText(module, File.ReadAllText(module).Replace("Do not edit.", "Not to be edited.", StringComparison.Ordinal));
-            }
+                WriteTheModuleOtherwise(project);
         }
 
         Assert.Equal(["before 0", "changes 1", "fit 0", "generate 0", "after 0"], runs.Select(r => $"{r.Key} {r.Value.Exit}"));
@@ -143,6 +146,15 @@ public partial class UpgradeGuideTests
             Assert.True(lines.Count > 2 && lines[0] == "| Release | Config file | Command line | IR | Generated code |", $"{Page} has no table under \"What each release changes\".");
             return lines.Skip(2).Select(l => l.Trim('|').Split('|', StringSplitOptions.TrimEntries)).ToDictionary(c => Release().Match(c[0]).Groups["version"].Value, StringComparer.Ordinal);
         }
+    }
+
+    /// <summary>Makes the module in the output folder one that another version wrote otherwise, with the same claims.</summary>
+    private static void WriteTheModuleOtherwise(TempDirectory project)
+    {
+        var module = Path.Combine(project.Path, "src", "db", HaruspexCli.ZodFileName);
+        var text = File.ReadAllText(module);
+        Assert.Contains("Do not edit.", text, StringComparison.Ordinal);
+        File.WriteAllText(module, text.Replace("Do not edit.", "Not to be edited.", StringComparison.Ordinal));
     }
 
     private static string Sql(string weight, string guard = "") => $"""

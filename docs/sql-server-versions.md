@@ -29,7 +29,8 @@ SQL Server 2025 takes eight levels, 100 to 170 (`Each_compatibility_level_the_co
 - **At 100 to 160**: the tests that observe the server's rules, once, on 12 Dec 2026, to find what differs. CI doesn't repeat
   that run, and some tests were no part of it
   ([decision 0200](decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md)). In the rest, a test that
-  meets a statement the level refuses stops there, and says nothing of what it would have checked next.
+  meets a statement the level refuses stops there, and says nothing of what it would have checked next. A test written since then
+  observes its rule at 170 and at any other level it sets, such as 160 for what the text of a `json` value may hold.
 
 **What has no observation below 170**, or only at 130:
 

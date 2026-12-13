@@ -32,7 +32,7 @@ npx haruspex check
 It must pass. If it doesn't, something has changed since the last `generate`: the database, the config file, or the generated files
 themselves, which a formatter or a hand edit may have touched. Generate, read the difference and commit it first.
 
-**2. Install the new version**, named in full, and the version of Zod or Valibot its release notes ask for:
+**2. Install the new version**, named in full, and the version of Zod or Valibot its release notes ask for, if you use one:
 
 ```sh
 npm install --save-dev haruspex@<version>
@@ -49,7 +49,9 @@ It fails when it finds any change, which is expected here. Nothing but haruspex 
 - **A change of claim** ([HAR6014](diagnostics/HAR6014.md)), such as a field that became nullable. The release notes say why the
   rule changed.
 - **A change to the text alone** ([HAR6015](diagnostics/HAR6015.md)): the claims are the same, and the new version writes a module
-  differently.
+  differently. That can still change what the application does: the generated code may refuse a value it took before, or send one
+  in another form. `check` compares the text only when no claim changed, and step 4 compares claims alone. So look for this in step 5,
+  whatever this step printed.
 - **A deprecated name** in the config file ([HAR3026](diagnostics/HAR3026.md)) or on the command line
   ([HAR6047](diagnostics/HAR6047.md)), a warning that says what to write instead. Change it now; a later version removes it.
 
@@ -70,7 +72,8 @@ Each error ([HAR6026](diagnostics/HAR6026.md)) names something the running appli
 changed:
 
 - **At a result**, the old version claimed something of your database that the new one doesn't, such as that a field is never NULL. A
-  value that breaks the old claim is one the application's schema refuses.
+  value that breaks the old claim is one the application's schema refuses. Under [plain types](configuration.md#plain-types) alone
+  nothing refuses it, and it reaches code that doesn't expect it.
 - **At a parameter**, the new version knows of a call that fails and the old one didn't, such as one that sends NULL to a procedure
   that refuses it. There the call fails, whatever the schema.
 
@@ -86,8 +89,14 @@ npx haruspex generate
 git diff src/db
 ```
 
-The IR always differs, because it names the version that wrote it. Then compile the application. A field that became nullable may
-fail to compile where the code assumed it never was, which is a place to fix.
+The IR always differs, because it names the version that wrote it. In the modules, look at what the application sends:
+
+- **A check added or tightened** on a parameter. The application gets an error before the call for a value it fails, whether or not the
+  server would have taken it.
+- **A parameter sent as another type**, in `haruspex.mssql.ts`. A test double that keeps what it is sent sees the new form.
+
+Then compile the application. A field that became nullable may fail to compile where the code assumed it never was, which is a place
+to fix.
 
 **6. Check again, and commit** the lock file, the generated files and your own changes together:
 
@@ -116,7 +125,7 @@ still writes new files, and can't list what changed. So:
 Some projects keep an IR file where another run reads it, such as [a database's pipeline](command-line.md#checking-against-a-baseline)
 that checks each application against that application's committed IR. The haruspex that reads the file must be one that knows its
 version of the IR: an older one refuses a newer file. So where one repository's haruspex reads an IR another's wrote, upgrade the one
-that reads first.
+that reads first. [A backend of your own](writing-a-backend.md) reads the IR too: take the package it reads with from the same release.
 
 ## What each release changes
 
@@ -126,8 +135,21 @@ A row for each release, newest first, saying what it changes for a project that 
 |---|---|---|---|---|
 | [0.1.0](releases/0.1.0.md) | The first release | The first release | Writes 0.49, or 0.46, 0.47 or 0.48 for a document that holds nothing newer. Reads those four. | The first release |
 
-There is no release before 0.1.0 to upgrade from. Files [a preview](../README.md#a-preview-from-npm-tarballs) wrote may hold a format no release
-carries: install the release, generate again and review the whole module.
+There is no release before 0.1.0 to upgrade from.
+
+**From [a preview](../README.md#a-preview-from-npm-tarballs)**, install the release, generate again and review the whole module, since
+its files may hold a format no release carries. An earlier preview's code may also take or send some values differently. These are
+examples of what 0.1.0 does, not all of it:
+
+- **JSON text the application writes** for a `json` parameter, or for a `json` column of a table type, is checked before the call,
+  and most of what SQL Server was seen to refuse is refused there, such as the number `1e30`
+  ([decision 0203](decisions/0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md)).
+- **A number for a `decimal`, `money` or `smallmoney`** is refused when it has more places than the type or is outside its range, however
+  small the difference. So a value read from a row at a scale of 23 or more may be refused when it is sent back
+  ([decision 0202](decisions/0202-a-decimal-sent-is-held-to-its-places-exactly.md)).
+- **A `decimal` of more than 15 digits, and `money`**, are sent as text, so that the number arrives as JavaScript writes it. An `OUTPUT`
+  parameter of type `money` is sent and read as its 8 bytes. A test double sees text or bytes where it saw a number
+  ([decision 0204](decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

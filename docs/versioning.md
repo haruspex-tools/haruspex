@@ -6,7 +6,7 @@ to a new version, step by step, is in [the upgrade guide](upgrading.md).
 
 ## Two kinds of change
 
-The Zod, JSON Schema and `mssql` module that haruspex writes change for two reasons:
+The modules and the JSON Schema that haruspex writes change for two reasons:
 
 - **The tool's own choices**: the names it exports, how the module is laid out, what an emitter writes for the same
   [claim](README.md#words-the-pages-use), its options, exit codes and diagnostics;
