@@ -120,8 +120,8 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
             if (call.Parameters is [ColumnReferenceExpression { ColumnType: ColumnType.Wildcard }])
                 return true;
             var columns = new ColumnFinder();
-            foreach (var parameter in call.Parameters)
-                parameter.Accept(columns);
+            foreach (var value in Typer.ValuesOf(call))
+                value.Accept(columns);
             return columns.Found.Count > 0 && columns.Found.All(c => binder.Resolve(c, scope.Bound) switch
             {
                 TableColumn b => scope.Bound.Sources.Contains(b.Source, ReferenceEqualityComparer.Instance),

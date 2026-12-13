@@ -289,6 +289,9 @@ aggregate.checksum_agg
 aggregate.grouping
 aggregate.grouping_id
 aggregate.approx_count_distinct
+aggregate.product
+aggregate.approx_percentile_cont
+aggregate.approx_percentile_disc
 aggregate.json_arrayagg
 aggregate.json_objectagg
 window.row_number
@@ -311,6 +314,7 @@ window.lag
 window.lead
 window.percentile_cont
 window.percentile_disc
+window.product
 rowset.generate_series
 rowset.openjson
 rowset.openxml

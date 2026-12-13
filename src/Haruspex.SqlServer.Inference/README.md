@@ -1398,6 +1398,7 @@ it cannot. Which expressions round is decided by the types, not the values, exce
 | `*`, and `+` and `-` | the result's scale is cut past 38 digits ("Decimal arithmetic" above); for `+` and `-` only a result whose digits at the full scale pass 38 rounds, which no type rules out once it is cut (`decimal(38,10) + decimal(38,20)` drops its last places silently for 1 + 10⁻²⁰, while `decimal(38,0)` 10³⁷ + 1.5 is NULL) | `Arithmetic.Rounds` |
 | `/` | the result's scale is below s1 + (p2 − s2) + 1, the dividend's places, the divisor's integer digits and one more, whatever the values: never when the scale is not cut, though 1 / 3 is inexact, nor when it is cut by less (`decimal(10,0) / decimal(20,10)` keeps 18 places of 21) | `Arithmetic.Rounds` |
 | a column of `OPENJSON … WITH` of a decimal type | always: a document's numbers and strings may have any number of places (into `money`, never) | `Typer.OpenJsonColumn` |
+| `PRODUCT` of a decimal with places, grouped or over a window | always | `Typer.Multiplying` |
 | `AVG` of a decimal, grouped or over a window | always, whatever its places, one value or many, exact or not | `Typer.AverageRounds` |
 | `SIGN` of a `decimal(38,38)` | at a compatibility level not known to be 130 or above, whatever the value: below 130 it is rounded to `decimal(38,37)` first | `Typer.Sign` |
 | a call of a function declared `RETURNS NULL ON NULL INPUT` | an argument rounds into its parameter, which makes the call NULL without running it (`null-input`) | `Typer.MayBeNullInput` |
@@ -1430,7 +1431,24 @@ less; `SET NUMERIC_ROUNDABORT ON` stops the walk, as `SET ANSI_WARNINGS OFF` doe
   `SUM` is, and the sample forms, `STDEV` and `VAR`, also over a single value, with `GROUP BY` too: **`too-few-values`** (IR
   0.15). The population forms are 0 there. They overflow only over a `float`, whose squares can pass its range; an exact
   type's squares (10^76 at most) or a `real`'s (10^77) cannot. HAVING comparing any of them proves it, as for every aggregate.
-- **Over a window** each is typed as without one; a partition is never empty, but a `ROWS` frame may be (`empty-frame`), and
+- **`PRODUCT(x)`** (`Typer.ProductAndPercentiles.cs`, `Product_is_typed_by_its_argument_and_a_decimal_with_places_has_6`) has
+  `SUM`'s type, but a decimal with places is `decimal(38,6)` whatever its own scale, of the argument's own name. It is NULL as
+  `SUM` is, and may always overflow, a decimal of few digits too. Under a caller's `ANSI_WARNINGS` and `ARITHABORT` off the server
+  goes on from the next value after an overflow, so the result is NULL or a wrong value by the order the rows are read in: the
+  reason's detail says both, and no range or sign is claimed of a product, whatever is known of its values
+  (`Product_past_its_type_is_null_or_a_wrong_value_by_the_order_of_its_rows`). A decimal with places is rounded to six, so it has
+  `precision-loss` too. In `PIVOT` and over a `SHORTEST_PATH`'s steps it is not modelled, having not been observed there.
+- **`APPROX_PERCENTILE_CONT(p) WITHIN GROUP (ORDER BY x)`** is `float`, over a number or a `bit`, and **`APPROX_PERCENTILE_DISC`** one
+  of `x`'s own values, with its type and facets, over the same less a decimal, which the server refuses
+  (`The_approximate_percentiles_are_float_or_their_argument_and_null_over_no_values`,
+  `Approx_percentile_disc_gives_a_value_of_its_input`). Each is NULL as `MIN` is; a `p` that is NULL or outside 0 to 1 is an error
+  (8727). At compatibility level 100 the server refuses both (10762), so no procedure there holds one.
+- **A computation may not repeat.** Two statements over the same rows give different approximate percentiles, and a `float`
+  `PRODUCT` in another order another value. One query computes a call once for each group, even where it is written twice, in
+  `COALESCE` or in `HAVING`, so what a proof says of one holds of the other
+  (`The_approximate_percentiles_differ_between_computations_and_a_query_computes_each_once`); calls in two subqueries are two
+  computations, and nothing is carried between them ("CLR functions").
+- **Over a window** each is typed as without one, and the approximate percentiles take none; a partition is never empty, but a `ROWS` frame may be (`empty-frame`), and
   a sample statistic over a frame or partition of one value is NULL (`too-few-values`).
 
 ### Numeric functions
@@ -3404,7 +3422,7 @@ reason naming the clause: read as the call without it, the claim would be about 
 [Clauses](../../docs/internals/08-the-sql-server-type-system-as-data.md#clauses)). Each read is observed in
 `ClauseObservationTests`:
 
-- **`DISTINCT`** in `COUNT`, `COUNT_BIG`, `SUM`, `AVG`, `MIN`, `MAX`, `STDEV`, `STDEVP`, `VAR` and `VARP` gives the type and the
+- **`DISTINCT`** in `COUNT`, `COUNT_BIG`, `SUM`, `AVG`, `MIN`, `MAX`, `STDEV`, `STDEVP`, `VAR`, `VARP` and `PRODUCT` gives the type and the
   reasons to be NULL the call gives without it. `STDEV` and `VAR` of two equal values are NULL with it, which `too-few-values`
   says already. `ALL` is the call without a clause
   (`Distinct_and_all_in_an_aggregate_keep_its_type_and_when_it_is_null`).
@@ -4263,7 +4281,7 @@ constructs this front end gives each reason for:
 | `unmatched-lateral-row` | the right side of an `OUTER APPLY` whose query may return no row |
 | `empty-subquery` | a scalar subquery, NULL when it returns no rows; a `FOR JSON` subquery over no rows |
 | `all-fields-null` | a nested object `FOR JSON PATH` builds from dotted aliases, left out when every value in it is null |
-| `empty-aggregate` | an aggregate without `GROUP BY`, NULL over no rows: `MIN`, `MAX`, `SUM`, `AVG`, the statistical aggregates, `STRING_AGG`, `json_arrayagg` and `json_objectagg`; a `PIVOT`'s column but `COUNT`'s, NULL where its group has no matching row |
+| `empty-aggregate` | an aggregate without `GROUP BY`, NULL over no rows: `MIN`, `MAX`, `SUM`, `AVG`, `PRODUCT`, the statistical aggregates, the approximate percentiles, `STRING_AGG`, `json_arrayagg` and `json_objectagg`; a `PIVOT`'s column but `COUNT`'s, NULL where its group has no matching row |
 | `function-result` | a scalar user function typed from its declared return type |
 | `parameter` | a function's or procedure's parameter, which a caller may pass as NULL, until a guard proves it ("Guards") |
 | `null-input` | a call of a function declared `WITH RETURNS NULL ON NULL INPUT` with an argument that may be null |
@@ -4271,8 +4289,8 @@ constructs this front end gives each reason for:
 | `not-run` | a result inside a branch, or after a `RETURN` that may be taken |
 | `variable` | a variable until a value never null is assigned on every path, or a guard proves it ("Guards") |
 | `count-overflow` | `COUNT` (an `int`) under a caller's `ANSI_WARNINGS` and `ARITHABORT` off; never when either is declared on |
-| `arithmetic-overflow` | arithmetic, `SUM`, `AVG`, numeric functions and conversions that can overflow or divide by zero, under the same session options |
-| `precision-loss` | a decimal rounded to fewer places by a conversion (`OPENJSON … WITH`'s too), an assignment, a common type, arithmetic whose scale is cut, or `AVG`, under a caller's `NUMERIC_ROUNDABORT` on with `ANSI_WARNINGS` and `ARITHABORT` off, and under `TRY_CAST` with `NUMERIC_ROUNDABORT` on |
+| `arithmetic-overflow` | arithmetic, `SUM`, `AVG`, `PRODUCT`, numeric functions and conversions that can overflow or divide by zero, under the same session options |
+| `precision-loss` | a decimal rounded to fewer places by a conversion (`OPENJSON … WITH`'s too), an assignment, a common type, arithmetic whose scale is cut, `AVG` or `PRODUCT`, under a caller's `NUMERIC_ROUNDABORT` on with `ANSI_WARNINGS` and `ARITHABORT` off, and under `TRY_CAST` with `NUMERIC_ROUNDABORT` on |
 | `failed-conversion` | `TRY_CAST` and `TRY_CONVERT` |
 | `subtotal-row` | a grouped column of a query with `ROLLUP`, `CUBE` or `GROUPING SETS` |
 | `missing-for-action` | a column of a `MERGE`'s `OUTPUT` that some of its actions don't set |

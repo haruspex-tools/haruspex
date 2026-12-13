@@ -11392,3 +11392,123 @@ APPROX_COUNT_DISTINCT('ab') -> unknown unsupported-expression: The aggregate APP
 APPROX_COUNT_DISTINCT(N'ab') -> unknown unsupported-expression: The aggregate APPROX_COUNT_DISTINCT(N'ab') is not modelled yet.
 APPROX_COUNT_DISTINCT(1e0) -> unknown unsupported-expression: The aggregate APPROX_COUNT_DISTINCT(1e0) is not modelled yet.
 APPROX_COUNT_DISTINCT($1) -> unknown unsupported-expression: The aggregate APPROX_COUNT_DISTINCT($1) is not modelled yet.
+PRODUCT(bt) -> unknown unsupported-expression: PRODUCT(bt): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(ti) -> int number/int32 null:empty-aggregate,arithmetic-overflow {[-2147483648 2147483647]}
+PRODUCT(si) -> int number/int32 null:empty-aggregate,arithmetic-overflow {[-2147483648 2147483647]}
+PRODUCT(i) -> int number/int32 null:empty-aggregate,arithmetic-overflow {[-2147483648 2147483647]}
+PRODUCT(bi) -> bigint number/int64 null:empty-aggregate,arithmetic-overflow {[-9223372036854775808 9223372036854775807]}
+PRODUCT(d52) -> decimal(38,6) number/decimal null:empty-aggregate,arithmetic-overflow,precision-loss {digits=38,6 [-99999999999999999999999999999999.999999 99999999999999999999999999999999.999999]}
+PRODUCT(d380) -> decimal(38,0) number/decimal null:empty-aggregate,arithmetic-overflow {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+PRODUCT(d3838) -> decimal(38,6) number/decimal null:empty-aggregate,arithmetic-overflow,precision-loss {digits=38,6 [-99999999999999999999999999999999.999999 99999999999999999999999999999999.999999]}
+PRODUCT(n102) -> numeric(38,6) number/decimal null:empty-aggregate,arithmetic-overflow,precision-loss {digits=38,6 [-99999999999999999999999999999999.999999 99999999999999999999999999999999.999999]}
+PRODUCT(m) -> money number/decimal null:empty-aggregate,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
+PRODUCT(sm) -> money number/decimal null:empty-aggregate,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
+PRODUCT(f) -> float number/float null:empty-aggregate,arithmetic-overflow
+PRODUCT(r) -> float number/float null:empty-aggregate,arithmetic-overflow
+PRODUCT(f24) -> float number/float null:empty-aggregate,arithmetic-overflow
+PRODUCT(f25) -> float number/float null:empty-aggregate,arithmetic-overflow
+PRODUCT(c3) -> unknown unsupported-expression: PRODUCT(c3): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(v10) -> unknown unsupported-expression: PRODUCT(v10): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(vx) -> unknown unsupported-expression: PRODUCT(vx): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(nc3) -> unknown unsupported-expression: PRODUCT(nc3): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(nv10) -> unknown unsupported-expression: PRODUCT(nv10): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(nvx) -> unknown unsupported-expression: PRODUCT(nvx): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(dt) -> unknown unsupported-expression: PRODUCT(dt): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(tm3) -> unknown unsupported-expression: PRODUCT(tm3): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(dtm) -> unknown unsupported-expression: PRODUCT(dtm): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(dt23) -> unknown unsupported-expression: PRODUCT(dt23): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(sdt) -> unknown unsupported-expression: PRODUCT(sdt): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(dto3) -> unknown unsupported-expression: PRODUCT(dto3): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(u) -> unknown unsupported-expression: PRODUCT(u): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(bin4) -> unknown unsupported-expression: PRODUCT(bin4): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(vb10) -> unknown unsupported-expression: PRODUCT(vb10): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(x) -> unknown unsupported-expression: PRODUCT(x): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+PRODUCT(j) -> unknown (no unknown recorded)
+PRODUCT(1) -> int number/int32 null:empty-aggregate,arithmetic-overflow {[-2147483648 2147483647]}
+PRODUCT(12345) -> int number/int32 null:empty-aggregate,arithmetic-overflow {[-2147483648 2147483647]}
+PRODUCT(2.50) -> numeric(38,6) number/decimal null:empty-aggregate,arithmetic-overflow,precision-loss {digits=38,6 [-99999999999999999999999999999999.999999 99999999999999999999999999999999.999999]}
+PRODUCT('ab') -> unknown unsupported-expression: PRODUCT('ab'): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(N'ab') -> unknown unsupported-expression: PRODUCT(N'ab'): SQL Server refuses PRODUCT of anything but an integer, a decimal, money, a float or a real.
+PRODUCT(1e0) -> float number/float null:empty-aggregate,arithmetic-overflow
+PRODUCT($1) -> money number/decimal null:empty-aggregate,arithmetic-overflow {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY bt) -> float number/float null:empty-aggregate
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY ti) -> float number/float null:empty-aggregate
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY si) -> float number/float null:empty-aggregate
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY i) -> float number/float null:empty-aggregate
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY bi) -> float number/float null:empty-aggregate
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY d52) -> float number/float null:empty-aggregate
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY d380) -> float number/float null:empty-aggregate
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY d3838) -> float number/float null:empty-aggregate
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY n102) -> float number/float null:empty-aggregate
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY m) -> float number/float null:empty-aggregate
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY sm) -> float number/float null:empty-aggregate
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY f) -> float number/float null:empty-aggregate
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY r) -> float number/float null:empty-aggregate
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY f24) -> float number/float null:empty-aggregate
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY f25) -> float number/float null:empty-aggregate
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY c3) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY c3): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY v10) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY v10): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY vx) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY vx): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY nc3) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY nc3): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY nv10) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY nv10): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY nvx) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY nvx): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY dt) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY dt): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY tm3) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY tm3): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY dtm) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY dtm): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY dt23) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY dt23): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY sdt) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY sdt): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY dto3) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY dto3): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY u) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY u): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY bin4) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY bin4): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY vb10) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY vb10): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY x) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY x): SQL Server refuses APPROX_PERCENTILE_CONT of anything but a number or a bit.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY j) -> unknown (no unknown recorded)
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 1) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 1): SQL Server refuses a percentile ordered by a constant.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 12345) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 12345): SQL Server refuses a percentile ordered by a constant.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 2.50) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 2.50): SQL Server refuses a percentile ordered by a constant.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 'ab') -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 'ab'): SQL Server refuses a percentile ordered by a constant.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY N'ab') -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY N'ab'): SQL Server refuses a percentile ordered by a constant.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 1e0) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY 1e0): SQL Server refuses a percentile ordered by a constant.
+APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY $1) -> unknown unsupported-expression: APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY $1): SQL Server refuses a percentile ordered by a constant.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY bt) -> bit boolean null:empty-aggregate
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY ti) -> tinyint number/uint8 null:empty-aggregate {[0 255]}
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY si) -> smallint number/int16 null:empty-aggregate {[-32768 32767]}
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY i) -> int number/int32 null:empty-aggregate {[-2147483648 2147483647]}
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY bi) -> bigint number/int64 null:empty-aggregate {[-9223372036854775808 9223372036854775807]}
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY d52) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY d52): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY d380) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY d380): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY d3838) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY d3838): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY n102) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY n102): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY m) -> money number/decimal null:empty-aggregate {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY sm) -> smallmoney number/decimal null:empty-aggregate {digits=10,4 [-214748.3648 214748.3647]}
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY f) -> float number/float null:empty-aggregate
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY r) -> real number/float null:empty-aggregate
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY f24) -> real number/float null:empty-aggregate
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY f25) -> float number/float null:empty-aggregate
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY c3) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY c3): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY v10) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY v10): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY vx) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY vx): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY nc3) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY nc3): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY nv10) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY nv10): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY nvx) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY nvx): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY dt) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY dt): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY tm3) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY tm3): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY dtm) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY dtm): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY dt23) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY dt23): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY sdt) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY sdt): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY dto3) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY dto3): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY u) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY u): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY bin4) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY bin4): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY vb10) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY vb10): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY x) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY x): SQL Server refuses APPROX_PERCENTILE_DISC of anything but an integer, money, a float, a real or a bit.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY j) -> unknown (no unknown recorded)
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 1) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 1): SQL Server refuses a percentile ordered by a constant.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 12345) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 12345): SQL Server refuses a percentile ordered by a constant.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 2.50) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 2.50): SQL Server refuses a percentile ordered by a constant.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 'ab') -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 'ab'): SQL Server refuses a percentile ordered by a constant.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY N'ab') -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY N'ab'): SQL Server refuses a percentile ordered by a constant.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 1e0) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY 1e0): SQL Server refuses a percentile ordered by a constant.
+APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY $1) -> unknown unsupported-expression: APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY $1): SQL Server refuses a percentile ordered by a constant.

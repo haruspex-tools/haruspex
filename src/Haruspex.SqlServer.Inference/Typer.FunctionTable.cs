@@ -98,6 +98,18 @@ internal sealed partial class Typer
 
     private const string BitLevels = "The_bit_base64_and_collation_functions_are_there_at_every_compatibility_level";
 
+    private const string Products = "Product_is_typed_by_its_argument_and_a_decimal_with_places_has_6";
+
+    private const string ProductNulls = "Product_past_its_type_is_null_or_a_wrong_value_by_the_order_of_its_rows";
+
+    private const string ProductRefusals = "Product_and_the_approximate_percentiles_refuse_what_they_cannot_read";
+
+    private const string Approximate = "The_approximate_percentiles_are_float_or_their_argument_and_null_over_no_values";
+
+    private const string ApproximateLevels = "Product_is_there_at_every_compatibility_level_and_the_approximate_percentiles_from_110";
+
+    private const string ApproximateOnce = "The_approximate_percentiles_differ_between_computations_and_a_query_computes_each_once";
+
     private const string TimeZones = "The_servers_time_zone_is_nvarchar_128_and_no_null_was_seen_on_linux";
 
     private const string FuzzyLevels = "The_fuzzy_matching_functions_need_no_preview_features_and_are_there_at_every_compatibility_level";
@@ -481,6 +493,9 @@ internal sealed partial class Typer
         AggregateRow(AggregateFunctions.Grouping, null, "not modelled: an aggregate", [], ["Rollup_cube_and_grouping_sets_add_rows_whose_grouped_columns_are_null"], (a, e, s) => a.AggregateNotModelled(Call(e))),
         AggregateRow(AggregateFunctions.GroupingId, null, "not modelled: an aggregate", [], [OtherAggregates], (a, e, s) => a.AggregateNotModelled(Call(e))),
         AggregateRow(AggregateFunctions.ApproxCountDistinct, null, "not modelled: an aggregate, so one row without GROUP BY", [], [OtherAggregates], (a, e, s) => a.AggregateNotModelled(Call(e))),
+        AggregateRow(AggregateFunctions.Product, (1, 1), "the argument's type, widened, a decimal with places to (38,6)", [EmptyAggregate, ArithmeticOverflow, IrNullRule.PrecisionLoss], [Products, ProductNulls, ProductRefusals, ApproximateLevels], (a, e, s) => a.Product(Call(e), s), reads: Clause.Distinct),
+        AggregateRow(AggregateFunctions.ApproxPercentileCont, (1, 1), "float", [EmptyAggregate], [Approximate, ProductRefusals, ApproximateLevels, ApproximateOnce], (a, e, s) => a.ApproximatePercentile(Call(e), s, discrete: false), reads: Clause.WithinGroup),
+        AggregateRow(AggregateFunctions.ApproxPercentileDisc, (1, 1), "the argument, with its facets", [EmptyAggregate], [Approximate, ProductRefusals, ApproximateLevels, ApproximateOnce, "Approx_percentile_disc_gives_a_value_of_its_input"], (a, e, s) => a.ApproximatePercentile(Call(e), s, discrete: true), reads: Clause.WithinGroup),
         AggregateRow(AggregateFunctions.JsonArrayAgg, null, "an array of its values, null over no rows", [EmptyAggregate], ["Json_arrayagg_follows_its_order_by", "A_json_constructor_returning_json_is_the_constructor", "An_aggregate_keeps_or_drops_nulls_by_its_option"], (a, e, s) => a.Constructor(Call(e), s, AggregateFunctions.JsonArrayAgg), reads: Clause.NullOnNull | Clause.Returning | Clause.JsonOrderBy),
         AggregateRow(AggregateFunctions.JsonObjectAgg, null, "an object of its keys, null over no rows", [EmptyAggregate], ["Json_objectagg_keeps_every_duplicate_key", "A_json_constructor_returning_json_is_the_constructor", "An_aggregate_keeps_or_drops_nulls_by_its_option"], (a, e, s) => a.Constructor(Call(e), s, AggregateFunctions.JsonObjectAgg), reads: Clause.KeyValuePairs | Clause.NullOnNull | Clause.Returning),
 
@@ -505,6 +520,7 @@ internal sealed partial class Typer
         WindowRow(WindowFunctions.Lead, (1, 3), "the argument's type, its facets without a default", [WindowEdge, ArithmeticOverflow, IrNullRule.PrecisionLoss], [Windowed, Respected, RowsIgnoringNulls, EdgeIgnoringNulls, OffsetZeroIgnoringNulls], new WindowRule(WindowResult.Offset, AnotherRow: true), reads: Clause.NullTreatment),
         WindowRow(WindowFunctions.PercentileCont, (1, 1), "float", [], [Ranking, Refusals], new WindowRule(WindowResult.PercentileBetweenValues), reads: Clause.WithinGroup),
         WindowRow(WindowFunctions.PercentileDisc, (1, 1), "the argument, with its facets", [], [Ranking, Refusals], new WindowRule(WindowResult.PercentileOfValues), reads: Clause.WithinGroup),
+        WindowRow(WindowFunctions.Product, (1, 1), "as the aggregate", [ArithmeticOverflow, IrNullRule.PrecisionLoss, EmptyFrame], [Products, "Product_over_a_window_is_null_over_an_empty_frame_and_refuses_distinct"], new WindowRule(WindowResult.Product, EmptyFrame: true)),
 
         // ---- the session and the database (Typer.Session.cs) ----
         Typing(ScalarFunctions.RowCount, null, "int, never null", [], [Counters], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),

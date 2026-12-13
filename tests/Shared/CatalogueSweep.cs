@@ -115,6 +115,7 @@ internal static class CatalogueSweep
         "COALESCE({0}, NULL)", "TRY_CAST({0} AS int)", "CONVERT(varchar(30), {0}, 1)", "TRY_CONVERT(int, {0})", "CONVERT(varchar(30), {0}, CAST(NULL AS int))",
         "JSON_OBJECT('k': {0})", "JSON_ARRAY({0})",
         "STRING_AGG({0}, ',')", "JSON_ARRAYAGG({0})", "JSON_OBJECTAGG('k': {0})", "CHECKSUM_AGG({0})", "APPROX_COUNT_DISTINCT({0})",
+        "PRODUCT({0})", "APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY {0})", "APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY {0})",
     ];
 
     /// <summary>A call of each window function inference reads, with <c>{0}</c> where each operand goes in turn.</summary>
@@ -126,6 +127,7 @@ internal static class CatalogueSweep
         "MAX({0}) OVER (PARTITION BY id)", "FIRST_VALUE({0}) OVER (ORDER BY id)", "LAST_VALUE({0}) OVER (ORDER BY id)",
         "LAG({0}) OVER (ORDER BY id)", "LEAD({0}, 1, {0}) OVER (ORDER BY id)",
         "PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY {0}) OVER ()", "PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY {0}) OVER ()",
+        "PRODUCT({0}) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING)",
     ];
 
     /// <summary>Columns and literals, as operands.</summary>

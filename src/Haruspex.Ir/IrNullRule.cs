@@ -70,7 +70,7 @@ public enum IrNullRule
     CountOverflow,
 
     /// <summary>
-    /// It is arithmetic, a <c>SUM</c> or <c>AVG</c>, a numeric function (<c>ROUND</c>, <c>ABS</c>, <c>POWER</c>, <c>EXP</c>, …) or a
+    /// It is arithmetic, a <c>SUM</c>, <c>AVG</c> or <c>PRODUCT</c>, a numeric function (<c>ROUND</c>, <c>ABS</c>, <c>POWER</c>, …) or a
     /// conversion that can overflow its type or divide by zero: an error by default, but NULL when the caller's session has
     /// <c>ANSI_WARNINGS</c> and <c>ARITHABORT</c> off, which a procedure cannot prevent.
     /// <c>COALESCE</c> or <c>ISNULL</c> with a value never null removes it.
@@ -80,7 +80,7 @@ public enum IrNullRule
     /// <summary>
     /// It is a decimal value that may be rounded to fewer places than it has (0.18): a conversion to a type of fewer places,
     /// an assignment that converts so, values brought to a common type of fewer places, arithmetic whose result keeps fewer
-    /// places than its operands need, an average. In SQL Server that rounds silently by default, but with
+    /// places than its operands need, an average, a product. In SQL Server that rounds silently by default, but with
     /// <c>NUMERIC_ROUNDABORT</c> on it is an error, NULL when the caller's session also has <c>ANSI_WARNINGS</c> and
     /// <c>ARITHABORT</c> off, and NULL under <c>TRY_CAST</c> and <c>TRY_CONVERT</c> whatever those are: a session a procedure
     /// cannot prevent.

@@ -63,6 +63,9 @@ public static class WindowFunctions
     /// <summary><c>PERCENTILE_DISC</c>.</summary>
     public static readonly BuiltInFunction PercentileDisc = new("percentile_disc", FunctionForm.Window);
 
+    /// <summary><c>PRODUCT</c>.</summary>
+    public static readonly BuiltInFunction Product = new("product", FunctionForm.Window);
+
     /// <summary>Every one, in the order above.</summary>
-    public static IReadOnlyList<BuiltInFunction> All { get; } = [RowNumber, Rank, DenseRank, NTile, Count, CountBig, Sum, Avg, Stdev, StdevP, Var, VarP, Min, Max, FirstValue, LastValue, Lag, Lead, PercentileCont, PercentileDisc];
+    public static IReadOnlyList<BuiltInFunction> All { get; } = [RowNumber, Rank, DenseRank, NTile, Count, CountBig, Sum, Avg, Stdev, StdevP, Var, VarP, Min, Max, FirstValue, LastValue, Lag, Lead, PercentileCont, PercentileDisc, Product];
 }

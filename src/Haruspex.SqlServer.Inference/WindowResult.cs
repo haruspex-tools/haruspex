@@ -9,6 +9,9 @@ internal enum WindowResult
     /// <summary>The type <c>SUM</c> gives its argument.</summary>
     Sum,
 
+    /// <summary>The type <c>PRODUCT</c> gives its argument.</summary>
+    Product,
+
     /// <summary>The type <c>AVG</c> or a statistic gives its argument.</summary>
     Statistic,
 

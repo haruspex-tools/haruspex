@@ -94,6 +94,7 @@ listextendedproperty
 localname
 loginproperty
 ltrim
+maxdop
 maxvalue
 minvalue
 msoledbsql

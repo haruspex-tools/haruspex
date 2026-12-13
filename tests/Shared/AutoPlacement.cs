@@ -116,7 +116,7 @@ internal static class AutoPlacement
         "AVG(A.n) OVER (PARTITION BY A.n)", "STDEV(A.n) OVER ()", "STDEVP(A.n) OVER ()", "VAR(A.n) OVER ()",
         "VARP(A.n) OVER ()", "MIN(A.n) OVER (PARTITION BY A.id)", "LAST_VALUE(A.n) OVER (ORDER BY A.n)",
         "LEAD(A.n, 0, B.n) OVER (ORDER BY B.n)", "PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY A.n) OVER ()",
-        "PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY A.n) OVER (PARTITION BY A.id)",
+        "PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY A.n) OVER (PARTITION BY A.id)", "PRODUCT(A.n) OVER ()",
         "CASE WHEN A.n > 0 THEN N'x' ELSE N'y' END", "CASE A.n WHEN 1 THEN A.n + 1 ELSE B.n + 1 END",
         "TRY_CAST(UPPER(A.s) AS nvarchar(20))", "A.x.value('(/a)[1]', 'int')", "A.x.query('/a')", "A.x.query('.')",
         "A.x.exist('/a')", "A.dto AT TIME ZONE IIF(B.n > 0, 'UTC', 'UTC')", "CAST(A.x.query('.') AS xml)",
@@ -174,6 +174,7 @@ internal static class AutoPlacement
         "CAST(MAX(A.n) AS int)", "IIF(1=1, MAX(A.n), 0)", "ISNULL(MAX(A.n), 0)", "MAX(A.s)", "MAX(A.s) COLLATE database_default",
         "STDEV(A.n)", "STDEVP(A.n)", "VAR(A.n)", "VARP(A.n)", "GROUPING(A.n)", "GROUPING_ID(A.n)", "GROUPING_ID(A.n, B.n)", "CHECKSUM_AGG(A.n)",
         "APPROX_COUNT_DISTINCT(A.n)", "MAX(CAST(A.n AS int))", "MAX(MAX(A.n)) OVER ()", "JSON_ARRAYAGG(A.n)", "JSON_OBJECTAGG(A.s: A.n)",
+        "PRODUCT(A.n)", "APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY A.n)", "APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY A.n)",
     ];
 
     /// <summary>Expressions the server simplifies to a column, which it then places in that column's object.</summary>

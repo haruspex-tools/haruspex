@@ -178,7 +178,7 @@ internal sealed partial class Generator(int seed)
 
         // Forms haruspex leaves unknown (docs/coverage.md): a clause, a statement's ending or a function.
         private static readonly string[] UnmodelledForms =
-            ["group-by-all", "for-xml-raw", "xmlnamespaces", "cume-dist", "sql-variant", "try-parse", "product"];
+            ["group-by-all", "for-xml-raw", "xmlnamespaces", "cume-dist", "sql-variant", "try-parse", "checksum-agg"];
 
         // ---- statements ---------------------------------------------------------------------------
 
@@ -252,7 +252,7 @@ internal sealed partial class Generator(int seed)
                 "cume-dist" => Node.Text("\nSELECT CUME_DIST() OVER (ORDER BY s.station_id) AS c1 FROM qm.station AS s;"),
                 "sql-variant" => Node.Text("\nSELECT CAST(SQL_VARIANT_PROPERTY(s.station_id, 'Precision') AS int) AS c1 FROM qm.station AS s;"),
                 "try-parse" => Node.Text("\nSELECT TRY_PARSE(s.name AS int) AS c1 FROM qm.station AS s;"),
-                "product" => Node.Text("\nSELECT PRODUCT(m.weight) AS c1 FROM qm.memo AS m;"),
+                "checksum-agg" => Node.Text("\nSELECT CHECKSUM_AGG(s.station_id) AS c1 FROM qm.station AS s;"),
                 _ => throw new InvalidOperationException(form),
             };
         }
@@ -778,11 +778,11 @@ internal sealed partial class Generator(int seed)
             Node Argument(Family f) => Expression(rows, f, MaxDepth - 1);
             var distinct = Roll() < 0.15 ? "DISTINCT " : "";
             Use("aggregate");
-            if (unmodelled == "product" && family.IsNumeric() && family != Family.Int)
+            if (unmodelled == "checksum-agg" && family == Family.Int)
             {
-                Use("unmodelled:product");
+                Use("unmodelled:checksum-agg");
                 unmodelled = null;
-                return Node.Expr(family, "PRODUCT(", Argument(family), ")");
+                return Node.Expr(family, "CHECKSUM_AGG(CAST(", Argument(Family.Bit), " AS int))");
             }
 
             if (family == Family.Json)
