@@ -60,6 +60,23 @@ The layout is esbuild's and Biome's, which solved this first:
   static. The haruspex binaries are linked against glibc, so npm 10.4 and later skip them under musl, and the launcher reads the C
   library from `process.report` as well, for an older npm that doesn't.
 
+## The IR package
+
+`ir/` is another package, `@haruspex.tools/ir`, with which a backend written outside haruspex reads the IR
+([writing a backend](../../docs/writing-a-backend.md),
+[decision 0206](../../docs/decisions/0206-a-backend-in-any-language-reads-the-ir-through-a-package.md)):
+
+| Package | Holds | Installed |
+|---|---|---|
+| `@haruspex.tools/ir` | the reader, its types and its helpers, the licence | by a backend's author |
+
+It holds no binary, so `pack-ir.mjs` packs it from a clone alone, at the version the `haruspex` package of the same commit has. No
+workflow runs that script, and `publish.mjs` refuses the package, until the maintainer settles its name and publishes it.
+
+`generate-ir.mjs` writes `ir/types.d.mts` and `ir/lib/schema.mjs` from the newest schema in `schemas/ir`. Run it after a change to
+the IR's schema, and read what changed in the types: a test fails while either file isn't what it writes. A rule the schema can't
+say goes in `ir/lib/rules.mjs` by hand, as it does in haruspex's own reader; `IrPackageReaderTests` fails until the two agree.
+
 ## The version
 
 A preview's packages share one version, `0.0.0-preview-<commit>`, the first eight hex digits of the commit the binaries were

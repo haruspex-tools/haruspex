@@ -72,6 +72,8 @@ links to is the one place that describes it.
 - **A test runs a function without a database:** [a test double](database-module.md#testing-with-a-double).
 - **The application calls the driver itself:** [the schemas alone](database-module.md#calling-the-driver-yourself), or
   `"json-schema"` in [`emit`](configuration.md#what-is-written-emit) for another language.
+- **The code haruspex writes isn't the code you want**, or is in the wrong language: [write a backend](writing-a-backend.md) that
+  reads the IR.
 - **The application's step should account for every key of a row:**
   [the mapping helper](layers.md#a-mapper-that-accounts-for-every-key).
 
@@ -140,6 +142,7 @@ A few words have a fixed meaning everywhere in the documentation.
 | [Decisions](decisions/README.md) | Each design decision, with its context, the alternatives and why they lost. |
 | [Release notes](releases/README.md) | What each release does and doesn't do, and its "Type changes": every rule that changed what haruspex claims. |
 | [The IR's format](../src/Haruspex.Ir/README.md) | `haruspex.ir.json`, the record of what was inferred and why, with its [JSON Schema](../schemas/ir/README.md). |
+| [Writing a backend](writing-a-backend.md) | Turning the IR into code of your own, with the npm package that reads it: the rules a backend keeps, and a whole one in a file. |
 | [The example application](../examples/greenhouse/README.md) | A TypeScript application calling its procedures through a generated module, compiled in CI. |
 | [Contributing](../CONTRIBUTING.md) | How to build, test and change haruspex, and the rules every change keeps. |
 | [Agent conventions](../AGENTS.md) | The extra rules for coding agents working in the repository. |
