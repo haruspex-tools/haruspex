@@ -122,6 +122,21 @@ function readRows(set: unknown): unknown {
 }
 
 /**
+ * A number as plain decimal text, its shortest digits with no exponent, which the server converts exactly. The driver would
+ * write a decimal of more than 15 digits as a double's whole number of its last place, which may be another number.
+ */
+function decimalText(value: number | null | undefined): string | null {
+  if (value === null || value === undefined) return null
+  const text = String(value)
+  const [, sign = '', whole = '', places = '', exponent = ''] = /^(-?)(\d+)(?:\.(\d+))?e([+-]\d+)$/.exec(text) ?? []
+  if (exponent === '') return text
+  const digits = whole + places
+  const point = whole.length + Number(exponent)
+  if (point <= 0) return `${sign}0.${'0'.repeat(-point)}${digits}`
+  return point >= digits.length ? sign + digits.padEnd(point, '0') : `${sign}${digits.slice(0, point)}.${digits.slice(point)}`
+}
+
+/**
  * Runs the query file queries/basket_card.sql.
  * Its result may be absent: the query returns nothing when no rows match (no-rows).
  * Why: haruspex explain queries/basket_card.sql
@@ -146,7 +161,7 @@ export async function productsUnder(db: Queryable, params: types.ProductsUnderPa
   const request = db.request()
   request.input('stmt', sql.NVarChar(sql.MAX), '-- Products at or under a price, cheapest first, a page at a time; every status when @status is NULL. Its one set is named,\n-- so its function returns { products }.\n-- @sets products\nSELECT p.product_id, p.sku, p.name, p.price\nFROM shop.product AS p\nWHERE p.price <= @max_price AND (p.status = @status OR @status IS NULL)\nORDER BY p.price, p.product_id\nOFFSET @skip ROWS FETCH NEXT @take ROWS ONLY;\n')
   request.input('params', sql.NVarChar(sql.MAX), '@max_price decimal(38,19), @status varchar(8), @skip bigint, @take bigint')
-  request.input('max_price', sql.Decimal(38, 19), p.max_price)
+  request.input('max_price', sql.VarChar(41), decimalText(p.max_price))
   request.input('status', sql.VarChar(8), p.status)
   request.input('skip', sql.BigInt, p.skip)
   request.input('take', sql.BigInt, p.take)

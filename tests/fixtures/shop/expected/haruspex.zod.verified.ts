@@ -65,7 +65,7 @@ export type ProductsUnderProductsRow = z.infer<typeof ProductsUnderProductsRowSc
 /** queries/products_under.sql: its parameters, checked before anything is sent. */
 export const ProductsUnderParamsSchema = z.strictObject({
   /**
-   * decimal(38,19) has 38 digits, more than a JavaScript number keeps, so a value of more than 15 digits is sent as the nearest double.
+   * decimal(38,19) has 38 digits, more than a JavaScript number keeps: one written with more than 15 may already be another number, and what is sent is the text JavaScript writes it as.
    * decimal(38,19) runs from -9999999999999999999.9999999999999999999 to 9999999999999999999.9999999999999999999, and the bounds checked are the least and greatest numbers JavaScript writes inside that.
    */
   max_price: z.number().min(-9999999999999998000).max(9999999999999998000).refine((value) => isMultipleOf(value, 1n, -19), { error: "Not a multiple of 0.0000000000000000001" }).nullable(),

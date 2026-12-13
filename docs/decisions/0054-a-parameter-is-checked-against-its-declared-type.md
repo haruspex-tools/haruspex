@@ -3,7 +3,8 @@
 **Date:** 16 Nov 2026
 
 **Amended** by [decision 0202](0202-a-decimal-sent-is-held-to-its-places-exactly.md): the Zod module checks a decimal's places
-exactly, where it had a tolerance.
+exactly, where it had a tolerance. And by [decision 0204](0204-a-number-sent-to-a-decimal-is-its-shortest-text.md): a decimal's range is checked exactly
+too, and one of more than 15 digits is sent as text.
 
 **Decision.** A procedure's parameter keeps its declared type's facts in the IR (a length, digits, a range), in the
 database's default collation, as a column of that type would. They are true of the value inside the body, since SQL Server

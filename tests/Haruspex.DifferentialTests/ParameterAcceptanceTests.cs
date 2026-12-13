@@ -32,6 +32,10 @@ public class ParameterAcceptanceTests(SqlServerFixture server)
     private static Case Of(string declared, string type, object? value, Expected expected, params object[] args) =>
         new(declared, new MssqlDriver.Typed(type, value, args.Length == 0 ? null : args), expected);
 
+    /// <summary>A decimal of more than 15 digits, or a <c>money</c>, which a generated function sends as text.</summary>
+    private static Case Wide(string declared, double value, Expected expected, int precision, int scale) =>
+        new(declared, MssqlDriver.DecimalSent(value, precision, scale), expected);
+
     private static readonly Case[] Cases =
     [
         Of("nvarchar(5)", "NVarChar", "abcde", Expected.Kept, 5),
@@ -58,26 +62,26 @@ public class ParameterAcceptanceTests(SqlServerFixture server)
         Of("decimal(5,2)", "Decimal", 0.01, Expected.Kept, 5, 2),
         Of("decimal(5,2)", "Decimal", 1.0500000000000003, Expected.Changed, 5, 2),
         Of("decimal(5,2)", "Decimal", 1.05, Expected.Kept, 5, 2),
-        Of("decimal(18,6)", "Decimal", 2390270291.3619576, Expected.Changed, 18, 6),
-        Of("decimal(18,6)", "Decimal", 2390270291.361957, Expected.Kept, 18, 6),
-        Of("decimal(18,6)", "Decimal", 2390270291.361958, Expected.Kept, 18, 6),
+        Wide("decimal(18,6)", 2390270291.3619576, Expected.Changed, 18, 6),
+        Wide("decimal(18,6)", 2390270291.361957, Expected.Kept, 18, 6),
+        Wide("decimal(18,6)", 2390270291.361958, Expected.Kept, 18, 6),
         Of("decimal(9,7)", "Decimal", 1e-7, Expected.Kept, 9, 7),
         Of("decimal(9,7)", "Decimal", 1.5e-7, Expected.Changed, 9, 7),
-        Of("decimal(38,0)", "Decimal", 1e21, Expected.Kept, 38, 0),
-        Of("money", "Decimal", 18327737855.72499, Expected.Changed, 19, 4),
-        Of("money", "Decimal", 18327737855.7249, Expected.Kept, 19, 4),
-        Of("money", "Decimal", 18327737855.725, Expected.Kept, 19, 4),
+        Wide("decimal(38,0)", 1e21, Expected.Kept, 38, 0),
+        Wide("money", 18327737855.72499, Expected.Changed, 19, 4),
+        Wide("money", 18327737855.7249, Expected.Kept, 19, 4),
+        Wide("money", 18327737855.725, Expected.Kept, 19, 4),
         Of("smallmoney", "Decimal", 1.0500000000000003, Expected.Changed, 10, 4),
-        Of("money", "Decimal", 1.2345, Expected.Kept, 19, 4),
-        Of("money", "Decimal", 1.23456, Expected.Changed, 19, 4),
+        Wide("money", 1.2345, Expected.Kept, 19, 4),
+        Wide("money", 1.23456, Expected.Changed, 19, 4),
         Of("smallmoney", "Decimal", 214748.3647, Expected.Kept, 10, 4),
         Of("smallmoney", "Decimal", 214748.3648, Expected.Changed, 10, 4),
 
         // Past the type's range by less than a double can say: its own bound at the nearest double, which the server changes or refuses.
-        Of("decimal(38,37)", "Decimal", 10, Expected.Changed, 38, 37),
-        Of("decimal(20,10)", "Decimal", 10000000000, Expected.Changed, 20, 10),
-        Of("money", "Decimal", 922337203685477.6, Expected.Changed, 19, 4),
-        Of("money", "Decimal", -922337203685477.6, Expected.Changed, 19, 4),
+        Wide("decimal(38,37)", 10, Expected.Changed, 38, 37),
+        Wide("decimal(20,10)", 10000000000, Expected.Changed, 20, 10),
+        Wide("money", 922337203685477.6, Expected.Changed, 19, 4),
+        Wide("money", -922337203685477.6, Expected.Changed, 19, 4),
         Of("tinyint", "TinyInt", 255, Expected.Kept),
         Of("tinyint", "TinyInt", 256, Expected.Changed),
         Of("tinyint", "TinyInt", -1, Expected.Changed),
@@ -221,6 +225,7 @@ public class ParameterAcceptanceTests(SqlServerFixture server)
         {
             MssqlDriver.BigIntValue big => big.BigInt,
             MssqlDriver.JsValue => null,
+            MssqlDriver.NumberAsText wide => wide.AsText,
             bool b => b ? "1" : "0",
             IFormattable number => number.ToString(null, CultureInfo.InvariantCulture),
             _ => sent?.ToString(),

@@ -172,6 +172,85 @@ internal static class MssqlPrinter
 
         """;
 
+    /// <summary>
+    /// <see cref="TableBuilding"/> for a module where some column is sent as text: a column names the helper its numbers go through, and
+    /// the rest of the helper is the same.
+    /// </summary>
+    private static readonly string ConvertingTableBuilding = TableBuilding
+        .Replace("(() => sql.ISqlType)])[],", "(() => sql.ISqlType), ((value: number) => string | null)?])[],", StringComparison.Ordinal)
+        .Replace(
+            "  for (const row of rows) value.rows.add(...columns.map(([column]) => cell(row[column])))\n",
+            """
+              for (const row of rows) {
+                value.rows.add(
+                  ...columns.map(([column, , convert]) => {
+                    const given = row[column]
+                    return convert && typeof given === 'number' ? convert(given) : cell(given)
+                  }),
+                )
+              }
+
+            """,
+            StringComparison.Ordinal);
+
+    /// <summary>How a decimal of more than 15 digits is sent: written when some function sends one.</summary>
+    private const string DecimalSending = """
+
+        /**
+         * A number as plain decimal text, its shortest digits with no exponent, which the server converts exactly. The driver would
+         * write a decimal of more than 15 digits as a double's whole number of its last place, which may be another number.
+         */
+        function decimalText(value: number | null | undefined): string | null {
+          if (value === null || value === undefined) return null
+          const text = String(value)
+          const [, sign = '', whole = '', places = '', exponent = ''] = /^(-?)(\d+)(?:\.(\d+))?e([+-]\d+)$/.exec(text) ?? []
+          if (exponent === '') return text
+          const digits = whole + places
+          const point = whole.length + Number(exponent)
+          if (point <= 0) return `${sign}0.${'0'.repeat(-point)}${digits}`
+          return point >= digits.length ? sign + digits.padEnd(point, '0') : `${sign}${digits.slice(0, point)}.${digits.slice(point)}`
+        }
+
+        """;
+
+    /// <summary>How a money OUTPUT parameter is sent: written, after <see cref="DecimalSending"/>, when some function has one.</summary>
+    private const string MoneySending = """
+
+        /**
+         * A money as the 8 bytes it is, a whole number of ten-thousandths, for an OUTPUT parameter, whose text would come back cut to two
+         * places. The whole number is read from the value's text, never multiplied out.
+         */
+        function moneyBytes(value: number | null | undefined): Buffer | null {
+          const text = decimalText(value)
+          if (text === null) return null
+          const [whole = '', places = ''] = text.split('.')
+          const bytes = Buffer.alloc(8)
+          bytes.writeBigInt64BE(BigInt(whole + places.padEnd(4, '0')))
+          return bytes
+        }
+
+        """;
+
+    /// <summary>How an OUTPUT decimal sent as text is read: written when some function has one.</summary>
+    private const string DecimalReading = """
+
+        /** An OUTPUT decimal's text as the number nearest it. Anything else, NULL or a number, is left for the schema to check. */
+        function fromDecimalText(value: unknown): unknown {
+          return typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : value
+        }
+
+        """;
+
+    /// <summary>How a money OUTPUT parameter's bytes are read: written when some function has one.</summary>
+    private const string MoneyReading = """
+
+        /** An OUTPUT money's 8 bytes as the number nearest it. Anything else, NULL or a number, is left for the schema to check. */
+        function fromMoneyBytes(value: unknown): unknown {
+          return Buffer.isBuffer(value) && value.length === 8 ? Number(`${value.readBigInt64BE().toString()}e-4`) : value
+        }
+
+        """;
+
     /// <summary>The module as text.</summary>
     /// <param name="functions">The functions, in the module's order.</param>
     /// <param name="document">The document they were planned from, whose version and source the header says.</param>
@@ -205,7 +284,18 @@ internal static class MssqlPrinter
         if (functions.Any(f => f.Results?.Contains(IrEncoding.Rowset) == true))
             output.Append(RowsReading);
         if (functions.Any(f => f.Bindings.Any(b => b.Table is not null)))
-            output.Append(TableBuilding);
+            output.Append(functions.Any(f => f.Bindings.Any(b => b.Table?.Columns.Any(c => Sending(c.Type) is not null) == true)) ? ConvertingTableBuilding : TableBuilding);
+        var bound = functions.SelectMany(f => f.Bindings).ToList();
+        var sent = bound.Select(b => b.Type).Concat(bound.SelectMany(b => b.Table?.Columns.Select(c => c.Type) ?? [])).Select(t => t?.Conversion).ToHashSet();
+        var received = bound.Where(b => b.IsOutput).Select(b => b.Type?.Conversion).ToHashSet();
+        if (sent.Contains(Conversion.Text) || sent.Contains(Conversion.MoneyBytes))
+            output.Append(DecimalSending);
+        if (sent.Contains(Conversion.MoneyBytes))
+            output.Append(MoneySending);
+        if (received.Contains(Conversion.Text))
+            output.Append(DecimalReading);
+        if (received.Contains(Conversion.MoneyBytes))
+            output.Append(MoneyReading);
         foreach (var function in functions)
             Function(output, function, options.RefusesExtraResultSets, IrFieldText.Of(document, function.Procedure, options.Comments));
         return output.ToString();
@@ -324,7 +414,7 @@ internal static class MssqlPrinter
 
         if (function.HasOutput)
         {
-            output.Append("  const output = await checked(").Append(SchemaModuleNames.OutputSchema(name)).Append(", response.output, ")
+            output.Append("  const output = await checked(").Append(SchemaModuleNames.OutputSchema(name)).Append(", ").Append(Received(function)).Append(", ")
                 .Append(Fail(id, "the OUTPUT parameters")).Append(")\n");
         }
 
@@ -399,6 +489,30 @@ internal static class MssqlPrinter
         "(issues) => new ResultError(" + id + ", " + Quoted(part) + ", issues" + (sets ? ", true" : "") + ")";
 
     /// <summary>
+    /// The <c>OUTPUT</c> parameters' values as their schema reads them: as the driver hands them over, but for one bound as text or
+    /// bytes, which is read back as a number. One left out isn't there to read, and must not become a key.
+    /// </summary>
+    private static string Received(MssqlFunction function)
+    {
+        var read = function.Bindings.Where(b => b is { IsOutput: true, Type.Conversion: not Conversion.None }).Select(b =>
+        {
+            var key = Quoted(b.Key);
+            var (name, value) = IrIdentifiers.IsIdentifier(b.Key) ? (b.Key, "response.output." + b.Key) : (key, $"response.output[{key}]");
+            var entry = $"{name}: {(b.Type is { Conversion: Conversion.Text } ? "fromDecimalText" : "fromMoneyBytes")}({value})";
+            return b.OnlyWhenGiven ? $"...({key} in response.output ? {{ {entry} }} : {{}})" : entry;
+        }).ToList();
+        return read.Count == 0 ? "response.output" : $"{{ ...response.output, {string.Join(", ", read)} }}";
+    }
+
+    /// <summary>The helper that makes what a value is sent as, or null for one sent as it is.</summary>
+    private static string? Sending(DriverType? type) => type?.Conversion switch
+    {
+        Conversion.Text => "decimalText",
+        Conversion.MoneyBytes => "moneyBytes",
+        _ => null,
+    };
+
+    /// <summary>
     /// How one parameter is bound: <c>input</c>, or <c>output</c> so that its value comes back; only when given, for one the
     /// caller may leave out (<see cref="Binding.OnlyWhenGiven"/>).
     /// </summary>
@@ -407,8 +521,8 @@ internal static class MssqlPrinter
         var key = Quoted(binding.Key);
         var value = "p" + (IrIdentifiers.IsIdentifier(binding.Key) ? "." + binding.Key : "[" + key + "]");
         var call = binding.Table is { } table
-            ? $"request.input({key}, table({Quoted(table.Schema)}, {Quoted(table.Name)}, [{string.Join(", ", table.Columns.Select(c => $"[{Quoted(c.Name)}, {Type(c.Type)}]"))}], {value}))"
-            : $"request.{(binding.IsOutput ? "output" : "input")}({key}, {(binding.Type is { } type ? Type(type) + ", " : "")}{value})";
+            ? $"request.input({key}, table({Quoted(table.Schema)}, {Quoted(table.Name)}, [{string.Join(", ", table.Columns.Select(c => $"[{Quoted(c.Name)}, {Type(c.Type)}{(Sending(c.Type) is { } convert ? ", " + convert : "")}]"))}], {value}))"
+            : $"request.{(binding.IsOutput ? "output" : "input")}({key}, {(binding.Type is { } type ? Type(type) + ", " : "")}{(Sending(binding.Type) is { } convert ? $"{convert}({value})" : value)})";
         return binding.OnlyWhenGiven ? $"if ({value} !== undefined) {call}" : call;
     }
 

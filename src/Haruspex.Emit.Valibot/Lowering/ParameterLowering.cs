@@ -291,7 +291,7 @@ internal static class ParameterLowering
         if (scalar.Format == IrFormat.Float)
             return new Noted(code, new ValibotNote($"{scalar.Sql ?? "The number"} is binary floating point, so a value is sent as the nearest one it holds."));
         return scalar.Facets?.Digits is { Precision: > 15 } digits
-            ? new Noted(code, new ValibotNote($"{scalar.Sql ?? "The decimal"} has {digits.Precision.ToString(CultureInfo.InvariantCulture)} digits, more than a JavaScript number keeps, so a value of more than 15 digits is sent as the nearest double.", ValibotCaveat.Doubles))
+            ? new Noted(code, new ValibotNote($"{scalar.Sql ?? "The decimal"} has {digits.Precision.ToString(CultureInfo.InvariantCulture)} digits, more than a JavaScript number keeps: one written with more than 15 may already be another number, and what is sent is the text JavaScript writes it as.", ValibotCaveat.Doubles))
             : code;
     }
 }

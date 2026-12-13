@@ -42,7 +42,7 @@ export const PriceBandParamsSchema = v.strictObject({
   lowest: v.nullable(v.pipe(v.number(), v.finite(), v.minValue(-9999999.99), v.maxValue(9999999.99), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01"))),
   highest: v.optional(v.nullable(v.pipe(v.number(), v.finite(), v.minValue(-9999999.99), v.maxValue(9999999.99), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01")))),
   /**
-   * money has 19 digits, more than a JavaScript number keeps, so a value of more than 15 digits is sent as the nearest double.
+   * money has 19 digits, more than a JavaScript number keeps: one written with more than 15 may already be another number, and what is sent is the text JavaScript writes it as.
    * money runs from -922337203685477.5808 to 922337203685477.5807, and the bounds checked are the least and greatest numbers JavaScript writes inside that.
    */
   rate: v.optional(v.nullable(v.pipe(v.number(), v.finite(), v.minValue(-922337203685477.5), v.maxValue(922337203685477.5), v.check((value) => isMultipleOf(value, 1n, -4), "Not a multiple of 0.0001")))),
