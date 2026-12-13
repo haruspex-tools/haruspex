@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using DotNet.Testcontainers.Containers;
 using Haruspex.DifferentialTests.Server;
@@ -54,6 +55,14 @@ public sealed class SqlServerFixture : IAsyncLifetime
     private readonly ConcurrentDictionary<string, Lazy<Task<IReadOnlyList<ObservedResultSet>>>> observations = new(StringComparer.Ordinal);
 
     private readonly RoomPool rooms;
+
+    // The databases the CLR observations run in, with an assembly created in them.
+    private readonly ClrRooms clrRooms;
+
+    // One CREATE DATABASE at a time. The server makes them one at a time anyway, each holding the model database, and fails one
+    // that has waited 20 seconds for it (error 1807, seen on 11 Dec 2026 with several runs on a server), so a run waits here,
+    // where a wait costs no statement its timeout.
+    private readonly SemaphoreSlim creation = new(1, 1);
 
     // Everything the fixture sets up, done by the first test that needs the server, once.
     private readonly Lazy<Task> ready;
@@ -121,6 +130,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
         // As many rooms as tests run at once (xunit's default, a thread a processor), so a write session waits only for a
         // room's first deploy.
         rooms = new(Math.Max(2, Environment.ProcessorCount), Patience, MakeRoomAsync);
+        clrRooms = new(this, Math.Max(2, Environment.ProcessorCount), Patience);
     }
 
     /// <summary>Databases of earlier runs found at the start and less than a day old, so not dropped (see <see cref="DropLeftoversAsync"/>).</summary>
@@ -193,6 +203,8 @@ public sealed class SqlServerFixture : IAsyncLifetime
         finally
         {
             rooms.Dispose();
+            clrRooms.Dispose();
+            creation.Dispose();
             if (container is not null)
             {
                 // A server that stopped during the tests fails them with connection errors that don't say why; its log does.
@@ -290,17 +302,37 @@ public sealed class SqlServerFixture : IAsyncLifetime
     {
         await RequireAsync().ConfigureAwait(false);
         var room = await rooms.EnterAsync(token).ConfigureAwait(false);
-        var connection = new SqlConnection(WriteConnectionString(room.Database));
+        try
+        {
+            return await WriteInAsync(room.Database, room, token).ConfigureAwait(false);
+        }
+        catch
+        {
+            room.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>A room no other session is given until it is disposed, for a test of what one write session leaves the next.</summary>
+    internal async Task<RoomPool.Room> RoomAsync(CancellationToken token)
+    {
+        await RequireAsync().ConfigureAwait(false);
+        return await rooms.EnterAsync(token).ConfigureAwait(false);
+    }
+
+    /// <summary>A write session in the room <paramref name="database"/>, which its caller holds; disposing the session disposes <paramref name="pass"/>.</summary>
+    internal async Task<WriteSession> WriteInAsync(string database, IDisposable? pass, CancellationToken token)
+    {
+        var connection = new SqlConnection(WriteConnectionString(database));
         try
         {
             await connection.OpenAsync(token).ConfigureAwait(false);
             var transaction = (SqlTransaction)await connection.BeginTransactionAsync(token).ConfigureAwait(false);
-            return new WriteSession(connection, transaction, room);
+            return new WriteSession(connection, transaction, pass);
         }
         catch
         {
             await connection.DisposeAsync().ConfigureAwait(false);
-            room.Dispose();
             throw;
         }
     }
@@ -337,7 +369,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
         return System.Text.Json.JsonSerializer.Serialize(new
         {
             server = comma < 0 ? source : source[..comma],
-            port = comma < 0 ? 1433 : int.Parse(source[(comma + 1)..], System.Globalization.CultureInfo.InvariantCulture),
+            port = comma < 0 ? 1433 : int.Parse(source[(comma + 1)..], CultureInfo.InvariantCulture),
             user = builder.UserID,
             password = builder.Password,
             database = builder.InitialCatalog,
@@ -367,6 +399,38 @@ public sealed class SqlServerFixture : IAsyncLifetime
         await CreateAsync(name, collation).ConfigureAwait(false);
         var connection = new SqlConnectionStringBuilder(server) { InitialCatalog = name, Pooling = false, ApplicationName = "haruspex-tests-scratch" };
         return new ScratchDatabase(connection.ConnectionString, () => DropAsync(name));
+    }
+
+    /// <summary>A database with the CLR assembly created in it, the calling test's own until it is disposed (<see cref="ClrRooms"/>).</summary>
+    /// <param name="collation">As <see cref="ScratchAsync"/>'s.</param>
+    internal Task<ClrDatabase> ClrAsync(string? collation = null) => clrRooms.EnterAsync(collation);
+
+    /// <summary>
+    /// What the server recorded, in the last two minutes, of the connections it ended or could not read, the latest first: every
+    /// client's, as it does not say whose they were. Asking never fails; if the server can't be asked, the answer says why.
+    /// </summary>
+    internal string EndedConnections()
+    {
+        try
+        {
+            using var connection = new SqlConnection(new SqlConnectionStringBuilder(server) { InitialCatalog = "master" }.ConnectionString);
+            connection.Open();
+            using var command = new SqlCommand("""
+                SELECT TOP (10) CONVERT(nvarchar(max), IIF(CHARINDEX(N'<Stack>', r.record) > 0, LEFT(r.record, CHARINDEX(N'<Stack>', r.record) - 1), r.record))
+                FROM sys.dm_os_ring_buffers AS r CROSS JOIN sys.dm_os_sys_info AS i
+                WHERE r.ring_buffer_type = N'RING_BUFFER_CONNECTIVITY' AND i.ms_ticks - r.timestamp < 120000
+                ORDER BY r.timestamp DESC;
+                """, connection);
+            using var reader = command.ExecuteReader();
+            var records = new List<string>();
+            while (reader.Read())
+                records.Add(reader.GetString(0));
+            return records.Count == 0 ? "The server recorded no connection ended in the last two minutes." : "The server's record of the last two minutes, every client's connections:\n" + string.Join("\n", records);
+        }
+        catch (SqlException e)
+        {
+            return "The server's record could not be read: " + e.Message;
+        }
     }
 
     /// <summary>Validates a run's output against the IR (<see cref="IrValidator"/>).</summary>
@@ -415,7 +479,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
         try
         {
-            RecentLeftovers = await DropLeftoversAsync().ConfigureAwait(false);
+            RecentLeftovers = await DropLeftoversAsync(DatabasePrefix, TimeSpan.FromDays(1)).ConfigureAwait(false);
 
             // DisposeAsync is not always reached when the process is stopped by SIGTERM (an IDE's stop button,
             // `timeout`, `docker stop`), so the databases are also dropped then, and at process exit. The handlers are
@@ -501,7 +565,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// taken its list none is created: the check and the naming are one step, so no CREATE can slip in between the drop's
     /// list and its end (seen on 25 Nov 2026: rooms a SIGTERM caught while being made were left behind).
     /// </summary>
-    private async Task CreateAsync(string name, string? collation = null)
+    internal async Task CreateAsync(string name, string? collation = null)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (creating)
@@ -513,7 +577,21 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
         try
         {
-            await ExecuteOnMasterAsync($"CREATE DATABASE {Quote(name)}{(collation is null ? "" : " COLLATE " + collation)};").ConfigureAwait(false);
+            await creation.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                lock (creating)
+                {
+                    if (stopping)
+                        throw new InvalidOperationException("The test run is stopping, so no database is made.");
+                }
+
+                await ExecuteOnMasterAsync($"CREATE DATABASE {Quote(name)}{(collation is null ? "" : " COLLATE " + collation)};").ConfigureAwait(false);
+            }
+            finally
+            {
+                creation.Release();
+            }
         }
         finally
         {
@@ -589,11 +667,15 @@ public sealed class SqlServerFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// Drops databases left by earlier runs whose process was killed before it could drop them. Only ones more
-    /// than a day old, so a run going on at the same time against the same server keeps its database. Returns the
-    /// younger ones, which the tests name as a warning so a leftover is noticed at once.
+    /// Drops databases left by earlier runs whose process was killed before it could drop them, and withdraws the trust of
+    /// any assembly they left. Only ones older than <paramref name="age"/>, a day when a run starts, so a run going on at the
+    /// same time against the same server keeps its database. Returns the younger ones, which the tests name as a warning so a
+    /// leftover is noticed at once.
     /// </summary>
-    private async Task<IReadOnlyList<string>> DropLeftoversAsync()
+    /// <param name="prefix">How the names begin.</param>
+    /// <param name="age">How old one must be to be dropped.</param>
+    /// <returns>The databases not dropped, as they are not that old.</returns>
+    internal async Task<IReadOnlyList<string>> DropLeftoversAsync(string prefix, TimeSpan age)
     {
         var leftovers = new List<string>();
         var recent = new List<string>();
@@ -601,9 +683,10 @@ public sealed class SqlServerFixture : IAsyncLifetime
         {
             await connection.OpenAsync().ConfigureAwait(false);
             await using var command = new SqlCommand(
-                "SELECT name, CASE WHEN create_date < DATEADD(day, -1, GETDATE()) THEN 1 ELSE 0 END FROM sys.databases WHERE name LIKE @prefix AND source_database_id IS NULL ORDER BY name;",
+                "SELECT name, CASE WHEN create_date < DATEADD(second, -@age, GETDATE()) THEN 1 ELSE 0 END FROM sys.databases WHERE name LIKE @prefix AND source_database_id IS NULL ORDER BY name;",
                 connection);
-            command.Parameters.AddWithValue("@prefix", DatabasePrefix.Replace("_", "[_]", StringComparison.Ordinal) + "%");
+            command.Parameters.AddWithValue("@prefix", prefix.Replace("_", "[_]", StringComparison.Ordinal) + "%");
+            command.Parameters.AddWithValue("@age", (int)age.TotalSeconds);
             await using var reader = await command.ExecuteReaderAsync().ConfigureAwait(false);
             while (await reader.ReadAsync().ConfigureAwait(false))
                 (reader.GetInt32(1) == 1 ? leftovers : recent).Add(reader.GetString(0));
@@ -611,9 +694,33 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
         foreach (var name in leftovers)
             await DropAsync(name).ConfigureAwait(false);
+
+        // And the trust of any assembly whose database a killed run dropped without withdrawing it.
+        await ExecuteOnMasterAsync(WithdrawTrusts(string.Create(
+            CultureInfo.InvariantCulture,
+            $"description LIKE N'{prefix.TrimEnd('_').Replace("_", "[_]", StringComparison.Ordinal)}%' AND create_date < DATEADD(second, -{(int)age.TotalSeconds}, SYSUTCDATETIME())"))).ConfigureAwait(false);
         return recent;
     }
 
+    /// <summary>
+    /// A batch that withdraws the server's trust of every assembly <paramref name="which"/> finds. Another run may withdraw one
+    /// first, and <c>sp_drop_trusted_assembly</c> of a hash not trusted is error 10346, which is no failure here (observed:
+    /// <c>A_hash_another_run_withdrew_first_is_withdrawn_again_without_an_error</c>).
+    /// </summary>
+    private static string WithdrawTrusts(string which) => $"""
+        DECLARE @trusted varbinary(64);
+        WHILE 1 = 1
+        BEGIN
+            SET @trusted = (SELECT TOP (1) hash FROM sys.trusted_assemblies WHERE {which});
+            IF @trusted IS NULL BREAK;
+            {ClrRoom.Withdraw("@trusted")}
+        END;
+        """;
+
+    /// <summary>
+    /// Drops a database of the tests', its snapshot first, and then withdraws the trust of the assembly made for it, which is
+    /// described by the database's name (<see cref="ClrRoom"/>): whatever drops the database withdraws it, and no other's.
+    /// </summary>
     private async Task DropAsync(string name)
     {
         // Tests may still be running when SIGTERM starts the drop, and one of them can take the single user's place
@@ -637,6 +744,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
                     EXEC (@kill);
                     EXEC (@drop);
                     IF DB_ID(N'{literal}') IS NOT NULL BEGIN ALTER DATABASE {Quote(name)} SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE {Quote(name)}; END;
+                    {WithdrawTrusts($"description = N'{literal}'")}
                     """).ConfigureAwait(false);
                 return;
             }

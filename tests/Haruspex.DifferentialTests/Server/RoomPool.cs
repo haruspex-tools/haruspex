@@ -44,7 +44,7 @@ internal sealed class RoomPool : IDisposable
 
     /// <summary>
     /// A room of the caller's own until it disposes the result: one given back earlier if there is one, else a new one if fewer
-    /// than <see cref="Limit"/> have been made, else the next given back.
+    /// than <see cref="Limit"/> stand, else the next given back or given up.
     /// </summary>
     public async Task<Room> EnterAsync(CancellationToken token)
     {
@@ -54,7 +54,7 @@ internal sealed class RoomPool : IDisposable
                 $"Waited {Patience.TotalMinutes} minutes for one of the {Limit} write databases. Is a test holding {Limit} write sessions and asking for another?");
         }
 
-        // A place is held, so either a room is free or fewer than Limit have been made: every room made and not free is held
+        // A place is held, so either a room is free or fewer than Limit stand: every room made, not given up and not free is held
         // by a session that holds a place.
         if (free.TryTake(out var name))
             return new Room(name, this);
@@ -91,6 +91,13 @@ internal sealed class RoomPool : IDisposable
         {
             if (Interlocked.Exchange(ref left, 1) == 0)
                 pool.Leave(Database);
+        }
+
+        /// <summary>Gives up the room rather than give it back: no session is given it again, and another may be made in its place.</summary>
+        public void GiveUp()
+        {
+            if (Interlocked.Exchange(ref left, 1) == 0)
+                pool.places.Release();
         }
     }
 }

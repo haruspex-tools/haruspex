@@ -235,31 +235,13 @@ public class CatalogueSweepGridTests(SqlServerFixture server)
             .Where(c => ScalarType.Parse(c.Type) is not { } type || !SqlTypes.IsModelled(type.Type))
             .Any(c => System.Text.RegularExpressions.Regex.IsMatch(expression, $@"\b{c.Name}\b"));
 
-    /// <summary>
-    /// The type SQL Server describes for each query's one column, or <c>!</c> and the error it gives: each described on its own,
-    /// since an error fails its whole query, in one batch.
-    /// </summary>
+    /// <summary>The type SQL Server describes for each query's one column, or <c>!</c> and the error it gives (<see cref="DescribedQueries"/>).</summary>
     private async Task<string[]> Describe(List<string> queries)
     {
-        var batch = new StringBuilder("SET NOCOUNT ON; DECLARE @r TABLE (n int NOT NULL, t nvarchar(200) NULL, e int NULL);\n");
-        for (var i = 0; i < queries.Count; i++)
-        {
-            var query = queries[i].Replace("'", "''", StringComparison.Ordinal);
-            batch.Append(CultureInfo.InvariantCulture, $"INSERT INTO @r SELECT TOP (1) {i}, system_type_name, error_number FROM sys.dm_exec_describe_first_result_set(N'{query}', NULL, 0) ORDER BY column_ordinal;\n");
-        }
-
-        batch.Append("SELECT CONCAT(n, ' ', ISNULL(t, CONCAT('!', e))) AS c FROM @r ORDER BY n;");
-        var outcome = await ObservedCall.Run(server, [CatalogueSweep.Table], batch.ToString());
-        Assert.Null(outcome.Error);
-        var types = new string[queries.Count];
-        if (queries.Count == 0)
-            return types;
-        foreach (var line in outcome.Sets[0]["c: ".Length..].Split(';'))
-        {
-            var space = line.IndexOf(' ', StringComparison.Ordinal);
-            types[int.Parse(line[..space], CultureInfo.InvariantCulture)] = line[(space + 1)..];
-        }
-
-        return types;
+        var token = TestContext.Current.CancellationToken;
+        await using var session = await server.WriteAsync(token);
+        await using (var table = session.Command(CatalogueSweep.Table))
+            await table.ExecuteNonQueryAsync(token);
+        return await DescribedQueries.DescribeAsync(session, queries);
     }
 }
