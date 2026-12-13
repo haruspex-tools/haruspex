@@ -3,6 +3,7 @@ using Haruspex.Config;
 using Haruspex.Diagnostics;
 using Haruspex.Emit.JsonSchema;
 using Haruspex.Emit.Mssql;
+using Haruspex.Emit.Types;
 using Haruspex.Emit.TypeScript;
 using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
@@ -45,6 +46,7 @@ internal static class SplitModules
         {
             Emitter.Zod => Named(ZodEmitter.Emit(document, new ZodOptions { Objects = strict ? ZodObjects.Strict : ZodObjects.Strip, SharedModule = ZodSpecifier(IrModules.Shared), Comments = config.Comments }, modules), ZodSuffix),
             Emitter.Valibot => Named(ValibotEmitter.Emit(document, new ValibotOptions { Objects = strict ? ValibotObjects.Strict : ValibotObjects.Strip, SharedModule = ValibotSpecifier(IrModules.Shared), Comments = config.Comments }, modules), ValibotSuffix),
+            Emitter.Types => Named(TypesEmitter.Emit(document, new TypesOptions { SharedModule = TypesSpecifier(IrModules.Shared), Comments = config.Comments }, modules), TypesSuffix),
             Emitter.JsonSchema => Named(JsonSchemaEmitter.Emit(document, new JsonSchemaOptions { Objects = strict ? JsonSchemaObjects.Strict : JsonSchemaObjects.Strip, SharedDocument = IrModules.Shared + JsonSchemaSuffix, Comments = config.Comments }, modules), JsonSchemaSuffix),
             Emitter.Mssql => Named(
                 MssqlEmitter.Emit(document, new MssqlOptions { ServerOnly = config.ServerOnly, IsReserved = TypeScriptNames.IsReserved, RefusesExtraResultSets = strict, Comments = config.Comments }, modules, config.Emitters.Contains(Emitter.Valibot) ? ValibotSpecifier : ZodSpecifier),
@@ -60,6 +62,9 @@ internal static class SplitModules
     /// <summary>What follows a module's name in its Valibot file's: <c>sales.valibot.ts</c>.</summary>
     private const string ValibotSuffix = ".valibot.ts";
 
+    /// <summary>What follows a module's name in its file of plain types: <c>sales.types.ts</c>.</summary>
+    private const string TypesSuffix = ".types.ts";
+
     private const string JsonSchemaSuffix = ".jsonschema.json";
 
     private const string MssqlSuffix = ".mssql.ts";
@@ -69,6 +74,9 @@ internal static class SplitModules
 
     /// <summary>How a module's Valibot file is imported from beside it, as <see cref="ZodSpecifier"/> a Zod file.</summary>
     private static string ValibotSpecifier(string module) => $"./{module}.valibot.js";
+
+    /// <summary>How a module's file of plain types is imported from beside it, as <see cref="ZodSpecifier"/> a Zod file.</summary>
+    private static string TypesSpecifier(string module) => $"./{module}.types.js";
 
     /// <summary>An emitter's files by module, each named after its module, the modules in ordinal order and the shared file last.</summary>
     private static Outcome<EquatableArray<EmittedFile>> Named(Outcome<EquatableMap<string, string>> emitted, string suffix) =>

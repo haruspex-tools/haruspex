@@ -72,6 +72,8 @@ internal static class ZodPrinter
             output.Append(TypeScriptHelpers.MultipleOfHelper);
         if (module.JsonTypeHelper)
             output.Append(TypeScriptHelpers.JsonTypeHelper);
+        if (module.JsonTypeRefusalHelper)
+            output.Append(TypeScriptHelpers.JsonTypeRefusalHelper);
         if (module.Folds is { Count: > 0 } folds)
         {
             output.Append(TypeScriptHelpers.CanonicalHelper).Append("const folds = {\n");
@@ -148,6 +150,8 @@ internal static class ZodPrinter
             ZodExpression.MultipleOfStep step => "(value) => " + ZodModule.MultipleOfHelperName + "(value, " + step.Digits + "n, " + step.Exponent.ToString(CultureInfo.InvariantCulture) + ")",
             ZodExpression.JsonTypeKeeps => "(text) => " + ZodModule.JsonTypeHelperName + "(text) === undefined",
             ZodExpression.JsonTypeChange => "(issue) => " + ZodModule.JsonTypeHelperName + "(String(issue.input))",
+            ZodExpression.JsonTypeRefusesNothing => "(text) => " + ZodModule.JsonTypeRefusalHelperName + "(text) === undefined",
+            ZodExpression.JsonTypeRefusal => "(issue) => " + ZodModule.JsonTypeRefusalHelperName + "(String(issue.input))",
             ZodExpression.PowerOfTen power => power.Exponent == 0 ? "1" : "1e" + power.Exponent.ToString(CultureInfo.InvariantCulture),
             ZodExpression.ArrayLiteral array => "[" + List(array.Items) + "]",
             ZodExpression.ObjectLiteral obj => "{ " + string.Join(", ", obj.Properties.Select(p => Key(p.Key) + ": " + Expression(p.Value))) + " }",

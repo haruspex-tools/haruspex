@@ -156,7 +156,7 @@ internal static partial class Facets
         var upper = facets?.Max is { From.Kind: IrFactSourceKind.Declared } max ? max : null;
         if (facets is not null && (lower is not null || upper is not null))
             facets = facets with { Min = lower is null ? facets.Min : null, Max = upper is null ? facets.Max : null };
-        return Stepped(Whole(Declared(Unstated(scalar, facets, json, sent), lower, upper, declared), scalar, json, sent, declared), scalar, declared);
+        return Stepped(Whole(Declared(Unstated(scalar, facets, json, sent, declared), lower, upper, declared), scalar, json, sent, declared), scalar, declared);
     }
 
     /// <summary>
@@ -232,7 +232,7 @@ internal static partial class Facets
     }
 
     /// <summary>A number with every fact but a declaration's bounds, which <see cref="Declared"/> adds.</summary>
-    private static ValibotExpression Unstated(IrScalar scalar, IrFacets? facets, bool json, bool sent)
+    private static ValibotExpression Unstated(IrScalar scalar, IrFacets? facets, bool json, bool sent, bool declared)
     {
         switch (scalar.Format)
         {
@@ -291,9 +291,14 @@ internal static partial class Facets
                 var code = integers ? SafeInteger() : Finite();
                 if (exactInDriver)
                 {
-                    code = Upper(Lower(code, facets?.Min, digits?.Scale, exclusiveAllowed: false), facets?.Max, digits?.Scale, exclusiveAllowed: false);
-                    if (WideBounds(code, scalar.Sql) is { } wide)
-                        code = new Noted(code, wide);
+                    var bounded = Upper(Lower(code, facets?.Min, digits?.Scale, exclusiveAllowed: false), facets?.Max, digits?.Scale, exclusiveAllowed: false);
+                    var wide = WideBounds(bounded, scalar.Sql, sent || declared);
+
+                    // Sent, a number past the type's range by less than a double can say isn't the server's own value rounded, as it may
+                    // be in a result, but one the server refuses, or makes NULL in a table type's column (decision 0204).
+                    if (wide is not null && (sent || declared))
+                        bounded = Upper(Lower(code, WithinReach(facets?.Min, digits?.Scale, lower: true), digits?.Scale, exclusiveAllowed: false), WithinReach(facets?.Max, digits?.Scale, lower: false), digits?.Scale, exclusiveAllowed: false);
+                    code = wide is null ? bounded : new Noted(bounded, wide);
                 }
 
                 if (digits is not null && !integers)
@@ -430,6 +435,19 @@ internal static partial class Facets
         return null;
     }
 
+    /// <summary>
+    /// A decimal type's bound as the last number a caller may send: itself where a double is written as it, and otherwise the double
+    /// inside it nearest it, as <see cref="OnTheGrid"/> finds one, so that a number passes exactly when the text it is sent as is in
+    /// the type's range. Why: docs/decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md.
+    /// </summary>
+    private static IrBound? WithinReach(IrBound? bound, int? scale, bool lower)
+    {
+        if (bound is null)
+            return null;
+        var inside = bound.Inclusive || scale is not { } s || bound.InsideAt(s, lower) is not { } at ? bound : bound with { Value = at, Inclusive = true };
+        return Doubles.KeepsItsDigits(inside.Value) || OnTheGrid(inside, lower) is not var (_, value) ? inside : inside with { Value = value, Inclusive = true };
+    }
+
     /// <summary>Two exact fractions compared, each its digits times a power of ten.</summary>
     private static int Compare((BigInteger Digits, int Exponent) left, (BigInteger Digits, int Exponent) right)
     {
@@ -440,8 +458,9 @@ internal static partial class Facets
     /// <summary>
     /// A note keeping the exact bounds, when a double can't hold them: JavaScript reads the bound as the nearest double (the
     /// printer writes it so), which is the check, but the reader of the module should still see what the database states.
+    /// What is <paramref name="sent"/> is checked at the last double inside the bound instead, so there the note says that.
     /// </summary>
-    private static ValibotNote? WideBounds(ValibotExpression code, string? sql)
+    private static ValibotNote? WideBounds(ValibotExpression code, string? sql, bool sent)
     {
         List<(string Method, string Value)> bounds = code is Pipe pipe
             ? [.. pipe.Steps.OfType<Call>().Where(c => c is { Function: "minValue" or "maxValue", Arguments: [ValibotExpression.Number] }).Select(c => (c.Function, ((ValibotExpression.Number)c.Arguments[0]).Value))]
@@ -450,9 +469,11 @@ internal static partial class Facets
             return null;
         var range = bounds switch
         {
-            [(_, var low), (_, var high)] => $"runs from {low} to {high}, which JavaScript reads as the nearest doubles",
-            [("minValue", var low)] => $"is at least {low}, which JavaScript reads as the nearest double",
-            [(_, var high)] => $"is at most {high}, which JavaScript reads as the nearest double",
+            [(_, var low), (_, var high)] => sent
+                ? $"runs from {low} to {high}, and the bounds checked are the least and greatest numbers JavaScript writes inside that"
+                : $"runs from {low} to {high}, which JavaScript reads as the nearest doubles",
+            [("minValue", var low)] => $"is at least {low}, " + (sent ? "and the bound checked is the least number JavaScript writes inside that" : "which JavaScript reads as the nearest double"),
+            [(_, var high)] => $"is at most {high}, " + (sent ? "and the bound checked is the greatest number JavaScript writes inside that" : "which JavaScript reads as the nearest double"),
             _ => throw new InvalidOperationException("A decimal's bounds are at most a minimum and a maximum."),
         };
         return new ValibotNote($"{sql ?? "The decimal"} {range}.", ValibotCaveat.Doubles);

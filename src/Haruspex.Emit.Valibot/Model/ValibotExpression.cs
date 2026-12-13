@@ -223,6 +223,16 @@ internal abstract record ValibotExpression
     /// </summary>
     public sealed record JsonTypeChange : ValibotExpression;
 
+    /// <summary>
+    /// A predicate on JSON text a caller writes, <c>(text) =&gt; jsonTypeRefuses(text) === undefined</c>, for <c>v.check</c>: it holds
+    /// nothing SQL Server's <c>json</c> type was observed to refuse. Paired with <see cref="JsonTypeRefusal"/>, the refusal's message.
+    /// Why: docs/decisions/0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md.
+    /// </summary>
+    public sealed record JsonTypeRefusesNothing : ValibotExpression;
+
+    /// <summary>The message of a refusal by <see cref="JsonTypeRefusesNothing"/>: what the <c>json</c> type would refuse, and its limit.</summary>
+    public sealed record JsonTypeRefusal : ValibotExpression;
+
     /// <summary>An array argument: <c>[a, b]</c>, as <c>v.strictTuple</c>, <c>v.union</c> and <c>v.picklist</c> take.</summary>
     /// <param name="Items">The items, in order.</param>
     public sealed record ArrayLiteral(EquatableArray<ValibotExpression> Items) : ValibotExpression;

@@ -46,6 +46,13 @@ lowering is its own (`ValibotLowering`, over `ValibotExpression`), because the t
 only in how it is spelt: `v.multipleOf` refuses true multiples of a decimal step, and `v.uuid()` refuses a GUID SQL Server may hold
 ([decision 0197](../decisions/0197-a-valibot-module-beside-the-zod-one.md)).
 
+The types emitter (`TypesEmitter`) has them too, over a model of types (`TypeExpression`). It shows what is left of an emitter when the
+target can't check anything. Every claim that is not a type becomes a sentence in a comment, and one claim the Zod module makes has to
+be given up: a union of the values a string is compared with is true only once something has read the string as one of them. A second
+emitter of the same types would be a second place to get one wrong, so a test compiles every type it writes against the one Zod
+infers, and passes only where the two are identical
+([decision 0205](../decisions/0205-plain-types-for-teams-that-validate-elsewhere.md)).
+
 ## Why not string templates
 
 The obvious way to write code is to build its text while walking the input: return a field's code and its comment as a pair
@@ -248,7 +255,9 @@ The exact bound is not lost: where a literal changes, the property's note keeps 
 database states as well as what is checked. Two alternatives lost. Keeping the exact digits and turning the rule off for the
 file would make every team that lints its code configure an exception for haruspex, and would leave a literal that reads as
 a claim JavaScript can't check. Writing no bound at all where a double can't hold it would throw a true check away: the
-nearest double still bounds every value that arrives.
+nearest double still bounds every value that arrives. A bound on what a caller sends is checked more closely, at the last double whose own
+text is inside it: that text is what is sent, and a number past the range by less than a double can say would be refused or changed
+([decision 0204](../decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md)).
 
 **Parameters are the other way round.** A result's schema reads what arrives; a procedure's parameters' schema
 (`GetOrderParamsSchema`) is a rule for what may be sent, so its lowering is a stage of its own, `ParameterLowering`, beside

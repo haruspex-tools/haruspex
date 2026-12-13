@@ -17,8 +17,8 @@ public enum Emitter
 
     /// <summary>
     /// The mapping helper, <c>haruspex.mapping.ts</c>: TypeScript types with which an application's mapper accounts for every key
-    /// of a generated row. It is the same for every module and made from nothing in the IR; it works on the types the schema module
-    /// declares, so it needs <see cref="Zod"/> or <see cref="Valibot"/> beside it (<c>docs/decisions/0066-a-mapper-accounts-for-every-key-of-a-generated-row.md</c>).
+    /// of a generated row. It is the same for every module and made from nothing in the IR; it works on the types a module
+    /// declares, so it needs <see cref="Zod"/>, <see cref="Valibot"/> or <see cref="Types"/> beside it (<c>docs/decisions/0066-a-mapper-accounts-for-every-key-of-a-generated-row.md</c>).
     /// </summary>
     Mapping,
 
@@ -27,4 +27,11 @@ public enum Emitter
     /// (<c>docs/decisions/0197-a-valibot-module-beside-the-zod-one.md</c>).
     /// </summary>
     Valibot,
+
+    /// <summary>
+    /// A TypeScript module of types alone, <c>haruspex.types.ts</c>, for a team that checks values with something else or not at
+    /// all: each type is the one the Zod module exports, and nothing in it checks a value
+    /// (<c>docs/decisions/0205-plain-types-for-teams-that-validate-elsewhere.md</c>).
+    /// </summary>
+    Types,
 }

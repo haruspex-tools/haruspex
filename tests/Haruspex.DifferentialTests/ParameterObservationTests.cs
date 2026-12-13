@@ -137,6 +137,13 @@ public partial class ParameterObservationTests(SqlServerFixture server)
         Assert.Equal("9223372036854775807", await Kept("bigint", new MssqlDriver.Typed("BigInt", "9223372036854775807")));
     }
 
+    [Theory]
+    [InlineData("money", "Money", 123456789012345.67, "123456789012345.6768")]
+    [InlineData("decimal(38,19)", "Decimal", 1234567890123456.75, "1234567890123456.6658494353142448128")]
+    public async Task A_decimal_of_more_than_15_digits_sent_as_a_number_changes_without_an_error(string declared, string type, double value, string kept) =>
+        // Not the nearest double's digits either: the driver multiplies by the scale as a double, and loses more. 1234567890123456.75 is a double exactly.
+        Assert.Equal(kept, await Kept(declared, new MssqlDriver.Typed(type, value, type == "Decimal" ? [38, 19] : null), declared == "money" ? 2 : -1));
+
     [Fact]
     public async Task Not_a_number_is_sent_as_null() =>
         Assert.Null(await Kept("float", new MssqlDriver.Typed("Float", new MssqlDriver.JsValue("NaN"))));
@@ -203,6 +210,19 @@ public partial class ParameterObservationTests(SqlServerFixture server)
         Assert.Equal(kept, await Kept(declared, Max(sent), style: 126));
 
     [Theory]
+    [InlineData("datetime", "DateTime")]
+    [InlineData("smalldatetime", "SmallDateTime")]
+    public async Task An_offset_is_refused_by_datetime_and_smalldatetime_as_text_and_moves_the_time_through_the_driver_s_own_type(string declared, string type)
+    {
+        const string Sent05 = "2026-11-16T10:20:00+05:30";
+        var (_, refused) = await Sent(declared, Max(Sent05));
+
+        Assert.Equal(8114, refused?.Number);
+        Assert.Equal("2026-11-16T10:20:00", await Kept(declared, Max("2026-11-16T10:20:00Z"), 126));
+        Assert.Equal("2026-11-16T04:50:00", await Kept(declared, new MssqlDriver.Typed(type, Sent05), 126));
+    }
+
+    [Theory]
     [InlineData("datetime", "2026-02-03", "2026-03-02T00:00:00")]
     [InlineData("datetime", "2026-02-03T00:00:00", "2026-02-03T00:00:00")]
     [InlineData("date", "2026-02-03", "2026-02-03")]
@@ -236,6 +256,38 @@ public partial class ParameterObservationTests(SqlServerFixture server)
         Assert.Equal(
             "2026-11-16T10:20:30.1230000",
             await Kept("datetime2(7)", new MssqlDriver.Typed("DateTime2", "2026-11-16T10:20:30.1234567Z", [7]), style: 126));
+
+    [Theory]
+    [InlineData("datetime2(0)", "DateTime2(0)", "2026-11-16T10:20:30", "\"2026-11-16T10:20:30.000Z\"")]
+    [InlineData("datetime2(0)", "VarChar(MAX)", "2026-11-16T10:20:30", "\"2026-11-16 10:20:30\"")]
+    [InlineData("datetimeoffset(0)", "VarChar(MAX)", "2026-11-16T10:20:30+05:30", "\"2026-11-16 10:20:30 +05:30\"")]
+    [InlineData("datetimeoffset(0)", "DateTimeOffset(0)", "2026-11-16T10:20:30+05:30", "\"2026-11-16T04:50:30.000Z\"")]
+    [InlineData("datetime", "DateTime", "2026-11-16T10:20:30", "\"2026-11-16T10:20:30.000Z\"")]
+    [InlineData("datetime", "VarChar(MAX)", "2026-11-16T10:20:30", "\"Nov 16 2026 10:20AM\"")]
+    [InlineData("smalldatetime", "SmallDateTime", "2026-11-16T10:20:00", "\"2026-11-16T10:20:00.000Z\"")]
+    [InlineData("smalldatetime", "VarChar(MAX)", "2026-11-16T10:20:00", "\"Nov 16 2026 10:20AM\"")]
+    [InlineData("date", "Date", "2026-11-16", "\"2026-11-16T00:00:00.000Z\"")]
+    [InlineData("date", "VarChar(MAX)", "2026-11-16", "\"2026-11-16\"")]
+    [InlineData("time(0)", "Time(0)", "10:20:30", "\"1970-01-01T10:20:30.000Z\"")]
+    [InlineData("time(0)", "VarChar(MAX)", "10:20:30", "\"10:20:30\"")]
+    [InlineData("decimal(38,30)", "Decimal(38,30)", "0.5", "0.5")]
+    [InlineData("decimal(38,30)", "VarChar(41)", "0.5", "\"0.500000000000000000000000000000\"")]
+    [InlineData("money", "Money", "1.2345", "1.2345")]
+    [InlineData("money", "VarChar(41)", "1.2345", "\"1.23\"")]
+    public async Task An_output_parameter_comes_back_as_what_it_is_bound_as(string declared, string bound, string set, string kept)
+    {
+        var type = Column("v", bound);
+        var response = Assert.Single(await MssqlDriver.RunAsync(
+            server,
+            null,
+            [$"CREATE PROCEDURE dbo.obs_parameter @v {declared} OUTPUT AS SET @v = '{set}';"],
+            [new("output", ParseJson: false, Procedure: "dbo.obs_parameter", Parameters: new Dictionary<string, object?> { ["v"] = new MssqlDriver.OutputValue(new(type.Type, type.Args)) })],
+            TestContext.Current.CancellationToken));
+
+        // A Date is in JSON the moment it is, ending in Z, and a number has no quotes.
+        Assert.Null(response.Error);
+        Assert.Equal(kept, response.Output!.Value.GetProperty("v").GetRawText());
+    }
 
     // ---- names --------------------------------------------------------------------------------------
 

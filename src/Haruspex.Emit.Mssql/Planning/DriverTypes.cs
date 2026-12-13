@@ -11,11 +11,32 @@ namespace Haruspex.Emit.Mssql.Planning;
 /// <remarks>
 /// A date or time is sent as text, an ISO 8601 string that SQL Server converts to the parameter's type exactly, in any session
 /// (<c>docs/decisions/0055-dates-and-times-are-sent-as-iso-8601-strings.md</c>): the driver's own date types would read it in the
-/// process's time zone. <c>money</c> is sent as the decimal of its digits, which the server converts exactly; the driver's
-/// <c>Money</c> cuts a fifth place, where the schema has refused one anyway.
+/// process's time zone. A decimal of more than 15 digits, and <c>money</c>, is sent as text too, since the driver writes a decimal as a
+/// double's whole number of its last place, which past 2^51 may not be the value's; every number of 15 digits or fewer is below it
+/// (<c>docs/decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md</c>). <c>smallmoney</c>, of 10 digits, is sent as a decimal.
 /// </remarks>
 internal static class DriverTypes
 {
+    /// <summary>The most digits of which every number is exact as the driver writes a decimal: 10^15 is below 2^51, and 10^16 isn't.</summary>
+    private const int ExactDigits = 15;
+
+    /// <summary>The greatest <c>money</c>, which tells it from <c>decimal(19,4)</c>, whose greatest is 999999999999999.9999.</summary>
+    private const string GreatestMoney = "922337203685477.5807";
+
+    /// <summary>A decimal as text, long enough for any: a sign, a zero, a point and 38 places.</summary>
+    private static readonly DriverType DecimalText = new("VarChar", ["41"]) { Conversion = Conversion.Text };
+
+    private static readonly DriverType MoneyBytes = new("VarBinary", ["8"]) { Conversion = Conversion.MoneyBytes };
+
+    /// <summary>
+    /// The type an <c>OUTPUT</c> parameter of <paramref name="type"/> is bound as, in and back: <see cref="Of"/>'s, but for
+    /// <c>money</c>, whose text comes back cut to two places.
+    /// </summary>
+    public static DriverType? OfOutput(IrType type) => IsMoney(type) ? MoneyBytes : Of(type);
+
+    private static bool IsMoney(IrType type) =>
+        type is IrScalar { Kind: IrScalarKind.Number, Format: IrFormat.Decimal, Facets: { Digits: { Precision: 19, Scale: 4 }, Max.Value: GreatestMoney } };
+
     /// <summary>The type <paramref name="type"/>'s value is sent as; null for one whose type isn't known, which the driver chooses.</summary>
     public static DriverType? Of(IrType type) => type switch
     {
@@ -24,6 +45,7 @@ internal static class DriverTypes
         IrScalar { Kind: IrScalarKind.Number, Format: IrFormat.Int16 } => Plain("SmallInt"),
         IrScalar { Kind: IrScalarKind.Number, Format: IrFormat.Int32 } => Plain("Int"),
         IrScalar { Kind: IrScalarKind.Number, Format: IrFormat.Int64 } => Plain("BigInt"),
+        IrScalar { Kind: IrScalarKind.Number, Format: IrFormat.Decimal, Facets.Digits.Precision: > ExactDigits } => DecimalText,
         IrScalar { Kind: IrScalarKind.Number, Format: IrFormat.Decimal, Facets.Digits: { } digits } => new DriverType("Decimal", [Count(digits.Precision), Count(digits.Scale)]),
 
         // A float of either width is sent as float, which the server converts to real, as an assignment does.

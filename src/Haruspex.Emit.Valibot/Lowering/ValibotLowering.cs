@@ -27,7 +27,7 @@ internal static class ValibotLowering
         var header = Header(plan.Document.Source, plan.Document.Version, declarations, LeavesOutNullKeys(plan.Document, placed.SelectMany(p => p.Types)));
         var jsonValue = JsonValueNameOf(plan);
         var usesJsonValue = declarations.SelectMany(d => ValibotParts.Names(d.Schema)).Contains(jsonValue);
-        return new ValibotModule([.. header], plan.Imports, plan.UsesJsonText, [.. declarations], plan.Document.Folds, UsesMultipleOf(declarations), UsesJsonType(declarations), usesJsonValue ? jsonValue : null);
+        return new ValibotModule([.. header], plan.Imports, plan.UsesJsonText, [.. declarations], plan.Document.Folds, UsesMultipleOf(declarations), UsesJsonType(declarations), RefusesJsonType(declarations), usesJsonValue ? jsonValue : null);
     }
 
     /// <summary>
@@ -55,6 +55,10 @@ internal static class ValibotLowering
     /// <summary>Whether a declaration checks JSON text for the <c>json</c> type, so that the module defines the helper the check calls.</summary>
     internal static bool UsesJsonType(IEnumerable<ValibotDeclaration> declarations) =>
         declarations.SelectMany(d => ValibotParts.Within(d.Schema)).Any(e => e is JsonTypeKeeps or JsonTypeChange);
+
+    /// <summary>Whether a declaration checks JSON text a caller writes, so that the module defines the helper the check calls.</summary>
+    internal static bool RefusesJsonType(IEnumerable<ValibotDeclaration> declarations) =>
+        declarations.SelectMany(d => ValibotParts.Within(d.Schema)).Any(e => e is JsonTypeRefusesNothing or JsonTypeRefusal);
 
     /// <summary>
     /// The plan's every entry as declarations, in the module's order, each with what it rests on, which decides the file it goes

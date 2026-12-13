@@ -125,12 +125,13 @@
       ]
     },
     "emit": {
-      "description": "What generate writes beside haruspex.ir.json, each from the IR alone: \"zod\", haruspex.zod.ts, a module of Zod schemas and TypeScript types; \"valibot\", haruspex.valibot.ts, the same checks as Valibot schemas; \"json-schema\", haruspex.jsonschema.json, one JSON Schema (2020-12) document with each procedure's results in $defs under its name; \"mssql\", haruspex.mssql.ts, a function for each procedure that calls it through the mssql driver, importing the schema module's schemas, so it needs \"zod\" or \"valibot\" beside it, and not both; \"mapping\", haruspex.mapping.ts, TypeScript types with which a mapper accounts for every key of a generated row, the same for every module, needing \"zod\" or \"valibot\" beside it. check compares each. [\"zod\"] by default.",
+      "description": "What generate writes beside haruspex.ir.json, each from the IR alone: \"zod\", haruspex.zod.ts, a module of Zod schemas and TypeScript types; \"valibot\", haruspex.valibot.ts, the same checks as Valibot schemas; \"types\", haruspex.types.ts, the same TypeScript types with nothing that checks a value; \"json-schema\", haruspex.jsonschema.json, one JSON Schema (2020-12) document with each procedure's results in $defs under its name; \"mssql\", haruspex.mssql.ts, a function for each procedure that calls it through the mssql driver, importing the schema module's schemas, so it needs \"zod\" or \"valibot\" beside it, and not both, and \"types\" won't do; \"mapping\", haruspex.mapping.ts, TypeScript types with which a mapper accounts for every key of a generated row, the same for every module, needing \"zod\", \"valibot\" or \"types\" beside it. check compares each. [\"zod\"] by default.",
       "type": "array",
       "items": {
         "enum": [
           "zod",
           "valibot",
+          "types",
           "json-schema",
           "mssql",
           "mapping"
@@ -140,6 +141,7 @@
       "uniqueItems": true,
       "allOf": [
         {
+          "description": "The functions check values through a schema module.",
           "anyOf": [
             {
               "description": "It names \"zod\": what no item is not.",
@@ -162,13 +164,53 @@
               }
             },
             {
-              "description": "Or it names neither \"mssql\" nor \"mapping\", which need a schema module beside them.",
+              "description": "Or it doesn't name \"mssql\".",
               "items": {
                 "not": {
-                  "enum": [
-                    "mssql",
-                    "mapping"
-                  ]
+                  "const": "mssql"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "description": "The mapping helper works on the types a module declares.",
+          "anyOf": [
+            {
+              "description": "It names \"zod\".",
+              "not": {
+                "items": {
+                  "not": {
+                    "const": "zod"
+                  }
+                }
+              }
+            },
+            {
+              "description": "Or it names \"valibot\".",
+              "not": {
+                "items": {
+                  "not": {
+                    "const": "valibot"
+                  }
+                }
+              }
+            },
+            {
+              "description": "Or it names \"types\".",
+              "not": {
+                "items": {
+                  "not": {
+                    "const": "types"
+                  }
+                }
+              }
+            },
+            {
+              "description": "Or it doesn't name \"mapping\".",
+              "items": {
+                "not": {
+                  "const": "mapping"
                 }
               }
             }

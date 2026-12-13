@@ -29,7 +29,7 @@ internal static class ZodNotes
         ZodExpression.ObjectSchema => [],
         ZodExpression.Name or ZodExpression.Number or ZodExpression.Text or ZodExpression.Boolean or ZodExpression.PaddedValues or ZodExpression.PowerOfTen or ZodExpression.Canonical
             or ZodExpression.BigIntLiteral or ZodExpression.Pattern or ZodExpression.TextRange or ZodExpression.UnitsAtMost or ZodExpression.Utf8BytesAtMost or ZodExpression.IntegerTextRange or ZodExpression.WholeNumber or ZodExpression.MultipleOfStep
-            or ZodExpression.JsonTypeKeeps or ZodExpression.JsonTypeChange => [],
+            or ZodExpression.JsonTypeKeeps or ZodExpression.JsonTypeChange or ZodExpression.JsonTypeRefusesNothing or ZodExpression.JsonTypeRefusal => [],
         _ => throw new ArgumentOutOfRangeException(nameof(expression), expression, "An expression outside the model's closed set."),
     };
 }

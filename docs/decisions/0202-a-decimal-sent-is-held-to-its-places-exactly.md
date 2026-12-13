@@ -6,6 +6,9 @@
 module made with a tolerance, and [decision 0197](0197-a-valibot-module-beside-the-zod-one.md), which accepted the difference
 between the two libraries there.
 
+**Amended** by [decision 0204](0204-a-number-sent-to-a-decimal-is-its-shortest-text.md): a decimal of more than 15 digits is sent as text, so the
+limit below, the driver's own rounding, is gone from the generated functions.
+
 **Decision.** Where the Zod module checks a `decimal`, `money` or `smallmoney` value a caller sends, it checks the type's places
 exactly, with the helper a declared step uses and the Valibot module uses already:
 `.refine((value) => isMultipleOf(value, 1n, -2), { error: "Not a multiple of 0.01" })` for two places. That is a parameter, an
@@ -47,8 +50,8 @@ the digits it sends may differ from the value's. Observed, each value on the ste
 `decimal(38,30)` arrives as `0.100000000000000009025336901632`, and `7827744917143.57` sent to `money` as `7827744917143.5696`.
 Below 2^51 units none was seen to change, in 20,000,000 simulated values and in the agreement test, which takes that as its bound for
 what the driver sends. A check of places can't see this, and refusing such values would refuse `0.1`, so it is left to how the value
-is sent. JSON is sent as text, and the same two values read from it arrive as they are
-(`SentDecimalAgreementTests.Past_two_to_the_51_units_of_the_last_place_the_driver_may_change_a_value_on_the_step`).
+is sent. JSON is sent as text, and the same two values read from it arrive as they are. What the driver does is held by
+`MssqlDriverObservationTests.A_decimal_the_driver_writes_may_arrive_as_another_number_and_its_text_never_does`.
 
 **Alternatives.**
 
