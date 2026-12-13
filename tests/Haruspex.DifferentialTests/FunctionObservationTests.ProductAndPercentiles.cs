@@ -136,6 +136,41 @@ public partial class FunctionObservationTests
     }
 
     [Fact]
+    public async Task An_approximate_percentile_of_a_rollup_cube_or_grouping_set_may_be_another_groups_value()
+    {
+        // Where the server computes one grouping from another's groups, the estimate keeps the values of the groups before: 9's
+        // group holds no 7, whether HAVING keeps that group alone or a CASE branch reads it. MIN of the same rows is its own.
+        const string Rows = "SELECT v AS a, NULLIF(v, 5) AS b INTO #m FROM (VALUES (5), (7), (9), (10)) AS t (v); ";
+        const string Discrete = "APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY a)";
+        const string Continuous = "APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY a)";
+        foreach (var grouping in new[] { "ROLLUP(a)", "CUBE(a)", "GROUPING SETS ((a), ())", "a WITH ROLLUP", "a WITH CUBE" })
+        {
+            Assert.Equal("a,d,c,m: 9,7,7,9", (await Run([], $"{Rows}SELECT a, {Discrete} AS d, {Continuous} AS c, MIN(a) AS m FROM #m GROUP BY {grouping} HAVING a = 9;")).ToString());
+            Assert.Equal("a,d: 9,7", (await Run([], $"{Rows}SELECT * FROM (SELECT a, CASE WHEN a = 9 THEN {Discrete} END AS d FROM #m GROUP BY {grouping}) AS q WHERE d IS NOT NULL;")).ToString());
+
+            // So a proof that the key isn't NULL doesn't say what is read of it either: 0 is the NULL group's.
+            Assert.Equal(
+                "b,d: 7,0;9,0;10,0",
+                (await Run([], $"{Rows}SELECT b, APPROX_PERCENTILE_DISC(0) WITHIN GROUP (ORDER BY COALESCE(b, 0)) AS d FROM #m GROUP BY {grouping.Replace("a", "b", StringComparison.Ordinal)} HAVING b IS NOT NULL ORDER BY b;")).ToString());
+        }
+
+        // Grouped plainly, sorted or hashed, each group's value is its own, and so is a correlated call's.
+        foreach (var option in new[] { "ORDER GROUP", "HASH GROUP" })
+            Assert.Equal("a,d: 5,5;7,7;9,9;10,10", (await Run([], $"{Rows}SELECT a, {Discrete} AS d FROM #m GROUP BY a ORDER BY a OPTION ({option});")).ToString());
+        Assert.Equal("a,d: 5,5;7,7;9,9;10,10", (await Run([], $"{Rows}SELECT o.a, (SELECT {Discrete} FROM #m AS m WHERE m.a = o.a) AS d FROM #m AS o ORDER BY o.a;")).ToString());
+
+        // A group with a value of its own is never NULL, and one of NULLs alone may be another's value.
+        Assert.Equal(
+            "nulls,others: 0,1",
+            (await Run([], """
+                SET NOCOUNT ON;
+                SELECT CAST(value % 7 AS int) AS g, CAST(value % 11 AS int) AS h, IIF(value % 5 = 0 OR value % 11 = 3, NULL, CAST(value % 1000 AS int)) AS v INTO #v FROM GENERATE_SERIES(1, 20000);
+                SELECT SUM(IIF(d IS NULL AND n > 0, 1, 0)) AS nulls, SIGN(SUM(IIF(d IS NOT NULL AND n = 0, 1, 0))) AS others
+                FROM (SELECT COUNT(v) AS n, APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY v) AS d FROM #v GROUP BY CUBE(g, h)) AS q;
+                """)).ToString());
+    }
+
+    [Fact]
     public async Task The_approximate_percentiles_differ_between_computations_and_a_query_computes_each_once()
     {
         // The estimate is made from rows kept at random, so two statements over the same rows may differ; the sample is large

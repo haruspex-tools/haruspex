@@ -110,6 +110,8 @@ internal sealed partial class Typer
 
     private const string ApproximateOnce = "The_approximate_percentiles_differ_between_computations_and_a_query_computes_each_once";
 
+    private const string ApproximateGroups = "An_approximate_percentile_of_a_rollup_cube_or_grouping_set_may_be_another_groups_value";
+
     private const string Places = "Cume_dist_and_percent_rank_are_floats_from_0_to_1_and_never_null";
 
     private const string PlaceRefusals = "Cume_dist_and_percent_rank_refuse_an_argument_a_frame_and_a_window_without_order";
@@ -506,8 +508,8 @@ internal sealed partial class Typer
         AggregateRow(AggregateFunctions.GroupingId, null, "not modelled: an aggregate", [], [OtherAggregates], (a, e, s) => a.AggregateNotModelled(Call(e))),
         AggregateRow(AggregateFunctions.ApproxCountDistinct, null, "not modelled: an aggregate, so one row without GROUP BY", [], [OtherAggregates], (a, e, s) => a.AggregateNotModelled(Call(e))),
         AggregateRow(AggregateFunctions.Product, (1, 1), "the argument's type, widened, a decimal with places to (38,6)", [EmptyAggregate, ArithmeticOverflow, IrNullRule.PrecisionLoss], [Products, ProductNulls, ProductRefusals, ApproximateLevels], (a, e, s) => a.Product(Call(e), s), reads: Clause.Distinct),
-        AggregateRow(AggregateFunctions.ApproxPercentileCont, (1, 1), "float", [EmptyAggregate], [Approximate, ProductRefusals, ApproximateLevels, ApproximateOnce], (a, e, s) => a.ApproximatePercentile(Call(e), s, discrete: false), reads: Clause.WithinGroup),
-        AggregateRow(AggregateFunctions.ApproxPercentileDisc, (1, 1), "the argument, with its facets", [EmptyAggregate], [Approximate, ProductRefusals, ApproximateLevels, ApproximateOnce, "Approx_percentile_disc_gives_a_value_of_its_input"], (a, e, s) => a.ApproximatePercentile(Call(e), s, discrete: true), reads: Clause.WithinGroup),
+        AggregateRow(AggregateFunctions.ApproxPercentileCont, (1, 1), "float", [EmptyAggregate], [Approximate, ProductRefusals, ApproximateLevels, ApproximateOnce, ApproximateGroups], (a, e, s) => a.ApproximatePercentile(Call(e), s, discrete: false), reads: Clause.WithinGroup),
+        AggregateRow(AggregateFunctions.ApproxPercentileDisc, (1, 1), "the argument, with its facets", [EmptyAggregate], [Approximate, ProductRefusals, ApproximateLevels, ApproximateOnce, ApproximateGroups, "Approx_percentile_disc_gives_a_value_of_its_input"], (a, e, s) => a.ApproximatePercentile(Call(e), s, discrete: true), reads: Clause.WithinGroup),
         AggregateRow(AggregateFunctions.JsonArrayAgg, null, "an array of its values, null over no rows", [EmptyAggregate], ["Json_arrayagg_follows_its_order_by", "A_json_constructor_returning_json_is_the_constructor", "An_aggregate_keeps_or_drops_nulls_by_its_option"], (a, e, s) => a.Constructor(Call(e), s, AggregateFunctions.JsonArrayAgg), reads: Clause.NullOnNull | Clause.Returning | Clause.JsonOrderBy),
         AggregateRow(AggregateFunctions.JsonObjectAgg, null, "an object of its keys, null over no rows", [EmptyAggregate], ["Json_objectagg_keeps_every_duplicate_key", "A_json_constructor_returning_json_is_the_constructor", "An_aggregate_keeps_or_drops_nulls_by_its_option"], (a, e, s) => a.Constructor(Call(e), s, AggregateFunctions.JsonObjectAgg), reads: Clause.KeyValuePairs | Clause.NullOnNull | Clause.Returning),
 

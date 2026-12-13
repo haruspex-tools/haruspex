@@ -66,10 +66,12 @@ internal sealed partial class Typer
 
     /// <summary>
     /// <c>APPROX_PERCENTILE_CONT(p) WITHIN GROUP (ORDER BY x)</c>, a float over a number or a bit, and <c>APPROX_PERCENTILE_DISC</c>, one
-    /// of x's own values, so x's type and facts, over the same less a decimal. NULLs are skipped, so NULL when every x is, and over
+    /// of the values of x the query reads, so x's type and facts, over the same less a decimal. NULLs are skipped, so NULL when every x is, and over
     /// no rows without GROUP BY. p changes neither: one that is NULL or outside 0 to 1 is an error (8727). Two computations over
     /// the same rows may differ, but one query computes a call written once, or twice alike, once for each group (observed:
-    /// The_approximate_percentiles_differ_between_computations_and_a_query_computes_each_once).
+    /// The_approximate_percentiles_differ_between_computations_and_a_query_computes_each_once). Where the query groups by ROLLUP,
+    /// CUBE or GROUPING SETS the value may be another group's, never NULL where the group has one of its own, so x is read without
+    /// what HAVING or a branch proves of the group (observed: An_approximate_percentile_of_a_rollup_cube_or_grouping_set_may_be_another_groups_value).
     /// </summary>
     private Value ApproximatePercentile(FunctionCall call, ReadScope scope, bool discrete)
     {
@@ -77,7 +79,7 @@ internal sealed partial class Typer
             return NotModelled(call, "SQL Server refuses an approximate percentile without one value to order by.");
         if (LiteralOf(element.Expression) is not null)
             return NotModelled(call, "SQL Server refuses a percentile ordered by a constant.");
-        var argument = Expression(element.Expression, scope.InAggregate());
+        var argument = Expression(element.Expression, scope.InAggregate().InAnyGroup());
         if (argument.Shape is UnknownShape)
             return argument;
         var of = argument.IsLiveJson ? null : TypeOf(argument);

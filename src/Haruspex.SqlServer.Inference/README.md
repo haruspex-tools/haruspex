@@ -1450,10 +1450,16 @@ less; `SET NUMERIC_ROUNDABORT ON` stops the walk, as `SET ANSI_WARNINGS OFF` doe
   (`Product_past_its_type_is_null_or_a_wrong_value_by_the_order_of_its_rows`). A decimal with places is rounded to six, so it has
   `precision-loss` too. In `PIVOT` and over a `SHORTEST_PATH`'s steps it is not modelled, having not been observed there.
 - **`APPROX_PERCENTILE_CONT(p) WITHIN GROUP (ORDER BY x)`** is `float`, over a number or a `bit`, and **`APPROX_PERCENTILE_DISC`** one
-  of `x`'s own values, with its type and facets, over the same less a decimal, which the server refuses
+  of the values of `x` the query reads, with its type and facets, over the same less a decimal, which the server refuses
   (`The_approximate_percentiles_are_float_or_their_argument_and_null_over_no_values`,
   `Approx_percentile_disc_gives_a_value_of_its_input`). Each is NULL as `MIN` is; a `p` that is NULL or outside 0 to 1 is an error
   (8727). At compatibility level 100 the server refuses both (10762), so no procedure there holds one.
+- **Under `ROLLUP`, `CUBE` or `GROUPING SETS` an approximate percentile may be another group's value.** Over 5, 7, 9 and 10,
+  `GROUP BY ROLLUP(a) HAVING a = 9` gives 7: the server goes on with the estimate of the groups before. So `x` is read with what
+  `WHERE` and the joins' `ON` prove, which holds of every group's rows, and without what `HAVING` or a `CASE` branch proves of
+  one group (`Facts.InAnyGroup`). A group with a value of its own is never NULL, and one of NULLs alone, claimed nullable, may
+  be another's value. A plain `GROUP BY` gives each group its own, so `HAVING` bounds it there
+  (`An_approximate_percentile_of_a_rollup_cube_or_grouping_set_may_be_another_groups_value`).
 - **A computation may not repeat.** Two statements over the same rows give different approximate percentiles, and a `float`
   `PRODUCT` in another order another value. One query computes a call once for each group, even where it is written twice, in
   `COALESCE` or in `HAVING`, so what a proof says of one holds of the other
@@ -3976,8 +3982,9 @@ the server refuses (8116), and those are not modelled; so is a literal path it c
   can't read (13607) and a mode other than 0 or 1 (13692) are errors
   (`Json_contains_is_0_or_1_null_where_its_path_finds_nothing_and_0_for_a_null_search_value`). The value is a string, an integer,
   a decimal or a `bit`, the path a string, and the mode an `int`. The server refuses a document held as text, a `FOR JSON`
-  subquery's and a constructor's without `RETURNING json` among them, so one is modelled only where it is known to be `json`: a table's column or a
-  variable declared so, a constructor `RETURNING json`, or a conversion to it
+  subquery's and a constructor's without `RETURNING json` among them, so one is modelled only where it is known to be `json`: a
+  table's column or a variable declared so, a constructor `RETURNING json`, or a conversion to `json` that is itself modelled,
+  which is one of a `json` column or of live JSON. `CAST` to `json` of any other text is unknown, and the call with it
   (`Json_contains_refuses_what_it_cannot_read_and_is_there_at_every_compatibility_level`).
 - **`JSON_MODIFY(document, path, value)`**: the document with the value written at the path, as live JSON, which `FOR JSON` and
   the constructors nest as JSON, alone, under `JSON_QUERY`, through a subquery or a derived table, and which a variable holds as

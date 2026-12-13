@@ -98,7 +98,8 @@ internal sealed partial class Typer
     /// <summary>
     /// Whether an expression is of the type <c>json</c>: a table's column or a variable declared so, a constructor
     /// <c>RETURNING json</c> or a conversion to it. Live JSON is not enough, since a FOR JSON subquery is <c>nvarchar(max)</c>.
-    /// Of anything else the type isn't known here (a derived table's column, json_query), so it claims nothing.
+    /// Of anything else the type isn't known here (a derived table's column, json_query), so it claims nothing. This is the
+    /// type alone: a conversion of text that isn't live JSON is of the type json, but its value is unknown where it is typed.
     /// </summary>
     private bool IsJsonTyped(ScalarExpression expression, ReadScope scope)
     {

@@ -58,6 +58,15 @@ internal sealed class Facts
     /// </summary>
     public Facts InAnotherRow() => new([.. frames.Select(f => f.Strength == Proof.OfTheValue ? f.OfVariablesOnly() : f)]);
 
+    /// <summary>
+    /// These facts where an aggregate may read rows of other groups than its own, as an approximate percentile does where its
+    /// query groups by ROLLUP, CUBE or GROUPING SETS: what WHERE and the joins' ON prove of every row, and not what HAVING proves
+    /// of the groups it keeps, nor what a branch tested of one (observed:
+    /// An_approximate_percentile_of_a_rollup_cube_or_grouping_set_may_be_another_groups_value). Over a plain grouping, which
+    /// reads its own rows, only a branch's proofs are dropped, which claims less.
+    /// </summary>
+    public Facts InAnyGroup() => new([.. InAnotherRow().frames.Select(f => f.OfRows ?? f)]);
+
     /// <summary>How strongly a column, by its source and key among the source's columns, is proved non-null.</summary>
     public Proof Proved(BoundSource source, ColumnKey key) =>
         frames.Where(f => f.Values.TryGetValue(source, out var keys) && keys.Contains(key)).Select(f => f.Strength).Aggregate(Proof.None, Stronger);
@@ -112,8 +121,12 @@ internal sealed class Facts
         ImmutableHashSet<BoundSource> rows,
         ImmutableHashSet<LocalName> variables,
         ImmutableHashSet<AggregateKey> aggregates,
-        ImmutableDictionary<BoundSource, ImmutableDictionary<ColumnKey, ImmutableList<FilterValues>>> sets)
+        ImmutableDictionary<BoundSource, ImmutableDictionary<ColumnKey, ImmutableList<FilterValues>>> sets,
+        Frame? ofRows = null)
     {
+        /// <summary>What the filters prove of every row, before <c>HAVING</c> (<see cref="Found.Grouped"/>); null where that is all they prove.</summary>
+        public Frame? OfRows { get; } = ofRows;
+
         public Proof Strength { get; } = strength;
 
         public QuerySpecification? Query { get; } = query;
@@ -159,6 +172,7 @@ internal sealed class Facts
         private readonly HashSet<LocalName> variables = [];
         private readonly HashSet<AggregateKey> aggregates = [];
         private readonly Dictionary<BoundSource, Dictionary<ColumnKey, List<FilterValues>>> sets = new(ReferenceEqualityComparer.Instance);
+        private Frame? ofRows;
 
         /// <summary>The query's own sources, those of its FROM, not an enclosing query's.</summary>
         public ImmutableHashSet<BoundSource> Own { get; } = ImmutableHashSet.CreateRange<BoundSource>(ReferenceEqualityComparer.Instance, own);
@@ -196,6 +210,12 @@ internal sealed class Facts
         /// <summary>An aggregate of the query proved non-null: each is computed once per group.</summary>
         public void Aggregate(AggregateKey aggregate) => aggregates.Add(aggregate);
 
+        /// <summary>
+        /// Keeps what is proved so far apart, as what holds of every row, where the query groups by ROLLUP, CUBE or GROUPING
+        /// SETS: what is proved from here on is of the groups <c>HAVING</c> keeps (<see cref="InAnyGroup"/>).
+        /// </summary>
+        public void Grouped() => ofRows = Rolled is null ? null : ToFrame();
+
         /// <summary>Forgets every proof, keeping the query's own sources and rollup: for a cursor's row, read again when fetched.</summary>
         public void Forget()
         {
@@ -204,9 +224,12 @@ internal sealed class Facts
             variables.Clear();
             aggregates.Clear();
             sets.Clear();
+            ofRows = null;
         }
 
-        internal Facts AddedTo(Facts facts) => new(facts.frames.Add(new Frame(
+        internal Facts AddedTo(Facts facts) => new(facts.frames.Add(ToFrame()));
+
+        private Frame ToFrame() => new(
             strength,
             query,
             Own,
@@ -218,6 +241,7 @@ internal sealed class Facts
             sets.ToImmutableDictionary<KeyValuePair<BoundSource, Dictionary<ColumnKey, List<FilterValues>>>, BoundSource, ImmutableDictionary<ColumnKey, ImmutableList<FilterValues>>>(
                 p => p.Key,
                 p => p.Value.ToImmutableDictionary(q => q.Key, q => q.Value.ToImmutableList()),
-                ReferenceEqualityComparer.Instance))));
+                ReferenceEqualityComparer.Instance),
+            ofRows);
     }
 }

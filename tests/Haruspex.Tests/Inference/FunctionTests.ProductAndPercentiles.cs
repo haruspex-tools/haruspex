@@ -59,6 +59,49 @@ public partial class FunctionTests
         Assert.NotEqual(Facets(Field(doc, "p")), Facets(Field(doc, "d")));
     }
 
+    /// <summary>The values a field is one of, in order: <c>2,3</c>; empty where it claims no set.</summary>
+    private static string Closed(IrDocument doc, string name) =>
+        string.Join(",", (Assert.IsType<IrScalar>(Field(doc, name).Type).Facets?.Values?.Items ?? []).Select(v => v.Text).Order(StringComparer.Ordinal));
+
+    [Theory]
+    // Of a = 3 alone, MIN is 3 whatever the grouping, and so is a percentile of a plain group.
+    [InlineData("a", "HAVING a = 3", "3", "3")]
+    [InlineData("a", "HAVING a IS NOT NULL", "2,3", "2,3")]
+    // An_approximate_percentile_of_a_rollup_cube_or_grouping_set_may_be_another_groups_value: of any of the three, and either form
+    // of it, only what holds of every row read, the CHECK and WHERE, holds of the percentile.
+    [InlineData("ROLLUP(a)", "HAVING a = 3", "3", "2,3")]
+    [InlineData("CUBE(a)", "HAVING a = 3", "3", "2,3")]
+    [InlineData("GROUPING SETS ((a), ())", "HAVING a = 3", "3", "2,3")]
+    [InlineData("a WITH ROLLUP", "HAVING a = 3", "3", "2,3")]
+    [InlineData("a WITH CUBE", "HAVING a = 3", "3", "2,3")]
+    public void Having_bounds_an_approximate_percentile_of_a_plain_group_and_not_of_a_grouping_set(string grouping, string having, string least, string percentile)
+    {
+        const string Sized = "CREATE TABLE dbo.sized (id int NOT NULL PRIMARY KEY, a int NOT NULL CHECK (a IN (2, 3)));";
+        string Values(string call, string where = "") =>
+            Closed(InferProcedure.Infer("dbo.p", ("tables.sql", Sized), ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT {call} AS x FROM dbo.sized {where} GROUP BY {grouping} {having};")), "x");
+        const string Percentile = "APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY a)";
+        Assert.Equal(least, Values("MIN(a)"));
+        Assert.Equal(percentile, Values(Percentile));
+        Assert.Equal("2", Values(Percentile, "WHERE a = 2"));
+    }
+
+    [Theory]
+    [InlineData("a", "int")]
+    [InlineData("ROLLUP(a)", "int nullable-column")]
+    public void A_proof_that_a_key_is_not_null_says_nothing_of_a_grouping_sets_percentile(string grouping, string having)
+    {
+        // What the group of NULLs gives may be read in another group's percentile (the observation above), and WHERE drops its rows.
+        const string Sized = "CREATE TABLE dbo.sized (id int NOT NULL PRIMARY KEY, a int NULL CHECK (a IN (2, 3)));";
+        IrDocument Read(string call, string filter, string kept) =>
+            InferProcedure.Infer("dbo.p", ("tables.sql", Sized), ("p.sql", $"CREATE PROCEDURE dbo.p AS SELECT {call} AS x FROM dbo.sized {filter} GROUP BY {grouping} {kept};"));
+        const string Percentile = "APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY a)";
+        Assert.Equal(having, Typed(Read(Percentile, "", "HAVING a IS NOT NULL"), "x"));
+        Assert.Equal("int", Typed(Read(Percentile, "WHERE a IS NOT NULL", ""), "x"));
+
+        // A branch tests the group it is read in, and no other.
+        Assert.Equal("int nullable-column", Typed(Read($"CASE WHEN a IS NOT NULL THEN {Percentile} ELSE 0 END", "", ""), "x"));
+    }
+
     [Fact]
     public void Having_proves_a_product_and_an_approximate_percentile_written_alike()
     {
