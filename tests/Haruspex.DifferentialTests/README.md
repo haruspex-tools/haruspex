@@ -48,6 +48,26 @@ So **no session that writes shares a database with any other session**:
   reader does. A room is made the first time every room so far is taken, up to one a processor (xunit runs that many tests
   at once), and is handed to the next write session once the last has rolled back. The mssql driver in Node, which
   connects by itself, takes a room the same way (`SqlServerFixture.DriverAsync`).
+- A session that sends `EXECUTE AS` gives its connection back to no one: an error before the `REVERT` would leave it
+  impersonating, and SQL Server kills such a session when the next test takes it.
+- Two of `MaskingObservationTests`' tests run in a database of their own, where each statement commits
+  (`SqlServerFixture.ScratchAsync`). They change a table and then read the catalogue, and in one open transaction each
+  deadlocked with itself, again and again: the statistics the server makes for the read wait for the locks the change
+  still holds. Other tests do the same two things in a session that is rolled back, and in three days' runs, to
+  13 Dec 2026, the server recorded no such deadlock for them. One it does record should move as these two did.
+- **The CLR observations have rooms of another kind** (`Server/ClrRooms.cs`): an empty database with an assembly of its own
+  created in it. A test commits what it does there. When it leaves, its objects are dropped, and the room goes to the next
+  test only if its options and its whole catalogue are then as they were when it was made; if not, it is dropped and
+  another is made. The server trusts each assembly by its hash, and whatever drops the database withdraws that trust and no
+  other.
+- A run creates one database at a time, as the server does anyway, so that no `CREATE DATABASE` waits past the 20 seconds
+  the server allows it (error 1807).
+- **The tests of the cryptographic functions run while no other test of the run does** (`Server/RunningAlone.cs`). The
+  server has ended connections in use within a fraction of a second of a decryption that failed, as many of theirs do on
+  purpose. That the one causes the other is likely, not proven. The sweeps also decrypt, and run beside the others: they
+  have no key and no ciphertext, and leave no failed decryption in the server's record.
+- **A test that loses its connection fails with the server's record of it** (`Server/ServerRecordAttribute.cs`): the
+  connections the server ended in the last two minutes, and why. It isn't run again.
 - `No_test_opens_a_connection_of_its_own` fails if a file outside the fixture names `SqlConnection`,
   `SqlClientFactory` or `DbProviderFactories`. It is there to catch a mistake, not to stop someone set on
   going around it.

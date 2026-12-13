@@ -199,21 +199,14 @@ public class ZodParametersTests
     }
 
     [Fact]
-    public void A_json_parameter_is_text_whose_shape_is_not_typed_yet()
+    public void A_json_parameter_is_text_checked_for_what_the_json_type_refuses_and_says_so()
     {
+        // docs/decisions/0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md
         var ts = Emitted(Parameter(new IrJsonText(null)));
 
-        Assert.Matches(@"/\*\* [^\n]*JSON[^\n]*\*/\n  v: z\.string\(\)\.nullable\(\),", ts);
-    }
-
-    [Fact]
-    public void A_json_parameter_s_text_says_what_the_json_type_does_to_a_number_it_holds()
-    {
-        // The caller's own text is sent as it is, so its numbers aren't checked; the note says what the type does to them
-        // (docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md).
-        var ts = Emitted(Parameter(new IrJsonText(null)));
-
-        Assert.Matches(@"/\*\* [^\n]*The json type reads a number written with an exponent as a double, and keeps that double rounded to 10 decimal places, refusing one of 10\^28 or more \(error 1007\)\.[^\n]*\*/\n  v: z\.string\(\)\.nullable\(\),", ts);
+        Assert.Matches(@"/\*\* JSON text, sent as it is: [^\n]*Refused before it is sent: [^\n]*The server may refuse text this lets through\.[^\n]*rounds a number written with an exponent[^\n]*\*/\n  v: ", ts);
+        Assert.Contains("  v: z.string().refine((text) => jsonTypeRefuses(text) === undefined, { error: (issue) => jsonTypeRefuses(String(issue.input)) }).nullable(),", ts, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(ts, @"\nconst jsonTypeRefuses = "));
         Assert.DoesNotContain("jsonTypeChanges", ts, StringComparison.Ordinal);
     }
 

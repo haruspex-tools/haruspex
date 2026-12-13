@@ -182,26 +182,32 @@ internal static class ParameterLowering
     /// </summary>
     /// <remarks>
     /// A <c>vector(n)</c> column takes the array a parameter of the type takes, sent as its JSON text (<see cref="SentVector"/>), so
-    /// its row's type is what the schema takes (<c>z.input</c>); a <c>json</c> column is its text, unchecked, as a <c>json</c>
-    /// parameter is. The server parses each row's text as it parses such a parameter, and refuses one it can't with that parameter's
-    /// error, then 8061 (docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md).
+    /// its row's type is what the schema takes (<c>z.input</c>); a <c>json</c> column is its text, checked as a <c>json</c>
+    /// parameter's is: a column of JSON text with no content is always of the <c>json</c> type. The server parses each row's text as it
+    /// parses such a parameter, and refuses one it can't with that parameter's error, then 8061, which ends the caller's transaction
+    /// (docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md).
     /// </remarks>
     public static ZodDeclaration TableRow(string name, IrObjectType row, TypeLowering types)
     {
         // A table type's columns all have names: only a rowset's row has a column without one, which the IR's reader holds to.
         var properties = row.Fields.Select(f =>
         {
-            var value = Vector(f.Type) is (var vector, var dimensions) ? SentVector(vector, dimensions, types) : Value(f.Type, types, inTable: true);
+            var value = Vector(f.Type) is (var vector, var dimensions) ? SentVector(vector, dimensions, types) : Value(f.Type, types, inTable: true, jsonType: true);
             return new ZodProperty(f.Name ?? throw new InvalidOperationException("A table type's column has a name."), f.Nullable ? value.Then("nullable") : value);
         });
         var summary = row.Identity is { Object: var tableType } ? $"A row of the table type {tableType}, as a table-valued parameter sends it." : null;
         return new ZodDeclaration(name, summary, new ObjectSchema([.. properties], Strict: true)) { Input = TakesVectors(row) };
     }
 
+    /// <summary>What the schema checks of the <c>json</c> type's text, and what it leaves to the server and the type.</summary>
+    private const string JsonTextNote = "JSON text, sent as it is: what it should hold isn't typed yet. Refused before it is sent: text that isn't JSON, a scalar at the top, more than 128 levels of nesting, "
+        + "a key of more than 7998 bytes, a number of more than 128 characters, and one past 1e28 with an exponent or in more than 38 digits. The server may refuse text this lets through. "
+        + "The json type rounds a number written with an exponent, or in more than 38 digits, to 10 decimal places, and keeps only the first of two keys written alike.";
+
     /// <param name="type">The parameter's type, or a table type's column's.</param>
     /// <param name="types">How a type the parameter doesn't check itself is checked.</param>
     /// <param name="inTable">Whether it is a column of a table-valued parameter's row, which the server refuses otherwise.</param>
-    /// <param name="jsonType">Whether it is a parameter of the <c>json</c> type (<see cref="IrParameter.IsJsonType"/>).</param>
+    /// <param name="jsonType">Whether JSON text without content is of the <c>json</c> type, as a table type's column of it always is (<see cref="IrParameter.IsJsonType"/>).</param>
     private static ZodExpression Value(IrType type, TypeLowering types, bool inTable = false, bool jsonType = false) => type switch
     {
         IrScalar { Kind: IrScalarKind.String } scalar => Text(scalar, inTable),
@@ -218,9 +224,10 @@ internal static class ParameterLowering
 
         // A boolean and a GUID are checked as a result in JSON is.
         IrScalar scalar => types.Type(scalar, IrEncoding.Json),
-        // The caller's own text is sent as it is, its numbers unchecked: the note says what the json type does to them
-        // (docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md).
-        IrJsonText when jsonType => new Noted(Z("string"), new ZodNote("JSON text, sent as it is: what it should hold isn't typed yet. The json type reads a number written with an exponent as a double, and keeps that double rounded to 10 decimal places, refusing one of 10^28 or more (error 1007).")),
+        // The caller's own text, sent as it is: refused where it holds what the json type was seen to refuse, its limits said in the note,
+        // and what the type changes without an error said there too
+        // (docs/decisions/0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md).
+        IrJsonText when jsonType => new Noted(Z("string").Then("refine", new JsonTypeRefusesNothing(), new ObjectLiteral([new ZodProperty("error", new JsonTypeRefusal())])), new ZodNote(JsonTextNote)),
         IrJsonText => new Noted(Z("string"), new ZodNote("JSON text, sent as it is: what it should hold isn't typed yet.")),
 
         // A table-valued parameter, or a type not modelled: z.unknown(), with the IR's reason.

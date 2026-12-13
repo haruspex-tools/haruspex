@@ -172,6 +172,7 @@ sqlaudit
 srvrolemember
 stdev
 stdevp
+stoplists
 switchoffset
 symkeyproperty
 sysdatetime

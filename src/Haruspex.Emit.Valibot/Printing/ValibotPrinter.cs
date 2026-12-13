@@ -113,6 +113,8 @@ internal static class ValibotPrinter
             output.Append(TypeScriptHelpers.MultipleOfHelper);
         if (module.JsonTypeHelper)
             output.Append(TypeScriptHelpers.JsonTypeHelper);
+        if (module.JsonTypeRefusalHelper)
+            output.Append(TypeScriptHelpers.JsonTypeRefusalHelper);
         if (module.JsonValue is { } jsonValue)
             output.Append(JsonValueHelper(jsonValue));
         if (module.Folds is { Count: > 0 } folds)
@@ -295,6 +297,8 @@ internal static class ValibotPrinter
             ValibotExpression.MultipleOfStep step => "(value) => " + ValibotModule.MultipleOfHelperName + "(value, " + step.Digits + "n, " + step.Exponent.ToString(CultureInfo.InvariantCulture) + ")",
             ValibotExpression.JsonTypeKeeps => "(text) => " + ValibotModule.JsonTypeHelperName + "(text) === undefined",
             ValibotExpression.JsonTypeChange => "(issue) => " + ValibotModule.JsonTypeHelperName + "(issue.input) ?? ''",
+            ValibotExpression.JsonTypeRefusesNothing => "(text) => " + ValibotModule.JsonTypeRefusalHelperName + "(text) === undefined",
+            ValibotExpression.JsonTypeRefusal => "(issue) => " + ValibotModule.JsonTypeRefusalHelperName + "(issue.input) ?? ''",
             ValibotExpression.ArrayLiteral array => "[" + List(array.Items) + "]",
         };
     }

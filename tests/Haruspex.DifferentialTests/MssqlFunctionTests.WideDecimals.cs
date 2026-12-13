@@ -38,6 +38,39 @@ public partial class MssqlFunctionTests
             responses.Select(r => r.Error?.ToString() ?? JsonSerializer.Serialize(r.Value!.Value.GetProperty("output"))));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Json_text_beside_a_wide_decimal_is_checked_and_the_decimal_still_sent_as_its_text(bool valibot)
+    {
+        // As parameters and as a row's columns: the check of the text
+        // (docs/decisions/0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md) and the sending of the
+        // decimals must not displace one another.
+        const string TariffRows = "CREATE TYPE outlet.tariff_rows AS TABLE (attrs json NOT NULL, rate decimal(38,30) NOT NULL, price money NOT NULL);";
+        const string SendTariffs = """
+            CREATE PROCEDURE outlet.send_tariffs @attrs json, @rate decimal(38,30), @rows outlet.tariff_rows READONLY AS
+            SELECT CAST(@attrs AS nvarchar(max)) AS attrs, CONVERT(varchar(60), @rate) AS rate,
+                   CAST(r.attrs AS nvarchar(max)) AS row_attrs, CONVERT(varchar(60), r.rate) AS row_rate, CONVERT(varchar(60), r.price, 2) AS row_price
+            FROM @rows AS r;
+            """;
+        static Dictionary<string, object?> Sent(string attrs, double rate) => Params(
+            ("attrs", attrs), ("rate", rate), ("rows", new[] { Params(("attrs", attrs), ("rate", rate), ("price", 7827744917143.57)) }));
+
+        var responses = await RunWithTypes(
+            valibot,
+            [TariffRows],
+            [SendTariffs],
+            new GeneratedFunctions.Call("taken", "sendTariffs", Sent("""{"zone":4}""", 0.1)),
+            new GeneratedFunctions.Call("refused", "sendTariffs", Sent("""{"zone":""", 100000000), Db: "untouchable"));
+
+        Assert.Null(responses[0].Error);
+        Assert.Equal(
+            ["""{"zone":4}""", "0.100000000000000000000000000000", """{"zone":4}""", "0.100000000000000000000000000000", "7827744917143.5700"],
+            Assert.Single(responses[0].Value!.Value.EnumerateArray()).EnumerateObject().Select(p => p.Value.GetString()));
+        Assert.Equal("HaruspexParameterError", responses[1].Error!.Name);
+        Assert.Equal(["attrs", "rate", "rows.0.attrs", "rows.0.rate"], responses[1].Error!.Issues.Select(i => string.Join('.', i.Path)).Distinct().Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public async Task A_query_file_s_wide_decimal_and_money_arrive_as_they_are_written()
     {

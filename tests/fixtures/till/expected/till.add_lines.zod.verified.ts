@@ -2,6 +2,56 @@
 // Rowset results follow the default type mapping of the mssql (tedious) driver.
 import { z } from 'zod'
 
+// What SQL Server's json type would refuse in JSON text a caller wrote, or undefined where nothing it is known to refuse is found.
+// The server keeps the first of two keys written alike and only checks that the other's value is JSON, so no limit is applied there.
+const jsonTypeRefuses = (text: string): string | undefined => {
+  try {
+    const value: unknown = JSON.parse(text)
+    if (typeof value !== 'object' || value === null) return 'A scalar at the top, where the json type takes an object or an array (error 13609)'
+    const open: Set<string>[] = [] // The keys seen in each object open here; an array's is empty.
+    let repeated = 0 // How deep the object is whose repeated key's value this is, or 0.
+    for (let at = 0; at < text.length; at++) {
+      const c = text.charAt(at)
+      if (c === '"') {
+        const start = at + 1
+        let slashes = 1
+        while (slashes % 2 === 1) {
+          at = text.indexOf('"', at + 1)
+          slashes = 0
+          while (text.charAt(at - 1 - slashes) === '\\') slashes++
+        }
+        let next = at + 1
+        while (/[ \t\r\n]/.test(text.charAt(next))) next++
+        if (repeated > 0 || text.charAt(next) !== ':') continue
+        // A lone surrogate is stored as U+FFFD, and takes its 3 bytes.
+        const key = text.slice(start, at).replace(/\p{Surrogate}/gu, String.fromCharCode(0xfffd))
+        if (new TextEncoder().encode(key).length > 7998) return 'A key of more than 7998 bytes of UTF-8 as written, the most the json type takes (error 13646)'
+        const keys = open[open.length - 1]
+        if (keys?.has(key)) repeated = open.length
+        keys?.add(key)
+      } else if (c === '{' || c === '[') {
+        open.push(new Set())
+        if (repeated === 0 && open.length > 128) return 'Nested more than 128 levels deep, the most the json type takes (error 13645)'
+      } else if (c === '}' || c === ']' || c === ',') {
+        if (repeated === open.length) repeated = 0
+        if (c !== ',') open.pop()
+      } else if (/[-\d]/.test(c)) {
+        const start = at
+        while (/[-+.\deE]/.test(text.charAt(at + 1))) at++
+        if (repeated > 0) continue
+        const token = text.slice(start, at + 1)
+        if (token.length > 128) return 'A number of more than 128 characters, the most the json type takes (error 13648)'
+        const plain = !/e/i.test(token) && token.replace(/\D/g, '').length <= 38
+        if (!plain && Math.abs(Number(token)) > 1.0000000000000002e28) return `The number ${token}, past the 1e28 that is the most the json type takes with an exponent or in more than 38 digits (error 1007)`
+      }
+    }
+    return undefined
+  } catch (error) {
+    // Any other error is the engine's own limit, not one the server was seen to have, so the server decides.
+    return error instanceof SyntaxError ? 'Not JSON text, which is all the json type takes (error 13609)' : undefined
+  }
+}
+
 /** A row of the table type till.line_list, as a table-valued parameter sends it. */
 export const LineListRowSchema = z.strictObject({
   product_id: z.int32(),
@@ -22,8 +72,8 @@ export type AddLinesRow = z.infer<typeof AddLinesRowSchema>
 export const AddLinesParamsSchema = z.strictObject({
   /** Rows of the table type till.line_list, sent as a table-valued parameter: left out, it is no rows; it can't be null. */
   lines: z.array(LineListRowSchema).optional(),
-  /** JSON text, sent as it is: what it should hold isn't typed yet. The json type reads a number written with an exponent as a double, and keeps that double rounded to 10 decimal places, refusing one of 10^28 or more (error 1007). */
-  extras: z.string().nullable().optional(),
+  /** JSON text, sent as it is: what it should hold isn't typed yet. Refused before it is sent: text that isn't JSON, a scalar at the top, more than 128 levels of nesting, a key of more than 7998 bytes, a number of more than 128 characters, and one past 1e28 with an exponent or in more than 38 digits. The server may refuse text this lets through. The json type rounds a number written with an exponent, or in more than 38 digits, to 10 decimal places, and keeps only the first of two keys written alike. */
+  extras: z.string().refine((text) => jsonTypeRefuses(text) === undefined, { error: (issue) => jsonTypeRefuses(String(issue.input)) }).nullable().optional(),
 })
 export type AddLinesParams = z.infer<typeof AddLinesParamsSchema>
 

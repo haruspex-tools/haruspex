@@ -45,6 +45,9 @@ own check differs from Zod's, the module writes another, each observed in `Valib
   Valibot's ISO checks refuse forms `FOR JSON` writes. `ValibotParityTests` holds each to Zod's verdict on over 100,000 strings.
 - **Any JSON value** is a schema the module defines, since Valibot has none, of a plain object, an array, a finite number, a
   string, a boolean or null, under a name nothing else in the module takes.
+- **JSON text a caller writes** for the `json` type is checked with `v.check` of `jsonTypeRefuses`, the Zod module's helper, for what
+  SQL Server was observed to refuse
+  ([decision 0203](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md)).
 - **A tuple** is `v.strictTuple`, since `v.tuple` drops an item past its own.
 - **A string's length** is counted as the IR states it: `v.length` and `v.maxLength` count UTF-16 code units, `v.bytes` and
   `v.maxBytes` bytes of UTF-8, and a length in code points is a check of its own.

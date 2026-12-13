@@ -19,8 +19,8 @@ verdict is the server's on every double a caller passes: the type keeps a number
   type gives its array, [decision 0188](0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md), and keeps its own
   rule), or a scalar the document says is `json` (`IrParameter.IsJsonType`). An `nvarchar` or `varchar` parameter's JSON isn't
   checked: text keeps every number as written.
-- **A `json` parameter without content**, whose text the caller writes, is sent as it is; its note now says what the type does to
-  a number: `The json type reads a number written with an exponent as a double, and keeps that double rounded to 10 decimal places, refusing one of 10^28 or more (error 1007).`
+- **A `json` parameter without content**, whose text the caller writes, is sent as it is; its note says what the type does to
+  a number (since decision 0203 the text is also checked for what the server was seen to refuse).
 - **The JSON Schema emitter** can't say this with a keyword. A named type a `json` parameter's JSON reaches gets a note, "Sent as a
   json parameter's text, where a number below 1e-6 of more than 10 decimal places is rounded, and one past 1e28 refused; the
   generated Zod checks it.", resting on a new fact in the document's description (`JsonTypeNumbers`).
@@ -80,8 +80,9 @@ model to the server on the doubles each side of each boundary and 1,200 more fro
 
 - *The spelling.* The type keeps `1e-7` as `0.0000001000` and `1e+23` as `99999999999999991611392.0000000000`: the same double,
   not the same text. A procedure that reads a number as text (`JSON_VALUE` returns `nvarchar`) sees the type's spelling.
-- *A `json` parameter without content*: the caller's own text, sent as it is, which the note describes.
-- *JSON in a table type's column*: this decision doesn't change how a table-valued parameter's columns are sent.
+- *A `json` parameter without content, and a table type's `json` column*: the caller's own text, so a number the type rounds is said in
+  its note and not refused. [Decision 0203](0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md),
+  which amends this record, refuses text the server was seen to refuse there.
 - *A `vector(n)` parameter*, whose rule is decision 0188's.
 - *Another client*: only the generated function checks.
 

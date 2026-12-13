@@ -13,6 +13,9 @@ public partial class ZodEmitterTests
 
     private const string SendProbes = "CREATE PROCEDURE shop.send_probes @v vector(3), @j json, @rows shop.probes READONLY AS SELECT 1 AS one;";
 
+    /// <summary>The check of JSON text a caller writes for the <c>json</c> type (docs/decisions/0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md).</summary>
+    private const string CheckedText = "z.string().refine((text) => jsonTypeRefuses(text) === undefined, { error: (issue) => jsonTypeRefuses(String(issue.input)) })";
+
     /// <summary>What each line <c>  name: …,</c> of the emitted module gives <paramref name="name"/>, in order.</summary>
     private static string[] Schemas(string ts, string name) =>
         [.. Regex.Matches(ts, $@"^  {name}: (.*),$", RegexOptions.Multiline, TimeSpan.FromSeconds(1)).Select(m => m.Groups[1].Value)];
@@ -29,8 +32,8 @@ public partial class ZodEmitterTests
         Assert.EndsWith(".transform((value) => JSON.stringify(value)).pipe(z.string()).nullable()", vectors[0], StringComparison.Ordinal);
         Assert.Equal([vectors[0][..^".nullable()".Length]], Schemas(ts, "w"));
 
-        // A json column's text is unchecked, as a json parameter's is.
-        Assert.Equal(["z.string().nullable()", "z.string().nullable()"], Schemas(ts, "j"));
+        // A json column's text is checked as a json parameter's is.
+        Assert.Equal([CheckedText + ".nullable()", CheckedText + ".nullable()"], Schemas(ts, "j"));
 
         // The row's type is the array a caller gives, not the text the schema gives.
         Assert.Contains("export type ProbesRow = z.input<typeof ProbesRowSchema>", ts, StringComparison.Ordinal);
@@ -54,7 +57,7 @@ public partial class ZodEmitterTests
             new ZodOptions()).Expected();
 
         Assert.Contains("export type NotesRow = z.infer<typeof NotesRowSchema>", ts, StringComparison.Ordinal);
-        Assert.Equal(["z.string()"], Schemas(ts, "j"));
+        Assert.Equal([CheckedText], Schemas(ts, "j"));
 
         // The helper that reads JSON text back is for results; a module whose only JSON text is sent has none, as a linter reports one.
         Assert.DoesNotContain("jsonText", ts, StringComparison.Ordinal);

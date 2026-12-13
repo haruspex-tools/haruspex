@@ -8,7 +8,7 @@ namespace Haruspex.DifferentialTests.Server;
 /// </summary>
 public sealed class WriteSession : DatabaseSession
 {
-    internal WriteSession(SqlConnection connection, SqlTransaction transaction, IDisposable room)
+    internal WriteSession(SqlConnection connection, SqlTransaction transaction, IDisposable? room)
         : base(connection, transaction, room)
     {
     }

@@ -18,6 +18,9 @@ public sealed class ScratchDatabase : IAsyncDisposable
         this.drop = drop;
     }
 
+    /// <summary>The database's name.</summary>
+    internal string Name => new SqlConnectionStringBuilder(connectionString).InitialCatalog;
+
     /// <summary>The database as the mssql driver's config, in JSON, for the driver in Node; it holds the password, so it goes in the environment only.</summary>
     internal string DriverConfig => SqlServerFixture.MssqlConfig(connectionString);
 
