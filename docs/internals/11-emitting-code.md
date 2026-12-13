@@ -46,6 +46,13 @@ lowering is its own (`ValibotLowering`, over `ValibotExpression`), because the t
 only in how it is spelt: `v.multipleOf` refuses true multiples of a decimal step, and `v.uuid()` refuses a GUID SQL Server may hold
 ([decision 0197](../decisions/0197-a-valibot-module-beside-the-zod-one.md)).
 
+The types emitter (`TypesEmitter`) has them too, over a model of types (`TypeExpression`). It shows what is left of an emitter when the
+target can't check anything. Every claim that is not a type becomes a sentence in a comment, and one claim the Zod module makes has to
+be given up: a union of the values a string is compared with is true only once something has read the string as one of them. A second
+emitter of the same types would be a second place to get one wrong, so a test compiles every type it writes against the one Zod
+infers, and passes only where the two are identical
+([decision 0205](../decisions/0205-plain-types-for-teams-that-validate-elsewhere.md)).
+
 ## Why not string templates
 
 The obvious way to write code is to build its text while walking the input: return a field's code and its comment as a pair

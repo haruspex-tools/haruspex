@@ -2,11 +2,13 @@ using System.Text;
 using Haruspex.Cli;
 using Haruspex.Diagnostics;
 using Haruspex.Emit.Mssql;
+using Haruspex.Emit.Types;
 using Haruspex.Emit.TypeScript;
 using Haruspex.Emit.TypeScript.Printing;
 using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
+using Haruspex.Tests.Emit.Types;
 
 namespace Haruspex.Tests.Fixtures;
 
@@ -138,6 +140,7 @@ public class EmitCheckTests
             var options = new MssqlOptions { SchemaModule = $"./{fixture.Name}.zod.js", IsReserved = TypeScriptNames.IsReserved };
             File.WriteAllText(Path.Combine(generated, $"{fixture.Name}.mssql.ts"), MssqlEmitter.Emit(fixture.Ir, options).Expected());
             WriteValibot(generated, fixture.Name, fixture.Ir, package == RepositoryPaths.EmitCheck);
+            WriteTypes(generated, fixture.Name, fixture.Ir, package == RepositoryPaths.EmitCheck);
         }
 
         // A module combined with a baseline, of the forms only combining writes: keys that may be left out whatever their value,
@@ -148,6 +151,7 @@ public class EmitCheckTests
             MssqlEmitter.Emit(Combined(), new MssqlOptions { SchemaModule = "./combined.zod.js", IsReserved = TypeScriptNames.IsReserved }).Expected());
 
         WriteValibot(generated, "combined", Combined(), package == RepositoryPaths.EmitCheck);
+        WriteTypes(generated, "combined", Combined(), package == RepositoryPaths.EmitCheck);
 
         // Procedures named as the module's own helpers and the global types it writes, which must still compile.
         File.WriteAllText(Path.Combine(generated, "names.zod.ts"), ZodEmitter.Emit(HelperNames()).Expected());
@@ -158,6 +162,7 @@ public class EmitCheckTests
         var valibotNames = ValibotEmitter.Emit(names with { Objects = [.. names.Objects.Where(o => o.Name != "v")], Types = types }).Expected();
         Assert.Contains("const jsonValue2: v.GenericSchema<jsonValue2>", valibotNames, StringComparison.Ordinal);
         File.WriteAllText(Path.Combine(generated, "names.valibot.ts"), valibotNames);
+        WriteTypes(generated, "names", HelperNames() with { Types = types }, package == RepositoryPaths.EmitCheck);
 
         // The mapping helper, which is the same for every module, once: src/mapping-usage.ts checks it against the fixtures' types,
         // and the lint holds it to the rules every generated file meets.
@@ -172,6 +177,10 @@ public class EmitCheckTests
                 .Replace("from '../generated/", "from '../", StringComparison.Ordinal)
                 .Replace(".zod'", ".valibot'", StringComparison.Ordinal);
             File.WriteAllText(Path.Combine(generated, "valibot", "mapping-usage.ts"), usage);
+
+            // And against the plain types, which "mapping" may stand on alone.
+            Directory.CreateDirectory(Path.Combine(generated, "types"));
+            File.WriteAllText(Path.Combine(generated, "types", "mapping-usage.ts"), usage.Replace(".valibot'", ".types'", StringComparison.Ordinal));
         }
 
         // A project fixture through the CLI, with its config file: the shop's strict objects, overrides and an import
@@ -183,6 +192,9 @@ public class EmitCheckTests
             var exitCode = HaruspexCli.Run(["generate", "--out", Path.Combine(generated, fixture.Name)], output, error, fixture.Folder);
             Assert.True(exitCode == 0, error.ToString());
         }
+
+        // The project fixtures' plain types, split where the project is, which none of their config files asks for.
+        WriteProjectTypes(generated, package == RepositoryPaths.EmitCheck);
 
         // The shop's Valibot module, whose override imports the application's own schema: under "valibot" that is a Valibot
         // schema, so the import is pointed at the Valibot one (src/shop-types.valibot.ts), and the module must use it as it is.
@@ -204,6 +216,62 @@ public class EmitCheckTests
         File.WriteAllText(Path.Combine(generated, $"{name}.valibot-mssql.ts"), MssqlEmitter.Emit(document, options).Expected());
         if (parity)
             File.WriteAllText(Path.Combine(generated, $"{name}.parity.ts"), Parity(name, module));
+    }
+
+    /// <summary>
+    /// <paramref name="name"/>'s module of plain types, <c>name.types.ts</c>, which exports the names its Zod module does. With
+    /// <paramref name="equality"/>, the Zod module its types are compared with, and the file that compares them
+    /// (<see cref="TypesEquality"/>).
+    /// </summary>
+    private static void WriteTypes(string generated, string name, IrDocument document, bool equality)
+    {
+        var module = TypesEmitter.Emit(document).Expected();
+        var zod = TypesEquality.ZodModule(document);
+        Assert.Equal(TypesEquality.Exports(zod), TypesEquality.Exports(module));
+        TypesEquality.AssertNamesOnce(module);
+        File.WriteAllText(Path.Combine(generated, $"{name}.types.ts"), module);
+        if (!equality)
+            return;
+        File.WriteAllText(Path.Combine(generated, $"{name}.types-zod.ts"), zod);
+        File.WriteAllText(Path.Combine(generated, $"{name}.types-equal.ts"), TypesEquality.File(module, $"./{name}.types.js", $"./{name}.types-zod.js"));
+    }
+
+    /// <summary>
+    /// The shop's plain types in one module, and the market's split by schema with the file they share, each compared as
+    /// <see cref="WriteTypes"/>'s are. Both projects' overrides import the application's own schema by a name, which a module of
+    /// types imports as a type: <c>src/shop-types.plain.ts</c> exports both under one name, as an application that emits the two would.
+    /// </summary>
+    private static void WriteProjectTypes(string generated, bool equality)
+    {
+        static string Own(string module) => module.Replace("from '@shop/types'", "from '@shop/plain-types'", StringComparison.Ordinal);
+        static bool Queries(IrObject obj) => obj.Kind == IrObjectKind.Query;
+
+        var shop = Fixture.Named("shop").Ir;
+        var types = Own(TypesEmitter.Emit(shop).Expected());
+        Assert.Contains("import type { ProductAttributesSchema } from '@shop/plain-types'", types, StringComparison.Ordinal);
+        Write(generated, "shop-imports", types, Own(TypesEquality.ZodModule(shop)));
+
+        var market = Fixture.Named("market").Ir;
+        var modules = IrModules.Of(market, market.Objects.ToDictionary(o => o.Id, o => Queries(o) ? "queries" : o.Id[..o.Id.IndexOf('.', StringComparison.Ordinal)], StringComparer.Ordinal));
+        var folder = Path.Combine(generated, "market-types");
+        Directory.CreateDirectory(folder);
+        var schemas = ZodEmitter.Emit(TypesEquality.WithoutFolds(market), new ZodOptions { SharedModule = "./shared.types-zod.js" }, modules).Expected();
+        var split = TypesEmitter.Emit(market, new TypesOptions(), modules).Expected();
+        Assert.Equal(schemas.Keys.Order(StringComparer.Ordinal), split.Keys.Order(StringComparer.Ordinal));
+        Assert.Contains(IrModules.Shared, split.Keys);
+        foreach (var (module, text) in split)
+            Write(folder, module, Own(text), Own(schemas[module].Replace(TypesEquality.XmlBrand, "", StringComparison.Ordinal)));
+
+        void Write(string at, string name, string module, string zod)
+        {
+            Assert.Equal(TypesEquality.Exports(zod), TypesEquality.Exports(module));
+            TypesEquality.AssertNamesOnce(module);
+            File.WriteAllText(Path.Combine(at, $"{name}.types.ts"), module);
+            if (!equality)
+                return;
+            File.WriteAllText(Path.Combine(at, $"{name}.types-zod.ts"), zod);
+            File.WriteAllText(Path.Combine(at, $"{name}.types-equal.ts"), TypesEquality.File(module, $"./{name}.types.js", $"./{name}.types-zod.js"));
+        }
     }
 
     /// <summary>

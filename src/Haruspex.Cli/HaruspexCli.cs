@@ -42,6 +42,9 @@ internal static class HaruspexCli
     public const string IrFileName = "haruspex.ir.json";
     public const string ZodFileName = "haruspex.zod.ts";
     public const string ValibotFileName = "haruspex.valibot.ts";
+
+    /// <summary>The name of the module of plain types' file: the types the Zod module exports, and nothing that checks a value.</summary>
+    public const string TypesFileName = "haruspex.types.ts";
     public const string JsonSchemaFileName = "haruspex.jsonschema.json";
 
     /// <summary>

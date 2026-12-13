@@ -253,6 +253,9 @@ public class ConfigReaderTests
     [InlineData("""{ "emit": ["zod", "mssql"] }""", new[] { Emitter.Zod, Emitter.Mssql })]
     [InlineData("""{ "emit": ["zod", "mssql", "mapping"] }""", new[] { Emitter.Zod, Emitter.Mssql, Emitter.Mapping })]
     [InlineData("""{ "emit": ["valibot", "mssql", "mapping"] }""", new[] { Emitter.Valibot, Emitter.Mssql, Emitter.Mapping })]
+    [InlineData("""{ "emit": ["types"] }""", new[] { Emitter.Types })]
+    [InlineData("""{ "emit": ["types", "mapping"] }""", new[] { Emitter.Types, Emitter.Mapping })]
+    [InlineData("""{ "emit": ["zod", "types", "mssql"] }""", new[] { Emitter.Zod, Emitter.Types, Emitter.Mssql })]
     [InlineData("""{ "emit": ["zod", "valibot", "mapping"] }""", new[] { Emitter.Zod, Emitter.Valibot, Emitter.Mapping })]
     public void What_is_emitted_is_the_zod_unless_the_file_names_its_emitters(string text, Emitter[] emitters) =>
         Assert.Equal(emitters, Read(text).Expected().Emitters);
@@ -373,11 +376,12 @@ public class ConfigReaderTests
         { """{ "objects": "loose" }""", "haruspex.json:1:14: error HAR3005: objects: must be \"strip\" or \"strict\", not \"loose\"." },
 
         // What generate writes beside the IR.
-        { """{ "emit": "zod" }""", "haruspex.json:1:11: error HAR3005: emit: must be an array of what to write beside the IR: any of \"zod\", \"json-schema\", \"mssql\" and \"mapping\"." },
+        { """{ "emit": "zod" }""", "haruspex.json:1:11: error HAR3005: emit: must be an array of what to write beside the IR: any of \"zod\", \"valibot\", \"types\", \"json-schema\", \"mssql\" and \"mapping\"." },
         { """{ "emit": [] }""", "haruspex.json:1:11: error HAR3005: emit: must name at least one emitter; with none, generate would write the IR alone. Use [\"zod\"], the default, or leave it out." },
-        { """{ "emit": ["typescript"] }""", "haruspex.json:1:12: error HAR3005: emit[0]: must be \"zod\" or \"valibot\" or \"json-schema\" or \"mssql\" or \"mapping\", not \"typescript\"." },
+        { """{ "emit": ["typescript"] }""", "haruspex.json:1:12: error HAR3005: emit[0]: must be \"zod\" or \"valibot\" or \"types\" or \"json-schema\" or \"mssql\" or \"mapping\", not \"typescript\"." },
         { """{ "emit": ["mssql"] }""", "haruspex.json:1:11: error HAR3012: emit: names \"mssql\" without \"zod\" or \"valibot\": the functions import the schema module's schemas, so name one of them too." },
-        { """{ "emit": ["json-schema", "mapping"] }""", "haruspex.json:1:11: error HAR3012: emit: names \"mapping\" without \"zod\" or \"valibot\": the mapping helper works on the types the schema module declares, so name one of them too." },
+        { """{ "emit": ["json-schema", "mapping"] }""", "haruspex.json:1:11: error HAR3012: emit: names \"mapping\" without \"zod\", \"valibot\" or \"types\": the mapping helper works on the types one of those modules declares, so name one of them too." },
+        { """{ "emit": ["types", "mssql"] }""", "haruspex.json:1:11: error HAR3012: emit: names \"mssql\" with \"types\" but neither \"zod\" nor \"valibot\": the functions check values with the schema module's schemas, and \"types\" has none, so name one of those two too." },
         { """{ "emit": ["zod", "valibot", "mssql"] }""", "haruspex.json:1:11: error HAR3005: emit: names \"mssql\" with both \"zod\" and \"valibot\": the functions check through one schema module, so pick one of the two." },
         { """{ "serverOnly": true }""", "haruspex.json:1:17: error HAR3012: serverOnly: is about the functions' file, which \"emit\" writes when it names \"mssql\"; it names none here." },
         { """{ "serverOnly": "yes", "emit": ["zod", "mssql"] }""", "haruspex.json:1:17: error HAR3005: serverOnly: must be true or false." },

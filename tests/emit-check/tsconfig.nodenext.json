@@ -7,5 +7,5 @@
     "module": "nodenext",
     "moduleResolution": "nodenext"
   },
-  "include": ["generated/*.ts", "generated/market/*.ts"]
+  "include": ["generated/*.ts", "generated/market/*.ts", "generated/market-types/*.ts"]
 }
