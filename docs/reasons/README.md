@@ -59,7 +59,7 @@ Why a value may be null, or a result absent or missing: the IR's `nullableBecaus
 | [`count-overflow`](count-overflow.md) | `COUNT` is an `int`, which past 2,147,483,647 rows the engine or the caller's session may make null (in SQL Server, a session with `ANSI_WARNINGS` and `ARITHABORT` off) |
 | [`arithmetic-overflow`](arithmetic-overflow.md) | arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with `ANSI_WARNINGS` and `ARITHABORT` off) |
 | [`precision-loss`](precision-loss.md) | a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, `NUMERIC_ROUNDABORT` on with `ANSI_WARNINGS` and `ARITHABORT` off) |
-| [`failed-conversion`](failed-conversion.md) | `TRY_CAST` and `TRY_CONVERT` give null for a value that doesn't convert |
+| [`failed-conversion`](failed-conversion.md) | `TRY_CAST`, `TRY_CONVERT` and `TRY_PARSE` give null for a value that doesn't convert |
 | [`subtotal-row`](subtotal-row.md) | `ROLLUP`, `CUBE` or `GROUPING SETS` add subtotal rows, which hold null in it |
 | [`missing-for-action`](missing-for-action.md) | a `MERGE`'s `OUTPUT` has no value for it for some of its actions |
 | [`no-branch-matched`](no-branch-matched.md) | a `CASE` without `ELSE` is null when no condition holds |

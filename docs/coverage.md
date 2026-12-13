@@ -15,13 +15,13 @@ type something, it claims nothing about it, and the unknown's reason links to wh
 | What | Count |
 |---|---:|
 | Built-in functions the reference documents | 340 |
-| In the catalogue | 315 |
-| Not in it, and unknown where they are called | 25 |
+| In the catalogue | 317 |
+| Not in it, and unknown where they are called | 23 |
 | Not in it, and read without an unknown, as a condition that proves nothing | 0 |
 | Constructs ScriptDom parses | 567 |
-| Modelled, wholly or in part | 185 |
+| Modelled, wholly or in part | 187 |
 | Read, changing no result | 31 |
-| Unknown | 289 |
+| Unknown | 287 |
 | Not in a procedure's body, or never parsed from one | 40 |
 | Parts of another construct | 22 |
 
@@ -139,16 +139,16 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### Conversion functions
 
-4 of 6 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/conversion-functions-transact-sql?view=sql-server-ver17).
+6 of 6 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/conversion-functions-transact-sql?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
 | `CAST` | `scalar.cast` | the target type | `arithmetic-overflow`, `precision-loss`, `null-literal` | [Cast_and_convert_are_of_the_target_type_whatever_the_style](../tests/Haruspex.DifferentialTests/ExpressionObservationTests.cs), [The_conversion_chart_is_what_the_server_allows_implicitly_explicitly_or_not_at_all](../tests/Haruspex.DifferentialTests/BuiltInTypeObservationTests.cs), [Each_function_that_converts_a_decimal_or_averages_one_is_null_when_it_rounds_under_both_others_off](../tests/Haruspex.DifferentialTests/PrecisionLossObservationTests.cs) |
 | `CONVERT` | `scalar.convert` | the target type, whatever the style; null when the style is | `arithmetic-overflow`, `precision-loss`, `null-literal` | [Cast_and_convert_are_of_the_target_type_whatever_the_style](../tests/Haruspex.DifferentialTests/ExpressionObservationTests.cs), [A_null_style_makes_convert_and_try_convert_null_whatever_they_convert](../tests/Haruspex.DifferentialTests/ExpressionObservationTests.cs), [Each_function_that_converts_a_decimal_or_averages_one_is_null_when_it_rounds_under_both_others_off](../tests/Haruspex.DifferentialTests/PrecisionLossObservationTests.cs) |
-| `PARSE` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `PARSE` | `scalar.parse` | the target type, a decimal as numeric; a null culture is an error |  | [Parse_is_the_target_type_and_null_only_for_null_text_and_try_parse_also_for_text_it_cannot_read](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Parse.cs), [Parse_and_try_parse_refuse_other_targets_and_anything_but_characters](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Parse.cs), [A_null_culture_is_an_error_for_parse_and_try_parse_never_null](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Parse.cs) |
 | `TRY_CAST` | `scalar.try_cast` | the target type | `failed-conversion`, `precision-loss`, `null-literal` | [Try_cast_and_try_convert_are_null_when_the_conversion_fails](../tests/Haruspex.DifferentialTests/ExpressionObservationTests.cs), [Under_try_cast_a_loss_of_precision_is_null_whenever_numeric_roundabort_is_on](../tests/Haruspex.DifferentialTests/PrecisionLossObservationTests.cs) |
 | `TRY_CONVERT` | `scalar.try_convert` | the target type, whatever the style; null when the style is | `failed-conversion`, `precision-loss`, `null-literal` | [Try_cast_and_try_convert_are_null_when_the_conversion_fails](../tests/Haruspex.DifferentialTests/ExpressionObservationTests.cs), [A_null_style_makes_convert_and_try_convert_null_whatever_they_convert](../tests/Haruspex.DifferentialTests/ExpressionObservationTests.cs), [Under_try_cast_a_loss_of_precision_is_null_whenever_numeric_roundabort_is_on](../tests/Haruspex.DifferentialTests/PrecisionLossObservationTests.cs) |
-| `TRY_PARSE` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `TRY_PARSE` | `scalar.try_parse` | the target type, a decimal as numeric; a null culture is an error | `failed-conversion` | [Parse_is_the_target_type_and_null_only_for_null_text_and_try_parse_also_for_text_it_cannot_read](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Parse.cs), [Parse_and_try_parse_refuse_other_targets_and_anything_but_characters](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Parse.cs), [A_null_culture_is_an_error_for_parse_and_try_parse_never_null](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Parse.cs) |
 
 ### Cryptographic functions
 
@@ -885,8 +885,8 @@ And these 245 statements aren't modelled: each ends what haruspex can list, so t
 | `CONVERT` | `ConvertCall` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#conversions-cast-convert-assignments-and-arguments) | Of the target type, whatever the style; JSON built here as CAST, but text whenever a style is given. |
 | `TRY_CAST` | `TryCastCall` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#conversions-cast-convert-assignments-and-arguments) | Of the target type, NULL when the conversion fails. |
 | `TRY_CONVERT` | `TryConvertCall` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#conversions-cast-convert-assignments-and-arguments) | As TRY_CAST. |
-| `PARSE` | `ParseCall` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | Not modelled. |
-| `TRY_PARSE` | `TryParseCall` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | Not modelled. |
+| `PARSE` | `ParseCall` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#conversions-cast-convert-assignments-and-arguments) | Of the target type, a decimal as numeric; text that can't be read, or a null culture, is an error. |
+| `TRY_PARSE` | `TryParseCall` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#conversions-cast-convert-assignments-and-arguments) | As PARSE, but NULL for text that can't be read. |
 | `COALESCE` | `CoalesceExpression` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#coalesce-and-isnull) | The type of highest precedence over its arguments, or of the argument the server folds to; NULL only when all may be. |
 | `NULLIF` | `NullIfExpression` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#case-iif-choose-and-nullif) | The first argument's type, NULL when the two are equal. |
 | `IIF` | `IIfCall` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#case-iif-choose-and-nullif) | As CASE. |

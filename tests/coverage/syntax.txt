@@ -503,8 +503,8 @@ CastCall | CAST | modelled | Conversions: `CAST`, `CONVERT`, assignments and arg
 ConvertCall | CONVERT | modelled | Conversions: `CAST`, `CONVERT`, assignments and arguments | Of the target type, whatever the style; JSON built here as CAST, but text whenever a style is given. | SELECT CONVERT(varchar(10), id) AS a FROM dbo.toy;
 TryCastCall | TRY_CAST | modelled | Conversions: `CAST`, `CONVERT`, assignments and arguments | Of the target type, NULL when the conversion fails. | SELECT TRY_CAST(name AS int) AS a FROM dbo.toy;
 TryConvertCall | TRY_CONVERT | modelled | Conversions: `CAST`, `CONVERT`, assignments and arguments | As TRY_CAST. | SELECT TRY_CONVERT(int, name) AS a FROM dbo.toy;
-ParseCall | PARSE | unknown unsupported-expression | | Not modelled. | SELECT PARSE('1' AS int) AS a;
-TryParseCall | TRY_PARSE | unknown unsupported-expression | | Not modelled. | SELECT TRY_PARSE('1' AS int) AS a;
+ParseCall | PARSE | modelled | Conversions: `CAST`, `CONVERT`, assignments and arguments | Of the target type, a decimal as numeric; text that can't be read, or a null culture, is an error. | SELECT PARSE('1' AS int) AS a;
+TryParseCall | TRY_PARSE | modelled | Conversions: `CAST`, `CONVERT`, assignments and arguments | As PARSE, but NULL for text that can't be read. | SELECT TRY_PARSE('1' AS int) AS a;
 CoalesceExpression | COALESCE | modelled | `COALESCE` and `ISNULL` | The type of highest precedence over its arguments, or of the argument the server folds to; NULL only when all may be. | SELECT COALESCE(price, 0) AS a FROM dbo.toy;
 NullIfExpression | NULLIF | modelled | CASE, IIF, CHOOSE and NULLIF | The first argument's type, NULL when the two are equal. | SELECT NULLIF(id, 1) AS a FROM dbo.toy;
 IIfCall | IIF | modelled | CASE, IIF, CHOOSE and NULLIF | As CASE. | SELECT IIF(id > 1, 'big', 'small') AS a FROM dbo.toy;

@@ -46,13 +46,13 @@ export const PatternFactsRowSchema = z.object({
   kept_space: z.string().brand<"Xml">(),
   /**
    * Its type is xml, where loom.pattern.name is nvarchar(40): what it is computed with makes it another type.
-   * May be null: TRY_CAST and TRY_CONVERT give null for a value that doesn't convert (failed-conversion).
+   * May be null: TRY_CAST, TRY_CONVERT and TRY_PARSE give null for a value that doesn't convert (failed-conversion).
    * Why: haruspex explain loom.pattern_facts tried
    */
   tried: z.string().brand<"Xml">().nullable(),
   /**
    * Its type is nvarchar(20), where loom.pattern.draft is xml: what it is computed with makes it another type.
-   * May be null: TRY_CAST and TRY_CONVERT give null for a value that doesn't convert (failed-conversion).
+   * May be null: TRY_CAST, TRY_CONVERT and TRY_PARSE give null for a value that doesn't convert (failed-conversion).
    * Why: haruspex explain loom.pattern_facts draft_head
    */
   draft_head: z.string().max(20).nullable(),

@@ -114,6 +114,12 @@ internal sealed partial class Typer
 
     private const string PlaceRefusals = "Cume_dist_and_percent_rank_refuse_an_argument_a_frame_and_a_window_without_order";
 
+    private const string Parsing = "Parse_is_the_target_type_and_null_only_for_null_text_and_try_parse_also_for_text_it_cannot_read";
+
+    private const string ParsedRefusals = "Parse_and_try_parse_refuse_other_targets_and_anything_but_characters";
+
+    private const string ParsedCultures = "A_null_culture_is_an_error_for_parse_and_try_parse_never_null";
+
     private const string TimeZones = "The_servers_time_zone_is_nvarchar_128_and_no_null_was_seen_on_linux";
 
     private const string FuzzyLevels = "The_fuzzy_matching_functions_need_no_preview_features_and_are_there_at_every_compatibility_level";
@@ -406,6 +412,8 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.Convert, null, "the target type, whatever the style; null when the style is", [ArithmeticOverflow, IrNullRule.PrecisionLoss, IrNullRule.NullLiteral], ["Cast_and_convert_are_of_the_target_type_whatever_the_style", "A_null_style_makes_convert_and_try_convert_null_whatever_they_convert", LostPrecision], (a, e, s) => a.Cast(((ConvertCall)e).DataType, ((ConvertCall)e).Parameter, e, s, style: ((ConvertCall)e).Style)),
         Typing(ScalarFunctions.TryCast, null, "the target type", [FailedConversion, IrNullRule.PrecisionLoss, IrNullRule.NullLiteral], ["Try_cast_and_try_convert_are_null_when_the_conversion_fails", LostPrecisionUnderTry], (a, e, s) => a.Cast(((TryCastCall)e).DataType, ((TryCastCall)e).Parameter, e, s, attempt: true)),
         Typing(ScalarFunctions.TryConvert, null, "the target type, whatever the style; null when the style is", [FailedConversion, IrNullRule.PrecisionLoss, IrNullRule.NullLiteral], ["Try_cast_and_try_convert_are_null_when_the_conversion_fails", "A_null_style_makes_convert_and_try_convert_null_whatever_they_convert", LostPrecisionUnderTry], (a, e, s) => a.Cast(((TryConvertCall)e).DataType, ((TryConvertCall)e).Parameter, e, s, style: ((TryConvertCall)e).Style, attempt: true)),
+        Typing(ScalarFunctions.Parse, null, "the target type, a decimal as numeric; a null culture is an error", [], [Parsing, ParsedRefusals, ParsedCultures], (a, e, s) => a.Parsed(((ParseCall)e).DataType, ((ParseCall)e).StringValue, ((ParseCall)e).Culture, e, s, attempt: false)),
+        Typing(ScalarFunctions.TryParse, null, "the target type, a decimal as numeric; a null culture is an error", [FailedConversion], [Parsing, ParsedRefusals, ParsedCultures], (a, e, s) => a.Parsed(((TryParseCall)e).DataType, ((TryParseCall)e).StringValue, ((TryParseCall)e).Culture, e, s, attempt: true)),
         Typing(ScalarFunctions.IsNull, (2, 2), "the first argument's type", [ArithmeticOverflow, IrNullRule.PrecisionLoss], ["Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short", Coalescing, LostPrecision], (a, e, s) => a.IsNull(Call(e), s), otherForms: OtherForms.ExpressionNotModelled),
         Typing(ScalarFunctions.Coalesce, null, "the type of highest precedence over its arguments, or of the argument the server folds to", [ArithmeticOverflow, ReadTwice, IrNullRule.ComputedAgain, IrNullRule.NullLiteral], [Coalescing, "Coalesce_folds_to_its_first_constant_other_than_null_or_to_its_one_argument_left", "Coalesce_reads_a_subquery_twice_so_it_can_be_null_where_isnull_cannot", "Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null", "Assigned_to_a_variable_coalesce_and_case_over_json_are_the_same_text_whether_or_not_the_server_folds_them"], (a, e, s) => a.Coalesce((CoalesceExpression)e, s)),
         Typing(ScalarFunctions.NullIf, null, "the first argument's type", [NullWhenEqual], ["Nullif_is_its_first_arguments_type_but_an_integer_literal_is_the_smallest_integer_holding_it"], (a, e, s) => a.NullIf((NullIfExpression)e, s)),
@@ -719,6 +727,8 @@ internal sealed partial class Typer
             ConvertCall => ScalarFunctions.Convert,
             TryCastCall => ScalarFunctions.TryCast,
             TryConvertCall => ScalarFunctions.TryConvert,
+            ParseCall => ScalarFunctions.Parse,
+            TryParseCall => ScalarFunctions.TryParse,
             CoalesceExpression => ScalarFunctions.Coalesce,
             NullIfExpression => ScalarFunctions.NullIf,
             IIfCall => ScalarFunctions.Iif,

@@ -147,6 +147,20 @@ internal static class AcceptedNodes
             Collate,
         ],
         [typeof(TryCastCall)] = [Read(nameof(TryCastCall.DataType), "The target type."), Read(nameof(TryCastCall.Parameter), "The value converted."), Collate],
+        [typeof(ParseCall)] =
+        [
+            Read(nameof(ParseCall.DataType), "The target type."),
+            Read(nameof(ParseCall.StringValue), "The text parsed."),
+            Read(nameof(ParseCall.Culture), "The culture, an error for a null one."),
+            Collate,
+        ],
+        [typeof(TryParseCall)] =
+        [
+            Read(nameof(TryParseCall.DataType), "The target type."),
+            Read(nameof(TryParseCall.StringValue), "The text parsed."),
+            Read(nameof(TryParseCall.Culture), "The culture, an error for a null one."),
+            Collate,
+        ],
         [typeof(TryConvertCall)] =
         [
             Read(nameof(TryConvertCall.DataType), "The target type."),

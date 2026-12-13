@@ -121,7 +121,7 @@ internal static class AutoPlacement
         "TRY_CAST(UPPER(A.s) AS nvarchar(20))", "A.x.value('(/a)[1]', 'int')", "A.x.query('/a')", "A.x.query('.')",
         "A.x.exist('/a')", "A.dto AT TIME ZONE IIF(B.n > 0, 'UTC', 'UTC')", "CAST(A.x.query('.') AS xml)",
         "IIF(1=1, A.x.query('.'), NULL)", "IDENT_CURRENT(A.s)", "A.n << 0", "A.n >> 0",
-        "FORMAT(A.n, N'0')", "RAND()", "RAND(A.n)", "CHECKSUM(A.n, B.n)", "BINARY_CHECKSUM(A.n, B.n)", "ISNUMERIC(A.s)",
+        "FORMAT(A.n, N'0')", "PARSE(CAST(A.n AS varchar(11)) AS int)", "TRY_PARSE(A.s AS int)", "RAND()", "RAND(A.n)", "CHECKSUM(A.n, B.n)", "BINARY_CHECKSUM(A.n, B.n)", "ISNUMERIC(A.s)",
         "JSON_PATH_EXISTS(A.mx, N'$[0]')", "JSON_MODIFY(A.mx, N'$[0]', B.n)", "UNISTR(A.s)",
         "EDIT_DISTANCE(A.s COLLATE Latin1_General_100_CI_AS, B.s)", "EDIT_DISTANCE_SIMILARITY(A.s COLLATE Latin1_General_100_CI_AS, B.s)",
         "JARO_WINKLER_DISTANCE(A.s COLLATE Latin1_General_100_CI_AS, B.s)", "JARO_WINKLER_SIMILARITY(A.s COLLATE Latin1_General_100_CI_AS, B.s)",

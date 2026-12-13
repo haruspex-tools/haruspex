@@ -1216,6 +1216,17 @@ any JSON whose characters its code page has**, but its content isn't claimed: JS
 (`Typer.TypeOf`, the joins), so a `varchar(max)` JSON text would need its type carried beside its content; and which
 characters the code page has depends on the database's collation. It is a string of `varchar(max)`.
 
+- **`PARSE(text AS type [USING culture])` and `TRY_PARSE`** (`Typer.Parse.cs`) are of the target type, a decimal always
+  `numeric`: any number but a `bit`, or any date or time. `PARSE` is NULL only when the text is, and text it can't read is an
+  error under any options; `TRY_PARSE` is NULL then too (`failed-conversion`)
+  (`Parse_is_the_target_type_and_null_only_for_null_text_and_try_parse_also_for_text_it_cannot_read`). The text is a `char`,
+  `varchar`, `nchar` or `nvarchar`; another type, an alias type as the target and a bare `NULL` are refused
+  (`Parse_and_try_parse_refuse_other_targets_and_anything_but_characters`). A culture that is NULL is an error (9818) for both,
+  never a NULL result, even over a NULL text, so a culture that may be null adds no reason
+  (`A_null_culture_is_an_error_for_parse_and_try_parse_never_null`). The culture, or without one the session's language,
+  decides which value is read, so no value is claimed; it is the same for a whole statement, so `COALESCE(TRY_PARSE(…), 0)` is
+  never null. JSON built here as the text is unknown.
+
 ### `COALESCE` and `ISNULL`
 
 - **`COALESCE(a, b, …)`** is of the type of highest precedence, by the rule set operations and `CASE` share ("Combining types"
@@ -4293,7 +4304,7 @@ constructs this front end gives each reason for:
 | `count-overflow` | `COUNT` (an `int`) under a caller's `ANSI_WARNINGS` and `ARITHABORT` off; never when either is declared on |
 | `arithmetic-overflow` | arithmetic, `SUM`, `AVG`, `PRODUCT`, numeric functions and conversions that can overflow or divide by zero, under the same session options |
 | `precision-loss` | a decimal rounded to fewer places by a conversion (`OPENJSON … WITH`'s too), an assignment, a common type, arithmetic whose scale is cut, `AVG` or `PRODUCT`, under a caller's `NUMERIC_ROUNDABORT` on with `ANSI_WARNINGS` and `ARITHABORT` off, and under `TRY_CAST` with `NUMERIC_ROUNDABORT` on |
-| `failed-conversion` | `TRY_CAST` and `TRY_CONVERT` |
+| `failed-conversion` | `TRY_CAST`, `TRY_CONVERT` and `TRY_PARSE` |
 | `subtotal-row` | a grouped column of a query with `ROLLUP`, `CUBE` or `GROUPING SETS` |
 | `missing-for-action` | a column of a `MERGE`'s `OUTPUT` that some of its actions don't set |
 | `no-branch-matched` | `CASE` without `ELSE` |
@@ -4590,7 +4601,7 @@ rules, each observed, are above ("Expressions", "Table-valued functions",
   a caller's `ANSI_WARNINGS` and `ARITHABORT` off it is NULL, and a procedure cannot prevent that, as for `count-overflow`. So
   `CONVERT(decimal(19,2), SUM(amount))` is nullable for it, and `COALESCE(SUM(amount), 0)` is not. A conversion that cannot
   overflow (to a wider type, a string long enough, a date into a string) does not have it.
-- **`failed-conversion`**: `TRY_CAST` or `TRY_CONVERT` of a value that may not convert, which is NULL rather than an error.
+- **`failed-conversion`**: `TRY_CAST`, `TRY_CONVERT` or `TRY_PARSE` of a value that may not convert, which is NULL rather than an error.
 - `COALESCE` and `ISNULL` are never null when an argument is never null, except that `COALESCE` reads an argument with a
   subquery or a call twice, so one before the never-null argument keeps its reasons. `CONCAT` and `CONCAT_WS` are never null.
   String `+` is null when an operand is, which holds whether or not the session concatenates NULL as empty.

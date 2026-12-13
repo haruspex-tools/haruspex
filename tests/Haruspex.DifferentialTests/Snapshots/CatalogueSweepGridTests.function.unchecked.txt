@@ -72,6 +72,19 @@ JSON_VALUE(nv10, '$.a'): 13609
 JSON_VALUE(nvx, '$.a'): 13609
 JSON_VALUE(sv, '$.a'): refused 8116
 DECOMPRESS(bin4): 9826
+PARSE('ab' AS int): 9819
+PARSE(N'ab' AS int): 9819
+TRY_PARSE('1' AS int USING v10): 9818
+TRY_PARSE('1' AS int USING vx): 8152, 9818
+TRY_PARSE('1' AS int USING nv10): 9818
+TRY_PARSE('1' AS int USING nvx): 8152, 9818
+PARSE(v10 AS decimal(38,38)): 9819
+PARSE(v10 AS date): 9819
+PARSE(v10 AS time(3)): 9819
+PARSE(v10 AS datetime): 9819
+PARSE(v10 AS datetime2(3)): 9819
+PARSE(v10 AS smalldatetime): 9819
+PARSE(v10 AS datetimeoffset(3)): 9819
 JSON_PATH_EXISTS(v10, c3): 13607
 JSON_PATH_EXISTS(v10, v10): 13607
 JSON_PATH_EXISTS(v10, vx): 8152, 13607

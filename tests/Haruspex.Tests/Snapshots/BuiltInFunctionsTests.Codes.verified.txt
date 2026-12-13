@@ -238,6 +238,8 @@ scalar.regexp_substr
 scalar.regexp_instr
 scalar.regexp_count
 scalar.format
+scalar.parse
+scalar.try_parse
 scalar.rand
 scalar.checksum
 scalar.binary_checksum

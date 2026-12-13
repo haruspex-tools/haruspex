@@ -8908,6 +8908,162 @@ REGEXP_COUNT('abc', 'b', 'ab') -> unknown unsupported-expression: REGEXP_COUNT('
 REGEXP_COUNT('abc', 'b', N'ab') -> unknown unsupported-expression: REGEXP_COUNT('abc', 'b', N'ab'): a start, occurrence, return option or group that is not a smallint, an int or a bigint is not modelled, and SQL Server refuses a tinyint, a bit or a decimal.
 REGEXP_COUNT('abc', 'b', 1e0) -> unknown unsupported-expression: REGEXP_COUNT('abc', 'b', 1e0): a start, occurrence, return option or group that is not a smallint, an int or a bigint is not modelled, and SQL Server refuses a tinyint, a bit or a decimal.
 REGEXP_COUNT('abc', 'b', $1) -> unknown unsupported-expression: REGEXP_COUNT('abc', 'b', $1): a start, occurrence, return option or group that is not a smallint, an int or a bigint is not modelled, and SQL Server refuses a tinyint, a bit or a decimal.
+PARSE(bt AS int) -> unknown unsupported-expression: PARSE(bt AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(ti AS int) -> unknown unsupported-expression: PARSE(ti AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(si AS int) -> unknown unsupported-expression: PARSE(si AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(i AS int) -> unknown unsupported-expression: PARSE(i AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(bi AS int) -> unknown unsupported-expression: PARSE(bi AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(d52 AS int) -> unknown unsupported-expression: PARSE(d52 AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(d380 AS int) -> unknown unsupported-expression: PARSE(d380 AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(d3838 AS int) -> unknown unsupported-expression: PARSE(d3838 AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(n102 AS int) -> unknown unsupported-expression: PARSE(n102 AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(m AS int) -> unknown unsupported-expression: PARSE(m AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(sm AS int) -> unknown unsupported-expression: PARSE(sm AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(f AS int) -> unknown unsupported-expression: PARSE(f AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(r AS int) -> unknown unsupported-expression: PARSE(r AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(f24 AS int) -> unknown unsupported-expression: PARSE(f24 AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(f25 AS int) -> unknown unsupported-expression: PARSE(f25 AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(c3 AS int) -> int number/int32 {[-2147483648 2147483647]}
+PARSE(v10 AS int) -> int number/int32 {[-2147483648 2147483647]}
+PARSE(vx AS int) -> int number/int32 {[-2147483648 2147483647]}
+PARSE(nc3 AS int) -> int number/int32 {[-2147483648 2147483647]}
+PARSE(nv10 AS int) -> int number/int32 {[-2147483648 2147483647]}
+PARSE(nvx AS int) -> int number/int32 {[-2147483648 2147483647]}
+PARSE(dt AS int) -> unknown unsupported-expression: PARSE(dt AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(tm3 AS int) -> unknown unsupported-expression: PARSE(tm3 AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(dtm AS int) -> unknown unsupported-expression: PARSE(dtm AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(dt23 AS int) -> unknown unsupported-expression: PARSE(dt23 AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(sdt AS int) -> unknown unsupported-expression: PARSE(sdt AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(dto3 AS int) -> unknown unsupported-expression: PARSE(dto3 AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(u AS int) -> unknown unsupported-expression: PARSE(u AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(bin4 AS int) -> unknown unsupported-expression: PARSE(bin4 AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(vb10 AS int) -> unknown unsupported-expression: PARSE(vb10 AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(x AS int) -> unknown unsupported-expression: PARSE(x AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(sv AS int) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+PARSE(j AS int) -> unknown (no unknown recorded)
+PARSE(1 AS int) -> unknown unsupported-expression: PARSE(1 AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(12345 AS int) -> unknown unsupported-expression: PARSE(12345 AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE(2.50 AS int) -> unknown unsupported-expression: PARSE(2.50 AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE('ab' AS int) -> int number/int32 {[-2147483648 2147483647]}
+PARSE(N'ab' AS int) -> int number/int32 {[-2147483648 2147483647]}
+PARSE(1e0 AS int) -> unknown unsupported-expression: PARSE(1e0 AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+PARSE($1 AS int) -> unknown unsupported-expression: PARSE($1 AS int): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(bt AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(bt AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(ti AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(ti AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(si AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(si AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(i AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(i AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(bi AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(bi AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(d52 AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(d52 AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(d380 AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(d380 AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(d3838 AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(d3838 AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(n102 AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(n102 AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(m AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(m AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(sm AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(sm AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(f AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(f AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(r AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(r AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(f24 AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(f24 AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(f25 AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(f25 AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(c3 AS decimal(9,2) USING 'en-GB') -> numeric(9,2) number/decimal null:failed-conversion {digits=9,2 [-9999999.99 9999999.99]}
+TRY_PARSE(v10 AS decimal(9,2) USING 'en-GB') -> numeric(9,2) number/decimal null:failed-conversion {digits=9,2 [-9999999.99 9999999.99]}
+TRY_PARSE(vx AS decimal(9,2) USING 'en-GB') -> numeric(9,2) number/decimal null:failed-conversion {digits=9,2 [-9999999.99 9999999.99]}
+TRY_PARSE(nc3 AS decimal(9,2) USING 'en-GB') -> numeric(9,2) number/decimal null:failed-conversion {digits=9,2 [-9999999.99 9999999.99]}
+TRY_PARSE(nv10 AS decimal(9,2) USING 'en-GB') -> numeric(9,2) number/decimal null:failed-conversion {digits=9,2 [-9999999.99 9999999.99]}
+TRY_PARSE(nvx AS decimal(9,2) USING 'en-GB') -> numeric(9,2) number/decimal null:failed-conversion {digits=9,2 [-9999999.99 9999999.99]}
+TRY_PARSE(dt AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(dt AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(tm3 AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(tm3 AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(dtm AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(dtm AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(dt23 AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(dt23 AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(sdt AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(sdt AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(dto3 AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(dto3 AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(u AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(u AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(bin4 AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(bin4 AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(vb10 AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(vb10 AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(x AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(x AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(sv AS decimal(9,2) USING 'en-GB') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+TRY_PARSE(j AS decimal(9,2) USING 'en-GB') -> unknown (no unknown recorded)
+TRY_PARSE(1 AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(1 AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(12345 AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(12345 AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE(2.50 AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(2.50 AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE('ab' AS decimal(9,2) USING 'en-GB') -> numeric(9,2) number/decimal null:failed-conversion {digits=9,2 [-9999999.99 9999999.99]}
+TRY_PARSE(N'ab' AS decimal(9,2) USING 'en-GB') -> numeric(9,2) number/decimal null:failed-conversion {digits=9,2 [-9999999.99 9999999.99]}
+TRY_PARSE(1e0 AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE(1e0 AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE($1 AS decimal(9,2) USING 'en-GB') -> unknown unsupported-expression: TRY_PARSE($1 AS decimal(9,2) USING 'en-GB'): SQL Server refuses to parse anything but a char, varchar, nchar or nvarchar, the NULL literal included.
+TRY_PARSE('1' AS int USING bt) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING bt): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING ti) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING ti): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING si) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING si): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING i) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING i): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING bi) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING bi): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING d52) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING d52): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING d380) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING d380): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING d3838) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING d3838): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING n102) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING n102): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING m) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING m): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING sm) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING sm): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING f) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING f): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING r) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING r): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING f24) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING f24): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING f25) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING f25): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING c3) -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
+TRY_PARSE('1' AS int USING v10) -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
+TRY_PARSE('1' AS int USING vx) -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
+TRY_PARSE('1' AS int USING nc3) -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
+TRY_PARSE('1' AS int USING nv10) -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
+TRY_PARSE('1' AS int USING nvx) -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
+TRY_PARSE('1' AS int USING dt) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING dt): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING tm3) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING tm3): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING dtm) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING dtm): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING dt23) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING dt23): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING sdt) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING sdt): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING dto3) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING dto3): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING u) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING u): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING bin4) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING bin4): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING vb10) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING vb10): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING x) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING x): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+TRY_PARSE('1' AS int USING j) -> unknown (no unknown recorded)
+TRY_PARSE('1' AS int USING 1) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING 1): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING 12345) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING 12345): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING 2.50) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING 2.50): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING 'ab') -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
+TRY_PARSE('1' AS int USING N'ab') -> int number/int32 null:failed-conversion {[-2147483648 2147483647]}
+TRY_PARSE('1' AS int USING 1e0) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING 1e0): SQL Server refuses a culture that is not a string.
+TRY_PARSE('1' AS int USING $1) -> unknown unsupported-expression: TRY_PARSE('1' AS int USING $1): SQL Server refuses a culture that is not a string.
+PARSE(v10 AS bit) -> unknown unsupported-expression: PARSE(v10 AS bit): SQL Server refuses to parse into anything but a number (not a bit) or a date or time, an alias type included.
+PARSE(v10 AS tinyint) -> tinyint number/uint8 {[0 255]}
+PARSE(v10 AS smallint) -> smallint number/int16 {[-32768 32767]}
+PARSE(v10 AS int) -> int number/int32 {[-2147483648 2147483647]}
+PARSE(v10 AS bigint) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
+PARSE(v10 AS decimal(5,2)) -> numeric(5,2) number/decimal {digits=5,2 [-999.99 999.99]}
+PARSE(v10 AS decimal(38,0)) -> numeric(38,0) number/decimal {digits=38,0 [-99999999999999999999999999999999999999 99999999999999999999999999999999999999]}
+PARSE(v10 AS decimal(38,38)) -> numeric(38,38) number/decimal {digits=38,38 [-0.99999999999999999999999999999999999999 0.99999999999999999999999999999999999999]}
+PARSE(v10 AS numeric(10,2)) -> numeric(10,2) number/decimal {digits=10,2 [-99999999.99 99999999.99]}
+PARSE(v10 AS money) -> money number/decimal {digits=19,4 [-922337203685477.5808 922337203685477.5807]}
+PARSE(v10 AS smallmoney) -> smallmoney number/decimal {digits=10,4 [-214748.3648 214748.3647]}
+PARSE(v10 AS float) -> float number/float
+PARSE(v10 AS real) -> real number/float
+PARSE(v10 AS float(24)) -> real number/float
+PARSE(v10 AS float(25)) -> float number/float
+PARSE(v10 AS char(3)) -> unknown unsupported-expression: PARSE(v10 AS char(3)): SQL Server refuses to parse into anything but a number (not a bit) or a date or time, an alias type included.
+PARSE(v10 AS varchar(10)) -> unknown unsupported-expression: PARSE(v10 AS varchar(10)): SQL Server refuses to parse into anything but a number (not a bit) or a date or time, an alias type included.
+PARSE(v10 AS varchar(max)) -> unknown unsupported-expression: PARSE(v10 AS varchar(max)): SQL Server refuses to parse into anything but a number (not a bit) or a date or time, an alias type included.
+PARSE(v10 AS nchar(3)) -> unknown unsupported-expression: PARSE(v10 AS nchar(3)): SQL Server refuses to parse into anything but a number (not a bit) or a date or time, an alias type included.
+PARSE(v10 AS nvarchar(10)) -> unknown unsupported-expression: PARSE(v10 AS nvarchar(10)): SQL Server refuses to parse into anything but a number (not a bit) or a date or time, an alias type included.
+PARSE(v10 AS nvarchar(max)) -> unknown unsupported-expression: PARSE(v10 AS nvarchar(max)): SQL Server refuses to parse into anything but a number (not a bit) or a date or time, an alias type included.
+PARSE(v10 AS date) -> date date
+PARSE(v10 AS time(3)) -> time(3) time
+PARSE(v10 AS datetime) -> datetime datetime/local
+PARSE(v10 AS datetime2(3)) -> datetime2(3) datetime/local
+PARSE(v10 AS smalldatetime) -> smalldatetime datetime/local
+PARSE(v10 AS datetimeoffset(3)) -> datetimeoffset(3) datetime/offset
+PARSE(v10 AS uniqueidentifier) -> unknown unsupported-expression: PARSE(v10 AS uniqueidentifier): SQL Server refuses to parse into anything but a number (not a bit) or a date or time, an alias type included.
+PARSE(v10 AS binary(4)) -> unknown unsupported-expression: PARSE(v10 AS binary(4)): SQL Server refuses to parse into anything but a number (not a bit) or a date or time, an alias type included.
+PARSE(v10 AS varbinary(10)) -> unknown unsupported-expression: PARSE(v10 AS varbinary(10)): SQL Server refuses to parse into anything but a number (not a bit) or a date or time, an alias type included.
+PARSE(v10 AS xml) -> unknown unsupported-expression: PARSE(v10 AS xml): SQL Server refuses to parse into anything but a number (not a bit) or a date or time, an alias type included.
+PARSE(v10 AS sql_variant) -> unknown unsupported-expression: PARSE(v10 AS sql_variant): SQL Server refuses to parse into anything but a number (not a bit) or a date or time, an alias type included.
+PARSE(v10 AS json) -> unknown unsupported-expression: PARSE(v10 AS json): SQL Server refuses to parse into anything but a number (not a bit) or a date or time, an alias type included.
+PARSE(v10 AS varchar) -> unknown unsupported-expression: PARSE(v10 AS varchar): SQL Server refuses to parse into anything but a number (not a bit) or a date or time, an alias type included.
+PARSE(v10 AS nvarchar) -> unknown unsupported-expression: PARSE(v10 AS nvarchar): SQL Server refuses to parse into anything but a number (not a bit) or a date or time, an alias type included.
+PARSE(v10 AS varbinary) -> unknown unsupported-expression: PARSE(v10 AS varbinary): SQL Server refuses to parse into anything but a number (not a bit) or a date or time, an alias type included.
 FORMAT(bt, 'N') -> unknown unsupported-expression: FORMAT(bt, 'N'): SQL Server refuses FORMAT of a value that is not a number or a date or time, the NULL literal included.
 FORMAT(ti, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}
 FORMAT(si, 'N') -> nvarchar(4000) string null:out-of-range {length<=4000}

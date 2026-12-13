@@ -97,6 +97,7 @@ internal static class CatalogueSweep
         "HASHBYTES('SHA2_256', {0})", "HASHBYTES({0}, 'a')", "COMPRESS({0})", "DECOMPRESS({0})",
         "REGEXP_REPLACE({0}, 'a', 'bb')", "REGEXP_REPLACE('abc', 'b', 'x', {0})", "REGEXP_SUBSTR({0}, '.')", "REGEXP_SUBSTR('abc', {0})",
         "REGEXP_INSTR({0}, 'a')", "REGEXP_INSTR('abc', 'b', 1, 1, {0})", "REGEXP_COUNT({0}, '.')", "REGEXP_COUNT('abc', 'b', {0})",
+        "PARSE({0} AS int)", "TRY_PARSE({0} AS decimal(9,2) USING 'en-GB')", "TRY_PARSE('1' AS int USING {0})", .. Targets.Select(t => $"PARSE(v10 AS {t})"),
         "FORMAT({0}, 'N')", "FORMAT(dt, {0})", "RAND()", "RAND({0})", "CHECKSUM({0})", "CHECKSUM({0}, id)", "BINARY_CHECKSUM({0})", "ISNUMERIC({0})",
         "JSON_PATH_EXISTS({0}, '$.a')", "JSON_PATH_EXISTS(v10, {0})", "JSON_MODIFY({0}, '$.a', 1)", "JSON_MODIFY(N'{}', '$.a', {0})",
         "UNISTR({0} COLLATE Latin1_General_100_CI_AS_SC_UTF8)",

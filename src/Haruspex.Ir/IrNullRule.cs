@@ -87,7 +87,7 @@ public enum IrNullRule
     /// </summary>
     PrecisionLoss,
 
-    /// <summary>It is <c>TRY_CAST</c> or <c>TRY_CONVERT</c> of a value that may not convert, which gives NULL instead of an error.</summary>
+    /// <summary>It is <c>TRY_CAST</c>, <c>TRY_CONVERT</c> or <c>TRY_PARSE</c> of a value that may not convert, which gives NULL instead of an error.</summary>
     FailedConversion,
 
     /// <summary>
