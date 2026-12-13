@@ -129,7 +129,7 @@ internal static class AcceptedNodes
         ],
         [typeof(LeftFunctionCall)] = [Parameters, Collate],
         [typeof(RightFunctionCall)] = [Parameters, Collate],
-        [typeof(ParameterlessCall)] = [Read(nameof(ParameterlessCall.ParameterlessCallType), "Which function: only CURRENT_TIMESTAMP has a row."), Collate],
+        [typeof(ParameterlessCall)] = [Read(nameof(ParameterlessCall.ParameterlessCallType), "Which function: only CURRENT_TIMESTAMP and CURRENT_DATE are typed."), Collate],
         [typeof(GlobalVariableExpression)] = [Read(nameof(GlobalVariableExpression.Name), "Which value, by which its row is found: only those in the catalogue have one."), Collate],
         [typeof(NextValueForExpression)] =
         [

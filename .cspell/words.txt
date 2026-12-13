@@ -186,6 +186,7 @@ textsize
 timefromparts
 tinyint
 tinyints
+timezone
 todatetimeoffset
 tran
 trancount

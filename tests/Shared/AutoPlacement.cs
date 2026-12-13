@@ -155,6 +155,9 @@ internal static class AutoPlacement
         "NODE_ID_FROM_PARTS(A.n, B.n)", "EDGE_ID_FROM_PARTS(A.n, B.n)",
         "NCHAR(A.n)", "@@FETCH_STATUS", "@@CURSOR_ROWS", "CURSOR_STATUS('global', N'c')", "@@DATEFIRST", "COLUMNS_UPDATED()", "EVENTDATA()",
         "TRIGGER_NESTLEVEL()", "TRIGGER_NESTLEVEL(A.n)", "IDENT_SEED(A.s)", "IDENT_INCR(A.s)", "SQL_VARIANT_PROPERTY(A.n, 'BaseType')",
+        "LEFT_SHIFT(A.n, 1)", "LEFT_SHIFT(A.n, B.n)", "RIGHT_SHIFT(A.n, 0)", "BIT_COUNT(A.n)", "GET_BIT(A.n, 1)", "SET_BIT(A.n, 1)", "SET_BIT(A.n, 1, 0)",
+        "BASE64_ENCODE(CAST(A.vb AS varbinary(10)))", "BASE64_DECODE(BASE64_ENCODE(CAST(A.vb AS varbinary(10))))", "TERTIARY_WEIGHTS(CAST(A.s AS varchar(20)))",
+        "COLLATIONPROPERTY(A.s, 'CodePage')", "JSON_CONTAINS(CAST(A.mx AS json), 1, N'$[0]')", "CURRENT_DATE", "CURRENT_TIMEZONE()", "CURRENT_TIMEZONE_ID()",
     ];
 
     /// <summary>

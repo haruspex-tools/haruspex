@@ -178,7 +178,7 @@ internal sealed partial class Generator(int seed)
 
         // Forms haruspex leaves unknown (docs/coverage.md): a clause, a statement's ending or a function.
         private static readonly string[] UnmodelledForms =
-            ["group-by-all", "for-xml-raw", "xmlnamespaces", "cume-dist", "bit-count", "try-parse", "product"];
+            ["group-by-all", "for-xml-raw", "xmlnamespaces", "cume-dist", "sql-variant", "try-parse", "product"];
 
         // ---- statements ---------------------------------------------------------------------------
 
@@ -250,7 +250,7 @@ internal sealed partial class Generator(int seed)
                 // reads as a second statement; it is written so instead.
                 "for-xml-raw" or "group-by-all" or "xmlnamespaces" => Node.Text("\nSELECT 1 AS c1 FOR XML RAW;"),
                 "cume-dist" => Node.Text("\nSELECT CUME_DIST() OVER (ORDER BY s.station_id) AS c1 FROM qm.station AS s;"),
-                "bit-count" => Node.Text("\nSELECT BIT_COUNT(s.station_id) AS c1 FROM qm.station AS s;"),
+                "sql-variant" => Node.Text("\nSELECT CAST(SQL_VARIANT_PROPERTY(s.station_id, 'Precision') AS int) AS c1 FROM qm.station AS s;"),
                 "try-parse" => Node.Text("\nSELECT TRY_PARSE(s.name AS int) AS c1 FROM qm.station AS s;"),
                 "product" => Node.Text("\nSELECT PRODUCT(m.weight) AS c1 FROM qm.memo AS m;"),
                 _ => throw new InvalidOperationException(form),
@@ -865,11 +865,11 @@ internal sealed partial class Generator(int seed)
             Node AnyDate() => E(Pick([Family.Date, Family.DateTime2, Family.DateTimeOffset]));
             string Small() => Next(-30, 31).ToString(CultureInfo.InvariantCulture);
             Use("function");
-            if (unmodelled == "bit-count" && family == Family.Int)
+            if (unmodelled == "sql-variant" && family == Family.Int)
             {
-                Use("unmodelled:bit-count");
+                Use("unmodelled:sql-variant");
                 unmodelled = null;
-                return Roll() < 0.5 ? Node.Expr(family, "BIT_COUNT(", E(Family.Int), ")") : Node.Expr(family, "LEFT_SHIFT(", E(Family.Int), ", 1)");
+                return Node.Expr(family, "CAST(SQL_VARIANT_PROPERTY(", E(Family.Int), ", 'Precision') AS int)");
             }
 
             if (unmodelled == "try-parse" && family == Family.Float)

@@ -10029,6 +10029,689 @@ EDGE_ID_FROM_PARTS(1, 'ab') -> unknown unsupported-expression: EDGE_ID_FROM_PART
 EDGE_ID_FROM_PARTS(1, N'ab') -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, N'ab'): an argument that is not an int, a bigint or a smallint is not modelled.
 EDGE_ID_FROM_PARTS(1, 1e0) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, 1e0): an argument that is not an int, a bigint or a smallint is not modelled.
 EDGE_ID_FROM_PARTS(1, $1) -> unknown unsupported-expression: EDGE_ID_FROM_PARTS(1, $1): an argument that is not an int, a bigint or a smallint is not modelled.
+LEFT_SHIFT(bt, 1) -> unknown unsupported-expression: LEFT_SHIFT(bt, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(ti, 1) -> tinyint number/uint8 {[0 255]}
+LEFT_SHIFT(si, 1) -> smallint number/int16 {[-32768 32767]}
+LEFT_SHIFT(i, 1) -> int number/int32 {[-2147483648 2147483647]}
+LEFT_SHIFT(bi, 1) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
+LEFT_SHIFT(d52, 1) -> unknown unsupported-expression: LEFT_SHIFT(d52, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(d380, 1) -> unknown unsupported-expression: LEFT_SHIFT(d380, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(d3838, 1) -> unknown unsupported-expression: LEFT_SHIFT(d3838, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(n102, 1) -> unknown unsupported-expression: LEFT_SHIFT(n102, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(m, 1) -> unknown unsupported-expression: LEFT_SHIFT(m, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(sm, 1) -> unknown unsupported-expression: LEFT_SHIFT(sm, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(f, 1) -> unknown unsupported-expression: LEFT_SHIFT(f, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(r, 1) -> unknown unsupported-expression: LEFT_SHIFT(r, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(f24, 1) -> unknown unsupported-expression: LEFT_SHIFT(f24, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(f25, 1) -> unknown unsupported-expression: LEFT_SHIFT(f25, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(c3, 1) -> unknown unsupported-expression: LEFT_SHIFT(c3, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(v10, 1) -> unknown unsupported-expression: LEFT_SHIFT(v10, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(vx, 1) -> unknown unsupported-expression: LEFT_SHIFT(vx, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(nc3, 1) -> unknown unsupported-expression: LEFT_SHIFT(nc3, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(nv10, 1) -> unknown unsupported-expression: LEFT_SHIFT(nv10, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(nvx, 1) -> unknown unsupported-expression: LEFT_SHIFT(nvx, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(dt, 1) -> unknown unsupported-expression: LEFT_SHIFT(dt, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(tm3, 1) -> unknown unsupported-expression: LEFT_SHIFT(tm3, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(dtm, 1) -> unknown unsupported-expression: LEFT_SHIFT(dtm, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(dt23, 1) -> unknown unsupported-expression: LEFT_SHIFT(dt23, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(sdt, 1) -> unknown unsupported-expression: LEFT_SHIFT(sdt, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(dto3, 1) -> unknown unsupported-expression: LEFT_SHIFT(dto3, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(u, 1) -> unknown unsupported-expression: LEFT_SHIFT(u, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(bin4, 1) -> binary(4) bytes {length=4}
+LEFT_SHIFT(vb10, 1) -> varbinary(10) bytes {length<=10}
+LEFT_SHIFT(x, 1) -> unknown unsupported-expression: LEFT_SHIFT(x, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(sv, 1) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+LEFT_SHIFT(j, 1) -> unknown (no unknown recorded)
+LEFT_SHIFT(1, 1) -> int number/int32 {[-2147483648 2147483647]}
+LEFT_SHIFT(12345, 1) -> int number/int32 {[-2147483648 2147483647]}
+LEFT_SHIFT(2.50, 1) -> unknown unsupported-expression: LEFT_SHIFT(2.50, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT('ab', 1) -> unknown unsupported-expression: LEFT_SHIFT('ab', 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(N'ab', 1) -> unknown unsupported-expression: LEFT_SHIFT(N'ab', 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT(1e0, 1) -> unknown unsupported-expression: LEFT_SHIFT(1e0, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+LEFT_SHIFT($1, 1) -> unknown unsupported-expression: LEFT_SHIFT($1, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(bt, 1) -> unknown unsupported-expression: RIGHT_SHIFT(bt, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(ti, 1) -> tinyint number/uint8 {[0 255]}
+RIGHT_SHIFT(si, 1) -> smallint number/int16 {[-32768 32767]}
+RIGHT_SHIFT(i, 1) -> int number/int32 {[-2147483648 2147483647]}
+RIGHT_SHIFT(bi, 1) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
+RIGHT_SHIFT(d52, 1) -> unknown unsupported-expression: RIGHT_SHIFT(d52, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(d380, 1) -> unknown unsupported-expression: RIGHT_SHIFT(d380, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(d3838, 1) -> unknown unsupported-expression: RIGHT_SHIFT(d3838, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(n102, 1) -> unknown unsupported-expression: RIGHT_SHIFT(n102, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(m, 1) -> unknown unsupported-expression: RIGHT_SHIFT(m, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(sm, 1) -> unknown unsupported-expression: RIGHT_SHIFT(sm, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(f, 1) -> unknown unsupported-expression: RIGHT_SHIFT(f, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(r, 1) -> unknown unsupported-expression: RIGHT_SHIFT(r, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(f24, 1) -> unknown unsupported-expression: RIGHT_SHIFT(f24, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(f25, 1) -> unknown unsupported-expression: RIGHT_SHIFT(f25, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(c3, 1) -> unknown unsupported-expression: RIGHT_SHIFT(c3, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(v10, 1) -> unknown unsupported-expression: RIGHT_SHIFT(v10, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(vx, 1) -> unknown unsupported-expression: RIGHT_SHIFT(vx, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(nc3, 1) -> unknown unsupported-expression: RIGHT_SHIFT(nc3, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(nv10, 1) -> unknown unsupported-expression: RIGHT_SHIFT(nv10, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(nvx, 1) -> unknown unsupported-expression: RIGHT_SHIFT(nvx, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(dt, 1) -> unknown unsupported-expression: RIGHT_SHIFT(dt, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(tm3, 1) -> unknown unsupported-expression: RIGHT_SHIFT(tm3, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(dtm, 1) -> unknown unsupported-expression: RIGHT_SHIFT(dtm, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(dt23, 1) -> unknown unsupported-expression: RIGHT_SHIFT(dt23, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(sdt, 1) -> unknown unsupported-expression: RIGHT_SHIFT(sdt, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(dto3, 1) -> unknown unsupported-expression: RIGHT_SHIFT(dto3, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(u, 1) -> unknown unsupported-expression: RIGHT_SHIFT(u, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(bin4, 1) -> binary(4) bytes {length=4}
+RIGHT_SHIFT(vb10, 1) -> varbinary(10) bytes {length<=10}
+RIGHT_SHIFT(x, 1) -> unknown unsupported-expression: RIGHT_SHIFT(x, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(sv, 1) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+RIGHT_SHIFT(j, 1) -> unknown (no unknown recorded)
+RIGHT_SHIFT(1, 1) -> int number/int32 {[-2147483648 2147483647]}
+RIGHT_SHIFT(12345, 1) -> int number/int32 {[-2147483648 2147483647]}
+RIGHT_SHIFT(2.50, 1) -> unknown unsupported-expression: RIGHT_SHIFT(2.50, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT('ab', 1) -> unknown unsupported-expression: RIGHT_SHIFT('ab', 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(N'ab', 1) -> unknown unsupported-expression: RIGHT_SHIFT(N'ab', 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(1e0, 1) -> unknown unsupported-expression: RIGHT_SHIFT(1e0, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT($1, 1) -> unknown unsupported-expression: RIGHT_SHIFT($1, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, bt) -> unknown unsupported-expression: RIGHT_SHIFT(i, bt): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, ti) -> int number/int32 {[-2147483648 2147483647]}
+RIGHT_SHIFT(i, si) -> int number/int32 {[-2147483648 2147483647]}
+RIGHT_SHIFT(i, i) -> int number/int32 {[-2147483648 2147483647]}
+RIGHT_SHIFT(i, bi) -> int number/int32 {[-2147483648 2147483647]}
+RIGHT_SHIFT(i, d52) -> unknown unsupported-expression: RIGHT_SHIFT(i, d52): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, d380) -> unknown unsupported-expression: RIGHT_SHIFT(i, d380): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, d3838) -> unknown unsupported-expression: RIGHT_SHIFT(i, d3838): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, n102) -> unknown unsupported-expression: RIGHT_SHIFT(i, n102): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, m) -> unknown unsupported-expression: RIGHT_SHIFT(i, m): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, sm) -> unknown unsupported-expression: RIGHT_SHIFT(i, sm): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, f) -> unknown unsupported-expression: RIGHT_SHIFT(i, f): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, r) -> unknown unsupported-expression: RIGHT_SHIFT(i, r): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, f24) -> unknown unsupported-expression: RIGHT_SHIFT(i, f24): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, f25) -> unknown unsupported-expression: RIGHT_SHIFT(i, f25): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, c3) -> unknown unsupported-expression: RIGHT_SHIFT(i, c3): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, v10) -> unknown unsupported-expression: RIGHT_SHIFT(i, v10): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, vx) -> unknown unsupported-expression: RIGHT_SHIFT(i, vx): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, nc3) -> unknown unsupported-expression: RIGHT_SHIFT(i, nc3): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, nv10) -> unknown unsupported-expression: RIGHT_SHIFT(i, nv10): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, nvx) -> unknown unsupported-expression: RIGHT_SHIFT(i, nvx): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, dt) -> unknown unsupported-expression: RIGHT_SHIFT(i, dt): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, tm3) -> unknown unsupported-expression: RIGHT_SHIFT(i, tm3): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, dtm) -> unknown unsupported-expression: RIGHT_SHIFT(i, dtm): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, dt23) -> unknown unsupported-expression: RIGHT_SHIFT(i, dt23): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, sdt) -> unknown unsupported-expression: RIGHT_SHIFT(i, sdt): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, dto3) -> unknown unsupported-expression: RIGHT_SHIFT(i, dto3): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, u) -> unknown unsupported-expression: RIGHT_SHIFT(i, u): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, bin4) -> unknown unsupported-expression: RIGHT_SHIFT(i, bin4): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, vb10) -> unknown unsupported-expression: RIGHT_SHIFT(i, vb10): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, x) -> unknown unsupported-expression: RIGHT_SHIFT(i, x): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+RIGHT_SHIFT(i, j) -> unknown (no unknown recorded)
+RIGHT_SHIFT(i, 1) -> int number/int32 {[-2147483648 2147483647]}
+RIGHT_SHIFT(i, 12345) -> int number/int32 {[-2147483648 2147483647]}
+RIGHT_SHIFT(i, 2.50) -> unknown unsupported-expression: RIGHT_SHIFT(i, 2.50): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, 'ab') -> unknown unsupported-expression: RIGHT_SHIFT(i, 'ab'): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, N'ab') -> unknown unsupported-expression: RIGHT_SHIFT(i, N'ab'): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, 1e0) -> unknown unsupported-expression: RIGHT_SHIFT(i, 1e0): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+RIGHT_SHIFT(i, $1) -> unknown unsupported-expression: RIGHT_SHIFT(i, $1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+BIT_COUNT(bt) -> unknown unsupported-expression: BIT_COUNT(bt): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(ti) -> bigint number/int64 {[0 8]}
+BIT_COUNT(si) -> bigint number/int64 {[0 16]}
+BIT_COUNT(i) -> bigint number/int64 {[0 32]}
+BIT_COUNT(bi) -> bigint number/int64 {[0 64]}
+BIT_COUNT(d52) -> unknown unsupported-expression: BIT_COUNT(d52): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(d380) -> unknown unsupported-expression: BIT_COUNT(d380): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(d3838) -> unknown unsupported-expression: BIT_COUNT(d3838): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(n102) -> unknown unsupported-expression: BIT_COUNT(n102): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(m) -> unknown unsupported-expression: BIT_COUNT(m): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(sm) -> unknown unsupported-expression: BIT_COUNT(sm): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(f) -> unknown unsupported-expression: BIT_COUNT(f): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(r) -> unknown unsupported-expression: BIT_COUNT(r): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(f24) -> unknown unsupported-expression: BIT_COUNT(f24): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(f25) -> unknown unsupported-expression: BIT_COUNT(f25): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(c3) -> unknown unsupported-expression: BIT_COUNT(c3): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(v10) -> unknown unsupported-expression: BIT_COUNT(v10): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(vx) -> unknown unsupported-expression: BIT_COUNT(vx): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(nc3) -> unknown unsupported-expression: BIT_COUNT(nc3): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(nv10) -> unknown unsupported-expression: BIT_COUNT(nv10): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(nvx) -> unknown unsupported-expression: BIT_COUNT(nvx): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(dt) -> unknown unsupported-expression: BIT_COUNT(dt): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(tm3) -> unknown unsupported-expression: BIT_COUNT(tm3): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(dtm) -> unknown unsupported-expression: BIT_COUNT(dtm): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(dt23) -> unknown unsupported-expression: BIT_COUNT(dt23): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(sdt) -> unknown unsupported-expression: BIT_COUNT(sdt): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(dto3) -> unknown unsupported-expression: BIT_COUNT(dto3): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(u) -> unknown unsupported-expression: BIT_COUNT(u): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(bin4) -> bigint number/int64 {[0 32]}
+BIT_COUNT(vb10) -> bigint number/int64 {[0 80]}
+BIT_COUNT(x) -> unknown unsupported-expression: BIT_COUNT(x): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+BIT_COUNT(j) -> unknown (no unknown recorded)
+BIT_COUNT(1) -> bigint number/int64 {[0 32]}
+BIT_COUNT(12345) -> bigint number/int64 {[0 32]}
+BIT_COUNT(2.50) -> unknown unsupported-expression: BIT_COUNT(2.50): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT('ab') -> unknown unsupported-expression: BIT_COUNT('ab'): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(N'ab') -> unknown unsupported-expression: BIT_COUNT(N'ab'): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT(1e0) -> unknown unsupported-expression: BIT_COUNT(1e0): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+BIT_COUNT($1) -> unknown unsupported-expression: BIT_COUNT($1): SQL Server refuses BIT_COUNT of anything but an integer or a binary value.
+GET_BIT(bt, 1) -> unknown unsupported-expression: GET_BIT(bt, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(ti, 1) -> bit boolean
+GET_BIT(si, 1) -> bit boolean
+GET_BIT(i, 1) -> bit boolean
+GET_BIT(bi, 1) -> bit boolean
+GET_BIT(d52, 1) -> unknown unsupported-expression: GET_BIT(d52, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(d380, 1) -> unknown unsupported-expression: GET_BIT(d380, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(d3838, 1) -> unknown unsupported-expression: GET_BIT(d3838, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(n102, 1) -> unknown unsupported-expression: GET_BIT(n102, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(m, 1) -> unknown unsupported-expression: GET_BIT(m, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(sm, 1) -> unknown unsupported-expression: GET_BIT(sm, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(f, 1) -> unknown unsupported-expression: GET_BIT(f, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(r, 1) -> unknown unsupported-expression: GET_BIT(r, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(f24, 1) -> unknown unsupported-expression: GET_BIT(f24, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(f25, 1) -> unknown unsupported-expression: GET_BIT(f25, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(c3, 1) -> unknown unsupported-expression: GET_BIT(c3, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(v10, 1) -> unknown unsupported-expression: GET_BIT(v10, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(vx, 1) -> unknown unsupported-expression: GET_BIT(vx, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(nc3, 1) -> unknown unsupported-expression: GET_BIT(nc3, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(nv10, 1) -> unknown unsupported-expression: GET_BIT(nv10, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(nvx, 1) -> unknown unsupported-expression: GET_BIT(nvx, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(dt, 1) -> unknown unsupported-expression: GET_BIT(dt, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(tm3, 1) -> unknown unsupported-expression: GET_BIT(tm3, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(dtm, 1) -> unknown unsupported-expression: GET_BIT(dtm, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(dt23, 1) -> unknown unsupported-expression: GET_BIT(dt23, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(sdt, 1) -> unknown unsupported-expression: GET_BIT(sdt, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(dto3, 1) -> unknown unsupported-expression: GET_BIT(dto3, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(u, 1) -> unknown unsupported-expression: GET_BIT(u, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, 1) -> bit boolean
+GET_BIT(vb10, 1) -> bit boolean
+GET_BIT(x, 1) -> unknown unsupported-expression: GET_BIT(x, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(sv, 1) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+GET_BIT(j, 1) -> unknown (no unknown recorded)
+GET_BIT(1, 1) -> bit boolean
+GET_BIT(12345, 1) -> bit boolean
+GET_BIT(2.50, 1) -> unknown unsupported-expression: GET_BIT(2.50, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT('ab', 1) -> unknown unsupported-expression: GET_BIT('ab', 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(N'ab', 1) -> unknown unsupported-expression: GET_BIT(N'ab', 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(1e0, 1) -> unknown unsupported-expression: GET_BIT(1e0, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT($1, 1) -> unknown unsupported-expression: GET_BIT($1, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, bt) -> unknown unsupported-expression: GET_BIT(bin4, bt): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, ti) -> bit boolean
+GET_BIT(bin4, si) -> bit boolean
+GET_BIT(bin4, i) -> bit boolean
+GET_BIT(bin4, bi) -> bit boolean
+GET_BIT(bin4, d52) -> unknown unsupported-expression: GET_BIT(bin4, d52): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, d380) -> unknown unsupported-expression: GET_BIT(bin4, d380): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, d3838) -> unknown unsupported-expression: GET_BIT(bin4, d3838): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, n102) -> unknown unsupported-expression: GET_BIT(bin4, n102): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, m) -> unknown unsupported-expression: GET_BIT(bin4, m): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, sm) -> unknown unsupported-expression: GET_BIT(bin4, sm): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, f) -> unknown unsupported-expression: GET_BIT(bin4, f): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, r) -> unknown unsupported-expression: GET_BIT(bin4, r): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, f24) -> unknown unsupported-expression: GET_BIT(bin4, f24): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, f25) -> unknown unsupported-expression: GET_BIT(bin4, f25): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, c3) -> unknown unsupported-expression: GET_BIT(bin4, c3): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, v10) -> unknown unsupported-expression: GET_BIT(bin4, v10): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, vx) -> unknown unsupported-expression: GET_BIT(bin4, vx): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, nc3) -> unknown unsupported-expression: GET_BIT(bin4, nc3): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, nv10) -> unknown unsupported-expression: GET_BIT(bin4, nv10): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, nvx) -> unknown unsupported-expression: GET_BIT(bin4, nvx): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, dt) -> unknown unsupported-expression: GET_BIT(bin4, dt): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, tm3) -> unknown unsupported-expression: GET_BIT(bin4, tm3): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, dtm) -> unknown unsupported-expression: GET_BIT(bin4, dtm): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, dt23) -> unknown unsupported-expression: GET_BIT(bin4, dt23): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, sdt) -> unknown unsupported-expression: GET_BIT(bin4, sdt): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, dto3) -> unknown unsupported-expression: GET_BIT(bin4, dto3): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, u) -> unknown unsupported-expression: GET_BIT(bin4, u): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, bin4) -> unknown unsupported-expression: GET_BIT(bin4, bin4): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, vb10) -> unknown unsupported-expression: GET_BIT(bin4, vb10): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, x) -> unknown unsupported-expression: GET_BIT(bin4, x): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+GET_BIT(bin4, j) -> unknown (no unknown recorded)
+GET_BIT(bin4, 1) -> bit boolean
+GET_BIT(bin4, 12345) -> bit boolean
+GET_BIT(bin4, 2.50) -> unknown unsupported-expression: GET_BIT(bin4, 2.50): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, 'ab') -> unknown unsupported-expression: GET_BIT(bin4, 'ab'): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, N'ab') -> unknown unsupported-expression: GET_BIT(bin4, N'ab'): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, 1e0) -> unknown unsupported-expression: GET_BIT(bin4, 1e0): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+GET_BIT(bin4, $1) -> unknown unsupported-expression: GET_BIT(bin4, $1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(bt, 1) -> unknown unsupported-expression: SET_BIT(bt, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(ti, 1) -> tinyint number/uint8 {[0 255]}
+SET_BIT(si, 1) -> smallint number/int16 {[-32768 32767]}
+SET_BIT(i, 1) -> int number/int32 {[-2147483648 2147483647]}
+SET_BIT(bi, 1) -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
+SET_BIT(d52, 1) -> unknown unsupported-expression: SET_BIT(d52, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(d380, 1) -> unknown unsupported-expression: SET_BIT(d380, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(d3838, 1) -> unknown unsupported-expression: SET_BIT(d3838, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(n102, 1) -> unknown unsupported-expression: SET_BIT(n102, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(m, 1) -> unknown unsupported-expression: SET_BIT(m, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(sm, 1) -> unknown unsupported-expression: SET_BIT(sm, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(f, 1) -> unknown unsupported-expression: SET_BIT(f, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(r, 1) -> unknown unsupported-expression: SET_BIT(r, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(f24, 1) -> unknown unsupported-expression: SET_BIT(f24, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(f25, 1) -> unknown unsupported-expression: SET_BIT(f25, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(c3, 1) -> unknown unsupported-expression: SET_BIT(c3, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(v10, 1) -> unknown unsupported-expression: SET_BIT(v10, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(vx, 1) -> unknown unsupported-expression: SET_BIT(vx, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(nc3, 1) -> unknown unsupported-expression: SET_BIT(nc3, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(nv10, 1) -> unknown unsupported-expression: SET_BIT(nv10, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(nvx, 1) -> unknown unsupported-expression: SET_BIT(nvx, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(dt, 1) -> unknown unsupported-expression: SET_BIT(dt, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(tm3, 1) -> unknown unsupported-expression: SET_BIT(tm3, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(dtm, 1) -> unknown unsupported-expression: SET_BIT(dtm, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(dt23, 1) -> unknown unsupported-expression: SET_BIT(dt23, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(sdt, 1) -> unknown unsupported-expression: SET_BIT(sdt, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(dto3, 1) -> unknown unsupported-expression: SET_BIT(dto3, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(u, 1) -> unknown unsupported-expression: SET_BIT(u, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(bin4, 1) -> binary(4) bytes {length=4}
+SET_BIT(vb10, 1) -> varbinary(10) bytes {length<=10}
+SET_BIT(x, 1) -> unknown unsupported-expression: SET_BIT(x, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(sv, 1) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+SET_BIT(j, 1) -> unknown (no unknown recorded)
+SET_BIT(1, 1) -> int number/int32 {[-2147483648 2147483647]}
+SET_BIT(12345, 1) -> int number/int32 {[-2147483648 2147483647]}
+SET_BIT(2.50, 1) -> unknown unsupported-expression: SET_BIT(2.50, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT('ab', 1) -> unknown unsupported-expression: SET_BIT('ab', 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(N'ab', 1) -> unknown unsupported-expression: SET_BIT(N'ab', 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(1e0, 1) -> unknown unsupported-expression: SET_BIT(1e0, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT($1, 1) -> unknown unsupported-expression: SET_BIT($1, 1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, bt) -> int number/int32 {[-2147483648 2147483647]}
+SET_BIT(i, 1, ti) -> int number/int32 {[-2147483648 2147483647]}
+SET_BIT(i, 1, si) -> int number/int32 {[-2147483648 2147483647]}
+SET_BIT(i, 1, i) -> int number/int32 {[-2147483648 2147483647]}
+SET_BIT(i, 1, bi) -> int number/int32 {[-2147483648 2147483647]}
+SET_BIT(i, 1, d52) -> unknown unsupported-expression: SET_BIT(i, 1, d52): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, d380) -> unknown unsupported-expression: SET_BIT(i, 1, d380): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, d3838) -> unknown unsupported-expression: SET_BIT(i, 1, d3838): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, n102) -> unknown unsupported-expression: SET_BIT(i, 1, n102): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, m) -> unknown unsupported-expression: SET_BIT(i, 1, m): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, sm) -> unknown unsupported-expression: SET_BIT(i, 1, sm): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, f) -> unknown unsupported-expression: SET_BIT(i, 1, f): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, r) -> unknown unsupported-expression: SET_BIT(i, 1, r): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, f24) -> unknown unsupported-expression: SET_BIT(i, 1, f24): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, f25) -> unknown unsupported-expression: SET_BIT(i, 1, f25): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, c3) -> unknown unsupported-expression: SET_BIT(i, 1, c3): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, v10) -> unknown unsupported-expression: SET_BIT(i, 1, v10): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, vx) -> unknown unsupported-expression: SET_BIT(i, 1, vx): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, nc3) -> unknown unsupported-expression: SET_BIT(i, 1, nc3): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, nv10) -> unknown unsupported-expression: SET_BIT(i, 1, nv10): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, nvx) -> unknown unsupported-expression: SET_BIT(i, 1, nvx): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, dt) -> unknown unsupported-expression: SET_BIT(i, 1, dt): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, tm3) -> unknown unsupported-expression: SET_BIT(i, 1, tm3): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, dtm) -> unknown unsupported-expression: SET_BIT(i, 1, dtm): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, dt23) -> unknown unsupported-expression: SET_BIT(i, 1, dt23): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, sdt) -> unknown unsupported-expression: SET_BIT(i, 1, sdt): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, dto3) -> unknown unsupported-expression: SET_BIT(i, 1, dto3): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, u) -> unknown unsupported-expression: SET_BIT(i, 1, u): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, bin4) -> unknown unsupported-expression: SET_BIT(i, 1, bin4): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, vb10) -> unknown unsupported-expression: SET_BIT(i, 1, vb10): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, x) -> unknown unsupported-expression: SET_BIT(i, 1, x): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+SET_BIT(i, 1, j) -> unknown (no unknown recorded)
+SET_BIT(i, 1, 1) -> int number/int32 {[-2147483648 2147483647]}
+SET_BIT(i, 1, 12345) -> int number/int32 {[-2147483648 2147483647]}
+SET_BIT(i, 1, 2.50) -> unknown unsupported-expression: SET_BIT(i, 1, 2.50): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, 'ab') -> unknown unsupported-expression: SET_BIT(i, 1, 'ab'): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, N'ab') -> unknown unsupported-expression: SET_BIT(i, 1, N'ab'): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, 1e0) -> unknown unsupported-expression: SET_BIT(i, 1, 1e0): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+SET_BIT(i, 1, $1) -> unknown unsupported-expression: SET_BIT(i, 1, $1): SQL Server refuses anything but an integer or a binary value, an integer offset, and an integer or a bit to set.
+BASE64_ENCODE(bt) -> unknown unsupported-expression: BASE64_ENCODE(bt): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(ti) -> unknown unsupported-expression: BASE64_ENCODE(ti): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(si) -> unknown unsupported-expression: BASE64_ENCODE(si): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(i) -> unknown unsupported-expression: BASE64_ENCODE(i): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(bi) -> unknown unsupported-expression: BASE64_ENCODE(bi): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(d52) -> unknown unsupported-expression: BASE64_ENCODE(d52): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(d380) -> unknown unsupported-expression: BASE64_ENCODE(d380): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(d3838) -> unknown unsupported-expression: BASE64_ENCODE(d3838): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(n102) -> unknown unsupported-expression: BASE64_ENCODE(n102): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(m) -> unknown unsupported-expression: BASE64_ENCODE(m): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(sm) -> unknown unsupported-expression: BASE64_ENCODE(sm): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(f) -> unknown unsupported-expression: BASE64_ENCODE(f): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(r) -> unknown unsupported-expression: BASE64_ENCODE(r): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(f24) -> unknown unsupported-expression: BASE64_ENCODE(f24): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(f25) -> unknown unsupported-expression: BASE64_ENCODE(f25): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(c3) -> unknown unsupported-expression: BASE64_ENCODE(c3): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(v10) -> unknown unsupported-expression: BASE64_ENCODE(v10): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(vx) -> unknown unsupported-expression: BASE64_ENCODE(vx): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(nc3) -> unknown unsupported-expression: BASE64_ENCODE(nc3): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(nv10) -> unknown unsupported-expression: BASE64_ENCODE(nv10): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(nvx) -> unknown unsupported-expression: BASE64_ENCODE(nvx): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(dt) -> unknown unsupported-expression: BASE64_ENCODE(dt): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(tm3) -> unknown unsupported-expression: BASE64_ENCODE(tm3): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(dtm) -> unknown unsupported-expression: BASE64_ENCODE(dtm): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(dt23) -> unknown unsupported-expression: BASE64_ENCODE(dt23): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(sdt) -> unknown unsupported-expression: BASE64_ENCODE(sdt): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(dto3) -> unknown unsupported-expression: BASE64_ENCODE(dto3): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(u) -> unknown unsupported-expression: BASE64_ENCODE(u): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(bin4) -> varchar(8000) string {length<=8000}
+BASE64_ENCODE(vb10) -> varchar(8000) string {length<=8000}
+BASE64_ENCODE(x) -> unknown unsupported-expression: BASE64_ENCODE(x): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+BASE64_ENCODE(j) -> unknown (no unknown recorded)
+BASE64_ENCODE(1) -> unknown unsupported-expression: BASE64_ENCODE(1): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(12345) -> unknown unsupported-expression: BASE64_ENCODE(12345): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(2.50) -> unknown unsupported-expression: BASE64_ENCODE(2.50): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE('ab') -> unknown unsupported-expression: BASE64_ENCODE('ab'): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(N'ab') -> unknown unsupported-expression: BASE64_ENCODE(N'ab'): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(1e0) -> unknown unsupported-expression: BASE64_ENCODE(1e0): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE($1) -> unknown unsupported-expression: BASE64_ENCODE($1): BASE64_ENCODE of a value that is not binary is not modelled.
+BASE64_ENCODE(bin4, bt) -> varchar(8000) string {length<=8000}
+BASE64_ENCODE(bin4, ti) -> unknown unsupported-expression: BASE64_ENCODE(bin4, ti): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, si) -> unknown unsupported-expression: BASE64_ENCODE(bin4, si): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, i) -> varchar(8000) string {length<=8000}
+BASE64_ENCODE(bin4, bi) -> unknown unsupported-expression: BASE64_ENCODE(bin4, bi): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, d52) -> unknown unsupported-expression: BASE64_ENCODE(bin4, d52): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, d380) -> unknown unsupported-expression: BASE64_ENCODE(bin4, d380): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, d3838) -> unknown unsupported-expression: BASE64_ENCODE(bin4, d3838): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, n102) -> unknown unsupported-expression: BASE64_ENCODE(bin4, n102): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, m) -> unknown unsupported-expression: BASE64_ENCODE(bin4, m): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, sm) -> unknown unsupported-expression: BASE64_ENCODE(bin4, sm): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, f) -> unknown unsupported-expression: BASE64_ENCODE(bin4, f): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, r) -> unknown unsupported-expression: BASE64_ENCODE(bin4, r): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, f24) -> unknown unsupported-expression: BASE64_ENCODE(bin4, f24): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, f25) -> unknown unsupported-expression: BASE64_ENCODE(bin4, f25): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, c3) -> unknown unsupported-expression: BASE64_ENCODE(bin4, c3): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, v10) -> unknown unsupported-expression: BASE64_ENCODE(bin4, v10): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, vx) -> unknown unsupported-expression: BASE64_ENCODE(bin4, vx): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, nc3) -> unknown unsupported-expression: BASE64_ENCODE(bin4, nc3): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, nv10) -> unknown unsupported-expression: BASE64_ENCODE(bin4, nv10): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, nvx) -> unknown unsupported-expression: BASE64_ENCODE(bin4, nvx): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, dt) -> unknown unsupported-expression: BASE64_ENCODE(bin4, dt): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, tm3) -> unknown unsupported-expression: BASE64_ENCODE(bin4, tm3): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, dtm) -> unknown unsupported-expression: BASE64_ENCODE(bin4, dtm): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, dt23) -> unknown unsupported-expression: BASE64_ENCODE(bin4, dt23): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, sdt) -> unknown unsupported-expression: BASE64_ENCODE(bin4, sdt): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, dto3) -> unknown unsupported-expression: BASE64_ENCODE(bin4, dto3): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, u) -> unknown unsupported-expression: BASE64_ENCODE(bin4, u): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, bin4) -> unknown unsupported-expression: BASE64_ENCODE(bin4, bin4): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, vb10) -> unknown unsupported-expression: BASE64_ENCODE(bin4, vb10): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, x) -> unknown unsupported-expression: BASE64_ENCODE(bin4, x): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+BASE64_ENCODE(bin4, j) -> unknown (no unknown recorded)
+BASE64_ENCODE(bin4, 1) -> varchar(8000) string {length<=8000}
+BASE64_ENCODE(bin4, 12345) -> varchar(8000) string {length<=8000}
+BASE64_ENCODE(bin4, 2.50) -> unknown unsupported-expression: BASE64_ENCODE(bin4, 2.50): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, 'ab') -> unknown unsupported-expression: BASE64_ENCODE(bin4, 'ab'): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, N'ab') -> unknown unsupported-expression: BASE64_ENCODE(bin4, N'ab'): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, 1e0) -> unknown unsupported-expression: BASE64_ENCODE(bin4, 1e0): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_ENCODE(bin4, $1) -> unknown unsupported-expression: BASE64_ENCODE(bin4, $1): SQL Server refuses a second argument that is not an int or a bit.
+BASE64_DECODE(bt) -> unknown unsupported-expression: BASE64_DECODE(bt): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(ti) -> unknown unsupported-expression: BASE64_DECODE(ti): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(si) -> unknown unsupported-expression: BASE64_DECODE(si): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(i) -> unknown unsupported-expression: BASE64_DECODE(i): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(bi) -> unknown unsupported-expression: BASE64_DECODE(bi): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(d52) -> unknown unsupported-expression: BASE64_DECODE(d52): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(d380) -> unknown unsupported-expression: BASE64_DECODE(d380): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(d3838) -> unknown unsupported-expression: BASE64_DECODE(d3838): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(n102) -> unknown unsupported-expression: BASE64_DECODE(n102): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(m) -> unknown unsupported-expression: BASE64_DECODE(m): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(sm) -> unknown unsupported-expression: BASE64_DECODE(sm): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(f) -> unknown unsupported-expression: BASE64_DECODE(f): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(r) -> unknown unsupported-expression: BASE64_DECODE(r): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(f24) -> unknown unsupported-expression: BASE64_DECODE(f24): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(f25) -> unknown unsupported-expression: BASE64_DECODE(f25): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(c3) -> varbinary(8000) bytes {length<=8000}
+BASE64_DECODE(v10) -> varbinary(8000) bytes {length<=8000}
+BASE64_DECODE(vx) -> varbinary(max) bytes
+BASE64_DECODE(nc3) -> unknown unsupported-expression: BASE64_DECODE(nc3): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(nv10) -> unknown unsupported-expression: BASE64_DECODE(nv10): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(nvx) -> unknown unsupported-expression: BASE64_DECODE(nvx): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(dt) -> unknown unsupported-expression: BASE64_DECODE(dt): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(tm3) -> unknown unsupported-expression: BASE64_DECODE(tm3): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(dtm) -> unknown unsupported-expression: BASE64_DECODE(dtm): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(dt23) -> unknown unsupported-expression: BASE64_DECODE(dt23): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(sdt) -> unknown unsupported-expression: BASE64_DECODE(sdt): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(dto3) -> unknown unsupported-expression: BASE64_DECODE(dto3): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(u) -> unknown unsupported-expression: BASE64_DECODE(u): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(bin4) -> unknown unsupported-expression: BASE64_DECODE(bin4): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(vb10) -> unknown unsupported-expression: BASE64_DECODE(vb10): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(x) -> unknown unsupported-expression: BASE64_DECODE(x): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+BASE64_DECODE(j) -> unknown (no unknown recorded)
+BASE64_DECODE(1) -> unknown unsupported-expression: BASE64_DECODE(1): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(12345) -> unknown unsupported-expression: BASE64_DECODE(12345): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(2.50) -> unknown unsupported-expression: BASE64_DECODE(2.50): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE('ab') -> varbinary(8000) bytes {length<=8000}
+BASE64_DECODE(N'ab') -> unknown unsupported-expression: BASE64_DECODE(N'ab'): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE(1e0) -> unknown unsupported-expression: BASE64_DECODE(1e0): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+BASE64_DECODE($1) -> unknown unsupported-expression: BASE64_DECODE($1): BASE64_DECODE of a value that is not a char or a varchar is not modelled.
+TERTIARY_WEIGHTS(bt) -> unknown unsupported-expression: TERTIARY_WEIGHTS(bt): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(ti) -> unknown unsupported-expression: TERTIARY_WEIGHTS(ti): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(si) -> unknown unsupported-expression: TERTIARY_WEIGHTS(si): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(i) -> unknown unsupported-expression: TERTIARY_WEIGHTS(i): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(bi) -> unknown unsupported-expression: TERTIARY_WEIGHTS(bi): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(d52) -> unknown unsupported-expression: TERTIARY_WEIGHTS(d52): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(d380) -> unknown unsupported-expression: TERTIARY_WEIGHTS(d380): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(d3838) -> unknown unsupported-expression: TERTIARY_WEIGHTS(d3838): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(n102) -> unknown unsupported-expression: TERTIARY_WEIGHTS(n102): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(m) -> unknown unsupported-expression: TERTIARY_WEIGHTS(m): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(sm) -> unknown unsupported-expression: TERTIARY_WEIGHTS(sm): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(f) -> unknown unsupported-expression: TERTIARY_WEIGHTS(f): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(r) -> unknown unsupported-expression: TERTIARY_WEIGHTS(r): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(f24) -> unknown unsupported-expression: TERTIARY_WEIGHTS(f24): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(f25) -> unknown unsupported-expression: TERTIARY_WEIGHTS(f25): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(c3) -> varbinary(6) bytes null:out-of-range {length<=6}
+TERTIARY_WEIGHTS(v10) -> varbinary(20) bytes null:out-of-range {length<=20}
+TERTIARY_WEIGHTS(vx) -> varbinary(max) bytes null:out-of-range
+TERTIARY_WEIGHTS(nc3) -> unknown unsupported-expression: TERTIARY_WEIGHTS(nc3): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(nv10) -> unknown unsupported-expression: TERTIARY_WEIGHTS(nv10): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(nvx) -> unknown unsupported-expression: TERTIARY_WEIGHTS(nvx): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(dt) -> unknown unsupported-expression: TERTIARY_WEIGHTS(dt): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(tm3) -> unknown unsupported-expression: TERTIARY_WEIGHTS(tm3): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(dtm) -> unknown unsupported-expression: TERTIARY_WEIGHTS(dtm): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(dt23) -> unknown unsupported-expression: TERTIARY_WEIGHTS(dt23): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(sdt) -> unknown unsupported-expression: TERTIARY_WEIGHTS(sdt): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(dto3) -> unknown unsupported-expression: TERTIARY_WEIGHTS(dto3): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(u) -> unknown unsupported-expression: TERTIARY_WEIGHTS(u): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(bin4) -> unknown unsupported-expression: TERTIARY_WEIGHTS(bin4): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(vb10) -> unknown unsupported-expression: TERTIARY_WEIGHTS(vb10): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(x) -> unknown unsupported-expression: TERTIARY_WEIGHTS(x): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+TERTIARY_WEIGHTS(j) -> unknown (no unknown recorded)
+TERTIARY_WEIGHTS(1) -> unknown unsupported-expression: TERTIARY_WEIGHTS(1): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(12345) -> unknown unsupported-expression: TERTIARY_WEIGHTS(12345): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(2.50) -> unknown unsupported-expression: TERTIARY_WEIGHTS(2.50): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS('ab') -> varbinary(4) bytes null:out-of-range {length<=4}
+TERTIARY_WEIGHTS(N'ab') -> unknown unsupported-expression: TERTIARY_WEIGHTS(N'ab'): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS(1e0) -> unknown unsupported-expression: TERTIARY_WEIGHTS(1e0): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+TERTIARY_WEIGHTS($1) -> unknown unsupported-expression: TERTIARY_WEIGHTS($1): SQL Server refuses TERTIARY_WEIGHTS of anything but a char or a varchar.
+COLLATIONPROPERTY(bt, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(bt, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(ti, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(ti, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(si, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(si, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(i, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(i, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(bi, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(bi, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(d52, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(d52, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(d380, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(d380, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(d3838, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(d3838, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(n102, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(n102, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(m, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(m, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(sm, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(sm, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(f, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(f, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(r, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(r, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(f24, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(f24, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(f25, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(f25, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(c3, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(c3, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(v10, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(v10, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(vx, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(vx, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(nc3, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(nc3, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(nv10, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(nv10, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(nvx, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(nvx, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(dt, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(dt, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(tm3, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(tm3, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(dtm, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(dtm, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(dt23, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(dt23, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(sdt, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(sdt, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(dto3, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(dto3, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(u, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(u, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(bin4, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(bin4, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(vb10, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(vb10, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(x, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(x, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(sv, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(sv, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(j, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(j, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(1, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(1, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(12345, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(12345, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(2.50, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(2.50, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY('ab', 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY('ab', 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(N'ab', 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(N'ab', 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY(1e0, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY(1e0, 'CodePage'): its result is sql_variant, which is not modelled yet.
+COLLATIONPROPERTY($1, 'CodePage') -> unknown unsupported-sql-type: COLLATIONPROPERTY($1, 'CodePage'): its result is sql_variant, which is not modelled yet.
+JSON_CONTAINS(bt, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(bt, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(ti, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(ti, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(si, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(si, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(i, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(i, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(bi, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(bi, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(d52, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(d52, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(d380, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(d380, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(d3838, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(d3838, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(n102, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(n102, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(m, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(m, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(sm, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(sm, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(f, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(f, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(r, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(r, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(f24, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(f24, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(f25, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(f25, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(c3, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(c3, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(v10, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(v10, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(vx, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(vx, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(nc3, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(nc3, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(nv10, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(nv10, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(nvx, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(nvx, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(dt, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(dt, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(tm3, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(tm3, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(dtm, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(dtm, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(dt23, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(dt23, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(sdt, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(sdt, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(dto3, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(dto3, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(u, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(u, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(bin4, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(bin4, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(vb10, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(vb10, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(x, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(x, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(sv, 1, '$.a') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+JSON_CONTAINS(j, 1, '$.a') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(1, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(1, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(12345, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(12345, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(2.50, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(2.50, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS('ab', 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS('ab', 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(N'ab', 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(N'ab', 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(1e0, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS(1e0, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS($1, 1, '$.a') -> unknown unsupported-expression: JSON_CONTAINS($1, 1, '$.a'): its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.
+JSON_CONTAINS(j, bt, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, ti, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, si, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, i, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, bi, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, d52, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, d380, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, d3838, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, n102, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, m, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, m, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, sm, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, sm, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, f, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, f, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, r, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, r, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, f24, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, f24, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, f25, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, f25, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, c3, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, v10, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, vx, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, nc3, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, nv10, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, nvx, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, dt, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, dt, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, tm3, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, tm3, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, dtm, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, dtm, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, dt23, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, dt23, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, sdt, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, sdt, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, dto3, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, dto3, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, u, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, u, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, bin4, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, bin4, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, vb10, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, vb10, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, x, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, x, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, sv, '$.b') -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+JSON_CONTAINS(j, j, '$.b') -> unknown (no unknown recorded)
+JSON_CONTAINS(j, 1, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, 12345, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, 2.50, '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, 'ab', '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, N'ab', '$.b') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, 1e0, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, 1e0, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, $1, '$.b') -> unknown unsupported-expression: JSON_CONTAINS(j, $1, '$.b'): SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.
+JSON_CONTAINS(j, 1, bt) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, bt): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, ti) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, ti): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, si) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, si): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, i) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, i): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, bi) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, bi): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, d52) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, d52): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, d380) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, d380): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, d3838) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, d3838): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, n102) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, n102): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, m) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, m): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, sm) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, sm): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, f) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, f): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, r) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, r): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, f24) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, f24): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, f25) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, f25): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, c3) -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, 1, v10) -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, 1, vx) -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, 1, nc3) -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, 1, nv10) -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, 1, nvx) -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, 1, dt) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, dt): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, tm3) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, tm3): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, dtm) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, dtm): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, dt23) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, dt23): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, sdt) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, sdt): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, dto3) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, dto3): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, u) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, u): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, bin4) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, bin4): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, vb10) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, vb10): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, x) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, x): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+JSON_CONTAINS(j, 1, j) -> unknown (no unknown recorded)
+JSON_CONTAINS(j, 1, 1) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, 1): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, 12345) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, 12345): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, 2.50) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, 2.50): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, 'ab') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, 1, N'ab') -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, 1, 1e0) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, 1e0): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, $1) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, $1): a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.
+JSON_CONTAINS(j, 1, '$.c', bt) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', bt): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', ti) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', ti): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', si) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', si): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', i) -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, 1, '$.c', bi) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', bi): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', d52) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', d52): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', d380) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', d380): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', d3838) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', d3838): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', n102) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', n102): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', m) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', m): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', sm) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', sm): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', f) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', f): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', r) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', r): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', f24) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', f24): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', f25) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', f25): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', c3) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', c3): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', v10) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', v10): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', vx) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', vx): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', nc3) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', nc3): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', nv10) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', nv10): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', nvx) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', nvx): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', dt) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', dt): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', tm3) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', tm3): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', dtm) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', dtm): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', dt23) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', dt23): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', sdt) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', sdt): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', dto3) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', dto3): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', u) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', u): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', bin4) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', bin4): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', vb10) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', vb10): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', x) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', x): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+JSON_CONTAINS(j, 1, '$.c', j) -> unknown (no unknown recorded)
+JSON_CONTAINS(j, 1, '$.c', 1) -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, 1, '$.c', 12345) -> int number/int32 null:json-null-or-absent {[0 1]}
+JSON_CONTAINS(j, 1, '$.c', 2.50) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', 2.50): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', 'ab') -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', 'ab'): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', N'ab') -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', N'ab'): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', 1e0) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', 1e0): SQL Server refuses a mode that is not an int.
+JSON_CONTAINS(j, 1, '$.c', $1) -> unknown unsupported-expression: JSON_CONTAINS(j, 1, '$.c', $1): SQL Server refuses a mode that is not an int.
+CURRENT_DATE -> date date
+CURRENT_TIMEZONE() -> nvarchar(128) string null:session-state {length<=128}
+CURRENT_TIMEZONE_ID() -> nvarchar(128) string null:session-state {length<=128}
 CONCAT(bt, 'x') -> varchar(2) string {length<=2}
 CONCAT(ti, 'x') -> unknown unsupported-expression: CONCAT(ti, 'x'): an argument whose length as a string is not modelled yet.
 CONCAT(si, 'x') -> unknown unsupported-expression: CONCAT(si, 'x'): an argument whose length as a string is not modelled yet.

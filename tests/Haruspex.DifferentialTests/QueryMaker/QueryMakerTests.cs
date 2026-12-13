@@ -155,12 +155,12 @@ public class QueryMakerTests
         // The unmodelled form goes on the last statement when no place came up for it; it is optional, so a failure elsewhere
         // shrinks without it.
         var procedure = Enumerable.Range(1, 400).Select(new Generator(23).Procedure)
-            .First(p => p.Text.Contains("BIT_COUNT(s.station_id)", StringComparison.Ordinal) && p.Text.Contains("SELECT ", StringComparison.Ordinal));
+            .First(p => p.Text.Contains("SQL_VARIANT_PROPERTY(s.station_id", StringComparison.Ordinal) && p.Text.Contains("SELECT ", StringComparison.Ordinal));
         static Task<bool> Fails(Node body, DataSet _) => Task.FromResult(body.ToString().Contains("SELECT", StringComparison.Ordinal));
 
         var (body, _, _) = await Shrinker.ShrinkAsync(procedure.Body, DataMaker.Sets(23)[0], Fails, budget: 5000);
 
-        Assert.DoesNotContain("BIT_COUNT", body.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("SQL_VARIANT_PROPERTY", body.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

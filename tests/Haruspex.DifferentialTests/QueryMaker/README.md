@@ -67,7 +67,7 @@ every procedure and data set, so two runs of a seed can be compared at a glance.
   an `IF … RETURN` between two statements, or several result sets, with conditions over the parameters and the tables, so
   which result sets arrive differs between data sets.
 - **Weighted towards what haruspex models**, with 15% of procedures given one form it doesn't (`GROUP BY ALL`, `FOR XML`,
-  `WITH XMLNAMESPACES`, `CUME_DIST`, `BIT_COUNT`, `TRY_PARSE`, `PRODUCT`), so the count of unknowns the server describes
+  `WITH XMLNAMESPACES`, `CUME_DIST`, `SQL_VARIANT_PROPERTY`, `TRY_PARSE`, `PRODUCT`), so the count of unknowns the server describes
   means something.
 - **Reproducible from the seed alone.** .NET's random number generator, seeded, gives the same sequence on every platform and .NET version, each
   procedure has a generator of its own seeded from the batch's seed and its index, and every number is written with the

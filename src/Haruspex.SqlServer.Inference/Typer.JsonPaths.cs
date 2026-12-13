@@ -1,10 +1,11 @@
 using Haruspex.Ir;
+using Haruspex.SqlServer.Inference.Lattice;
 using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
 
-// JSON_PATH_EXISTS and JSON_MODIFY: a document and a path, read as the server reads them. The rules, observed in
+// JSON_PATH_EXISTS, JSON_CONTAINS and JSON_MODIFY: a document and a path, read as the server reads them. The rules, observed in
 // FunctionObservationTests.JsonPathsAndUnistr.cs, are in README.md in this folder ("JSON paths and UNISTR"), and why each claims
 // what it does in docs/decisions/0157-a-function-claims-what-holds-wherever-its-value-is-read.md.
 internal sealed partial class Typer
@@ -60,6 +61,59 @@ internal sealed partial class Typer
                 At(call)));
         }
         return new Value(Modified(call, document, new JsonPathWrite.Written(value.Shape, value.NullableBecause, isNull)), document.NullableBecause, IsLiveJson: true);
+    }
+
+    /// <summary>
+    /// <c>JSON_CONTAINS(document, value [, path [, mode]])</c> of a json document: int, NULL when the document is and where the path
+    /// finds nothing, a strict one and none at all among them, since without one it looks in an array's items and an object
+    /// has none; so always <c>json-null-or-absent</c>. A NULL value to search for gives 0, and a NULL mode is the default, so their reasons are not the
+    /// call's; a NULL path, a path it can't read and a mode other than 0 or 1 are errors (observed:
+    /// Json_contains_is_0_or_1_null_where_its_path_finds_nothing_and_0_for_a_null_search_value). The server refuses a document
+    /// held as text, and any argument of a type left out below
+    /// (Json_contains_refuses_what_it_cannot_read_and_is_there_at_every_compatibility_level). The function table bounds it to 0 and 1.
+    /// </summary>
+    private Value JsonContains(FunctionCall call, ReadScope scope)
+    {
+        var document = Expression(call.Parameters[0], scope);
+        if (document is { Shape: UnknownShape, IsLiveJson: false })
+            return document;
+        if (!IsJsonTyped(call.Parameters[0], scope))
+            return NotModelled(call, "its document is not known to be of the type json, and SQL Server refuses any other, text holding JSON included.");
+        var (values, unknown) = Arguments(call.Parameters.Skip(1), scope);
+        if (unknown is not null)
+            return unknown;
+        bool IsNull(int i) => Strip(call.Parameters[i]) is NullLiteral;
+        if (IsNull(1) || TypeOf(values[0]) is not ({ IsString: true } or { IsInteger: true } or { IsDecimal: true } or { IsBit: true }))
+            return NotModelled(call, "SQL Server refuses to search for anything but a string, an integer, a decimal or a bit.");
+        if (call.Parameters.Count > 2 && (IsNull(2) || StringOf(values[1]) is null))
+            return NotModelled(call, "a path that is not a string is not modelled, and SQL Server refuses one, the NULL literal among them.");
+        if (call.Parameters.Count > 3 && !IsNull(3) && TypeOf(values[2])?.Type != BuiltInType.Int)
+            return NotModelled(call, "SQL Server refuses a mode that is not an int.");
+        return Typed(
+            ScalarType.Of(BuiltInType.Int),
+            NullReasons.Join(document.NullableBecause, [new IrNullReason(IrNullRule.JsonNullOrAbsent, At(call).ToString()) { Detail = "NULL where the path finds nothing" }]),
+            call);
+    }
+
+    /// <summary>
+    /// Whether an expression is of the type <c>json</c>: a table's column or a variable declared so, a constructor
+    /// <c>RETURNING json</c> or a conversion to it. Live JSON is not enough, since a FOR JSON subquery is <c>nvarchar(max)</c>.
+    /// Of anything else the type isn't known here (a derived table's column, json_query), so it claims nothing.
+    /// </summary>
+    private bool IsJsonTyped(ScalarExpression expression, ReadScope scope)
+    {
+        var declared = Strip(expression) switch
+        {
+            ColumnReferenceExpression column => binder.Resolve(column, scope.Bound) is TableColumn { Column: { IsComputed: false, Type: var type } } ? type : null,
+            VariableReference variable => Binder.Resolve(variable, scope.Names) switch
+            {
+                ParameterVariable parameter => parameter.Parameter.Type,
+                LocalVariable local => local.Type,
+                _ => null,
+            },
+            _ => null,
+        };
+        return (declared is null ? LiveJsonType(expression) : SchemaRules.ResolveType(model, declared)?.Scalar)?.Type == BuiltInType.Json;
     }
 
     /// <summary>

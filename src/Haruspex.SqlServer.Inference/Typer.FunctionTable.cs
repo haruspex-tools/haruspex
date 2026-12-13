@@ -90,6 +90,16 @@ internal sealed partial class Typer
 
     private const string FuzzyRefusals = "The_fuzzy_matching_functions_refuse_max_strings_of_two_kinds_other_types_and_a_sql_collation";
 
+    private const string BitsKept = "The_bit_functions_keep_their_values_type_and_are_null_only_for_a_null_argument";
+
+    private const string BitRefusals = "The_bit_functions_refuse_what_they_cannot_read_and_fail_outside_a_values_bits";
+
+    private const string StillFails = "A_bit_or_base64_call_that_fails_is_an_error_in_a_conversion_a_null_test_and_a_taken_branch";
+
+    private const string BitLevels = "The_bit_base64_and_collation_functions_are_there_at_every_compatibility_level";
+
+    private const string TimeZones = "The_servers_time_zone_is_nvarchar_128_and_no_null_was_seen_on_linux";
+
     private const string FuzzyLevels = "The_fuzzy_matching_functions_need_no_preview_features_and_are_there_at_every_compatibility_level";
 
     private const string FuzzyMaximum = "Edit_distance_past_a_maximum_from_0_is_one_more_than_it_and_a_negative_one_is_ignored";
@@ -307,6 +317,7 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.SysUtcDateTime, (0, 0), "datetime2(7), never null", [], [Now], (a, e, s) => a.Typed(new ScalarType(BuiltInType.DateTime2, Precision: 7), [], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.SysDateTimeOffset, (0, 0), "datetimeoffset(7), never null", [], [Now], (a, e, s) => a.Typed(new ScalarType(BuiltInType.DateTimeOffset, Precision: 7), [], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.CurrentTimestamp, null, "datetime, never null", [], [Now], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.DateTime), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.CurrentDate, null, "date, never null", [], [Now], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Date), [], e), readsOnlyItsArguments: false),
 
         // ---- strings ----
         Typing(ScalarFunctions.LTrim, (1, 2), "the string's length, varying", [], [Trims], (a, e, s) => a.Trim(Call(e), Call(e).Parameters[0], Call(e).Parameters.Count == 2 ? Call(e).Parameters[1] : null, s)),
@@ -408,6 +419,18 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.RegexpSubstr, (2, 6), "the string's length, varying", [OutOfRange, ArithmeticOverflow], [Expressions, "Regexp_substr_is_its_strings_length_varying_and_null_when_nothing_matches"], (a, e, s) => a.RegexpSubstr(Call(e), s)),
         Typing(ScalarFunctions.RegexpInstr, (2, 7), "int, from 0", [ArithmeticOverflow], [Expressions, Matches], (a, e, s) => Within(a.RegexpPosition(Call(e), s, ScalarFunctions.RegexpInstr), 0, int.MaxValue, "REGEXP_INSTR")),
         Typing(ScalarFunctions.RegexpCount, (2, 4), "int, from 0", [ArithmeticOverflow], [Expressions, Matches], (a, e, s) => Within(a.RegexpPosition(Call(e), s, ScalarFunctions.RegexpCount), 0, int.MaxValue, "REGEXP_COUNT")),
+        Typing(ScalarFunctions.RegexpLike, null, "not modelled: a condition, refused as a value", [], ["Regexp_like_is_a_condition_refused_as_a_value"], (a, e, s) => a.NotModelled(e, "REGEXP_LIKE is a condition, as in WHERE or CASE WHEN, and the server refuses it as a value (156)."), readsOnlyItsArguments: false),
+
+        // ---- bits, Base64 and collations (Typer.BitsAndBase64.cs) ----
+        Typing(ScalarFunctions.LeftShift, (2, 2), "its value's type, varbinary(8000) of a max", [], [BitsKept, BitRefusals, BitLevels], (a, e, s) => a.BitsChanged(Call(e), s)),
+        Typing(ScalarFunctions.RightShift, (2, 2), "its value's type, varbinary(8000) of a max", [], [BitsKept, BitRefusals, BitLevels], (a, e, s) => a.BitsChanged(Call(e), s)),
+        Typing(ScalarFunctions.BitCount, (1, 1), "bigint, from 0 to its value's bits", [], ["Bit_count_is_a_bigint_from_0_to_the_bits_its_value_has", BitRefusals, BitLevels], (a, e, s) => a.BitCount(Call(e), s)),
+        Typing(ScalarFunctions.GetBit, (2, 2), "bit", [], [BitsKept, BitRefusals, StillFails, BitLevels], (a, e, s) => a.BitAt(Call(e), s)),
+        Typing(ScalarFunctions.SetBit, (2, 3), "its value's type, varbinary(8000) of a max", [], [BitsKept, BitRefusals, StillFails, BitLevels], (a, e, s) => a.BitsChanged(Call(e), s)),
+        Typing(ScalarFunctions.Base64Encode, (1, 2), "varchar(8000), max of a value that may pass 6,000 bytes", [], ["Base64_encode_is_varchar_8000_or_max_past_6000_bytes_and_reads_a_null_flag_as_0", BitLevels], (a, e, s) => a.Base64Encode(Call(e), s)),
+        Typing(ScalarFunctions.Base64Decode, (1, 1), "varbinary(8000), max of max", [], ["Base64_decode_is_varbinary_8000_or_max_and_text_that_is_not_base64_is_an_error", StillFails, BitLevels], (a, e, s) => a.Base64Decode(Call(e), s)),
+        Typing(ScalarFunctions.TertiaryWeights, (1, 1), "varbinary, two bytes for each of its string's length", [OutOfRange], ["Tertiary_weights_is_two_bytes_a_character_and_null_unless_its_collation_has_them", BitLevels], (a, e, s) => a.TertiaryWeights(Call(e), s)),
+        Typing(ScalarFunctions.CollationProperty, null, "not modelled: sql_variant", [], ["Collationproperty_is_sql_variant", BitLevels], (a, e, s) => a.Variant(e)),
 
         // ---- formatting, checksums and tests (Typer.Formatting.cs) ----
         Typing(ScalarFunctions.Format, (2, 3), "nvarchar(4000)", [OutOfRange], [Formatted, "Format_refuses_a_value_that_is_not_a_number_or_a_date_and_a_format_or_culture_that_is_not_a_string", Levels], (a, e, s) => a.Format(Call(e), s)),
@@ -418,6 +441,7 @@ internal sealed partial class Typer
         // ---- JSON paths and UNISTR (Typer.JsonPaths.cs, Typer.StringFunctions.cs) ----
         Typing(ScalarFunctions.JsonPathExists, (2, 2), "int, 0 or 1", [], ["Json_path_exists_is_an_int_of_0_or_1_and_null_only_for_a_null_document", PathLevels], (a, e, s) => Within(a.JsonPathExists(Call(e), s), 0, 1, "JSON_PATH_EXISTS")),
         Typing(ScalarFunctions.JsonModify, (3, 3), "nvarchar(max) holding JSON, json of a json document, nested as JSON; the document's shape with the value written, where both are known", [], ["Json_modify_is_nvarchar_max_or_json_of_a_json_document_and_null_only_for_a_null_document", "Json_modify_nests_as_json_in_for_json_and_the_constructors_but_not_through_a_variable", "Json_modify_replaces_a_key_in_its_place_and_adds_a_new_one_at_the_end_of_its_object", PathLevels], (a, e, s) => a.JsonModify(Call(e), s)),
+        Typing(ScalarFunctions.JsonContains, (2, 4), "int, 0 or 1; NULL where the path finds nothing", [JsonNullOrAbsent], ["Json_contains_is_0_or_1_null_where_its_path_finds_nothing_and_0_for_a_null_search_value", "Json_contains_refuses_what_it_cannot_read_and_is_there_at_every_compatibility_level"], (a, e, s) => Within(a.JsonContains(Call(e), s), 0, 1, "JSON_CONTAINS")),
         Typing(ScalarFunctions.Unistr, (1, 2), "the string's length, varying", [], ["Unistr_keeps_its_strings_type_and_length_varying_and_is_null_only_for_a_null_argument", PathLevels], (a, e, s) => a.Unistr(Call(e), s)),
 
         // ---- fuzzy matching (Typer.FuzzyMatching.cs) ----
@@ -518,6 +542,8 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.Version, null, "nvarchar(300), never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(new ScalarType(BuiltInType.NVarChar, 300), [], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.Language, null, "nvarchar(128), never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(Sysname, [], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.ServerName, null, "nvarchar(128)", [SessionState], [Restarted, "The_session_and_server_functions_are_there_at_every_compatibility_level"], (a, e, s) => a.Typed(Sysname, [a.SessionStateAt(e, "NULL on a server with no local name")], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.CurrentTimeZone, (0, 0), "nvarchar(128); no NULL was observed, on Linux only", [SessionState], [TimeZones, "The_session_and_server_functions_are_there_at_every_compatibility_level"], (a, e, s) => a.TimeZone(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.CurrentTimeZoneId, (0, 0), "nvarchar(128); no NULL was observed, on Linux only", [SessionState], [TimeZones, "The_session_and_server_functions_are_there_at_every_compatibility_level"], (a, e, s) => a.TimeZone(e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.ServiceName, null, "not modelled: a named instance's, on Windows, not observed", [], [Restarted, "The_session_and_server_functions_are_there_at_every_compatibility_level"], (a, e, s) => a.NotModelled(e, "@@SERVICENAME is nvarchar(128), but whether it can be NULL depends on the installation, and a named instance on Windows has not been observed."), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.CurrentUser, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.SessionUser, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
@@ -659,6 +685,7 @@ internal sealed partial class Typer
             LeftFunctionCall => ScalarFunctions.Left,
             RightFunctionCall => ScalarFunctions.Right,
             ParameterlessCall { ParameterlessCallType: ParameterlessCallType.CurrentTimestamp } => ScalarFunctions.CurrentTimestamp,
+            ParameterlessCall { ParameterlessCallType: ParameterlessCallType.CurrentDate } => ScalarFunctions.CurrentDate,
             ParameterlessCall { ParameterlessCallType: ParameterlessCallType.CurrentUser } => ScalarFunctions.CurrentUser,
             ParameterlessCall { ParameterlessCallType: ParameterlessCallType.SessionUser } => ScalarFunctions.SessionUser,
             ParameterlessCall { ParameterlessCallType: ParameterlessCallType.SystemUser } => ScalarFunctions.SystemUser,
@@ -729,7 +756,8 @@ internal sealed partial class Typer
     /// beside the rule it states: ASCII's byte, 0 to 255, whatever the character or collation, since it reads the string as
     /// varchar (observed: Ascii_is_a_byte_from_0_to_255_whatever_the_character_or_collation); the 0 or 1 of ISDATE and ISJSON
     /// (Isdate_and_isjson_give_0_or_1_and_isjson_null_for_null), ISNUMERIC (Isnumeric_is_an_int_of_0_or_1_never_null_even_for_null)
-    /// and JSON_PATH_EXISTS (Json_path_exists_is_an_int_of_0_or_1_and_null_only_for_a_null_document); XACT_STATE's -1 to 1
+    /// and JSON_PATH_EXISTS (Json_path_exists_is_an_int_of_0_or_1_and_null_only_for_a_null_document), and JSON_CONTAINS
+    /// (Json_contains_is_0_or_1_null_where_its_path_finds_nothing_and_0_for_a_null_search_value); XACT_STATE's -1 to 1
     /// (Xact_state_is_a_smallint_of_minus_1_0_or_1_and_never_null_in_any_state); REGEXP_INSTR's and REGEXP_COUNT's from 0;
     /// STRING_SPLIT's ordinal, a bigint from 1; and the fuzzy-matching functions' ranges
     /// (The_fuzzy_matching_functions_stay_within_their_ranges_over_strings_at_their_edges): EDIT_DISTANCE from 0 (and at most one more

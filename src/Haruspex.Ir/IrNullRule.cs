@@ -139,7 +139,7 @@ public enum IrNullRule
     /// <c>null</c>, under a <c>strict</c> path too, and, under a lax path, where nothing is there, or an <c>AS JSON</c> column
     /// finds a scalar, or a scalar column or <c>JSON_VALUE</c> an object or array (or, for <c>JSON_VALUE</c>, a string longer
     /// than 4,000 characters). (A number too large for the column is NULL as well under the caller's <c>ANSI_WARNINGS</c> and
-    /// <c>ARITHABORT</c> off.)
+    /// <c>ARITHABORT</c> off.) And a <c>JSON_CONTAINS</c> whose path finds nothing, a <c>strict</c> one too.
     /// </summary>
     JsonNullOrAbsent,
 

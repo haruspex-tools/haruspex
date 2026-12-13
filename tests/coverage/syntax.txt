@@ -510,7 +510,7 @@ NullIfExpression | NULLIF | modelled | CASE, IIF, CHOOSE and NULLIF | The first 
 IIfCall | IIF | modelled | CASE, IIF, CHOOSE and NULLIF | As CASE. | SELECT IIF(id > 1, 'big', 'small') AS a FROM dbo.toy;
 LeftFunctionCall | LEFT | modelled | Strings | The string varying, as long as a literal length allows. | SELECT LEFT(name, 2) AS a FROM dbo.toy;
 RightFunctionCall | RIGHT | modelled | Strings | As LEFT. | SELECT RIGHT(name, 2) AS a FROM dbo.toy;
-ParameterlessCall | CURRENT_TIMESTAMP, CURRENT_USER, … | partly unsupported-expression | Built-in functions | CURRENT_TIMESTAMP is a datetime, never NULL; the others aren't modelled. | SELECT CURRENT_TIMESTAMP AS a; && SELECT CURRENT_USER AS a;
+ParameterlessCall | CURRENT_TIMESTAMP, CURRENT_DATE, CURRENT_USER, … | partly unsupported-expression | Built-in functions | CURRENT_TIMESTAMP is a datetime and CURRENT_DATE a date, never NULL; the others aren't modelled. | SELECT CURRENT_TIMESTAMP AS a, CURRENT_DATE AS b; && SELECT CURRENT_USER AS a;
 GlobalVariableExpression | @@ROWCOUNT, … | partly unsupported-expression | Session values | Those the built-in functions above list with a code are typed; the others, such as @@CPU_BUSY, aren't modelled. | SELECT @@ROWCOUNT AS a; && SELECT @@CPU_BUSY AS a;
 AtTimeZoneCall | AT TIME ZONE | modelled | Dates | datetimeoffset of the date's fractional digits; NULL only when the date or the zone is. | SELECT made AT TIME ZONE 'UTC' AS a FROM dbo.toy;
 NextValueForExpression | NEXT VALUE FOR | partly unsupported-expression | Session values | The sequence's type, never NULL; a sequence the project doesn't define, and OVER, aren't modelled. | SELECT NEXT VALUE FOR dbo.ticket AS a; && SELECT NEXT VALUE FOR dbo.missing AS a;
