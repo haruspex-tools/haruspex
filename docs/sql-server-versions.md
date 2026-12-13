@@ -98,9 +98,13 @@ A `.dacpac` or a `.sqlproj` gives the level. For a folder of scripts,
 
 ## What the tables leave out
 
-They hold what a test has shown to differ, not everything that does: a difference nobody has met is in neither. Nor are those that
-change no claim haruspex makes, such as the number of an error that every level raises. The length of what `ENCRYPTBYCERT`
-returns is another: 384 bytes at 160 and 388 at 170, for one key, which a test observes
-(`tests/Haruspex.DifferentialTests/FunctionObservationTests.Cryptographic.cs`).
+They hold what one test observes at all eight levels, not everything that differs. A difference nobody has met is in neither, and nor
+are some that other tests observe. Two of those are observed at 160 and 170 only, so nothing is known of them below 160
+(`tests/Haruspex.DifferentialTests/FunctionObservationTests.Cryptographic.cs`):
+
+- **Decrypting with another certificate or asymmetric key** than the one that encrypted often gives bytes at 160, and gave NULL at 170
+  each time it was tried. So at 160 a value that comes back is no proof that the key was the right one. What haruspex claims is
+  the same at every level: the value may be NULL ([`key-unusable`](reasons/key-unusable.md)).
+- **The length of what `ENCRYPTBYCERT` returns** is 384 bytes at 160 and 388 at 170, for one key.
 
 If your server breaks a claim haruspex makes, [report it](../SUPPORT.md), with the server's version and the database's level.

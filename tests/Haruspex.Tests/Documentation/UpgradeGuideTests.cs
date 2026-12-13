@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Haruspex.Cli;
 using Haruspex.Ir;
+using Haruspex.Tests.Cli;
 using Haruspex.Tests.Surface;
 
 namespace Haruspex.Tests.Documentation;
@@ -11,14 +12,18 @@ namespace Haruspex.Tests.Documentation;
 /// </summary>
 /// <remarks>
 /// The page marks each command that is run with <c>haruspex-upgrade</c> and the step's name after a fenced block's language. One
-/// build of haruspex stands in for both versions: output an older one wrote is made by generating from a database that bears out the
-/// older one's claim, and then putting the real database back.
+/// build of haruspex stands in for both versions, and names itself as another for the older one's runs: output an older one wrote is
+/// made by generating from a database that bears out the older one's claims, and then putting the real database back.
 /// </remarks>
 public partial class UpgradeGuideTests
 {
     private const string Page = "docs/upgrading.md";
     private const string Mark = "haruspex-upgrade";
     private const string Command = "npx haruspex ";
+
+    // A version of haruspex is told from another by its commit.
+    private static readonly Terminal Old = new() { Version = "0.0.0-test+1111111111111111111111111111111111111111" };
+    private static readonly Terminal New = FixedBuild.Terminal;
 
     private static string Markdown => File.ReadAllText(Path.Combine(RepositoryPaths.Root, Page)).ReplaceLineEndings("\n");
 
@@ -33,21 +38,23 @@ public partial class UpgradeGuideTests
     [Fact]
     public void The_steps_show_a_corrected_claim_and_whether_the_running_application_fits_it_and_then_pass()
     {
-        // The older version claimed weight never NULL, and the database declares it nullable.
+        // The older version claimed weight never NULL, and the database declares it nullable. Nor did it know that get_parcel refuses NULL.
         using var project = Project("weight decimal(6,2) NOT NULL");
-        Assert.Equal(0, Run(project, ["generate"]).Exit);
+        Assert.Equal(0, Run(project, ["generate"], Old).Exit);
 
         var runs = new Dictionary<string, (int Exit, string Printed)>(StringComparer.Ordinal);
         foreach (var (step, arguments) in Steps)
         {
-            runs[step] = Run(project, arguments);
+            runs[step] = Run(project, arguments, step == "before" ? Old : New);
             if (step == "before")
-                project.File("db/shop.sql", Sql("weight decimal(6,2) NULL"));
+                project.File("db/shop.sql", Sql("weight decimal(6,2) NULL", "IF @id IS NULL THROW 50001, N'An id is required.', 1;"));
         }
 
         Assert.Equal(["before 0", "changes 1", "fit 1", "generate 0", "after 0"], runs.Select(r => $"{r.Key} {r.Value.Exit}"));
         Assert.Contains("HAR6014: shop.list_parcels results[0][].weight: became nullable", runs["changes"].Printed, StringComparison.Ordinal);
         Assert.Contains("HAR6026: shop.list_parcels results[0][].weight: became nullable", runs["fit"].Printed, StringComparison.Ordinal);
+        Assert.Contains("HAR6026: shop.get_parcel parameters[\"@id\"]: now refuses NULL", runs["fit"].Printed, StringComparison.Ordinal);
+        Assert.Equal(["fit"], runs.Where(r => r.Value.Printed.Contains("HAR6043", StringComparison.Ordinal)).Select(r => r.Key));
         Assert.Contains("~ shop.list_parcels results[0][].weight: became nullable", runs["generate"].Printed, StringComparison.Ordinal);
     }
 
@@ -55,12 +62,12 @@ public partial class UpgradeGuideTests
     public void The_steps_show_a_change_to_the_text_alone_and_say_the_running_application_fits()
     {
         using var project = Project("weight decimal(6,2) NULL");
-        Assert.Equal(0, Run(project, ["generate"]).Exit);
+        Assert.Equal(0, Run(project, ["generate"], Old).Exit);
 
         var runs = new Dictionary<string, (int Exit, string Printed)>(StringComparer.Ordinal);
         foreach (var (step, arguments) in Steps)
         {
-            runs[step] = Run(project, arguments);
+            runs[step] = Run(project, arguments, step == "before" ? Old : New);
             if (step == "before")
             {
                 var module = Path.Combine(project.Path, "src", "db", HaruspexCli.ZodFileName);
@@ -70,17 +77,30 @@ public partial class UpgradeGuideTests
 
         Assert.Equal(["before 0", "changes 1", "fit 0", "generate 0", "after 0"], runs.Select(r => $"{r.Key} {r.Value.Exit}"));
         Assert.Contains("HAR6015", runs["changes"].Printed, StringComparison.Ordinal);
+        Assert.Contains("HAR6043", runs["fit"].Printed, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_source_given_as_the_baseline_as_the_warning_advises_would_show_no_change()
+    {
+        using var project = Project("weight decimal(6,2) NOT NULL");
+        Assert.Equal(0, Run(project, ["generate"], Old).Exit);
+        project.File("db/shop.sql", Sql("weight decimal(6,2) NULL"));
+
+        var fit = Steps.Single(s => s.Step == "fit").Arguments;
+        Assert.Equal(1, Run(project, fit, New).Exit);
+        Assert.Equal(0, Run(project, [.. fit.Select(a => a == "src/db/haruspex.ir.json" ? "db" : a)], New).Exit);
     }
 
     [Fact]
     public void An_IR_the_new_version_cannot_read_is_said_by_check_and_by_a_baseline_and_generate_writes_it_again()
     {
         using var project = Project("weight decimal(6,2) NULL");
-        Assert.Equal(0, Run(project, ["generate"]).Exit);
+        Assert.Equal(0, Run(project, ["generate"], Old).Exit);
         var ir = Path.Combine(project.Path, "src", "db", "haruspex.ir.json");
         File.WriteAllText(ir, IrVersion().Replace(File.ReadAllText(ir), "\"irVersion\": \"0.1\"", 1));
 
-        var runs = Steps.Where(s => s.Step != "before").ToDictionary(s => s.Step, s => Run(project, s.Arguments), StringComparer.Ordinal);
+        var runs = Steps.Where(s => s.Step != "before").ToDictionary(s => s.Step, s => Run(project, s.Arguments, New), StringComparer.Ordinal);
 
         Assert.Equal(["changes 1", "fit 1", "generate 0", "after 0"], runs.Select(r => $"{r.Key} {r.Value.Exit}"));
         Assert.Contains("HAR6012", runs["changes"].Printed, StringComparison.Ordinal);
@@ -106,10 +126,12 @@ public partial class UpgradeGuideTests
         Assert.True(Rows.TryGetValue(PublicSurface.Upcoming, out var row), $"{Page} has no row for {PublicSurface.Upcoming}.");
         var cell = row[3];
         var missing = IrDocument.ReadableVersions.Where(v => !cell.Contains(v, StringComparison.Ordinal)).ToList();
+        string[] numbers = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+        var count = $"Reads those {numbers[IrDocument.ReadableVersions.Count]}.";
 
         Assert.True(
-            cell.StartsWith($"Writes {IrDocument.CurrentVersion}", StringComparison.Ordinal) && missing.Count == 0,
-            $"{Page}, the IR column of {PublicSurface.Upcoming}'s row, must start \"Writes {IrDocument.CurrentVersion}\" (IrDocument.CurrentVersion) and name every version read, {string.Join(", ", IrDocument.ReadableVersions)} (IrDocument.ReadableVersions). It says \"{cell}\". If {PublicSurface.Upcoming} is released already, move HaruspexUpcomingVersion on in Directory.Build.props, and add the next release's row.");
+            cell.StartsWith($"Writes {IrDocument.CurrentVersion}", StringComparison.Ordinal) && missing.Count == 0 && cell.EndsWith(count, StringComparison.Ordinal),
+            $"{Page}, the IR column of {PublicSurface.Upcoming}'s row, must start \"Writes {IrDocument.CurrentVersion}\" (IrDocument.CurrentVersion) and name every version read, {string.Join(", ", IrDocument.ReadableVersions)} (IrDocument.ReadableVersions), and end \"{count}\" It says \"{cell}\". If {PublicSurface.Upcoming} is released already, move HaruspexUpcomingVersion on in Directory.Build.props, and add the next release's row.");
     }
 
     /// <summary>The table's rows by release, each with its cells: the release, the config file, the command line, the IR and the generated code.</summary>
@@ -123,12 +145,18 @@ public partial class UpgradeGuideTests
         }
     }
 
-    private static string Sql(string weight) => $"""
+    private static string Sql(string weight, string guard = "") => $"""
         CREATE SCHEMA shop;
         GO
         CREATE TABLE shop.parcel (id int NOT NULL PRIMARY KEY, {weight});
         GO
         CREATE PROCEDURE shop.list_parcels AS SELECT p.id, p.weight FROM shop.parcel AS p;
+        GO
+        CREATE PROCEDURE shop.get_parcel @id int AS
+        BEGIN
+            {guard}
+            SELECT p.id FROM shop.parcel AS p WHERE p.id = @id;
+        END;
         """;
 
     private static TempDirectory Project(string weight)
@@ -139,11 +167,11 @@ public partial class UpgradeGuideTests
         return folder;
     }
 
-    private static (int Exit, string Printed) Run(TempDirectory project, string[] arguments)
+    private static (int Exit, string Printed) Run(TempDirectory project, string[] arguments, Terminal build)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
-        var exit = HaruspexCli.Run(arguments, output, error, project.Path);
+        var exit = HaruspexCli.Run(arguments, output, error, project.Path, build);
         return (exit, output.ToString() + error);
     }
 

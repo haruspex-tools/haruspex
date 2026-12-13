@@ -29,7 +29,8 @@ modules, give `check` and `generate` `--all`, and run step 4 for each, with `--c
 npx haruspex check
 ```
 
-It must pass. If it doesn't, the database has changed since the last `generate`: generate and commit first.
+It must pass. If it doesn't, something has changed since the last `generate`: the database, the config file, or the generated files
+themselves, which a formatter or a hand edit may have touched. Generate, read the difference and commit it first.
 
 **2. Install the new version**, named in full, and the version of Zod or Valibot its release notes ask for:
 
@@ -52,15 +53,28 @@ It fails when it finds any change, which is expected here. Nothing but haruspex 
 - **A deprecated name** in the config file ([HAR3026](diagnostics/HAR3026.md)) or on the command line
   ([HAR6047](diagnostics/HAR6047.md)), a warning that says what to write instead. Change it now; a later version removes it.
 
+The messages of this step and the next are written for a change to the database. Their advice to change back the SQL, or to ship a change
+in two steps, isn't for an upgrade, which changes no SQL.
+
 **4. Ask whether the application already running still fits**, before `generate` writes over the IR it was built with:
 
 ```sh haruspex-upgrade fit
 npx haruspex check --baseline src/db/haruspex.ir.json --fit-only
 ```
 
-An error here ([HAR6026](diagnostics/HAR6026.md)) means that the old version claimed something of your database that the new one
-doesn't. The database hasn't changed, so the running application can meet that value today, and its schema would refuse it. Deploying
-the application with the new types is the fix.
+The run always warns that another build wrote the baseline ([HAR6043](diagnostics/HAR6043.md)), which is expected here: the old version's
+claims are what this step compares with. Don't follow the warning's advice to give the baseline as the source it was inferred from.
+The new version would infer that source with its own rules, and find no difference from itself.
+
+Each error ([HAR6026](diagnostics/HAR6026.md)) names something the running application can meet today, since the database hasn't
+changed:
+
+- **At a result**, the old version claimed something of your database that the new one doesn't, such as that a field is never NULL. A
+  value that breaks the old claim is one the application's schema refuses.
+- **At a parameter**, the new version knows of a call that fails and the old one didn't, such as one that sends NULL to a procedure
+  that refuses it. There the call fails, whatever the schema.
+
+Deploying the application with the new types is the fix for both, once its code fits them.
 
 **5. Generate**, and read the difference:
 
