@@ -69,6 +69,7 @@ internal static class ValibotSplit
                 folds.Count == 0 ? null : plan.Document.Folds.Where(f => folds.Contains(f.Key)).ToEquatableMap(f => f.Key, f => f.Value),
                 expressions.Any(e => e is ValibotExpression.MultipleOfStep),
                 expressions.Any(e => e is ValibotExpression.JsonTypeKeeps or ValibotExpression.JsonTypeChange),
+                expressions.Any(e => e is ValibotExpression.JsonTypeRefusesNothing or ValibotExpression.JsonTypeRefusal),
                 names.Contains(jsonValue) ? jsonValue : null);
         });
     }

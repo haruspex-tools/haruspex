@@ -84,17 +84,9 @@ public partial class GraphTableObservationTests
             Pair($"STRING_AGG(f.{c}, N',') WITHIN GROUP (GRAPH PATH)", $"STRING_AGG(f.{c}, N',')"),
             Pair($"LAST_VALUE(f.{c}) WITHIN GROUP (GRAPH PATH)", $"LAST_VALUE(f.{c}) OVER (ORDER BY f.id)"),
         }).ToList();
-        static string Described(string query) =>
-            $"ISNULL((SELECT TOP (1) ISNULL(system_type_name, CONCAT('error ', error_number)) FROM sys.dm_exec_describe_first_result_set(N'{query.Replace("'", "''", StringComparison.Ordinal)}', NULL, 0)), '-')";
-        var differing = string.Join(
-            " UNION ALL ",
-            pairs.Select(p => $"SELECT N'{p[0].Replace("'", "''", StringComparison.Ordinal)}' AS q, {Described(p[0])} AS path, {Described(p[1])} AS plain"));
-        var outcomes = await AtBothLevels(
-            [Kinds],
-            [
-                $"SELECT COUNT(*) AS n FROM ({differing}) AS d WHERE d.path <> d.plain;",
-                $"SELECT COUNT(*) AS n FROM ({differing}) AS d WHERE d.path NOT LIKE 'error%';",
-            ]);
+        var described = await DescribedAtBothLevels([Kinds], [.. pairs.SelectMany(p => p)]);
+        var types = described.Chunk(2).Select(d => (Path: d[0], Plain: d[1])).ToList();
+        var outcomes = new[] { $"n: {types.Count(t => t.Path != t.Plain)}", $"n: {types.Count(t => !t.Path.StartsWith('!'))}" };
 
         // Of the 162 pairs, none differs; 128 are typed, and the other 34 refused alike (8117, as SUM of a string is; 8116, as
         // STRING_AGG of xml is).
@@ -337,6 +329,25 @@ public partial class GraphTableObservationTests
             foreach (var batch in batches)
                 outcomes.Add(await Outcome(scratch, batch, token));
             levels.Add([.. outcomes]);
+        }
+
+        Assert.Equal(levels[0], levels[1]);
+        return levels[1];
+    }
+
+    /// <summary>What the server describes each query's first column as (<see cref="DescribedQueries"/>), the same at 160 and 170.</summary>
+    private async Task<string[]> DescribedAtBothLevels(string[] setup, string[] queries)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        foreach (var batch in setup)
+            await scratch.ExecuteAsync(batch, token);
+        var levels = new List<string[]>();
+        foreach (var level in new[] { 160, 170 })
+        {
+            await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
+            await using var session = await scratch.SessionAsync(token);
+            levels.Add(await DescribedQueries.DescribeAsync(session, queries));
         }
 
         Assert.Equal(levels[0], levels[1]);

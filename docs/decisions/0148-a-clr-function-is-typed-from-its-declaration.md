@@ -60,7 +60,8 @@ expression and derived column, which is a change of its own; until then the READ
 
 **The test assembly** is compiled by the C# compiler of the SDK that builds the tests, against declarations of the few .NET
 Framework members it uses, written in the tests (`ClrSources`), so that no reference-assembly package is needed and no binary is
-kept. Each test trusts it by its hash while its database stands (`ClrDatabase`); `clr strict security` stays on.
+kept. Each database the tests run it in has one of its own, trusted by its hash while the database stands (`ClrRoom`);
+`clr strict security` stays on.
 
 **In the code:** `Typer.ReadClrTable` and `SqlTypes.ToClrShape` and `SqlTypes.ClrRefuses`; `ClrFunctionTests` and
 `ClrFunctionObservationTests`.

@@ -119,6 +119,23 @@ public class EmitCheckTests
     }
 
     /// <summary>
+    /// Runs the functions of <see cref="Decimals"/> against a double that keeps what is bound: a decimal of more than 15 digits and a
+    /// <c>money</c> are sent as text and bytes, and what an <c>OUTPUT</c> parameter comes back as is read as its number, or left for the
+    /// schema to refuse (<c>src/decimals.mjs</c>).
+    /// </summary>
+    [Fact]
+    public void A_wide_decimal_is_bound_as_its_text_and_read_back_as_its_number()
+    {
+        EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the functions were not run against a test double");
+        WriteGenerated(RepositoryPaths.EmitCheck);
+        EmitCheckPackage.EnsureInstalled(RepositoryPaths.EmitCheck);
+
+        Assert.True(
+            EmitCheckPackage.TryRun("node", [Path.Combine("src", "decimals.mjs")], RepositoryPaths.EmitCheck, out var output, out var why),
+            $"A generated function bound or read a decimal wrongly ({why}):\n{output}");
+    }
+
+    /// <summary>
     /// Every fixture's module in <c>generated</c> under <paramref name="package"/>, Zod's and Valibot's, each with the functions that
     /// import it; and, where the package compiles them, each fixture's parity file (<see cref="Parity"/>).
     /// </summary>
@@ -148,6 +165,13 @@ public class EmitCheckTests
             MssqlEmitter.Emit(Combined(), new MssqlOptions { SchemaModule = "./combined.zod.js", IsReserved = TypeScriptNames.IsReserved }).Expected());
 
         WriteValibot(generated, "combined", Combined(), package == RepositoryPaths.EmitCheck);
+
+        // Every way a function sends a decimal too wide for the driver's own, and reads one back.
+        File.WriteAllText(Path.Combine(generated, "decimals.zod.ts"), ZodEmitter.Emit(Decimals()).Expected());
+        File.WriteAllText(
+            Path.Combine(generated, "decimals.mssql.ts"),
+            MssqlEmitter.Emit(Decimals(), new MssqlOptions { SchemaModule = "./decimals.zod.js", IsReserved = TypeScriptNames.IsReserved }).Expected());
+        WriteValibot(generated, "decimals", Decimals(), package == RepositoryPaths.EmitCheck);
 
         // Procedures named as the module's own helpers and the global types it writes, which must still compile.
         File.WriteAllText(Path.Combine(generated, "names.zod.ts"), ZodEmitter.Emit(HelperNames()).Expected());
@@ -257,6 +281,23 @@ public class EmitCheckTests
         var lower = camel.Select(n => string.Concat(n.Split('_').Select(w => char.ToUpperInvariant(w[0]) + w[1..]))).ToHashSet(StringComparer.Ordinal);
         return document with { Objects = [.. document.Objects.Select(o => lower.Contains(o.Name) ? o with { Name = char.ToLowerInvariant(o.Name[0]) + o.Name[1..] } : o)] };
     }
+
+    /// <summary>
+    /// Decimals of more than 15 digits and <c>money</c>, in, <c>OUTPUT</c>, <c>OUTPUT</c> with a default, and in a table type's
+    /// columns, beside ones the driver sends as numbers.
+    /// </summary>
+    private static IrDocument Decimals() => InferProcedure.Infer(
+        "depot.*",
+        ("schema.sql", "CREATE SCHEMA depot;"),
+        ("type.sql", "CREATE TYPE depot.rate_list AS TABLE (id int NOT NULL, rate decimal(38,30) NULL, price money NULL, part decimal(9,2) NULL);"),
+        ("quote.sql", """
+            CREATE PROCEDURE depot.quote
+                @rate decimal(38,30) OUTPUT, @total money OUTPUT, @tip smallmoney OUTPUT,
+                @most decimal(38,0), @price money, @part decimal(9,2),
+                @spare decimal(20,10) = NULL OUTPUT, @extra money = NULL OUTPUT
+            AS SELECT 1 AS n;
+            """),
+        ("load.sql", "CREATE PROCEDURE depot.load_rates @rates depot.rate_list READONLY AS SELECT 1 AS n;"));
 
     /// <summary>
     /// Invented procedures before a change and after, combined (<see cref="IrCombination"/>): a nullable key only the candidate

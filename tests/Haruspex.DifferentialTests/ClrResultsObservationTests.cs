@@ -12,7 +12,7 @@ public class ClrResultsObservationTests(SqlServerFixture server)
     [Fact]
     public async Task The_server_takes_the_property_on_a_clr_procedure_a_numbered_group_and_a_function_and_refuses_it_on_one_number_twice_and_past_7500_bytes()
     {
-        await using var clr = await ClrDatabase.CreateAsync(server);
+        await using var clr = await server.ClrAsync();
         await clr.ExecuteAsync("CREATE PROCEDURE dbo.apply_changes @group nvarchar(64) AS EXTERNAL NAME Shelf.[Shelf].Apply;");
         await clr.ExecuteAsync("CREATE PROCEDURE dbo.get_member AS SELECT 1 AS member_id;");
         await clr.ExecuteAsync("CREATE PROCEDURE dbo.get_member;2 AS SELECT 2 AS member_id;");

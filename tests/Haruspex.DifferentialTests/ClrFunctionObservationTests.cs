@@ -115,7 +115,7 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
 
     private async Task ConvertsIn(string? collation, string net, string declared, string[] observed, bool scalar, int style)
     {
-        await using var clr = await ClrDatabase.CreateAsync(server, collation);
+        await using var clr = await server.ClrAsync(collation);
         await clr.ExecuteAsync(Count);
         if (scalar)
             await clr.ExecuteAsync($"CREATE FUNCTION dbo.s(@t nvarchar(60)) RETURNS {declared} AS EXTERNAL NAME Shelf.[Values].S_{net};");
@@ -162,7 +162,7 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
     [InlineData("SqlDecimal", "money")]
     public async Task A_clr_function_takes_only_the_declared_type_its_net_type_maps_to(string net, string declared)
     {
-        await using var clr = await ClrDatabase.CreateAsync(server);
+        await using var clr = await server.ClrAsync();
 
         Assert.Equal(6551, await clr.ErrorAsync($"CREATE FUNCTION dbo.s(@t nvarchar(60)) RETURNS {declared} AS EXTERNAL NAME Shelf.[Values].S_{net};"));
         Assert.Contains(
@@ -178,7 +178,7 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
     [InlineData("DateTime", "smalldatetime")]
     public async Task A_clr_scalar_function_is_not_created_to_return_smallmoney_or_smalldatetime(string net, string declared)
     {
-        await using var clr = await ClrDatabase.CreateAsync(server);
+        await using var clr = await server.ClrAsync();
 
         Assert.Equal(6551, await clr.ErrorAsync($"CREATE FUNCTION dbo.s(@t nvarchar(60)) RETURNS {declared} AS EXTERNAL NAME Shelf.[Values].S_{net};"));
     }
@@ -189,7 +189,7 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_clr_table_functions_column_may_be_null_and_takes_no_not_null()
     {
-        await using var clr = await ClrDatabase.CreateAsync(server);
+        await using var clr = await server.ClrAsync();
         await clr.ExecuteAsync("CREATE TYPE dbo.code FROM nvarchar(200) NOT NULL;");
 
         Assert.Equal(6526, await clr.ErrorAsync(Members("member_id int NOT NULL, display_name nvarchar(200)")));
@@ -208,7 +208,7 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_clr_table_functions_columns_are_named_and_ordered_by_its_declaration()
     {
-        await using var clr = await ClrDatabase.CreateAsync(server);
+        await using var clr = await server.ClrAsync();
 
         // The fill-row method's parameters are id and name; the declaration's names stand. It must declare as many, of the types.
         Assert.Equal(6208, await clr.ErrorAsync(Members("member_id int")));
@@ -224,7 +224,7 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_clr_table_function_gives_a_row_for_each_item_and_none_for_a_null_enumeration()
     {
-        await using var clr = await ClrDatabase.CreateAsync(server);
+        await using var clr = await server.ClrAsync();
         await clr.ExecuteAsync("CREATE FUNCTION dbo.split(@line nvarchar(4000)) RETURNS TABLE (field nvarchar(3)) AS EXTERNAL NAME Shelf.Shelf.Split;");
         await clr.ExecuteAsync("CREATE FUNCTION dbo.none(@line nvarchar(4000)) RETURNS TABLE (field nvarchar(3)) AS EXTERNAL NAME Shelf.Shelf.NoRows;");
 
@@ -239,7 +239,7 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
     [Fact]
     public async Task Returns_null_on_null_input_makes_a_clr_function_null_without_running_it()
     {
-        await using var clr = await ClrDatabase.CreateAsync(server);
+        await using var clr = await server.ClrAsync();
         const string nullInput = "WITH RETURNS NULL ON NULL INPUT";
         await clr.ExecuteAsync("CREATE FUNCTION dbo.seven(@a int, @b int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Seven;");
         await clr.ExecuteAsync($"CREATE FUNCTION dbo.seven_null(@a int, @b int) RETURNS int {nullInput} AS EXTERNAL NAME Shelf.Shelf.Seven;");
@@ -262,7 +262,7 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_clr_scalar_function_of_an_alias_type_not_null_returns_null_and_no_more_than_its_length()
     {
-        await using var clr = await ClrDatabase.CreateAsync(server);
+        await using var clr = await server.ClrAsync();
         await clr.ExecuteAsync("CREATE TYPE dbo.code FROM nvarchar(5) NOT NULL;");
         await clr.ExecuteAsync("CREATE FUNCTION dbo.coded(@t nvarchar(60)) RETURNS dbo.code AS EXTERNAL NAME Shelf.[Values].S_SqlString;");
 
@@ -273,7 +273,7 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_filter_holds_of_a_clr_table_functions_column_though_it_is_marked_deterministic()
     {
-        await using var clr = await ClrDatabase.CreateAsync(server);
+        await using var clr = await server.ClrAsync();
         await clr.ExecuteAsync("CREATE TABLE dbo.item (id int NOT NULL PRIMARY KEY); INSERT dbo.item SELECT value FROM GENERATE_SERIES(1, 2000);");
         await clr.ExecuteAsync("CREATE FUNCTION dbo.marked_rows(@a int) RETURNS TABLE (v int) AS EXTERNAL NAME Shelf.Shelf.MarkedRows;");
 
@@ -293,7 +293,7 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
         const string json = "CREATE FUNCTION dbo.as_json(@id int) RETURNS nvarchar(20) AS EXTERNAL NAME Shelf.Shelf.Json;";
         const string nothing = "CREATE FUNCTION dbo.nothing(@a int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Nothing;";
         const string read = "CREATE PROCEDURE dbo.reconcile AS SELECT m.member_id, m.display_name, dbo.as_json(1) AS text, dbo.nothing(1) AS nothing FROM dbo.members(N'staff') AS m;";
-        await using var clr = await ClrDatabase.CreateAsync(server);
+        await using var clr = await server.ClrAsync();
         foreach (var batch in new[] { members, json, nothing, read })
             await clr.ExecuteAsync(batch);
 
@@ -313,7 +313,7 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
     [Fact]
     public async Task For_json_auto_takes_a_clr_table_function_for_no_table_and_a_t_sql_one_for_a_table()
     {
-        await using var clr = await ClrDatabase.CreateAsync(server);
+        await using var clr = await server.ClrAsync();
         await clr.ExecuteAsync(Members("member_id int, display_name nvarchar(200)"));
         await clr.ExecuteAsync("CREATE TABLE dbo.grp (id int NOT NULL); INSERT dbo.grp VALUES (1);");
         await clr.ExecuteAsync("CREATE TABLE dbo.tag (grp_id int NOT NULL, label nvarchar(5) NOT NULL); INSERT dbo.tag VALUES (1, N't');");
@@ -342,7 +342,7 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
         const string members = "CREATE FUNCTION dbo.members(@group nvarchar(256)) RETURNS TABLE (member_id int, display_name nvarchar(200)) AS EXTERNAL NAME Shelf.Shelf.Members;";
         const string grp = "CREATE TABLE dbo.grp (id int NOT NULL);";
         const string read = "CREATE PROCEDURE dbo.roster AS SELECT g.id, m.member_id, m.display_name FROM dbo.grp AS g CROSS APPLY dbo.members(N'x') AS m FOR JSON AUTO;";
-        await using var clr = await ClrDatabase.CreateAsync(server);
+        await using var clr = await server.ClrAsync();
         foreach (var batch in new[] { members, grp, "INSERT dbo.grp VALUES (1), (2);", read })
             await clr.ExecuteAsync(batch);
 
@@ -358,10 +358,10 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
     {
         // Two runs may both find a killed run's hash a day old; the one that withdraws it second must not fail its setup.
         var never = "0x" + Convert.ToHexString(System.Security.Cryptography.SHA512.HashData(Guid.NewGuid().ToByteArray()));
-        await using var clr = await ClrDatabase.CreateAsync(server);
+        await using var clr = await server.ClrAsync();
 
         Assert.Equal(10346, await clr.ErrorAsync($"EXEC sys.sp_drop_trusted_assembly {never};"));
-        Assert.Null(await clr.ErrorAsync(ClrDatabase.Withdraw(never)));
+        Assert.Null(await clr.ErrorAsync(ClrRoom.Withdraw(never)));
     }
 
     [Fact]
@@ -371,18 +371,30 @@ public class ClrFunctionObservationTests(SqlServerFixture server)
             SELECT (SELECT COUNT(*) FROM sys.trusted_assemblies WHERE hash = {0}) AS trusted,
                    (SELECT CAST(value_in_use AS int) FROM sys.configurations WHERE name = N'clr strict security') AS strict;
             """;
-        var query = string.Format(CultureInfo.InvariantCulture, state, ClrAssembly.Built.Hash);
-
+        string query;
         await using (var clr = await ClrDatabase.CreateAsync(server))
+        {
+            query = string.Format(CultureInfo.InvariantCulture, state, clr.Hash);
             Assert.Equal("trusted,strict: 1,1", (await clr.CallAsync(query)).ToString());
+        }
 
-        // Every test of the run trusts the same hash in turn, so the trust is looked at while holding the lock they take
-        // (ClrDatabase), or another test may have trusted it again in between.
         await using var after = await server.ScratchAsync();
         await using var session = await after.SessionAsync(TestContext.Current.CancellationToken);
-        await using (var locking = session.Command($"EXEC master.sys.sp_getapplock @Resource = N'haruspex_test_{ClrAssembly.Built.Hash[..34]}', @LockMode = 'Exclusive', @LockOwner = 'Session';"))
-            await locking.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         await using var command = session.Command(query);
         Assert.Equal("trusted,strict: 0,1", (await ObservedCall.Read(command, errorsAsMessages: false, TestContext.Current.CancellationToken)).ToString());
+    }
+
+    [Fact]
+    public async Task Dropping_one_test_database_leaves_the_trust_of_another_s_assembly()
+    {
+        // Each database trusts an assembly of its own. When they shared one, a test that ended withdrew the trust of a test still
+        // running, whose first call then failed with 10314: the assembly is loaded, and its trust read, by the first use of it.
+        await using var standing = await ClrDatabase.CreateAsync(server);
+        await using (var dropped = await ClrDatabase.CreateAsync(server))
+            Assert.NotEqual(standing.Hash, dropped.Hash);
+
+        Assert.Equal("trusted: 1", (await standing.CallAsync($"SELECT COUNT(*) AS trusted FROM sys.trusted_assemblies WHERE hash = {standing.Hash};")).ToString());
+        await standing.ExecuteAsync("CREATE FUNCTION dbo.seven(@a int, @b int) RETURNS int AS EXTERNAL NAME Shelf.Shelf.Seven;");
+        Assert.Equal("a: 7", (await standing.CallAsync("SELECT dbo.seven(1, 2) AS a;")).ToString());
     }
 }

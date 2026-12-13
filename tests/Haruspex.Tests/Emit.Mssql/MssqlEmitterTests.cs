@@ -171,12 +171,77 @@ public partial class MssqlEmitterTests
         Assert.Contains("request.input('spec', sql.Xml, p.spec)", module.Value, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void A_decimal_is_sent_with_its_precision_and_scale()
-    {
-        var money = new IrScalar(IrScalarKind.Number, IrFormat.Decimal, "money", new IrFacets(Digits: new IrDigits(19, 4, Type)));
+    private static IrScalar Decimal(int precision, int scale) =>
+        new(IrScalarKind.Number, IrFormat.Decimal, $"decimal({precision},{scale})", new IrFacets(Digits: new IrDigits(precision, scale, Type)));
 
-        Assert.Contains("request.input('v', sql.Decimal(19, 4), p.v)", Emitted(Procedure("P", [Parameter("@v", money)], Rows)), StringComparison.Ordinal);
+    /// <summary>A <c>money</c>, which its range tells from a <c>decimal(19,4)</c>.</summary>
+    private static readonly IrScalar Money = new(
+        IrScalarKind.Number, IrFormat.Decimal, "money", new IrFacets(Min: new("-922337203685477.5808", true, Type), Max: new("922337203685477.5807", true, Type), Digits: new IrDigits(19, 4, Type)));
+
+    [Theory]
+    [InlineData(5, 2)]
+    [InlineData(10, 4)]
+    [InlineData(15, 0)]
+    [InlineData(15, 15)]
+    public void A_decimal_of_at_most_15_digits_is_sent_with_its_precision_and_scale(int precision, int scale)
+    {
+        var ts = Emitted(Procedure("P", [Parameter("@v", Decimal(precision, scale)), Parameter("@o", Decimal(precision, scale), output: true)], Rows));
+
+        Assert.Contains($"  request.input('v', sql.Decimal({precision}, {scale}), p.v)\n  request.output('o', sql.Decimal({precision}, {scale}), p.o)\n", ts, StringComparison.Ordinal);
+        Assert.Contains("checked(POutputSchema, response.output, ", ts, StringComparison.Ordinal);
+        Assert.DoesNotContain("decimalText", ts, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(16, 0)]
+    [InlineData(16, 16)]
+    [InlineData(19, 4)]
+    [InlineData(38, 30)]
+    public void A_decimal_of_more_digits_is_sent_as_its_text_and_read_back_from_it(int precision, int scale)
+    {
+        // The driver would write it as a double's whole number of its last place, which past 2^51 may be another (decision 0204).
+        var ts = Emitted(Procedure("P", [Parameter("@v", Decimal(precision, scale)), Parameter("@o", Decimal(precision, scale), output: true)], Rows));
+
+        Assert.Contains("  request.input('v', sql.VarChar(41), decimalText(p.v))\n  request.output('o', sql.VarChar(41), decimalText(p.o))\n", ts, StringComparison.Ordinal);
+        Assert.Contains("checked(POutputSchema, { ...response.output, o: fromDecimalText(response.output.o) }, ", ts, StringComparison.Ordinal);
+        Assert.DoesNotContain("moneyBytes", ts, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Money_is_sent_as_its_text_and_an_output_one_as_its_bytes_both_ways()
+    {
+        var ts = Emitted(Procedure("P", [Parameter("@v", Money), Parameter("@o", Money, output: true)], Rows));
+
+        Assert.Contains("  request.input('v', sql.VarChar(41), decimalText(p.v))\n  request.output('o', sql.VarBinary(8), moneyBytes(p.o))\n", ts, StringComparison.Ordinal);
+        Assert.Contains("checked(POutputSchema, { ...response.output, o: fromMoneyBytes(response.output.o) }, ", ts, StringComparison.Ordinal);
+        Assert.DoesNotContain("fromDecimalText", ts, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_output_decimal_the_call_may_leave_out_is_read_only_when_it_comes_back()
+    {
+        // Read always, one left out would become a key whose value is undefined. A name that isn't an identifier is quoted.
+        var ts = Emitted(Procedure("P", [Parameter("@o", Decimal(38, 30), hasDefault: true, output: true), Parameter("@a b", Money, output: true)], Rows));
+
+        Assert.Contains("  if (p.o !== undefined) request.output('o', sql.VarChar(41), decimalText(p.o))\n  request.output('a b', sql.VarBinary(8), moneyBytes(p['a b']))\n", ts, StringComparison.Ordinal);
+        Assert.Contains("{ ...response.output, ...('o' in response.output ? { o: fromDecimalText(response.output.o) } : {}), 'a b': fromMoneyBytes(response.output['a b']) }", ts, StringComparison.Ordinal);
+    }
+
+    private static readonly string[] DecimalHelpers = ["decimalText", "moneyBytes", "fromDecimalText", "fromMoneyBytes"];
+
+    [Fact]
+    public void Each_decimal_helper_is_written_only_where_a_function_uses_it()
+    {
+        static string Helpers(params IrParameter[] parameters)
+        {
+            var ts = Emitted(Procedure("P", parameters, Rows));
+            return string.Join(", ", DecimalHelpers.Where(n => ts.Contains($"function {n}(", StringComparison.Ordinal)));
+        }
+
+        Assert.Equal("", Helpers(Parameter("@v", Decimal(15, 2))));
+        Assert.Equal("decimalText", Helpers(Parameter("@v", Money)));
+        Assert.Equal("decimalText, fromDecimalText", Helpers(Parameter("@v", Decimal(38, 30), output: true)));
+        Assert.Equal("decimalText, moneyBytes, fromMoneyBytes", Helpers(Parameter("@v", Money, output: true)));
     }
 
     [Fact]
@@ -369,7 +434,7 @@ public partial class MssqlEmitterTests
     {
         // A procedure that needs every helper, a table-valued parameter's among them, whose function is left out of the names
         // declared; sql and types are imported.
-        var ts = MssqlEmitter.Emit(WithTableValued(Document(Procedure("P", [Parameter("@v", Int)], Rows, Json)))).Expected();
+        var ts = MssqlEmitter.Emit(WithTableValued(Document(Procedure("P", [Parameter("@v", Int), Parameter("@rate", Decimal(38, 30), output: true), Parameter("@total", Money, output: true)], Rows, Json)))).Expected();
         var declared = Declarations().Matches(ts).Select(m => m.Groups["name"].Value).Where(n => n is not "p" and not "addLines").Append("sql").Append("types").Order(StringComparer.Ordinal);
 
         Assert.Equal(FunctionPlanner.ModuleNames.Order(StringComparer.Ordinal), declared);

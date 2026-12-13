@@ -18,10 +18,19 @@ public class ComputedAgainObservationTests(SqlServerFixture server)
     /// <summary>The database with <c>dbo.item</c>, <c>dbo.marked</c> and <c>dbo.unmarked</c>, a view and an inline function of each.</summary>
     private async Task<ClrDatabase> Database()
     {
-        var clr = await ClrDatabase.CreateAsync(server);
-        foreach (var batch in Schema)
-            await clr.ExecuteAsync(batch);
-        return clr;
+        var clr = await server.ClrAsync();
+        try
+        {
+            foreach (var batch in Schema)
+                await clr.ExecuteAsync(batch);
+            return clr;
+        }
+        catch
+        {
+            // Or no other test is given the database again.
+            await clr.DisposeAsync();
+            throw;
+        }
     }
 
     private static readonly string[] Schema =
@@ -134,16 +143,20 @@ public class ComputedAgainObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_persisted_not_null_computed_column_over_a_marked_clr_function_reads_what_was_stored()
     {
-        // A row whose value is NULL is refused when it is written (here about half), and what was stored is read.
+        // A row whose value is NULL is refused when it is written (here about half), and what was stored is read. The rows are written
+        // one by one, each refusal by itself, in one transaction, since a transaction each is 2,000 waits for the log to reach the disk
+        // (27 seconds on a busy server, 12 Dec 2026).
         await using var clr = await Database();
         await clr.ExecuteAsync("""
             CREATE TABLE dbo.dial (id int NOT NULL PRIMARY KEY, c AS dbo.marked(id) PERSISTED NOT NULL);
+            BEGIN TRANSACTION;
             DECLARE @i int = 1;
             WHILE @i <= 2000
             BEGIN
                 BEGIN TRY INSERT dbo.dial (id) VALUES (@i); END TRY BEGIN CATCH END CATCH;
                 SET @i += 1;
             END;
+            COMMIT TRANSACTION;
             """);
 
         Assert.Equal("kept: 1", (await clr.CallAsync("SELECT IIF(COUNT(*) BETWEEN 1 AND 1999, 1, 0) AS kept FROM dbo.dial;")).ToString());

@@ -126,6 +126,7 @@ public class TypeScriptPlannerTests
     [InlineData("RowSchema")]
     [InlineData("z")]
     [InlineData("jsonText")]
+    [InlineData("jsonTypeRefuses")]
     public void An_imported_name_the_module_binds_is_refused(string name)
     {
         var document = Document(new() { ["Row"] = Type(new IrImport(name, "./a")) }, Procedure("s.p", Rows("Row")));
