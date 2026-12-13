@@ -48,7 +48,7 @@ export const MenuPricesRowSchema = v.object({
   ref: v.pipe(v.string(), v.maxLength(17)),
   /**
    * Its type is int, where cafe.menu_item.title is nvarchar(30): what it is computed with makes it another type.
-   * May be null: TRY_CAST and TRY_CONVERT give null for a value that doesn't convert (failed-conversion).
+   * May be null: TRY_CAST, TRY_CONVERT and TRY_PARSE give null for a value that doesn't convert (failed-conversion).
    * Why: haruspex explain cafe.menu_prices title_number
    */
   title_number: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))),

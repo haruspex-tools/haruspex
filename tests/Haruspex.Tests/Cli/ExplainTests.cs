@@ -73,6 +73,25 @@ public class ExplainTests
     }
 
     [Fact]
+    public void A_parsed_text_whose_culture_may_be_null_is_never_said_to_be_null_for_it()
+    {
+        // A NULL culture is an error (9818), not a NULL result (observed: A_null_culture_is_an_error_for_parse_and_try_parse_never_null).
+        using var folder = Generated("CREATE PROCEDURE shop.order_codes @culture nvarchar(10) AS SELECT PARSE(N'1' AS int USING @culture) AS read_as, PARSE(N'1' AS int USING NULL) AS never_read, TRY_PARSE(N'1' AS int USING @culture) AS tried FROM shop.customer_order;");
+
+        foreach (var name in new[] { "read_as", "never_read" })
+        {
+            var (exitCode, output, _) = Run(folder, "explain", "shop.order_codes", name);
+            Assert.Equal(0, exitCode);
+            Assert.StartsWith($"shop.order_codes {name}: number (int32), int\n", output, StringComparison.Ordinal);
+            Assert.DoesNotContain("null", output.Replace("a null culture is an error", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
+        }
+
+        var (_, tried, _) = Run(folder, "explain", "shop.order_codes", "tried");
+        Assert.Contains("TRY_PARSE give null for a value that doesn't convert", tried, StringComparison.Ordinal);
+        Assert.DoesNotContain("parameter", tried, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_key_empty_as_json_is_one_document_whose_fields_are_each_column_without_a_name()
     {
         // It wrote a document for each column, one after another, which is not one JSON text.

@@ -94,7 +94,7 @@
           "contentMediaType": "application/xml"
         },
         "tried": {
-          "description": "SQL type xml. May be null: failed-conversion (procedures/pattern_facts.sql:15:5). Its type is xml, where loom.pattern.name is nvarchar(40): what it is computed with makes it another type. May be null: TRY_CAST and TRY_CONVERT give null for a value that doesn't convert (failed-conversion). Why: haruspex explain loom.pattern_facts tried",
+          "description": "SQL type xml. May be null: failed-conversion (procedures/pattern_facts.sql:15:5). Its type is xml, where loom.pattern.name is nvarchar(40): what it is computed with makes it another type. May be null: TRY_CAST, TRY_CONVERT and TRY_PARSE give null for a value that doesn't convert (failed-conversion). Why: haruspex explain loom.pattern_facts tried",
           "type": [
             "string",
             "null"
@@ -102,7 +102,7 @@
           "contentMediaType": "application/xml"
         },
         "draft_head": {
-          "description": "SQL type nvarchar(20). May be null: failed-conversion (procedures/pattern_facts.sql:16:5). Its type is nvarchar(20), where loom.pattern.draft is xml: what it is computed with makes it another type. May be null: TRY_CAST and TRY_CONVERT give null for a value that doesn't convert (failed-conversion). Why: haruspex explain loom.pattern_facts draft_head",
+          "description": "SQL type nvarchar(20). May be null: failed-conversion (procedures/pattern_facts.sql:16:5). Its type is nvarchar(20), where loom.pattern.draft is xml: what it is computed with makes it another type. May be null: TRY_CAST, TRY_CONVERT and TRY_PARSE give null for a value that doesn't convert (failed-conversion). Why: haruspex explain loom.pattern_facts draft_head",
           "type": [
             "string",
             "null"

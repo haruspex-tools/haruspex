@@ -109,6 +109,14 @@ internal sealed partial class Typer
     private IrNullReason SessionStateAt(TSqlFragment call, string when) => new(IrNullRule.SessionState, At(call).ToString()) { Detail = when };
 
     /// <summary>
+    /// <c>CURRENT_TIMEZONE()</c> and <c>CURRENT_TIMEZONE_ID()</c>: nvarchar(128), described as nullable. The server takes its zone
+    /// from its host. No NULL was seen, but only a server on Linux was observed, so it may be one on Windows, and the reason says no more
+    /// than that (observed: The_servers_time_zone_is_nvarchar_128_and_no_null_was_seen_on_linux).
+    /// </summary>
+    private Value TimeZone(ScalarExpression call) =>
+        Typed(Sysname, [SessionStateAt(call, "no NULL was observed, but on Linux only: the zone comes from the server's host, and one on Windows was not observed")], call);
+
+    /// <summary>
     /// The type <c>@@DBTS</c> and <c>MIN_ACTIVE_ROWVERSION()</c> give: varbinary(8), not the binary(8) a rowversion column holds, and a
     /// value, not a column the server stamps (observed: The_session_and_server_values_are_never_null_in_a_batch_a_module_a_trigger_dynamic_sql_a_transaction_or_activation).
     /// </summary>

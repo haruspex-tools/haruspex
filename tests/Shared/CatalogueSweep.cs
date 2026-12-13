@@ -97,6 +97,7 @@ internal static class CatalogueSweep
         "HASHBYTES('SHA2_256', {0})", "HASHBYTES({0}, 'a')", "COMPRESS({0})", "DECOMPRESS({0})",
         "REGEXP_REPLACE({0}, 'a', 'bb')", "REGEXP_REPLACE('abc', 'b', 'x', {0})", "REGEXP_SUBSTR({0}, '.')", "REGEXP_SUBSTR('abc', {0})",
         "REGEXP_INSTR({0}, 'a')", "REGEXP_INSTR('abc', 'b', 1, 1, {0})", "REGEXP_COUNT({0}, '.')", "REGEXP_COUNT('abc', 'b', {0})",
+        "PARSE({0} AS int)", "TRY_PARSE({0} AS decimal(9,2) USING 'en-GB')", "TRY_PARSE('1' AS int USING {0})", .. Targets.Select(t => $"PARSE(v10 AS {t})"),
         "FORMAT({0}, 'N')", "FORMAT(dt, {0})", "RAND()", "RAND({0})", "CHECKSUM({0})", "CHECKSUM({0}, id)", "BINARY_CHECKSUM({0})", "ISNUMERIC({0})",
         "JSON_PATH_EXISTS({0}, '$.a')", "JSON_PATH_EXISTS(v10, {0})", "JSON_MODIFY({0}, '$.a', 1)", "JSON_MODIFY(N'{}', '$.a', {0})",
         "UNISTR({0} COLLATE Latin1_General_100_CI_AS_SC_UTF8)",
@@ -107,21 +108,28 @@ internal static class CatalogueSweep
         "VECTOR_NORM(CAST('[1,2,3]' AS vector(3)), {0})", "VECTOR_NORMALIZE({0}, 'norm2')", "VECTORPROPERTY({0}, 'Dimensions')",
         "OBJECT_ID_FROM_NODE_ID({0})", "OBJECT_ID_FROM_EDGE_ID({0})", "GRAPH_ID_FROM_NODE_ID({0})", "GRAPH_ID_FROM_EDGE_ID({0})",
         "NODE_ID_FROM_PARTS({0}, 1)", "EDGE_ID_FROM_PARTS(1, {0})",
+        "LEFT_SHIFT({0}, 1)", "RIGHT_SHIFT({0}, 1)", "RIGHT_SHIFT(i, {0})", "BIT_COUNT({0})", "GET_BIT({0}, 1)", "GET_BIT(bin4, {0})", "SET_BIT({0}, 1)", "SET_BIT(i, 1, {0})",
+        "BASE64_ENCODE({0})", "BASE64_ENCODE(bin4, {0})", "BASE64_DECODE({0})", "TERTIARY_WEIGHTS({0})", "COLLATIONPROPERTY({0}, 'CodePage')",
+        "JSON_CONTAINS({0}, 1, '$.a')", "JSON_CONTAINS(j, {0}, '$.b')", "JSON_CONTAINS(j, 1, {0})", "JSON_CONTAINS(j, 1, '$.c', {0})",
+        "CURRENT_DATE", "CURRENT_TIMEZONE()", "CURRENT_TIMEZONE_ID()",
         "CONCAT({0}, 'x')", "CONCAT_WS(',', {0}, 'x')", "CHOOSE(id, {0}, {0})", "IIF(id > 1, {0}, {0})", "NULLIF({0}, {0})",
         "COALESCE({0}, NULL)", "TRY_CAST({0} AS int)", "CONVERT(varchar(30), {0}, 1)", "TRY_CONVERT(int, {0})", "CONVERT(varchar(30), {0}, CAST(NULL AS int))",
         "JSON_OBJECT('k': {0})", "JSON_ARRAY({0})",
         "STRING_AGG({0}, ',')", "JSON_ARRAYAGG({0})", "JSON_OBJECTAGG('k': {0})", "CHECKSUM_AGG({0})", "APPROX_COUNT_DISTINCT({0})",
+        "PRODUCT({0})", "APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY {0})", "APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY {0})",
     ];
 
     /// <summary>A call of each window function inference reads, with <c>{0}</c> where each operand goes in turn.</summary>
     public static readonly string[] Windows =
     [
         "ROW_NUMBER() OVER (ORDER BY id)", "RANK() OVER (ORDER BY id)", "DENSE_RANK() OVER (ORDER BY id)", "NTILE(2) OVER (ORDER BY id)",
+        "CUME_DIST() OVER (ORDER BY id)", "PERCENT_RANK() OVER (ORDER BY id)",
         "COUNT({0}) OVER ()", "COUNT_BIG({0}) OVER ()", "SUM({0}) OVER ()", "AVG({0}) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING)",
         "STDEV({0}) OVER ()", "STDEVP({0}) OVER ()", "VAR({0}) OVER ()", "VARP({0}) OVER ()", "MIN({0}) OVER ()",
         "MAX({0}) OVER (PARTITION BY id)", "FIRST_VALUE({0}) OVER (ORDER BY id)", "LAST_VALUE({0}) OVER (ORDER BY id)",
         "LAG({0}) OVER (ORDER BY id)", "LEAD({0}, 1, {0}) OVER (ORDER BY id)",
         "PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY {0}) OVER ()", "PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY {0}) OVER ()",
+        "PRODUCT({0}) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND 1 PRECEDING)",
     ];
 
     /// <summary>Columns and literals, as operands.</summary>

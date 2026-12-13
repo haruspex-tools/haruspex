@@ -99,10 +99,11 @@ public partial class FunctionTableTests
 
         // The sweep reaches every function the table types, but GROUPING and GROUPING_ID, which need a GROUP BY, NEXT VALUE FOR,
         // which needs a sequence (FunctionTests.Session.cs types it from each kind of sequence), AI_GENERATE_EMBEDDINGS, which
-        // needs an external model (VectorTests types it; VectorObservationTests makes one in a database of its own), and UPDATE(),
-        // which the server refuses outside a trigger (Update_of_a_column_is_refused_outside_a_trigger).
+        // needs an external model (VectorTests types it; VectorObservationTests makes one in a database of its own), UPDATE(),
+        // which the server refuses outside a trigger (Update_of_a_column_is_refused_outside_a_trigger), and REGEXP_LIKE, which it
+        // refuses as a value (Regexp_like_is_a_condition_refused_as_a_value).
         Assert.Empty(Table.Where(t => t.Type is not null && !reached.Contains(t.Function))
-            .Select(t => t.Function.Code).Except(["aggregate.grouping", "aggregate.grouping_id", "scalar.next value for", "scalar.ai_generate_embeddings", "scalar.update"]));
+            .Select(t => t.Function.Code).Except(["aggregate.grouping", "aggregate.grouping_id", "scalar.next value for", "scalar.ai_generate_embeddings", "scalar.update", "scalar.regexp_like"]));
     }
 
     [Fact]
@@ -132,7 +133,7 @@ public partial class FunctionTableTests
     private static bool Calls(string body, BuiltInFunction function)
     {
         // The forms ScriptDom parses as nodes of their own, without parentheses.
-        BuiltInFunction[] bare = [ScalarFunctions.CurrentTimestamp, ScalarFunctions.AtTimeZone, RowsetFunctions.OpenJson, ScalarFunctions.CurrentUser, ScalarFunctions.SessionUser, ScalarFunctions.SystemUser, ScalarFunctions.User];
+        BuiltInFunction[] bare = [ScalarFunctions.CurrentTimestamp, ScalarFunctions.CurrentDate, ScalarFunctions.AtTimeZone, RowsetFunctions.OpenJson, ScalarFunctions.CurrentUser, ScalarFunctions.SessionUser, ScalarFunctions.SystemUser, ScalarFunctions.User];
         if (bare.Contains(function))
             return Regex.IsMatch(body, $@"\b{function.Name}\b", RegexOptions.IgnoreCase);
         if (function == ScalarFunctions.NextValueFor)
@@ -176,7 +177,7 @@ public partial class FunctionTableTests
     /// </summary>
     private static BuiltInFunction? CalledIn(string expression)
     {
-        if (expression is "CURRENT_TIMESTAMP" or "CURRENT_USER" or "SESSION_USER" or "SYSTEM_USER" or "USER")
+        if (expression is "CURRENT_TIMESTAMP" or "CURRENT_DATE" or "CURRENT_USER" or "SESSION_USER" or "SYSTEM_USER" or "USER")
             return BuiltInFunctions.Named(expression, FunctionForm.Scalar);
         if (expression.StartsWith("@@", StringComparison.Ordinal))
             return BuiltInFunctions.Named(expression, FunctionForm.Scalar);

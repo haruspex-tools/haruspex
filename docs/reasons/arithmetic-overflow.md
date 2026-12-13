@@ -4,7 +4,7 @@ A null rule, `IrNullRule.ArithmeticOverflow` in the IR's model. A value may be n
 
 ## What it means
 
-It is arithmetic, a `SUM` or `AVG`, a numeric function (`ROUND`, `ABS`, `POWER`, `EXP`, …) or a conversion that can overflow its type or divide by zero: an error by default, but NULL when the caller's session has `ANSI_WARNINGS` and `ARITHABORT` off, which a procedure cannot prevent. `COALESCE` or `ISNULL` with a value never null removes it.
+It is arithmetic, a `SUM`, `AVG` or `PRODUCT`, a numeric function (`ROUND`, `ABS`, `POWER`, `EXP`, …) or a conversion that can overflow its type or divide by zero: an error by default, but NULL when the caller's session has `ANSI_WARNINGS` and `ARITHABORT` off, which a procedure cannot prevent. `COALESCE` or `ISNULL` with a value never null removes it.
 
 The rule names why, not which engine: in SQL Server the caller's session makes the value NULL, and a front end for an engine whose own rule gives NULL here would give the same rule.
 

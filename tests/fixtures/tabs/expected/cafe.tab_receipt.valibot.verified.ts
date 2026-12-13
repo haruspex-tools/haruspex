@@ -32,7 +32,7 @@ export const TabReceiptTabSchema = v.object({
   guest: v.pipe(v.string(), v.maxLength(63)),
   /**
    * Its type is int, where cafe.tab.note is varchar(20): what it is computed with makes it another type.
-   * May be null: TRY_CAST and TRY_CONVERT give null for a value that doesn't convert (failed-conversion).
+   * May be null: TRY_CAST, TRY_CONVERT and TRY_PARSE give null for a value that doesn't convert (failed-conversion).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain cafe.tab_receipt tab.note_number
    */

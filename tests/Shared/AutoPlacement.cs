@@ -74,7 +74,7 @@ internal static class AutoPlacement
         "FIRST_VALUE(A.n) OVER (ORDER BY A.n)", "FIRST_VALUE(A.n) OVER (PARTITION BY A.id ORDER BY A.id)",
         "FIRST_VALUE(A.n) OVER (ORDER BY B.n ROWS BETWEEN CURRENT ROW AND CURRENT ROW)",
         "MAX(A.n) OVER (ORDER BY B.n ROWS BETWEEN CURRENT ROW AND CURRENT ROW)", "LAG(A.n, 0) OVER (ORDER BY B.n)",
-        "LEAD(A.n, 0) OVER (ORDER BY A.n)", "ROW_NUMBER() OVER (ORDER BY A.n)", "COUNT(*) OVER ()", "UPPER(A.s)",
+        "LEAD(A.n, 0) OVER (ORDER BY A.n)", "ROW_NUMBER() OVER (ORDER BY A.n)", "CUME_DIST() OVER (ORDER BY A.n)", "PERCENT_RANK() OVER (ORDER BY A.n)", "COUNT(*) OVER ()", "UPPER(A.s)",
         "CONCAT(A.s, B.s)", "CONCAT(A.s, N'')", "ABS(A.n)", "CAST((SELECT A.n) AS int)", "IIF(1=1, (SELECT A.n), 0)",
         "COALESCE(NULL, (SELECT A.n))", "IIF(1=1, MAX(A.n) OVER (), 0)", "CAST(MAX(A.n) OVER () AS int)",
         "CAST(CAST(A.n + 0 AS int) AS int)", "IIF(1=1, CAST(A.n + 0 AS int), 0)", "IIF(1=1, UPPER(A.s), N'')",
@@ -116,12 +116,12 @@ internal static class AutoPlacement
         "AVG(A.n) OVER (PARTITION BY A.n)", "STDEV(A.n) OVER ()", "STDEVP(A.n) OVER ()", "VAR(A.n) OVER ()",
         "VARP(A.n) OVER ()", "MIN(A.n) OVER (PARTITION BY A.id)", "LAST_VALUE(A.n) OVER (ORDER BY A.n)",
         "LEAD(A.n, 0, B.n) OVER (ORDER BY B.n)", "PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY A.n) OVER ()",
-        "PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY A.n) OVER (PARTITION BY A.id)",
+        "PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY A.n) OVER (PARTITION BY A.id)", "PRODUCT(A.n) OVER ()",
         "CASE WHEN A.n > 0 THEN N'x' ELSE N'y' END", "CASE A.n WHEN 1 THEN A.n + 1 ELSE B.n + 1 END",
         "TRY_CAST(UPPER(A.s) AS nvarchar(20))", "A.x.value('(/a)[1]', 'int')", "A.x.query('/a')", "A.x.query('.')",
         "A.x.exist('/a')", "A.dto AT TIME ZONE IIF(B.n > 0, 'UTC', 'UTC')", "CAST(A.x.query('.') AS xml)",
         "IIF(1=1, A.x.query('.'), NULL)", "IDENT_CURRENT(A.s)", "A.n << 0", "A.n >> 0",
-        "FORMAT(A.n, N'0')", "RAND()", "RAND(A.n)", "CHECKSUM(A.n, B.n)", "BINARY_CHECKSUM(A.n, B.n)", "ISNUMERIC(A.s)",
+        "FORMAT(A.n, N'0')", "PARSE(CAST(A.n AS varchar(11)) AS int)", "TRY_PARSE(A.s AS int)", "RAND()", "RAND(A.n)", "CHECKSUM(A.n, B.n)", "BINARY_CHECKSUM(A.n, B.n)", "ISNUMERIC(A.s)",
         "JSON_PATH_EXISTS(A.mx, N'$[0]')", "JSON_MODIFY(A.mx, N'$[0]', B.n)", "UNISTR(A.s)",
         "EDIT_DISTANCE(A.s COLLATE Latin1_General_100_CI_AS, B.s)", "EDIT_DISTANCE_SIMILARITY(A.s COLLATE Latin1_General_100_CI_AS, B.s)",
         "JARO_WINKLER_DISTANCE(A.s COLLATE Latin1_General_100_CI_AS, B.s)", "JARO_WINKLER_SIMILARITY(A.s COLLATE Latin1_General_100_CI_AS, B.s)",
@@ -155,6 +155,9 @@ internal static class AutoPlacement
         "NODE_ID_FROM_PARTS(A.n, B.n)", "EDGE_ID_FROM_PARTS(A.n, B.n)",
         "NCHAR(A.n)", "@@FETCH_STATUS", "@@CURSOR_ROWS", "CURSOR_STATUS('global', N'c')", "@@DATEFIRST", "COLUMNS_UPDATED()", "EVENTDATA()",
         "TRIGGER_NESTLEVEL()", "TRIGGER_NESTLEVEL(A.n)", "IDENT_SEED(A.s)", "IDENT_INCR(A.s)", "SQL_VARIANT_PROPERTY(A.n, 'BaseType')",
+        "LEFT_SHIFT(A.n, 1)", "LEFT_SHIFT(A.n, B.n)", "RIGHT_SHIFT(A.n, 0)", "BIT_COUNT(A.n)", "GET_BIT(A.n, 1)", "SET_BIT(A.n, 1)", "SET_BIT(A.n, 1, 0)",
+        "BASE64_ENCODE(CAST(A.vb AS varbinary(10)))", "BASE64_DECODE(BASE64_ENCODE(CAST(A.vb AS varbinary(10))))", "TERTIARY_WEIGHTS(CAST(A.s AS varchar(20)))",
+        "COLLATIONPROPERTY(A.s, 'CodePage')", "JSON_CONTAINS(CAST(A.mx AS json), 1, N'$[0]')", "CURRENT_DATE", "CURRENT_TIMEZONE()", "CURRENT_TIMEZONE_ID()",
     ];
 
     /// <summary>
@@ -171,6 +174,7 @@ internal static class AutoPlacement
         "CAST(MAX(A.n) AS int)", "IIF(1=1, MAX(A.n), 0)", "ISNULL(MAX(A.n), 0)", "MAX(A.s)", "MAX(A.s) COLLATE database_default",
         "STDEV(A.n)", "STDEVP(A.n)", "VAR(A.n)", "VARP(A.n)", "GROUPING(A.n)", "GROUPING_ID(A.n)", "GROUPING_ID(A.n, B.n)", "CHECKSUM_AGG(A.n)",
         "APPROX_COUNT_DISTINCT(A.n)", "MAX(CAST(A.n AS int))", "MAX(MAX(A.n)) OVER ()", "JSON_ARRAYAGG(A.n)", "JSON_OBJECTAGG(A.s: A.n)",
+        "PRODUCT(A.n)", "APPROX_PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY A.n)", "APPROX_PERCENTILE_DISC(0.5) WITHIN GROUP (ORDER BY A.n)",
     ];
 
     /// <summary>Expressions the server simplifies to a column, which it then places in that column's object.</summary>

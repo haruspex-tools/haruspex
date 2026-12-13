@@ -94,6 +94,7 @@ listextendedproperty
 localname
 loginproperty
 ltrim
+maxdop
 maxvalue
 minvalue
 msoledbsql
@@ -187,6 +188,7 @@ textsize
 timefromparts
 tinyint
 tinyints
+timezone
 todatetimeoffset
 tran
 trancount

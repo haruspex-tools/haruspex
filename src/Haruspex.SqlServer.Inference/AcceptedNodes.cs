@@ -129,7 +129,7 @@ internal static class AcceptedNodes
         ],
         [typeof(LeftFunctionCall)] = [Parameters, Collate],
         [typeof(RightFunctionCall)] = [Parameters, Collate],
-        [typeof(ParameterlessCall)] = [Read(nameof(ParameterlessCall.ParameterlessCallType), "Which function: only CURRENT_TIMESTAMP has a row."), Collate],
+        [typeof(ParameterlessCall)] = [Read(nameof(ParameterlessCall.ParameterlessCallType), "Which function: only CURRENT_TIMESTAMP and CURRENT_DATE are typed."), Collate],
         [typeof(GlobalVariableExpression)] = [Read(nameof(GlobalVariableExpression.Name), "Which value, by which its row is found: only those in the catalogue have one."), Collate],
         [typeof(NextValueForExpression)] =
         [
@@ -147,6 +147,20 @@ internal static class AcceptedNodes
             Collate,
         ],
         [typeof(TryCastCall)] = [Read(nameof(TryCastCall.DataType), "The target type."), Read(nameof(TryCastCall.Parameter), "The value converted."), Collate],
+        [typeof(ParseCall)] =
+        [
+            Read(nameof(ParseCall.DataType), "The target type."),
+            Read(nameof(ParseCall.StringValue), "The text parsed."),
+            Read(nameof(ParseCall.Culture), "The culture, an error for a null one."),
+            Collate,
+        ],
+        [typeof(TryParseCall)] =
+        [
+            Read(nameof(TryParseCall.DataType), "The target type."),
+            Read(nameof(TryParseCall.StringValue), "The text parsed."),
+            Read(nameof(TryParseCall.Culture), "The culture, an error for a null one."),
+            Collate,
+        ],
         [typeof(TryConvertCall)] =
         [
             Read(nameof(TryConvertCall.DataType), "The target type."),

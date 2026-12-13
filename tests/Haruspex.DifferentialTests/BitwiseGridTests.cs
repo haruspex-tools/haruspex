@@ -10,7 +10,7 @@ namespace Haruspex.DifferentialTests;
 /// a grid of types, and where the server refuses a pair, haruspex leaves it unknown. The rules are in
 /// <c>Typing/Bitwise.cs</c> (Haruspex.SqlServer.Inference's README.md, "Bitwise operators, shifts and the concatenation operator"); this checks them through the
 /// whole pipeline: a procedure is inferred from SQL and each column's type compared with the server's description of the same
-/// expression, or its refusal. Binary types are left out, since haruspex doesn't model them.
+/// expression, or its refusal. Binary types are beside every operator, a rowversion beside all but <c>||</c>, where it isn't modelled.
 /// </summary>
 public class BitwiseGridTests(SqlServerFixture server)
 {
@@ -23,12 +23,24 @@ public class BitwiseGridTests(SqlServerFixture server)
         ("dd", "date"), ("t3", "time(3)"), ("dt", "datetime"), ("dt2", "datetime2(0)"), ("dto", "datetimeoffset"), ("g", "uniqueidentifier"),
     ];
 
+    /// <summary>The binary columns, of each kind and of the lengths at either side of where varbinary(max) is cut to 8000.</summary>
+    private static readonly (string Name, string Type)[] Binaries = [("b4", "binary(4)"), ("vb8", "varbinary(8)"), ("vb8k", "varbinary(8000)"), ("vbm", "varbinary(max)")];
+
+    /// <summary>A rowversion, which beside a bitwise operator is read as a binary value is, and beside a shift is refused.</summary>
+    private static readonly (string Name, string Type)[] Others = [.. Binaries, ("rv", "rowversion")];
+
     private static readonly string[] Operators = ["&", "|", "^", "<<", ">>", "||"];
+
+    private static readonly string[] OnBits = ["&", "|", "^", "<<", ">>"];
 
     private static List<string> Expressions() =>
     [
         .. Operators.SelectMany(op => Columns.SelectMany(a => Columns.Select(b => $"{a.Name} {op} {b.Name}"))),
-        .. Columns.Select(a => $"~{a.Name}"),
+        .. OnBits.SelectMany(op => Others.SelectMany(a => Columns.Concat(Others).Select(b => $"{a.Name} {op} {b.Name}"))),
+        .. OnBits.SelectMany(op => Columns.SelectMany(a => Others.Select(b => $"{a.Name} {op} {b.Name}"))),
+        .. Binaries.SelectMany(a => Columns.Concat(Binaries).Select(b => $"{a.Name} || {b.Name}")),
+        .. Columns.SelectMany(a => Binaries.Select(b => $"{a.Name} || {b.Name}")),
+        .. Columns.Concat(Others).Select(a => $"~{a.Name}"),
     ];
 
     [Fact]
@@ -54,7 +66,7 @@ public class BitwiseGridTests(SqlServerFixture server)
     /// <summary>The server's description of each expression over one row of the columns, by name; a refused one is missing (<see cref="DescribedQueries"/>).</summary>
     private async Task<Dictionary<string, string>> Describe(List<string> expressions)
     {
-        var row = "(SELECT " + string.Join(", ", Columns.Select(c => $"CAST(NULL AS {c.Type}) AS {c.Name}")) + ") AS g";
+        var row = "(SELECT " + string.Join(", ", Columns.Concat(Others).Select(c => $"CAST(NULL AS {c.Type}) AS {c.Name}")) + ") AS g";
         await using var session = await server.WriteAsync(TestContext.Current.CancellationToken);
         var types = await DescribedQueries.DescribeAsync(session, [.. expressions.Select(e => $"SELECT {e} AS x FROM {row}")]);
         return types.Select((type, i) => (type, Name: Name(i))).Where(d => !d.type.StartsWith('!')).ToDictionary(d => d.Name, d => d.type, StringComparer.Ordinal);
@@ -66,7 +78,7 @@ public class BitwiseGridTests(SqlServerFixture server)
         var dir = Directory.CreateTempSubdirectory("haruspex-grid-");
         try
         {
-            var columns = string.Join(", ", Columns.Select(c => $"{c.Name} {c.Type} NOT NULL"));
+            var columns = string.Join(", ", Columns.Concat(Others).Select(c => $"{c.Name} {c.Type} NOT NULL"));
             File.WriteAllText(Path.Join(dir.FullName, "tables.sql"), $"CREATE TABLE dbo.g (id int NOT NULL PRIMARY KEY, {columns});\n");
             File.WriteAllText(Path.Join(dir.FullName, "p.sql"), $"CREATE PROCEDURE dbo.p AS\nSELECT {string.Join(",\n       ", expressions.Select((e, i) => $"{e} AS {Name(i)}"))} FROM dbo.g;\n");
 

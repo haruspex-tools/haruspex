@@ -4,7 +4,7 @@ A null rule, `IrNullRule.EmptyAggregate` in the IR's model. A value may be null,
 
 ## What it means
 
-It is an aggregate over rows that may be none, and null over none: `MIN`, `MAX`, `SUM`, `AVG`, the statistical aggregates, `json_arrayagg` or `json_objectagg` without `GROUP BY`, or a `PIVOT`'s column, which aggregates its group's rows that match its name, where none do. A pivoted `COUNT` is 0 there instead.
+It is an aggregate over rows that may be none, and null over none: `MIN`, `MAX`, `SUM`, `AVG`, `PRODUCT`, the statistical aggregates, the approximate percentiles, `json_arrayagg` or `json_objectagg` without `GROUP BY`, or a `PIVOT`'s column, which aggregates its group's rows that match its name, where none do. A pivoted `COUNT` is 0 there instead.
 
 ## What to do
 

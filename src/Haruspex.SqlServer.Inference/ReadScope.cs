@@ -174,6 +174,10 @@ internal sealed class ReadScope
     public ReadScope InAnotherRow() =>
         new(Bound, State, Sources, Named, Facts.InAnotherRow(), Query, Aggregating, FoldingMoot, WrittenAsJson, ReturnedAsRows, Output, Fetched, OnPathSteps);
 
+    /// <summary>This scope reading a value that may be of another group than the current one (<see cref="Facts.InAnyGroup"/>).</summary>
+    public ReadScope InAnyGroup() =>
+        new(Bound, State, Sources, Named, Facts.InAnyGroup(), Query, Aggregating, FoldingMoot, WrittenAsJson, ReturnedAsRows, Output, Fetched, OnPathSteps);
+
     /// <summary>This scope reading <paramref name="expression"/> where whether the server folds it does not matter (<see cref="FoldingMoot"/>).</summary>
     public ReadScope FoldingMootAt(TSqlFragment expression) =>
         new(Bound, State, Sources, Named, Facts, Query, Aggregating, expression, WrittenAsJson, ReturnedAsRows, Output, Fetched, OnPathSteps);

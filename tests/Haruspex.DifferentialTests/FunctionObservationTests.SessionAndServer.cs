@@ -242,6 +242,19 @@ public partial class FunctionObservationTests
     }
 
     [Fact]
+    public async Task The_servers_time_zone_is_nvarchar_128_and_no_null_was_seen_on_linux()
+    {
+        Assert.Equal("a nvarchar(128), b nvarchar(128)", await Describe("SELECT CURRENT_TIMEZONE() AS a, CURRENT_TIMEZONE_ID() AS b"));
+
+        // The server describes both as nullable and takes them from its host, which here runs Linux. Each had a value; on Windows, where
+        // a zone can be missing or a host's own, none was observed, so this says nothing of one there.
+        Assert.Equal(
+            "a,b: 1,1",
+            (await Run([], "SELECT IIF(CURRENT_TIMEZONE() IS NULL, 0, 1) AS a, IIF(CURRENT_TIMEZONE_ID() IS NULL, 0, 1) AS b;")).ToString());
+        Assert.Equal("a: Linux", (await Run([], "SELECT host_platform AS a FROM sys.dm_os_host_info;")).ToString());
+    }
+
+    [Fact]
     public async Task The_session_and_server_functions_are_there_at_every_compatibility_level()
     {
         // Each form a procedure may hold, created and run at each level from 100.
@@ -259,7 +272,8 @@ public partial class FunctionObservationTests
                        CURRENT_TRANSACTION_ID() AS i, MIN_ACTIVE_ROWVERSION() AS j, GETANSINULL() AS k, GETANSINULL('master') AS l,
                        @@SPID AS m, @@SERVERNAME AS n, @@SERVICENAME AS o, @@VERSION AS p, @@LANGUAGE AS q, @@LANGID AS r,
                        @@NESTLEVEL AS s, @@OPTIONS AS t, @@TEXTSIZE AS u, @@LOCK_TIMEOUT AS v, @@MAX_CONNECTIONS AS w,
-                       @@MAX_PRECISION AS x, @@DBTS AS y, @@REMSERVER AS z, @@PROCID AS za;
+                       @@MAX_PRECISION AS x, @@DBTS AS y, @@REMSERVER AS z, @@PROCID AS za, CURRENT_TIMEZONE() AS zb,
+                       CURRENT_TIMEZONE_ID() AS zc, CURRENT_DATE AS zd;
                 """,
                 token);
             await scratch.ExecuteAsync("EXECUTE dbo.obs_every;", token);

@@ -43,7 +43,7 @@ public static class IrReasons
         IrNullRule.CountOverflow => "COUNT is an int, which past 2,147,483,647 rows the engine or the caller's session may make null (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off)",
         IrNullRule.ArithmeticOverflow => "arithmetic that overflows or divides by zero may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off)",
         IrNullRule.PrecisionLoss => "a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off)",
-        IrNullRule.FailedConversion => "TRY_CAST and TRY_CONVERT give null for a value that doesn't convert",
+        IrNullRule.FailedConversion => "TRY_CAST, TRY_CONVERT and TRY_PARSE give null for a value that doesn't convert",
         IrNullRule.SubtotalRow => "ROLLUP, CUBE or GROUPING SETS add subtotal rows, which hold null in it",
         IrNullRule.MissingForAction => "a MERGE's OUTPUT has no value for it for some of its actions",
         IrNullRule.NoBranchMatched => "a CASE without ELSE is null when no condition holds",

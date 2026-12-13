@@ -148,4 +148,17 @@ public partial class FunctionObservationTests
             "a int, b varchar(10), c varchar(8000), d int",
             await Describe($"SELECT REGEXP_INSTR(s, 'x', 1, 1, 0, 'ic', 0) AS a, REGEXP_SUBSTR(s, 'x', 1, 1, '', 0) AS b, REGEXP_REPLACE(s, 'x', 'y', 1, 0, 'mi') AS c, REGEXP_COUNT(s, 'x', 1, '') AS d FROM {Row}"));
     }
+
+    [Fact]
+    public async Task Regexp_like_is_a_condition_refused_as_a_value()
+    {
+        // At 170, where it is there: read in WHERE, CASE and IIF, and a syntax error (156) where a value goes.
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync("ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = 170;", token);
+        var outcomes = new List<string>();
+        foreach (var query in new[] { "SELECT CASE WHEN REGEXP_LIKE('abc', 'b') THEN 1 END;", "SELECT IIF(REGEXP_LIKE('abc', 'b'), 1, 0);", "SELECT REGEXP_LIKE('abc', 'b') AS a;", "DECLARE @b bit = REGEXP_LIKE('abc', 'b');" })
+            outcomes.Add(await Outcome(scratch, query, token));
+        Assert.Equal(["ok", "ok", "156", "156"], outcomes);
+    }
 }
