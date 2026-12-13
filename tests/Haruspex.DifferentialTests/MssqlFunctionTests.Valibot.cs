@@ -100,7 +100,7 @@ public partial class MssqlFunctionTests
     [Fact]
     public async Task Over_valibot_a_json_or_vector_column_takes_what_the_caller_passes_and_null_where_the_column_may_be()
     {
-        // Decision 0196 through the Valibot module: a vector column's array is checked and sent as its JSON text, a json column's text as it is.
+        // Decision 0196 through the Valibot module: a vector column's array is checked and sent as its JSON text, a json column's text is checked and sent as it is.
         var responses = await RunWithTypes(
             true,
             [ProbeRows],
@@ -147,17 +147,5 @@ public partial class MssqlFunctionTests
         var error = response.Error!;
         Assert.Equal(("HaruspexParameterError", "outlet.echo_probe_rows"), (error.Name, error.Procedure));
         Assert.All(error.Issues, i => Assert.Equal(["rows", "0", "embedding"], i.Path.Take(3)));
-    }
-
-    [Fact]
-    public async Task Over_valibot_a_json_column_s_text_is_unchecked_so_text_that_isn_t_json_reaches_the_server_which_refuses_it()
-    {
-        var response = Assert.Single(await RunWithTypes(
-            true,
-            [ProbeRows],
-            [EchoProbeRows],
-            new GeneratedFunctions.Call("not json", "echoProbeRows", Params(("rows", new[] { ProbeRow(1, "{colour: teal}", new object[] { 1, 0, 0 }, null) })))));
-
-        Assert.Equal([13609, 8061], response.Error!.Preceding);
     }
 }

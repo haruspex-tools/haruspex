@@ -33,7 +33,7 @@ internal static class ParameterLowering
             : new TypeDeclaration(
                 TypeScriptModuleNames.OutputOf(obj.Name),
                 $"{obj.Id}: what its OUTPUT parameters hold when it ends.",
-                new ObjectOf([.. outputs.Select(p => new TypeProperty(TypeScriptModuleNames.Key(p), Unions.Nullable(types.Type(p.Type, IrEncoding.Rowset), true), p.HasDefault) { Description = p.Description })]));
+                new ObjectOf([.. outputs.Select(p => new TypeProperty(TypeScriptModuleNames.Key(p), Unions.Nullable(types.Type(p.Type, IrEncoding.Rowset), true).With(ScalarNotes.Output(p.Type)), p.HasDefault) { Description = p.Description })]));
     }
 
     /// <summary>
@@ -46,7 +46,7 @@ internal static class ParameterLowering
             row.Identity is { Object: var tableType } ? $"A row of the table type {tableType}, as a table-valued parameter sends it." : null,
             new ObjectOf([.. row.Fields.Select(f => new TypeProperty(
                 f.Name ?? throw new InvalidOperationException("A table type's column has a name."),
-                Unions.Nullable(Vector(f.Type) is { } vector ? SentVector(vector, types) : Value(f.Type, types, SentPlace.Column), f.Nullable)))]));
+                Unions.Nullable(Vector(f.Type) is { } vector ? SentVector(vector, types) : Value(f.Type, types, SentPlace.Column, jsonType: true), f.Nullable)))]));
 
     /// <summary>
     /// A parameter's property: null unless the IR says a NULL fails every call
@@ -71,7 +71,7 @@ internal static class ParameterLowering
             : Value(parameter.Type, types, SentPlace.Parameter, parameter.IsJsonType);
         return new TypeProperty(
             key,
-            Unions.Nullable(value, !parameter.RefusesNull).With(parameter.IsOutput ? "An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results." : null),
+            Unions.Nullable(value, !parameter.RefusesNull).With(parameter.IsOutput ? "An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results" + (ScalarNotes.Output(parameter.Type) is null ? "." : ", as text if it is bound as text.") : null),
             parameter.MayBeLeftOut || parameter.IsOutput)
         {
             Description = parameter.Description,
@@ -115,7 +115,19 @@ internal static class ParameterLowering
     private static IrArray? Vector(IrType type) =>
         type is IrJsonText { Content: IrArray { MinItems: { } n, MaxItems: { } m } array } && n == m ? array : null;
 
+    /// <summary>
+    /// What the <c>json</c> type refuses of text a caller writes, and what it changes
+    /// (<c>docs/decisions/0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md</c>), which the Zod module checks.
+    /// </summary>
+    private const string JsonTypeText = "JSON text: what it should hold isn't typed yet. The json type refuses text that isn't JSON, a scalar at the top, more than 128 levels of nesting, "
+        + "a key of more than 7998 bytes, a number of more than 128 characters, and one past 1e28 with an exponent or in more than 38 digits. "
+        + "Without an error it rounds a number written with an exponent, or in more than 38 digits, to 10 decimal places, and keeps only the first of two keys written alike.";
+
     /// <summary>A parameter's value, or a table type's column's, that is sent as it is.</summary>
+    /// <param name="type">The type.</param>
+    /// <param name="types">How a type with nothing to say of its sending is written.</param>
+    /// <param name="place">Where it is sent.</param>
+    /// <param name="jsonType">Whether JSON text without content is of the <c>json</c> type, as a table type's column of it always is.</param>
     private static TypeExpression Value(IrType type, TypeLowering types, SentPlace place, bool jsonType = false) => type switch
     {
         IrScalar { Kind: IrScalarKind.Number, Format: IrFormat.Int64 } scalar =>
@@ -123,7 +135,7 @@ internal static class ParameterLowering
         IrScalar { Kind: IrScalarKind.String or IrScalarKind.Xml or IrScalarKind.Date or IrScalarKind.Time or IrScalarKind.Datetime } scalar => Unions.String.With(ScalarNotes.Sent(scalar, place)),
         IrScalar { Kind: IrScalarKind.Bytes } scalar => new Global(GlobalType.Buffer, []).With(ScalarNotes.Sent(scalar, place)),
         IrScalar { Kind: IrScalarKind.Number } scalar => types.Type(scalar, IrEncoding.Json).Bare.With(ScalarNotes.Sent(scalar, place)),
-        IrJsonText when jsonType => new Noted(Unions.String, "JSON text: what it should hold isn't typed yet. The json type reads a number written with an exponent as a double, and keeps that double rounded to 10 decimal places, refusing one of 10^28 or more (error 1007)."),
+        IrJsonText when jsonType => new Noted(Unions.String, JsonTypeText),
         IrJsonText => new Noted(Unions.String, "JSON text: what it should hold isn't typed yet."),
         _ => types.Type(type, IrEncoding.Json),
     };

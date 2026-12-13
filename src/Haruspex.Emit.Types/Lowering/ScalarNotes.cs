@@ -106,7 +106,7 @@ internal static class ScalarNotes
 
             // True whether the driver or the server brings the value to its scale, and whether the driver sends a number or text.
             IrFormat.Decimal when scalar.Facets?.Digits is { } digits =>
-                $"{sql}: at most {Count(digits.Scale)} decimal {(digits.Scale == 1 ? "place" : "places")}." + Effect(place, "A value with more may lose them without an error.") + Doubles(digits.Precision),
+                $"{sql}: at most {Count(digits.Scale)} decimal {(digits.Scale == 1 ? "place" : "places")}." + Effect(place, "A value with more may lose them without an error.") + Doubles(digits.Precision, place),
             IrFormat.Float => $"{sql} is binary floating point, so a value is kept as the nearest one it holds.",
             _ => null,
         };
@@ -143,12 +143,30 @@ internal static class ScalarNotes
     private static string CutShort(SentPlace place) => place == SentPlace.Parameter ? " A longer value may be cut short without an error." : "";
 
     /// <summary>
-    /// What a decimal of more digits than a double is sure to keep loses, wherever it is sent: a number is a double before anything sends
-    /// it, and the driver's own arithmetic may change it further.
+    /// What a decimal of more digits than a double is sure to keep may lose: some wherever it is sent, since a number is a double before
+    /// anything sends it, and more where the driver writes it, which multiplies by the scale as a double and changes even 0.1
+    /// (<c>docs/decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md</c>).
     /// </summary>
-    private static string Doubles(int precision) => precision > 15
-        ? $" It holds {Count(precision)} digits, more than the 15 a JavaScript number is sure to keep, so a longer value may change without an error."
+    private static string Doubles(int precision, SentPlace place) => precision > ExactDigits
+        ? $" It holds {Count(precision)} digits, and a JavaScript number is sure to keep only {Count(ExactDigits)}."
+            + Effect(place, "Send it as text with no exponent: the driver's own type for it may change the number without an error.")
         : "";
+
+    /// <summary>The digits of which a double keeps every one, and the driver sends every one.</summary>
+    private const int ExactDigits = 15;
+
+    /// <summary>
+    /// What <paramref name="type"/>, of an <c>OUTPUT</c> parameter whose comment says to send it as text, comes back as, since it comes back
+    /// as what it is bound as; null for one whose comment doesn't.
+    /// </summary>
+    public static string? Output(IrType type) => type switch
+    {
+        IrScalar { Kind: IrScalarKind.Date or IrScalarKind.Time or IrScalarKind.Datetime } =>
+            "A Date only where the parameter is bound as the driver's own type: bound as text, it comes back as text, which for datetime and smalldatetime has no seconds.",
+        IrScalar { Kind: IrScalarKind.Number, Format: IrFormat.Decimal, Facets.Digits.Precision: > ExactDigits } =>
+            "A number only where the parameter is bound as the driver's own type: bound as text, it comes back as text, which for money has only two places.",
+        _ => null,
+    };
 
     private static string Seconds(int scale) => scale == 0 ? "in whole seconds" : $"with at most {Count(scale)} {(scale == 1 ? "digit" : "digits")} of a second";
 

@@ -109,8 +109,14 @@ The schema checks:
   the string of its digits, since `JSON.stringify` would send such a number as another
   ([decision 0181](decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)).
 
-Each value is then sent with the driver's type for the declared one: `nvarchar(40)` as `sql.NVarChar(40)`, a decimal with its
-precision and scale, `binary(32)` as `sql.VarBinary(32)`, which the server pads to its length. Every parameter accepts `null`, since a procedure can't declare one `NOT NULL`. One with a default may be
+Each value is then sent with the driver's type for the declared one: `nvarchar(40)` as `sql.NVarChar(40)`, a decimal of at most 15 digits with its
+precision and scale, `binary(32)` as `sql.VarBinary(32)`, which the server pads to its length. A decimal of more digits, and `money`, is sent as
+the text JavaScript writes the number as, because the driver would send some of them as another number: `0.1` to a `decimal(38,30)` would arrive as
+`0.100000000000000009025336901632`. A `money` `OUTPUT` parameter is sent as its 8 bytes, since its text would come back cut to two places. What an
+`OUTPUT` parameter comes back as is read as a number again ([decision 0204](decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md)).
+Sending either to a column encrypted with Always Encrypted has not been tried.
+
+Every parameter accepts `null`, since a procedure can't declare one `NOT NULL`. One with a default may be
 left out, and it is then not sent at all, so that its default applies.
 
 ## When a call fails
@@ -336,7 +342,8 @@ is what the function reads, and it must have all three of the driver's fields:
 - `recordsets`: every result set, in order, each an array of rows (or, for a `FOR JSON` result, the one row the driver
   makes of it). The function reads the sets from here, never from `recordset`, the first set alone, which hand-written
   doubles often give instead: with only `recordset`, every call fails before any schema is applied;
-- `output`: the `OUTPUT` parameters, by their declared names, `{}` when there are none;
+- `output`: the `OUTPUT` parameters, by their declared names, `{}` when there are none. The driver hands a decimal of more than 15 digits over
+  as text, `'0.50'`, and `money` as a `Buffer` of 8 bytes, which the function reads as numbers. A double may give the plain number;
 - `returnValue`: the return code, 0 unless the test is about another.
 
 Typing the result as the driver's `IProcedureResult` makes the compiler ask for each. A double for a procedure with an `OUTPUT`
@@ -375,7 +382,8 @@ way the database would, with a `ResultError`.
 **For an application that calls the driver itself**, or through code of its own.
 Such an application uses the schemas alone (`"emit": ["zod"]`). It parses
 each result with the procedure's schema before using it, so that data which breaks a claim fails at the boundary, loudly,
-rather than deep in the code. The parameters' schema (`GetOrderParamsSchema`) checks what it sends, as the functions do.
+rather than deep in the code. The parameters' schema (`GetOrderParamsSchema`) checks what it sends, as the functions do. A decimal of more than 15 digits,
+or `money`, that passes it should be sent as text with no exponent, as the functions send it, since the driver may change the number on the way.
 
 SQL Server splits `FOR JSON` output over rows of about 2,000 characters, and the driver joins them back into one row. With the
 driver's `parseJSON` option on, as many applications set it, that row is the parsed document, or `null` when no rows matched,

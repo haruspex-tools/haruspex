@@ -18,6 +18,9 @@ namespace Haruspex.Emit.Zod.Model;
 /// <param name="JsonTypeHelper">
 /// Whether the module defines the helper that <see cref="ZodExpression.JsonTypeKeeps"/> and <see cref="ZodExpression.JsonTypeChange"/> call.
 /// </param>
+/// <param name="JsonTypeRefusalHelper">
+/// Whether the module defines the helper that <see cref="ZodExpression.JsonTypeRefusesNothing"/> and <see cref="ZodExpression.JsonTypeRefusal"/> call.
+/// </param>
 internal sealed record ZodModule(
     EquatableArray<string> Header,
     EquatableArray<TypeScriptImport> Imports,
@@ -25,10 +28,14 @@ internal sealed record ZodModule(
     EquatableArray<ZodDeclaration> Declarations,
     EquatableMap<string, IrFold>? Folds = null,
     bool MultipleOfHelper = false,
-    bool JsonTypeHelper = false)
+    bool JsonTypeHelper = false,
+    bool JsonTypeRefusalHelper = false)
 {
     /// <inheritdoc cref="TypeScriptModuleNames.JsonTypeHelperName"/>
     public const string JsonTypeHelperName = TypeScriptModuleNames.JsonTypeHelperName;
+
+    /// <inheritdoc cref="TypeScriptModuleNames.JsonTypeRefusalHelperName"/>
+    public const string JsonTypeRefusalHelperName = TypeScriptModuleNames.JsonTypeRefusalHelperName;
 
     /// <inheritdoc cref="TypeScriptModuleNames.MultipleOfHelperName"/>
     public const string MultipleOfHelperName = TypeScriptModuleNames.MultipleOfHelperName;

@@ -229,6 +229,13 @@ internal sealed partial class CodeReferences
                 generated.Add(m.Groups["name"].Value);
         }
 
+        // The IR package's declarations, which a page names as a backend imports them (docs/writing-a-backend.md).
+        foreach (var declarations in Directory.EnumerateFiles(Path.Combine(RepositoryPaths.Root, "packaging", "npm", "ir"), "*.d.mts"))
+        {
+            foreach (Match m in PackageDeclaration().Matches(File.ReadAllText(declarations)))
+                generated.Add(m.Groups["name"].Value);
+        }
+
         foreach (var fixture in Fixture.All)
         {
             var model = SqlScriptFolder.Read(fixture.Database).Model;
@@ -392,6 +399,10 @@ internal sealed partial class CodeReferences
 
     [GeneratedRegex(@"\bexport\s+(?:const|type|interface|class|async\s+function)\s+(?<name>[A-Za-z_]\w*)")]
     private static partial Regex GeneratedName();
+
+    /// <summary>What a package's declarations export.</summary>
+    [GeneratedRegex(@"^export\s+(?:declare\s+)?(?:const|type|class|function)\s+(?<name>[A-Za-z_]\w*)", RegexOptions.Multiline)]
+    private static partial Regex PackageDeclaration();
 
     /// <summary>A declaration in an example application's TypeScript, exported or not.</summary>
     [GeneratedRegex(@"^(?:export\s+)?(?:const|type|interface|class|(?:async\s+)?function)\s+(?<name>[A-Za-z_]\w*)", RegexOptions.Multiline)]

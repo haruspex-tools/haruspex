@@ -405,6 +405,7 @@ each is for.
 - **Valibot:** the same checks as Valibot schemas, which the functions take as they take Zod's ([the Valibot emitter](src/Haruspex.Emit.Valibot/README.md)).
 - **Plain types:** the types without a validator, for an application that checks values elsewhere ([plain types](docs/configuration.md#plain-types)).
 - **Other languages:** the same claims as one JSON Schema document ([the JSON Schema emitter](src/Haruspex.Emit.JsonSchema/README.md)).
+- **A backend of your own:** a program that reads the IR and writes whatever code you need ([writing a backend](docs/writing-a-backend.md)).
 - **The schemas alone:** for an application that calls the driver itself ([reading each result](docs/database-module.md#calling-the-driver-yourself)).
 - **Every key accounted for:** a mapper the compiler stops when a row gains a key ([the mapping helper](docs/layers.md#a-mapper-that-accounts-for-every-key)).
 

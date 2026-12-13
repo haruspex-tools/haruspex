@@ -257,6 +257,38 @@ public partial class ParameterObservationTests(SqlServerFixture server)
             "2026-11-16T10:20:30.1230000",
             await Kept("datetime2(7)", new MssqlDriver.Typed("DateTime2", "2026-11-16T10:20:30.1234567Z", [7]), style: 126));
 
+    [Theory]
+    [InlineData("datetime2(0)", "DateTime2(0)", "2026-11-16T10:20:30", "\"2026-11-16T10:20:30.000Z\"")]
+    [InlineData("datetime2(0)", "VarChar(MAX)", "2026-11-16T10:20:30", "\"2026-11-16 10:20:30\"")]
+    [InlineData("datetimeoffset(0)", "VarChar(MAX)", "2026-11-16T10:20:30+05:30", "\"2026-11-16 10:20:30 +05:30\"")]
+    [InlineData("datetimeoffset(0)", "DateTimeOffset(0)", "2026-11-16T10:20:30+05:30", "\"2026-11-16T04:50:30.000Z\"")]
+    [InlineData("datetime", "DateTime", "2026-11-16T10:20:30", "\"2026-11-16T10:20:30.000Z\"")]
+    [InlineData("datetime", "VarChar(MAX)", "2026-11-16T10:20:30", "\"Nov 16 2026 10:20AM\"")]
+    [InlineData("smalldatetime", "SmallDateTime", "2026-11-16T10:20:00", "\"2026-11-16T10:20:00.000Z\"")]
+    [InlineData("smalldatetime", "VarChar(MAX)", "2026-11-16T10:20:00", "\"Nov 16 2026 10:20AM\"")]
+    [InlineData("date", "Date", "2026-11-16", "\"2026-11-16T00:00:00.000Z\"")]
+    [InlineData("date", "VarChar(MAX)", "2026-11-16", "\"2026-11-16\"")]
+    [InlineData("time(0)", "Time(0)", "10:20:30", "\"1970-01-01T10:20:30.000Z\"")]
+    [InlineData("time(0)", "VarChar(MAX)", "10:20:30", "\"10:20:30\"")]
+    [InlineData("decimal(38,30)", "Decimal(38,30)", "0.5", "0.5")]
+    [InlineData("decimal(38,30)", "VarChar(41)", "0.5", "\"0.500000000000000000000000000000\"")]
+    [InlineData("money", "Money", "1.2345", "1.2345")]
+    [InlineData("money", "VarChar(41)", "1.2345", "\"1.23\"")]
+    public async Task An_output_parameter_comes_back_as_what_it_is_bound_as(string declared, string bound, string set, string kept)
+    {
+        var type = Column("v", bound);
+        var response = Assert.Single(await MssqlDriver.RunAsync(
+            server,
+            null,
+            [$"CREATE PROCEDURE dbo.obs_parameter @v {declared} OUTPUT AS SET @v = '{set}';"],
+            [new("output", ParseJson: false, Procedure: "dbo.obs_parameter", Parameters: new Dictionary<string, object?> { ["v"] = new MssqlDriver.OutputValue(new(type.Type, type.Args)) })],
+            TestContext.Current.CancellationToken));
+
+        // A Date is in JSON the moment it is, ending in Z, and a number has no quotes.
+        Assert.Null(response.Error);
+        Assert.Equal(kept, response.Output!.Value.GetProperty("v").GetRawText());
+    }
+
     // ---- names --------------------------------------------------------------------------------------
 
     [Fact]

@@ -53,12 +53,15 @@ files of several config files are ([decision 0074](https://github.com/haruspex-t
   would send NULL, which overrides it (observed). An `OUTPUT` parameter without a default is always bound, since SQL Server
   refuses a call that leaves it out.
 - **Each value is sent with the driver's type for the declared one** (`DriverTypes`): `nvarchar(40)` as `sql.NVarChar(40)`, a
-  decimal with its precision and scale, a date or time as text, which SQL Server converts exactly in any session
+  decimal of at most 15 digits with its precision and scale, a date or time as text, which SQL Server converts exactly in any session
   ([decision 0055](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0055-dates-and-times-are-sent-as-iso-8601-strings.md)),
   and a binary value as a `Buffer` of `sql.VarBinary(n)`, which the server pads to a fixed length, or `sql.VarBinary(sql.MAX)` with
   none (the driver's types declare `sql.Binary` with no length): the parameters' schema has refused a longer one, which
   `sql.VarBinary(n)` would fail with error 8016
   ([decision 0082](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0082-a-binary-value-is-a-buffer-in-a-rowset-and-base64-in-json.md)).
+  A decimal of more than 15 digits, and `money`, is sent as the text JavaScript writes the number as, since the driver would send some of them as
+  another number; a `money` `OUTPUT` parameter as its 8 bytes, since its text comes back cut to two places
+  ([decision 0204](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md)).
   JSON text is sent as `sql.NVarChar(sql.MAX)`, a `vector(n)` parameter's among it: the parameters' schema has made its text with
   `JSON.stringify`, and that of 1998 items can be 46,889 characters
   ([decision 0188](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md)).
@@ -133,7 +136,8 @@ for each of its lines, with `*/` and `@` escaped as the Zod module's comments es
 
 A double that stands in for the connection gives `request()`, whose object has `input()`, `output()` and `execute()`. The
 functions call `execute()` for a procedure and a query file alike, and read three fields of what it resolves to: `recordsets`,
-every result set in order; `output`, the `OUTPUT` parameters by name (`{}` when there are none); and `returnValue`, the
+every result set in order; `output`, the `OUTPUT` parameters by name (`{}` when there are none), where a wide decimal or `money` may be
+the plain number; and `returnValue`, the
 return code (0). A double that gives only `recordset`, the first set, fails every call:
 
 ```ts

@@ -32,7 +32,7 @@ function choose(only) {
 }
 
 /** Runs `npm pack` in a staged package's folder and returns npm's report of the tarball it wrote there. */
-function npmPack(folder) {
+export function npmPack(folder) {
   // npm is a script on Windows (npm.cmd), which only a shell can start, so there it is given as one command line; its words
   // are constants, so nothing needs quoting.
   const command = ["npm", "pack", "--json", "--ignore-scripts"];
@@ -146,7 +146,7 @@ function main() {
 }
 
 /** The commit checked out, when none is given: the one CI built the binaries from. */
-function head() {
+export function head() {
   const result = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" });
   if (result.status !== 0) throw new Error(`git rev-parse HEAD failed; give the commit with --commit\n${result.stderr}`);
   return result.stdout.trim();

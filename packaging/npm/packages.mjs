@@ -66,6 +66,27 @@ export function platformManifest(platform, version) {
   };
 }
 
+/**
+ * The name of the package a backend reads the IR with (ir/), in one place: the documentation and the example are held to it
+ * (pack-ir.test.mjs). No release publishes it yet, so it isn't among the packages publish.mjs expects.
+ */
+export const irPackage = "@haruspex.tools/ir";
+
+/** The IR package: JavaScript modules and their types, with nothing to install beside them and no script run on install. */
+export function irManifest(version) {
+  return {
+    name: irPackage,
+    version,
+    description: "Reads haruspex's IR, what a SQL Server database's procedures return, for a backend that writes code from it.",
+    keywords: ["sql-server", "t-sql", "codegen", "static-analysis", "haruspex"],
+    ...common,
+    type: "module",
+    exports: { ".": { types: "./api.d.mts", default: "./index.mjs" } },
+    engines: { node: ">=18" },
+    sideEffects: false,
+  };
+}
+
 function writeJson(file, value) {
   fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 }
@@ -106,4 +127,11 @@ export function stagePlatform(folder, platform, version, binary) {
       "and haruspex's own is `LICENSE`.\n",
   );
   writeJson(path.join(folder, "package.json"), platformManifest(platform, version));
+}
+
+/** Lays out the IR package in an empty folder, ready for `npm pack`: everything in `ir`, and the licence. */
+export function stageIr(folder, version) {
+  fs.cpSync(path.join(here, "ir"), folder, { recursive: true });
+  fs.copyFileSync(path.join(repository, "LICENSE"), path.join(folder, "LICENSE"));
+  writeJson(path.join(folder, "package.json"), irManifest(version));
 }

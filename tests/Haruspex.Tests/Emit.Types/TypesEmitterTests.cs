@@ -106,7 +106,7 @@ public class TypesEmitterTests
     [Theory]
     [InlineData("int", "A fraction may be dropped without an error.")]
     [InlineData("decimal(9,2)", "A value with more may lose them without an error.")]
-    [InlineData("money", "A value with more may lose them without an error. It holds 19 digits, more than the 15 a JavaScript number is sure to keep, so a longer value may change without an error.")]
+    [InlineData("money", "A value with more may lose them without an error. It holds 19 digits, and a JavaScript number is sure to keep only 15. Send it as text with no exponent: the driver's own type for it may change the number without an error.")]
     [InlineData("varchar(10)", "A character its collation's code page lacks may be replaced without an error.")]
     [InlineData("date", "date: text such as 2026-11-16. " + AsText)]
     [InlineData("time(0)", "in whole seconds. A finer fraction may be rounded without an error.")]
@@ -144,5 +144,32 @@ public class TypesEmitterTests
 
         Assert.DoesNotContain("digits", ScalarNotes.Sent(Decimal(15), SentPlace.Parameter), StringComparison.Ordinal);
         Assert.All(Enum.GetValues<SentPlace>(), place => Assert.Contains("It holds 16 digits", ScalarNotes.Sent(Decimal(16), place), StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// An <c>OUTPUT</c> parameter comes back as what it is bound as, so one whose comment says to send it as text has a type that
+    /// holds only of the other binding, and says so; one of any other type doesn't.
+    /// </summary>
+    [Theory]
+    [InlineData("datetime2(0)", "Date", "A Date only where the parameter is bound as the driver's own type: bound as text, it comes back as text, which for datetime and smalldatetime has no seconds.")]
+    [InlineData("time(0)", "Date", "A Date only where the parameter is bound as the driver's own type: bound as text, it comes back as text, which for datetime and smalldatetime has no seconds.")]
+    [InlineData("money", "number", "A number only where the parameter is bound as the driver's own type: bound as text, it comes back as text, which for money has only two places.")]
+    [InlineData("decimal(15,2)", "number", null)]
+    [InlineData("int", "number", null)]
+    public void An_output_parameter_to_send_as_text_says_what_comes_back(string declared, string type, string? note)
+    {
+        var module = Module("CREATE TABLE depot.a (id int NOT NULL);", $"CREATE PROCEDURE depot.p @v {declared} OUTPUT AS SET @v = NULL;");
+
+        Assert.Contains($"{(note is null ? "{\n" : $"  /** {note} */\n")}  v: {type} | null\n", module, StringComparison.Ordinal);
+        Assert.Equal(note is not null, module.Contains("comes back with the results, as text if it is bound as text.", StringComparison.Ordinal));
+    }
+
+    /// <summary>A table type's column of <c>json</c> is of the type as a parameter is, so the same is said of its text.</summary>
+    [Fact]
+    public void Json_text_a_caller_writes_says_what_the_json_type_refuses_and_changes_as_a_parameter_and_in_a_row()
+    {
+        var module = Module("CREATE TYPE depot.docs AS TABLE (sent json NOT NULL);", "CREATE PROCEDURE depot.p @one json, @many depot.docs READONLY AS SELECT 1 AS x;");
+
+        Assert.Equal(2, module.Split('\n').Count(l => l.Contains("The json type refuses text that isn't JSON", StringComparison.Ordinal) && l.Contains("keeps only the first of two keys written alike. */", StringComparison.Ordinal)));
     }
 }

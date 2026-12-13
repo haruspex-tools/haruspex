@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using System.Text.Json;
 using Haruspex.DifferentialTests.Server;
 using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
@@ -10,22 +11,21 @@ namespace Haruspex.DifferentialTests;
 /// <summary>
 /// The check of a decimal's places on what is sent agrees with the server, on values from a seed, which
 /// <c>HARUSPEX_SENT_DECIMAL_SEED</c> sets (6202 when unset) and every failure names: each is given to the parameters' schema of the
-/// Zod module and of the Valibot one, whose verdicts must be the same, and sent through the mssql driver as a parameter and, as
-/// JSON, to <c>OPENJSON … WITH</c>. The types are decimals of every size (some of a precision and scale from the seed), money and smallmoney. The values
+/// Zod module and of the Valibot one, whose verdicts must be the same, and sent through the mssql driver as a parameter, bound as a
+/// generated function binds it, and, as JSON, to <c>OPENJSON … WITH</c>. The types are decimals of every size (some of a precision and scale from the seed), money and smallmoney. The values
 /// are weighted to where a check goes wrong: the double nearest a value on the step and its neighbours, half a step from it, and
 /// values far smaller than a step.
 /// </summary>
 /// <remarks>
-/// A value refused is one the server changes or refuses, and one accepted arrives as it was sent, as a parameter only below 2^51
-/// units of the last place (<see cref="DriverKeeps"/>). Past that the driver's own arithmetic may change a value that is on the step,
-/// which no check of places can see: <see cref="Past_two_to_the_51_units_of_the_last_place_the_driver_may_change_a_value_on_the_step"/>
-/// observes it. JSON is sent as text, so there the sweep goes to every size the type holds.
-/// Why: docs/decisions/0202-a-decimal-sent-is-held-to-its-places-exactly.md.
+/// A value refused is one the server changes or refuses, and one accepted arrives as it was sent, whatever its size: a decimal of more
+/// than 15 digits is sent as text, since the driver's own arithmetic may change one past 2^51 units of the last place
+/// (<see cref="MssqlDriverObservationTests.A_decimal_the_driver_writes_may_arrive_as_another_number_and_its_text_never_does"/>).
+/// Why: docs/decisions/0202-a-decimal-sent-is-held-to-its-places-exactly.md and
+/// docs/decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md.
 /// </remarks>
 public class SentDecimalAgreementTests(SqlServerFixture server)
 {
-    /// <summary>The units of the last place below which the driver was observed to send every value on the step as it is.</summary>
-    private static readonly BigInteger DriverKeeps = BigInteger.Pow(2, 51);
+    private static int Seed => Environment.GetEnvironmentVariable("HARUSPEX_SENT_DECIMAL_SEED") is { Length: > 0 } text ? int.Parse(text, CultureInfo.InvariantCulture) : 6202;
 
     /// <summary>A type, the digits and places the driver sends it as, and the style that writes it as text in full.</summary>
     private sealed record DecimalType(string Sql, int Precision, int Scale, string Style = "")
@@ -54,14 +54,19 @@ public class SentDecimalAgreementTests(SqlServerFixture server)
             new("decimal(5,2)", 5, 2),
             new("decimal(9,0)", 9, 0),
             new("decimal(9,7)", 9, 7),
+            new("decimal(15,0)", 15, 0),
             new("decimal(15,4)", 15, 4),
+            new("decimal(15,15)", 15, 15),
+            new("decimal(16,0)", 16, 0),
+            new("decimal(16,8)", 16, 8),
+            new("decimal(16,16)", 16, 16),
             new("decimal(18,6)", 18, 6),
             new("decimal(19,0)", 19, 0),
             new("decimal(38,0)", 38, 0),
             new("decimal(38,10)", 38, 10),
             new("decimal(38,38)", 38, 38),
         ];
-        while (types.Count < 20)
+        while (types.Count < 25)
         {
             var precision = random.Next(1, 39);
             var scale = random.Next(0, precision + 1);
@@ -72,14 +77,10 @@ public class SentDecimalAgreementTests(SqlServerFixture server)
         return types;
     }
 
-    /// <summary>Values near the steps of <paramref name="type"/>, each on one less than <paramref name="limit"/> units of the last place from zero.</summary>
-    private static List<double> Values(Random random, DecimalType type, BigInteger limit)
+    /// <summary>Values near the steps of <paramref name="type"/>, of every size it holds.</summary>
+    private static List<double> Values(Random random, DecimalType type)
     {
-        var most = BigInteger.Min(limit, BigInteger.Pow(10, type.Precision)) - 2;
-        if (type.Sql == "smallmoney")
-            most = BigInteger.Min(most, int.MaxValue - 1);
-        else if (type.Sql == "money")
-            most = BigInteger.Min(most, 9_000_000_000_000_000_000);
+        var most = Most(type);
         var values = new List<double>();
         foreach (var units in Enumerable.Range(0, 10).Select(k => k switch { 0 => BigInteger.Zero, 1 => BigInteger.One, 2 => most, _ => Units() }))
         {
@@ -114,7 +115,7 @@ public class SentDecimalAgreementTests(SqlServerFixture server)
         var id = $"shop.{(sent.Json ? "read" : "take")}_{sent.Type.Name}";
         object value = sent.Json
             ? new MssqlDriver.StringifiedValue(new Dictionary<string, object?> { ["v"] = sent.Value })
-            : new MssqlDriver.Typed("Decimal", sent.Value, [sent.Type.Precision, sent.Type.Scale]);
+            : MssqlDriver.DecimalSent(sent.Value, sent.Type.Precision, sent.Type.Scale);
         return new MssqlDriver.Call(
             $"{sent.Value.ToString("R", CultureInfo.InvariantCulture)} to {sent.Type.Sql}{(sent.Json ? " in JSON" : "")}",
             ParseJson: false,
@@ -148,13 +149,13 @@ public class SentDecimalAgreementTests(SqlServerFixture server)
     [Fact]
     public async Task A_value_sent_is_accepted_exactly_where_the_server_keeps_its_places_and_by_both_libraries_alike()
     {
-        var seed = Environment.GetEnvironmentVariable("HARUSPEX_SENT_DECIMAL_SEED") is { Length: > 0 } text ? int.Parse(text, CultureInfo.InvariantCulture) : 6202;
+        var seed = Seed;
         var random = new Random(seed);
         var types = Types(random);
         List<Sent> sent =
         [
-            .. types.SelectMany(t => Values(random, t, DriverKeeps).Select(v => new Sent(t, v, Json: false))),
-            .. types.SelectMany(t => Values(random, t, BigInteger.Pow(10, t.Precision)).Select(v => new Sent(t, v, Json: true))),
+            .. types.SelectMany(t => Values(random, t).Select(v => new Sent(t, v, Json: false))),
+            .. types.SelectMany(t => Values(random, t).Select(v => new Sent(t, v, Json: true))),
         ];
 
         var (zod, valibot) = await Run(types, sent);
@@ -173,9 +174,9 @@ public class SentDecimalAgreementTests(SqlServerFixture server)
             else
                 refused++;
 
-            // Text with an exponent in JSON is refused by the conversion (error 8114), aloud; and the greatest values of a wide type are past it as
-            // the nearest double, which the server refuses too (8115). Neither is changed.
-            var aloud = s.Json && z.Error?.Number is 8114 or 8115;
+            // Text with an exponent in JSON is refused by the conversion (error 8114), aloud, not changed. A value past the type's range
+            // (8115) never gets there.
+            var aloud = s.Json && z.Error?.Number == 8114;
             if (z.Accepted == true ? !kept && !aloud : kept)
                 wrong.Add($"{z.Name}: {(z.Accepted == true ? "accepted" : "refused")}, and it arrives as {arrived ?? $"error {z.Error?.Code} {z.Error?.Number}"}");
         }
@@ -184,23 +185,98 @@ public class SentDecimalAgreementTests(SqlServerFixture server)
         Assert.True(accepted > sent.Count / 10 && refused > sent.Count / 10, $"Seed {seed}: {accepted} accepted and {refused} refused, too few of one to say anything.");
     }
 
+    /// <summary>The whole number of units of the last place nearest the ends of the type: no value it holds is further from zero.</summary>
+    private static BigInteger Most(DecimalType type) =>
+        type.Sql switch { "money" => long.MaxValue, "smallmoney" => int.MaxValue, _ => BigInteger.Pow(10, type.Precision) - 1 };
+
+#pragma warning disable CA5394 // Seeded, as above.
+
     /// <summary>
-    /// A limit, as observed: the driver writes a decimal as <c>Math.round(value * 10 ** scale)</c>, in doubles, so from about 2^51
-    /// units of the last place the digits it sends may not be the value's, though the value is on the step and both libraries accept
-    /// it. The same value as JSON is sent as text, and arrives as it is.
+    /// Numbers JavaScript writes as a value <paramref name="type"/> holds exactly, half of them of all its digits, where a double's
+    /// whole number of the last place is the least likely to be the value's. Every one is one the schemas must accept.
     /// </summary>
-    [Fact]
-    public async Task Past_two_to_the_51_units_of_the_last_place_the_driver_may_change_a_value_on_the_step()
+    private static List<double> Held(Random random, DecimalType type)
     {
-        var wide = new DecimalType("decimal(38,30)", 38, 30);
-        var price = new DecimalType("money", 19, 4, ", 2");
-        List<Sent> sent = [new(wide, 0.1, false), new(price, 7827744917143.57, false), new(wide, 0.1, true), new(price, 7827744917143.57, true)];
+        var most = Most(type);
+        var length = most.ToString(CultureInfo.InvariantCulture).Length;
+        List<BigInteger> units = [BigInteger.Zero, BigInteger.One, most, -most];
+        for (var k = 0; k < 80; k++)
+        {
+            var digits = string.Concat(Enumerable.Range(0, k % 2 == 0 ? length : random.Next(1, length + 1)).Select(_ => (char)('0' + random.Next(10))));
+            units.Add(BigInteger.Parse(digits, CultureInfo.InvariantCulture) * (random.Next(2) == 0 ? 1 : -1));
+        }
 
-        var (zod, valibot) = await Run([wide, price], sent);
+        return
+        [
+            .. units.Select(u => double.Parse($"{u.ToString(CultureInfo.InvariantCulture)}e-{type.Scale.ToString(CultureInfo.InvariantCulture)}", NumberStyles.Float, CultureInfo.InvariantCulture))
+                .Where(v => ExactNumber.Units(ExactNumber.Plain(v), type.Scale) is { } held && BigInteger.Abs(held) <= most)
+                .Distinct(),
+        ];
+    }
 
-        Assert.All(zod.Concat(valibot), r => Assert.True(r.Accepted, r.Name));
-        Assert.Equal(
-            ["0.100000000000000009025336901632", "7827744917143.5696", "0.100000000000000000000000000000", "7827744917143.5700"],
-            zod.Select(Arrived));
+#pragma warning restore CA5394
+
+    /// <summary>
+    /// Every number a decimal or <c>money</c> holds, of any size, arrives as JavaScript writes it: as a parameter, as an <c>OUTPUT</c>
+    /// parameter's input, whose value comes back as the number sent, and as a table-valued parameter's column, through the functions
+    /// generated over either library. NULL goes and comes back as NULL. The types have 15 digits and 16 at no places, some and all:
+    /// the sizes either side of the line past which a number is sent as text
+    /// (docs/decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md).
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Every_number_a_decimal_holds_arrives_as_it_is_written_and_comes_back_the_same(bool valibot)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var random = new Random(Seed);
+        var types = Types(random);
+        string[] tableTypes = [.. types.Select(t => $"CREATE TYPE shop.list_{t.Name} AS TABLE (id int NOT NULL PRIMARY KEY, v {t.Sql} NULL);")];
+        string[] procedures =
+        [
+            .. types.SelectMany(t => new[]
+            {
+                t.Take,
+                $"CREATE PROCEDURE shop.keep_{t.Name} @v {t.Sql} OUTPUT AS SELECT CONVERT(nvarchar(max), @v{t.Style}) AS v;",
+                $"CREATE PROCEDURE shop.list_all_{t.Name} @rows shop.list_{t.Name} READONLY AS SELECT CONVERT(nvarchar(max), v{t.Style}) AS v FROM @rows ORDER BY id;",
+            }),
+        ];
+        var document = InferProcedure.Infer("shop.*", [("schema.sql", "CREATE SCHEMA shop;"), .. tableTypes.Concat(procedures).Select((t, i) => ($"{i}.sql", t))]);
+        string Function(string id) => document.Objects.Single(o => o.Id == id).Name is var name ? char.ToLowerInvariant(name[0]) + name[1..] : "";
+
+        var calls = new List<(GeneratedFunctions.Call Call, double?[] Values)>();
+        foreach (var type in types)
+        {
+            double?[] held = [null, .. Held(random, type).Select(v => (double?)v)];
+            Assert.True(held.Length > (type.Precision < 3 ? 10 : 40), $"Seed {Seed}: only {held.Length} values of {type.Sql}.");
+            foreach (var (how, id) in new[] { ("sent", $"shop.take_{type.Name}"), ("in and back", $"shop.keep_{type.Name}") })
+                calls.AddRange(held.Select(v => (new GeneratedFunctions.Call($"{v?.ToString("R", CultureInfo.InvariantCulture) ?? "NULL"} {how}, {type.Sql}", Function(id), new Dictionary<string, object?> { ["v"] = v }), new[] { v })));
+            var rows = held.Select((v, i) => new Dictionary<string, object?> { ["id"] = i, ["v"] = v }).ToList();
+            calls.Add((new GeneratedFunctions.Call($"a table, {type.Sql}", Function($"shop.list_all_{type.Name}"), new Dictionary<string, object?> { ["rows"] = rows }), held));
+        }
+
+        await using var database = await server.ScratchAsync();
+        await database.ExecuteAsync("CREATE SCHEMA shop;", token);
+        foreach (var type in tableTypes)
+            await database.ExecuteAsync(type, token);
+        var responses = await GeneratedFunctions.RunAsync(server, document, procedures, [.. calls.Select(c => c.Call)], token, committed: database, valibot: valibot);
+
+        var wrong = calls.Zip(responses).SelectMany(pair => Wrong(pair.First.Values, pair.Second).Select(w => $"{pair.Second.Name}: {w}")).ToList();
+        Assert.True(wrong.Count == 0, $"Seed {Seed}: {wrong.Count} wrong, the first:\n{string.Join('\n', wrong.Take(20))}");
+    }
+
+    /// <summary>Each value of a call that didn't arrive as its shortest text says, or that came back as another number.</summary>
+    private static IEnumerable<string> Wrong(double?[] sent, GeneratedFunctions.Response response)
+    {
+        if (response.Value is not { } value)
+            return [$"{response.Error?.Name} {response.Error?.Number} {response.Error?.Message}"];
+        var output = value.ValueKind == JsonValueKind.Object ? value.GetProperty("output").GetProperty("v") : (JsonElement?)null;
+        var rows = (output is null ? value : value.GetProperty("result")).EnumerateArray().Select(r => r.GetProperty("v").GetString()).ToList();
+        if (rows.Count != sent.Length)
+            return [$"{rows.Count} rows of {sent.Length}"];
+        var arrived = sent.Zip(rows).Where(p => p.First is { } v ? p.Second is null || !ExactNumber.Same(p.Second, ExactNumber.Plain(v)) : p.Second is not null)
+            .Select(p => $"{p.First?.ToString("R", CultureInfo.InvariantCulture) ?? "NULL"} arrives as {p.Second ?? "NULL"}");
+        double? back = output is { ValueKind: JsonValueKind.Number } number ? number.GetDouble() : null;
+        return output is null || back == sent[0] ? arrived : arrived.Append($"it comes back as {output}");
     }
 }

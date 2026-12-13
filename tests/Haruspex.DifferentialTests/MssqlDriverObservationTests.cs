@@ -288,6 +288,107 @@ public partial class MssqlDriverObservationTests(SqlServerFixture server)
             calls.Select(c => c.Error is null && c.Output is { } output ? Compact(output) : c.Error?.Message ?? "no output"));
     }
 
+    private static MssqlDriver.Typed Text(string value) => new("VarChar", value, [41]);
+
+    private static MssqlDriver.Call Taking(string procedure, object? value) =>
+        new($"{procedure} {value}", ParseJson: false, Procedure: procedure, Parameters: new Dictionary<string, object?> { ["v"] = value });
+
+    /// <summary>The text a call's one row holds, or the number of the server's error it failed with.</summary>
+    private static string? Held(MssqlDriver.Response response) =>
+        response.Error is { } error ? $"error {error.Number}" : OnlyRow(response).Row.GetProperty("v").GetString();
+
+    private const string TakeWide = "CREATE PROCEDURE dbo.obs_driver_take_wide @v decimal(38,30) AS SELECT CONVERT(varchar(60), @v) AS v;";
+
+    private const string TakeMoney = "CREATE PROCEDURE dbo.obs_driver_take_money @v money AS SELECT CONVERT(varchar(60), @v, 2) AS v;";
+
+    [Fact]
+    public async Task A_decimal_the_driver_writes_may_arrive_as_another_number_and_its_text_never_does()
+    {
+        // The driver writes a decimal as Math.round(value * 10 ** scale), a double, so past 2^51 units of the last place the digits it
+        // sends may not be the value's. A generated function sends one of more than 15 digits as text
+        // (docs/decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md).
+        var calls = await MssqlDriver.RunAsync(
+            server,
+            null,
+            [TakeWide, TakeMoney],
+            [
+                Taking("dbo.obs_driver_take_wide", new MssqlDriver.Typed("Decimal", 0.1, [38, 30])),
+                Taking("dbo.obs_driver_take_wide", Text("0.1")),
+                Taking("dbo.obs_driver_take_money", new MssqlDriver.Typed("Decimal", 7827744917143.57, [19, 4])),
+                Taking("dbo.obs_driver_take_money", Text("7827744917143.57")),
+            ],
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(["0.100000000000000009025336901632", "0.100000000000000000000000000000", "7827744917143.5696", "7827744917143.5700"], calls.Select(Held));
+    }
+
+    [Fact]
+    public async Task A_money_output_parameter_comes_back_cut_as_text_and_whole_as_its_bytes()
+    {
+        // As text, money is written with two places. As the 8 bytes it is, a whole number of ten-thousandths, it goes and comes back
+        // whole, at both ends and NULL, and whether the procedure sets it or leaves it as it was sent.
+        const string Keep = "CREATE PROCEDURE dbo.obs_driver_keep_money @v money OUTPUT, @set varchar(30) = NULL AS BEGIN IF @set IS NOT NULL SET @v = @set; SELECT CONVERT(varchar(60), @v, 2) AS v; END;";
+        // The harness binds an OUTPUT parameter with no value, so each is set by the procedure; what goes in is the functions' tests'
+        // (SentDecimalAgreementTests).
+        static MssqlDriver.Call Kept(string type, object length, string? set) =>
+            new($"{type} {set}", ParseJson: false, Procedure: "dbo.obs_driver_keep_money", Parameters: new Dictionary<string, object?> { ["v"] = new MssqlDriver.OutputValue(new(type, [length])), ["set"] = set });
+        var calls = await MssqlDriver.RunAsync(
+            server,
+            null,
+            [Keep],
+            [Kept("VarChar", 41, "1.2345"), Kept("VarBinary", 8, "1.2345"), Kept("VarBinary", 8, "922337203685477.5807"), Kept("VarBinary", 8, "-922337203685477.5808"), Kept("VarBinary", 8, "-0.0001"), Kept("VarBinary", 8, null)],
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(["1.2345", "1.2345", "922337203685477.5807", "-922337203685477.5808", "-0.0001", null], calls.Select(Held));
+        Assert.Equal("1.23", calls[0].Output!.Value.GetProperty("v").GetString());
+        Assert.Equal(
+            [12345L, long.MaxValue, long.MinValue, -1L, null],
+            calls.Skip(1).Select(c => c.Output!.Value.GetProperty("v") is { ValueKind: JsonValueKind.Object } v
+                ? BitConverter.ToInt64([.. v.GetProperty("data").EnumerateArray().Select(b => b.GetByte()).Reverse()])
+                : (long?)null));
+    }
+
+    [Fact]
+    public async Task Text_sent_to_a_decimal_is_refused_with_an_exponent_or_out_of_range_and_the_transaction_goes_on()
+    {
+        // An out-of-range decimal the driver writes is refused as a broken stream (8023), which ends the caller's transaction; text
+        // the type can't hold as a conversion that failed (8114), after which the transaction goes on. The schemas refuse either first.
+        Task<IReadOnlyList<MssqlDriver.Response>> Then(object value) => MssqlDriver.RunAsync(
+            server,
+            null,
+            [TakeWide],
+            [Taking("dbo.obs_driver_take_wide", value), Taking("dbo.obs_driver_take_wide", Text("2.5"))],
+            TestContext.Current.CancellationToken);
+
+        var exponent = await Then(Text("1e-7"));
+        var past = await Then(Text("200000000"));
+        var written = await Then(new MssqlDriver.Typed("Decimal", 200000000d, [38, 30]));
+
+        const string After = "2.500000000000000000000000000000";
+        Assert.Equal(["error 8114", After], exponent.Select(Held));
+        Assert.Equal(["error 8114", After], past.Select(Held));
+        Assert.Equal("error 8023", Held(written[0]));
+        Assert.NotNull(written[1].Error);
+    }
+
+    [Fact]
+    public async Task A_table_s_decimal_out_of_range_sent_as_text_is_null_without_an_error_where_the_session_turns_warnings_off()
+    {
+        // With ANSI_WARNINGS and ARITHABORT off, which the driver doesn't set, a conversion that overflows gives NULL. So what keeps a
+        // value out of range from being stored as NULL is the schema's bound, which is exact (decision 0204).
+        var token = TestContext.Current.CancellationToken;
+        await using var database = await server.ScratchAsync();
+        await database.ExecuteAsync("CREATE TYPE dbo.obs_driver_rates AS TABLE (v decimal(38,30) NULL);", token);
+        await database.ExecuteAsync("CREATE PROCEDURE dbo.obs_driver_take_rates @v dbo.obs_driver_rates READONLY AS SELECT CONVERT(varchar(60), v) AS v FROM @v;", token);
+        var rates = new MssqlDriver.TableValue(new("dbo", "obs_driver_rates", [new("v", "VarChar", [41])], [["100000000"]]));
+
+        async Task<string?> With(params string[] session) =>
+            Held(Assert.Single(await MssqlDriver.RunAsync(server, null, session, [Taking("dbo.obs_driver_take_rates", rates)], token, database)));
+
+        Assert.StartsWith("error", await With(), StringComparison.Ordinal);
+        Assert.Null(await With("SET ANSI_WARNINGS OFF; SET ARITHABORT OFF;"));
+    }
+
     [Fact]
     public async Task A_procedure_called_by_name_hands_over_the_same()
     {

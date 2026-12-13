@@ -196,6 +196,16 @@ internal abstract record ZodExpression
     public sealed record JsonTypeChange : ZodExpression;
 
     /// <summary>
+    /// A predicate on JSON text a caller writes, <c>(text) =&gt; jsonTypeRefuses(text) === undefined</c>, for <c>.refine</c>: it holds
+    /// nothing SQL Server's <c>json</c> type was observed to refuse. Paired with <see cref="JsonTypeRefusal"/>, the refusal's message.
+    /// Why: docs/decisions/0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md.
+    /// </summary>
+    public sealed record JsonTypeRefusesNothing : ZodExpression;
+
+    /// <summary>The message of a refusal by <see cref="JsonTypeRefusesNothing"/>: what the <c>json</c> type would refuse, and its limit.</summary>
+    public sealed record JsonTypeRefusal : ZodExpression;
+
+    /// <summary>
     /// A predicate on a string, <c>(value) =&gt; new TextEncoder().encode(value).length &lt;= n</c>, for <c>.refine</c>: at most
     /// <paramref name="Bytes"/> bytes of UTF-8, as a <c>varchar(n)</c> in a UTF-8 collation counts them.
     /// </summary>

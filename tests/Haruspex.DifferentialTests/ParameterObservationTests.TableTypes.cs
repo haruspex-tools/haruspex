@@ -153,12 +153,27 @@ public partial class ParameterObservationTests
     [InlineData("smalldatetime", "SmallDateTime", "2026-11-16T10:20:00+05:30", "2026-11-16T04:50:00")]
     [InlineData("decimal(38,19)", "Decimal(38,19)", 1234567890123456.75, "1234567890123456.6658494353142448128")]
     [InlineData("money", "Money", 123456789012345.67, "123456789012345.6768")]
+    [InlineData("decimal(38,30)", "Decimal(38,30)", 0.1, "0.100000000000000009025336901632")]
     public async Task A_row_s_value_outside_its_column_s_type_is_changed_without_an_error(string declared, string sent, object value, string kept)
     {
         // Only a value too long for its column fails the call (8037, above); the rest are changed as a scalar parameter's are.
         var response = Assert.Single(await SentTables(
             [$"CREATE TYPE obs.held AS TABLE (v {declared} NULL);", $"CREATE PROCEDURE obs.read_held @t obs.held READONLY AS SELECT CONVERT(nvarchar(100), v{(declared == "money" ? ", 2" : declared.Contains("date", StringComparison.Ordinal) ? ", 126" : "")}) AS v FROM @t;"],
             Sending(declared, "obs.read_held", Table("held", [("v", sent)], [value]))));
+
+        Assert.Null(response.Error);
+        Assert.Equal(kept, Assert.Single(Assert.Single(response.Recordsets).Rows).GetProperty("v").GetString());
+    }
+
+    [Theory]
+    [InlineData("decimal(38,30)", "0.1", "0.100000000000000000000000000000")]
+    [InlineData("money", "123456789012345.67", "123456789012345.6700")]
+    public async Task A_decimal_of_many_digits_in_a_row_arrives_as_its_text_is_written(string declared, string sent, string kept)
+    {
+        // As a parameter's does (MssqlDriverObservationTests.A_decimal_the_driver_writes_may_arrive_as_another_number_and_its_text_never_does).
+        var response = Assert.Single(await SentTables(
+            [$"CREATE TYPE obs.held AS TABLE (v {declared} NULL);", $"CREATE PROCEDURE obs.read_held @t obs.held READONLY AS SELECT CONVERT(nvarchar(100), v{(declared == "money" ? ", 2" : "")}) AS v FROM @t;"],
+            Sending(declared, "obs.read_held", Table("held", [("v", "VarChar(41)")], [sent]))));
 
         Assert.Null(response.Error);
         Assert.Equal(kept, Assert.Single(Assert.Single(response.Recordsets).Rows).GetProperty("v").GetString());

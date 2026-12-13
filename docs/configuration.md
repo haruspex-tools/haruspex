@@ -299,7 +299,10 @@ sets as a tuple in their order, or by name. A parameter that holds JSON is typed
 fraction may be dropped. The Zod and Valibot modules refuse such a parameter before it is sent. Here the parameter's comment says what
 its type holds, and the caller keeps to it. Send a date or a time as text, as the comment shows, not as a `Date`, and bind it as
 text too, such as `sql.NVarChar(sql.MAX)`. The driver's own types, such as `sql.DateTime2`, read that text in the process's time zone, and outside
-UTC store another time without an error ([decision 0055](decisions/0055-dates-and-times-are-sent-as-iso-8601-strings.md)).
+UTC store another time without an error ([decision 0055](decisions/0055-dates-and-times-are-sent-as-iso-8601-strings.md)). A decimal
+of more than 15 digits, or `money`, also goes as text, since the driver may send another number
+([decision 0204](decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md)). An `OUTPUT` parameter comes back as what it is
+bound as: a `Date` or a number where that is the driver's own type, and text where it is text.
 
 A tool that compiles validators from types, such as [Typia](https://typia.io), can read the module. No test here
 runs it: what follows is from its documentation, read on 13 December 2026.

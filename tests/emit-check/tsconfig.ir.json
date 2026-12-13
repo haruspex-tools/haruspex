@@ -1,0 +1,12 @@
+{
+  // The IR package (packaging/npm/ir), whose modules are JavaScript: each is checked against what its declarations say it is.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2022"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "allowJs": true,
+    "checkJs": true
+  },
+  "include": ["../../packaging/npm/ir/**/*.mjs", "../../packaging/npm/ir/**/*.d.mts", "src/ir/*.mts"]
+}

@@ -125,6 +125,19 @@ internal static class MssqlDriver
     /// </summary>
     public sealed record StringifiedValue(object? Stringify);
 
+    /// <summary>
+    /// A number sent as its text, <paramref name="AsText"/>, as a generated function sends a decimal of more than 15 digits; a call's
+    /// <see cref="Call.Accepts"/> schema parses the number itself. The script reads it as <c>{ "number": …, "asText": … }</c>.
+    /// </summary>
+    public sealed record NumberAsText(double Number, string AsText);
+
+    /// <summary>
+    /// A number typed as a generated function sends it to a <c>decimal(p,s)</c>, or to a <c>money</c> (19 and 4) or <c>smallmoney</c>
+    /// (10 and 4) that isn't <c>OUTPUT</c>: as text past 15 digits (<c>docs/decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md</c>).
+    /// </summary>
+    public static Typed DecimalSent(double value, int precision, int scale) =>
+        precision > 15 ? new("VarChar", new NumberAsText(value, ExactNumber.Plain(value)), [41]) : new("Decimal", value, [precision, scale]);
+
     /// <summary>A JavaScript <c>Float32Array</c> of these numbers, which the script reads as <c>{ "float32Array": … }</c>.</summary>
     public sealed record Float32ArrayValue(IReadOnlyList<double> Float32Array);
 

@@ -96,24 +96,18 @@ public class SetTypeGridTests(SqlServerFixture server)
         static string Name(int i) => $"e{i.ToString(CultureInfo.InvariantCulture)}";
 
         // The server first: each described on its own, since a refused one fails its whole query, over a table (a row of
-        // constants would let the server fold COALESCE and CASE to one argument and type them by it), in one batch.
+        // constants would let the server fold COALESCE and CASE to one argument and type them by it).
         var table = $"CREATE TABLE dbo.g (id int NOT NULL PRIMARY KEY, {string.Join(", ", Columns.Select(c => $"{c.Name} {c.Type} NOT NULL"))});";
-        var batch = new System.Text.StringBuilder("SET NOCOUNT ON; DECLARE @r TABLE (n int NOT NULL, t nvarchar(200) NULL, e int NULL);\n");
-        for (var i = 0; i < combos.Count; i++)
-        {
-            var query = Query(form, combos[i], Name(i), "dbo.g").Replace("'", "''", StringComparison.Ordinal);
-            batch.Append(CultureInfo.InvariantCulture, $"INSERT INTO @r SELECT TOP (1) {i}, system_type_name, error_number FROM sys.dm_exec_describe_first_result_set(N'{query}', NULL, 0) ORDER BY column_ordinal;\n");
-        }
-
-        batch.Append("SELECT CONCAT(n, ' ', ISNULL(t, CONCAT('!', e))) AS c FROM @r ORDER BY n;");
-        var outcome = await ObservedCall.Run(server, [table], batch.ToString());
-        Assert.Null(outcome.Error);
+        var token = TestContext.Current.CancellationToken;
+        await using var session = await server.WriteAsync(token);
+        await using (var create = session.Command(table))
+            await create.ExecuteNonQueryAsync(token);
+        var types = await DescribedQueries.DescribeAsync(session, [.. combos.Select((c, i) => Query(form, c, Name(i), "dbo.g"))]);
         var described = new Dictionary<string, string?>(StringComparer.Ordinal);
-        foreach (var line in outcome.Sets[0]["c: ".Length..].Split(';'))
+        for (var i = 0; i < types.Length; i++)
         {
-            var (n, type) = (line[..line.IndexOf(' ', StringComparison.Ordinal)], line[(line.IndexOf(' ', StringComparison.Ordinal) + 1)..]);
-            Assert.True(type is not ['!', ..] or "!206", $"{Query(form, combos[int.Parse(n, CultureInfo.InvariantCulture)], "e" + n, "g")}: error {type}");
-            described["e" + n] = type.StartsWith('!') ? null : type;
+            Assert.True(types[i] is not ['!', ..] or "!206", $"{Query(form, combos[i], Name(i), "g")}: error {types[i]}");
+            described[Name(i)] = types[i].StartsWith('!') ? null : types[i];
         }
 
         Assert.Equal(combos.Count, described.Count);

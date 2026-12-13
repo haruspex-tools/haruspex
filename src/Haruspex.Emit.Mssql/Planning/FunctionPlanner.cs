@@ -13,7 +13,7 @@ internal static class FunctionPlanner
     /// The names the module binds besides its functions and what it imports, which no function may take. The printer writes them
     /// (<c>MssqlPrinter</c>); a test holds the two lists together.
     /// </summary>
-    public static IReadOnlyList<string> ModuleNames { get; } = ["sql", "types", "Queryable", "Issue", "ParameterError", "ResultError", "Checks", "checked", "where", "forJson", "readJson", "readRows", "table", "cell"];
+    public static IReadOnlyList<string> ModuleNames { get; } = ["sql", "types", "Queryable", "Issue", "ParameterError", "ResultError", "Checks", "checked", "where", "forJson", "readJson", "readRows", "table", "cell", "decimalText", "moneyBytes", "fromDecimalText", "fromMoneyBytes"];
 
     /// <summary>
     /// The names <c>sp_executesql</c> gives its own parameters, which a query file's parameters, passed to it by name beside them,
@@ -192,5 +192,5 @@ internal static class FunctionPlanner
     /// Server refuses the call (error 201), so NULL is sent when the caller leaves it out.
     /// </summary>
     private static Binding Bind(IrParameter parameter) =>
-        new(SchemaModuleNames.Key(parameter.Name), DriverTypes.Of(parameter.Type), parameter.IsOutput, OnlyWhenGiven: parameter.MayBeLeftOut);
+        new(SchemaModuleNames.Key(parameter.Name), parameter.IsOutput ? DriverTypes.OfOutput(parameter.Type) : DriverTypes.Of(parameter.Type), parameter.IsOutput, OnlyWhenGiven: parameter.MayBeLeftOut);
 }

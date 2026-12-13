@@ -71,7 +71,7 @@ Each rests on an observation, in `ParameterObservationTests` unless another clas
 | A longer binary value may be cut short | `BinaryObservationTests.Converting_between_binary_types_cuts_or_pads_without_an_error_or_null_under_any_options` |
 | A character the code page lacks may be replaced | `A_varchar_parameter_replaces_characters_its_code_page_lacks_without_an_error` |
 | A decimal of more places may lose them | `A_decimal_of_more_places_is_rounded_without_an_error`, `Money_of_more_places_loses_them_without_an_error` |
-| A decimal of more than 15 digits may change | `A_decimal_of_more_than_15_digits_sent_as_a_number_changes_without_an_error` |
+| A decimal of more than 15 digits may change where the driver writes it, and not as text | `A_decimal_of_more_than_15_digits_sent_as_a_number_changes_without_an_error`; as text, `MssqlDriverObservationTests.A_decimal_the_driver_writes_may_arrive_as_another_number_and_its_text_never_does`, and in a row `A_decimal_of_many_digits_in_a_row_arrives_as_its_text_is_written` |
 | A fraction sent to a whole number may be dropped | `An_integer_parameter_drops_a_fraction_without_an_error` |
 | A number holds a `bigint` exactly only up to 2^53 | `A_bigint_sent_as_a_number_past_2_to_the_53_is_already_rounded` |
 | The text each date and time type reads | `An_iso_8601_string_converts_exactly_to_each_date_and_time_type` |
@@ -79,7 +79,13 @@ Each rests on an observation, in `ParameterObservationTests` unless another clas
 | Sent as text, an offset may be dropped by `datetime2`, or a missing one taken as zero by `datetimeoffset` | `An_offset_is_dropped_by_a_type_without_one_and_taken_as_zero_by_one_with_it` |
 | Sent as text, an offset such as `+05:30` is refused by `datetime` and `smalldatetime`, though a final `Z` is dropped | `An_offset_is_refused_by_datetime_and_smalldatetime_as_text_and_moves_the_time_through_the_driver_s_own_type`; in a row, `An_offset_in_the_text_of_a_row_s_datetime_or_smalldatetime_fails_the_call` |
 | A date sent as the driver's own type may move | `Text_bound_as_the_driver_s_own_date_type_is_moved_without_an_error_and_bound_as_text_is_not`, as a parameter and in a row, in a process in New York |
+| An `OUTPUT` parameter comes back as what it is bound as | `An_output_parameter_comes_back_as_what_it_is_bound_as` |
+| What the `json` type refuses and changes in text a caller writes | `JsonTextObservationTests` ([decision 0203](0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md)) |
 | XML that isn't well formed is refused | `XmlObservationTests` (error 9400) |
+
+So the comment on a date or on a decimal of more than 15 digits ([decision 0204](0204-a-number-sent-to-a-decimal-is-its-shortest-text.md))
+says to send text. An `OUTPUT` parameter sent so comes back as text too, where its type, which is Zod's, is the `Date` or the number the
+driver's own type gives. Its comment says which, rather than the type being a union that is right of neither binding.
 
 A column's comment says nothing of a longer value but the length, since there one fails the call (error 8037,
 `A_value_longer_than_its_column_fails_the_call_with_8037`). A value in a parameter's JSON says only what its type holds, and what a

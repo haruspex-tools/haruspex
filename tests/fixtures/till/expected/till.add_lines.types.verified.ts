@@ -28,7 +28,7 @@ export interface AddLinesRow {
 export interface AddLinesParams {
   /** Rows of the table type till.line_list, sent as a table-valued parameter, the driver's sql.Table: left out, it is no rows; it can't be null. */
   lines?: LineListRow[] | undefined
-  /** JSON text: what it should hold isn't typed yet. The json type reads a number written with an exponent as a double, and keeps that double rounded to 10 decimal places, refusing one of 10^28 or more (error 1007). */
+  /** JSON text: what it should hold isn't typed yet. The json type refuses text that isn't JSON, a scalar at the top, more than 128 levels of nesting, a key of more than 7998 bytes, a number of more than 128 characters, and one past 1e28 with an exponent or in more than 38 digits. Without an error it rounds a number written with an exponent, or in more than 38 digits, to 10 decimal places, and keeps only the first of two keys written alike. */
   extras?: string | null | undefined
 }
 

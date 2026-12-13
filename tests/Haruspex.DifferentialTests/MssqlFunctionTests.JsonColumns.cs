@@ -86,17 +86,4 @@ public partial class MssqlFunctionTests
         Assert.Equal(("HaruspexParameterError", "outlet.echo_probe_rows"), (error.Name, error.Procedure));
         Assert.All(error.Issues, i => Assert.Equal(["rows", "0", "embedding"], i.Path.Take(3)));
     }
-
-    [Fact]
-    public async Task A_json_column_s_text_is_unchecked_so_text_that_isn_t_json_reaches_the_server_which_refuses_it()
-    {
-        // Decision 0196: a json column's text is checked by the server alone, as a json parameter's is: 13609, then 8061.
-        var response = Assert.Single(await RunWithTypes(
-            [ProbeRows],
-            [EchoProbeRows],
-            new GeneratedFunctions.Call("not json", "echoProbeRows", Params(("rows", new[] { ProbeRow(1, "{colour: teal}", new object[] { 1, 0, 0 }, null) })))));
-
-        var error = response.Error!;
-        Assert.Equal([13609, 8061], error.Preceding);
-    }
 }
