@@ -71,7 +71,8 @@ files of several config files are ([decision 0074](https://github.com/haruspex-t
   parameters' schema takes any string. mssql 12.7.14 can't receive an `xml` `OUTPUT` parameter (it declares `sql.Xml` as
   `nvarchar`, and the call fails with error 257 however it is bound, observed), so a procedure with one has no function, with a
   warning (HAR5206), and the module's other functions are written. Nor can it receive a `json` one, with the same error: a procedure with one
-  that has no default has no function either, while one with a default, which a call may leave out and then works, keeps its function
+  that has no default has no function either, while one with a default, which a call may leave out and then works, keeps its function. Nor has a procedure with an `OUTPUT` parameter whose type isn't known (`sql_variant`, a CLR type, an alias the project doesn't define), with a
+  default or without: bound without a driver's type, the function wouldn't compile, and the module with it
   ([decision 0133](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0133-an-xml-value-is-a-kind-of-its-own-a-branded-string.md)).
 - **A table-valued parameter is sent as an `sql.Table` of its type** (`TableValue`, built by the module's `table` helper): the
   type named by its schema and name apart, so that no name needs quoting, and every column declared in the type's order, each

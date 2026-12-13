@@ -98,6 +98,15 @@ internal static class FunctionPlanner
                 continue;
             }
 
+            // Any other with no driver's type to bind it as, which is one whose type isn't known: bound without one, the function doesn't
+            // compile, and the module with it, so it is left out with a default or without.
+            if (obj.Parameters.FirstOrDefault(p => p.IsOutput && DriverTypes.OfOutput(p.Type) is null) is { } untyped)
+            {
+                var detail = document.Unknowns.FirstOrDefault(u => u.Object == obj.Id && u.Path == "parameters." + untyped.Name)?.Detail.TrimEnd('.');
+                refusals.Add(MssqlCodes.OutputCannotBeReceived.At(null, $"{obj.Id} has an OUTPUT parameter, {untyped.Name}, that no type of the mssql driver can be chosen for{(detail is null ? "" : $" ({detail})")}, so the module has no function for it. Return the value in a result set instead, or give the parameter a type haruspex knows."));
+                continue;
+            }
+
             (string Text, string Declaration)? batch = obj.Kind == IrObjectKind.Query ? Batch(obj, refusals) : null;
             functions.Add(Function(name, obj, document, refusals) with { Batch = batch });
         }

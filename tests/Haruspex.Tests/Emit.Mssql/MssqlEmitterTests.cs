@@ -195,6 +195,31 @@ public partial class MssqlEmitterTests
         Assert.Equal(["embed", "offer", "say", "take"], Functions().Matches(module.Value).Select(m => m.Groups["name"].Value).Order(StringComparer.Ordinal));
     }
 
+    [Fact]
+    public void A_procedure_with_an_output_parameter_of_no_known_type_has_no_function_and_the_warning_says_which_and_why()
+    {
+        // Bound without a driver's type, the function doesn't compile, with a default or without, and nor does the module. One that only
+        // takes such a value is bound for the driver to type, and one whose unknown says nothing more is still named.
+        var unknown = new IrUnknownType(IrUnknownReason.UnsupportedSqlType);
+        var document = Document(
+            Procedure("Pick", [Parameter("@n", Int, output: true), Parameter("@any", unknown, output: true)], Rows),
+            Procedure("Spare", [Parameter("@any", unknown, hasDefault: true, output: true)], Rows),
+            Procedure("Take", [Parameter("@any", unknown)], Rows),
+            Procedure("Count", [Parameter("@n", Int, output: true)], Rows));
+        var emitted = MssqlEmitter.Emit(document with { Unknowns = [new IrUnknown("shop.Pick", "parameters.@any", IrUnknownReason.UnsupportedSqlType, "The type sql_variant is not modelled yet.", "p.sql:1:1")] });
+
+        var module = Assert.IsType<Succeeded<string>>(emitted);
+        Assert.Equal(["count", "take"], Functions().Matches(module.Value).Select(m => m.Groups["name"].Value).Order(StringComparer.Ordinal));
+        const string Remedy = "so the module has no function for it. Return the value in a result set instead, or give the parameter a type haruspex knows.";
+        Assert.Equal(
+            [
+                $"shop.Pick has an OUTPUT parameter, @any, that no type of the mssql driver can be chosen for (The type sql_variant is not modelled yet), {Remedy}",
+                $"shop.Spare has an OUTPUT parameter, @any, that no type of the mssql driver can be chosen for, {Remedy}",
+            ],
+            module.Diagnostics.Select(d => d.Message));
+        Assert.All(module.Diagnostics, d => Assert.Equal(("HAR5206", DiagnosticSeverity.Warning), (d.Code.ToString(), d.Severity)));
+    }
+
     [GeneratedRegex(@"^export async function (?<name>\w+)\(", RegexOptions.Multiline)]
     private static partial Regex Functions();
 

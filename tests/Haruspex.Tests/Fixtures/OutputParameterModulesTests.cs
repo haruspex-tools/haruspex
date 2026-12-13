@@ -9,15 +9,12 @@ namespace Haruspex.Tests.Fixtures;
 /// A module whose only value of a type is an <c>OUTPUT</c> parameter defines every helper it calls: whatever a schema or a function
 /// needs of the module, it needs wherever the type is met. Each type has a module of its own, for Zod and Valibot and the functions over
 /// each, whole and split, which compiles and loads. A module of many types would hide a helper that one type leaves out behind
-/// another that writes it.
+/// another that writes it. A type no driver type receives has a warning in place of its function, and the rest compiles.
 /// </summary>
 public class OutputParameterModulesTests
 {
-    /// <summary>
-    /// Types the IR says are unknown, whose schemas alone are written here: a function binds an <c>OUTPUT</c> parameter of one without a
-    /// driver's type, which neither compiles nor runs.
-    /// </summary>
-    private static readonly string[] Unknown = ["sql_variant", "hierarchyid", "geography", "geometry"];
+    /// <summary>Types haruspex doesn't know, one of them an alias the project doesn't define: a procedure with an <c>OUTPUT</c> parameter of one has no function.</summary>
+    private static readonly string[] Unknown = ["sql_variant", "hierarchyid", "geography", "geometry", "text", "ntext", "vector(3, float16)", "depot.elsewhere"];
 
     private static readonly string[] Types =
     [
@@ -34,7 +31,8 @@ public class OutputParameterModulesTests
         ("schemas.sql", "CREATE SCHEMA depot;\nGO\nCREATE SCHEMA yard;"),
         ("stamp.sql", "CREATE TYPE depot.stamp FROM datetime2(3);"),
         ("keep.sql", $"CREATE PROCEDURE depot.keep @held {type} OUTPUT AS SET NOCOUNT ON;"),
-        ("hold.sql", $"CREATE PROCEDURE yard.hold @held {type} = NULL OUTPUT AS SET NOCOUNT ON;"));
+        ("hold.sql", $"CREATE PROCEDURE yard.hold @held {type} = NULL OUTPUT AS SET NOCOUNT ON;"),
+        ("count.sql", "CREATE PROCEDURE depot.tally @n int OUTPUT AS SET NOCOUNT ON;"));
 
     [Fact]
     public void A_module_whose_only_value_of_a_type_is_an_output_parameter_defines_every_helper_it_calls()
@@ -47,7 +45,7 @@ public class OutputParameterModulesTests
         Directory.CreateDirectory(folder);
         try
         {
-            var files = Types.SelectMany((type, i) => Write(folder, $"t{i}", Document(type), functions: !Unknown.Contains(type))).ToList();
+            var files = Types.SelectMany((type, i) => Write(folder, $"t{i}", Document(type), Unknown.Contains(type))).ToList();
             File.WriteAllText(Path.Combine(folder, "tsconfig.json"), """{ "extends": "../../tsconfig.nodenext.json", "include": ["*.ts"] }""");
             var tsc = Path.Combine(RepositoryPaths.EmitCheck, "node_modules", "typescript", "bin", "tsc");
             Assert.True(EmitCheckPackage.TryRun("node", [tsc, "--noEmit", "-p", "."], folder, out var compiled, out var why), $"tsc rejected a module ({why}; t<n> is the type at n):\n{compiled}");
@@ -63,8 +61,8 @@ public class OutputParameterModulesTests
         }
     }
 
-    /// <summary>The modules of <paramref name="document"/>, whole and split by schema, for both libraries, with their <paramref name="functions"/> or without; the names of their files.</summary>
-    private static List<string> Write(string folder, string name, IrDocument document, bool functions)
+    /// <summary>The modules of <paramref name="document"/>, whole and split by schema, for both libraries; the names of their files. Whether the type is <paramref name="unknown"/> says which functions there are.</summary>
+    private static List<string> Write(string folder, string name, IrDocument document, bool unknown)
     {
         var modules = IrModules.Of(document, document.Objects.ToDictionary(o => o.Id, o => o.Id[..o.Id.IndexOf('.', StringComparison.Ordinal)], StringComparer.Ordinal));
         var files = new List<string>();
@@ -81,9 +79,12 @@ public class OutputParameterModulesTests
             Add($"{name}.{module}.zod.ts", text);
         foreach (var (module, text) in ValibotEmitter.Emit(document, new ValibotOptions(), modules).Expected())
             Add($"{name}.{module}.valibot.ts", text);
-        foreach (var library in functions ? new[] { "zod", "valibot" } : [])
+        foreach (var library in new[] { "zod", "valibot" })
         {
-            Add($"{name}.{library}-mssql.ts", Functions(MssqlEmitter.Emit(document, new MssqlOptions { SchemaModule = $"./{name}.{library}.js" })));
+            var whole = Functions(MssqlEmitter.Emit(document, new MssqlOptions { SchemaModule = $"./{name}.{library}.js" }));
+            Assert.Contains("function tally(", whole, StringComparison.Ordinal);
+            Assert.True(!unknown || !(whole.Contains("function keep(", StringComparison.Ordinal) || whole.Contains("function hold(", StringComparison.Ordinal)), $"{name} has a function for a type haruspex doesn't know.");
+            Add($"{name}.{library}-mssql.ts", whole);
             foreach (var (module, text) in Functions(MssqlEmitter.Emit(document, new MssqlOptions(), modules, m => $"./{name}.{m}.{library}.js")))
                 Add($"{name}.{module}.{library}-mssql.ts", text);
         }
