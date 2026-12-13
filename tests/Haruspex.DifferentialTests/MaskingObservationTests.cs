@@ -12,7 +12,7 @@ namespace Haruspex.DifferentialTests;
 /// </summary>
 public class MaskingObservationTests(SqlServerFixture server)
 {
-    /// <summary>A user without <c>UNMASK</c>, made for each test and rolled back with it.</summary>
+    /// <summary>A user without <c>UNMASK</c>, made for each test and gone with its transaction or its database.</summary>
     private const string Reader = "CREATE USER obs_mask_reader WITHOUT LOGIN; GRANT SELECT TO obs_mask_reader; GRANT EXECUTE TO obs_mask_reader;";
 
     /// <summary>
@@ -30,7 +30,36 @@ public class MaskingObservationTests(SqlServerFixture server)
             await create.ExecuteNonQueryAsync(cancel);
         }
 
-        await using var command = session.Command($"EXECUTE AS USER = N'{user}'; {query}; REVERT;");
+        await using var command = session.Command(As(user, query));
+        return await Sets(command, cancel);
+    }
+
+    /// <summary>
+    /// As <see cref="AsReader"/>, in a database of the test's own where every statement commits: for a test whose batches change
+    /// a table and then read the catalogue. In one open transaction they can deadlock with themselves. The read makes the server
+    /// create or update statistics on its system tables, in a transaction of its own that waits for the locks the change still
+    /// holds; the deadlock monitor ends one such wait after another, 24 in one batch on a busy server, which took 25.6 s and
+    /// timed out.
+    /// </summary>
+    private async Task<string> AsReaderCommitted(string[] setup, string query)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        foreach (var batch in (string[])[Reader, .. setup])
+            await scratch.ExecuteAsync(batch, cancel);
+
+        await using var connection = await scratch.OpenAsync(cancel);
+        await using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // Every query is this class's own.
+        command.CommandText = As("obs_mask_reader", query);
+#pragma warning restore CA2100
+        return await Sets(command, cancel);
+    }
+
+    private static string As(string user, string query) => $"EXECUTE AS USER = N'{user}'; {query}; REVERT;";
+
+    private static async Task<string> Sets(SqlCommand command, CancellationToken cancel)
+    {
         var sets = new List<string>();
         try
         {
@@ -118,7 +147,7 @@ public class MaskingObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_random_mask_draws_from_its_range_which_must_lie_in_the_column_s_type()
     {
-        var drawn = await AsReader(
+        var drawn = await AsReaderCommitted(
             ["""
             CREATE TABLE dbo.obs_mask (id int NOT NULL PRIMARY KEY, n int MASKED WITH (FUNCTION = 'random(10, 20)') NOT NULL CHECK (n BETWEEN 1 AND 5),
                 d decimal(4,1) MASKED WITH (FUNCTION = 'random(1, 5)') NOT NULL);
@@ -299,7 +328,7 @@ public class MaskingObservationTests(SqlServerFixture server)
     [Fact]
     public async Task A_mask_added_or_dropped_later_changes_the_column_s_mask_alone()
     {
-        var observed = await AsReader(
+        var observed = await AsReaderCommitted(
             [
                 "CREATE TABLE dbo.obs_mask (id int NOT NULL PRIMARY KEY, n int NOT NULL, m varchar(5) MASKED WITH (FUNCTION = 'email()') NULL); INSERT dbo.obs_mask VALUES (1, 4, 'a@b.c');",
                 "ALTER TABLE dbo.obs_mask ALTER COLUMN n ADD MASKED WITH (FUNCTION = 'default()'); ALTER TABLE dbo.obs_mask ALTER COLUMN m DROP MASKED;",

@@ -63,33 +63,13 @@ public class BitwiseGridTests(SqlServerFixture server)
 
     private static string Name(int i) => $"e{i.ToString(CultureInfo.InvariantCulture)}";
 
-    /// <summary>
-    /// The server's description of each expression over one row of the columns, by name; a refused one is missing. One query
-    /// each, in one batch, since a refused expression fails the whole of a query (and INSERT … VALUES takes at most 1,000 rows,
-    /// a derived table any number).
-    /// </summary>
+    /// <summary>The server's description of each expression over one row of the columns, by name; a refused one is missing (<see cref="DescribedQueries"/>).</summary>
     private async Task<Dictionary<string, string>> Describe(List<string> expressions)
     {
         var row = "(SELECT " + string.Join(", ", Columns.Concat(Others).Select(c => $"CAST(NULL AS {c.Type}) AS {c.Name}")) + ") AS g";
-        var values = string.Join(",\n", expressions.Select((e, i) => $"(N'{Name(i)}', N'SELECT {e.Replace("'", "''", StringComparison.Ordinal)} AS x FROM {row}')"));
-        var outcome = await ObservedCall.Run(server, [], $"""
-            SET NOCOUNT ON;
-            DECLARE @q TABLE (name sysname NOT NULL, query nvarchar(max) NOT NULL);
-            INSERT @q SELECT v.name, v.query FROM (VALUES {values}) AS v (name, query);
-            DECLARE @out TABLE (name sysname NOT NULL, type nvarchar(200) NOT NULL);
-            DECLARE @name sysname, @query nvarchar(max);
-            DECLARE c CURSOR LOCAL FAST_FORWARD FOR SELECT name, query FROM @q;
-            OPEN c;
-            FETCH NEXT FROM c INTO @name, @query;
-            WHILE @@FETCH_STATUS = 0
-            BEGIN
-                INSERT @out SELECT @name, d.system_type_name FROM sys.dm_exec_describe_first_result_set(@query, NULL, 0) AS d WHERE d.column_ordinal = 1 AND d.system_type_name IS NOT NULL;
-                FETCH NEXT FROM c INTO @name, @query;
-            END;
-            SELECT o.name + ' ' + o.type AS c FROM @out AS o;
-            """);
-        Assert.Null(outcome.Error);
-        return outcome.Sets[0]["c: ".Length..].Split(';').ToDictionary(t => t[..t.IndexOf(' ', StringComparison.Ordinal)], t => t[(t.IndexOf(' ', StringComparison.Ordinal) + 1)..], StringComparer.Ordinal);
+        await using var session = await server.WriteAsync(TestContext.Current.CancellationToken);
+        var types = await DescribedQueries.DescribeAsync(session, [.. expressions.Select(e => $"SELECT {e} AS x FROM {row}")]);
+        return types.Select((type, i) => (type, Name: Name(i))).Where(d => !d.type.StartsWith('!')).ToDictionary(d => d.Name, d => d.type, StringComparer.Ordinal);
     }
 
     /// <summary>The SQL type haruspex infers for each expression, by name; one it leaves unknown is missing.</summary>

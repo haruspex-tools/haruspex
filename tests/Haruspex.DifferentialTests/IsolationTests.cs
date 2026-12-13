@@ -99,6 +99,29 @@ public class IsolationTests(SqlServerFixture server)
         Assert.Equal("haruspex_reader", await who.ExecuteScalarAsync(token));
     }
 
+    /// <summary>
+    /// A write session whose batch fails between <c>EXECUTE AS</c> and <c>REVERT</c> still impersonates when it ends, and SQL
+    /// Server kills a session that the pool resets in that state: the next test to take the connection failed with 596. So such a
+    /// connection isn't pooled again. The room is held throughout, so the second session would be given the first one's.
+    /// </summary>
+    [Theory]
+    [InlineData("CREATE USER obs_isolated WITHOUT LOGIN; EXECUTE AS USER = 'obs_isolated'; SELECT CONVERT(int, 'x'); REVERT;", 245)]
+    [InlineData("exec  as user = 'dbo'; SELECT n FROM dbo.obs_never; REVERT;", 208)]
+    public async Task A_session_that_fails_while_impersonating_leaves_the_next_one_in_its_database_a_connection_that_works(string batch, int error)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var room = await server.RoomAsync(token);
+        await using (var failing = await server.WriteInAsync(room.Database, pass: null, token))
+        {
+            await using var command = failing.Command(batch);
+            Assert.Equal(error, (await Assert.ThrowsAsync<SqlException>(() => command.ExecuteNonQueryAsync(token))).Number);
+        }
+
+        await using var next = await server.WriteInAsync(room.Database, pass: null, token);
+        await using var one = next.Command("SELECT 1;");
+        Assert.Equal(1, await one.ExecuteScalarAsync(token));
+    }
+
     /// <summary>An impersonated user is confined to its database, so a test cannot USE the writable one (916).</summary>
     [Fact]
     public async Task A_read_session_cannot_reach_the_test_database_itself()
