@@ -18,6 +18,9 @@ namespace Haruspex.Emit.Valibot.Model;
 /// <param name="JsonTypeHelper">
 /// Whether the module defines the helper that <see cref="ValibotExpression.JsonTypeKeeps"/> and <see cref="ValibotExpression.JsonTypeChange"/> call.
 /// </param>
+/// <param name="JsonTypeRefusalHelper">
+/// Whether the module defines the helper that <see cref="ValibotExpression.JsonTypeRefusesNothing"/> and <see cref="ValibotExpression.JsonTypeRefusal"/> call.
+/// </param>
 /// <param name="JsonValue">
 /// The name the module binds its schema of any JSON value and that value's type to, or null when it needs none: Valibot has no
 /// schema of its own for what <c>JSON.parse</c> gives, as Zod's <c>z.json()</c> is. <see cref="JsonValueName"/>, unless a type or a
@@ -31,6 +34,7 @@ internal sealed record ValibotModule(
     EquatableMap<string, IrFold>? Folds = null,
     bool MultipleOfHelper = false,
     bool JsonTypeHelper = false,
+    bool JsonTypeRefusalHelper = false,
     string? JsonValue = null)
 {
     /// <summary>
@@ -47,6 +51,9 @@ internal sealed record ValibotModule(
 
     /// <inheritdoc cref="TypeScriptModuleNames.JsonTypeHelperName"/>
     public const string JsonTypeHelperName = TypeScriptModuleNames.JsonTypeHelperName;
+
+    /// <inheritdoc cref="TypeScriptModuleNames.JsonTypeRefusalHelperName"/>
+    public const string JsonTypeRefusalHelperName = TypeScriptModuleNames.JsonTypeRefusalHelperName;
 
     /// <inheritdoc cref="TypeScriptModuleNames.MultipleOfHelperName"/>
     public const string MultipleOfHelperName = TypeScriptModuleNames.MultipleOfHelperName;

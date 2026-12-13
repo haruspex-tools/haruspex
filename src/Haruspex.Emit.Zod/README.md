@@ -140,9 +140,13 @@ A declared `integer` is checked whole with `.refine` of `Number.isInteger`, neve
 Where the parameter is of the `json` type, the text `JSON.stringify` writes is checked with `.refine` of `jsonTypeChanges`, a helper
 the module defines once, which refuses a number the type would change or refuse: written with a negative exponent and more than 10
 decimal places (the type rounds it to 10), or past 1e28 (error 1007). It reads the text, so it sees every number sent, and the issue
-is the parameter's; its verdict is the server's on every double. A `json` parameter without content is a string, whose note says
-what the type does to a number
-([decision 0195](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md)). A
+is the parameter's; its verdict is the server's on every double. A `json` parameter without content is text the caller
+writes, checked with `.refine` of another such helper, `jsonTypeRefuses`, for what SQL Server was observed to refuse: text that isn't
+JSON, a scalar at the top, more than 128 levels of nesting, a key of more than 7998 bytes, a number of more than 128 characters, and
+one past 1e28 with an exponent or in more than 38 digits. It refuses nothing the server was seen to take, and the server may refuse
+text it lets through. Its note says what the type changes without an error
+([decision 0195](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md),
+[decision 0203](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md)). A
 `vector(n)` one takes the array, exactly n numbers each within the range a `real` keeps, and sends `JSON.stringify`'s text, so the
 parameters' exported type is `z.input`; a vector a result hands over is that text, which a caller passes on with `JSON.parse`
 ([decision 0188](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md)).
@@ -152,8 +156,8 @@ is named after the type (`LineListRowSchema`) and declared once for every proced
 object of every column, in the type's order, each a required key checked as a parameter of the column's type, and `null` only
 where the column takes it. A `json` or `vector(n)` column is checked and sent as a parameter of its type is: a
 `vector(n)` column's array becomes `JSON.stringify`'s text, so the row's exported type is `z.input`, and a `json` column's text is
-unchecked until a rule for the numbers the server refuses in it is settled; the server refuses text that isn't JSON, a scalar at
-the top or nesting past 128 levels, with the parameter's own error and then 8061
+checked for what the server was observed to refuse, whose refusal, the parameter's own error and then 8061, would end the caller's
+transaction
 ([decision 0196](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0196-a-table-type-s-json-or-vector-column-is-json-text-as-its-parameter-is.md)). A type no row can be sent in (an identity, computed or `rowversion` column) is `z.unknown()`, as its IR
 parameter is
 ([decision 0076](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0076-a-table-valued-parameter-is-an-array-of-strict-rows-of-its-type.md)).

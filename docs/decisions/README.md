@@ -171,6 +171,7 @@ gaps today, from 0049 to 0136, and no record was deleted to make them.
 | [0200](0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md) | 12 Dec 2026 | A folder's compatibility level is declared in the config file |
 | [0201](0201-a-level-not-known-gives-no-claim-that-is-wrong-at-a-supported-one.md) | 12 Dec 2026 | A level that isn't known gives no claim that is wrong at a supported one |
 | [0202](0202-a-decimal-sent-is-held-to-its-places-exactly.md) | 12 Dec 2026 | A decimal sent is held to its places exactly |
+| [0203](0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md) | 13 Dec 2026 | A `json` value's text is checked for what the server was seen to refuse |
 
 ## Writing a record
 

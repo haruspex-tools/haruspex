@@ -31,7 +31,7 @@ internal static class ValibotNotes
         ValibotExpression.Name or ValibotExpression.Lazy or ValibotExpression.JsonObject or ValibotExpression.Number or ValibotExpression.Text or ValibotExpression.PaddedValues
             or ValibotExpression.Canonical or ValibotExpression.BigIntLiteral or ValibotExpression.Pattern or ValibotExpression.TextRange
             or ValibotExpression.CodePoints or ValibotExpression.IntegerTextRange or ValibotExpression.MultipleOfStep or ValibotExpression.JsonTypeKeeps
-            or ValibotExpression.JsonTypeChange => [],
+            or ValibotExpression.JsonTypeChange or ValibotExpression.JsonTypeRefusesNothing or ValibotExpression.JsonTypeRefusal => [],
         _ => throw new ArgumentOutOfRangeException(nameof(expression), expression, "An expression outside the model's closed set."),
     };
 }

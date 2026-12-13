@@ -379,8 +379,8 @@ public class TableTypeJsonObservationTests(SqlServerFixture server)
     public async Task The_row_schema_s_verdict_on_a_vector_column_is_the_server_s()
     {
         // The generated row schema checks a vector column's array and sends JSON.stringify's text, declared nvarchar(max), whatever
-        // the schema said: the schema accepts a row exactly when the server takes it. A json column is held at "{}", as its text is
-        // unchecked (decision 0196) and the server alone judges it.
+        // the schema said: the schema accepts a row exactly when the server takes it. A json column is held at "{}": its text's
+        // check is held to the server in JsonTextObservationTests.
         var document = InferProcedure.Infer("dbo.*", [("rows.sql", Rows), ("required.sql", Required), .. Procedures.Take(2).Select((p, i) => ($"p{i}.sql", p))]);
         var module = ZodEmitter.Emit(document).Expected();
 
