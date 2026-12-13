@@ -195,7 +195,8 @@ single-byte collation) there is nothing to explain, and no note.
 So each note names only its own case, and the header states the general facts the module's notes use, each once, and only
 those. One fact is not about any property: what the callers' sessions were declared to set, which the IR records
 (`IrSource.Session`). Every claim about an overflow or a loss of precision rests on it, so the header says it, and says nothing
-when nothing was declared ([decision 0038](../decisions/0038-the-callers-session-is-declared.md)).
+when nothing was declared ([decision 0038](../decisions/0038-the-callers-session-is-declared.md)). The packages and the
+compatibility level the config file declares are said so too (`IrSourceText`).
 
 **A surprise says why.** A note states a fact; a field whose nullability, presence or type differs from what its column
 declares needs a reason, or it reads as a bug. The IR records each field's derivation (the columns it is read from, and each
@@ -344,7 +345,7 @@ And what each can't say, which its output widens and notes:
 | The IR says | Zod | JSON Schema |
 |---|---|---|
 | a value set that holds up to a collation's fold (`canonical`) | said: the value is mapped to its item first | a note on a plain string: a validator can't fold |
-| a decimal's places | `.multipleOf`, which Zod tests with a tolerance shown never to reject a true value | a note: most validators test `multipleOf` in binary floating point, and 0.07 is no multiple of 0.01 there |
+| a decimal's places | in a result, `.multipleOf`, which Zod tests with a tolerance shown never to reject a true value; in what a caller sends, where that tolerance would take a value the server rounds, an exact check of the digits the number is written with | a note: most validators test `multipleOf` in binary floating point, and 0.07 is no multiple of 0.01 there |
 | a length in UTF-16 code units or bytes | a maximum of code points, which Zod counts; a fixed length or a minimum is a minimum only of the fewest code points it can hold (`IrLength.FewestCodePoints`), exact only in a single-byte collation | the same, since JSON Schema counts code points too |
 | a `bigint` past 2^53 | a string in a rowset, a double in JSON | exact in the file, a double in most validators |
 | JSON text of known content | parsed and checked | `contentSchema`, which a validator checks only when asked |

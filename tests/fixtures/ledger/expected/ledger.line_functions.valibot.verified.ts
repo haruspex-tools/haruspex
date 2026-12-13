@@ -83,9 +83,11 @@ export const LineFunctionsRowSchema = v.object({
    * The driver may round decimal(38,37) past its bounds in a row, so they are not checked.
    * A multiple of 0.0000000000000000000000000000000000001, not checked here: in a row the driver divides by 10^37, which no double holds, so the text its value writes may have more places.
    * Its type is decimal(38,37), where ledger.line.frac is decimal(38,38): what it is computed with makes it another type.
+   * May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss).
+   * To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
    * Why: haruspex explain ledger.line_functions sign_frac
    */
-  sign_frac: v.pipe(v.number(), v.finite()),
+  sign_frac: v.nullable(v.pipe(v.number(), v.finite())),
   /** The driver may round money past its bounds in a row, so they are not checked. */
   sign_fee: v.pipe(v.number(), v.finite(), v.check((value) => isMultipleOf(value, 1n, -4), "Not a multiple of 0.0001")),
   sign_qty: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),

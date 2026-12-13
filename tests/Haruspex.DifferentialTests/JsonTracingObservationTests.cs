@@ -327,7 +327,8 @@ public class JsonTracingObservationTests(SqlServerFixture server)
     [InlineData("CAST((SELECT 1 AS id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER) AS json)", """{"j":{"id":1}}""")]
     [InlineData("CONVERT(json, (SELECT 1 AS id FOR JSON PATH), 1)", """{"j":[{"id":1}]}""")]
     // json converted to nvarchar(max), anything converted with a style (even 0) to a string type, and anything to another
-    // string type, is text, escaped.
+    // string type, is text, escaped. With a style, to the value's own type, that is from compatibility level 130
+    // (Json_converted_with_a_style_to_its_own_type_is_json_below_level_130_and_text_from_it); the test database's is 170.
     [InlineData("CONVERT(nvarchar(max), (SELECT 1 AS id FOR JSON PATH), 0)", """{"j":"[{\"id\":1}]"}""")]
     [InlineData("TRY_CONVERT(nvarchar(max), (SELECT 1 AS id FOR JSON PATH), 1)", """{"j":"[{\"id\":1}]"}""")]
     [InlineData("CAST(CAST((SELECT 1 AS id FOR JSON PATH) AS json) AS nvarchar(max))", """{"j":"[{\"id\":1}]"}""")]

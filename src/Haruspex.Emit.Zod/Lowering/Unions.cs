@@ -35,7 +35,7 @@ internal static class Unions
             return true;
         var (wideRoot, wideChecks) = Chain(Bare(wider));
         var (narrowRoot, narrowChecks) = Chain(Bare(narrower));
-        if (wideRoot is null || narrowRoot is null || !narrowChecks.All(c => ValueChecks.Contains(c.Method)))
+        if (wideRoot is null || narrowRoot is null || !narrowChecks.All(ChecksTheValue))
             return false;
 
         // Any number Zod accepts: every builder below accepts only finite numbers, as z.number() does.
@@ -57,6 +57,13 @@ internal static class Unions
 
         return false;
     }
+
+    /// <summary>
+    /// Whether a method only narrows the values its builder takes: a named check of the value, or the exact check of a number's step,
+    /// the one <c>.refine</c> that stands for such a check (<c>.multipleOf</c>). Any other refine keeps its variant.
+    /// </summary>
+    private static bool ChecksTheValue(Call check) =>
+        ValueChecks.Contains(check.Method) || check is { Method: "refine", Arguments: [MultipleOfStep, ..] };
 
     /// <summary>The expression without its notes, which don't change what it accepts.</summary>
     private static ZodExpression Bare(ZodExpression expression) => expression is Noted noted ? Bare(noted.Expression) : expression;

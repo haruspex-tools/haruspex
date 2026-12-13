@@ -167,6 +167,9 @@ public static class IrClaimText
         return declared.Count == 0 ? "none declared" : string.Join(", ", declared);
     }
 
+    /// <summary>The compatibility level declared: <c>120</c>, or <c>none declared</c>.</summary>
+    public static string Level(int? level) => level is { } declared ? Count(declared) : "none declared";
+
     /// <summary>A fold: how many characters it ignores and how many classes it has, or <c>none</c>.</summary>
     public static string Fold(IrFold? fold) => fold is null
         ? "none"

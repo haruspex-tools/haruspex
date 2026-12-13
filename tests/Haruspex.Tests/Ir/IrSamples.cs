@@ -690,10 +690,11 @@ internal static class IrSamples
     /// type with a required key and a nullable optional one that a read not certain to run may require, an array of them whose null item such a
     /// read may fail on, and a parameter the body reads as JSON whose JSON isn't inferred, with
     /// the use that stops it, and a parameter's declared JSON that is a whole number with a step (decisions 0190 and 0194), so that it holds every property
-    /// and value the format has. It is labelled 0.49.
+    /// and value the format has, a declared compatibility level (decision 0200) among them. It is labelled 0.49.
     /// </summary>
     public static IrDocument Inferred { get; } = UserTypes with
     {
+        Source = UserTypes.Source with { CompatibilityLevel = 120 },
         Objects = [.. UserTypes.Objects.Select(o => o.Id != "sales.get_order" ? o : o with
         {
             Parameters =

@@ -84,6 +84,7 @@ internal sealed class ProjectReading
         var read = new List<string>();
         DatabaseSettings? settings = null;
         string? collation = null;
+        int? level = null;
         var rooted = false;
         for (var i = 0; i < queue.Count; i++)
         {
@@ -109,6 +110,7 @@ internal sealed class ProjectReading
                 rooted = true;
                 settings = project.Settings;
                 collation = project.Collation;
+                level = project.Level;
             }
 
             scripts.AddRange(project.Scripts.Select(s => new ScriptFile(s.Path, Path.GetRelativePath(folder, s.Path).Replace('\\', '/'), s.Settings)));
@@ -147,7 +149,7 @@ internal sealed class ProjectReading
             .GroupBy(u => u.Name, StringComparer.OrdinalIgnoreCase)
             .Select(g => new UnreadPart(g.First().Name, string.Join(", ", g.Select(u => u.ReferredToBy).Distinct(StringComparer.OrdinalIgnoreCase))))
             .ToList();
-        return new DatabaseRead(declarations, settings, collation, lacks, rooted);
+        return new DatabaseRead(declarations, settings, collation, level, lacks, rooted);
     }
 
     /// <summary>
@@ -289,10 +291,10 @@ internal sealed class ProjectReading
         if (ProjectEvaluator.Evaluate(file, folder, globals, into) is not { } project)
             return null;
         into.AddRange(project.Problems);
-        var settings = ProjectSettings.Read(project, into, out var collation);
+        var settings = ProjectSettings.Read(project, into, out var collation, out var level);
         var scripts = ProjectFiles.Read(project, listings, into);
         var references = ProjectReferences.Read(project, cache, into, noted);
-        return new ProjectRead([.. scripts], settings, collation, references, project.Targets, ProjectFiles.DeploymentScripts(project));
+        return new ProjectRead([.. scripts], settings, collation, level, references, project.Targets, ProjectFiles.DeploymentScripts(project));
     }
 
     /// <summary>What differs between two reads of one project, in words; null when nothing does.</summary>
@@ -303,7 +305,7 @@ internal sealed class ProjectReading
         var only = debug.Scripts.Select(Shown).Except(release.Scripts.Select(Shown)).Concat(release.Scripts.Select(Shown).Except(debug.Scripts.Select(Shown))).ToList();
         if (only.Count > 0)
             differs.Add($"the scripts {string.Join(", ", only)}");
-        if (debug.Settings != release.Settings || !string.Equals(debug.Collation, release.Collation, StringComparison.Ordinal))
+        if (debug.Settings != release.Settings || debug.Level != release.Level || !string.Equals(debug.Collation, release.Collation, StringComparison.Ordinal))
             differs.Add("the database's settings");
         static string Referred(DatabaseReference r) => $"{r.Kind} {r.FullPath ?? r.FileName} {r.Database}";
         if (!debug.References.Select(Referred).SequenceEqual(release.References.Select(Referred), StringComparer.OrdinalIgnoreCase))
@@ -330,7 +332,7 @@ internal sealed class ProjectReading
     }
 
     /// <summary>One database's sources read, to become its model once the databases it refers to are read too.</summary>
-    private sealed class DatabaseRead(SchemaDeclarations declarations, DatabaseSettings? settings, string? collation, List<UnreadPart> unread, bool rooted)
+    private sealed class DatabaseRead(SchemaDeclarations declarations, DatabaseSettings? settings, string? collation, int? level, List<UnreadPart> unread, bool rooted)
     {
         /// <summary>Whether its root project was read.</summary>
         public bool Rooted { get; } = rooted;
@@ -339,13 +341,13 @@ internal sealed class ProjectReading
         public DatabaseModel ToModel(IReadOnlyDictionary<string, DatabaseModel>? databases = null)
         {
             var model = declarations.ToModel(settings, unread, databases);
-            return settings is null ? model.WithDeclaredCollation(collation) : model;
+            return settings is null ? model.WithDeclaredCollation(collation).WithLevel(level) : model;
         }
     }
 
     /// <summary>What one project gives the read: its scripts, its settings (the database's, if it is the root), and what it refers to.</summary>
     private sealed class ProjectRead(
-        EquatableArray<ProjectScript> scripts, DatabaseSettings? settings, string? collation, IReadOnlyList<DatabaseReference> references, IReadOnlyList<ProjectTarget> targets, IReadOnlyList<ProjectItem> deployment)
+        EquatableArray<ProjectScript> scripts, DatabaseSettings? settings, string? collation, int? level, IReadOnlyList<DatabaseReference> references, IReadOnlyList<ProjectTarget> targets, IReadOnlyList<ProjectItem> deployment)
     {
         /// <summary>Its pre- and post-deployment scripts' items.</summary>
         public IReadOnlyList<ProjectItem> Deployment { get; } = deployment;
@@ -355,6 +357,8 @@ internal sealed class ProjectReading
         public DatabaseSettings? Settings { get; } = settings;
 
         public string? Collation { get; } = collation;
+
+        public int? Level { get; } = level;
 
         public IReadOnlyList<DatabaseReference> References { get; } = references;
 

@@ -23,6 +23,13 @@ public partial class JsonTracingTests
             "sales.p",
             [("schema.sql", "CREATE SCHEMA sales;\nGO\n"), ("tables.sql", Tables), .. more.Length > 0 ? [("more.sql", more)] : Array.Empty<(string, string)>(), ("p.sql", $"CREATE PROCEDURE sales.p {parameters} AS\n{body}")]);
 
+    /// <summary>As <see cref="Infer"/>, in a project whose database's level is <paramref name="level"/>; in a folder, which gives none, when null.</summary>
+    private static IrDocument InferAt(int? level, string body)
+    {
+        (string, string)[] files = [("schema.sql", "CREATE SCHEMA sales;\nGO\n"), ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE sales.p @id int AS\n{body}")];
+        return level is { } known ? InferProcedure.InferAtLevel(known, files) : InferProcedure.Infer("sales.p", files);
+    }
+
     private const string Lines = "DECLARE @lines nvarchar(max) = (SELECT l.sku, l.qty FROM sales.order_line AS l WHERE l.order_id = @id FOR JSON PATH);\n";
 
     private static IrField Sub(IrDocument doc, IrType type, string name) => Assert.Single(Fields(doc, type), f => f.Name == name);

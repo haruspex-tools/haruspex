@@ -12,7 +12,7 @@ changing ([decision 0121](../docs/decisions/0121-every-address-haruspex-writes-i
 |---|---|
 | `/` | A page that leads to the repository. |
 | `/schemas/main/haruspex.schema.json`, `/schemas/main/haruspex.output.schema.json`, `/schemas/main/haruspex.explain.schema.json`, `/schemas/main/haruspex.files.schema.json` | `schemas/*.json` on `main`: what a preview build names, and the files list's schema, which no file names but its `$id` gives. |
-| `/schemas/v1.2.3/haruspex.schema.json`, and the report's and `explain`'s | The same files as the tag `v1.2.3` holds them: what that release names. |
+| `/schemas/v1.2.3/haruspex.schema.json`, and the report's and `explain`'s | The same files as the tag `v1.2.3` holds them, but for the `$id`, which is this address: what that release names. |
 | `/schemas/ir/0.41.schema.json` | Each IR schema in `schemas/ir` on `main`, and any a release tag holds that `main` no longer does (the newest such tag's). |
 | `/diagnostics/`, `/diagnostics/HAR2009` | A page that leads to `docs/diagnostics/README.md` or `docs/diagnostics/HAR2009.md` on `main`, on GitHub. |
 | `/reasons/`, `/reasons/count-overflow` | A page that leads to `docs/reasons/README.md` or `docs/reasons/count-overflow.md` on `main`. |
@@ -22,6 +22,10 @@ A release writes these addresses into its users' files, so none of them stops an
 `main` no longer holds (a renamed `docs/configuration.md`, say) leads to the page at the newest release tag that holds it, as an
 IR schema `main` dropped is still served from the newest release that holds it.
 
+Each schema's `$id` is the address that serves it, so a validator that keeps schemas by `$id` never takes one release's for
+another's or for `main`'s. The repository's files name `main`'s address, at a tag too, and the build writes the release's own in
+its place ([`schema-id.mjs`](schema-id.mjs)); no other byte changes. A tag's file may also name the release's address already.
+
 The schemas are served as files, so an editor that fetches one gets JSON. The pages are Markdown on GitHub, where they are
 written and reviewed. The site leads to them rather than rendering them, which needs no renderer and no second copy, and
 leaves their addresses free to be served by pages of the site's own later.
@@ -30,7 +34,7 @@ GitHub Pages can't answer with a redirect, so each address of a page is a folder
 reader to `/diagnostics/HAR2009/`, which serves that file.
 
 `SiteTests` holds the site to the code: built from a copy of the repository tagged `v1.2.3`, it serves exactly the addresses
-`HaruspexSite` names, each address the command writes in a preview and in a release, each schema as the repository holds it,
+`HaruspexSite` names, each address the command writes in a preview and in a release, each schema as the repository holds it but for a release's `$id`,
 and each page leads to a file of the repository. The script's own tests are in `test/`, run by Node's test runner from the
 unit suite.
 
@@ -44,6 +48,11 @@ builds the whole site from a clone whose working tree is `main` and which holds 
 offline: it reads the working tree, and each tag through git. It refuses a shallow clone, which may lack the tags: a site
 built without them would take every release's schemas offline. A tag is a release's when it is `v` and a version with no
 suffix, as the release build requires ([packaging/npm](../packaging/npm/README.md#a-release)); any other is passed over.
+
+It also refuses a schema whose `$id` is neither of those it may have, naming the file, the tag and the `$id`. The run then
+deploys nothing and the last deployment stays up. A tag can't be edited and every build reads every tag, so no later run would
+deploy either until `schema-id.mjs` on `main` accepts what the tag holds; a new release alone doesn't mend it. `SiteTests` makes this
+build from the repository's own schemas, the IR's included, on every commit, so a wrong `$id` fails there before it is tagged.
 
 The workflow `.github/workflows/site.yml` runs it on every push to `main`, on every tag `v*`, and by hand, and deploys the result
 to GitHub Pages from `main` and from tags only. It always checks out `main` with its whole history, whatever started it, so a

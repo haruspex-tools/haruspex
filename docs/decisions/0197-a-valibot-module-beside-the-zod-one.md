@@ -41,12 +41,10 @@ refuses a value the server returns. The one difference accepted:
 
 - *A decimal's step.* Zod's `multipleOf` allows a tolerance, and the exact helper doesn't. In a result, the tolerance takes
   `0.1 + 0.2` (0.30000000000000004) as a multiple of 0.01, a double neither the driver nor `JSON.parse` gives for a
-  `decimal(9, 2)`: each gives the double nearest the value, which `JSON.stringify` writes as `0.3`. In a parameter, the caller makes
-  the double, and the difference is wider: the Valibot module refuses a value with places the server rounds away, which the Zod
-  one takes and the server changes (through the mssql driver, `1e-46` sent to a `decimal(5, 2)` arrives as 0.00,
-  `2390270291.3619576` to a `decimal(18, 6)` as 2390270291.361958, `18327737855.72499` to a `money` as 18327737855.7250). The
-  refusal is the sound verdict: the value the server would hold isn't the one the caller passed. A declared step was already
-  checked by the exact helper in both modules ([decision 0194](0194-a-declared-step-is-checked-before-it-is-sent.md)).
+  `decimal(9, 2)`: each gives the double nearest the value, which `JSON.stringify` writes as `0.3`. In a parameter there is no
+  difference: the caller makes the double, so both modules check its places with the exact helper, and refuse a value with places the
+  server would round away ([decision 0202](0202-a-decimal-sent-is-held-to-its-places-exactly.md)), as both check a declared step
+  ([decision 0194](0194-a-declared-step-is-checked-before-it-is-sent.md)).
 
 The written-out part of a recursive type is the one thing tsc can't tie to its schema. The emit check compiles a parity file for
 every fixture, in which each type the Valibot module exports and the Zod module's of the same name must accept each other's values,

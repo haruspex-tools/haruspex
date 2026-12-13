@@ -154,6 +154,30 @@ public class PrecisionLossTests
     }
 
     [Theory]
+    [InlineData(100, "precision-loss")]
+    [InlineData(120, "precision-loss")]
+    [InlineData(130, "")]
+    [InlineData(170, "")]
+    [InlineData(null, "precision-loss")]
+    public void Sign_of_a_decimal_of_38_places_is_a_loss_of_precision_unless_the_level_is_known_to_be_130_or_above(int? level, string expected)
+    {
+        // Sign_of_a_decimal_of_38_places_rounds_it_below_level_130; a decimal of 37 places keeps them all in decimal(38,37).
+        (string, string)[] files =
+        [
+            ("tables.sql", "CREATE TABLE dbo.t (d3838 decimal(38,38) NOT NULL, d3737 decimal(37,37) NOT NULL);"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS\nSELECT SIGN(d3838) AS a, SIGN(d3737) AS b FROM dbo.t;"),
+        ];
+        var doc = level is { } known ? InferProcedure.InferAtLevel(known, files) : InferProcedure.Infer("dbo.p", files);
+
+        Assert.Equal($"a: {expected}".TrimEnd() + "\nb:", Reasons(doc));
+    }
+
+    [Theory]
+    [MemberData(nameof(MakeRoundingAnErrorOrSilent))]
+    public void Sign_of_a_decimal_of_38_places_is_never_null_where_the_session_makes_rounding_an_error_or_silent(string session) =>
+        Assert.Equal("a:", Reasons(Procedure(Sessions[session], "SELECT SIGN(CAST(0 AS decimal(38,38))) AS a FROM dbo.t;")));
+
+    [Theory]
     [MemberData(nameof(EverySession))]
     public void What_keeps_every_place_or_rounds_unseen_is_never_a_loss_of_precision(string session) =>
         Assert.Empty(Losing(Procedure(Sessions[session], Keeping)));

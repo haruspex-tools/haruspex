@@ -69,9 +69,11 @@ export const LineFunctionsRowSchema = z.object({
   /**
    * The driver may round decimal(38,37) past its bounds in a row, so they are not checked.
    * Its type is decimal(38,37), where ledger.line.frac is decimal(38,38): what it is computed with makes it another type.
+   * May be null: a decimal rounded to fewer places may be made null by the engine or the caller's session (in SQL Server, NUMERIC_ROUNDABORT on with ANSI_WARNINGS and ARITHABORT off) (precision-loss).
+   * To change it: declare the callers' NUMERIC_ROUNDABORT off in the config file's "session".
    * Why: haruspex explain ledger.line_functions sign_frac
    */
-  sign_frac: z.number().multipleOf(1e-37),
+  sign_frac: z.number().multipleOf(1e-37).nullable(),
   /** The driver may round money past its bounds in a row, so they are not checked. */
   sign_fee: z.number().multipleOf(1e-4),
   sign_qty: z.int32(),

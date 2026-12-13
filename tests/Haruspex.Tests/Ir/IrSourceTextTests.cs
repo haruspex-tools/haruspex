@@ -29,4 +29,12 @@ public class IrSourceTextTests
             "Its types assume that sales.dacpac, stock.dacpac and the baseline's sales.dacpac were built from projects, as the config file declares, so their primary keys and unique constraints hold.",
             IrSourceText.Builds(source));
     }
+
+    [Theory]
+    [InlineData(null, null, null)]
+    [InlineData(120, null, "Its types assume that the database's compatibility level is 120, as the config file declares.")]
+    [InlineData(null, 130, "Its types assume that the baseline's compatibility level is 130, as the config file declares.")]
+    [InlineData(120, 130, "Its types assume that the database's compatibility level is 120 and the baseline's compatibility level is 130, as the config file declares.")]
+    public void A_declared_compatibility_level_is_said_of_the_database_and_of_its_baseline(int? level, int? baseline, string? expected) =>
+        Assert.Equal(expected, IrSourceText.CompatibilityLevel(new IrSource("tsql") { CompatibilityLevel = level, Baseline = new IrSource("tsql") { CompatibilityLevel = baseline } }));
 }

@@ -202,7 +202,8 @@ public class PrecisionLossObservationTests(SqlServerFixture server)
         { "AVG of an int", "SELECT CONVERT(varchar(60), AVG(x)) AS v FROM (VALUES (1), (1), (2)) AS t(x);", "1" },
         { "STDEV of a decimal", "SELECT CONVERT(varchar(60), CAST(STDEV(x) AS decimal(10,6))) AS v FROM (VALUES (CAST(1 AS decimal(10,2))), (2)) AS t(x);", "0.707107" },
 
-        // The numeric functions compute their own result.
+        // The numeric functions compute their own result (SIGN, from level 130:
+        // Sign_of_a_decimal_of_38_places_rounds_it_below_level_130).
         { "ROUND", $"{Declared} SELECT CONVERT(varchar(60), ROUND(@d, 2)) AS v;", "1.2300" },
         { "ROUND truncating", $"{Declared} SELECT CONVERT(varchar(60), ROUND(@d, 2, 1)) AS v;", "1.2300" },
         { "FLOOR", $"{Declared} SELECT CONVERT(varchar(60), FLOOR(@d)) AS v;", "1" },
@@ -221,6 +222,46 @@ public class PrecisionLossObservationTests(SqlServerFixture server)
     {
         _ = construct;
         Assert.Equal(Kept(value), await UnderEach(batch));
+    }
+
+    [Fact]
+    public async Task Sign_of_a_decimal_of_38_places_rounds_it_below_level_130()
+    {
+        // Its result is decimal(38,37), a place fewer. Below 130 the argument is rounded to that first, so 10^-38 has the sign 0,
+        // and with NUMERIC_ROUNDABORT on any value is a loss, 0 too. From 130 every place is read. A decimal of 37 places, or of
+        // an integer digit, keeps its places at every level. A level can't be changed in the shared database's transaction, so
+        // this has a database of its own.
+        const string Smallest = "0.00000000000000000000000000000000000001";
+        (string Type, string Value, string Below, string From)[] cases =
+        [
+            ("decimal(38,38)", "0.5", Rounds("1"), Kept("1")),
+            ("decimal(38,38)", "0", Rounds("0"), Kept("0")),
+            ("decimal(38,38)", Smallest, Rounds("0"), Kept("1")),
+            ("decimal(37,37)", "0.5", Kept("1"), Kept("1")),
+            ("decimal(38,37)", "0.5", Kept("1"), Kept("1")),
+        ];
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        {
+            await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
+            await using var connection = await scratch.OpenAsync(token);
+            foreach (var (type, value, below, from) in cases)
+            {
+                var outcomes = new List<string>();
+                foreach (var (ansiWarnings, arithAbort, numericRoundAbort) in Combinations)
+                {
+                    await using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // Every value is this test's own.
+                    command.CommandText = $"SET ANSI_WARNINGS {ansiWarnings}; SET ARITHABORT {arithAbort}; SET NUMERIC_ROUNDABORT {numericRoundAbort};\nDECLARE @x {type} = {value}; SELECT CAST(SIGN(@x) AS int) AS v;";
+#pragma warning restore CA2100
+                    var outcome = await ObservedCall.Read(command, errorsAsMessages: false, token);
+                    outcomes.Add(outcome.Error is { } error ? error.ToString(System.Globalization.CultureInfo.InvariantCulture) : outcome.Sets[^1]["v: ".Length..]);
+                }
+
+                Assert.Equal($"{level} {type} {value}: {(level < 130 ? below : from)}", $"{level} {type} {value}: {string.Join(" ", outcomes)}");
+            }
+        }
     }
 
     public static TheoryData<string, string, string> Refusals { get; } = new()

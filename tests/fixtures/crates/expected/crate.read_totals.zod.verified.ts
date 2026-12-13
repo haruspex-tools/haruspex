@@ -6,6 +6,19 @@
 //   and keeps the digits of any decimal of up to 15 significant digits.
 import { z } from 'zod'
 
+// Whether the number JSON.stringify writes for a value is a multiple of digits * 10 ** exponent, exactly: the text's digits and
+// exponent are read as whole numbers, so nothing is rounded.
+const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean => {
+  const parts = /^-?(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(String(value))
+  if (parts === null) return false
+  const fraction = parts[2] ?? ''
+  const units = BigInt((parts[1] ?? '') + fraction)
+  const power = Number(parts[3] ?? '0') - fraction.length
+  return power >= exponent
+    ? (units * 10n ** BigInt(power - exponent)) % digits === 0n
+    : units % (digits * 10n ** BigInt(exponent - power)) === 0n
+}
+
 export const ReadTotalsRowSchema = z.object({
   /**
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
@@ -38,10 +51,10 @@ export const ReadTotalsRowSchema = z.object({
 export type ReadTotalsRow = z.infer<typeof ReadTotalsRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape65979d = z.strictObject({
+const shape3e8fb4 = z.strictObject({
   /** A bigint sent as a JavaScript number, which holds an integer exactly only up to 2^53: send a larger one as the string of its digits. */
   total: z.union([z.string(), z.int()]).nullable().optional(),
-  weight: z.union([z.string(), z.number().min(-9999999.99).max(9999999.99).multipleOf(1e-2)]).nullable().optional(),
+  weight: z.union([z.string(), z.number().min(-9999999.99).max(9999999.99).refine((value) => isMultipleOf(value, 1n, -2), { error: "Not a multiple of 0.01" })]).nullable().optional(),
   fragile: z.union([z.string(), z.number(), z.boolean()]).nullable().optional(),
   packed: z.union([z.string(), z.number()]).nullable().optional(),
   crateId: z.string().nullable().optional(),
@@ -59,7 +72,7 @@ const shape65979d = z.strictObject({
  * crateId: May be left out: no read of a parameter's JSON certain to run requires the key.
  * crateId: Why: haruspex explain ReadTotalsCounts crateId
  */
-export const ReadTotalsCountsSchema = shape65979d
+export const ReadTotalsCountsSchema = shape3e8fb4
 export type ReadTotalsCounts = z.infer<typeof ReadTotalsCountsSchema>
 
 /**
@@ -74,7 +87,7 @@ export type ReadTotalsCounts = z.infer<typeof ReadTotalsCountsSchema>
  * crateId: May be left out: no read of a parameter's JSON certain to run requires the key.
  * crateId: Why: haruspex explain ReadTotalsCounts2 crateId
  */
-export const ReadTotalsCounts2Schema = shape65979d
+export const ReadTotalsCounts2Schema = shape3e8fb4
 export type ReadTotalsCounts2 = z.infer<typeof ReadTotalsCounts2Schema>
 
 /** crate.read_totals: its parameters, checked before anything is sent. */

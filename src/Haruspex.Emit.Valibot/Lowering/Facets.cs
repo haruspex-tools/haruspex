@@ -27,13 +27,13 @@ namespace Haruspex.Emit.Valibot.Lowering;
 /// <c>%</c>, which refuses most true multiples of a fraction (0.07 % 0.01 isn't 0), so the step is checked by the module's
 /// helper on the text the double writes, exactly (<see cref="MultipleOfStep"/>). <c>JSON.parse</c> reads a
 /// decimal's text to a double whose shortest text has no more places than the decimal had, so the check never refuses a value
-/// the server wrote: <c>tests/emit-check/src/valibot-multiple-of.mjs</c> checks over a million decimal strings of every precision and
+/// the server wrote: <c>tests/emit-check/src/multiple-of.mjs</c> checks over a million decimal strings of every precision and
 /// scale. The differential tests run every seeded JSON result through the generated schemas.</para>
 /// <para><b>Rowsets.</b> The mssql (tedious) driver builds a decimal or money value as a double from its integer
 /// parts and divides by a power of ten. That is the nearest double only while the integer fits in 2^53 (precision
 /// 15 or less); beyond it the double may land a little past a bound, so for wider types bounds and values are
 /// left out of rowsets. The step is kept to a scale of 22, where 10^s is a double and the driver's quotient writes a text of no
-/// more places than the scale (<c>valibot-multiple-of.mjs</c> divides as the driver does at every scale). Past it the quotient
+/// more places than the scale (<c>multiple-of.mjs</c> divides as the driver does at each such scale). Past it the quotient
 /// may write more, so the step is a note (decision 0197).</para>
 /// <para><b>Bigints in rowsets.</b> A bigint arrives as the string of its digits (observed:
 /// <c>MssqlDriverObservationTests.A_rowset_bigint_arrives_as_the_text_of_its_digits</c>), so it is checked as text: digits in the

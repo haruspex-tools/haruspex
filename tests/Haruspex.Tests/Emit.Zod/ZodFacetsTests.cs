@@ -280,6 +280,17 @@ public class ZodFacetsTests
     }
 
     [Fact]
+    public void A_decimal_read_keeps_zod_s_own_step_at_any_scale_where_one_sent_is_checked_exactly()
+    {
+        // The exact check would refuse a row's decimal of scale 23 or more as the driver divides it (ZodVerdictTests), and a sent
+        // one's has no tolerance (ZodParametersTests): docs/decisions/0202-a-decimal-sent-is-held-to-its-places-exactly.md.
+        var wide = Number(IrFormat.Decimal, "decimal(38,30)", new IrFacets(Digits: new IrDigits(38, 30, Type)));
+
+        Assert.Equal("z.number().multipleOf(1e-30)", Rows(wide));
+        Assert.Equal("z.number().multipleOf(1e-30)", Json(wide));
+    }
+
+    [Fact]
     public void A_float_takes_only_inclusive_bounds() =>
         Assert.Equal("z.number().min(0).max(1)", Json(Number(IrFormat.Float, "float", new IrFacets(Min: Exclusive("0"), Max: Inclusive("1")))));
 

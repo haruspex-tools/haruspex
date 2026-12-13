@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Haruspex.Collections;
@@ -167,6 +168,13 @@ public static class ConfigReader
                         }
 
                         break;
+                    case "compatibilityLevel":
+                        // Compared as a decimal, so that 120.0 is the 120 it is to the config file's schema.
+                        if (member.Value is JsonOtherValue { Kind: JsonTokenType.Number } number && decimal.TryParse(number.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var level) && HaruspexConfig.CompatibilityLevels.Any(l => l == level))
+                            config = config with { CompatibilityLevel = (int)level };
+                        else
+                            Report(ConfigCodes.WrongKind, member.Value, path, $"must be a compatibility level SQL Server 2025 supports, as a number: {string.Join(", ", HaruspexConfig.CompatibilityLevels.SkipLast(1))} or {HaruspexConfig.CompatibilityLevels[^1]}. SELECT compatibility_level FROM sys.databases WHERE name = DB_NAME() shows the database's own.");
+                        break;
                     case "queries":
                         config = config with { Queries = [.. Queries(member.Value, path)] };
                         break;
@@ -236,7 +244,7 @@ public static class ConfigReader
 
                         break;
                     default:
-                        Unknown(member, path, "$schema, source, baseline, references, builds, collation, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge");
+                        Unknown(member, path, "$schema, source, baseline, references, builds, collation, compatibilityLevel, descriptions, queries, out, split, schemas, objects, comments, emit, serverOnly, naming, procedures, columns, parameters, functions, endpoints, services, session, check, acknowledge");
                         break;
                 }
             }
