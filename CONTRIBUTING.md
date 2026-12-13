@@ -210,6 +210,9 @@ diagram parses. Run all three before committing a change to prose:
 tests/prose/check.sh
 ```
 
+A change that finds SQL Server answering
+differently at another compatibility level adds a row to [the versions page](docs/sql-server-versions.md) and its list.
+
 Two tests hold the guide, the decision log and the READMEs to the code: every code reference in them must resolve
 (`CodeReferenceTests`), and every worked example is run and its output compared (`WorkedExampleTests`). The conventions
 they check are in [the guide's index](docs/internals/README.md#how-the-guide-is-kept-true).
@@ -283,7 +286,7 @@ split into parts along the constructs it covers. The families today:
 | JSON in `varchar` text, through its code page | `CodePageReadTests`, `CodePageTextTests` | `CodePageObservationTests` | none | "JSON declared for a column", [decision 0145](docs/decisions/0145-varchar-json-is-read-through-its-code-page.md) |
 | A key a writer may escape, read by a path | `EscapedKeyTests`, `KeySpellingTests` | `EscapedKeyObservationTests` | none | "Paths into JSON", [decision 0147](docs/decisions/0147-a-key-a-writer-may-escape-may-be-missing-from-a-path.md) |
 | Read uncommitted | `ReadUncommittedTests` | `ReadUncommittedObservationTests` | `tests/fixtures/tabs` | [decision 0016](docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md) |
-| The compatibility level | `SqlProjectReaderTests`, `DeclaredLevelTests` | `CompatibilityLevelObservationTests` | | [decision 0200](docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md), [decision 0201](docs/decisions/0201-a-level-not-known-gives-no-claim-that-is-wrong-at-a-supported-one.md) |
+| The compatibility level | `SqlProjectReaderTests`, `DeclaredLevelTests` | `CompatibilityLevelObservationTests`, `LevelDifferenceObservationTests` | | [decision 0200](docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md), [decision 0201](docs/decisions/0201-a-level-not-known-gives-no-claim-that-is-wrong-at-a-supported-one.md) |
 | The callers' session | `SessionTests` | `SessionObservationTests` | `tests/fixtures/meters` | "The callers' session" |
 | Masked columns | `MaskingTests` | `MaskingObservationTests` | `tests/fixtures/fittings` | "Masked columns", [decision 0118](docs/decisions/0118-a-masked-column-claims-only-its-type-nullability-and-greatest-length.md) |
 | Precision lost | `PrecisionLossTests` | `PrecisionLossObservationTests`, `PrecisionLossGridTests` | `tests/fixtures/assays` | "Precision lost" |

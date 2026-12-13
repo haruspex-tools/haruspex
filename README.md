@@ -463,7 +463,7 @@ fails loudly, with an error saying which, rather than reaching the application's
   only a package Microsoft.Build.Sql or SSDT built keeps them: an extract can't say whether a constraint's index is disabled
   ([decision 0120](docs/decisions/0120-an-extract-s-key-constraints-are-no-key.md)).
 - **SQL Server 2025.** The rules are observed on the version the tests run, and an earlier one may differ
-  ([the guide](docs/internals/08-the-sql-server-type-system-as-data.md#limits)).
+  ([which versions and compatibility levels, and what differs](docs/sql-server-versions.md)).
 - **No query reads 2^63 rows**, which is why a `SUM` of a decimal of at most 19 digits is claimed never to overflow
   ([the inference](src/Haruspex.SqlServer.Inference/README.md#sum-avg-and-the-statistical-aggregates)).
 

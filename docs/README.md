@@ -89,6 +89,8 @@ links to is the one place that describes it.
    lost.
 6. [What an upgrade can change](versioning.md): what each kind of release may change in the generated code and the IR, from 1.0.
    Each release's [notes](releases/README.md) name the rules that changed what it claims.
+   [The SQL Server versions observed](sql-server-versions.md) says which server the rules were seen on, and what differs between
+   its compatibility levels.
 7. [Support](../SUPPORT.md) and [security](../SECURITY.md): there is no support commitment, and the tool reads source files
    only.
 
@@ -137,6 +139,7 @@ A few words have a fixed meaning everywhere in the documentation.
 | [The guide](internals/README.md) | How haruspex works and why a static analyser is built this way, in twelve chapters. |
 | [Architecture](architecture.md) | The layers, one project each, and what each may know; held to the code by a test. |
 | [What an upgrade can change](versioning.md) | What haruspex's version numbers promise from 1.0: its own choices change only in a major version, the claims in a minor one, and the IR's versions follow a rule of their own; and how you find out what changed. |
+| [The SQL Server versions observed](sql-server-versions.md) | Which SQL Server the tests ran, at which compatibility levels, and what differs between the levels; its tables are held to the server by a test. |
 | [Decisions](decisions/README.md) | Each design decision, with its context, the alternatives and why they lost. |
 | [Release notes](releases/README.md) | What each release does and doesn't do, and its "Type changes": every rule that changed what haruspex claims. |
 | [The IR's format](../src/Haruspex.Ir/README.md) | `haruspex.ir.json`, the record of what was inferred and why, with its [JSON Schema](../schemas/ir/README.md). |
