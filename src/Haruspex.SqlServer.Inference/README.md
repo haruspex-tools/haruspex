@@ -2823,8 +2823,9 @@ certain to run fails on:
   procedure nor any routine it may call sets that option off (`ParameterReads.Reach`; `SET ANSI_DEFAULTS OFF` sets `ANSI_WARNINGS`
   off), and otherwise counted
   (`ParameterReads.Refused.Overflows`). A `json` parameter, the procedure's or a callee's, keeps a number written out, so there only
-  `bit`'s exponent is named. With both off, a `WITH` column whose number overflows gives NULL where it has read
-  nothing before, and otherwise the value it last read, from an earlier row or an earlier call
+  `bit`'s exponent is named. With both off, a `WITH` column whose number overflows gives the value it last read in an
+  earlier row of the same run; where there is none it gives NULL, or the value an earlier run of the statement under the same
+  cached plan last read, which the server may keep or forget
   (`With_both_options_off_an_overflowing_with_column_gives_null_or_the_value_it_last_read`): a known server behaviour, which no
   type rests on, as such a column is nullable with `arithmetic-overflow` and keeps a value set only where every value fits.
 - **The schema says yes.** `DeclaredParameter.Allows` puts each value to the schema itself, not its IR, and a warning needs a yes;

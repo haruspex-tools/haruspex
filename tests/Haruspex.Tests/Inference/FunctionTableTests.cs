@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference;
 using Haruspex.SqlServer.Semantics;
+using Haruspex.Tests.TestSupport;
 
 namespace Haruspex.Tests.Inference;
 
@@ -11,15 +12,8 @@ namespace Haruspex.Tests.Inference;
 /// among those its row declares; and a function's name is read only through the catalogue, so the table is the one path a call
 /// is typed by.
 /// </summary>
-public partial class FunctionTableTests
+public class FunctionTableTests
 {
-    /// <summary>Every test method of the differential tests' observation and grid classes, in any of their parts, by name, with its body.</summary>
-    private static readonly Dictionary<string, string> Observations = Directory
-        .EnumerateFiles(Path.Combine(RepositoryPaths.Root, "tests", "Haruspex.DifferentialTests"), "*.cs")
-        .Where(f => Path.GetFileName(f).Split('.')[0] is var type && (type.EndsWith("ObservationTests", StringComparison.Ordinal) || type.EndsWith("GridTests", StringComparison.Ordinal)))
-        .SelectMany(f => Methods(File.ReadAllText(f)))
-        .ToDictionary(m => m.Name, m => m.Body, StringComparer.Ordinal);
-
     private static readonly string[] SqlLayers = ["Haruspex.SqlServer.Inference", "Haruspex.SqlServer.Semantics"];
 
     private static IReadOnlyList<FunctionTyping> Table => Typer.FunctionTable;
@@ -37,8 +31,8 @@ public partial class FunctionTableTests
     {
         var problems = Table
             .SelectMany(t => t.ObservedIn.Count == 0 ? [$"{t.Function.Code}: cites no observation test"] : t.ObservedIn.Select(name =>
-                !Observations.TryGetValue(name, out var body) ? $"{t.Function.Code}: no observation test {name}"
-                : !Calls(body, t.Function) ? $"{t.Function.Code}: {name} doesn't call {t.Function.Name.ToUpperInvariant()} as {t.Function.Form.ToString().ToLowerInvariant()}"
+                !ObservationTestSource.All.TryGetValue(name, out var test) ? $"{t.Function.Code}: no observation test {name}"
+                : !Calls(test.Strings, t.Function) ? $"{t.Function.Code}: {name} doesn't call {t.Function.Name.ToUpperInvariant()} as {t.Function.Form.ToString().ToLowerInvariant()}"
                 : null))
             .OfType<string>()
             .ToList();
@@ -65,7 +59,7 @@ public partial class FunctionTableTests
         Assert.Equal(CallClauses.All.Select(c => c.Clause).Where(c => c != Clause.Over), written.Keys);
         var problems = Table
             .SelectMany(t => written.Where(w => (t.Reads & w.Key) != Clause.None)
-                .Where(w => !t.ObservedIn.Any(name => Observations.TryGetValue(name, out var body) && Calls(body, t.Function) && Regex.IsMatch(body, w.Value, RegexOptions.IgnoreCase)))
+                .Where(w => !t.ObservedIn.Any(name => ObservationTestSource.All.TryGetValue(name, out var test) && Calls(test.Strings, t.Function) && Regex.IsMatch(test.Strings, w.Value, RegexOptions.IgnoreCase)))
                 .Select(w => $"{t.Function.Code}: reads {CallClauses.Written(w.Key)}, but no test it cites calls it with the clause"))
             .ToList();
         Assert.True(problems.Count == 0, string.Join("\n", problems));
@@ -202,16 +196,4 @@ public partial class FunctionTableTests
         return rest.Contains(" OVER (", StringComparison.Ordinal) ? BuiltInFunctions.Named(name, FunctionForm.Window)
             : BuiltInFunctions.Named(name, FunctionForm.Aggregate) ?? BuiltInFunctions.Named(name, FunctionForm.Scalar);
     }
-
-    /// <summary>Each test method in a source file: its name, and its body up to the brace that closes it.</summary>
-    private static IEnumerable<(string Name, string Body)> Methods(string source) =>
-        TestMethod().Matches(source).Select(m =>
-        {
-            var end = source.IndexOf("\n    }\n", m.Index, StringComparison.Ordinal);
-            return (m.Groups["name"].Value, source[m.Index..(end < 0 ? source.Length : end)]);
-        });
-
-    // Between the attributes, a comment, and inside one a string that may hold a bracket ([InlineData("$.k[3]")]).
-    [GeneratedRegex(@"\[(?:Fact|Theory)[^\]]*\]\s*(?:(?://[^\n]*\n|\[(?:""(?:[^""\\]|\\.)*""|[^\]""])*\])\s*)*public (?:async Task|void) (?<name>\w+)\(")]
-    private static partial Regex TestMethod();
 }

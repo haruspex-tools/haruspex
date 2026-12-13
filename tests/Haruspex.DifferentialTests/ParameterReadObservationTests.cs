@@ -299,22 +299,38 @@ public class ParameterReadObservationTests(SqlServerFixture server)
         }
     }
 
+    /// <summary>A procedure that reads its parameter's one value with a <c>WITH</c> column of <c>tinyint</c>.</summary>
+    private const string ReadsOneTinyint = "CREATE PROCEDURE dbo.hx_qty @p nvarchar(max) AS SELECT a FROM OPENJSON(@p) WITH (a tinyint '$.a');";
+
     /// <summary>
-    /// A known server behaviour: with both options off, a <c>WITH</c> column whose number overflows gives NULL only where it has read
-    /// nothing before; otherwise it gives the value it last read, in an earlier row or an earlier call of the same procedure. Either
-    /// is a value of the column's type, or NULL, so no type haruspex gives rests on which; but nothing may claim it is NULL.
+    /// A known server behaviour: with both options off, a <c>WITH</c> column whose number overflows gives the value it last read in an
+    /// earlier row of the same run. Where the run has read none, it gives NULL, or the value an earlier run of the statement last read.
+    /// An earlier run's value may be there only under the same plan
+    /// (<see cref="A_new_plan_forgets_the_value_an_overflowing_with_column_last_read"/>), and isn't certain even then: the server
+    /// was seen to forget it while it kept the plan. Either is a value of the column's type, or NULL, so no type haruspex gives rests
+    /// on which; but nothing may claim it is NULL.
     /// </summary>
     [Fact]
     public async Task With_both_options_off_an_overflowing_with_column_gives_null_or_the_value_it_last_read()
     {
-        Assert.Equal("a: null;3", await Run(BothOff + "SELECT a FROM OPENJSON(N'[{\"a\":256},{\"a\":3}]') WITH (a tinyint '$.a');"));
+        // The rows of one run. RECOMPILE in the first, since under a plan it ran with before, its first row may be 3, not NULL.
+        Assert.Equal("a: null;3", await Run(BothOff + "SELECT a FROM OPENJSON(N'[{\"a\":256},{\"a\":3}]') WITH (a tinyint '$.a') OPTION (RECOMPILE);"));
         Assert.Equal("a: 7;7;7;7;3", await Run(BothOff + "SELECT a FROM OPENJSON(N'[{\"a\":7},{\"a\":256},{\"a\":-1},{\"a\":1000},{\"a\":3}]') WITH (a tinyint '$.a');"));
-        Assert.Equal(
-            "a: 255 | a: 255",
-            await Run(
-                BothOff + "EXEC dbo.hx_qty @p = N'{\"a\":255}'; EXEC dbo.hx_qty @p = N'{\"a\":256}';",
-                "CREATE PROCEDURE dbo.hx_qty @p nvarchar(max) AS SELECT a FROM OPENJSON(@p) WITH (a tinyint '$.a');"));
+
+        // Two runs: nearly always 255 again, and now and then NULL.
+        var twice = await Run(BothOff + "EXEC dbo.hx_qty @p = N'{\"a\":255}'; EXEC dbo.hx_qty @p = N'{\"a\":256}';", ReadsOneTinyint);
+        Assert.True(twice is "a: 255 | a: 255" or "a: 255 | a: null", twice);
     }
+
+    /// <summary>
+    /// A value an earlier run read is never there under a new plan: after <c>sp_recompile</c> of the procedure, an overflow gives NULL
+    /// though the call before read 255.
+    /// </summary>
+    [Fact]
+    public async Task A_new_plan_forgets_the_value_an_overflowing_with_column_last_read() =>
+        Assert.Equal(
+            "a: 255 | a: null",
+            await Run(BothOff + "EXEC dbo.hx_qty @p = N'{\"a\":255}'; EXEC sp_recompile N'dbo.hx_qty'; EXEC dbo.hx_qty @p = N'{\"a\":256}';", ReadsOneTinyint));
 
     /// <summary>
     /// A <c>varchar(n)</c> column counts bytes of its collation's code page, so under UTF-8 a string of n characters may be cut, and
