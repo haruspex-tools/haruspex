@@ -50,9 +50,11 @@ So **no session that writes shares a database with any other session**:
   connects by itself, takes a room the same way (`SqlServerFixture.DriverAsync`).
 - A session that sends `EXECUTE AS` gives its connection back to no one: an error before the `REVERT` would leave it
   impersonating, and SQL Server kills such a session when the next test takes it.
-- A test that changes a table and then reads the catalogue runs in a database of its own, where each statement commits
-  (`SqlServerFixture.ScratchAsync`). In one open transaction, the statistics the server makes for the read wait for the
-  locks the change still holds: the session deadlocks with itself, again and again.
+- Two of `MaskingObservationTests`' tests run in a database of their own, where each statement commits
+  (`SqlServerFixture.ScratchAsync`). They change a table and then read the catalogue, and in one open transaction each
+  deadlocked with itself, again and again: the statistics the server makes for the read wait for the locks the change
+  still holds. Other tests do the same two things in a session that is rolled back, and in three days' runs, to
+  13 Dec 2026, the server recorded no such deadlock for them. One it does record should move as these two did.
 - **The CLR observations have rooms of another kind** (`Server/ClrRooms.cs`): an empty database with an assembly of its own
   created in it. A test commits what it does there. When it leaves, its objects are dropped, and the room goes to the next
   test only if its options and its whole catalogue are then as they were when it was made; if not, it is dropped and

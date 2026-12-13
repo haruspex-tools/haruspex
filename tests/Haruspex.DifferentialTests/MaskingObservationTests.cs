@@ -35,10 +35,11 @@ public class MaskingObservationTests(SqlServerFixture server)
     }
 
     /// <summary>
-    /// As <see cref="AsReader"/>, in a database of the test's own where every statement commits: for a test whose batches change a
-    /// table and then read the catalogue. In one open transaction they deadlock with themselves. The read makes the server create or
-    /// update statistics on its system tables, in a transaction of its own that waits for the locks the change still holds; the
-    /// deadlock monitor ends one such wait after another, 24 in one batch on a busy server, which took 25.6 s and timed out.
+    /// As <see cref="AsReader"/>, in a database of the test's own where every statement commits: for a test whose batches change
+    /// a table and then read the catalogue. In one open transaction they can deadlock with themselves. The read makes the server
+    /// create or update statistics on its system tables, in a transaction of its own that waits for the locks the change still
+    /// holds; the deadlock monitor ends one such wait after another, 24 in one batch on a busy server, which took 25.6 s and
+    /// timed out.
     /// </summary>
     private async Task<string> AsReaderCommitted(string[] setup, string query)
     {
