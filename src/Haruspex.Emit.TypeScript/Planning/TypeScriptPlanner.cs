@@ -32,12 +32,11 @@ internal static class TypeScriptPlanner
         var refusals = new List<Diagnostic>();
         var graph = IrTypeGraph.Of(document);
         var imports = Imports(document, library, refusals);
-        var usesJsonText = Nodes(document).Any(t => t is IrJsonText { Content: not null });
         var entries = Entries(document, graph, refusals);
         ParameterNames(document, refusals);
         if (namespaceImport)
             RequireOtherThan(document, library, refusals);
-        return Outcome.Of(new TypeScriptPlan<TOptions>(document, graph, options, imports, usesJsonText, entries), refusals);
+        return Outcome.Of(new TypeScriptPlan<TOptions>(document, graph, options, imports, entries), refusals);
     }
 
     /// <summary>
@@ -178,8 +177,7 @@ internal static class TypeScriptPlanner
 
     /// <summary>
     /// Every type node of the type table's fields and of the results, nested ones included; a table type's row's fields are left
-    /// out, since a row is lowered as parameters are (<c>ParameterLowering.TableRow</c>), its vector column as the array it takes,
-    /// never through the JSON text helper.
+    /// out, since a row is what a caller sends, which holds no import, as a parameter doesn't.
     /// </summary>
     private static IEnumerable<IrType> Nodes(IrDocument document) =>
         document.Types.Values.Where(t => t.Identity is not { Owner: IrTypeOwner.TableType }).SelectMany(t => t.Fields.Select(f => f.Type))

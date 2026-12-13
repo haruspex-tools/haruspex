@@ -1,0 +1,96 @@
+using Haruspex.Emit.Mssql;
+using Haruspex.Emit.Valibot;
+using Haruspex.Emit.Zod;
+using Haruspex.Ir;
+
+namespace Haruspex.Tests.Fixtures;
+
+/// <summary>
+/// A module whose only value of a type is an <c>OUTPUT</c> parameter defines every helper it calls: whatever a schema or a function
+/// needs of the module, it needs wherever the type is met. Each type has a module of its own, for Zod and Valibot and the functions over
+/// each, whole and split, which compiles and loads. A module of many types would hide a helper that one type leaves out behind
+/// another that writes it.
+/// </summary>
+public class OutputParameterModulesTests
+{
+    /// <summary>
+    /// Types the IR says are unknown, whose schemas alone are written here: a function binds an <c>OUTPUT</c> parameter of one without a
+    /// driver's type, which neither compiles nor runs.
+    /// </summary>
+    private static readonly string[] Unknown = ["sql_variant", "hierarchyid", "geography", "geometry"];
+
+    private static readonly string[] Types =
+    [
+        "bigint", "int", "smallint", "tinyint", "bit", "decimal(9,2)", "decimal(38,30)", "money", "smallmoney", "float", "real",
+        "date", "time(0)", "time(7)", "datetime", "smalldatetime", "datetime2(0)", "datetime2(7)", "datetimeoffset(0)", "datetimeoffset(7)",
+        "char(5)", "varchar(5)", "varchar(max)", "nchar(5)", "nvarchar(5)", "nvarchar(max)", "sysname",
+        "binary(4)", "varbinary(4)", "varbinary(max)", "rowversion", "uniqueidentifier", "xml", "json", "vector(3)", "depot.stamp",
+        .. Unknown,
+    ];
+
+    /// <summary>One procedure in each of two schemas, so that the split has two modules, each with the type as an <c>OUTPUT</c> parameter alone.</summary>
+    private static IrDocument Document(string type) => InferProcedure.Infer(
+        "*.*",
+        ("schemas.sql", "CREATE SCHEMA depot;\nGO\nCREATE SCHEMA yard;"),
+        ("stamp.sql", "CREATE TYPE depot.stamp FROM datetime2(3);"),
+        ("keep.sql", $"CREATE PROCEDURE depot.keep @held {type} OUTPUT AS SET NOCOUNT ON;"),
+        ("hold.sql", $"CREATE PROCEDURE yard.hold @held {type} = NULL OUTPUT AS SET NOCOUNT ON;"));
+
+    [Fact]
+    public void A_module_whose_only_value_of_a_type_is_an_output_parameter_defines_every_helper_it_calls()
+    {
+        EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the modules of OUTPUT parameters were not compiled");
+        EmitCheckPackage.EnsureInstalled(RepositoryPaths.EmitCheck);
+
+        // Under accept/, which git ignores, so that the modules' imports resolve to the package's own.
+        var folder = Path.Combine(RepositoryPaths.EmitCheck, "accept", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var files = Types.SelectMany((type, i) => Write(folder, $"t{i}", Document(type), functions: !Unknown.Contains(type))).ToList();
+            File.WriteAllText(Path.Combine(folder, "tsconfig.json"), """{ "extends": "../../tsconfig.nodenext.json", "include": ["*.ts"] }""");
+            var tsc = Path.Combine(RepositoryPaths.EmitCheck, "node_modules", "typescript", "bin", "tsc");
+            Assert.True(EmitCheckPackage.TryRun("node", [tsc, "--noEmit", "-p", "."], folder, out var compiled, out var why), $"tsc rejected a module ({why}; t<n> is the type at n):\n{compiled}");
+
+            Assert.True(
+                EmitCheckPackage.TryRun("node", [Path.Combine("src", "load.mjs"), folder], RepositoryPaths.EmitCheck, out var loaded, out why),
+                $"A module did not load ({why}; t<n> is the type at n):\n{loaded}");
+            Assert.Contains($"{files.Count} modules loaded", loaded, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>The modules of <paramref name="document"/>, whole and split by schema, for both libraries, with their <paramref name="functions"/> or without; the names of their files.</summary>
+    private static List<string> Write(string folder, string name, IrDocument document, bool functions)
+    {
+        var modules = IrModules.Of(document, document.Objects.ToDictionary(o => o.Id, o => o.Id[..o.Id.IndexOf('.', StringComparison.Ordinal)], StringComparer.Ordinal));
+        var files = new List<string>();
+        void Add(string file, string text)
+        {
+            // A split module names the files it imports by their module, so each type's and library's are named apart.
+            File.WriteAllText(Path.Combine(folder, file), text.Replace("from './shared.", $"from './{name}.shared.", StringComparison.Ordinal));
+            files.Add(file);
+        }
+
+        Add($"{name}.zod.ts", ZodEmitter.Emit(document).Expected());
+        Add($"{name}.valibot.ts", ValibotEmitter.Emit(document).Expected());
+        foreach (var (module, text) in ZodEmitter.Emit(document, new ZodOptions(), modules).Expected())
+            Add($"{name}.{module}.zod.ts", text);
+        foreach (var (module, text) in ValibotEmitter.Emit(document, new ValibotOptions(), modules).Expected())
+            Add($"{name}.{module}.valibot.ts", text);
+        foreach (var library in functions ? new[] { "zod", "valibot" } : [])
+        {
+            Add($"{name}.{library}-mssql.ts", Functions(MssqlEmitter.Emit(document, new MssqlOptions { SchemaModule = $"./{name}.{library}.js" })));
+            foreach (var (module, text) in Functions(MssqlEmitter.Emit(document, new MssqlOptions(), modules, m => $"./{name}.{m}.{library}.js")))
+                Add($"{name}.{module}.{library}-mssql.ts", text);
+        }
+
+        return files;
+    }
+
+    /// <summary>What was written, beside a warning that a procedure has no function (HAR5206).</summary>
+    private static T Functions<T>(Haruspex.Diagnostics.Outcome<T> outcome) => Assert.IsType<Haruspex.Diagnostics.Succeeded<T>>(outcome).Value;
+}

@@ -97,12 +97,7 @@ public class TypeScriptPlannerTests
         Assert.Equal(
             [new TypeScriptPlanEntry.NamedType("Payload", plan.Document.Types["Payload"], IrEncoding.Json), new TypeScriptPlanEntry.NamedType("Row", plan.Document.Types["Row"], IrEncoding.Rowset)],
             plan.Entries.OfType<TypeScriptPlanEntry.NamedType>());
-        Assert.True(plan.UsesJsonText);
     }
-
-    [Fact]
-    public void The_json_text_helper_is_planned_only_for_json_text_of_known_content() =>
-        Assert.False(Plan(Document(new() { ["Row"] = Type(new IrJsonText()) }, Procedure("s.p", Rows("Row")))).UsesJsonText);
 
     [Fact]
     public void Imports_are_grouped_by_module_with_modules_and_names_sorted()

@@ -11,7 +11,6 @@ namespace Haruspex.Emit.TypeScript.Planning;
 /// <param name="graph">Its named types as a graph, which the later stages ask about cycles.</param>
 /// <param name="options">The emitter's settings, which the plan carries to the later stages and never reads.</param>
 /// <param name="imports">The application's schemas the module imports, by module, each module's names sorted.</param>
-/// <param name="usesJsonText">Whether any value is JSON text of known content, which needs the module's helper.</param>
 /// <param name="entries">The schemas declared, in order.</param>
 /// <typeparam name="TOptions">The emitter's settings.</typeparam>
 internal sealed class TypeScriptPlan<TOptions>(
@@ -19,7 +18,6 @@ internal sealed class TypeScriptPlan<TOptions>(
     IrTypeGraph graph,
     TOptions options,
     EquatableArray<TypeScriptImport> imports,
-    bool usesJsonText,
     EquatableArray<TypeScriptPlanEntry> entries)
 {
     /// <summary>The document emitted.</summary>
@@ -33,9 +31,6 @@ internal sealed class TypeScriptPlan<TOptions>(
 
     /// <summary>The application's schemas the module imports, by module, each module's names sorted.</summary>
     public EquatableArray<TypeScriptImport> Imports { get; } = imports;
-
-    /// <summary>Whether any value is JSON text of known content, which needs the module's helper.</summary>
-    public bool UsesJsonText { get; } = usesJsonText;
 
     /// <summary>The schemas declared, in order.</summary>
     public EquatableArray<TypeScriptPlanEntry> Entries { get; } = entries;

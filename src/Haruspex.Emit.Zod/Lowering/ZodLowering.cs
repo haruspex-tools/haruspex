@@ -25,8 +25,15 @@ internal static class ZodLowering
         var placed = Placed(plan);
         List<ZodDeclaration> declarations = [.. placed.Select(p => p.Declaration)];
         var header = Header(plan.Document.Source, plan.Document.Version, declarations, LeavesOutNullKeys(plan.Document, placed.SelectMany(p => p.Types)));
-        return new ZodModule([.. header], plan.Imports, plan.UsesJsonText, [.. declarations], plan.Document.Folds, UsesMultipleOf(declarations), UsesJsonType(declarations), RefusesJsonType(declarations));
+        return new ZodModule([.. header], plan.Imports, UsesJsonText(declarations), [.. declarations], plan.Document.Folds, UsesMultipleOf(declarations), UsesJsonType(declarations), RefusesJsonType(declarations));
     }
+
+    /// <summary>
+    /// Whether a declaration checks JSON text of known content, so that the module defines the helper the check calls. Asked of what is
+    /// declared, as each helper is, not of the IR: an <c>OUTPUT</c> parameter's value is declared too.
+    /// </summary>
+    internal static bool UsesJsonText(IEnumerable<ZodDeclaration> declarations) =>
+        declarations.SelectMany(d => ZodParts.Within(d.Schema)).Any(e => e is JsonText);
 
     /// <summary>Whether a declaration checks a step, so that the module defines the helper the check calls.</summary>
     internal static bool UsesMultipleOf(IEnumerable<ZodDeclaration> declarations) =>
