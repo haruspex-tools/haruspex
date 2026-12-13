@@ -24,8 +24,10 @@ internal static class MssqlDriver
     /// Whether the setup and calls run in one transaction, rolled back; only with <paramref name="committed"/> may they run without,
     /// each statement committed in that database, so that a call whose error dooms a transaction leaves the next calls to run.
     /// </param>
+    /// <param name="useUtc">The pool's <c>useUTC</c> option, which says whether the driver reads and writes a date's fields in UTC or in the process's zone; null for the driver's own, UTC.</param>
+    /// <param name="startZone">The time zone the process starts in, or null for the machine's: the driver reads some of its zone as it loads, before any call's own.</param>
     public static async Task<IReadOnlyList<Response>> RunAsync(
-        SqlServerFixture server, string? module, IReadOnlyList<string> setup, IReadOnlyList<Call> calls, CancellationToken token, ScratchDatabase? committed = null, bool transaction = true)
+        SqlServerFixture server, string? module, IReadOnlyList<string> setup, IReadOnlyList<Call> calls, CancellationToken token, ScratchDatabase? committed = null, bool transaction = true, bool? useUtc = null, string? startZone = null)
     {
         if (!transaction && committed is null)
             throw new ArgumentException("Only a database of the test's own may run calls without a transaction.", nameof(transaction));
@@ -41,7 +43,7 @@ internal static class MssqlDriver
                 await File.WriteAllTextAsync(Path.Combine(folder, "module.zod.ts"), module, token).ConfigureAwait(false);
             await File.WriteAllTextAsync(
                 Path.Combine(folder, "driver.json"),
-                JsonSerializer.Serialize(new { module = module is null ? null : "module.zod.ts", setup, calls, transaction }, Json),
+                JsonSerializer.Serialize(new { module = module is null ? null : "module.zod.ts", setup, calls, transaction, useUTC = useUtc }, Json),
                 token).ConfigureAwait(false);
 
             if (committed is not null)
@@ -59,7 +61,7 @@ internal static class MssqlDriver
                     "node",
                     [Path.Combine("src", "driver.mjs"), folder],
                     RepositoryPaths.EmitCheck,
-                    new Dictionary<string, string> { ["HARUSPEX_DRIVER_CONFIG"] = config },
+                    startZone is null ? new() { ["HARUSPEX_DRIVER_CONFIG"] = config } : new Dictionary<string, string> { ["HARUSPEX_DRIVER_CONFIG"] = config, ["TZ"] = startZone },
                     out var output,
                     out var why),
                 $"The mssql driver script failed ({why}):\n{output}");
@@ -117,6 +119,12 @@ internal static class MssqlDriver
     /// as <c>{ "js": … }</c>.
     /// </summary>
     public sealed record JsValue(string Js);
+
+    /// <summary>
+    /// A clock time as a generated function sends an <c>OUTPUT</c> parameter's, a <c>Date</c> whose local fields are its UTC ones, from its ISO 8601
+    /// text, which the scripts read as <c>{ "clockTime": … }</c>.
+    /// </summary>
+    public sealed record ClockTimeValue(string ClockTime);
 
     /// <summary>
     /// Text the script makes with <c>JSON.stringify</c> of <paramref name="Stringify"/> (its <see cref="JsValue"/>s read first, at any

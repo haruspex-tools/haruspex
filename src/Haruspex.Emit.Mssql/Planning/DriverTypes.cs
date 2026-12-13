@@ -11,7 +11,9 @@ namespace Haruspex.Emit.Mssql.Planning;
 /// <remarks>
 /// A date or time is sent as text, an ISO 8601 string that SQL Server converts to the parameter's type exactly, in any session
 /// (<c>docs/decisions/0055-dates-and-times-are-sent-as-iso-8601-strings.md</c>): the driver's own date types would read it in the
-/// process's time zone. A decimal of more than 15 digits, and <c>money</c>, is sent as text too, since the driver writes a decimal as a
+/// process's time zone. An <c>OUTPUT</c> one is bound as the driver's own type all the same, since as text it would come back as text,
+/// which for <c>datetime</c> has no seconds: its input goes as a <c>Date</c> that no time zone moves (<see cref="Conversion.ClockTime"/>,
+/// <c>docs/decisions/0207-a-date-or-time-output-parameter-is-bound-as-its-own-type.md</c>). A decimal of more than 15 digits, and <c>money</c>, is sent as text too, since the driver writes a decimal as a
 /// double's whole number of its last place, which past 2^51 may not be the value's; every number of 15 digits or fewer is below it
 /// (<c>docs/decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md</c>). <c>smallmoney</c>, of 10 digits, is sent as a decimal.
 /// </remarks>
@@ -30,9 +32,33 @@ internal static class DriverTypes
 
     /// <summary>
     /// The type an <c>OUTPUT</c> parameter of <paramref name="type"/> is bound as, in and back: <see cref="Of"/>'s, but for
-    /// <c>money</c>, whose text comes back cut to two places.
+    /// <c>money</c>, whose text comes back cut to two places, and for a date or time, whose text comes back as text.
     /// </summary>
-    public static DriverType? OfOutput(IrType type) => IsMoney(type) ? MoneyBytes : Of(type);
+    public static DriverType? OfOutput(IrType type) => type switch
+    {
+        _ when IsMoney(type) => MoneyBytes,
+        IrScalar { Kind: IrScalarKind.Date or IrScalarKind.Time or IrScalarKind.Datetime } scalar => ClockTime(scalar) with { Conversion = Conversion.ClockTime },
+        _ => Of(type),
+    };
+
+    /// <summary>
+    /// The driver's own type for a date or time, with its scale. <c>smalldatetime</c> is <c>DateTime</c>, which holds every one of its values:
+    /// with <c>useUTC</c> off the driver's <c>SmallDateTime</c> counts its days wrongly in a zone whose offset in 1900 had seconds. And
+    /// <c>datetime</c> is no <c>DateTime2</c>, through which its .997 comes back as .996
+    /// (<c>MssqlDriverObservationTests.A_wider_or_narrower_date_type_changes_what_an_output_parameter_holds</c>). A type not spelt as decision
+    /// 0041 spells one is sent as its kind's, which holds every value its schema takes.
+    /// </summary>
+    private static DriverType ClockTime(IrScalar scalar) => IrDateTimes.Spelt(scalar.Sql) switch
+    {
+        ("date", null) => Plain("Date"),
+        ("time", { } scale) => new DriverType("Time", [Count(scale)]),
+        ("datetime" or "smalldatetime", null) => Plain("DateTime"),
+        ("datetime2", { } scale) => new DriverType("DateTime2", [Count(scale)]),
+        ("datetimeoffset", { } scale) => new DriverType("DateTimeOffset", [Count(scale)]),
+        _ when scalar.Kind == IrScalarKind.Date => Plain("Date"),
+        _ when scalar.Kind == IrScalarKind.Time => new DriverType("Time", ["7"]),
+        _ => new DriverType(scalar.Format == IrFormat.Offset ? "DateTimeOffset" : "DateTime2", ["7"]),
+    };
 
     private static bool IsMoney(IrType type) =>
         type is IrScalar { Kind: IrScalarKind.Number, Format: IrFormat.Decimal, Facets: { Digits: { Precision: 19, Scale: 4 }, Max.Value: GreatestMoney } };

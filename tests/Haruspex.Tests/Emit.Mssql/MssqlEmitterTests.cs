@@ -254,6 +254,33 @@ public partial class MssqlEmitterTests
         Assert.Contains("{ ...response.output, ...('o' in response.output ? { o: fromDecimalText(response.output.o) } : {}), 'a b': fromMoneyBytes(response.output['a b']) }", ts, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("sql.Date", IrScalarKind.Date, null, "date")]
+    [InlineData("sql.Time(0)", IrScalarKind.Time, null, "time(0)")]
+    [InlineData("sql.Time(7)", IrScalarKind.Time, null, "time(7)")]
+    [InlineData("sql.DateTime", IrScalarKind.Datetime, IrFormat.Local, "datetime")]
+    // As DateTime: the driver's SmallDateTime miscounts the days in some zones (MssqlDriverObservationTests).
+    [InlineData("sql.DateTime", IrScalarKind.Datetime, IrFormat.Local, "smalldatetime")]
+    [InlineData("sql.DateTime2(0)", IrScalarKind.Datetime, IrFormat.Local, "datetime2(0)")]
+    [InlineData("sql.DateTime2(7)", IrScalarKind.Datetime, IrFormat.Local, "datetime2(7)")]
+    [InlineData("sql.DateTimeOffset(3)", IrScalarKind.Datetime, IrFormat.Offset, "datetimeoffset(3)")]
+    // A type not spelt as decision 0041 spells it, from IR written by hand: the widest of its kind.
+    [InlineData("sql.Date", IrScalarKind.Date, null, "t")]
+    [InlineData("sql.Time(7)", IrScalarKind.Time, null, "t")]
+    [InlineData("sql.DateTime2(7)", IrScalarKind.Datetime, IrFormat.Local, "t")]
+    [InlineData("sql.DateTimeOffset(7)", IrScalarKind.Datetime, IrFormat.Offset, "t")]
+    public void An_output_date_or_time_is_bound_as_its_own_type_both_ways_and_an_input_one_as_its_text(string driver, IrScalarKind kind, IrFormat? format, string sql)
+    {
+        var type = new IrScalar(kind, format, sql);
+        var ts = Emitted(Procedure("P", [Parameter("@v", type), Parameter("@o", type, output: true), Parameter("@d", type, hasDefault: true, output: true)], Rows));
+
+        Assert.Contains($"  request.input('v', sql.VarChar(sql.MAX), p.v)\n  request.output('o', {driver}, clockTime(p.o))\n  if (p.d !== undefined) request.output('d', {driver}, clockTime(p.d))\n", ts, StringComparison.Ordinal);
+
+        // What comes back is the Date a column gives, which the schema reads as it is.
+        Assert.Contains("checked(POutputSchema, response.output, ", ts, StringComparison.Ordinal);
+        Assert.DoesNotContain("clockTime(", Emitted(Procedure("P", [Parameter("@v", type)], Rows)), StringComparison.Ordinal);
+    }
+
     private static readonly string[] DecimalHelpers = ["decimalText", "moneyBytes", "fromDecimalText", "fromMoneyBytes"];
 
     [Fact]
@@ -461,7 +488,7 @@ public partial class MssqlEmitterTests
     {
         // A procedure that needs every helper, a table-valued parameter's among them, whose function is left out of the names
         // declared; sql and types are imported.
-        var ts = MssqlEmitter.Emit(WithTableValued(Document(Procedure("P", [Parameter("@v", Int), Parameter("@rate", Decimal(38, 30), output: true), Parameter("@total", Money, output: true)], Rows, Json)))).Expected();
+        var ts = MssqlEmitter.Emit(WithTableValued(Document(Procedure("P", [Parameter("@v", Int), Parameter("@rate", Decimal(38, 30), output: true), Parameter("@total", Money, output: true), Parameter("@due", new IrScalar(IrScalarKind.Date, null, "date"), output: true)], Rows, Json)))).Expected();
         var declared = Declarations().Matches(ts).Select(m => m.Groups["name"].Value).Where(n => n is not "p" and not "addLines").Append("sql").Append("types").Order(StringComparer.Ordinal);
 
         Assert.Equal(FunctionPlanner.ModuleNames.Order(StringComparer.Ordinal), declared);

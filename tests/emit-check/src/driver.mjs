@@ -6,12 +6,14 @@
 //
 //   { "module": "<file>.zod.ts" or null,
 //     "setup": ["<batch>", …],
-//     "calls": [{ "name", "parseJson", "batch" or "procedure" with "parameters", and optionally "timeZone" and "check" }] }
+//     "calls": [{ "name", "parseJson", "batch" or "procedure" with "parameters", and optionally "timeZone" and "check" }],
+//     "useUTC": the pool's setting (the driver's own, true, when absent) }
 //
 // A parameter's value is sent as it is, for the driver to choose its type, or given as { "type", "args", "value" } to send it
 // with one of the driver's types, sql[type](...args) with "MAX" for sql.MAX, as a generated function does; a value JSON can't hold is written
 // { "js": "NaN" } (or "Infinity", "-Infinity", "-0"), a bigint { "bigInt": "<digits>" }, a Buffer { "bytes": "<base64>" }, a plain
-// Uint8Array, which a Buffer is, { "uint8Array": "<base64>" }, and a Float32Array { "float32Array": [<numbers>] }. A value
+// Uint8Array, which a Buffer is, { "uint8Array": "<base64>" }, a Float32Array { "float32Array": [<numbers>] }, and a
+// Date of a clock time, whatever the zone, { "clockTime": "<ISO 8601, no offset>" }. A value
 // written { "stringify": <value> } is sent as JSON.stringify's text of that value, its "js" values read first at any depth, as a
 // generated function sends JSON it takes as a value; one written { "number": <number>, "asText": "<text>" } is sent as the text, as a
 // generated function sends a decimal of more than 15 digits; a schema the call "accepts" parses the value itself, and a table's rows as
@@ -41,7 +43,7 @@ import { pathToFileURL } from 'node:url'
 import sql from 'mssql'
 
 const folder = process.argv[2]
-const { module, setup, calls, transaction: inTransaction = true } = JSON.parse(await readFile(path.join(folder, 'driver.json'), 'utf8'))
+const { useUTC, module, setup, calls, transaction: inTransaction = true } = JSON.parse(await readFile(path.join(folder, 'driver.json'), 'utf8'))
 const schemas = module ? await import(pathToFileURL(path.resolve(folder, module)).href) : {}
 
 // The numbers JSON can't hold, by name.
@@ -55,6 +57,17 @@ const revived = (value) =>
         ? numbers[value.js]
         : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, revived(v)]))
       : value
+// A clock time as a generated function sends one: a Date whose local fields are its UTC ones.
+class ClockTime extends Date {
+  getFullYear() { return this.getUTCFullYear() }
+  getMonth() { return this.getUTCMonth() }
+  getDate() { return this.getUTCDate() }
+  getHours() { return this.getUTCHours() }
+  getMinutes() { return this.getUTCMinutes() }
+  getSeconds() { return this.getUTCSeconds() }
+  getMilliseconds() { return this.getUTCMilliseconds() }
+  getTimezoneOffset() { return 0 }
+}
 // The values JSON can't hold, by name.
 const special = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -70,7 +83,9 @@ const special = (value) =>
               ? new Float32Array(value.float32Array)
               : 'asText' in value
                 ? value.asText
-                : BigInt(value.bigInt)
+                : 'clockTime' in value
+                  ? new ClockTime(`${value.clockTime}Z`)
+                  : BigInt(value.bigInt)
     : value
 // A value sent with no type, for the driver to choose one: as it is, but for the markers of a number, a Float32Array and text to
 // stringify, which only a value without a type has had a use for.
@@ -96,7 +111,9 @@ const inZone = (timeZone) => {
 }
 const driverType = (typed) => (typed.args ? sql[typed.type](...typed.args.map((a) => (a === 'MAX' ? sql.MAX : a))) : sql[typed.type])
 
-const pool = await new sql.ConnectionPool(JSON.parse(process.env.HARUSPEX_DRIVER_CONFIG)).connect()
+const config = JSON.parse(process.env.HARUSPEX_DRIVER_CONFIG)
+if (typeof useUTC === 'boolean') config.options.useUTC = useUTC
+const pool = await new sql.ConnectionPool(config).connect()
 // Without one (driver.json's "transaction": false, for a database of the test's own), each statement commits, so a call the server
 // refuses in a way that dooms a transaction leaves the calls after it to run.
 const transaction = inTransaction ? new sql.Transaction(pool) : pool

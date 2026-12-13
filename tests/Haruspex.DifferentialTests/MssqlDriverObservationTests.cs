@@ -325,6 +325,86 @@ public partial class MssqlDriverObservationTests(SqlServerFixture server)
     private static MssqlDriver.Call Taking(string procedure, object? value) =>
         new($"{procedure} {value}", ParseJson: false, Procedure: procedure, Parameters: new Dictionary<string, object?> { ["v"] = value });
 
+    /// <summary>A call of a procedure that sets an <c>OUTPUT</c> parameter bound as one of the driver's types, and what came back in it.</summary>
+    private static MssqlDriver.Call Setting(string procedure, string type, params object[] arguments) =>
+        new($"{procedure} as {type}", ParseJson: false, Procedure: procedure, Parameters: new Dictionary<string, object?> { ["v"] = new MssqlDriver.OutputValue(new(type, arguments)) }, TimeZone: "America/New_York");
+
+    private static string? Back(MssqlDriver.Response response) =>
+        response.Output is { } output ? output.GetProperty("v").GetString() : $"error {response.Error?.Number}";
+
+    [Fact]
+    public async Task A_date_output_parameter_bound_as_text_comes_back_as_text_and_as_its_own_type_as_a_date()
+    {
+        // Why a generated function binds one as its own type, where an input one is sent as text
+        // (docs/decisions/0207-a-date-or-time-output-parameter-is-bound-as-its-own-type.md). A datetime's text has no seconds.
+        (string Sql, string Type, object[] Arguments, string Text, string Date)[] types =
+        [
+            ("date", "Date", [], "2026-11-16", "2026-11-16T00:00:00.000Z"),
+            ("time(7)", "Time", [7], "08:30:15.1230000", "1970-01-01T08:30:15.123Z"),
+            ("smalldatetime", "DateTime", [], "Nov 16 2026  8:30AM", "2026-11-16T08:30:00.000Z"),
+            ("datetime", "DateTime", [], "Nov 16 2026  8:30AM", "2026-11-16T08:30:15.123Z"),
+            ("datetime2(7)", "DateTime2", [7], "2026-11-16 08:30:15.1230000", "2026-11-16T08:30:15.123Z"),
+            ("datetimeoffset(7)", "DateTimeOffset", [7], "2026-11-16 08:30:15.1230000 +00:00", "2026-11-16T08:30:15.123Z"),
+        ];
+        var calls = await MssqlDriver.RunAsync(
+            server,
+            null,
+            [.. types.Select((t, i) => $"CREATE PROCEDURE dbo.obs_driver_date_{i} @v {t.Sql} OUTPUT AS SET @v = '2026-11-16T08:30:15.123';")],
+            [.. types.Select((t, i) => Setting($"dbo.obs_driver_date_{i}", "VarChar", "MAX")), .. types.Select((t, i) => Setting($"dbo.obs_driver_date_{i}", t.Type, t.Arguments))],
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(types.Select(t => t.Text).Concat(types.Select(t => t.Date)), calls.Select(Back));
+    }
+
+    [Fact]
+    public async Task Text_sent_as_one_of_the_driver_s_date_types_is_read_in_the_process_s_zone()
+    {
+        // Why a generated function makes a date of an OUTPUT parameter's text before it binds it: the driver reads the text with Date.parse,
+        // which takes it as local time and keeps no digit past a millisecond, and refuses a time, which Date.parse can't read.
+        static MssqlDriver.Call Sent(string type, string text) =>
+            new(type, ParseJson: false, Procedure: "dbo.obs_driver_moved", Parameters: new Dictionary<string, object?> { ["v"] = new MssqlDriver.Typed(type, text, [7]) }, TimeZone: "America/New_York");
+        var calls = await MssqlDriver.RunAsync(
+            server,
+            null,
+            ["CREATE PROCEDURE dbo.obs_driver_moved @v datetime2(7) AS SELECT CONVERT(varchar(40), @v, 121) AS v;"],
+            [Sent("DateTime2", "2026-11-16T08:30:00.1234567"), Sent("Time", "08:30:00")],
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("2026-11-16 13:30:00.1230000", Held(calls[0]));
+        Assert.Equal("EPARAM", calls[1].Error?.Code);
+    }
+
+    [Fact]
+    public async Task A_wider_or_narrower_date_type_changes_what_an_output_parameter_holds()
+    {
+        // A datetime's .997 is 299 three-hundredths of a second, which datetime2 writes as .9966667; as DateTime it comes back as .997.
+        var datetime = await MssqlDriver.RunAsync(
+            server,
+            null,
+            ["CREATE PROCEDURE dbo.obs_driver_hundredths @v datetime OUTPUT AS SET @v = '2026-11-16T08:30:00.997';"],
+            [Setting("dbo.obs_driver_hundredths", "DateTime"), Setting("dbo.obs_driver_hundredths", "DateTime2", 7)],
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(["2026-11-16T08:30:00.997Z", "2026-11-16T08:30:00.996Z"], datetime.Select(Back));
+
+        // With useUTC off the driver counts a SmallDateTime's days from 1900 in the zone it loaded in, whose offset in Monrovia was 43 minutes and 8
+        // seconds: a midnight arrives as the day before's, without an error, and the first of them all the driver fails to write, having no day before. As
+        // DateTime both arrive whole.
+        static MssqlDriver.Call Sent(string type, string text) =>
+            new(type, ParseJson: false, Procedure: "dbo.obs_driver_slot", Parameters: new Dictionary<string, object?> { ["v"] = new MssqlDriver.Typed(type, new MssqlDriver.ClockTimeValue(text)) }, TimeZone: "Africa/Monrovia");
+        var smalldatetime = await MssqlDriver.RunAsync(
+            server,
+            null,
+            ["CREATE PROCEDURE dbo.obs_driver_slot @v smalldatetime AS SELECT CONVERT(varchar(40), @v, 126) AS v;"],
+            [Sent("DateTime", "2026-11-16T00:00:00"), Sent("DateTime", "1900-01-01T00:00:00"), Sent("SmallDateTime", "2026-11-16T00:00:00"), Sent("SmallDateTime", "1900-01-01T00:00:00")],
+            TestContext.Current.CancellationToken,
+            useUtc: false,
+            startZone: "Africa/Monrovia");
+
+        Assert.Equal(["2026-11-16T00:00:00", "1900-01-01T00:00:00", "2026-11-15T00:00:00"], smalldatetime.Take(3).Select(Held));
+        Assert.Equal(("EREQUEST", null, "Input parameter 'v' could not be validated"), (smalldatetime[3].Error?.Code, smalldatetime[3].Error?.Number, smalldatetime[3].Error?.Message));
+    }
+
     /// <summary>The text a call's one row holds, or the number of the server's error it failed with.</summary>
     private static string? Held(MssqlDriver.Response response) =>
         response.Error is { } error ? $"error {error.Number}" : OnlyRow(response).Row.GetProperty("v").GetString();

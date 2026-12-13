@@ -1,10 +1,14 @@
 namespace Haruspex.Emit.Mssql.Planning;
 
 /// <summary>
-/// What a function does to a number before it binds it, and to what comes back: the helpers it calls, which the printer writes. The
-/// driver writes a decimal as <c>Math.round(value * 10 ** scale)</c>, a double, so one of more digits than a double holds would arrive
-/// as another number. Why: docs/decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md.
+/// What a function does to a value before it binds it, and to what comes back: the helpers it calls, which the printer writes.
 /// </summary>
+/// <remarks>
+/// The driver writes a decimal as <c>Math.round(value * 10 ** scale)</c>, a double, so one of more digits than a double holds would arrive
+/// as another number (docs/decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md). It reads text sent to its date types in the
+/// process's time zone, and sends only milliseconds of it
+/// (docs/decisions/0207-a-date-or-time-output-parameter-is-bound-as-its-own-type.md).
+/// </remarks>
 internal enum Conversion
 {
     /// <summary>The value is bound as it is, and what comes back is read as it is.</summary>
@@ -18,4 +22,10 @@ internal enum Conversion
     /// (observed: <c>MssqlDriverObservationTests.A_money_output_parameter_comes_back_cut_as_text_and_whole_as_its_bytes</c>).
     /// </summary>
     MoneyBytes,
+
+    /// <summary>
+    /// The ISO 8601 text of a date or time as a <c>Date</c> that the driver writes as that clock time, whatever the process's time zone and
+    /// the pool's <c>useUTC</c>; what comes back is the <c>Date</c> a result set's column gives, read as it is.
+    /// </summary>
+    ClockTime,
 }

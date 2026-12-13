@@ -251,6 +251,82 @@ internal static class MssqlPrinter
 
         """;
 
+    /// <summary>
+    /// How a date or time OUTPUT parameter is sent: written when some function has one. What it rests on is the driver's source: with
+    /// <c>useUTC</c> on it reads a date's UTC fields, and with it off its local ones, so the two are made the same; a
+    /// <c>datetimeoffset</c>'s offset it takes from <c>getTimezoneOffset</c>, and the digits past a millisecond from <c>nanosecondDelta</c>, a
+    /// count of seconds. <c>OutputParameterTests</c> holds it to what arrives.
+    /// </summary>
+    private const string ClockTimeSending = """
+
+        /**
+         * A clock time for one of the driver's own date types. The driver sends a Date's fields, its UTC ones or, with the pool's useUTC
+         * off, its local ones, so here the local fields are the UTC ones, and no time zone moves what is sent.
+         */
+        class ClockTime extends Date {
+          /** The digits past a millisecond, in seconds, where the driver looks for them. */
+          readonly nanosecondDelta: number
+          private readonly east: number
+
+          /** east: the minutes the offset sent is east of UTC. */
+          constructor(time: number, nanosecondDelta: number, east: number) {
+            super(time)
+            this.nanosecondDelta = nanosecondDelta
+            this.east = east
+          }
+
+          override getFullYear(): number {
+            return this.getUTCFullYear()
+          }
+
+          override getMonth(): number {
+            return this.getUTCMonth()
+          }
+
+          override getDate(): number {
+            return this.getUTCDate()
+          }
+
+          override getHours(): number {
+            return this.getUTCHours()
+          }
+
+          override getMinutes(): number {
+            return this.getUTCMinutes()
+          }
+
+          override getSeconds(): number {
+            return this.getUTCSeconds()
+          }
+
+          override getMilliseconds(): number {
+            return this.getUTCMilliseconds()
+          }
+
+          override getTimezoneOffset(): number {
+            return -this.east
+          }
+        }
+
+        /**
+         * An ISO 8601 date or time as a ClockTime, for an OUTPUT parameter, which bound as text would come back as text. Text that is
+         * none, a day that doesn't exist, which JavaScript reads as a later one, and an offset past 14 hours become an invalid Date, which the
+         * driver refuses before it sends anything.
+         */
+        function clockTime(value: string | null | undefined): Date | null {
+          if (value === null || value === undefined) return null
+          const parts = /^(?=\d)(\d{4}-\d{2}-\d{2})?T?(?:(\d{2}:\d{2}:\d{2})(?:\.(\d{1,7}))?)?(?:Z|([+-])(\d{2}):(\d{2}))?$/.exec(value)
+          const [, day = '1970-01-01', clock = '00:00:00', fraction = '', sign = '', hours = '0', minutes = '0'] = parts ?? []
+          const digits = fraction.padEnd(7, '0')
+          const text = `${day}T${clock}.${digits.slice(0, 3)}Z`
+          const time = Date.parse(text)
+          const east = (sign === '-' ? -1 : 1) * (Number(hours) * 60 + Number(minutes))
+          const exists = parts !== null && !Number.isNaN(time) && new Date(time).toISOString() === text && Math.abs(east) <= 14 * 60
+          return new ClockTime(exists ? time - east * 60_000 : NaN, Number(`${digits.slice(3)}e-7`), east)
+        }
+
+        """;
+
     /// <summary>The module as text.</summary>
     /// <param name="functions">The functions, in the module's order.</param>
     /// <param name="document">The document they were planned from, whose version and source the header says.</param>
@@ -292,6 +368,8 @@ internal static class MssqlPrinter
             output.Append(DecimalSending);
         if (sent.Contains(Conversion.MoneyBytes))
             output.Append(MoneySending);
+        if (sent.Contains(Conversion.ClockTime))
+            output.Append(ClockTimeSending);
         if (received.Contains(Conversion.Text))
             output.Append(DecimalReading);
         if (received.Contains(Conversion.MoneyBytes))
@@ -497,12 +575,12 @@ internal static class MssqlPrinter
         "(issues) => new ResultError(" + id + ", " + Quoted(part) + ", issues" + (sets ? ", true" : "") + ")";
 
     /// <summary>
-    /// The <c>OUTPUT</c> parameters' values as their schema reads them: as the driver hands them over, but for one bound as text or
-    /// bytes, which is read back as a number. One left out isn't there to read, and must not become a key.
+    /// The <c>OUTPUT</c> parameters' values as their schema reads them: as the driver hands them over, but for a number bound as text
+    /// or bytes, which is read back as one. One left out isn't there to read, and must not become a key.
     /// </summary>
     private static string Received(MssqlFunction function)
     {
-        var read = function.Bindings.Where(b => b is { IsOutput: true, Type.Conversion: not Conversion.None }).Select(b =>
+        var read = function.Bindings.Where(b => b is { IsOutput: true, Type.Conversion: Conversion.Text or Conversion.MoneyBytes }).Select(b =>
         {
             var key = Quoted(b.Key);
             var (name, value) = IrIdentifiers.IsIdentifier(b.Key) ? (b.Key, "response.output." + b.Key) : (key, $"response.output[{key}]");
@@ -517,6 +595,7 @@ internal static class MssqlPrinter
     {
         Conversion.Text => "decimalText",
         Conversion.MoneyBytes => "moneyBytes",
+        Conversion.ClockTime => "clockTime",
         _ => null,
     };
 

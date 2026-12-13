@@ -7,7 +7,8 @@
 //
 //   { "setup": ["<batch>", …],
 //     "calls": [{ "name", "function", "params" (or absent), "parseJson", "db": "transaction" or "untouchable", "timeZone" (or absent) }],
-//     "functions": ["<functions file>", …] (haruspex.mssql.ts when absent) }
+//     "functions": ["<functions file>", …] (haruspex.mssql.ts when absent),
+//     "useUTC": the pool's setting (the driver's own, true, when absent) }
 //
 // Everything runs in one transaction, which is rolled back at the end, and each call is given the transaction as its
 // connection, or, with "untouchable", an object whose request() throws, to prove nothing touched it. A call with a "timeZone" runs
@@ -17,9 +18,10 @@
 // { "parsedFrom": ["<call>", <key or index>, …] } as JSON.parse of the string an earlier call returned at that path, as an
 // application passes on JSON text a result handed it. The connection is given in HARUSPEX_DRIVER_CONFIG.
 //
-// It writes observed.json beside: { "calls": [{ "name", "minutesEast", "value" or "error" }] }, "minutesEast" the offset of the
-// zone the call ran in on 1 July 2026, an error as { "name", "kind", "message",
-// "procedure", "part", "issues", "number", "procName", "isRequestError", "preceding" }: "preceding" the numbers of the server's
+// It writes observed.json beside: { "calls": [{ "name", "minutesEast", "value" and "past", or "error" }] }, "minutesEast" the offset of the
+// zone the call ran in on 1 July 2026, "past" the ten-millionths of a second past a millisecond of each date in the value, which its ISO
+// string leaves out, by its path ("output.at"), and an error as { "name", "kind", "message",
+// "procedure", "part", "issues", "number", "code", "procName", "isRequestError", "preceding" }: "preceding" the numbers of the server's
 // errors the driver's error carries before it (precedingErrors), as for a row a table-valued parameter's type refuses.
 import { register } from 'node:module'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -30,7 +32,7 @@ import sql from 'mssql'
 register('./ts-resolve.mjs', import.meta.url)
 
 const folder = process.argv[2]
-const { setup, calls, functions: files = ['haruspex.mssql.ts'] } = JSON.parse(await readFile(path.join(folder, 'functions.json'), 'utf8'))
+const { setup, calls, functions: files = ['haruspex.mssql.ts'], useUTC } = JSON.parse(await readFile(path.join(folder, 'functions.json'), 'utf8'))
 const functions = {}
 for (const file of files) Object.assign(functions, await import(pathToFileURL(path.resolve(folder, file)).href))
 
@@ -65,6 +67,14 @@ const plain = (value) =>
   JSON.parse(JSON.stringify(value, (_, v) =>
     typeof v === 'bigint' ? v.toString() : v !== null && typeof v === 'object' && v.type === 'Buffer' && Array.isArray(v.data) ? { bytes: Buffer.from(v.data).toString('base64') } : v))
 
+// What a date's ISO string leaves out: the driver keeps the digits past a millisecond beside it, in seconds.
+const past = (value, at = []) =>
+  value instanceof Date
+    ? { [at.join('.')]: Math.round((value.nanosecondsDelta ?? 0) * 1e7) }
+    : value !== null && typeof value === 'object' && !Buffer.isBuffer(value)
+      ? Object.assign({}, ...Object.entries(value).map(([key, held]) => past(held, [...at, key])))
+      : {}
+
 // Sets the process's TZ, or leaves it unset when it was: assigned undefined, it would be the string "undefined", a zone Node reads
 // as UTC, so every call would run in UTC whatever the machine's zone.
 const inZone = (timeZone) => {
@@ -72,7 +82,9 @@ const inZone = (timeZone) => {
   else process.env.TZ = timeZone
 }
 
-const pool = await new sql.ConnectionPool(JSON.parse(process.env.HARUSPEX_DRIVER_CONFIG)).connect()
+const config = JSON.parse(process.env.HARUSPEX_DRIVER_CONFIG)
+if (typeof useUTC === 'boolean') config.options.useUTC = useUTC
+const pool = await new sql.ConnectionPool(config).connect()
 const transaction = new sql.Transaction(pool)
 await transaction.begin()
 const observed = []
@@ -93,6 +105,7 @@ try {
       // no rows is.
       const value = call.params == null ? await fn(db) : await fn(db, argument(call.params))
       entry.value = value === undefined ? null : plain(value)
+      entry.past = past(value)
       returned.set(call.name, entry.value)
     } catch (error) {
       entry.error = {
@@ -103,6 +116,7 @@ try {
         part: error.part ?? null,
         issues: (error.issues ?? []).map((issue) => ({ message: issue.message, path: (issue.path ?? []).map((s) => String(typeof s === 'object' ? s.key : s)) })),
         number: typeof error.number === 'number' ? error.number : null,
+        code: typeof error.code === 'string' ? error.code : null,
         procName: error.procName ?? null,
         isRequestError: error instanceof sql.RequestError,
         preceding: Array.isArray(error.precedingErrors) ? error.precedingErrors.map((e) => e.number) : [],

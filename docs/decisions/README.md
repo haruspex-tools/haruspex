@@ -175,6 +175,7 @@ no record was deleted to make them.
 | [0202](0202-a-decimal-sent-is-held-to-its-places-exactly.md) | 12 Dec 2026 | A decimal sent is held to its places exactly |
 | [0203](0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md) | 13 Dec 2026 | A `json` value's text is checked for what the server was seen to refuse |
 | [0204](0204-a-number-sent-to-a-decimal-is-its-shortest-text.md) | 13 Dec 2026 | A number sent to a decimal is its shortest text |
+| [0207](0207-a-date-or-time-output-parameter-is-bound-as-its-own-type.md) | 13 Dec 2026 | A date or time OUTPUT parameter is bound as its own type |
 
 ## Writing a record
 

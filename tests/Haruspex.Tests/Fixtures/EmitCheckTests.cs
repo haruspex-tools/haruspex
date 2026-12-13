@@ -136,6 +136,25 @@ public class EmitCheckTests
     }
 
     /// <summary>
+    /// Runs the function of <see cref="Dates"/> against a double that keeps what is bound: each date and time <c>OUTPUT</c> parameter is sent as
+    /// a <c>Date</c> the driver writes as that clock time, in whatever zone and with <c>useUTC</c> on or off, or as one the driver refuses
+    /// (<c>src/dates.mjs</c>).
+    /// </summary>
+    [Theory]
+    [InlineData("America/New_York")]
+    [InlineData("Asia/Kathmandu")]
+    public void An_output_date_is_bound_as_its_clock_time_whatever_the_zone(string zone)
+    {
+        EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the functions were not run against a test double");
+        WriteGenerated(RepositoryPaths.EmitCheck);
+        EmitCheckPackage.EnsureInstalled(RepositoryPaths.EmitCheck);
+
+        Assert.True(
+            EmitCheckPackage.TryRun("node", [Path.Combine("src", "dates.mjs")], RepositoryPaths.EmitCheck, new Dictionary<string, string> { ["TZ"] = zone }, out var output, out var why),
+            $"A generated function bound a date wrongly ({why}):\n{output}");
+    }
+
+    /// <summary>
     /// Every fixture's module in <c>generated</c> under <paramref name="package"/>, Zod's and Valibot's, each with the functions that
     /// import it; and, where the package compiles them, each fixture's parity file (<see cref="Parity"/>).
     /// </summary>
@@ -172,6 +191,13 @@ public class EmitCheckTests
             Path.Combine(generated, "decimals.mssql.ts"),
             MssqlEmitter.Emit(Decimals(), new MssqlOptions { SchemaModule = "./decimals.zod.js", IsReserved = TypeScriptNames.IsReserved }).Expected());
         WriteValibot(generated, "decimals", Decimals(), package == RepositoryPaths.EmitCheck);
+
+        // Every date and time type as an OUTPUT parameter, whose ISO text is sent as a Date.
+        File.WriteAllText(Path.Combine(generated, "dates.zod.ts"), ZodEmitter.Emit(Dates()).Expected());
+        File.WriteAllText(
+            Path.Combine(generated, "dates.mssql.ts"),
+            MssqlEmitter.Emit(Dates(), new MssqlOptions { SchemaModule = "./dates.zod.js", IsReserved = TypeScriptNames.IsReserved }).Expected());
+        WriteValibot(generated, "dates", Dates(), package == RepositoryPaths.EmitCheck);
 
         // Procedures named as the module's own helpers and the global types it writes, which must still compile.
         File.WriteAllText(Path.Combine(generated, "names.zod.ts"), ZodEmitter.Emit(HelperNames()).Expected());
@@ -281,6 +307,17 @@ public class EmitCheckTests
         var lower = camel.Select(n => string.Concat(n.Split('_').Select(w => char.ToUpperInvariant(w[0]) + w[1..]))).ToHashSet(StringComparer.Ordinal);
         return document with { Objects = [.. document.Objects.Select(o => lower.Contains(o.Name) ? o with { Name = char.ToLowerInvariant(o.Name[0]) + o.Name[1..] } : o)] };
     }
+
+    /// <summary>The date and time types as <c>OUTPUT</c> parameters, one with a default, beside an input one, which is sent as text.</summary>
+    private static IrDocument Dates() => InferProcedure.Infer(
+        "rota.*",
+        ("schema.sql", "CREATE SCHEMA rota;"),
+        ("shift.sql", """
+            CREATE PROCEDURE rota.shift
+                @day date OUTPUT, @clock time(7) OUTPUT, @slot smalldatetime OUTPUT, @logged datetime OUTPUT,
+                @opened datetime2(7) OUTPUT, @stamped datetimeoffset(7) OUTPUT, @since datetime2(0), @until datetime2(0) = NULL OUTPUT
+            AS SELECT 1 AS n;
+            """));
 
     /// <summary>
     /// Decimals of more than 15 digits and <c>money</c>, in, <c>OUTPUT</c>, <c>OUTPUT</c> with a default, and in a table type's

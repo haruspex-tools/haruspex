@@ -30,8 +30,10 @@ internal static class GeneratedFunctions
     /// shared Zod file beside them, as a config file's <c>split</c> writes them; every module's functions are called.
     /// </param>
     /// <param name="valibot">Whether the schema module is the Valibot one, as <c>"emit": ["valibot", "mssql"]</c> writes it, rather than Zod's.</param>
+    /// <param name="useUtc">The pool's <c>useUTC</c> option, which says whether the driver reads and writes a date's fields in UTC or in the process's zone; null for the driver's own, UTC.</param>
+    /// <param name="startZone">The time zone the process starts in, or null for the machine's: the driver reads some of its zone as it loads, before any call's own.</param>
     public static async Task<IReadOnlyList<Response>> RunAsync(
-        SqlServerFixture server, IrDocument document, IReadOnlyList<string> setup, IReadOnlyList<Call> calls, CancellationToken token, bool strict = false, IrModules? modules = null, ScratchDatabase? committed = null, bool valibot = false)
+        SqlServerFixture server, IrDocument document, IReadOnlyList<string> setup, IReadOnlyList<Call> calls, CancellationToken token, bool strict = false, IrModules? modules = null, ScratchDatabase? committed = null, bool valibot = false, bool? useUtc = null, string? startZone = null)
     {
         await server.RequireAsync();
         EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the generated functions were not run");
@@ -66,7 +68,7 @@ internal static class GeneratedFunctions
                 functions = [.. modules.Names.Select(m => $"{m}.mssql.ts")];
             }
 
-            await File.WriteAllTextAsync(Path.Combine(folder, "functions.json"), JsonSerializer.Serialize(new { setup, calls, functions }, Json), token).ConfigureAwait(false);
+            await File.WriteAllTextAsync(Path.Combine(folder, "functions.json"), JsonSerializer.Serialize(new { setup, calls, functions, useUTC = useUtc }, Json), token).ConfigureAwait(false);
 
             if (committed is not null)
             {
@@ -83,7 +85,7 @@ internal static class GeneratedFunctions
                     "node",
                     [Path.Combine("src", "functions.mjs"), folder],
                     RepositoryPaths.EmitCheck,
-                    new Dictionary<string, string> { ["HARUSPEX_DRIVER_CONFIG"] = config },
+                    startZone is null ? new() { ["HARUSPEX_DRIVER_CONFIG"] = config } : new Dictionary<string, string> { ["HARUSPEX_DRIVER_CONFIG"] = config, ["TZ"] = startZone },
                     out var output,
                     out var why),
                 $"The generated functions' script failed ({why}):\n{output}");
@@ -118,15 +120,18 @@ internal static class GeneratedFunctions
 
 #pragma warning disable CA1812 // Made by the JSON reader, from what the script wrote, never by code.
 
-    /// <summary>What a call returned, as JSON holds it, or what it threw, and the offset from UTC of the zone it ran in on 1 July 2026, in minutes east.</summary>
-    public sealed record Response(string Name, JsonElement? Value, Failure? Error, int MinutesEast);
+    /// <summary>
+    /// What a call returned, as JSON holds it, or what it threw, and the offset from UTC of the zone it ran in on 1 July 2026, in minutes
+    /// east. <paramref name="Past"/> holds what a date's JSON leaves out: the ten-millionths of a second past its millisecond, by its path (<c>output.at</c>).
+    /// </summary>
+    public sealed record Response(string Name, JsonElement? Value, Failure? Error, int MinutesEast, IReadOnlyDictionary<string, int>? Past = null);
 
     /// <summary>
     /// An error a function threw: its name and kind, the procedure and part a haruspex error names with its issues, and the
-    /// number and procedure the driver's own error carries, and the numbers of the server's errors it carries before it.
+    /// number, code and procedure the driver's own error carries, and the numbers of the server's errors it carries before it.
     /// </summary>
     public sealed record Failure(
-        string Name, string? Kind, string Message, string? Procedure, string? Part, IReadOnlyList<Issue> Issues, int? Number, string? ProcName, bool IsRequestError, IReadOnlyList<int> Preceding);
+        string Name, string? Kind, string Message, string? Procedure, string? Part, IReadOnlyList<Issue> Issues, int? Number, string? Code, string? ProcName, bool IsRequestError, IReadOnlyList<int> Preceding);
 
     /// <summary>One issue a schema found: its message, and where, as keys.</summary>
     public sealed record Issue(string Message, IReadOnlyList<string> Path);

@@ -42,6 +42,13 @@ parameter till.find_products @name at procedures/find_products.sql:3:5
 parameter till.find_products @sku at procedures/find_products.sql:4:5
 parameter till.grade_of @tag at procedures/grade_of.sql:4:5
 parameter till.grade_of @tags at procedures/grade_of.sql:3:5
+parameter till.next_shift @clocked_at at procedures/next_shift.sql:9:5
+parameter till.next_shift @day at procedures/next_shift.sql:4:5
+parameter till.next_shift @logged_at at procedures/next_shift.sql:5:5
+parameter till.next_shift @opened_at at procedures/next_shift.sql:3:5
+parameter till.next_shift @rota_slot at procedures/next_shift.sql:6:5
+parameter till.next_shift @stamped_at at procedures/next_shift.sql:8:5
+parameter till.next_shift @till_time at procedures/next_shift.sql:7:5
 parameter till.price_band @fee at procedures/price_band.sql:6:5
 parameter till.price_band @highest at procedures/price_band.sql:4:5
 parameter till.price_band @lowest at procedures/price_band.sql:3:5
@@ -69,6 +76,7 @@ procedure till.echo_echoes at procedures/echo_echoes.sql:2:1
 procedure till.echo_readings at procedures/echo_readings.sql:2:1
 procedure till.find_products at procedures/find_products.sql:2:1
 procedure till.grade_of at procedures/grade_of.sql:2:1
+procedure till.next_shift at procedures/next_shift.sql:2:1
 procedure till.price_band at procedures/price_band.sql:2:1
 procedure till.ring_up at procedures/ring_up.sql:2:1
 procedure till.shift_times at procedures/shift_times.sql:2:1

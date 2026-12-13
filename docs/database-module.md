@@ -116,6 +116,15 @@ the text JavaScript writes the number as, because the driver would send some of 
 `OUTPUT` parameter comes back as is read as a number again ([decision 0204](decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md)).
 Sending either to a column encrypted with Always Encrypted has not been tried.
 
+A date or time is sent as its text, but for an `OUTPUT` parameter, which would come back as text: that one takes the same ISO 8601 string and is bound as its own
+type, `sql.DateTime2(7)` for a `datetime2(7)`, and comes back as the `Date` a column of the type gives
+([decision 0207](decisions/0207-a-date-or-time-output-parameter-is-bound-as-its-own-type.md)).
+
+> **Upgrading mssql with a date or time `OUTPUT` parameter.** To send the string's clock time whatever the process's time zone, the function relies on how the driver
+> reads a `Date`, which the driver doesn't document. A version that reads one in another way could change what the procedure is given without an error. Every value
+> tried arrived right in mssql 10.0.6, 11.0.3, 12.0.0, 12.7.14 and 12.8.4. With another version, call one such procedure in a process whose `TZ` isn't UTC and
+> compare what it stores. Input parameters, which are sent as text, don't depend on it.
+
 Every parameter accepts `null`, since a procedure can't declare one `NOT NULL`. One with a default may be
 left out, and it is then not sent at all, so that its default applies.
 
@@ -343,7 +352,8 @@ is what the function reads, and it must have all three of the driver's fields:
   makes of it). The function reads the sets from here, never from `recordset`, the first set alone, which hand-written
   doubles often give instead: with only `recordset`, every call fails before any schema is applied;
 - `output`: the `OUTPUT` parameters, by their declared names, `{}` when there are none. The driver hands a decimal of more than 15 digits over
-  as text, `'0.50'`, and `money` as a `Buffer` of 8 bytes, which the function reads as numbers. A double may give the plain number;
+  as text, `'0.50'`, and `money` as a `Buffer` of 8 bytes, which the function reads as numbers. A double may give the plain number.
+  A date or time is a `Date`, as in a row;
 - `returnValue`: the return code, 0 unless the test is about another.
 
 Typing the result as the driver's `IProcedureResult` makes the compiler ask for each. A double for a procedure with an `OUTPUT`

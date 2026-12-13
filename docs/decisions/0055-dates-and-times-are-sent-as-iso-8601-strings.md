@@ -2,6 +2,9 @@
 
 **Date:** 16 Nov 2026
 
+**Amended by** [decision 0207](0207-a-date-or-time-output-parameter-is-bound-as-its-own-type.md): an `OUTPUT` parameter takes the same strings, and is bound as the
+driver's own type, since as text it would come back as text.
+
 **Decision.** A date or time parameter accepts an ISO 8601 string of exactly the form its type holds, and the client sends it
 as text, for SQL Server to convert. Each type has its form:
 - `date`: `2026-11-16`;

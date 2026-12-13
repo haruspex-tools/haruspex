@@ -13,7 +13,7 @@ internal static class FunctionPlanner
     /// The names the module binds besides its functions and what it imports, which no function may take. The printer writes them
     /// (<c>MssqlPrinter</c>); a test holds the two lists together.
     /// </summary>
-    public static IReadOnlyList<string> ModuleNames { get; } = ["sql", "types", "Queryable", "Issue", "ParameterError", "ResultError", "Checks", "checked", "where", "forJson", "readJson", "readRows", "table", "cell", "decimalText", "moneyBytes", "fromDecimalText", "fromMoneyBytes"];
+    public static IReadOnlyList<string> ModuleNames { get; } = ["sql", "types", "Queryable", "Issue", "ParameterError", "ResultError", "Checks", "checked", "where", "forJson", "readJson", "readRows", "table", "cell", "decimalText", "moneyBytes", "fromDecimalText", "fromMoneyBytes", "ClockTime", "clockTime"];
 
     /// <summary>
     /// The names <c>sp_executesql</c> gives its own parameters, which a query file's parameters, passed to it by name beside them,

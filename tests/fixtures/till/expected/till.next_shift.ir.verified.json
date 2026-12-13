@@ -1,0 +1,226 @@
+{
+  "irVersion": "0.46",
+  "source": {
+    "dialect": "tsql",
+    "files": {
+      "procedures/next_shift.sql": "82cb30d87bd1cbd30433b5965286d8c8702af54df9fd529b407f87248deb21e6"
+    }
+  },
+  "objects": [
+    {
+      "id": "till.next_shift",
+      "name": "NextShift",
+      "kind": "procedure",
+      "at": "procedures/next_shift.sql:2:1",
+      "returnsCode": false,
+      "parameters": [
+        {
+          "name": "@opened_at",
+          "type": {
+            "kind": "datetime",
+            "format": "local",
+            "sql": "datetime2(0)"
+          },
+          "hasDefault": false,
+          "output": true
+        },
+        {
+          "name": "@day",
+          "type": {
+            "kind": "date",
+            "sql": "date"
+          },
+          "hasDefault": true,
+          "output": true
+        },
+        {
+          "name": "@logged_at",
+          "type": {
+            "kind": "datetime",
+            "format": "local",
+            "sql": "datetime"
+          },
+          "hasDefault": true,
+          "output": true
+        },
+        {
+          "name": "@rota_slot",
+          "type": {
+            "kind": "datetime",
+            "format": "local",
+            "sql": "smalldatetime"
+          },
+          "hasDefault": true,
+          "output": true
+        },
+        {
+          "name": "@till_time",
+          "type": {
+            "kind": "time",
+            "sql": "time(3)"
+          },
+          "hasDefault": true,
+          "output": true
+        },
+        {
+          "name": "@stamped_at",
+          "type": {
+            "kind": "datetime",
+            "format": "offset",
+            "sql": "datetimeoffset(7)"
+          },
+          "hasDefault": true,
+          "output": true
+        },
+        {
+          "name": "@clocked_at",
+          "type": {
+            "kind": "datetime",
+            "format": "local",
+            "sql": "datetime2(7)"
+          },
+          "hasDefault": true,
+          "output": true
+        }
+      ],
+      "results": [
+        {
+          "encoding": "rowset",
+          "type": {
+            "kind": "array",
+            "items": {
+              "ref": "NextShiftRow"
+            }
+          },
+          "mayBeAbsent": false,
+          "mayBeMissing": false,
+          "cardinality": "one"
+        }
+      ]
+    }
+  ],
+  "types": {
+    "NextShiftRow": {
+      "kind": "object",
+      "identity": {
+        "procedure": "till.next_shift",
+        "path": "results[0][]"
+      },
+      "fields": [
+        {
+          "name": "opened_at",
+          "type": {
+            "kind": "datetime",
+            "format": "local",
+            "sql": "datetime2(0)"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "@opened_at"
+            }
+          ]
+        },
+        {
+          "name": "day",
+          "type": {
+            "kind": "date",
+            "sql": "date"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "@day"
+            }
+          ]
+        },
+        {
+          "name": "logged_at",
+          "type": {
+            "kind": "datetime",
+            "format": "local",
+            "sql": "datetime"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "@logged_at"
+            }
+          ]
+        },
+        {
+          "name": "rota_slot",
+          "type": {
+            "kind": "datetime",
+            "format": "local",
+            "sql": "smalldatetime"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "@rota_slot"
+            }
+          ]
+        },
+        {
+          "name": "till_time",
+          "type": {
+            "kind": "time",
+            "sql": "time(3)"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "@till_time"
+            }
+          ]
+        },
+        {
+          "name": "stamped_at",
+          "type": {
+            "kind": "datetime",
+            "format": "offset",
+            "sql": "datetimeoffset(7)"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "@stamped_at"
+            }
+          ]
+        },
+        {
+          "name": "clocked_at",
+          "type": {
+            "kind": "datetime",
+            "format": "local",
+            "sql": "datetime2(7)"
+          },
+          "presence": "always",
+          "nullable": true,
+          "nullableBecause": [
+            {
+              "rule": "parameter",
+              "at": "@clocked_at"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "unknowns": [],
+  "overrides": [],
+  "folds": {}
+}

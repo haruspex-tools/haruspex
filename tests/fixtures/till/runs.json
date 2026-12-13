@@ -31,6 +31,21 @@
       "procedure": "till.shift_times",
       "parameters": { "@day": "0001-01-01", "@opened_at": "0001-01-01T00:00:00", "@clocked_at": "2026-11-16T08:30:00.1234567" }
     },
+    {
+      "name": "next_shift, every type",
+      "procedure": "till.next_shift",
+      "parameters": {
+        "@day": "2026-11-16", "@opened_at": "2026-11-16T08:30:00", "@logged_at": "2026-11-16T08:30:00.997",
+        "@rota_slot": "2026-11-16T09:00:00", "@till_time": "08:30:00.125", "@stamped_at": "2026-11-16T08:30:00.1234567+05:30",
+        "@clocked_at": "2026-11-16T08:30:00.1234567"
+      }
+    },
+    {
+      "name": "next_shift, nulls",
+      "procedure": "till.next_shift",
+      "parameters": { "@day": null, "@opened_at": null, "@logged_at": null, "@rota_slot": null, "@till_time": null, "@stamped_at": null, "@clocked_at": null }
+    },
+    { "name": "next_shift, the opening alone", "procedure": "till.next_shift", "parameters": { "@opened_at": "0001-01-01T00:00:00" } },
     { "name": "price_band, a null rate", "procedure": "till.price_band", "parameters": { "@lowest": 1, "@rate": null } },
     { "name": "shift_times, nulls", "procedure": "till.shift_times", "parameters": { "@day": null, "@opened_at": null } },
     { "name": "ring_up, nulls", "procedure": "till.ring_up", "parameters": { "@product_id": 1, "@quantity": 1, "@basket_id": null, "@discount": null, "@gift": null } },
