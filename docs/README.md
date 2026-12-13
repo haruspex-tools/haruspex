@@ -25,7 +25,8 @@ What every project needs to get typed results. Read in order, these give a worki
    their options, the environment variables they read and their exit codes; [the CLI's README](../src/Haruspex.Cli/README.md)
    for what a run guarantees; and [the diagnostics](diagnostics/README.md), when it reports a problem: each code has a page
    saying what it means and what to do.
-7. [What haruspex models](coverage.md), to see before you start whether your procedures use something it reads as unknown.
+7. [Upgrading haruspex](upgrading.md), when a new version is out: the steps, and what each release changes.
+8. [What haruspex models](coverage.md), to see before you start whether your procedures use something it reads as unknown.
 
 ### Advanced features
 
@@ -72,6 +73,8 @@ links to is the one place that describes it.
 - **A test runs a function without a database:** [a test double](database-module.md#testing-with-a-double).
 - **The application calls the driver itself:** [the schemas alone](database-module.md#calling-the-driver-yourself), or
   `"json-schema"` in [`emit`](configuration.md#what-is-written-emit) for another language.
+- **The code haruspex writes isn't the code you want**, or is in the wrong language: [write a backend](writing-a-backend.md) that
+  reads the IR.
 - **The application's step should account for every key of a row:**
   [the mapping helper](layers.md#a-mapper-that-accounts-for-every-key).
 
@@ -89,6 +92,8 @@ links to is the one place that describes it.
    lost.
 6. [What an upgrade can change](versioning.md): what each kind of release may change in the generated code and the IR, from 1.0.
    Each release's [notes](releases/README.md) name the rules that changed what it claims.
+   [The SQL Server versions observed](sql-server-versions.md) says which server the rules were seen on, and what differs between
+   its compatibility levels.
 7. [Support](../SUPPORT.md) and [security](../SECURITY.md): there is no support commitment, and the tool reads source files
    only.
 
@@ -137,9 +142,12 @@ A few words have a fixed meaning everywhere in the documentation.
 | [The guide](internals/README.md) | How haruspex works and why a static analyser is built this way, in twelve chapters. |
 | [Architecture](architecture.md) | The layers, one project each, and what each may know; held to the code by a test. |
 | [What an upgrade can change](versioning.md) | What haruspex's version numbers promise from 1.0: its own choices change only in a major version, the claims in a minor one, and the IR's versions follow a rule of their own; and how you find out what changed. |
+| [Upgrading haruspex](upgrading.md) | The steps from one version to a later one, which a test runs, and what each release changes in the config file, the command line, the IR and the generated code. |
+| [The SQL Server versions observed](sql-server-versions.md) | Which SQL Server the tests ran, at which compatibility levels, and what differs between the levels; its tables are held to the server by a test. |
 | [Decisions](decisions/README.md) | Each design decision, with its context, the alternatives and why they lost. |
 | [Release notes](releases/README.md) | What each release does and doesn't do, and its "Type changes": every rule that changed what haruspex claims. |
 | [The IR's format](../src/Haruspex.Ir/README.md) | `haruspex.ir.json`, the record of what was inferred and why, with its [JSON Schema](../schemas/ir/README.md). |
+| [Writing a backend](writing-a-backend.md) | Turning the IR into code of your own, with the npm package that reads it: the rules a backend keeps, and a whole one in a file. |
 | [The example application](../examples/greenhouse/README.md) | A TypeScript application calling its procedures through a generated module, compiled in CI. |
 | [Contributing](../CONTRIBUTING.md) | How to build, test and change haruspex, and the rules every change keeps. |
 | [Agent conventions](../AGENTS.md) | The extra rules for coding agents working in the repository. |

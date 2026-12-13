@@ -27,8 +27,16 @@ or 170. Any other value is an error at the setting ([HAR3005](../diagnostics/HAR
 0067 and 0201. The tests that observe the server's rules were run again in databases at each level from 100 to 160, to find what
 else differs.
 
-**What wasn't observed.** CLR functions weren't observed at 100 to 120 or at 140 to 160, below the server's default level, 170. At
-130 the claims made of them held. Nothing haruspex claims of one is known to rest on the level, and no test shows that it doesn't.
+**What wasn't observed.** Three groups of tests are missing from those runs, so what they observe is known at 170, the server's
+default, and at no other level but as said here. Corrected on 13 Dec 2026: this named only the first.
+- **CLR functions** were observed below 170 only at 130, where the claims made of them held.
+- **Values the server may compute again** ([decision 0150](0150-a-value-the-server-may-compute-again-is-proved-by-no-filter.md))
+  were observed below 170 only at 130, by a copy of the tests that makes its rows without `GENERATE_SERIES`, which 130 lacks. Two
+  of them expect a NULL that 130 doesn't return, where haruspex claims only that the value may be NULL.
+- **Full-text search** has no observation on record below 170.
+
+Nothing haruspex claims of these is known to rest on the level, and no test shows that it doesn't. In the other tests, one that
+meets a statement the level refuses stops there, and says nothing of what it would have checked next.
 
 **Context.** What some functions and expressions give depends on the level, and a folder of scripts records none, so a folder's
 owner could say it only by writing a project file around the scripts.

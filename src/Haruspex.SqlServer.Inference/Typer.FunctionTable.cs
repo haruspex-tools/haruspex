@@ -90,6 +90,40 @@ internal sealed partial class Typer
 
     private const string FuzzyRefusals = "The_fuzzy_matching_functions_refuse_max_strings_of_two_kinds_other_types_and_a_sql_collation";
 
+    private const string BitsKept = "The_bit_functions_keep_their_values_type_and_are_null_only_for_a_null_argument";
+
+    private const string BitRefusals = "The_bit_functions_refuse_what_they_cannot_read_and_fail_outside_a_values_bits";
+
+    private const string StillFails = "A_bit_or_base64_call_that_fails_is_an_error_in_a_conversion_a_null_test_and_a_taken_branch";
+
+    private const string BitLevels = "The_bit_base64_and_collation_functions_are_there_at_every_compatibility_level";
+
+    private const string Products = "Product_is_typed_by_its_argument_and_a_decimal_with_places_has_6";
+
+    private const string ProductNulls = "Product_past_its_type_is_null_or_a_wrong_value_by_the_order_of_its_rows";
+
+    private const string ProductRefusals = "Product_and_the_approximate_percentiles_refuse_what_they_cannot_read";
+
+    private const string Approximate = "The_approximate_percentiles_are_float_or_their_argument_and_null_over_no_values";
+
+    private const string ApproximateLevels = "Product_is_there_at_every_compatibility_level_and_the_approximate_percentiles_from_110";
+
+    private const string ApproximateOnce = "The_approximate_percentiles_differ_between_computations_and_a_query_computes_each_once";
+
+    private const string ApproximateGroups = "An_approximate_percentile_of_a_rollup_cube_or_grouping_set_may_be_another_groups_value";
+
+    private const string Places = "Cume_dist_and_percent_rank_are_floats_from_0_to_1_and_never_null";
+
+    private const string PlaceRefusals = "Cume_dist_and_percent_rank_refuse_an_argument_a_frame_and_a_window_without_order";
+
+    private const string Parsing = "Parse_is_the_target_type_and_null_only_for_null_text_and_try_parse_also_for_text_it_cannot_read";
+
+    private const string ParsedRefusals = "Parse_and_try_parse_refuse_other_targets_and_anything_but_characters";
+
+    private const string ParsedCultures = "A_null_culture_is_an_error_for_parse_and_try_parse_never_null";
+
+    private const string TimeZones = "The_servers_time_zone_is_nvarchar_128_and_no_null_was_seen_on_linux";
+
     private const string FuzzyLevels = "The_fuzzy_matching_functions_need_no_preview_features_and_are_there_at_every_compatibility_level";
 
     private const string FuzzyMaximum = "Edit_distance_past_a_maximum_from_0_is_one_more_than_it_and_a_negative_one_is_ignored";
@@ -307,6 +341,7 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.SysUtcDateTime, (0, 0), "datetime2(7), never null", [], [Now], (a, e, s) => a.Typed(new ScalarType(BuiltInType.DateTime2, Precision: 7), [], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.SysDateTimeOffset, (0, 0), "datetimeoffset(7), never null", [], [Now], (a, e, s) => a.Typed(new ScalarType(BuiltInType.DateTimeOffset, Precision: 7), [], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.CurrentTimestamp, null, "datetime, never null", [], [Now], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.DateTime), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.CurrentDate, null, "date, never null", [], [Now], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Date), [], e), readsOnlyItsArguments: false),
 
         // ---- strings ----
         Typing(ScalarFunctions.LTrim, (1, 2), "the string's length, varying", [], [Trims], (a, e, s) => a.Trim(Call(e), Call(e).Parameters[0], Call(e).Parameters.Count == 2 ? Call(e).Parameters[1] : null, s)),
@@ -379,6 +414,8 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.Convert, null, "the target type, whatever the style; null when the style is", [ArithmeticOverflow, IrNullRule.PrecisionLoss, IrNullRule.NullLiteral], ["Cast_and_convert_are_of_the_target_type_whatever_the_style", "A_null_style_makes_convert_and_try_convert_null_whatever_they_convert", LostPrecision], (a, e, s) => a.Cast(((ConvertCall)e).DataType, ((ConvertCall)e).Parameter, e, s, style: ((ConvertCall)e).Style)),
         Typing(ScalarFunctions.TryCast, null, "the target type", [FailedConversion, IrNullRule.PrecisionLoss, IrNullRule.NullLiteral], ["Try_cast_and_try_convert_are_null_when_the_conversion_fails", LostPrecisionUnderTry], (a, e, s) => a.Cast(((TryCastCall)e).DataType, ((TryCastCall)e).Parameter, e, s, attempt: true)),
         Typing(ScalarFunctions.TryConvert, null, "the target type, whatever the style; null when the style is", [FailedConversion, IrNullRule.PrecisionLoss, IrNullRule.NullLiteral], ["Try_cast_and_try_convert_are_null_when_the_conversion_fails", "A_null_style_makes_convert_and_try_convert_null_whatever_they_convert", LostPrecisionUnderTry], (a, e, s) => a.Cast(((TryConvertCall)e).DataType, ((TryConvertCall)e).Parameter, e, s, style: ((TryConvertCall)e).Style, attempt: true)),
+        Typing(ScalarFunctions.Parse, null, "the target type, a decimal as numeric; a null culture is an error", [], [Parsing, ParsedRefusals, ParsedCultures], (a, e, s) => a.Parsed(((ParseCall)e).DataType, ((ParseCall)e).StringValue, ((ParseCall)e).Culture, e, s, attempt: false)),
+        Typing(ScalarFunctions.TryParse, null, "the target type, a decimal as numeric; a null culture is an error", [FailedConversion], [Parsing, ParsedRefusals, ParsedCultures], (a, e, s) => a.Parsed(((TryParseCall)e).DataType, ((TryParseCall)e).StringValue, ((TryParseCall)e).Culture, e, s, attempt: true)),
         Typing(ScalarFunctions.IsNull, (2, 2), "the first argument's type", [ArithmeticOverflow, IrNullRule.PrecisionLoss], ["Isnull_converts_its_second_argument_to_the_firsts_type_cutting_a_string_short", Coalescing, LostPrecision], (a, e, s) => a.IsNull(Call(e), s), otherForms: OtherForms.ExpressionNotModelled),
         Typing(ScalarFunctions.Coalesce, null, "the type of highest precedence over its arguments, or of the argument the server folds to", [ArithmeticOverflow, ReadTwice, IrNullRule.ComputedAgain, IrNullRule.NullLiteral], [Coalescing, "Coalesce_folds_to_its_first_constant_other_than_null_or_to_its_one_argument_left", "Coalesce_reads_a_subquery_twice_so_it_can_be_null_where_isnull_cannot", "Coalesce_of_a_column_a_marked_clr_function_computes_can_be_null", "Assigned_to_a_variable_coalesce_and_case_over_json_are_the_same_text_whether_or_not_the_server_folds_them"], (a, e, s) => a.Coalesce((CoalesceExpression)e, s)),
         Typing(ScalarFunctions.NullIf, null, "the first argument's type", [NullWhenEqual], ["Nullif_is_its_first_arguments_type_but_an_integer_literal_is_the_smallest_integer_holding_it"], (a, e, s) => a.NullIf((NullIfExpression)e, s)),
@@ -392,7 +429,7 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.JsonValue, (2, 2), "nvarchar(4000), or the text of what JSON of known shape holds at its path", [JsonNullOrAbsent], ["Json_value_is_nvarchar_4000_and_null_for_a_json_null_a_missing_path_an_object_or_a_long_string", "Json_value_over_json_built_here_gives_its_scalars_as_text", "Json_value_gives_null_for_what_it_cannot_return_under_lax_and_errs_under_strict", Refusals], (a, e, s) => a.RefusedJsonDocument(Call(e), s) ?? a.TracedJsonValue(Call(e), s) ?? a.JsonValue(Call(e))),
         Typing(ScalarFunctions.JsonQuery, (1, 2), "the JSON it is given, or the object or array at its path, as JSON; unknown WITH ARRAY WRAPPER", [JsonNullOrAbsent], ["Under_json_query_coalesce_case_and_isnull_with_a_json_literal_give_the_json_of_the_branch_taken", "Json_query_with_a_path_gives_the_object_or_array_there_and_null_under_lax_for_anything_else", "Json_query_with_array_wrapper_wraps_what_it_finds_in_an_array_a_scalar_at_a_path_too"], (a, e, s) => a.JsonQueryCall(Call(e), s), readsOnlyItsArguments: false, otherForms: OtherForms.ExpressionNotModelled),
         Typing(ScalarFunctions.JsonObject, null, "an object of its keys, never null", [], ["Json_object_writes_a_repeated_literal_key_twice", "A_json_constructor_returning_json_is_the_constructor", "A_constructor_keeps_or_drops_nulls_by_its_option"], (a, e, s) => a.Constructor(Call(e), s, ScalarFunctions.JsonObject), readsOnlyItsArguments: false, reads: Clause.KeyValuePairs | Clause.NullOnNull | Clause.Returning),
-        Typing(ScalarFunctions.JsonArray, null, "an array or tuple of its values, never null", [], ["An_aggregate_over_no_rows_is_null_not_empty", "A_json_constructor_returning_json_is_the_constructor", "A_constructor_keeps_or_drops_nulls_by_its_option"], (a, e, s) => a.Constructor(Call(e), s, ScalarFunctions.JsonArray), readsOnlyItsArguments: false, reads: Clause.NullOnNull | Clause.Returning),
+        Typing(ScalarFunctions.JsonArray, null, "an array or tuple of its values, never null", [], ["A_json_constructor_returning_json_is_the_constructor", "A_constructor_keeps_or_drops_nulls_by_its_option"], (a, e, s) => a.Constructor(Call(e), s, ScalarFunctions.JsonArray), readsOnlyItsArguments: false, reads: Clause.NullOnNull | Clause.Returning),
 
         Typing(ScalarFunctions.IsJson, (1, 2), "int, 0 or 1", [], [Tests, ZeroOrOne], (a, e, s) => Within(a.IsJson(Call(e), s), 0, 1, "ISJSON")),
         Typing(ScalarFunctions.NewId, (0, 0), "uniqueidentifier, never null", [], [Tests], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.UniqueIdentifier), [], e), readsOnlyItsArguments: false),
@@ -408,6 +445,18 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.RegexpSubstr, (2, 6), "the string's length, varying", [OutOfRange, ArithmeticOverflow], [Expressions, "Regexp_substr_is_its_strings_length_varying_and_null_when_nothing_matches"], (a, e, s) => a.RegexpSubstr(Call(e), s)),
         Typing(ScalarFunctions.RegexpInstr, (2, 7), "int, from 0", [ArithmeticOverflow], [Expressions, Matches], (a, e, s) => Within(a.RegexpPosition(Call(e), s, ScalarFunctions.RegexpInstr), 0, int.MaxValue, "REGEXP_INSTR")),
         Typing(ScalarFunctions.RegexpCount, (2, 4), "int, from 0", [ArithmeticOverflow], [Expressions, Matches], (a, e, s) => Within(a.RegexpPosition(Call(e), s, ScalarFunctions.RegexpCount), 0, int.MaxValue, "REGEXP_COUNT")),
+        Typing(ScalarFunctions.RegexpLike, null, "not modelled: a condition, refused as a value", [], ["Regexp_like_is_a_condition_refused_as_a_value"], (a, e, s) => a.NotModelled(e, "REGEXP_LIKE is a condition, as in WHERE or CASE WHEN, and the server refuses it as a value (156)."), readsOnlyItsArguments: false),
+
+        // ---- bits, Base64 and collations (Typer.BitsAndBase64.cs) ----
+        Typing(ScalarFunctions.LeftShift, (2, 2), "its value's type, varbinary(8000) of a max", [], [BitsKept, BitRefusals, BitLevels], (a, e, s) => a.BitsChanged(Call(e), s)),
+        Typing(ScalarFunctions.RightShift, (2, 2), "its value's type, varbinary(8000) of a max", [], [BitsKept, BitRefusals, BitLevels], (a, e, s) => a.BitsChanged(Call(e), s)),
+        Typing(ScalarFunctions.BitCount, (1, 1), "bigint, from 0 to its value's bits", [], ["Bit_count_is_a_bigint_from_0_to_the_bits_its_value_has", BitRefusals, BitLevels], (a, e, s) => a.BitCount(Call(e), s)),
+        Typing(ScalarFunctions.GetBit, (2, 2), "bit", [], [BitsKept, BitRefusals, StillFails, BitLevels], (a, e, s) => a.BitAt(Call(e), s)),
+        Typing(ScalarFunctions.SetBit, (2, 3), "its value's type, varbinary(8000) of a max", [], [BitsKept, BitRefusals, StillFails, BitLevels], (a, e, s) => a.BitsChanged(Call(e), s)),
+        Typing(ScalarFunctions.Base64Encode, (1, 2), "varchar(8000), max of a value that may pass 6,000 bytes", [], ["Base64_encode_is_varchar_8000_or_max_past_6000_bytes_and_reads_a_null_flag_as_0", BitLevels], (a, e, s) => a.Base64Encode(Call(e), s)),
+        Typing(ScalarFunctions.Base64Decode, (1, 1), "varbinary(8000), max of max", [], ["Base64_decode_is_varbinary_8000_or_max_and_text_that_is_not_base64_is_an_error", StillFails, BitLevels], (a, e, s) => a.Base64Decode(Call(e), s)),
+        Typing(ScalarFunctions.TertiaryWeights, (1, 1), "varbinary, two bytes for each of its string's length", [OutOfRange], ["Tertiary_weights_is_two_bytes_a_character_and_null_unless_its_collation_has_them", BitLevels], (a, e, s) => a.TertiaryWeights(Call(e), s)),
+        Typing(ScalarFunctions.CollationProperty, null, "not modelled: sql_variant", [], ["Collationproperty_is_sql_variant", BitLevels], (a, e, s) => a.Variant(e)),
 
         // ---- formatting, checksums and tests (Typer.Formatting.cs) ----
         Typing(ScalarFunctions.Format, (2, 3), "nvarchar(4000)", [OutOfRange], [Formatted, "Format_refuses_a_value_that_is_not_a_number_or_a_date_and_a_format_or_culture_that_is_not_a_string", Levels], (a, e, s) => a.Format(Call(e), s)),
@@ -418,6 +467,7 @@ internal sealed partial class Typer
         // ---- JSON paths and UNISTR (Typer.JsonPaths.cs, Typer.StringFunctions.cs) ----
         Typing(ScalarFunctions.JsonPathExists, (2, 2), "int, 0 or 1", [], ["Json_path_exists_is_an_int_of_0_or_1_and_null_only_for_a_null_document", PathLevels], (a, e, s) => Within(a.JsonPathExists(Call(e), s), 0, 1, "JSON_PATH_EXISTS")),
         Typing(ScalarFunctions.JsonModify, (3, 3), "nvarchar(max) holding JSON, json of a json document, nested as JSON; the document's shape with the value written, where both are known", [], ["Json_modify_is_nvarchar_max_or_json_of_a_json_document_and_null_only_for_a_null_document", "Json_modify_nests_as_json_in_for_json_and_the_constructors_but_not_through_a_variable", "Json_modify_replaces_a_key_in_its_place_and_adds_a_new_one_at_the_end_of_its_object", PathLevels], (a, e, s) => a.JsonModify(Call(e), s)),
+        Typing(ScalarFunctions.JsonContains, (2, 4), "int, 0 or 1; NULL where the path finds nothing", [JsonNullOrAbsent], ["Json_contains_is_0_or_1_null_where_its_path_finds_nothing_and_0_for_a_null_search_value", "Json_contains_refuses_what_it_cannot_read_and_is_there_at_every_compatibility_level"], (a, e, s) => Within(a.JsonContains(Call(e), s), 0, 1, "JSON_CONTAINS")),
         Typing(ScalarFunctions.Unistr, (1, 2), "the string's length, varying", [], ["Unistr_keeps_its_strings_type_and_length_varying_and_is_null_only_for_a_null_argument", PathLevels], (a, e, s) => a.Unistr(Call(e), s)),
 
         // ---- fuzzy matching (Typer.FuzzyMatching.cs) ----
@@ -457,6 +507,9 @@ internal sealed partial class Typer
         AggregateRow(AggregateFunctions.Grouping, null, "not modelled: an aggregate", [], ["Rollup_cube_and_grouping_sets_add_rows_whose_grouped_columns_are_null"], (a, e, s) => a.AggregateNotModelled(Call(e))),
         AggregateRow(AggregateFunctions.GroupingId, null, "not modelled: an aggregate", [], [OtherAggregates], (a, e, s) => a.AggregateNotModelled(Call(e))),
         AggregateRow(AggregateFunctions.ApproxCountDistinct, null, "not modelled: an aggregate, so one row without GROUP BY", [], [OtherAggregates], (a, e, s) => a.AggregateNotModelled(Call(e))),
+        AggregateRow(AggregateFunctions.Product, (1, 1), "the argument's type, widened, a decimal with places to (38,6)", [EmptyAggregate, ArithmeticOverflow, IrNullRule.PrecisionLoss], [Products, ProductNulls, ProductRefusals, ApproximateLevels], (a, e, s) => a.Product(Call(e), s), reads: Clause.Distinct),
+        AggregateRow(AggregateFunctions.ApproxPercentileCont, (1, 1), "float", [EmptyAggregate], [Approximate, ProductRefusals, ApproximateLevels, ApproximateOnce, ApproximateGroups], (a, e, s) => a.ApproximatePercentile(Call(e), s, discrete: false), reads: Clause.WithinGroup),
+        AggregateRow(AggregateFunctions.ApproxPercentileDisc, (1, 1), "the argument, with its facets", [EmptyAggregate], [Approximate, ProductRefusals, ApproximateLevels, ApproximateOnce, ApproximateGroups, "Approx_percentile_disc_gives_a_value_of_its_input"], (a, e, s) => a.ApproximatePercentile(Call(e), s, discrete: true), reads: Clause.WithinGroup),
         AggregateRow(AggregateFunctions.JsonArrayAgg, null, "an array of its values, null over no rows", [EmptyAggregate], ["Json_arrayagg_follows_its_order_by", "A_json_constructor_returning_json_is_the_constructor", "An_aggregate_keeps_or_drops_nulls_by_its_option"], (a, e, s) => a.Constructor(Call(e), s, AggregateFunctions.JsonArrayAgg), reads: Clause.NullOnNull | Clause.Returning | Clause.JsonOrderBy),
         AggregateRow(AggregateFunctions.JsonObjectAgg, null, "an object of its keys, null over no rows", [EmptyAggregate], ["Json_objectagg_keeps_every_duplicate_key", "A_json_constructor_returning_json_is_the_constructor", "An_aggregate_keeps_or_drops_nulls_by_its_option"], (a, e, s) => a.Constructor(Call(e), s, AggregateFunctions.JsonObjectAgg), reads: Clause.KeyValuePairs | Clause.NullOnNull | Clause.Returning),
 
@@ -481,6 +534,9 @@ internal sealed partial class Typer
         WindowRow(WindowFunctions.Lead, (1, 3), "the argument's type, its facets without a default", [WindowEdge, ArithmeticOverflow, IrNullRule.PrecisionLoss], [Windowed, Respected, RowsIgnoringNulls, EdgeIgnoringNulls, OffsetZeroIgnoringNulls], new WindowRule(WindowResult.Offset, AnotherRow: true), reads: Clause.NullTreatment),
         WindowRow(WindowFunctions.PercentileCont, (1, 1), "float", [], [Ranking, Refusals], new WindowRule(WindowResult.PercentileBetweenValues), reads: Clause.WithinGroup),
         WindowRow(WindowFunctions.PercentileDisc, (1, 1), "the argument, with its facets", [], [Ranking, Refusals], new WindowRule(WindowResult.PercentileOfValues), reads: Clause.WithinGroup),
+        WindowRow(WindowFunctions.Product, (1, 1), "as the aggregate", [ArithmeticOverflow, IrNullRule.PrecisionLoss, EmptyFrame], [Products, "Product_over_a_window_is_null_over_an_empty_frame_and_refuses_distinct"], new WindowRule(WindowResult.Product, EmptyFrame: true)),
+        WindowRow(WindowFunctions.CumeDist, (0, 0), "float, 0 to 1, never null", [], [Places, PlaceRefusals], new WindowRule(WindowResult.Fraction)),
+        WindowRow(WindowFunctions.PercentRank, (0, 0), "float, 0 to 1, never null", [], [Places, PlaceRefusals], new WindowRule(WindowResult.Fraction)),
 
         // ---- the session and the database (Typer.Session.cs) ----
         Typing(ScalarFunctions.RowCount, null, "int, never null", [], [Counters], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
@@ -518,6 +574,8 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.Version, null, "nvarchar(300), never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(new ScalarType(BuiltInType.NVarChar, 300), [], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.Language, null, "nvarchar(128), never null", [], [NeverNull, Restarted], (a, e, s) => a.Typed(Sysname, [], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.ServerName, null, "nvarchar(128)", [SessionState], [Restarted, "The_session_and_server_functions_are_there_at_every_compatibility_level"], (a, e, s) => a.Typed(Sysname, [a.SessionStateAt(e, "NULL on a server with no local name")], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.CurrentTimeZone, (0, 0), "nvarchar(128); no NULL was observed, on Linux only", [SessionState], [TimeZones, "The_session_and_server_functions_are_there_at_every_compatibility_level"], (a, e, s) => a.TimeZone(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.CurrentTimeZoneId, (0, 0), "nvarchar(128); no NULL was observed, on Linux only", [SessionState], [TimeZones, "The_session_and_server_functions_are_there_at_every_compatibility_level"], (a, e, s) => a.TimeZone(e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.ServiceName, null, "not modelled: a named instance's, on Windows, not observed", [], [Restarted, "The_session_and_server_functions_are_there_at_every_compatibility_level"], (a, e, s) => a.NotModelled(e, "@@SERVICENAME is nvarchar(128), but whether it can be NULL depends on the installation, and a named instance on Windows has not been observed."), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.CurrentUser, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.SessionUser, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
@@ -659,6 +717,7 @@ internal sealed partial class Typer
             LeftFunctionCall => ScalarFunctions.Left,
             RightFunctionCall => ScalarFunctions.Right,
             ParameterlessCall { ParameterlessCallType: ParameterlessCallType.CurrentTimestamp } => ScalarFunctions.CurrentTimestamp,
+            ParameterlessCall { ParameterlessCallType: ParameterlessCallType.CurrentDate } => ScalarFunctions.CurrentDate,
             ParameterlessCall { ParameterlessCallType: ParameterlessCallType.CurrentUser } => ScalarFunctions.CurrentUser,
             ParameterlessCall { ParameterlessCallType: ParameterlessCallType.SessionUser } => ScalarFunctions.SessionUser,
             ParameterlessCall { ParameterlessCallType: ParameterlessCallType.SystemUser } => ScalarFunctions.SystemUser,
@@ -670,6 +729,8 @@ internal sealed partial class Typer
             ConvertCall => ScalarFunctions.Convert,
             TryCastCall => ScalarFunctions.TryCast,
             TryConvertCall => ScalarFunctions.TryConvert,
+            ParseCall => ScalarFunctions.Parse,
+            TryParseCall => ScalarFunctions.TryParse,
             CoalesceExpression => ScalarFunctions.Coalesce,
             NullIfExpression => ScalarFunctions.NullIf,
             IIfCall => ScalarFunctions.Iif,
@@ -729,12 +790,14 @@ internal sealed partial class Typer
     /// beside the rule it states: ASCII's byte, 0 to 255, whatever the character or collation, since it reads the string as
     /// varchar (observed: Ascii_is_a_byte_from_0_to_255_whatever_the_character_or_collation); the 0 or 1 of ISDATE and ISJSON
     /// (Isdate_and_isjson_give_0_or_1_and_isjson_null_for_null), ISNUMERIC (Isnumeric_is_an_int_of_0_or_1_never_null_even_for_null)
-    /// and JSON_PATH_EXISTS (Json_path_exists_is_an_int_of_0_or_1_and_null_only_for_a_null_document); XACT_STATE's -1 to 1
+    /// and JSON_PATH_EXISTS (Json_path_exists_is_an_int_of_0_or_1_and_null_only_for_a_null_document), and JSON_CONTAINS
+    /// (Json_contains_is_0_or_1_null_where_its_path_finds_nothing_and_0_for_a_null_search_value); XACT_STATE's -1 to 1
     /// (Xact_state_is_a_smallint_of_minus_1_0_or_1_and_never_null_in_any_state); REGEXP_INSTR's and REGEXP_COUNT's from 0;
     /// STRING_SPLIT's ordinal, a bigint from 1; and the fuzzy-matching functions' ranges
     /// (The_fuzzy_matching_functions_stay_within_their_ranges_over_strings_at_their_edges): EDIT_DISTANCE from 0 (and at most one more
     /// than a literal maximum from 0, <see cref="EditDistanceMost"/>), the similarities
-    /// 0 to 100, and JARO_WINKLER_DISTANCE, a float, 0 to 1, whose inclusive bounds hold however the float is rounded on its way.
+    /// 0 to 100, and JARO_WINKLER_DISTANCE, a float, 0 to 1, whose inclusive bounds hold however the float is rounded on its way; and CUME_DIST's
+    /// and PERCENT_RANK's, floats too, 0 to 1 (Cume_dist_and_percent_rank_are_floats_from_0_to_1_and_never_null).
     /// </summary>
     private static Value Within(Value value, long least, long greatest, string function)
     {

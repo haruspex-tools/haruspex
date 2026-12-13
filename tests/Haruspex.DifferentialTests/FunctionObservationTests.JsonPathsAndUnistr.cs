@@ -36,6 +36,71 @@ public partial class FunctionObservationTests
             Assert.Equal((refused, 8116), (refused, (await Run(setup, $"SELECT {refused} AS a FROM dbo.obs_paths;")).Error));
     }
 
+    /// <summary>A json document, the same with no value, and a path and a value that are NULL.</summary>
+    private const string Document = """
+        DECLARE @j json = N'{"a":[1,2,"x",null],"b":null,"c":{"d":1}}', @none json = NULL, @null varchar(10) = NULL, @path nvarchar(20) = NULL, @n int = NULL;
+        """;
+
+    [Fact]
+    public async Task Json_contains_is_0_or_1_null_where_its_path_finds_nothing_and_0_for_a_null_search_value()
+    {
+        string[] setup = ["CREATE TABLE dbo.obs_contains (id int NOT NULL PRIMARY KEY, j json NOT NULL, s varchar(10) NOT NULL, d decimal(9,2) NOT NULL, bt bit NOT NULL);"];
+        Assert.Equal(
+            "a int, b int, c int, d int, e int",
+            await Describe("SELECT JSON_CONTAINS(j, id, '$.a') AS a, JSON_CONTAINS(j, s) AS b, JSON_CONTAINS(j, d, N'$.a', 1) AS c, JSON_CONTAINS(j, bt, s) AS d, JSON_CONTAINS(JSON_OBJECT('a': id RETURNING json), 1, '$.a') AS e FROM dbo.obs_contains", setup));
+
+        // 1 where the value is found, 0 where it isn't. A NULL value to search for is never found, so it gives 0, not NULL, even where
+        // the JSON holds null; a NULL mode is the default.
+        Assert.Equal(
+            "a,b,c,d,e,f: 1,1,0,0,0,1",
+            (await Run([], Document + """
+                SELECT JSON_CONTAINS(@j, 2, '$.a[*]') AS a, JSON_CONTAINS(@j, 'x', '$.a[*]') AS b, JSON_CONTAINS(@j, 9, '$.a[*]') AS c, JSON_CONTAINS(@j, @null, '$.a[*]') AS d,
+                       JSON_CONTAINS(@j, @null, '$.b') AS e, JSON_CONTAINS(@j, 2, '$.a[*]', @n) AS f;
+                """)).ToString());
+
+        // NULL for a NULL document and where the path finds nothing, a strict one too. Without a path it looks in an array's items, so
+        // over an object it finds nothing.
+        Assert.Equal(
+            "a,b,c,d,e: null,null,null,null,1",
+            (await Run([], Document + """
+                SELECT JSON_CONTAINS(@none, 1, '$.a') AS a, JSON_CONTAINS(@j, 1, '$.z') AS b, JSON_CONTAINS(@j, 1, 'strict $.z') AS c, JSON_CONTAINS(@j, 1) AS d, JSON_CONTAINS(CAST(N'[1]' AS json), 1) AS e;
+                """)).ToString());
+
+        // A NULL path, a path it can't read and a mode other than 0 or 1 are errors when it runs, under the caller's options too.
+        foreach (var options in new[] { "", "SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; " })
+        {
+            foreach (var (call, error) in new[] { ("JSON_CONTAINS(@j, 1, @path)", 8116), ("JSON_CONTAINS(@j, 1, NULL)", 8116), ("JSON_CONTAINS(@j, 1, 'x')", 13607), ("JSON_CONTAINS(@j, 1, '$.a', 2)", 13692) })
+                Assert.Equal((options, call, error), (options, call, (await Run([], $"{options}{Document}SELECT {call} AS a;")).Error));
+        }
+    }
+
+    [Fact]
+    public async Task Json_contains_refuses_what_it_cannot_read_and_is_there_at_every_compatibility_level()
+    {
+        // 8116: a document that isn't json, text holding JSON included; a value of another type; a path that isn't a string; a mode
+        // that isn't an int.
+        foreach (var refused in new[]
+        {
+            "JSON_CONTAINS(N'{}', 1, '$.a')", "JSON_CONTAINS(JSON_OBJECT('a': 1), 1, '$.a')", "JSON_CONTAINS((SELECT 1 AS a FOR JSON PATH), 1, '$.a')", "JSON_CONTAINS(@j, NULL, '$.a')",
+            "JSON_CONTAINS(@j, @none, '$.a')", "JSON_CONTAINS(@j, 0x01, '$.a')", "JSON_CONTAINS(@j, CAST(1 AS float), '$.a')", "JSON_CONTAINS(@j, CAST(1 AS money), '$.a')",
+            "JSON_CONTAINS(@j, SYSDATETIME(), '$.a')", "JSON_CONTAINS(@j, 1, 1)", "JSON_CONTAINS(@j, 1, '$.a', CAST(1 AS bit))", "JSON_CONTAINS(@j, 1, '$.a', CAST(1 AS bigint))",
+        })
+        {
+            Assert.Equal((refused, 8116), (refused, (await Run([], $"{Document}SELECT {refused} AS a;")).Error));
+        }
+
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        var outcomes = new List<string>();
+        foreach (var level in new[] { 100, 130, 160, 170 })
+        {
+            await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
+            outcomes.Add($"{level}: {await Outcome(scratch, "DECLARE @j json = N'[1]'; SELECT JSON_CONTAINS(@j, 1, '$[*]') AS a;", token)}");
+        }
+
+        Assert.Equal(["100: ok", "130: ok", "160: ok", "170: ok"], outcomes);
+    }
+
     [Fact]
     public async Task Json_modify_is_nvarchar_max_or_json_of_a_json_document_and_null_only_for_a_null_document()
     {

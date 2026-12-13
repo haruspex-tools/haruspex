@@ -321,7 +321,8 @@ found `DATEADD` with a `decimal(38,0)`, `float` or `real` number claimed never N
 
 ## Limits
 
-- **One version of SQL Server.** The rows are observed on SQL Server 2025, which the tests run. A fact that differs in an
+- **One version of SQL Server.** The rows are observed on SQL Server 2025, which the tests run
+  ([the versions observed](../sql-server-versions.md)). A fact that differs in an
   earlier version (the types 2025 added, `json` and `vector`, don't exist there) is that version's to observe when haruspex
   targets it.
 - **The chart is per type, not per value.** A conversion it allows can still fail for a value (`'abc'` into `int`), which is

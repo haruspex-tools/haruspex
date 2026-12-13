@@ -290,6 +290,145 @@ public partial class ExpressionObservationTests(SqlServerFixture server)
         Assert.Equal(245, (await Run("SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; SELECT 'x' & 1 AS x;")).Error);
     }
 
+    [Fact]
+    public async Task A_shift_of_a_binary_value_keeps_its_type_and_one_past_8000_bytes_is_an_error()
+    {
+        Assert.Equal(
+            "a binary(4), b varbinary(8), c varbinary(8000), d varbinary(1), e binary(4), f varbinary(8), g varbinary(8000)",
+            await Describe("""
+                SELECT b << 1 AS a, v << 1 AS b, m << 1 AS c, 0x0F << 1 AS d, b >> 1 AS e, v >> 1 AS f, m >> 1 AS g
+                FROM (SELECT CAST(5 AS binary(4)) AS b, CAST(0x0102 AS varbinary(8)) AS v, CAST(0x0102 AS varbinary(max)) AS m) AS x
+                """));
+
+        // The value keeps its length, its bits shifted as one number, the other way for a negative count and all of them out past
+        // the width; NULL when either operand is.
+        Assert.Equal(
+            "a,b,c,d,e,f,g: 0x0000000A,0x0204,0x0081,0x0081,0x0000,null,null",
+            (await Run("""
+                DECLARE @v varbinary(8) = 0x0102, @none varbinary(8) = NULL, @n int = NULL;
+                SELECT CONVERT(varchar(20), CAST(5 AS binary(4)) << 1, 1) AS a, CONVERT(varchar(20), @v << 1, 1) AS b, CONVERT(varchar(20), @v >> 1, 1) AS c,
+                       CONVERT(varchar(20), @v << -1, 1) AS d, CONVERT(varchar(20), @v << 16, 1) AS e, @none << 1 AS f, @v >> @n AS g;
+                """)).ToString());
+
+        // varbinary(max) is read as varbinary(8000): a value of 8,000 bytes is shifted, and a longer one is an error, not NULL,
+        // under the caller's options too.
+        static string Shifted(int bytes, string op) => $"DECLARE @m varbinary(max) = CAST(REPLICATE(CAST('a' AS varchar(max)), {bytes}) AS varbinary(max)); SELECT DATALENGTH(@m {op} 1) AS n;";
+        foreach (var op in new[] { "<<", ">>" })
+        {
+            Assert.Equal("n: 8000", (await Run(Shifted(8000, op))).ToString());
+            Assert.Equal(8152, (await Run(Shifted(8001, op))).Error);
+            Assert.Equal(8152, (await Run("SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; " + Shifted(8001, op))).Error);
+        }
+
+        // There is no compound assignment of a shift (102).
+        Assert.Equal(102, (await Run("DECLARE @i int = 1; SET @i <<= 1;")).Error);
+        Assert.Equal(102, (await Run("DECLARE @i int = 1; SET @i >>= 1;")).Error);
+    }
+
+    [Fact]
+    public async Task A_bitwise_operator_reads_a_binary_value_as_the_integer_beside_it()
+    {
+        // The integer's type or bit, on either side, whatever the binary value's length (every pair: BitwiseGridTests). Its last
+        // bytes are read, and a shorter one filled with zeros, so nothing overflows; a bit is the last byte's lowest.
+        Assert.Equal(
+            "wide,tiny,small,big,empty,bit0,bit1,rv: 4,0,-1,513,7,False,True,1",
+            (await Run("""
+                DECLARE @rv rowversion = 0x0000000000000001;
+                SELECT 7 & 0x0102030405060708090A0B0C AS wide, CAST(0 AS tinyint) | 0x0100 AS tiny, 0xFFFF ^ CAST(0 AS smallint) AS small,
+                       0x0201 | CAST(0 AS bigint) AS big, 7 | CAST(0x AS varbinary(4)) AS empty, CAST(0 AS bit) | 0x0100 AS bit0, 0x0101 & CAST(1 AS bit) AS bit1,
+                       7 & @rv AS rv;
+                """)).ToString());
+
+        // NULL when either operand is.
+        Assert.Equal(
+            "a,b,c: null,null,null",
+            (await Run("DECLARE @v varbinary(4) = NULL, @i int = NULL; SELECT 1 & @v AS a, @v | CAST(1 AS bit) AS b, @i ^ 0x01 AS c;")).ToString());
+
+        // A varbinary(max) of 8,000 bytes is read, and a longer one is an error, not NULL, under the caller's options too.
+        static string Read(int bytes, string op) => $"DECLARE @m varbinary(max) = CAST(REPLICATE(CAST('a' AS varchar(max)), {bytes}) AS varbinary(max)); SELECT (CAST(0 AS tinyint) {op} @m) & 0 AS n;";
+        foreach (var op in new[] { "&", "|", "^" })
+        {
+            Assert.Equal("n: 0", (await Run(Read(8000, op))).ToString());
+            Assert.Equal(8152, (await Run(Read(8001, op))).Error);
+            Assert.Equal(8152, (await Run("SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; " + Read(8001, op))).Error);
+
+            // Two binary values are refused, and a string beside one.
+            Assert.Equal(402, (await Run($"SELECT 0x01 {op} 0x01 AS x;")).Error);
+            Assert.Equal(402, (await Run($"SELECT 0x01 {op} '1' AS x;")).Error);
+        }
+    }
+
+    [Fact]
+    public async Task Two_bars_join_two_binary_values_as_plus_does_but_are_null_when_either_is_under_any_options()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        {
+            await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
+            await using var connection = await scratch.OpenAsync(token);
+            async Task<CallOutcome> Outcome(string sql)
+            {
+                await using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // Observation tests' own batches.
+                command.CommandText = sql;
+#pragma warning restore CA2100
+                return await ObservedCall.Read(command, errorsAsMessages: false, token);
+            }
+
+            foreach (var op in new[] { "||", "+" })
+            {
+                // Lengths that add to more than 8,000 are 8,000, and cut without an error; max is not cut.
+                Assert.Equal(
+                    "c: bb binary(5);bv varbinary(5);vb varbinary(5);b8 binary(8000);v8 varbinary(8000);vm varbinary(max);mm varbinary(max);rb varbinary(44)",
+                    (await Outcome($"""
+                        SELECT name + ' ' + system_type_name AS c FROM sys.dm_exec_describe_first_result_set(N'
+                        SELECT b4 {op} b1 AS bb, b1 {op} v4 AS bv, v4 {op} b1 AS vb, b5k {op} b5k AS b8, v8k {op} b1 AS v8, v8k {op} vm AS vm, vm {op} vm AS mm, rv {op} b4 AS rb
+                        FROM (SELECT CAST(1 AS binary(1)) AS b1, CAST(1 AS binary(4)) AS b4, CAST(1 AS varbinary(4)) AS v4, CAST(1 AS binary(5000)) AS b5k,
+                                     CAST(1 AS varbinary(8000)) AS v8k, CAST(0x01 AS varbinary(max)) AS vm, CAST(1 AS rowversion) AS rv) AS x', NULL, 0) ORDER BY column_ordinal;
+                        """)).ToString());
+                Assert.Equal(
+                    "j,v8,vm: 0x01020A,8000,8001",
+                    (await Outcome($"""
+                        DECLARE @a varbinary(8) = 0x0102, @v varbinary(8000) = CAST(REPLICATE('a', 8000) AS varbinary(8000)), @m varbinary(max) = 0x01;
+                        SELECT CONVERT(varchar(20), @a {op} 0x0A, 1) AS j, DATALENGTH(@v {op} 0x01) AS v8, DATALENGTH(@v {op} @m) AS vm;
+                        """)).ToString());
+            }
+
+            // With CONCAT_NULL_YIELDS_NULL off, + keeps the value beside a NULL and || does not.
+            foreach (var (setting, plus) in new[] { ("ON", "null,null"), ("OFF", "0x01,0x01") })
+            {
+                Assert.Equal(
+                    $"l,r,pl,pr: null,null,{plus}",
+                    (await Outcome($"""
+                        SET CONCAT_NULL_YIELDS_NULL {setting};
+                        DECLARE @n varbinary(4) = NULL;
+                        SELECT @n || 0x01 AS l, 0x01 || @n AS r, CONVERT(varchar(20), @n + 0x01, 1) AS pl, CONVERT(varchar(20), 0x01 + @n, 1) AS pr;
+                        """)).ToString());
+            }
+
+            // Beside anything but a binary value it is refused, where + reads an integer.
+            Assert.Equal(402, (await Outcome("SELECT 0x01 || 'a' AS x;")).Error);
+            Assert.Equal(402, (await Outcome("SELECT N'a' || 0x01 AS x;")).Error);
+            Assert.Equal(402, (await Outcome("SELECT 0x01 || 1 AS x;")).Error);
+        }
+    }
+
+    [Fact]
+    public async Task The_shifts_have_the_same_types_at_every_compatibility_level()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        {
+            await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
+            await using var connection = await scratch.OpenAsync(token);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT STRING_AGG(system_type_name, ', ') FROM sys.dm_exec_describe_first_result_set(N'SELECT 1 << 1 AS a, 0x0102 << 1 AS b, CAST(0x01 AS binary(4)) >> 1 AS c, CAST(0x01 AS varbinary(max)) >> 1 AS d', NULL, 0);";
+            Assert.Equal((level, "int, varbinary(2), binary(4), varbinary(8000)"), (level, (string?)await command.ExecuteScalarAsync(token)));
+        }
+    }
+
     // ---- arithmetic and SUM -----------------------------------------------------------------------------------------
 
     [Fact]

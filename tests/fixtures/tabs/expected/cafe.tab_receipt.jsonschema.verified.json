@@ -82,7 +82,7 @@
           "maxLength": 63
         },
         "note_number": {
-          "description": "SQL type int. Left out when null: nullable-column (cafe.tab.note), failed-conversion (procedures/tab_receipt.sql:10:8). Its type is int, where cafe.tab.note is varchar(20): what it is computed with makes it another type. May be null: TRY_CAST and TRY_CONVERT give null for a value that doesn't convert (failed-conversion). Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null. Why: haruspex explain cafe.tab_receipt tab.note_number",
+          "description": "SQL type int. Left out when null: nullable-column (cafe.tab.note), failed-conversion (procedures/tab_receipt.sql:10:8). Its type is int, where cafe.tab.note is varchar(20): what it is computed with makes it another type. May be null: TRY_CAST, TRY_CONVERT and TRY_PARSE give null for a value that doesn't convert (failed-conversion). Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null. Why: haruspex explain cafe.tab_receipt tab.note_number",
           "type": "integer",
           "minimum": -2147483648,
           "maximum": 2147483647

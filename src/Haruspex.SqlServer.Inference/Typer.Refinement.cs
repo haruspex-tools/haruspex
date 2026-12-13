@@ -42,6 +42,8 @@ internal sealed partial class Typer
         foreach (var reference in query.FromClause?.TableReferences ?? [])
             Joins(reference, scope, found, insideOptional: false, own);
 
+        found.Grouped();
+
         // HAVING keeps the groups for which it is TRUE: a grouped column or an aggregate it proves non-null is non-null in
         // every group kept (observed: Having_over_no_groups_returns_no_row_and_without_group_by_at_most_one).
         if (query.HavingClause?.SearchCondition is { } having)

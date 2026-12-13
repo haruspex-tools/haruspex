@@ -1,10 +1,10 @@
 # The null rule `failed-conversion`
 
-A null rule, `IrNullRule.FailedConversion` in the IR's model. A value may be null, or a result missing, because `TRY_CAST` and `TRY_CONVERT` give null for a value that doesn't convert.
+A null rule, `IrNullRule.FailedConversion` in the IR's model. A value may be null, or a result missing, because `TRY_CAST`, `TRY_CONVERT` and `TRY_PARSE` give null for a value that doesn't convert.
 
 ## What it means
 
-It is `TRY_CAST` or `TRY_CONVERT` of a value that may not convert, which gives NULL instead of an error.
+It is `TRY_CAST`, `TRY_CONVERT` or `TRY_PARSE` of a value that may not convert, which gives NULL instead of an error.
 
 
 ## What it rests on

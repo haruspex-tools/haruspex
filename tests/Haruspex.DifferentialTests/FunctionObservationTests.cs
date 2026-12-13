@@ -133,11 +133,11 @@ public partial class FunctionObservationTests(SqlServerFixture server)
     public async Task The_current_date_and_time_functions_are_never_null()
     {
         Assert.Equal(
-            "a datetime2(7), b datetime, c datetime, d datetime2(7), e datetimeoffset(7), f datetime",
-            await Describe("SELECT SYSDATETIME() AS a, GETDATE() AS b, GETUTCDATE() AS c, SYSUTCDATETIME() AS d, SYSDATETIMEOFFSET() AS e, CURRENT_TIMESTAMP AS f"));
+            "a datetime2(7), b datetime, c datetime, d datetime2(7), e datetimeoffset(7), f datetime, g date",
+            await Describe("SELECT SYSDATETIME() AS a, GETDATE() AS b, GETUTCDATE() AS c, SYSUTCDATETIME() AS d, SYSDATETIMEOFFSET() AS e, CURRENT_TIMESTAMP AS f, CURRENT_DATE AS g"));
         Assert.Equal(
-            "a,b,c,d,e,f: 1,1,1,1,1,1",
-            await Select("SELECT IIF(SYSDATETIME() IS NULL, 0, 1) AS a, IIF(GETDATE() IS NULL, 0, 1) AS b, IIF(GETUTCDATE() IS NULL, 0, 1) AS c, IIF(SYSUTCDATETIME() IS NULL, 0, 1) AS d, IIF(SYSDATETIMEOFFSET() IS NULL, 0, 1) AS e, IIF(CURRENT_TIMESTAMP IS NULL, 0, 1) AS f"));
+            "a,b,c,d,e,f,g: 1,1,1,1,1,1,1",
+            await Select("SELECT IIF(SYSDATETIME() IS NULL, 0, 1) AS a, IIF(GETDATE() IS NULL, 0, 1) AS b, IIF(GETUTCDATE() IS NULL, 0, 1) AS c, IIF(SYSUTCDATETIME() IS NULL, 0, 1) AS d, IIF(SYSDATETIMEOFFSET() IS NULL, 0, 1) AS e, IIF(CURRENT_TIMESTAMP IS NULL, 0, 1) AS f, IIF(CURRENT_DATE IS NULL, 0, 1) AS g"));
     }
 
     [Fact]

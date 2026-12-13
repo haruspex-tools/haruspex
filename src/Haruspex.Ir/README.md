@@ -13,7 +13,8 @@ guide's chapter [The IR as a contract](../../docs/internals/10-the-ir-as-a-contr
 the IR's terms is the SQL Server front end's, in [its README](../Haruspex.SqlServer.Inference/README.md#what-each-construct-gives-in-the-ir).
 
 The IR is the product: front ends write it, emitters read it, and it is a file, so each side can be written in whatever
-language suits it. This project holds the model (`IrDocument` and the records it holds, one to a file), its writer, its
+language suits it; an npm package reads it for one written in JavaScript or TypeScript
+([writing a backend](../../docs/writing-a-backend.md)). This project holds the model (`IrDocument` and the records it holds, one to a file), its writer, its
 reader, the generator of its schema, and the walks every reader needs: `IrTypeTree` for the structure of one type and
 `IrTypeGraph` for what a document's types refer to, which of them lie on a cycle, and an order that puts each after the
 types it refers to. `IrComparison` says what changed between two documents, claim by claim, for `haruspex check`;

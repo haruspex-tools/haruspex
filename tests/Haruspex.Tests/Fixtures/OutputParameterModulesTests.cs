@@ -1,4 +1,5 @@
 using Haruspex.Emit.Mssql;
+using Haruspex.Emit.Types;
 using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
@@ -9,7 +10,7 @@ namespace Haruspex.Tests.Fixtures;
 /// A module whose only value of a type is an <c>OUTPUT</c> parameter defines every helper it calls: whatever a schema or a function
 /// needs of the module, it needs wherever the type is met. Each type has a module of its own, for Zod and Valibot and the functions over
 /// each, whole and split, which compiles and loads. A module of many types would hide a helper that one type leaves out behind
-/// another that writes it. A type no driver type receives has a warning in place of its function, and the rest compiles.
+/// another that writes it. The plain types of each, whole and split, compile beside them. A type no driver type receives has a warning in place of its function, and the rest compiles.
 /// </summary>
 public class OutputParameterModulesTests
 {
@@ -79,6 +80,9 @@ public class OutputParameterModulesTests
             Add($"{name}.{module}.zod.ts", text);
         foreach (var (module, text) in ValibotEmitter.Emit(document, new ValibotOptions(), modules).Expected())
             Add($"{name}.{module}.valibot.ts", text);
+        Add($"{name}.types.ts", TypesEmitter.Emit(document).Expected());
+        foreach (var (module, text) in TypesEmitter.Emit(document, new TypesOptions(), modules).Expected())
+            Add($"{name}.{module}.types.ts", text);
         foreach (var library in new[] { "zod", "valibot" })
         {
             var whole = Functions(MssqlEmitter.Emit(document, new MssqlOptions { SchemaModule = $"./{name}.{library}.js" }));

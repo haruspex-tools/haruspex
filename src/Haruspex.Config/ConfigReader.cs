@@ -362,7 +362,7 @@ public static class ConfigReader
         /// </summary>
         private EquatableArray<Emitter>? Emitters(JsonValue value, string path)
         {
-            const string Expected = "must be an array of what to write beside the IR: any of \"zod\", \"json-schema\", \"mssql\" and \"mapping\".";
+            const string Expected = "must be an array of what to write beside the IR: any of \"zod\", \"valibot\", \"types\", \"json-schema\", \"mssql\" and \"mapping\".";
             if (value is not JsonArrayValue array)
             {
                 Report(ConfigCodes.WrongKind, value, path, Expected);
@@ -380,7 +380,7 @@ public static class ConfigReader
             for (var i = 0; i < array.Items.Count; i++)
             {
                 var item = array.Items[i];
-                switch (Choice(item, Index(path, i), "zod", "valibot", "json-schema", "mssql", "mapping"))
+                switch (Choice(item, Index(path, i), "zod", "valibot", "types", "json-schema", "mssql", "mapping"))
                 {
                     case null:
                         valid = false;
@@ -396,11 +396,14 @@ public static class ConfigReader
             }
 
             // The functions import the schema module's schemas, so they can't be written without one; and they import one module
-            // under one name, so they can't be written beside two.
+            // under one name, so they can't be written beside two. A module of types has no schema for them to check with.
             var schemas = emitters.Contains(Emitter.Zod) || emitters.Contains(Emitter.Valibot);
+            var types = emitters.Contains(Emitter.Types);
             if (valid && emitters.Contains(Emitter.Mssql) && !schemas)
             {
-                Report(ConfigCodes.NeedsAnother, value, path, "names \"mssql\" without \"zod\" or \"valibot\": the functions import the schema module's schemas, so name one of them too.");
+                Report(ConfigCodes.NeedsAnother, value, path, types
+                    ? "names \"mssql\" with \"types\" but neither \"zod\" nor \"valibot\": the functions check values with the schema module's schemas, and \"types\" has none, so name one of those two too."
+                    : "names \"mssql\" without \"zod\" or \"valibot\": the functions import the schema module's schemas, so name one of them too.");
                 valid = false;
             }
 
@@ -410,10 +413,10 @@ public static class ConfigReader
                 valid = false;
             }
 
-            // The helper works on the types the schema module declares; without them it has nothing to account for.
-            if (valid && emitters.Contains(Emitter.Mapping) && !schemas)
+            // The helper works on the types a module declares; without them it has nothing to account for.
+            if (valid && emitters.Contains(Emitter.Mapping) && !schemas && !types)
             {
-                Report(ConfigCodes.NeedsAnother, value, path, "names \"mapping\" without \"zod\" or \"valibot\": the mapping helper works on the types the schema module declares, so name one of them too.");
+                Report(ConfigCodes.NeedsAnother, value, path, "names \"mapping\" without \"zod\", \"valibot\" or \"types\": the mapping helper works on the types one of those modules declares, so name one of them too.");
                 valid = false;
             }
 
@@ -423,6 +426,7 @@ public static class ConfigReader
             {
                 "zod" => Emitter.Zod,
                 "valibot" => Emitter.Valibot,
+                "types" => Emitter.Types,
                 "json-schema" => Emitter.JsonSchema,
                 "mssql" => Emitter.Mssql,
                 _ => Emitter.Mapping,

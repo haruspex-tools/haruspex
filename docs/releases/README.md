@@ -7,7 +7,8 @@ doesn't do, and the IR version it writes, in claims no stronger than the rest of
 
 Each has a "Type changes" section, which the workflow refuses a release without: every rule that changed what haruspex claims,
 which way, why, and an invented example, as [what an upgrade can change](../versioning.md#how-you-find-out) promises. A release
-with no such change says so there.
+with no such change says so there. What a project has to do to move to the release goes in its row of
+[the upgrade guide](../upgrading.md#what-each-release-changes).
 
 | Release | Notes |
 |---|---|

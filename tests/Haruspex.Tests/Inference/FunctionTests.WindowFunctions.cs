@@ -320,9 +320,28 @@ public partial class FunctionTests
     [Fact]
     public void A_window_function_not_modelled_is_unknown()
     {
-        // AVG over a window is read (NumericTests).
-        var doc = Procedure("SELECT CUME_DIST() OVER (ORDER BY id) AS a, PERCENT_RANK() OVER (ORDER BY id) AS b FROM dbo.t;");
+        // SQL Server takes CHECKSUM_AGG over a window, and inference doesn't read it there.
+        var doc = Procedure("SELECT CHECKSUM_AGG(n) OVER (PARTITION BY g) AS a FROM dbo.t;");
         Unknown(doc, "a");
-        Unknown(doc, "b");
+    }
+
+    [Fact]
+    public void Cume_dist_and_percent_rank_are_floats_from_0_to_1_whatever_their_rows_are_ordered_by()
+    {
+        // Cume_dist_and_percent_rank_are_floats_from_0_to_1_and_never_null, over a key that may be null too. A caller can't rely on
+        // less than the whole range: CUME_DIST reaches 1, and PERCENT_RANK is 0 in the first row.
+        foreach (var function in new[] { "CUME_DIST", "PERCENT_RANK" })
+        {
+            var doc = Procedure($"SELECT {function}() OVER (ORDER BY v) AS a, {function}() OVER w AS b, 1 + {function}() OVER w AS c FROM dbo.t WINDOW w AS (PARTITION BY g ORDER BY id);");
+            foreach (var name in new[] { "a", "b" })
+            {
+                Assert.Equal("float", Typed(doc, name));
+                var facets = Facets(doc, name)!;
+                Assert.Equal(("0", true, IrFactSourceKind.Engine), (facets.Min!.Value, facets.Min.Inclusive, facets.Min.From.Kind));
+                Assert.Equal(("1", true, function), (facets.Max!.Value, facets.Max.Inclusive, facets.Max.From.Ref));
+            }
+
+            Assert.StartsWith("float", Typed(doc, "c"), StringComparison.Ordinal);
+        }
     }
 }

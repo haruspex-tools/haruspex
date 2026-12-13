@@ -210,6 +210,10 @@ diagram parses. Run all three before committing a change to prose:
 tests/prose/check.sh
 ```
 
+A change to the config file, the command line, the IR or the generated code adds what a user has to do about it to the next
+release's row in [the upgrade guide](docs/upgrading.md), in the same change. One that finds SQL Server answering
+differently at another compatibility level adds a row to [the versions page](docs/sql-server-versions.md) and its list.
+
 Two tests hold the guide, the decision log and the READMEs to the code: every code reference in them must resolve
 (`CodeReferenceTests`), and every worked example is run and its output compared (`WorkedExampleTests`). The conventions
 they check are in [the guide's index](docs/internals/README.md#how-the-guide-is-kept-true).
@@ -284,7 +288,7 @@ split into parts along the constructs it covers. The families today:
 | JSON in `varchar` text, through its code page | `CodePageReadTests`, `CodePageTextTests` | `CodePageObservationTests` | none | "JSON declared for a column", [decision 0145](docs/decisions/0145-varchar-json-is-read-through-its-code-page.md) |
 | A key a writer may escape, read by a path | `EscapedKeyTests`, `KeySpellingTests` | `EscapedKeyObservationTests` | none | "Paths into JSON", [decision 0147](docs/decisions/0147-a-key-a-writer-may-escape-may-be-missing-from-a-path.md) |
 | Read uncommitted | `ReadUncommittedTests` | `ReadUncommittedObservationTests` | `tests/fixtures/tabs` | [decision 0016](docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md) |
-| The compatibility level | `SqlProjectReaderTests`, `DeclaredLevelTests` | `CompatibilityLevelObservationTests` | | [decision 0200](docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md), [decision 0201](docs/decisions/0201-a-level-not-known-gives-no-claim-that-is-wrong-at-a-supported-one.md) |
+| The compatibility level | `SqlProjectReaderTests`, `DeclaredLevelTests` | `CompatibilityLevelObservationTests`, `LevelDifferenceObservationTests` | | [decision 0200](docs/decisions/0200-a-folder-s-compatibility-level-is-declared-in-the-config-file.md), [decision 0201](docs/decisions/0201-a-level-not-known-gives-no-claim-that-is-wrong-at-a-supported-one.md) |
 | The callers' session | `SessionTests` | `SessionObservationTests` | `tests/fixtures/meters` | "The callers' session" |
 | Masked columns | `MaskingTests` | `MaskingObservationTests` | `tests/fixtures/fittings` | "Masked columns", [decision 0118](docs/decisions/0118-a-masked-column-claims-only-its-type-nullability-and-greatest-length.md) |
 | Precision lost | `PrecisionLossTests` | `PrecisionLossObservationTests`, `PrecisionLossGridTests` | `tests/fixtures/assays` | "Precision lost" |
@@ -360,7 +364,7 @@ Nested types stay in the type they belong to, and a partial type's parts are nam
 | `tests/Shared` | Test support compiled into both test projects (`Haruspex.TestSupport`): the fixtures, found by listing their folder (`Fixture`); inferring procedures from SQL a test writes (`InferProcedure`) and finding things in the IR (`IrNavigation`); temporary folders, the repository's paths, and running the emit-check npm package. |
 | `tests/fixtures` | The fixtures, one folder each: schema, seed, runs and expected outputs ([its README](tests/fixtures/README.md)). |
 | `tests/dacpacs` | DACPACs built from the fixtures, the corpus and two small projects, and a few built or extracted in other ways, each with how it was made ([its README](tests/dacpacs/README.md)). DacFx made them, in development only; nothing refers to it. |
-| `tests/ir-versions` | One IR file from each version of the format, which the reader must read (each version it reads, 0.46 and 0.47) or refuse ([its README](tests/ir-versions/README.md)). |
+| `tests/ir-versions` | One IR file from each version of the format, which the reader must read or refuse ([its README](tests/ir-versions/README.md)). |
 | `tests/emit-check` | A small npm package that type-checks the generated Zod. |
 | `tests/emit-lint` | A small npm package that lints the generated Zod. |
 | `examples` | Small applications that use what haruspex generates, compiled by the tests and in CI ([greenhouse](examples/greenhouse/README.md)). |

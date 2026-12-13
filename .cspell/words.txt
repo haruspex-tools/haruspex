@@ -94,6 +94,7 @@ listextendedproperty
 localname
 loginproperty
 ltrim
+maxdop
 maxvalue
 minvalue
 msoledbsql
@@ -187,6 +188,7 @@ textsize
 timefromparts
 tinyint
 tinyints
+timezone
 todatetimeoffset
 tran
 trancount
@@ -412,3 +414,6 @@ marshalers
 
 # A column of SQL Server's sys.fn_my_permissions, subentity_name: the column a permission is on
 subentity
+
+# A compiler of validators from TypeScript types (typia.io), which the plain types name
+typia

@@ -21,6 +21,7 @@ internal sealed partial class Typer
     /// 0 over an empty frame.</item>
     /// <item><c>SUM</c>, <c>MIN</c> and <c>MAX</c>: typed as the aggregates; NULL when every value in the frame is, so with the
     /// argument's reasons, and over a frame that may be empty (<c>empty-frame</c>), over a column never null too.</item>
+    /// <item><c>PRODUCT</c>: typed as the aggregate (<see cref="ProductType"/>), and NULL as <c>SUM</c> is, by its own overflow.</item>
     /// <item><c>FIRST_VALUE</c> and <c>LAST_VALUE</c>: the argument with its facts, and <c>empty-frame</c>; the argument is read in
     /// another row, where what a branch proved of the current one doesn't hold (<see cref="Facts.InAnotherRow"/>). The same with
     /// <c>IGNORE NULLS</c>, which is NULL only where every value the frame reaches is, or the frame is empty.</item>
@@ -52,6 +53,11 @@ internal sealed partial class Typer
                 // Never null: a fixed result's rule names its type (the window rules of the function table).
                 return Typed(ScalarType.Of(rule.Type!), rule.CountOverflow ? CountPastInt(call) : [], call);
 
+            case WindowResult.Fraction:
+                // A place among the partition's rows, the current one among them, so never null, whatever the rows are ordered by
+                // (observed: Cume_dist_and_percent_rank_are_floats_from_0_to_1_and_never_null).
+                return Within(Typed(ScalarType.Of(BuiltInType.Float), [], call), 0, 1, function.Name.ToUpperInvariant());
+
             case WindowResult.Sum:
             {
                 var argument = Expression(call.Parameters[0], scope);
@@ -61,6 +67,16 @@ internal sealed partial class Typer
                     return NotModelled(call, "SUM of a value of this type is not modelled yet.");
                 EquatableArray<IrNullReason> because = [.. argument.NullableBecause, .. from is { IsDecimal: true, Precision: <= 19 } ? [] : Overflow(call), .. Framed()];
                 return Typed(type, because, call);
+            }
+
+            case WindowResult.Product:
+            {
+                var argument = Expression(call.Parameters[0], scope);
+                if (argument.Shape is UnknownShape)
+                    return argument;
+                if (argument.IsLiveJson || TypeOf(argument) is not { } from || ProductType(from) is not { } type)
+                    return NotModelled(call, RefusedProduct);
+                return Typed(type, [.. argument.NullableBecause, .. Multiplying(call, from), .. Framed()], call);
             }
 
             // AVG and the statistics as without a window (Average): a partition is never empty, but a frame may be, and a

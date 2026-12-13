@@ -35,7 +35,7 @@ export const MenuPricesRowSchema = z.object({
   ref: z.string().max(17),
   /**
    * Its type is int, where cafe.menu_item.title is nvarchar(30): what it is computed with makes it another type.
-   * May be null: TRY_CAST and TRY_CONVERT give null for a value that doesn't convert (failed-conversion).
+   * May be null: TRY_CAST, TRY_CONVERT and TRY_PARSE give null for a value that doesn't convert (failed-conversion).
    * Why: haruspex explain cafe.menu_prices title_number
    */
   title_number: z.int32().nullable(),

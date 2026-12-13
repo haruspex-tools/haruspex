@@ -1216,6 +1216,17 @@ any JSON whose characters its code page has**, but its content isn't claimed: JS
 (`Typer.TypeOf`, the joins), so a `varchar(max)` JSON text would need its type carried beside its content; and which
 characters the code page has depends on the database's collation. It is a string of `varchar(max)`.
 
+- **`PARSE(text AS type [USING culture])` and `TRY_PARSE`** (`Typer.Parse.cs`) are of the target type, a decimal always
+  `numeric`: any number but a `bit`, or any date or time. `PARSE` is NULL only when the text is, and text it can't read is an
+  error under any options; `TRY_PARSE` is NULL then too (`failed-conversion`)
+  (`Parse_is_the_target_type_and_null_only_for_null_text_and_try_parse_also_for_text_it_cannot_read`). The text is a `char`,
+  `varchar`, `nchar` or `nvarchar`; another type, an alias type as the target and a bare `NULL` are refused
+  (`Parse_and_try_parse_refuse_other_targets_and_anything_but_characters`). A culture that is NULL is an error (9818) for both,
+  never a NULL result, even over a NULL text, so a culture that may be null adds no reason
+  (`A_null_culture_is_an_error_for_parse_and_try_parse_never_null`). The culture, or without one the session's language,
+  decides which value is read, so no value is claimed; it is the same for a whole statement, so `COALESCE(TRY_PARSE(…), 0)` is
+  never null. JSON built here as the text is unknown.
+
 ### `COALESCE` and `ISNULL`
 
 - **`COALESCE(a, b, …)`** is of the type of highest precedence, by the rule set operations and `CASE` share ("Combining types"
@@ -1277,18 +1288,29 @@ description, or its refusal, through the whole pipeline), and the values in
 
 | Operator | Operands | Type |
 |---|---|---|
-| `&`, `\|`, `^` | two integers; a `bit` beside an integer or a `bit`; a string beside either | the wider integer; the integer; the integer or `bit` |
-| `<<`, `>>` (SQL Server 2022) | two integers | the left one's |
+| `&`, `\|`, `^` | two integers; a `bit` beside an integer or a `bit`; a string, a binary value or a `rowversion` beside either | the wider integer; the integer; the integer or `bit` |
+| `<<`, `>>` (SQL Server 2022) | an integer or a binary value, by an integer | the left one's; `varbinary(8000)` for `varbinary(max)` |
 | `~` | an integer or a `bit` | its own |
 | `\|\|` (SQL Server 2025) | a string beside a string, a number, a date or time, or a GUID | a varying string, national when either is, max when either is, else as long as both up to 8000 bytes (4000 characters) |
+| `\|\|` | two binary values | as `+`: `binary` when both are, else `varbinary`, as long as both up to 8000 bytes, max when either is |
 
-Every other pair the server refuses (402, 8117): a decimal, money, a float, a date or a GUID beside a bitwise operator, two
-strings, a `bit` beside `||`, two values that are not strings beside `||`. So it is unknown, naming the pair. For `||` a value
+A shift of a binary value moves its bits as one number and keeps its length; a `varbinary(max)` past 8,000 bytes is an error
+(8152), not NULL, under any options (`A_shift_of_a_binary_value_keeps_its_type_and_one_past_8000_bytes_is_an_error`). The shifts
+have the same types at every compatibility level from 100 (`The_shifts_have_the_same_types_at_every_compatibility_level`). Beside
+`&`, `|` and `^` a binary value is read as the integer or `bit` on its other side, from its last bytes: a longer one is cut, so
+nothing overflows, and past 8,000 bytes it is the same error
+(`A_bitwise_operator_reads_a_binary_value_as_the_integer_beside_it`).
+
+Every other pair the server refuses (402, 8116, 8117): a decimal, money, a float, a date or a GUID beside a bitwise operator, two
+strings or two binary values, a `bit` beside `||`, any other two values that are not strings beside `||`, and a binary
+value beside a string. So it is unknown, naming the pair. For `||` a value
 that is not a string counts the length of its longest text: `tinyint` 4, `smallint` 6, `int` 12, `bigint` 24, `decimal` and
 `numeric` 41, `money` 40, `float` and `real` 23, a date, a time or a GUID 40, whatever its precision or fractional digits
 (where `CONCAT` counts its own, which isn't modelled beyond `int` and `bit`).
 
-Each is null when an operand is, `||` too with `CONCAT_NULL_YIELDS_NULL` off, where `+` keeps the string. None overflows: a
+Each is null when an operand is, `||` too with `CONCAT_NULL_YIELDS_NULL` off, where `+` keeps the string or the binary
+value (`Two_bars_join_two_binary_values_as_plus_does_but_are_null_when_either_is_under_any_options`). `||` of a `rowversion` and a
+binary value, which the server joins, isn't modelled, nor is `+`. None overflows: a
 shift past the type's width gives 0, a negative one shifts the other way, `>>` fills with zeros, and `||` cuts at 8000 bytes
 without an error. A string beside an integer is converted to the integer's type, which may overflow as a `CAST` may (NULL
 under the caller's options, `arithmetic-overflow`; 244 by default), or fail if it isn't a number (245, an error either way).
@@ -1387,6 +1409,7 @@ it cannot. Which expressions round is decided by the types, not the values, exce
 | `*`, and `+` and `-` | the result's scale is cut past 38 digits ("Decimal arithmetic" above); for `+` and `-` only a result whose digits at the full scale pass 38 rounds, which no type rules out once it is cut (`decimal(38,10) + decimal(38,20)` drops its last places silently for 1 + 10⁻²⁰, while `decimal(38,0)` 10³⁷ + 1.5 is NULL) | `Arithmetic.Rounds` |
 | `/` | the result's scale is below s1 + (p2 − s2) + 1, the dividend's places, the divisor's integer digits and one more, whatever the values: never when the scale is not cut, though 1 / 3 is inexact, nor when it is cut by less (`decimal(10,0) / decimal(20,10)` keeps 18 places of 21) | `Arithmetic.Rounds` |
 | a column of `OPENJSON … WITH` of a decimal type | always: a document's numbers and strings may have any number of places (into `money`, never) | `Typer.OpenJsonColumn` |
+| `PRODUCT` of a decimal with places, grouped or over a window | always | `Typer.Multiplying` |
 | `AVG` of a decimal, grouped or over a window | always, whatever its places, one value or many, exact or not | `Typer.AverageRounds` |
 | `SIGN` of a `decimal(38,38)` | at a compatibility level not known to be 130 or above, whatever the value: below 130 it is rounded to `decimal(38,37)` first | `Typer.Sign` |
 | a call of a function declared `RETURNS NULL ON NULL INPUT` | an argument rounds into its parameter, which makes the call NULL without running it (`null-input`) | `Typer.MayBeNullInput` |
@@ -1419,7 +1442,30 @@ less; `SET NUMERIC_ROUNDABORT ON` stops the walk, as `SET ANSI_WARNINGS OFF` doe
   `SUM` is, and the sample forms, `STDEV` and `VAR`, also over a single value, with `GROUP BY` too: **`too-few-values`** (IR
   0.15). The population forms are 0 there. They overflow only over a `float`, whose squares can pass its range; an exact
   type's squares (10^76 at most) or a `real`'s (10^77) cannot. HAVING comparing any of them proves it, as for every aggregate.
-- **Over a window** each is typed as without one; a partition is never empty, but a `ROWS` frame may be (`empty-frame`), and
+- **`PRODUCT(x)`** (`Typer.ProductAndPercentiles.cs`, `Product_is_typed_by_its_argument_and_a_decimal_with_places_has_6`) has
+  `SUM`'s type, but a decimal with places is `decimal(38,6)` whatever its own scale, of the argument's own name. It is NULL as
+  `SUM` is, and may always overflow, a decimal of few digits too. Under a caller's `ANSI_WARNINGS` and `ARITHABORT` off the server
+  goes on from the next value after an overflow, so the result is NULL or a wrong value by the order the rows are read in: the
+  reason's detail says both, and no range or sign is claimed of a product, whatever is known of its values
+  (`Product_past_its_type_is_null_or_a_wrong_value_by_the_order_of_its_rows`). A decimal with places is rounded to six, so it has
+  `precision-loss` too. In `PIVOT` and over a `SHORTEST_PATH`'s steps it is not modelled, having not been observed there.
+- **`APPROX_PERCENTILE_CONT(p) WITHIN GROUP (ORDER BY x)`** is `float`, over a number or a `bit`, and **`APPROX_PERCENTILE_DISC`** one
+  of the values of `x` the query reads, with its type and facets, over the same less a decimal, which the server refuses
+  (`The_approximate_percentiles_are_float_or_their_argument_and_null_over_no_values`,
+  `Approx_percentile_disc_gives_a_value_of_its_input`). Each is NULL as `MIN` is; a `p` that is NULL or outside 0 to 1 is an error
+  (8727). At compatibility level 100 the server refuses both (10762), so no procedure there holds one.
+- **Under `ROLLUP`, `CUBE` or `GROUPING SETS` an approximate percentile may be another group's value.** Over 5, 7, 9 and 10,
+  `GROUP BY ROLLUP(a) HAVING a = 9` gives 7: the server goes on with the estimate of the groups before. So `x` is read with what
+  `WHERE` and the joins' `ON` prove, which holds of every group's rows, and without what `HAVING` or a `CASE` branch proves of
+  one group (`Facts.InAnyGroup`). A group with a value of its own is never NULL, and one of NULLs alone, claimed nullable, may
+  be another's value. A plain `GROUP BY` gives each group its own, so `HAVING` bounds it there
+  (`An_approximate_percentile_of_a_rollup_cube_or_grouping_set_may_be_another_groups_value`).
+- **A computation may not repeat.** Two statements over the same rows give different approximate percentiles, and a `float`
+  `PRODUCT` in another order another value. One query computes a call once for each group, even where it is written twice, in
+  `COALESCE` or in `HAVING`, so what a proof says of one holds of the other
+  (`The_approximate_percentiles_differ_between_computations_and_a_query_computes_each_once`); calls in two subqueries are two
+  computations, and nothing is carried between them ("CLR functions").
+- **Over a window** each is typed as without one, and the approximate percentiles take none; a partition is never empty, but a `ROWS` frame may be (`empty-frame`), and
   a sample statistic over a frame or partition of one value is NULL (`too-few-values`).
 
 ### Numeric functions
@@ -2777,8 +2823,9 @@ certain to run fails on:
   procedure nor any routine it may call sets that option off (`ParameterReads.Reach`; `SET ANSI_DEFAULTS OFF` sets `ANSI_WARNINGS`
   off), and otherwise counted
   (`ParameterReads.Refused.Overflows`). A `json` parameter, the procedure's or a callee's, keeps a number written out, so there only
-  `bit`'s exponent is named. With both off, a `WITH` column whose number overflows gives NULL where it has read
-  nothing before, and otherwise the value it last read, from an earlier row or an earlier call
+  `bit`'s exponent is named. With both off, a `WITH` column whose number overflows gives the value it last read in an
+  earlier row of the same run; where there is none it gives NULL, or the value an earlier run of the statement under the same
+  cached plan last read, which the server may keep or forget
   (`With_both_options_off_an_overflowing_with_column_gives_null_or_the_value_it_last_read`): a known server behaviour, which no
   type rests on, as such a column is nullable with `arithmetic-overflow` and keeps a value set only where every value fits.
 - **The schema says yes.** `DeclaredParameter.Allows` puts each value to the schema itself, not its IR, and a warning needs a yes;
@@ -3368,7 +3415,7 @@ tables (`Typer.ShortestPath.cs`,
 
 Each is a row of the function table, `Typer.FunctionTable.cs`, the one path a call is typed by, keyed by the
 catalogue of functions in Semantics (`BuiltInFunctions`); [the guide](../../docs/internals/08-the-sql-server-type-system-as-data.md#functions)
-says how. `Typer.Functions.cs`, `Typer.DateFunctions.cs`, `Typer.StringFunctions.cs`, `Typer.Names.cs`, `Typer.Session.cs`, `Typer.Catalogue.cs`, `Typer.Security.cs`, `Typer.RegularExpressions.cs`, `Typer.Formatting.cs`, `Typer.JsonPaths.cs`, `Typer.FuzzyMatching.cs` and `Typer.Extremes.cs` hold their typing
+says how. `Typer.Functions.cs`, `Typer.DateFunctions.cs`, `Typer.StringFunctions.cs`, `Typer.Names.cs`, `Typer.Session.cs`, `Typer.Catalogue.cs`, `Typer.Security.cs`, `Typer.RegularExpressions.cs`, `Typer.Formatting.cs`, `Typer.JsonPaths.cs`, `Typer.FuzzyMatching.cs`, `Typer.BitsAndBase64.cs` and `Typer.Extremes.cs` hold their typing
 methods, with the numeric ones in `Typer.Numeric.cs`. Every rule is observed in `FunctionObservationTests`, and the `funcs` fixture's
 runs and `DescribedTypeTests` check them on data. Each is null when an argument it reads is (its reasons), unless said
 otherwise; a value it computes has its type's facets only (`LOWER` of a `CHECK`ed column has no set). An argument of a type
@@ -3393,7 +3440,7 @@ reason naming the clause: read as the call without it, the claim would be about 
 [Clauses](../../docs/internals/08-the-sql-server-type-system-as-data.md#clauses)). Each read is observed in
 `ClauseObservationTests`:
 
-- **`DISTINCT`** in `COUNT`, `COUNT_BIG`, `SUM`, `AVG`, `MIN`, `MAX`, `STDEV`, `STDEVP`, `VAR` and `VARP` gives the type and the
+- **`DISTINCT`** in `COUNT`, `COUNT_BIG`, `SUM`, `AVG`, `MIN`, `MAX`, `STDEV`, `STDEVP`, `VAR`, `VARP` and `PRODUCT` gives the type and the
   reasons to be NULL the call gives without it. `STDEV` and `VAR` of two equal values are NULL with it, which `too-few-values`
   says already. `ALL` is the call without a clause
   (`Distinct_and_all_in_an_aggregate_keep_its_type_and_when_it_is_null`).
@@ -3440,8 +3487,8 @@ CHECK's set, a literal's text and JSON's shape don't pass through it. `COLLATE` 
   always converts: an integer, `money` or `smallmoney`, a `decimal` or `numeric` of at most 18 integer digits, or a literal
   within `bigint`'s range. A `decimal(19,0)`, a `float` and a `real` may not
   (`Dateadd_converts_its_number_to_bigint_which_past_its_range_is_null_under_the_callers_ansi_warnings_off`).
-- **`SYSDATETIME`**, `SYSUTCDATETIME` (`datetime2(7)`), **`GETDATE`**, `GETUTCDATE`, `CURRENT_TIMESTAMP` (`datetime`) and
-  `SYSDATETIMEOFFSET` (`datetimeoffset(7)`) are never null (`The_current_date_and_time_functions_are_never_null`).
+- **`SYSDATETIME`**, `SYSUTCDATETIME` (`datetime2(7)`), **`GETDATE`**, `GETUTCDATE`, `CURRENT_TIMESTAMP` (`datetime`),
+  `SYSDATETIMEOFFSET` (`datetimeoffset(7)`) and **`CURRENT_DATE`** (`date`, written without parentheses) are never null (`The_current_date_and_time_functions_are_never_null`).
 - **`DATETRUNC(part, d)`** and **`DATE_BUCKET(part, width, d [, origin])`** of a date or time type: `d`'s type; NULL when `d` or
   the width is, while a NULL origin is the default origin. The width is converted to `int`, so a wider number may overflow
   (`arithmetic-overflow`); a part the type lacks is an error (9810)
@@ -3586,6 +3633,10 @@ Observed in `FunctionObservationTests.Session.cs` and `FunctionObservationTests.
   a restart). **`@@SERVICENAME`** is not modelled: every server observed gave its name, but a named instance needs Windows,
   which wasn't observed
   (`A_startup_procedure_gets_every_value_and_servername_is_null_on_a_server_with_no_local_name`).
+- **`CURRENT_TIMEZONE()`** and **`CURRENT_TIMEZONE_ID()`** are `nvarchar(128)`, `session-state`. Neither was seen to be NULL, but
+  the server takes its zone from its host and describes both as nullable, and only servers on Linux were observed. One on
+  Windows, where a host's zone can be missing or its own, was not, so neither is claimed never null, and the reason says only
+  that (`The_servers_time_zone_is_nvarchar_128_and_no_null_was_seen_on_linux`).
 - **The login functions** (`CURRENT_USER`, `SESSION_USER`, `SYSTEM_USER`, `USER`, `SUSER_ID`, `SUSER_SID`, `SUSER_NAME`,
   `SUSER_SNAME`, `ORIGINAL_LOGIN`) are not modelled until a login through a Windows group is observed.
 - **`CONTEXT_INFO()`** is `varbinary(128)`, `session-state`: NULL until `SET CONTEXT_INFO` gives it a value of at least one
@@ -3881,6 +3932,38 @@ says why each claims what it does.
   literal: `int`, 0 or 1 (`min` 0 and `max` 1 `from` `{ "engine": "ISNUMERIC" }`), never null, since NULL gives 0. The other date
   and time types, `xml`, `json` and `sql_variant` it refuses (8116) (`Isnumeric_is_an_int_of_0_or_1_never_null_even_for_null`).
 
+### Bit and encoding functions
+
+The functions that read a value's bits, `BASE64_ENCODE`, `BASE64_DECODE` and `TERTIARY_WEIGHTS` (`Typer.BitsAndBase64.cs`),
+observed in `FunctionObservationTests.BitsAndBase64.cs`. Each is there at every compatibility level from 100
+(`The_bit_base64_and_collation_functions_are_there_at_every_compatibility_level`). What the server refuses when the procedure
+is created (8116), a bare NULL among it, is not modelled. None is ever NULL for a call that fails: the failure is an error
+whatever the caller's `ANSI_WARNINGS` and `ARITHABORT`, so none has `arithmetic-overflow`, and `TRY_CONVERT`, `ISNULL`,
+`COALESCE` and a `CASE` branch that is taken raise it too, as they do `SQRT`'s
+(`A_bit_or_base64_call_that_fails_is_an_error_in_a_conversion_a_null_test_and_a_taken_branch`).
+
+- **`LEFT_SHIFT(x, n)`**, **`RIGHT_SHIFT(x, n)`** and **`SET_BIT(x, offset [, bit])`** of an integer or a binary value: `x`'s type,
+  by the rule the shift operators have ("Bitwise operators, shifts and the concatenation operator"), `varbinary(8000)` of
+  `varbinary(max)`. **`GET_BIT(x, offset)`** is `bit`. `n` and the offset are integers, and the bit to set an integer or a `bit`.
+  NULL only when an argument is, the bit to set too
+  (`The_bit_functions_keep_their_values_type_and_are_null_only_for_a_null_argument`). A `bit`, a `rowversion`, a decimal and a
+  string are refused as `x`. An offset outside `x`'s bits (9838), a bit that is neither 0 nor 1 (9839) and more than 8,000 bytes
+  (8152) are errors (`The_bit_functions_refuse_what_they_cannot_read_and_fail_outside_a_values_bits`).
+- **`BIT_COUNT(x)`** of the same: `bigint`, from 0 to the bits `x` has (`min` and `max` `from` `{ "engine": "BIT_COUNT" }`): 8, 16,
+  32 or 64 for an integer, 8 for each byte of a binary type's length, and 64,000 for `varbinary(max)`, since a longer value
+  is an error (`Bit_count_is_a_bigint_from_0_to_the_bits_its_value_has`).
+- **`BASE64_ENCODE(x [, url_safe])`** of a binary value: `varchar(8000)`, or `varchar(max)` of more than `varbinary(6000)`. The flag
+  is an `int` or a `bit`. NULL only when `x` is: a NULL flag is read as 0
+  (`Base64_encode_is_varchar_8000_or_max_past_6000_bytes_and_reads_a_null_flag_as_0`).
+- **`BASE64_DECODE(s)`** of a `char` or a `varchar`: `varbinary(8000)`, max of max, NULL only when `s` is. Text that isn't Base64 is an
+  error (9803), and a national string is refused
+  (`Base64_decode_is_varbinary_8000_or_max_and_text_that_is_not_base64_is_an_error`).
+- **`TERTIARY_WEIGHTS(s)`** of a `char` or a `varchar`: `varbinary` of two bytes for each of its length, at most 8,000, max of max.
+  Always `out-of-range`: it is NULL for a string whose collation has no tertiary weights, as the server's default has not, and
+  a collation isn't followed through expressions
+  (`Tertiary_weights_is_two_bytes_a_character_and_null_unless_its_collation_has_them`).
+- **`COLLATIONPROPERTY`** is `sql_variant`, so unknown (`unsupported-sql-type`, `Collationproperty_is_sql_variant`).
+
 ### JSON paths and UNISTR
 
 `JSON_PATH_EXISTS` and `JSON_MODIFY` (`Typer.JsonPaths.cs`) read a document of any string type or JSON and a path of any string
@@ -3893,6 +3976,17 @@ the server refuses (8116), and those are not modelled; so is a literal path it c
 - **`JSON_PATH_EXISTS(document, path)`**: `int`, 0 or 1 (`min` 0 and `max` 1 `from` `{ "engine": "JSON_PATH_EXISTS" }`), NULL only
   when the document is (its reasons): text that isn't JSON gives 0, and a NULL path is an error (8116) when it runs
   (`Json_path_exists_is_an_int_of_0_or_1_and_null_only_for_a_null_document`).
+- **`JSON_CONTAINS(document, value [, path [, mode]])`** of a `json` document: `int`, 0 or 1 (`min` 0 and `max` 1 `from`
+  `{ "engine": "JSON_CONTAINS" }`). NULL when the document is, and where the path finds nothing, a `strict` path too; without a
+  path it looks in an array's items, so over an object it is NULL. So it always has `json-null-or-absent`. A NULL value to
+  search for gives 0, and a NULL mode is the default, so the reasons of neither are the call's; a NULL path (8116), a path it
+  can't read (13607) and a mode other than 0 or 1 (13692) are errors
+  (`Json_contains_is_0_or_1_null_where_its_path_finds_nothing_and_0_for_a_null_search_value`). The value is a string, an integer,
+  a decimal or a `bit`, the path a string, and the mode an `int`. The server refuses a document held as text, a `FOR JSON`
+  subquery's and a constructor's without `RETURNING json` among them, so one is modelled only where it is known to be `json`: a
+  table's column or a variable declared so, a constructor `RETURNING json`, or a conversion to `json` that is itself modelled,
+  which is one of a `json` column or of live JSON. `CAST` to `json` of any other text is unknown, and the call with it
+  (`Json_contains_refuses_what_it_cannot_read_and_is_there_at_every_compatibility_level`).
 - **`JSON_MODIFY(document, path, value)`**: the document with the value written at the path, as live JSON, which `FOR JSON` and
   the constructors nest as JSON, alone, under `JSON_QUERY`, through a subquery or a derived table, and which a variable holds as
   text, escaped as a string (`Json_modify_nests_as_json_in_for_json_and_the_constructors_but_not_through_a_variable`). Its text
@@ -4034,7 +4128,8 @@ not known it is typed
 SQL Server 2025's scalar regular-expression functions (`Typer.RegularExpressions.cs`), observed in
 `FunctionObservationTests.RegularExpressions.cs`. **`REGEXP_REPLACE`**, **`REGEXP_SUBSTR`**, **`REGEXP_INSTR`** and
 **`REGEXP_COUNT`** are there at every compatibility level from 100, so no level is checked; **`REGEXP_LIKE`** needs 170 (195
-below it) and is a predicate, which filters rows and chooses branches and proves nothing about a column. Each checks its
+below it) and is a condition, which filters rows and chooses branches and proves nothing about a column; where a value goes the
+server refuses it (156), and it is unknown, saying so (`Regexp_like_is_a_condition_refused_as_a_value`). Each checks its
 arguments when the procedure is created (8116): the string searched and a replacement may be any string, a pattern any string
 but max, flags only `char` or `varchar` and not max, and a start, an occurrence, a return option or a group only a `smallint`,
 an `int` or a `bigint`, which is converted to `int` and so may overflow (`arithmetic-overflow`). A literal it can check is
@@ -4131,9 +4226,11 @@ holds the current row. Observed in `FunctionObservationTests`.
 
 - **`ROW_NUMBER`**, **`RANK`**, **`DENSE_RANK`**, **`NTILE`**: `bigint`, never null (`NTILE` of NULL or 0 is an error, 4116)
   (`Ranking_is_never_null_and_percentiles_are_null_only_over_all_null_input`).
+- **`CUME_DIST`**, **`PERCENT_RANK`**: `float`, from 0 to 1 (a bound from the engine), never null, over a key that is NULL, peers and
+  a partition of one row too (`Cume_dist_and_percent_rank_are_floats_from_0_to_1_and_never_null`).
 - **`COUNT`** (`int`) and **`COUNT_BIG`** (`bigint`): 0 over an empty frame, never NULL; but `COUNT` keeps `count-overflow`, as
   without a window: it is the same `int`, and a partition of more than 2,147,483,647 rows cannot be read to observe otherwise.
-- **`SUM`**, **`MIN`**, **`MAX`**: typed as the aggregates (`SUM`'s overflow rule included); NULL when every value in the frame
+- **`SUM`**, **`PRODUCT`**, **`MIN`**, **`MAX`**: typed as the aggregates (`SUM`'s and `PRODUCT`'s overflow included); NULL when every value in the frame
   is, so with the argument's reasons, and when the frame may be empty (`empty-frame`), over a column never null too. `MIN` and
   `MAX` keep the argument's facets. `AVG` and the rest are not modelled, with a window or without.
 - **A frame may be empty** only when it is given (`ROWS …`) and may leave out the current row: it starts after it
@@ -4205,7 +4302,7 @@ constructs this front end gives each reason for:
 | `unmatched-lateral-row` | the right side of an `OUTER APPLY` whose query may return no row |
 | `empty-subquery` | a scalar subquery, NULL when it returns no rows; a `FOR JSON` subquery over no rows |
 | `all-fields-null` | a nested object `FOR JSON PATH` builds from dotted aliases, left out when every value in it is null |
-| `empty-aggregate` | an aggregate without `GROUP BY`, NULL over no rows: `MIN`, `MAX`, `SUM`, `AVG`, the statistical aggregates, `STRING_AGG`, `json_arrayagg` and `json_objectagg`; a `PIVOT`'s column but `COUNT`'s, NULL where its group has no matching row |
+| `empty-aggregate` | an aggregate without `GROUP BY`, NULL over no rows: `MIN`, `MAX`, `SUM`, `AVG`, `PRODUCT`, the statistical aggregates, the approximate percentiles, `STRING_AGG`, `json_arrayagg` and `json_objectagg`; a `PIVOT`'s column but `COUNT`'s, NULL where its group has no matching row |
 | `function-result` | a scalar user function typed from its declared return type |
 | `parameter` | a function's or procedure's parameter, which a caller may pass as NULL, until a guard proves it ("Guards") |
 | `null-input` | a call of a function declared `WITH RETURNS NULL ON NULL INPUT` with an argument that may be null |
@@ -4213,9 +4310,9 @@ constructs this front end gives each reason for:
 | `not-run` | a result inside a branch, or after a `RETURN` that may be taken |
 | `variable` | a variable until a value never null is assigned on every path, or a guard proves it ("Guards") |
 | `count-overflow` | `COUNT` (an `int`) under a caller's `ANSI_WARNINGS` and `ARITHABORT` off; never when either is declared on |
-| `arithmetic-overflow` | arithmetic, `SUM`, `AVG`, numeric functions and conversions that can overflow or divide by zero, under the same session options |
-| `precision-loss` | a decimal rounded to fewer places by a conversion (`OPENJSON … WITH`'s too), an assignment, a common type, arithmetic whose scale is cut, or `AVG`, under a caller's `NUMERIC_ROUNDABORT` on with `ANSI_WARNINGS` and `ARITHABORT` off, and under `TRY_CAST` with `NUMERIC_ROUNDABORT` on |
-| `failed-conversion` | `TRY_CAST` and `TRY_CONVERT` |
+| `arithmetic-overflow` | arithmetic, `SUM`, `AVG`, `PRODUCT`, numeric functions and conversions that can overflow or divide by zero, under the same session options |
+| `precision-loss` | a decimal rounded to fewer places by a conversion (`OPENJSON … WITH`'s too), an assignment, a common type, arithmetic whose scale is cut, `AVG` or `PRODUCT`, under a caller's `NUMERIC_ROUNDABORT` on with `ANSI_WARNINGS` and `ARITHABORT` off, and under `TRY_CAST` with `NUMERIC_ROUNDABORT` on |
+| `failed-conversion` | `TRY_CAST`, `TRY_CONVERT` and `TRY_PARSE` |
 | `subtotal-row` | a grouped column of a query with `ROLLUP`, `CUBE` or `GROUPING SETS` |
 | `missing-for-action` | a column of a `MERGE`'s `OUTPUT` that some of its actions don't set |
 | `no-branch-matched` | `CASE` without `ELSE` |
@@ -4512,7 +4609,7 @@ rules, each observed, are above ("Expressions", "Table-valued functions",
   a caller's `ANSI_WARNINGS` and `ARITHABORT` off it is NULL, and a procedure cannot prevent that, as for `count-overflow`. So
   `CONVERT(decimal(19,2), SUM(amount))` is nullable for it, and `COALESCE(SUM(amount), 0)` is not. A conversion that cannot
   overflow (to a wider type, a string long enough, a date into a string) does not have it.
-- **`failed-conversion`**: `TRY_CAST` or `TRY_CONVERT` of a value that may not convert, which is NULL rather than an error.
+- **`failed-conversion`**: `TRY_CAST`, `TRY_CONVERT` or `TRY_PARSE` of a value that may not convert, which is NULL rather than an error.
 - `COALESCE` and `ISNULL` are never null when an argument is never null, except that `COALESCE` reads an argument with a
   subquery or a call twice, so one before the never-null argument keeps its reasons. `CONCAT` and `CONCAT_WS` are never null.
   String `+` is null when an operand is, which holds whether or not the session concatenates NULL as empty.

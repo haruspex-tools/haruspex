@@ -139,11 +139,13 @@ caller's `ANSI_WARNINGS` and `ARITHABORT` (`ParameterReadObservationTests`):
 - **A number with a fraction at `bit`.** `bit` converts every whole number (`2` and `-1` to 1) but fails on a fraction, `0.5`,
   `-0.5` or `1.5`, with 245 under all four combinations, as the integer types do (rule 2's last conversion, which named only
   those). So `0.5` is its witness too, whatever the session, and the remedy stays `"boolean"`.
-- **A known server behaviour.** With both options off, a `WITH` column whose number overflows gives NULL only where it has read
-  nothing before; otherwise it gives the value it last read, from an earlier row or an earlier call of the same procedure
-  (`[{"a":7},{"a":256},{"a":3}]` at `tinyint` gives 7, 7, 3). `CAST` of `JSON_VALUE` gives NULL. Either is NULL or a value of the
-  column's type, and every type haruspex gives such a column holds both: one that may overflow is nullable with the reason
-  `arithmetic-overflow`, and a value set is kept only where every value fits (`Typer.ConversionNull`, `Typer.Converted`).
+- **A known server behaviour.** With both options off, a `WITH` column whose number overflows gives the value it last read in an
+  earlier row of the same run (`[{"a":7},{"a":256},{"a":3}]` at `tinyint` gives 7, 7, 3). Where the run has read none, it gives
+  NULL, or the value an earlier run of the statement last read, as a second call of a procedure may. That value goes with the
+  statement's cached plan: a new plan, after a recompile, gives NULL, and one the server keeps may give either. `CAST` of
+  `JSON_VALUE` gives NULL. Either is NULL or a value of the column's type, and every type haruspex gives such a column holds
+  both: one that may overflow is nullable with the reason `arithmetic-overflow`, and a value set is kept only where every value
+  fits (`Typer.ConversionNull`, `Typer.Converted`).
   Nothing claims the column is NULL there.
 
 `CAST` and `CONVERT` of `JSON_VALUE` fail alike, but the tree records only `WITH` columns, so they stay silent, as before. The fixture
