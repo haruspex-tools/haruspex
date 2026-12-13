@@ -22,7 +22,7 @@ export interface DailyReportResult2Row {
 
 /** calls.daily_report: its parameters. Nothing here checks them. */
 export interface DailyReportParams {
-  /** date: text such as 2026-11-16. */
+  /** date: text such as 2026-11-16. Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error. */
   day?: string | null | undefined
   placeholder?: boolean | null | undefined
 }

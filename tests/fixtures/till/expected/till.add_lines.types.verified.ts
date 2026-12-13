@@ -9,9 +9,9 @@
 
 /** A row of the table type till.line_list, as a table-valued parameter sends it. */
 export interface LineListRow {
-  /** int: a whole number, -2147483648 to 2147483647. */
+  /** int: a whole number, -2147483648 to 2147483647. A fraction may be dropped without an error. */
   product_id: number
-  /** smallint: a whole number, -32768 to 32767. */
+  /** smallint: a whole number, -32768 to 32767. A fraction may be dropped without an error. */
   quantity: number
   /** nvarchar(200): at most 200 UTF-16 code units. */
   note: string | null

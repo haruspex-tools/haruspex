@@ -134,6 +134,82 @@ public partial class ParameterObservationTests
         Assert.Equal([8037, 8061], response.Error?.Preceding);
     }
 
+    [Theory]
+    [InlineData("int", "Int", 1.7, "1")]
+    [InlineData("tinyint", "TinyInt", 1.7, "1")]
+    [InlineData("smallint", "SmallInt", 1.7, "1")]
+    [InlineData("decimal(9,2)", "Decimal(9,2)", 1.239, "1.24")]
+    [InlineData("money", "Money", 1.23456, "1.2345")]
+    [InlineData("varchar(10)", "VarChar(10)", "a\u03A9b", "a?b")]
+    [InlineData("varchar(10)", "NVarChar(10)", "a\u03A9b", "aOb")]
+    [InlineData("time(0)", "VarChar(MAX)", "10:20:30.6", "10:20:31")]
+    [InlineData("datetime2(0)", "VarChar(MAX)", "2026-11-16T10:20:30.6", "2026-11-16T10:20:31")]
+    [InlineData("datetime2(0)", "VarChar(MAX)", "2026-11-16T10:20:30+05:30", "2026-11-16T10:20:30")]
+    [InlineData("datetimeoffset(0)", "VarChar(MAX)", "2026-11-16T10:20:30.6+05:30", "2026-11-16T10:20:31+05:30")]
+    [InlineData("datetimeoffset(0)", "VarChar(MAX)", "2026-11-16T10:20:30", "2026-11-16T10:20:30+00:00")]
+    [InlineData("datetime", "VarChar(MAX)", "2026-11-16T10:20:30.002", "2026-11-16T10:20:30.003")]
+    [InlineData("smalldatetime", "VarChar(MAX)", "2026-11-16T10:20:45", "2026-11-16T10:21:00")]
+    [InlineData("datetime", "DateTime", "2026-11-16T10:20:30+05:30", "2026-11-16T04:50:30")]
+    [InlineData("smalldatetime", "SmallDateTime", "2026-11-16T10:20:00+05:30", "2026-11-16T04:50:00")]
+    [InlineData("decimal(38,19)", "Decimal(38,19)", 1234567890123456.75, "1234567890123456.6658494353142448128")]
+    [InlineData("money", "Money", 123456789012345.67, "123456789012345.6768")]
+    public async Task A_row_s_value_outside_its_column_s_type_is_changed_without_an_error(string declared, string sent, object value, string kept)
+    {
+        // Only a value too long for its column fails the call (8037, above); the rest are changed as a scalar parameter's are.
+        var response = Assert.Single(await SentTables(
+            [$"CREATE TYPE obs.held AS TABLE (v {declared} NULL);", $"CREATE PROCEDURE obs.read_held @t obs.held READONLY AS SELECT CONVERT(nvarchar(100), v{(declared == "money" ? ", 2" : declared.Contains("date", StringComparison.Ordinal) ? ", 126" : "")}) AS v FROM @t;"],
+            Sending(declared, "obs.read_held", Table("held", [("v", sent)], [value]))));
+
+        Assert.Null(response.Error);
+        Assert.Equal(kept, Assert.Single(Assert.Single(response.Recordsets).Rows).GetProperty("v").GetString());
+    }
+
+    [Theory]
+    [InlineData("datetime", 241)]
+    [InlineData("smalldatetime", 295)]
+    public async Task An_offset_in_the_text_of_a_row_s_datetime_or_smalldatetime_fails_the_call(string declared, int refused)
+    {
+        // Refused, not dropped as datetime2 drops it. Given to the driver's own date type instead, it moves the time (above).
+        var response = Assert.Single(await SentTables(
+            [$"CREATE TYPE obs.held AS TABLE (v {declared} NULL);", "CREATE PROCEDURE obs.read_held @t obs.held READONLY AS SELECT v FROM @t;"],
+            Sending(declared, "obs.read_held", Table("held", [("v", "VarChar(MAX)")], ["2026-11-16T10:20:00+05:30"]))));
+
+        Assert.Equal([refused, 8061], response.Error?.Preceding);
+    }
+
+    [Theory]
+    [InlineData("date", "Date", "2026-11-16", "2026-11-16")]
+    [InlineData("date", "Date", "2026-11-16T02:20:30+05:30", "2026-11-15")]
+    [InlineData("datetime2(0)", "DateTime2(0)", "2026-11-16T10:20:30", "2026-11-16T15:20:30")]
+    [InlineData("datetime2(0)", "DateTime2(0)", "2026-11-16T10:20:30+05:30", "2026-11-16T04:50:30")]
+    [InlineData("datetimeoffset(0)", "DateTimeOffset(0)", "2026-11-16T10:20:30", "2026-11-16T10:20:30-05:00")]
+    [InlineData("datetimeoffset(0)", "DateTimeOffset(0)", "2026-11-16T10:20:30+05:30", "2026-11-15T23:50:30-05:00")]
+    [InlineData("datetime", "DateTime", "2026-11-16T10:20:30", "2026-11-16T15:20:30")]
+    [InlineData("smalldatetime", "SmallDateTime", "2026-11-16T10:20:00", "2026-11-16T15:20:00")]
+    [InlineData("time(0)", "Time(0)", "10:20:30", "refused by the driver")]
+    [InlineData("date", "VarChar(MAX)", "2026-11-16", "2026-11-16")]
+    [InlineData("datetime2(0)", "VarChar(MAX)", "2026-11-16T10:20:30", "2026-11-16T10:20:30")]
+    [InlineData("datetimeoffset(0)", "VarChar(MAX)", "2026-11-16T10:20:30+05:30", "2026-11-16T10:20:30+05:30")]
+    [InlineData("datetime", "VarChar(MAX)", "2026-11-16T10:20:30", "2026-11-16T10:20:30")]
+    [InlineData("smalldatetime", "VarChar(MAX)", "2026-11-16T10:20:00", "2026-11-16T10:20:00")]
+    [InlineData("time(0)", "VarChar(MAX)", "10:20:30", "10:20:30")]
+    public async Task Text_bound_as_the_driver_s_own_date_type_is_moved_without_an_error_and_bound_as_text_is_not(string declared, string bound, string sent, string kept)
+    {
+        // In a process in New York. The driver reads the text as a JavaScript Date and sends that moment, in UTC or with New York's
+        // offset, which a date alone survives and a time alone can't be read as; bound as text, the server reads it as it was written.
+        var column = Column("v", bound);
+        var responses = await SentTables(
+            [
+                $"CREATE TYPE obs.dated AS TABLE (v {declared} NULL);",
+                "CREATE PROCEDURE obs.read_dated @t obs.dated READONLY AS SELECT CONVERT(nvarchar(100), v, 126) AS v FROM @t;",
+                $"CREATE PROCEDURE obs.read_date @v {declared} AS SELECT CONVERT(nvarchar(100), @v, 126) AS v;",
+            ],
+            Sending("row", "obs.read_dated", Table("dated", [("v", bound)], [sent])) with { TimeZone = "America/New_York" },
+            new MssqlDriver.Call("parameter", ParseJson: false, Procedure: "obs.read_date", Parameters: new Dictionary<string, object?> { ["v"] = new MssqlDriver.Typed(column.Type, sent, column.Args) }, TimeZone: "America/New_York"));
+
+        Assert.All(responses, r => Assert.Equal((r.Name, kept), (r.Name, r.Error is { Number: null } ? "refused by the driver" : Assert.Single(Assert.Single(r.Recordsets).Rows).GetProperty("v").GetString())));
+    }
+
     [Fact]
     public async Task A_binary_column_is_sent_as_varbinary_of_its_length_padded_to_a_fixed_one_and_a_longer_value_fails_the_call()
     {

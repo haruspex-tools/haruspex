@@ -21,7 +21,7 @@ export interface LendParams {
   member_id: number | null
   /** int: a whole number, -2147483648 to 2147483647. A fraction may be dropped without an error. */
   book_id: number | null
-  /** date: text such as 2026-11-16. */
+  /** date: text such as 2026-11-16. Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error. */
   returned_on: string | null
 }
 

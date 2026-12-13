@@ -27,7 +27,7 @@ export interface PriceBandParams {
   lowest: number | null
   /** decimal(9,2): at most 2 decimal places. A value with more may lose them without an error. */
   highest?: number | null | undefined
-  /** money: at most 4 decimal places. A value with more may lose them without an error. */
+  /** money: at most 4 decimal places. A value with more may lose them without an error. It holds 19 digits, more than the 15 a JavaScript number is sure to keep, so a longer value may change without an error. */
   rate?: number | null | undefined
   /** smallmoney: at most 4 decimal places. A value with more may lose them without an error. */
   fee?: number | null | undefined

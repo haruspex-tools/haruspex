@@ -13,7 +13,7 @@ export interface ArchiveOrdersRow {
 
 /** sales.archive_orders: its parameters. Nothing here checks them. */
 export interface ArchiveOrdersParams {
-  /** datetime2(0): text such as 2026-11-16T08:30:00, in whole seconds. A finer fraction may be rounded, and an offset dropped, without an error. */
+  /** datetime2(0): text such as 2026-11-16T08:30:00, in whole seconds. A finer fraction may be rounded, and an offset dropped, without an error. Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error. */
   before: string
 }
 

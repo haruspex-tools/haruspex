@@ -19,19 +19,19 @@ export interface ShiftTimesRow {
 
 /** till.shift_times: its parameters. Nothing here checks them. */
 export interface ShiftTimesParams {
-  /** date: text such as 2026-11-16. */
+  /** date: text such as 2026-11-16. Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error. */
   day: string | null
-  /** datetime2(0): text such as 2026-11-16T08:30:00, in whole seconds. A finer fraction may be rounded, and an offset dropped, without an error. */
+  /** datetime2(0): text such as 2026-11-16T08:30:00, in whole seconds. A finer fraction may be rounded, and an offset dropped, without an error. Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error. */
   opened_at: string | null
-  /** datetime: text such as 2026-11-16T08:30:00.997, from 1753-01-01, in thousandths of a second that end in 0, 3 or 7. Any other may be rounded, and an offset dropped, without an error. */
+  /** datetime: text such as 2026-11-16T08:30:00.997, from 1753-01-01, in thousandths of a second that end in 0, 3 or 7. Any other may be rounded without an error, and an offset such as +05:30 is refused. Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error. */
   logged_at?: string | null | undefined
-  /** smalldatetime: text such as 2026-11-16T08:30:00, in whole minutes, from 1900-01-01 to 2079-06-06. Seconds may be rounded, and an offset dropped, without an error. */
+  /** smalldatetime: text such as 2026-11-16T08:30:00, in whole minutes, from 1900-01-01 to 2079-06-06. Seconds may be rounded without an error, and an offset such as +05:30 is refused. Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error. */
   rota_slot?: string | null | undefined
   /** time(3): text such as 08:30:00, with at most 3 digits of a second. A finer fraction may be rounded without an error. */
   till_time?: string | null | undefined
-  /** datetimeoffset(7): text such as 2026-11-16T08:30:00+05:30, with at most 7 digits of a second. A finer fraction may be rounded, and a missing offset taken as zero, without an error. */
+  /** datetimeoffset(7): text such as 2026-11-16T08:30:00+05:30, with at most 7 digits of a second. A finer fraction may be rounded, and a missing offset taken as zero, without an error. Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error. */
   stamped_at?: string | null | undefined
-  /** datetime2(7): text such as 2026-11-16T08:30:00, with at most 7 digits of a second. A finer fraction may be rounded, and an offset dropped, without an error. */
+  /** datetime2(7): text such as 2026-11-16T08:30:00, with at most 7 digits of a second. A finer fraction may be rounded, and an offset dropped, without an error. Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error. */
   clocked_at?: string | null | undefined
 }
 

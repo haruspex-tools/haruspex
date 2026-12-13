@@ -30,6 +30,8 @@ public class TypesAgainstZodTests
         CREATE PROCEDURE loft.crate_card AS SELECT c.id, c.name FROM loft.crate AS c FOR JSON PATH;
         GO
         CREATE PROCEDURE loft.crate_sets AS BEGIN SELECT c.id FROM loft.crate AS c; SELECT c.name FROM loft.crate AS c FOR JSON PATH; END;
+        GO
+        CREATE PROCEDURE loft.either @id int AS BEGIN IF @id = 1 SELECT c.id, c.name FROM loft.crate AS c; ELSE SELECT c.id, c.name FROM loft.crate AS c WHERE c.id = 2; END;
         """;
 
     /// <summary>The types module's faults, each the text it is planted in and what takes its place.</summary>
@@ -51,6 +53,12 @@ public class TypesAgainstZodTests
         ("a result of a tuple widened to any", "[CrateSetsResult1Row[],", "[any,"),
         ("a result of a tuple widened to unknown", "[CrateSetsResult1Row[],", "[unknown,"),
         ("an array in place of a tuple", "[CrateSetsResult1Row[], CrateSetsResult2Row[] | null]", "(CrateSetsResult1Row[] | CrateSetsResult2Row[] | null)[]"),
+        ("an item of a union of arrays widened to any", "= EitherRow[] | EitherRow2[]", "= EitherRow[] | any[]"),
+        ("an item of a union of arrays widened to unknown", "= EitherRow[] | EitherRow2[]", "= EitherRow[] | unknown[]"),
+        ("an item of a union of arrays of another shape", "= EitherRow[] | EitherRow2[]", "= EitherRow[] | CrateSetsResult1Row[]"),
+        ("null added to a union of arrays", "= EitherRow[] | EitherRow2[]", "= EitherRow[] | EitherRow2[] | null"),
+        ("one row in place of a union's array", "= EitherRow[] | EitherRow2[]", "= EitherRow[] | EitherRow2"),
+        ("a read-only array in a union of arrays", "= EitherRow[] | EitherRow2[]", "= EitherRow[] | readonly EitherRow2[]"),
     ];
 
     /// <summary>The Zod module's, where its type is narrower than a plain string: XML's brand alone is taken out of what is compared.</summary>

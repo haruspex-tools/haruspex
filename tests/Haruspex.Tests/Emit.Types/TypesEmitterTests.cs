@@ -10,6 +10,9 @@ namespace Haruspex.Tests.Emit.Types;
 /// </summary>
 public class TypesEmitterTests
 {
+    /// <summary>What every date with a day says where it is sent: outside UTC, the driver's own type stores another moment than the text's.</summary>
+    private const string AsText = "Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error.";
+
     private static string Module(string tables, string procedures) =>
         TypesEmitter.Emit(InferProcedure.Infer("depot.*", ("schema.sql", "CREATE SCHEMA depot;"), ("tables.sql", tables), ("procedures.sql", procedures))).Expected();
 
@@ -93,5 +96,53 @@ public class TypesEmitterTests
         Assert.Equal([Set], Unions.Nullable(types.Type(state, IrEncoding.Json), true).Notes());
 
         IReadOnlyList<string> Notes(IrType type) => types.Type(type, IrEncoding.Json).Notes();
+    }
+
+    /// <summary>
+    /// What a caller sends is changed without an error as a parameter and in a table-valued parameter's row alike, so the comment
+    /// says so on both; but for a value too long, which fails the call in a row. In JSON it is the procedure's to decide. What a
+    /// JavaScript number can't keep is lost wherever it is sent.
+    /// </summary>
+    [Theory]
+    [InlineData("int", "A fraction may be dropped without an error.")]
+    [InlineData("decimal(9,2)", "A value with more may lose them without an error.")]
+    [InlineData("money", "A value with more may lose them without an error. It holds 19 digits, more than the 15 a JavaScript number is sure to keep, so a longer value may change without an error.")]
+    [InlineData("varchar(10)", "A character its collation's code page lacks may be replaced without an error.")]
+    [InlineData("date", "date: text such as 2026-11-16. " + AsText)]
+    [InlineData("time(0)", "in whole seconds. A finer fraction may be rounded without an error.")]
+    [InlineData("datetime2(0)", "A finer fraction may be rounded, and an offset dropped, without an error. " + AsText)]
+    [InlineData("datetimeoffset(0)", "A finer fraction may be rounded, and a missing offset taken as zero, without an error. " + AsText)]
+    [InlineData("datetime", "Any other may be rounded without an error, and an offset such as +05:30 is refused. " + AsText)]
+    [InlineData("smalldatetime", "Seconds may be rounded without an error, and an offset such as +05:30 is refused. " + AsText)]
+    public void A_parameter_s_and_a_row_s_silent_changes_are_said_alike(string declared, string effect)
+    {
+        var module = Module(
+            $"CREATE TYPE depot.rows AS TABLE (sent {declared} NOT NULL);",
+            $"CREATE PROCEDURE depot.p @one {declared}, @many depot.rows READONLY AS SELECT 1 AS x;");
+        var lines = module.Split('\n');
+
+        Assert.EndsWith(effect + " */", lines[Array.FindIndex(lines, l => l.StartsWith("  one", StringComparison.Ordinal)) - 1], StringComparison.Ordinal);
+        Assert.EndsWith(effect + " */", lines[Array.FindIndex(lines, l => l.StartsWith("  sent", StringComparison.Ordinal)) - 1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_value_too_long_is_said_to_be_cut_short_only_where_it_is()
+    {
+        var text = new IrScalar(IrScalarKind.String, null, "nvarchar(5)") { Facets = new IrFacets { Length = new IrLength(5, IsFixed: false, IrLengthUnit.Utf16, IrByteEncoding.Unknown, new IrFactSource(IrFactSourceKind.Type, "nvarchar(5)")) } };
+        const string Holds = "nvarchar(5): at most 5 UTF-16 code units.";
+
+        Assert.Equal(Holds + " A longer value may be cut short without an error.", ScalarNotes.Sent(text, SentPlace.Parameter));
+        Assert.Equal(Holds, ScalarNotes.Sent(text, SentPlace.Column));
+        Assert.Equal(Holds, ScalarNotes.Sent(text, SentPlace.Json));
+    }
+
+    /// <summary>Of 15 digits or fewer a number keeps every one, and a value in JSON may lose more without the server's doing.</summary>
+    [Fact]
+    public void A_decimal_s_digits_are_said_only_where_a_number_can_t_keep_them()
+    {
+        static IrScalar Decimal(int precision) => new(IrScalarKind.Number, IrFormat.Decimal, $"decimal({precision},2)") { Facets = new IrFacets { Digits = new IrDigits(precision, 2, new IrFactSource(IrFactSourceKind.Type, "decimal")) } };
+
+        Assert.DoesNotContain("digits", ScalarNotes.Sent(Decimal(15), SentPlace.Parameter), StringComparison.Ordinal);
+        Assert.All(Enum.GetValues<SentPlace>(), place => Assert.Contains("It holds 16 digits", ScalarNotes.Sent(Decimal(16), place), StringComparison.Ordinal));
     }
 }

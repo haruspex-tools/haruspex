@@ -164,6 +164,20 @@ public class EmitCheckTests
         File.WriteAllText(Path.Combine(generated, "names.valibot.ts"), valibotNames);
         WriteTypes(generated, "names", HelperNames() with { Types = types }, package == RepositoryPaths.EmitCheck);
 
+        // Microsoft's two sample databases, whose SQL was not written to test haruspex: a module for each schema, since two schemas of
+        // one have a procedure of the same name.
+        foreach (var run in Corpus.Corpus.Runs)
+        {
+            foreach (var schema in run.Document.Objects.GroupBy(o => o.Id[..o.Id.IndexOf('.', StringComparison.Ordinal)], StringComparer.Ordinal))
+            {
+                // A document defines only the table types its parameters take.
+                var taken = schema.SelectMany(o => o.Parameters).Select(p => p.TableType).ToHashSet(StringComparer.Ordinal);
+                var own = run.Document with { Objects = [.. schema], TableTypes = [.. run.Document.TableTypes.Where(t => taken.Contains(t.Key))] };
+                var named = ConfigApplication.Apply(own, HaruspexConfig.None("."), []).Expected();
+                WriteTypes(generated, $"corpus-{run.Corpus.Name}-{schema.Key}", named, package == RepositoryPaths.EmitCheck);
+            }
+        }
+
         // The mapping helper, which is the same for every module, once: src/mapping-usage.ts checks it against the fixtures' types,
         // and the lint holds it to the rules every generated file meets.
         File.WriteAllText(Path.Combine(generated, HaruspexCli.MappingFileName), MappingModule.Text);

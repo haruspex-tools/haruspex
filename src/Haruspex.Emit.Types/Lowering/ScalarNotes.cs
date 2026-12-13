@@ -11,7 +11,7 @@ namespace Haruspex.Emit.Types.Lowering;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Each sentence about the server is a claim, so each says only what holds however the caller binds the value, and rests on an
+/// Each sentence about the server is a claim, so each says only what holds however the caller binds the value, or, of a date, when it is bound as text as the comment asks, and rests on an
 /// observation that <c>docs/decisions/0205-plain-types-for-teams-that-validate-elsewhere.md</c> names. "May" is exact there: sent
 /// with the declared length a long string is refused (8016), and sent as <c>max</c> it is cut short.
 /// </para>
@@ -49,7 +49,7 @@ internal static class ScalarNotes
         IrScalarKind.String => Text(scalar, place),
         IrScalarKind.Number => Number(scalar, place),
         IrScalarKind.Bytes when scalar.Facets?.Length is { } length =>
-            $"{scalar.Sql ?? "Binary"}: at most {Count(length.Value)} bytes." + Effect(place, "A longer value may be cut short without an error."),
+            $"{scalar.Sql ?? "Binary"}: at most {Count(length.Value)} bytes." + CutShort(place),
         IrScalarKind.Xml => string.Equals(scalar.Sql ?? "xml", "xml", StringComparison.OrdinalIgnoreCase)
             ? "XML text, which the server refuses when it isn't well formed."
             : $"XML text, which the server refuses when it isn't well formed or its type, {scalar.Sql}, doesn't allow it.",
@@ -79,11 +79,11 @@ internal static class ScalarNotes
                 (_, IrByteEncoding.Utf8) => "bytes of UTF-8",
                 _ => "bytes of its collation's code page",
             };
-            lines.Add($"{sql}: at most {Count(length.Value)} {holds}." + Effect(place, "A longer value may be cut short without an error."));
+            lines.Add($"{sql}: at most {Count(length.Value)} {holds}." + CutShort(place));
         }
 
         // A character UTF-8 lacks there is none of; elsewhere the server takes the nearest it has, and the driver a question mark.
-        if (place == SentPlace.Parameter && scalar.Sql is { } declared && (declared.StartsWith("varchar", StringComparison.OrdinalIgnoreCase) || declared.StartsWith("char", StringComparison.OrdinalIgnoreCase))
+        if (place != SentPlace.Json && scalar.Sql is { } declared && (declared.StartsWith("varchar", StringComparison.OrdinalIgnoreCase) || declared.StartsWith("char", StringComparison.OrdinalIgnoreCase))
             && scalar.Facets?.Length?.Encoding != IrByteEncoding.Utf8)
         {
             lines.Add("A character its collation's code page lacks may be replaced without an error.");
@@ -106,7 +106,7 @@ internal static class ScalarNotes
 
             // True whether the driver or the server brings the value to its scale, and whether the driver sends a number or text.
             IrFormat.Decimal when scalar.Facets?.Digits is { } digits =>
-                $"{sql}: at most {Count(digits.Scale)} decimal {(digits.Scale == 1 ? "place" : "places")}." + Effect(place, "A value with more may lose them without an error."),
+                $"{sql}: at most {Count(digits.Scale)} decimal {(digits.Scale == 1 ? "place" : "places")}." + Effect(place, "A value with more may lose them without an error.") + Doubles(digits.Precision),
             IrFormat.Float => $"{sql} is binary floating point, so a value is kept as the nearest one it holds.",
             _ => null,
         };
@@ -114,20 +114,41 @@ internal static class ScalarNotes
         string Whole(string range) => $"{sql}: a whole number, {range}." + Effect(place, "A fraction may be dropped without an error.");
     }
 
-    /// <summary>A date and time sent as text, by the type the IR spells (<see cref="IrDateTimes.Spelt"/>); one it doesn't by its kind.</summary>
-    private static string DateTime(IrScalar scalar, SentPlace place) => IrDateTimes.Spelt(scalar.Sql) switch
+    /// <summary>
+    /// A date and time, by the type the IR spells (<see cref="IrDateTimes.Spelt"/>); one it doesn't by its kind. What it says of a value
+    /// outside the type is of one sent as text, which is how it says to send it: the driver's own type for a date, though not for a
+    /// time alone, takes the same text and may store another moment. In JSON there is only the text.
+    /// </summary>
+    private static string DateTime(IrScalar scalar, SentPlace place) =>
+        Held(scalar, place) + (scalar.Kind == IrScalarKind.Time ? "" : Effect(place, "Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error."));
+
+    private static string Held(IrScalar scalar, SentPlace place) => IrDateTimes.Spelt(scalar.Sql) switch
     {
         ("date", null) => "date: text such as 2026-11-16.",
         ("time", { } n) => $"{scalar.Sql}: text such as 08:30:00, {Seconds(n)}." + Effect(place, "A finer fraction may be rounded without an error."),
         ("datetime2", { } n) => $"{scalar.Sql}: text such as 2026-11-16T08:30:00, {Seconds(n)}." + Effect(place, "A finer fraction may be rounded, and an offset dropped, without an error."),
         ("datetimeoffset", { } n) => $"{scalar.Sql}: text such as 2026-11-16T08:30:00+05:30, {Seconds(n)}." + Effect(place, "A finer fraction may be rounded, and a missing offset taken as zero, without an error."),
-        ("datetime", null) => "datetime: text such as 2026-11-16T08:30:00.997, from 1753-01-01, in thousandths of a second that end in 0, 3 or 7." + Effect(place, "Any other may be rounded, and an offset dropped, without an error."),
-        ("smalldatetime", null) => "smalldatetime: text such as 2026-11-16T08:30:00, in whole minutes, from 1900-01-01 to 2079-06-06." + Effect(place, "Seconds may be rounded, and an offset dropped, without an error."),
+        ("datetime", null) => "datetime: text such as 2026-11-16T08:30:00.997, from 1753-01-01, in thousandths of a second that end in 0, 3 or 7." + Effect(place, "Any other may be rounded without an error, and an offset such as +05:30 is refused."),
+        ("smalldatetime", null) => "smalldatetime: text such as 2026-11-16T08:30:00, in whole minutes, from 1900-01-01 to 2079-06-06." + Effect(place, "Seconds may be rounded without an error, and an offset such as +05:30 is refused."),
         _ => Read(scalar, json: true) ?? "",
     };
 
-    /// <summary>What may become of a value outside the type, where that was observed: of a parameter bound by itself.</summary>
-    private static string Effect(SentPlace place, string effect) => place == SentPlace.Parameter ? " " + effect : "";
+    /// <summary>
+    /// What may become of a value outside the type on its way to the server, as a parameter or in a table-valued parameter's row. What
+    /// becomes of one in a parameter's JSON is the procedure's to decide.
+    /// </summary>
+    private static string Effect(SentPlace place, string effect) => place == SentPlace.Json ? "" : " " + effect;
+
+    /// <summary>What may become of a value too long, which only a parameter of its own may cut: in a table-valued parameter's row it fails the call (8037).</summary>
+    private static string CutShort(SentPlace place) => place == SentPlace.Parameter ? " A longer value may be cut short without an error." : "";
+
+    /// <summary>
+    /// What a decimal of more digits than a double is sure to keep loses, wherever it is sent: a number is a double before anything sends
+    /// it, and the driver's own arithmetic may change it further.
+    /// </summary>
+    private static string Doubles(int precision) => precision > 15
+        ? $" It holds {Count(precision)} digits, more than the 15 a JavaScript number is sure to keep, so a longer value may change without an error."
+        : "";
 
     private static string Seconds(int scale) => scale == 0 ? "in whole seconds" : $"with at most {Count(scale)} {(scale == 1 ? "digit" : "digits")} of a second";
 

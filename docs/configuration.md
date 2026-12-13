@@ -297,8 +297,9 @@ sets as a tuple in their order, or by name. A parameter that holds JSON is typed
 
 **Nothing checks a value.** SQL Server changes some values without an error: a string may be cut short, a decimal may lose places, a
 fraction may be dropped. The Zod and Valibot modules refuse such a parameter before it is sent. Here the parameter's comment says what
-its type holds, and the caller keeps to it. Send a date or a time as text, as the comment shows, not as a `Date`
-([decision 0055](decisions/0055-dates-and-times-are-sent-as-iso-8601-strings.md)).
+its type holds, and the caller keeps to it. Send a date or a time as text, as the comment shows, not as a `Date`, and bind it as
+text too, such as `sql.NVarChar(sql.MAX)`. The driver's own types, such as `sql.DateTime2`, read that text in the process's time zone, and outside
+UTC store another time without an error ([decision 0055](decisions/0055-dates-and-times-are-sent-as-iso-8601-strings.md)).
 
 A tool that compiles validators from types, such as [Typia](https://typia.io), can read the module. No test here
 runs it: what follows is from its documentation, read on 13 December 2026.

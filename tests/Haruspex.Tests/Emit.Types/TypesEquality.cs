@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 
@@ -78,7 +79,9 @@ internal static class TypesEquality
     /// A file comparing each type <paramref name="module"/> exports with the Zod module's. A procedure's tuple of results is
     /// compared by its length and then result by result. Compared whole, the tuple of <c>cafe.dirty_tab</c>, two arrays of rows of one
     /// shape, is found not identical to Zod's, and so is one made of Zod's own inferred row: observed on TypeScript 6.0.3 and 7.0.2,
-    /// inside a type alias, as here, and not where the same comparison annotates a constant.
+    /// inside a type alias, as here, and not where the same comparison annotates a constant. A union of two such arrays, as
+    /// AdventureWorks' <c>uspSearchCandidateResumes</c> returns, is found different in the same way, so one that isn't
+    /// identical whole may still be so by its items' type, with each union taking the other's values.
     /// </summary>
     /// <param name="module">The text of the module of types.</param>
     /// <param name="typesModule">What the file imports it by.</param>
@@ -91,10 +94,14 @@ internal static class TypesEquality
             .Append("import type * as Z from '").Append(zodModule).Append("'\n\n")
             .Append("type Same<A, B> = (<X>() => X extends A ? 1 : 2) extends (<X>() => X extends B ? 1 : 2) ? true : false\n")
             .Append("type SameEach<A extends unknown[], B extends unknown[]> = [Same<A['length'], B['length']>, { [K in keyof A]: Same<A[K], B[K & keyof B]> }] extends [true, true[]] ? true : false\n")
+            .Append("type Item<A> = A extends unknown[] ? A[number] : ['no array', A]\n")
+            .Append("type SameArrays<A, B> = Same<A, B> extends true ? true : [Same<Item<A>, Item<B>>, [A] extends [B] ? true : false, [B] extends [A] ? true : false] extends [true, true, true] ? true : false\n")
             .Append("type Expect<X extends true> = X\n\n");
         foreach (var name in Exports(module))
         {
-            var same = module.Contains($"export type {name} = [", StringComparison.Ordinal) ? "SameEach" : "Same";
+            var same = module.Contains($"export type {name} = [", StringComparison.Ordinal) ? "SameEach"
+                : Regex.IsMatch(module, $@"^export type {Regex.Escape(name)} = [\w$]+\[\]( \| [\w$]+\[\])+$", RegexOptions.Multiline) ? "SameArrays"
+                : "Same";
             text.Append("export type ").Append(name).Append("IsSame = Expect<").Append(same).Append("<T.").Append(name).Append(", Z.").Append(name).Append(">>\n");
         }
 

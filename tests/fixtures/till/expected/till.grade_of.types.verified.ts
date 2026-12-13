@@ -9,9 +9,9 @@
 
 /** A row of the table type till.tag_list, as a table-valued parameter sends it. */
 export interface TagListRow {
-  /** varchar(20): at most 20 bytes of its collation's code page. */
+  /** varchar(20): at most 20 bytes of its collation's code page. A character its collation's code page lacks may be replaced without an error. */
   tag: string
-  /** tinyint: a whole number, 0 to 255. */
+  /** tinyint: a whole number, 0 to 255. A fraction may be dropped without an error. */
   grade: 1 | 2 | 3
 }
 

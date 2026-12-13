@@ -9,15 +9,15 @@
 
 /** A row of the table type till.echo_list, as a table-valued parameter sends it. */
 export interface EchoListRow {
-  /** int: a whole number, -2147483648 to 2147483647. */
+  /** int: a whole number, -2147483648 to 2147483647. A fraction may be dropped without an error. */
   k: number
-  /** int: a whole number, -2147483648 to 2147483647. */
+  /** int: a whole number, -2147483648 to 2147483647. A fraction may be dropped without an error. */
   v: number | null
 }
 
 /** A row of the table type till.odd list, as a table-valued parameter sends it. */
 export interface OddListRow {
-  /** int: a whole number, -2147483648 to 2147483647. */
+  /** int: a whole number, -2147483648 to 2147483647. A fraction may be dropped without an error. */
   "first col": number
   /** nvarchar(10): at most 10 UTF-16 code units. */
   select: string | null

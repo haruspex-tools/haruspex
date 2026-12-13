@@ -9,18 +9,18 @@
 
 /** A row of the table type till.reading_list, as a table-valued parameter sends it. */
 export interface ReadingListRow {
-  /** date: text such as 2026-11-16. */
+  /** date: text such as 2026-11-16. Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error. */
   taken_on: string
-  /** datetime2(0): text such as 2026-11-16T08:30:00, in whole seconds. */
+  /** datetime2(0): text such as 2026-11-16T08:30:00, in whole seconds. A finer fraction may be rounded, and an offset dropped, without an error. Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error. */
   taken_at: string | null
-  /** decimal(5,2): at most 2 decimal places. */
+  /** decimal(5,2): at most 2 decimal places. A value with more may lose them without an error. */
   amount: number | null
   /** A GUID. */
   token: string | null
   flagged: boolean | null
   /** bigint: a number holds an integer exactly only up to 2^53. Send a larger one, and a bigint, as the text of its digits. */
   total: number | bigint | string | null
-  /** char(3): at most 3 bytes of its collation's code page. */
+  /** char(3): at most 3 bytes of its collation's code page. A character its collation's code page lacks may be replaced without an error. */
   code: string | null
 }
 

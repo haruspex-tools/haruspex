@@ -15,7 +15,7 @@ export interface OverdueMembersRow {
 
 /** lend.overdue_members: its parameters. Nothing here checks them. */
 export interface OverdueMembersParams {
-  /** date: text such as 2026-11-16. */
+  /** date: text such as 2026-11-16. Send it as text, not as the driver's own type, which reads it in the process's time zone and may move it without an error. */
   today: string | null
 }
 
