@@ -173,12 +173,14 @@ published again; that release needs a new version.
 
 ### After the release
 
-The first commit on `main` after the tag does two things, so that no name the release carried goes without a warning:
+The first commit on `main` after the tag does three things. The first two see that no name the release carried goes without a warning:
 
 1. Moves `<HaruspexUpcomingVersion>` on, to the version the next release will carry (`0.2.0`, or `1.0.0`).
 2. Copies `tests/Haruspex.Tests/Snapshots/PublicSurfaceTests.Surface.verified.txt`, the surface the release carried, to
    `released-surface.txt` in `tests/Haruspex.Tests/Surface/`, replacing the last release's. `PublicSurfaceTests` then fails if
    a name the release had leaves the surface except through the table of deprecations.
+3. Adds the next release's row to [the upgrade guide](../../docs/upgrading.md#what-each-release-changes), which `UpgradeGuideTests` asks for
+   as soon as `<HaruspexUpcomingVersion>` moves.
 
 ## Making the tarballs
 

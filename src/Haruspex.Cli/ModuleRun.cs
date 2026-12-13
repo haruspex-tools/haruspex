@@ -4,6 +4,7 @@ using Haruspex.Config;
 using Haruspex.Diagnostics;
 using Haruspex.Emit.JsonSchema;
 using Haruspex.Emit.Mssql;
+using Haruspex.Emit.Types;
 using Haruspex.Emit.TypeScript;
 using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
@@ -412,6 +413,10 @@ internal static class ModuleRun
                 .Select(text => new EmittedFile(HaruspexCli.ZodFileName, text)),
             Emitter.Valibot => ValibotEmitter.Emit(document, new ValibotOptions { Objects = strict ? ValibotObjects.Strict : ValibotObjects.Strip, Comments = plan.Config.Comments })
                 .Select(text => new EmittedFile(HaruspexCli.ValibotFileName, text)),
+
+            // "objects" decides what becomes of a key a schema doesn't list, which is no part of a type.
+            Emitter.Types => TypesEmitter.Emit(document, new TypesOptions { Comments = plan.Config.Comments })
+                .Select(text => new EmittedFile(HaruspexCli.TypesFileName, text)),
             Emitter.JsonSchema => JsonSchemaEmitter.Emit(document, new JsonSchemaOptions { Objects = strict ? JsonSchemaObjects.Strict : JsonSchemaObjects.Strip, Comments = plan.Config.Comments })
                 .Select(text => new EmittedFile(HaruspexCli.JsonSchemaFileName, text)),
 

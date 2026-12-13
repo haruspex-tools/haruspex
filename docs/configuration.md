@@ -226,6 +226,10 @@ alone:
   that uses Valibot rather than Zod; it needs Valibot 1.6.0 or a later 1.x
   ([the Valibot emitter](../src/Haruspex.Emit.Valibot/README.md),
   [decision 0197](decisions/0197-a-valibot-module-beside-the-zod-one.md), which states where it can't check as Zod does).
+- `"types"`: `haruspex.types.ts`, the types the Zod module exports and nothing else, for an application that checks values with
+  another tool, or not at all. **Nothing in it checks a value**: see [plain types](#plain-types)
+  ([the types emitter](../src/Haruspex.Emit.Types/README.md),
+  [decision 0205](decisions/0205-plain-types-for-teams-that-validate-elsewhere.md)).
 - `"json-schema"`: `haruspex.jsonschema.json`, one JSON Schema document (draft 2020-12), for any language with a JSON Schema
   validator. Each procedure's results are the definition under its name in `$defs`, `#/$defs/GetOrder`, the same name the Zod
   module exports; every value is described as SQL Server's `FOR JSON` writes it, a rowset's rows as an array of objects as
@@ -236,13 +240,14 @@ alone:
 - `"mssql"`: `haruspex.mssql.ts`, the database module's functions, one for each procedure and query file, which check its
   parameters, run it through the mssql driver and check what comes back ([the mssql emitter](../src/Haruspex.Emit.Mssql/README.md)). They import
   the schemas and types from `haruspex.zod.ts`, or `haruspex.valibot.ts`, so `"mssql"` needs `"zod"` or `"valibot"` beside it,
-  and not both: the functions check through one schema module, and `generate` refuses both, naming them.
+  and not both: the functions check through one schema module, and `generate` refuses both, naming them. `"types"` may stand
+  beside either, and doesn't stand in for one, since it has no schemas to check with.
 - `"mapping"`: `haruspex.mapping.ts`, TypeScript types with which the application's own mapper accounts for every key of a
   generated row, using it or ignoring it with a reason, so that once the module is regenerated, a key the row gains, at any
   depth, is a compile error in the mapper ([the layers](layers.md#a-mapper-that-accounts-for-every-key),
   [decision 0066](decisions/0066-a-mapper-accounts-for-every-key-of-a-generated-row.md)). It is types only, the same for every
-  module, and works on the types `haruspex.zod.ts` or `haruspex.valibot.ts` declares, so `"mapping"` needs `"zod"` or `"valibot"`
-  beside it.
+  module, and works on the types `haruspex.zod.ts`, `haruspex.valibot.ts` or `haruspex.types.ts` declares, so `"mapping"` needs
+  `"zod"`, `"valibot"` or `"types"` beside it.
 
 ```jsonc
 "emit": ["zod", "json-schema"]   // both, each from the same IR
@@ -256,6 +261,10 @@ alone:
 "emit": ["valibot", "mssql"]   // the same, with Valibot's schemas
 ```
 
+```jsonc
+"emit": ["types"]   // the types alone, with no library to install
+```
+
 **The functions belong on the server.** They take a connection, and a connection holds the database's credentials; and the
 database module is two files so that the schemas and types, which a browser may use, stay apart from the functions, which it
 must not. In a Next.js application they are for route handlers, server actions and server components. `"serverOnly": true`
@@ -267,6 +276,41 @@ module's page has [the Vitest configuration for each](database-module.md#where-t
 `emit` lists at least one, each once. `check` compares each file it names with the one in the output folder, and fails when one is
 missing. The file of an emitter taken off the list is removed by the next `generate`
 ([below](#the-files-generate-removes)).
+
+### Plain types
+
+`"types"` writes what the Zod module says in types, for a team that validates elsewhere. `haruspex.types.ts` imports nothing but
+your own types, and holds no code. A binary column is a `Buffer`, which `@types/node` declares. Each type has the name and the shape of the Zod module's, so code that uses the types can move
+from one module to the other, with these differences:
+
+- **XML is a plain `string`**, where Zod's is a string with a brand, which only Zod's parse can make.
+- **A value set that the database compares under its collation is always a `string`**, with a comment that lists its values. Zod's
+  schema can read `'Open'` as the set's `'open'`, and its type is then the set's values. Nothing here reads a value, so it keeps the
+  case and spacing the column holds.
+- **An object is an `interface`**, which TypeScript doesn't assign to an index signature such as `Record<string, unknown>`. Spread it,
+  `{ ...row }`, where a function takes one.
+
+**Each type is of what the generated functions would return**, so a caller of the driver makes the same of a call: parse the text of a
+JSON result's one row, with null where there is no row; read a result set that the call didn't return as `[]`; and give several result
+sets as a tuple in their order, or by name. A parameter that holds JSON is typed as the value, and is sent as the text
+`JSON.stringify` writes of it.
+
+**Nothing checks a value.** SQL Server changes some values without an error: a string may be cut short, a decimal may lose places, a
+fraction may be dropped. The Zod and Valibot modules refuse such a parameter before it is sent. Here the parameter's comment says what
+its type holds, and the caller keeps to it. Send a date or a time as text, as the comment shows, not as a `Date`, and bind it as
+text too, such as `sql.NVarChar(sql.MAX)`. The driver's own types, such as `sql.DateTime2`, read that text in the process's time zone, and outside
+UTC store another time without an error ([decision 0055](decisions/0055-dates-and-times-are-sent-as-iso-8601-strings.md)). A decimal
+of more than 15 digits, or `money`, also goes as text, since the driver may send another number
+([decision 0204](decisions/0204-a-number-sent-to-a-decimal-is-its-shortest-text.md)). An `OUTPUT` parameter comes back as what it is
+bound as: a `Date` or a number where that is the driver's own type, and text where it is text.
+
+A tool that compiles validators from types, such as [Typia](https://typia.io), can read the module. No test here
+runs it: what follows is from its documentation, read on 13 December 2026.
+
+- It checks the shape alone. A length, a range or a value set that is in a comment here is in no check it makes, so it takes a string
+  that the server may cut short.
+- Its `validate` allows a key the type doesn't list, and its `validateEquals` refuses one, as the Zod module does for parameters.
+- A `number` may be NaN or an infinity unless its `finite` option is on. The driver sends NaN as NULL.
 
 ## The files generate removes
 
@@ -420,7 +464,7 @@ can tell from its first lines whether it applies. A file that uses every setting
   "out": "src/db",                          // where haruspex.ir.json and what "emit" names go
   "split": "schema",                        // a module per schema; see "Splitting the output into modules"
 
-  "emit": ["zod", "mssql"],                 // and "valibot", "json-schema", "mapping"; see "What is written"
+  "emit": ["zod", "mssql"],                 // and "valibot", "types", "json-schema", "mapping"; see "What is written"
   "serverOnly": false,                      // with "mssql", true: the functions import 'server-only'; see "What is written"
   "objects": "strip",                       // or "strict"
   "comments": "surprises",                  // or "none", "all"; see "Comments"
@@ -621,6 +665,10 @@ a silent cast. The IR lists every claim an override made under `overrides`, with
     it is, so a Zod one fails to compile: at JSON text,
     `v.pipe(v.string(), v.transform((t) => JSON.parse(t) as unknown), OrderSettings)`. Both modules import `type` from the one
     `import`, which can't be a Zod schema and a Valibot one at once, so a project that uses `type` emits one of the two.
+    **Under `"types"` it is a TypeScript type**, of the value as it arrives: `string` at JSON text. A project that emits `"types"`
+    beside a schema module exports both under the one name, `export const OrderSettings = …` and
+    `export type OrderSettings = z.input<typeof OrderSettings>`. Where the import exports the schema alone, the compiler refuses
+    `haruspex.types.ts` (TS2749).
   - `values: "exact"` with a required `why`: a value set that the database compares under its collation (where `'Open'`
     can pass a check for `'open'`) holds exactly its items, giving a `z.enum`. It needs a value set the IR already has,
     from a CHECK constraint on a column the value passes through unchanged.
