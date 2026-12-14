@@ -19,6 +19,9 @@ It holds:
 - **Helpers** for what every backend needs: the walk over a type, the named types in an order a module can declare them, which of
   them refer to themselves, a row as a driver keys it, how many items a result has, and the names a TypeScript module can't use.
 
+`@haruspex.tools/ir/conformance` holds a backend to what SQL Server returned: the recorded results of haruspex's own test databases,
+each with its IR, and the function that runs a backend over them and reports what it got wrong. They are most of the package's size.
+
 It has no dependency, runs nothing when it is installed and uses nothing of Node's own.
 [Writing a backend](https://github.com/haruspex-tools/haruspex/blob/main/docs/writing-a-backend.md) explains how to use it, with
 a whole backend in one file, and

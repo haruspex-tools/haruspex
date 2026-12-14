@@ -1,0 +1,110 @@
+{
+  "procedure": "flow.sale_digest",
+  "runs": [
+    {
+      "run": "sale_digest",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "channel", "type": "varchar(6)" }],
+          "rows": [
+            [10, "web"],
+            [11, "store"],
+            [12, "phone"],
+            [13, "web"],
+            [14, "phone"],
+            [15, "store"]
+          ]
+        },
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }, { "name": "month", "type": "nvarchar(30)" }],
+          "rows": [
+            [15, 3.10, "March"]
+          ]
+        },
+        {
+          "columns": [{ "name": "scope", "type": "nvarchar(10)" }],
+          "rows": [
+            ["every sale"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sale_digest, brief",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }, { "name": "month", "type": "nvarchar(30)" }],
+          "rows": [
+            [15, 3.10, "March"]
+          ]
+        },
+        {
+          "columns": [{ "name": "scope", "type": "nvarchar(10)" }],
+          "rows": [
+            ["the latest"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sale_digest, no sales",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "channel", "type": "varchar(6)" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }, { "name": "month", "type": "nvarchar(30)" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "scope", "type": "nvarchar(10)" }],
+          "rows": [
+            ["every sale"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sale_digest, the latest sale paid nothing",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "channel", "type": "varchar(6)" }],
+          "rows": [
+            [10, "web"],
+            [11, "store"]
+          ]
+        },
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }, { "name": "month", "type": "nvarchar(30)" }],
+          "rows": [
+            [11, 0.00, "March"]
+          ]
+        },
+        {
+          "columns": [{ "name": "scope", "type": "nvarchar(10)" }],
+          "rows": [
+            ["every sale"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sale_digest, brief, the latest sale paid nothing",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }, { "name": "month", "type": "nvarchar(30)" }],
+          "rows": [
+            [11, 0.00, "March"]
+          ]
+        },
+        {
+          "columns": [{ "name": "scope", "type": "nvarchar(10)" }],
+          "rows": [
+            ["the latest"]
+          ]
+        }
+      ]
+    }
+  ]
+}

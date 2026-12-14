@@ -1,0 +1,38 @@
+{
+  "procedure": "kennel.cursor_row",
+  "runs": [
+    {
+      "run": "cursor_row, the first row changed after open",
+      "results": [
+        {
+          "columns": [{ "name": "chip", "type": "varchar(15)" }, { "name": "floor", "type": "int" }],
+          "rows": [
+            [null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "cursor_row, another row changed",
+      "results": [
+        {
+          "columns": [{ "name": "chip", "type": "varchar(15)" }, { "name": "floor", "type": "int" }],
+          "rows": [
+            ["C-0001", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "cursor_row, no row to fetch",
+      "results": [
+        {
+          "columns": [{ "name": "chip", "type": "varchar(15)" }, { "name": "floor", "type": "int" }],
+          "rows": [
+            ["-", 0]
+          ]
+        }
+      ]
+    }
+  ]
+}

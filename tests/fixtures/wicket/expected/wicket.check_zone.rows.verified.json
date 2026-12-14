@@ -1,0 +1,20 @@
+{
+  "procedure": "wicket.check_zone",
+  "runs": [
+    {
+      "run": "check_zone, a zone",
+      "results": [
+        {
+          "columns": [{ "name": "ticket_id", "type": "int" }],
+          "rows": [
+            [1]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "check_zone, a negative zone",
+      "results": []
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "procedure": "crate.set_mode",
+  "runs": [
+    {
+      "run": "set_mode, a mode and limits",
+      "results": [
+        {
+          "columns": [{ "name": "mode", "type": "nvarchar(10)" }, { "name": "limits", "type": "nvarchar(max)" }],
+          "rows": [
+            ["fast", "{\"weight\":40}"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "set_mode, a numeric mode and no limits",
+      "results": [
+        {
+          "columns": [{ "name": "mode", "type": "nvarchar(10)" }, { "name": "limits", "type": "nvarchar(max)" }],
+          "rows": [
+            ["3", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "set_mode, a null mode",
+      "results": [
+        {
+          "columns": [{ "name": "mode", "type": "nvarchar(10)" }, { "name": "limits", "type": "nvarchar(max)" }],
+          "rows": [
+            [null, "[1]"]
+          ]
+        }
+      ]
+    }
+  ]
+}

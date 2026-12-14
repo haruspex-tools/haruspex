@@ -1,0 +1,26 @@
+{
+  "procedure": "cafe.guest_tab_list",
+  "runs": [
+    {
+      "run": "guest_tab_list, an open and a closed tab",
+      "results": [
+        {
+          "columns": [{ "name": "tab_id", "type": "int" }, { "name": "opened_at", "type": "datetime2(0)" }, { "name": "closed_at", "type": "datetime2(0)" }, { "name": "state", "type": "varchar(10)" }],
+          "rows": [
+            [10, "2026-11-01T08:00:00", "2026-11-01T09:00:00", "2026-11-01"],
+            [11, "2026-11-02T08:00:00", null, "open"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "guest_tab_list, no tabs",
+      "results": [
+        {
+          "columns": [{ "name": "tab_id", "type": "int" }, { "name": "opened_at", "type": "datetime2(0)" }, { "name": "closed_at", "type": "datetime2(0)" }, { "name": "state", "type": "varchar(10)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

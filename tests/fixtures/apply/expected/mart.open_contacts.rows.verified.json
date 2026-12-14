@@ -1,0 +1,17 @@
+{
+  "procedure": "mart.open_contacts",
+  "runs": [
+    {
+      "run": "open_contacts",
+      "results": [
+        {
+          "columns": [{ "name": "purchase_id", "type": "int" }, { "name": "placed_on", "type": "date" }, { "name": "display_name", "type": "nvarchar(50)" }, { "name": "email", "type": "varchar(100)" }],
+          "rows": [
+            [10, "2026-10-01", "Ada", "ada@example.test"],
+            [12, "2026-10-03", "Cleo", null]
+          ]
+        }
+      ]
+    }
+  ]
+}

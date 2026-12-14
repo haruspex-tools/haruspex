@@ -1,0 +1,21 @@
+{
+  "procedure": "desk.job_board",
+  "runs": [
+    {
+      "run": "job_board",
+      "results": [
+        {
+          "columns": [{ "name": "job_id", "type": "int" }, { "name": "status_label", "type": "varchar(9)" }, { "name": "priority_label", "type": "varchar(6)" }, { "name": "priority_value", "type": "int" }, { "name": "priority_unless_one", "type": "int" }, { "name": "quote_shown", "type": "decimal(9,2)" }, { "name": "late", "type": "varchar(4)" }, { "name": "live_job", "type": "int" }, { "name": "tier_name", "type": "varchar(6)" }, { "name": "priority_name", "type": "varchar(4)" }, { "name": "service", "type": "varchar(8)" }, { "name": "phone", "type": "varchar(20)" }, { "name": "one_unless_priority", "type": "tinyint" }, { "name": "note", "type": "nvarchar(100)" }, { "name": "note_job", "type": "int" }],
+          "rows": [
+            [10, "New", "none", 0, null, 0.00, null, 10, "bronze", null, "standard", "0700 100", 1, "Bring the lock", 10],
+            [11, "In work", "normal", 1, 0, 40.00, null, 11, "bronze", "low", "standard", "0700 100", null, "blank", 11],
+            [12, "Done", "urgent", 3, 3, 25.50, "late", 12, "silver", "high", "priority", null, 1, "no note", 0],
+            [13, "Cancelled", "urgent", 4, 4, 0.00, null, null, "silver", null, "priority", null, 1, "no note", 0],
+            [14, "Done", "normal", 2, 2, 12.00, null, 14, "bronze", "mid", "standard", "0700 100", 1, "no note", 0],
+            [15, "New", "normal", 2, 2, 8.00, null, 15, "gold", "mid", null, "0700 400", 1, "no note", 0]
+          ]
+        }
+      ]
+    }
+  ]
+}

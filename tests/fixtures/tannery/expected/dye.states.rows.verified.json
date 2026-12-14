@@ -1,0 +1,19 @@
+{
+  "procedure": "dye.states",
+  "runs": [
+    {
+      "run": "states",
+      "results": [
+        {
+          "columns": [{ "name": "state", "type": "varchar(10)" }],
+          "rows": [
+            ["DRAIN"],
+            ["DYEING"],
+            ["idle"],
+            ["Rinse   "]
+          ]
+        }
+      ]
+    }
+  ]
+}

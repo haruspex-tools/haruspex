@@ -1,0 +1,17 @@
+{
+  "procedure": "kiosk.stall_card",
+  "runs": [
+    {
+      "run": "stall_card, a region's own",
+      "results": [
+        { "json": "{\"id\":1,\"labelled\":{\"$(Label)\":\"food\"},\"origin\":{\"region\":\"$(Region)\"}}" }
+      ]
+    },
+    {
+      "run": "stall_card, no such stall",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

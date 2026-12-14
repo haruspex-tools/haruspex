@@ -1,0 +1,35 @@
+{
+  "procedure": "cafe.tab_receipt",
+  "runs": [
+    {
+      "run": "tab_receipt, a numeric note",
+      "results": [
+        { "json": "{\"tab\":{\"id\":10,\"guest\":\"Ada \\/ Ace\",\"note_number\":12},\"items\":[{\"line\":\"Flat white x2\",\"ref\":\"FLAT-1000\",\"amount\":6.50},{\"line\":\"Toast x1\",\"amount\":2.50,\"discount\":0.50}]}" }
+      ]
+    },
+    {
+      "run": "tab_receipt, a note that is not a number",
+      "results": [
+        { "json": "{\"tab\":{\"id\":11,\"guest\":\"Ada \\/ Ace\"},\"items\":[{\"line\":\"Soup x1\",\"ref\":\"SOUP-1002\",\"amount\":6.75}]}" }
+      ]
+    },
+    {
+      "run": "tab_receipt, no note, no nickname",
+      "results": [
+        { "json": "{\"tab\":{\"id\":12,\"guest\":\"Bo\"},\"items\":[{\"line\":\"Toast x3\",\"amount\":7.50}]}" }
+      ]
+    },
+    {
+      "run": "tab_receipt, no items",
+      "results": [
+        { "json": "{\"tab\":{\"id\":13,\"guest\":\"Bo\"}}" }
+      ]
+    },
+    {
+      "run": "tab_receipt, no such tab",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "procedure": "gym.visit_nulls_ignored",
+  "runs": [
+    {
+      "run": "visit_nulls_ignored",
+      "results": [
+        {
+          "columns": [{ "name": "visit_id", "type": "int" }, { "name": "first_timed_minutes", "type": "int" }, { "name": "tip_so_far", "type": "smallmoney" }, { "name": "timed_minutes_before", "type": "int" }, { "name": "next_room", "type": "tinyint" }, { "name": "minutes_or_last_timed", "type": "int" }, { "name": "summary", "type": "nvarchar(max)" }],
+          "rows": [
+            [1, 60, 1.5000, 0, 2, 60, "{\"first_minutes\":60}"],
+            [2, 60, null, 60, 3, 60, "{\"first_minutes\":60}"],
+            [3, 60, 0.0000, 60, 0, 45, "{\"first_minutes\":60}"],
+            [4, null, null, 0, 2, null, "{}"],
+            [5, null, null, null, 0, null, "{}"],
+            [6, 30, 2.0000, 0, 0, 30, "{\"first_minutes\":30}"]
+          ]
+        }
+      ]
+    }
+  ]
+}

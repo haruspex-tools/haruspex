@@ -1,0 +1,27 @@
+{
+  "procedure": "crate.restamp",
+  "runs": [
+    {
+      "run": "restamp",
+      "results": [
+        {
+          "columns": [{ "name": "mode", "type": "nvarchar(4000)" }],
+          "rows": [
+            ["fast"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "restamp, an empty object",
+      "results": [
+        {
+          "columns": [{ "name": "mode", "type": "nvarchar(4000)" }],
+          "rows": [
+            [null]
+          ]
+        }
+      ]
+    }
+  ]
+}

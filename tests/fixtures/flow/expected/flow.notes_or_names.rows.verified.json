@@ -1,0 +1,23 @@
+{
+  "procedure": "flow.notes_or_names",
+  "runs": [
+    {
+      "run": "notes_or_names, notes",
+      "results": [
+        { "json": "[{\"id\":10},{\"id\":11,\"note\":\"returned the same day\"},{\"id\":12},{\"id\":13,\"note\":\"gift wrap\"},{\"id\":14,\"note\":\"region since closed\"},{\"id\":15}]" }
+      ]
+    },
+    {
+      "run": "notes_or_names, names",
+      "results": [
+        { "json": "[{\"id\":1,\"name\":\"Northmoor\"},{\"id\":2,\"name\":\"Southgate\"},{\"id\":3,\"name\":\"Eastwick\"}]" }
+      ]
+    },
+    {
+      "run": "notes_or_names, no regions",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

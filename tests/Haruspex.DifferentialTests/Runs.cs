@@ -46,6 +46,10 @@ public static class Runs
     public static IReadOnlyDictionary<string, string> NotRun { get; } =
         Files.SelectMany(f => f.File.NotRun).ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
 
+    /// <summary>Runs whose output isn't kept, by name, each with the reason it isn't the same each time (<see cref="RecordedRowsTests"/>).</summary>
+    public static IReadOnlyDictionary<string, string> NotRecorded { get; } =
+        Files.SelectMany(f => f.File.NotRecorded).ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+
     /// <summary>The run with this name, such as <c>trees: list_parts</c>.</summary>
     public static ProcedureRun Named(string name) => All.Single(r => r.Name == name);
 }

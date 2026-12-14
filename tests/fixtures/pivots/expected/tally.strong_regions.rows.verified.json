@@ -1,0 +1,18 @@
+{
+  "procedure": "tally.strong_regions",
+  "runs": [
+    {
+      "run": "strong_regions",
+      "results": [
+        {
+          "columns": [{ "name": "region", "type": "varchar(10)" }, { "name": "2025", "type": "decimal(38,2)" }],
+          "rows": [
+            [null, 3.00],
+            ["north", 10.50],
+            ["south", 11.00]
+          ]
+        }
+      ]
+    }
+  ]
+}

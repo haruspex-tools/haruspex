@@ -1,0 +1,17 @@
+{
+  "procedure": "plot.crops_of",
+  "runs": [
+    {
+      "run": "crops_of",
+      "results": [
+        {
+          "columns": [{ "name": "crop", "type": "nvarchar(30)" }, { "name": "sown", "type": "date" }, { "name": "harvested", "type": "date" }],
+          "rows": [
+            ["Leeks", "2026-03-01", null],
+            ["Beans", "2026-04-10", "2026-07-20"]
+          ]
+        }
+      ]
+    }
+  ]
+}

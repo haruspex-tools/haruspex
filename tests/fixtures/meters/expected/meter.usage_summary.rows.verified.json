@@ -1,0 +1,17 @@
+{
+  "procedure": "meter.usage_summary",
+  "runs": [
+    {
+      "run": "usage_summary",
+      "results": [
+        {
+          "columns": [{ "name": "meter_id", "type": "int" }, { "name": "described", "type": "varchar(44)" }, { "name": "readings", "type": "int" }, { "name": "total_kwh", "type": "int" }, { "name": "mean_kwh", "type": "int" }, { "name": "spread_kwh", "type": "int" }, { "name": "per_reading", "type": "int" }, { "name": "peak_kw", "type": "decimal(5,1)" }],
+          "rows": [
+            [1, "Barn at North field", 3, 355, 118, 45, 118, 5.1],
+            [2, "Kiln at no site", 2, 800, 400, 800, 400, 22.5]
+          ]
+        }
+      ]
+    }
+  ]
+}

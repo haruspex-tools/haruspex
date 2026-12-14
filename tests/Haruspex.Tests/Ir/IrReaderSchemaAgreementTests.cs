@@ -329,6 +329,21 @@ public class IrReaderSchemaAgreementTests
         ["a CLR type nothing is of"] = (UserTypes, json => json["clrTypes"]!["geo.unused"] = json["clrTypes"]!["geo.point"]!.DeepClone(), NothingUses),
         ["an assembly's reference to one the document lacks"] = (UserTypes, json => json["assemblies"]!["GeoCore"]!["references"]!.AsArray().Add("GeoBase"), NamesNothing),
         ["a CLR type of an assembly the document lacks"] = (UserTypes, json => json["clrTypes"]!["geo.point"]!["assembly"] = "GeoBase", NamesNothing),
+
+        // The type above leaves GeoClr with no type that needs it, which another rule refuses. Here every assembly held is needed, so
+        // only the type's own name is wrong.
+        ["a second CLR type of an assembly the document lacks"] = (UserTypes, json =>
+        {
+            var type = json["clrTypes"]!["geo.point"]!.DeepClone();
+            type["name"] = "region";
+            type["assembly"] = "GeoBase";
+            json["clrTypes"]!["geo.region"] = type;
+            var spot = UserTypeParameter(json, "@spot");
+            var parameter = spot.DeepClone();
+            parameter["name"] = "@region";
+            parameter["clrType"] = "geo.region";
+            spot.Parent!.AsArray().Add(parameter);
+        }, NamesNothing),
         ["a CLR type in a document with no assemblies"] = (UserTypes, json => json.Remove("assemblies"), null),
 
         // A map of definitions with none in it, which the format leaves out: one way to say "none".

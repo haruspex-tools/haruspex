@@ -1,0 +1,49 @@
+{
+  "procedure": "rink.member_prefs",
+  "runs": [
+    {
+      "run": "member_prefs",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "theme", "type": "varchar(10)" }, { "name": "skate_size", "type": "tinyint" }, { "name": "notify", "type": "nvarchar(max)" }],
+          "rows": [
+            [1, "dark", 38, "{\"email\":true}"],
+            [2, null, null, "[1,2]"],
+            [3, "light", 44, null],
+            [5, "dark", 40, null]
+          ]
+        },
+        { "json": "[{\"id\":1,\"notify\":{\"email\":true}},{\"id\":2,\"notify\":[1,2]},{\"id\":3},{\"id\":5}]" },
+        {
+          "columns": [{ "name": "booking_id", "type": "int" }, { "name": "key", "type": "nvarchar(4000)" }, { "name": "value", "type": "nvarchar(max)" }, { "name": "type", "type": "tinyint" }],
+          "rows": [
+            [10, "code", "A1", 1],
+            [10, "count", "3", 2],
+            [10, "hire", "{\"skates\":2}", 5],
+            [10, "items", "[\"gloves\"]", 4],
+            [10, "locker", "true", 3],
+            [10, "note", null, 0],
+            [11, null, null, null],
+            [12, null, null, null],
+            [13, "code", "B2", 1],
+            [14, null, null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "member_prefs, empty rink",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "theme", "type": "varchar(10)" }, { "name": "skate_size", "type": "tinyint" }, { "name": "notify", "type": "nvarchar(max)" }],
+          "rows": []
+        },
+        { "json": null },
+        {
+          "columns": [{ "name": "booking_id", "type": "int" }, { "name": "key", "type": "nvarchar(4000)" }, { "name": "value", "type": "nvarchar(max)" }, { "name": "type", "type": "tinyint" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

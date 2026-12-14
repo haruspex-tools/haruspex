@@ -1,0 +1,18 @@
+{
+  "procedure": "mart.list_products",
+  "runs": [
+    {
+      "run": "list_products",
+      "results": [
+        {
+          "columns": [{ "name": "product_id", "type": "int" }, { "name": "sku", "type": "varchar(20)" }, { "name": "title", "type": "nvarchar(80)" }, { "name": "colour", "type": "nvarchar(20)" }, { "name": "width_mm", "type": "int" }],
+          "rows": [
+            [100, "MUG-01", "Plain mug", null, null],
+            [101, "BOWL-02", "Red bowl", "red", 150],
+            [102, "JUG-03", "Tall jug", "blue", 90]
+          ]
+        }
+      ]
+    }
+  ]
+}

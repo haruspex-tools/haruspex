@@ -1,0 +1,17 @@
+{
+  "procedure": "mart.purchases_json",
+  "runs": [
+    {
+      "run": "purchases_json",
+      "results": [
+        { "json": "[{\"id\":10,\"status\":\"open\",\"customer\":{\"name\":\"Ada\",\"email\":\"ada@example.test\"},\"lines\":[{\"no\":1,\"quantity\":2},{\"no\":2,\"quantity\":1}]},{\"id\":11,\"status\":\"paid\",\"customer\":{\"name\":\"Ada\",\"email\":\"ada@example.test\"}},{\"id\":12,\"status\":\"open\",\"customer\":{\"name\":\"Cleo\"},\"lines\":[{\"no\":1,\"quantity\":4}]},{\"id\":13,\"status\":\"sent\",\"customer\":{\"name\":\"Cleo\"},\"lines\":[{\"no\":1,\"quantity\":1}]}]" }
+      ]
+    },
+    {
+      "run": "purchases_json, none",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "procedure": "nest.customer_tree",
+  "runs": [
+    {
+      "run": "customer_tree",
+      "results": [
+        { "json": "[{\"name\":\"Ash\",\"customer_id\":1,\"o\":[{\"order_id\":10,\"placed_on\":\"2026-01-01\",\"l\":[{\"sku\":\"A-1\",\"kind\":\"line\"},{\"sku\":\"C-3\",\"kind\":\"line\"}]},{\"order_id\":11,\"placed_on\":\"2026-01-02\",\"l\":[{\"sku\":\"B-2\",\"kind\":\"line\"}]}]}]" }
+      ]
+    },
+    {
+      "run": "customer_tree, no lines",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

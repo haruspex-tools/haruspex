@@ -1,0 +1,19 @@
+{
+  "procedure": "lib.referral_chain",
+  "runs": [
+    {
+      "run": "referral_chain",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "name", "type": "nvarchar(40)" }, { "name": "depth", "type": "int" }],
+          "rows": [
+            [1, "Ada", 0],
+            [2, "Bo", 1],
+            [4, "Di", 1],
+            [3, "Cy", 2]
+          ]
+        }
+      ]
+    }
+  ]
+}

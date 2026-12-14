@@ -1,0 +1,43 @@
+{
+  "procedure": "till.price_band",
+  "runs": [
+    {
+      "run": "price_band, from a price",
+      "results": [
+        {
+          "columns": [{ "name": "product_id", "type": "int" }, { "name": "price", "type": "decimal(9,2)" }, { "name": "charged", "type": "decimal(19,4)" }],
+          "rows": [
+            [1, 4.50, 4.5000],
+            [2, 2.25, 2.2500],
+            [3, 6.00, 6.0000]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "price_band, a band with a rate and a fee",
+      "results": [
+        {
+          "columns": [{ "name": "product_id", "type": "int" }, { "name": "price", "type": "decimal(9,2)" }, { "name": "charged", "type": "decimal(19,4)" }],
+          "rows": [
+            [1, 4.50, 6.0553],
+            [2, 2.25, 3.2776]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "price_band, a null rate",
+      "results": [
+        {
+          "columns": [{ "name": "product_id", "type": "int" }, { "name": "price", "type": "decimal(9,2)" }, { "name": "charged", "type": "decimal(19,4)" }],
+          "rows": [
+            [1, 4.50, null],
+            [2, 2.25, null],
+            [3, 6.00, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

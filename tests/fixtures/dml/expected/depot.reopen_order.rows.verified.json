@@ -1,0 +1,27 @@
+{
+  "procedure": "depot.reopen_order",
+  "runs": [
+    {
+      "run": "reopen_order, a note",
+      "results": [
+        {
+          "columns": [{ "name": "order_id", "type": "int" }, { "name": "placed_at", "type": "datetime2(0)" }, { "name": "status", "type": "varchar(10)" }, { "name": "note", "type": "nvarchar(200)" }],
+          "rows": [
+            [2, "2026-11-02T10:30:00", "open", "rush"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "reopen_order, no note",
+      "results": [
+        {
+          "columns": [{ "name": "order_id", "type": "int" }, { "name": "placed_at", "type": "datetime2(0)" }, { "name": "status", "type": "varchar(10)" }, { "name": "note", "type": "nvarchar(200)" }],
+          "rows": [
+            [1, "2026-11-01T09:00:00", "open", null]
+          ]
+        }
+      ]
+    }
+  ]
+}

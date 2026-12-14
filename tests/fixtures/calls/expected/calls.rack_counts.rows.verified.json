@@ -1,0 +1,18 @@
+{
+  "procedure": "calls.rack_counts",
+  "runs": [
+    {
+      "run": "rack_counts",
+      "results": [
+        {
+          "columns": [{ "name": "rack_count", "type": "tinyint" }],
+          "rows": [
+            [4],
+            [null],
+            [2]
+          ]
+        }
+      ]
+    }
+  ]
+}

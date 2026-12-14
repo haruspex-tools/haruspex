@@ -1,0 +1,18 @@
+{
+  "procedure": "loom.pattern_facts",
+  "runs": [
+    {
+      "run": "pattern_facts",
+      "results": [
+        {
+          "columns": [{ "name": "pattern_id", "type": "int" }, { "name": "shafts", "type": "int" }, { "name": "sett", "type": "decimal(5,1)" }, { "name": "title", "type": "nvarchar(10)" }, { "name": "initial", "type": "nvarchar(1)" }, { "name": "noted_by", "type": "varchar(20)" }, { "name": "has_treadling", "type": "bit" }, { "name": "has_notes", "type": "bit" }, { "name": "threading", "type": "xml" }, { "name": "id_as_xml", "type": "xml" }, { "name": "literal_xml", "type": "xml" }, { "name": "kept_space", "type": "xml" }, { "name": "tried", "type": "xml" }, { "name": "draft_head", "type": "nvarchar(20)" }, { "name": "draft_text", "type": "nvarchar(max)" }, { "name": "notes_text", "type": "nvarchar(max)" }, { "name": "notes_or_draft", "type": "xml" }, { "name": "notes_or_none", "type": "xml" }, { "name": "chosen", "type": "xml" }],
+          "rows": [
+            [1, 4, 12.5, "Twill", "T", "Ada", true, true, "<threading><end colour=\"indigo\"\/><end colour=\"white\"\/><\/threading>", "1", "<empty\/>", "<a> &#x20;<b\/><\/a>", "Twill", null, "<draft shafts=\"4\" sett=\"12.5\" title=\"Twill\"><threading><end colour=\"indigo\"\/><end colour=\"white\"\/><\/threading><treadling\/><\/draft>", "<notes by=\"Ada\"\/>", "<notes by=\"Ada\"\/>", "<notes by=\"Ada\"\/>", "<draft shafts=\"4\" sett=\"12.5\" title=\"Twill\"><threading><end colour=\"indigo\"\/><end colour=\"white\"\/><\/threading><treadling\/><\/draft>"],
+            [2, null, null, null, null, null, false, false, "", "2", "<empty\/>", "<a> &#x20;<b\/><\/a>", "Plain", "<draft\/>", "<draft\/>", "", "", "", "<other\/>"],
+            [3, 2, null, null, null, null, false, null, "<threading><end\/><\/threading>", "3", "<empty\/>", "<a> &#x20;<b\/><\/a>", null, null, "<draft shafts=\"2\"><threading><end\/><\/threading><\/draft>", null, "<draft shafts=\"2\"><threading><end\/><\/threading><\/draft>", "<none\/>", "<other\/>"]
+          ]
+        }
+      ]
+    }
+  ]
+}

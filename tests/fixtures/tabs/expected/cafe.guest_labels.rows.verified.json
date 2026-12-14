@@ -1,0 +1,18 @@
+{
+  "procedure": "cafe.guest_labels",
+  "runs": [
+    {
+      "run": "guest_labels",
+      "results": [
+        {
+          "columns": [{ "name": "guest_id", "type": "int" }, { "name": "display_name", "type": "nvarchar(40)" }, { "name": "full_label", "type": "nvarchar(63)" }, { "name": "greeting", "type": "nvarchar(41)" }, { "name": "nickname", "type": "nvarchar(20)" }],
+          "rows": [
+            [1, "Ace", "Ada (Ace)", "Ada!", "Ace"],
+            [2, "Bo", "Bo ()", "Bo!", null],
+            [3, "Cyc", "Cy (Cyc)", "Cy!", "Cyc"]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "procedure": "wicket.admit_at",
+  "runs": [
+    {
+      "run": "admit_at, a ticket at a gate",
+      "results": [
+        {
+          "columns": [{ "name": "ticket_id", "type": "int" }, { "name": "gate_id", "type": "int" }],
+          "rows": [
+            [1, 3]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "procedure": "kit.get_kit",
+  "runs": [
+    {
+      "run": "get_kit, with parts",
+      "results": [
+        { "json": "{\"kit\":{\"name\":\"Lantern\",\"price\":24.50,\"parts\":[{\"sku\":\"LN-01\",\"qty\":2},{\"sku\":\"LN-02-XL\",\"qty\":1,\"colour\":\"deep green\"},{\"sku\":\"LN\",\"qty\":255,\"colour\":\"red\"}]},\"parts\":[{\"sku\":\"LN-01\",\"qty\":2},{\"sku\":\"LN-02-XL\",\"qty\":1,\"colour\":\"deep green\"},{\"sku\":\"LN\",\"qty\":255,\"colour\":\"red\"}],\"either\":{\"name\":\"Lantern\",\"price\":24.50,\"parts\":[{\"sku\":\"LN-01\",\"qty\":2},{\"sku\":\"LN-02-XL\",\"qty\":1,\"colour\":\"deep green\"},{\"sku\":\"LN\",\"qty\":255,\"colour\":\"red\"}]}}" }
+      ]
+    },
+    {
+      "run": "get_kit, no parts",
+      "results": [
+        { "json": "{\"kit\":{\"name\":\"Empty box\",\"price\":0.00,\"parts\":null},\"parts\":[],\"either\":{\"empty\": true}}" }
+      ]
+    },
+    {
+      "run": "get_kit, no kit",
+      "results": [
+        { "json": "{\"parts\":[]}" }
+      ]
+    },
+    {
+      "run": "get_kit, no parts and no fallback",
+      "results": [
+        { "json": "{\"kit\":{\"name\":\"Spare kit\",\"price\":1.00,\"parts\":null},\"parts\":[],\"either\":{\"name\":\"Spare kit\",\"price\":1.00,\"parts\":null}}" }
+      ]
+    }
+  ]
+}

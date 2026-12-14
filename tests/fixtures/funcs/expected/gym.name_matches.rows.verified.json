@@ -1,0 +1,85 @@
+{
+  "procedure": "gym.name_matches",
+  "runs": [
+    {
+      "run": "name_matches, a group that may take no part",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "letters", "type": "json" }],
+          "rows": [
+            [2, "[{\"value\":\"x\",\"start\":3,\"length\":1}]"],
+            [3, "[{\"value\":\"x\",\"start\":3,\"length\":1}]"],
+            [5, "[{\"value\":\"x\",\"start\":5,\"length\":1}]"]
+          ]
+        },
+        { "json": "[{\"member_id\":1,\"pairs\":[{\"value\":\"n\",\"start\":2,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":1,\"pairs\":[{\"value\":\"n\",\"start\":3,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":2,\"pairs\":[{\"value\":\"a\",\"start\":2,\"length\":1},{\"value\":\"x\",\"start\":3,\"length\":1}]},{\"member_id\":3,\"pairs\":[{\"value\":\"y\",\"start\":2,\"length\":1},{\"value\":\"x\",\"start\":3,\"length\":1}]},{\"member_id\":4,\"pairs\":[{\"value\":\"e\",\"start\":2,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":4,\"pairs\":[{\"value\":\"e\",\"start\":3,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":5,\"pairs\":[{\"value\":\"a\",\"start\":2,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":5,\"pairs\":[{\"value\":\"v\",\"start\":3,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":5,\"pairs\":[{\"value\":\"e\",\"start\":4,\"length\":1},{\"value\":\"x\",\"start\":5,\"length\":1}]}]" },
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "found", "type": "json" }],
+          "rows": [
+            [2, "[{\"value\":\"a\",\"start\":2,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]"],
+            [4, "[{\"value\":null,\"start\":null,\"length\":null},{\"value\":\"e\",\"start\":2,\"length\":1}]"],
+            [4, "[{\"value\":null,\"start\":null,\"length\":null},{\"value\":\"e\",\"start\":3,\"length\":1}]"],
+            [5, "[{\"value\":\"a\",\"start\":2,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]"],
+            [5, "[{\"value\":null,\"start\":null,\"length\":null},{\"value\":\"e\",\"start\":4,\"length\":1}]"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "name_matches, no group",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "letters", "type": "json" }],
+          "rows": [
+            [2, "[{\"value\":\"x\",\"start\":3,\"length\":1}]"],
+            [3, "[{\"value\":\"x\",\"start\":3,\"length\":1}]"],
+            [5, "[{\"value\":\"x\",\"start\":5,\"length\":1}]"]
+          ]
+        },
+        { "json": "[{\"member_id\":1,\"pairs\":[{\"value\":\"n\",\"start\":2,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":1,\"pairs\":[{\"value\":\"n\",\"start\":3,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":2,\"pairs\":[{\"value\":\"a\",\"start\":2,\"length\":1},{\"value\":\"x\",\"start\":3,\"length\":1}]},{\"member_id\":3,\"pairs\":[{\"value\":\"y\",\"start\":2,\"length\":1},{\"value\":\"x\",\"start\":3,\"length\":1}]},{\"member_id\":4,\"pairs\":[{\"value\":\"e\",\"start\":2,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":4,\"pairs\":[{\"value\":\"e\",\"start\":3,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":5,\"pairs\":[{\"value\":\"a\",\"start\":2,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":5,\"pairs\":[{\"value\":\"v\",\"start\":3,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":5,\"pairs\":[{\"value\":\"e\",\"start\":4,\"length\":1},{\"value\":\"x\",\"start\":5,\"length\":1}]}]" },
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "found", "type": "json" }],
+          "rows": [
+            [1, "[{\"value\":\"A\",\"start\":1,\"length\":1}]"],
+            [2, "[{\"value\":\"B\",\"start\":1,\"length\":1}]"],
+            [3, "[{\"value\":\"C\",\"start\":1,\"length\":1}]"],
+            [4, "[{\"value\":\"D\",\"start\":1,\"length\":1}]"],
+            [5, "[{\"value\":\"X\",\"start\":1,\"length\":1}]"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "name_matches, no pattern",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "letters", "type": "json" }],
+          "rows": [
+            [2, "[{\"value\":\"x\",\"start\":3,\"length\":1}]"],
+            [3, "[{\"value\":\"x\",\"start\":3,\"length\":1}]"],
+            [5, "[{\"value\":\"x\",\"start\":5,\"length\":1}]"]
+          ]
+        },
+        { "json": "[{\"member_id\":1,\"pairs\":[{\"value\":\"n\",\"start\":2,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":1,\"pairs\":[{\"value\":\"n\",\"start\":3,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":2,\"pairs\":[{\"value\":\"a\",\"start\":2,\"length\":1},{\"value\":\"x\",\"start\":3,\"length\":1}]},{\"member_id\":3,\"pairs\":[{\"value\":\"y\",\"start\":2,\"length\":1},{\"value\":\"x\",\"start\":3,\"length\":1}]},{\"member_id\":4,\"pairs\":[{\"value\":\"e\",\"start\":2,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":4,\"pairs\":[{\"value\":\"e\",\"start\":3,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":5,\"pairs\":[{\"value\":\"a\",\"start\":2,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":5,\"pairs\":[{\"value\":\"v\",\"start\":3,\"length\":1},{\"value\":null,\"start\":null,\"length\":null}]},{\"member_id\":5,\"pairs\":[{\"value\":\"e\",\"start\":4,\"length\":1},{\"value\":\"x\",\"start\":5,\"length\":1}]}]" },
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "found", "type": "json" }],
+          "rows": []
+        }
+      ]
+    },
+    {
+      "run": "name_matches, an empty gym",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "letters", "type": "json" }],
+          "rows": []
+        },
+        { "json": null },
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "found", "type": "json" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

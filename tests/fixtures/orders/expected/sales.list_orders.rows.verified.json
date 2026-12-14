@@ -1,0 +1,28 @@
+{
+  "procedure": "sales.list_orders",
+  "runs": [
+    {
+      "run": "list_orders, every order",
+      "results": [
+        {
+          "columns": [{ "name": "order_id", "type": "int" }, { "name": "placed_at", "type": "datetime2(0)" }, { "name": "status", "type": "varchar(20)" }, { "name": "total", "type": "decimal(19,2)" }, { "name": "customer_name", "type": "nvarchar(100)" }, { "name": "product_legacy_code", "type": "bigint" }, { "name": "salesperson_name", "type": "nvarchar(100)" }, { "name": "salesperson_hired_on", "type": "date" }],
+          "rows": [
+            [100, "2026-01-05T09:30:00", "shipped", 41.50, "Ada Fenwick", 9007199254740993, "Dee Holt", "2019-04-01"],
+            [100, "2026-01-05T09:30:00", "shipped", 41.50, "Ada Fenwick", null, "Dee Holt", "2019-04-01"],
+            [101, "2026-01-07T11:00:00", "open", 0.00, "Ada Fenwick", null, null, null],
+            [102, "2026-01-31T23:59:59", "shipped", 15.00, "Bram Oddie", null, "Dee Holt", "2019-04-01"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "list_orders, a customer with no orders",
+      "results": [
+        {
+          "columns": [{ "name": "order_id", "type": "int" }, { "name": "placed_at", "type": "datetime2(0)" }, { "name": "status", "type": "varchar(20)" }, { "name": "total", "type": "decimal(19,2)" }, { "name": "customer_name", "type": "nvarchar(100)" }, { "name": "product_legacy_code", "type": "bigint" }, { "name": "salesperson_name", "type": "nvarchar(100)" }, { "name": "salesperson_hired_on", "type": "date" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

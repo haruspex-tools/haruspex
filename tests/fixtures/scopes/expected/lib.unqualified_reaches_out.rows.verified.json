@@ -1,0 +1,19 @@
+{
+  "procedure": "lib.unqualified_reaches_out",
+  "runs": [
+    {
+      "run": "unqualified_reaches_out",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "borrower", "type": "nvarchar(40)" }],
+          "rows": [
+            [1, "Ada"],
+            [2, "Bo"],
+            [3, "Cy"],
+            [4, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

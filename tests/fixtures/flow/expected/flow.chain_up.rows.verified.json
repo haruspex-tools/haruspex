@@ -1,0 +1,27 @@
+{
+  "procedure": "flow.chain_up",
+  "runs": [
+    {
+      "run": "chain_up, from a fitter to the top",
+      "results": [
+        {
+          "columns": [{ "name": "employee_id", "type": "int" }, { "name": "manager_id", "type": "int" }, { "name": "label", "type": "nvarchar(30)" }],
+          "rows": [
+            [1, null, null],
+            [2, 1, "Head of Making"],
+            [4, 2, "Ilse Varga"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "chain_up, no such employee",
+      "results": [
+        {
+          "columns": [{ "name": "employee_id", "type": "int" }, { "name": "manager_id", "type": "int" }, { "name": "label", "type": "nvarchar(30)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

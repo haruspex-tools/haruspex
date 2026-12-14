@@ -1,13 +1,9 @@
-using System.Data;
-using System.Data.SqlTypes;
-using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Haruspex.DifferentialTests.Server;
 using Haruspex.DifferentialTests.Validation;
 using Haruspex.Emit.JsonSchema;
 using Haruspex.Ir;
-using Microsoft.Data.SqlClient;
 
 namespace Haruspex.DifferentialTests;
 
@@ -54,6 +50,7 @@ public class JsonSchemaAcceptanceTests(SqlServerFixture server)
                 json.WriteStartObject();
                 json.WriteString("document", $"{fixture}.jsonschema.json");
                 json.WriteStartArray("cases");
+                await using var session = await server.ReadAsync(TestContext.Current.CancellationToken);
                 foreach (var run in Runs.All.Where(r => r.Fixture == fixture))
                 {
                     var procedure = document.Objects.Single(o => o.Id == run.Procedure);
@@ -67,7 +64,7 @@ public class JsonSchemaAcceptanceTests(SqlServerFixture server)
                     var observed = await server.ObserveAsync(run);
                     var written = new List<IReadOnlyList<string>>();
                     foreach (var set in observed)
-                        written.Add(await RowsAsSqlServerWritesThem(set));
+                        written.Add(await WrittenRows.OfAsync(session, set, TestContext.Current.CancellationToken));
                     if (results.Count == 1)
                     {
                         WriteResult(json, results[0], observed.Count > 0 ? observed[0] : null, observed.Count > 0 ? written[0] : []);
@@ -99,7 +96,7 @@ public class JsonSchemaAcceptanceTests(SqlServerFixture server)
     }
 
     /// <param name="set">The result set, or null when it did not arrive (a result that may not run, IR 0.6).</param>
-    /// <param name="rows">Its rows as SQL Server writes them (<see cref="RowsAsSqlServerWritesThem"/>), for a rowset.</param>
+    /// <param name="rows">Its rows as SQL Server writes them (<see cref="WrittenRows"/>), for a rowset.</param>
     private static void WriteResult(Utf8JsonWriter json, IrResult result, ObservedResultSet? set, IReadOnlyList<string> rows)
     {
         // No result set at all reads as a rowset with no rows, or as a JSON result with no row: the reader convention in the
@@ -131,7 +128,7 @@ public class JsonSchemaAcceptanceTests(SqlServerFixture server)
             var unnamed = new List<string>();
             for (var c = 0; c < set.Columns.Count; c++)
             {
-                var value = written.RootElement.GetProperty(Position(c)).GetRawText();
+                var value = written.RootElement.GetProperty(WrittenRows.Position(c)).GetRawText();
                 if (set.Columns[c].Length == 0)
                 {
                     unnamed.Add(value);
@@ -162,72 +159,4 @@ public class JsonSchemaAcceptanceTests(SqlServerFixture server)
 
         json.WriteEndArray();
     }
-
-    /// <summary>
-    /// Each row of a rowset as SQL Server writes it with <c>FOR JSON PATH, INCLUDE_NULL_VALUES</c>: the row's values sent back as
-    /// parameters, each cast to its column's type, so the server writes each in its own form (a <c>time(7)</c>'s seven digits, a
-    /// <c>float</c>'s exponent form). Text and binary go back as they are, which writes the same string, so a value is never
-    /// converted through a collation's code page; so does a column of the <c>json</c> type, which is text in a rowset. An empty list for a JSON result, which the server wrote already.
-    /// </summary>
-    private async Task<IReadOnlyList<string>> RowsAsSqlServerWritesThem(ObservedResultSet set)
-    {
-        if (set.Rows.Count == 0 || set.ColumnTypes.Count == 0)
-            return [];
-        var select = string.Join(", ", set.ColumnTypes.Select((type, c) => $"{Value(c, type)} AS [{Position(c)}]"));
-        var rows = new List<string>();
-        await using var session = await server.ReadAsync(TestContext.Current.CancellationToken);
-        foreach (var row in set.Rows)
-        {
-            await using var command = session.Command($"SELECT {select} FOR JSON PATH, INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER;");
-            for (var c = 0; c < row.Count; c++)
-                command.Parameters.Add(Parameter($"@p{c.ToString(CultureInfo.InvariantCulture)}", row[c]));
-            var text = new StringBuilder();
-            await using (var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken))
-            {
-                while (await reader.ReadAsync(TestContext.Current.CancellationToken))
-                    text.Append(reader.GetString(0));
-            }
-
-            rows.Add(text.ToString());
-        }
-
-        return rows;
-    }
-
-    private static string Position(int column) => "c" + column.ToString(CultureInfo.InvariantCulture);
-
-    /// <summary>The parameter for column <paramref name="column"/>, cast to its type unless it is text or binary.</summary>
-    private static string Value(int column, string sqlType)
-    {
-        var parameter = "@p" + column.ToString(CultureInfo.InvariantCulture);
-        var name = sqlType.Split('(')[0];
-
-        // A column of the json type too: FOR JSON would embed it, but in a rowset it is JSON text, a string to parse, which is what
-        // every driver hands over and what the IR claims (decision 0051).
-        return name is "char" or "varchar" or "nchar" or "nvarchar" or "text" or "ntext" or "xml" or "sysname" or "binary" or "varbinary" or "image" or "json"
-            ? parameter
-            : $"CAST({parameter} AS {sqlType})";
-    }
-
-    /// <summary>
-    /// A value read by SqlClient as a parameter that holds it exactly: dates and times at the most precise scale, decimals at their
-    /// own precision and scale, floats as doubles, text as <c>nvarchar(max)</c>.
-    /// </summary>
-    private static SqlParameter Parameter(string name, object? value) => value switch
-    {
-        null => new SqlParameter(name, SqlDbType.NVarChar, -1) { Value = DBNull.Value },
-        string s => new SqlParameter(name, SqlDbType.NVarChar, -1) { Value = s },
-        byte[] b => new SqlParameter(name, SqlDbType.VarBinary, -1) { Value = b },
-        DateTime d => new SqlParameter(name, SqlDbType.DateTime2) { Scale = 7, Value = d },
-        DateTimeOffset d => new SqlParameter(name, SqlDbType.DateTimeOffset) { Scale = 7, Value = d },
-        TimeSpan t => new SqlParameter(name, SqlDbType.Time) { Scale = 7, Value = t },
-        decimal d => Exact(name, new SqlDecimal(d)),
-        SqlDecimal d => Exact(name, d),
-        double d => new SqlParameter(name, SqlDbType.Float) { Value = d },
-        float f => new SqlParameter(name, SqlDbType.Real) { Value = f },
-        _ => new SqlParameter(name, value),
-    };
-
-    private static SqlParameter Exact(string name, SqlDecimal value) =>
-        new(name, SqlDbType.Decimal) { Precision = value.Precision, Scale = value.Scale, SqlValue = value };
 }

@@ -1,0 +1,36 @@
+{
+  "procedure": "lend.latest_loan",
+  "runs": [
+    {
+      "run": "latest_loan, returned and not",
+      "results": [
+        {
+          "columns": [{ "name": "loan_id", "type": "int" }, { "name": "lent_on", "type": "date" }, { "name": "returned_on", "type": "date" }, { "name": "fine", "type": "decimal(6,2)" }],
+          "rows": [
+            [2, "2026-10-01", null, 1.50]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "latest_loan, never borrowed",
+      "results": [
+        {
+          "columns": [{ "name": "loan_id", "type": "int" }, { "name": "lent_on", "type": "date" }, { "name": "returned_on", "type": "date" }, { "name": "fine", "type": "decimal(6,2)" }],
+          "rows": []
+        }
+      ]
+    },
+    {
+      "run": "latest_loan, back with no fine",
+      "results": [
+        {
+          "columns": [{ "name": "loan_id", "type": "int" }, { "name": "lent_on", "type": "date" }, { "name": "returned_on", "type": "date" }, { "name": "fine", "type": "decimal(6,2)" }],
+          "rows": [
+            [7, "2026-11-02", "2026-11-08", null]
+          ]
+        }
+      ]
+    }
+  ]
+}

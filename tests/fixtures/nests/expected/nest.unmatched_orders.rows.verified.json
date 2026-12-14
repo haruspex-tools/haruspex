@@ -1,0 +1,17 @@
+{
+  "procedure": "nest.unmatched_orders",
+  "runs": [
+    {
+      "run": "unmatched_orders",
+      "results": [
+        { "json": "[{\"order_id\":10,\"placed_on\":\"2026-01-01\",\"l\":[{\"sku\":\"A-1\"},{\"sku\":\"C-3\"}]},{\"order_id\":11,\"placed_on\":\"2026-01-02\",\"l\":[{\"sku\":\"B-2\"}]},{\"l\":[{\"sku\":\"D-4\"}]}]" }
+      ]
+    },
+    {
+      "run": "unmatched_orders, no lines",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

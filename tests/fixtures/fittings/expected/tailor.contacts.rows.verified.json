@@ -1,0 +1,18 @@
+{
+  "procedure": "tailor.contacts",
+  "runs": [
+    {
+      "run": "contacts",
+      "results": [
+        {
+          "columns": [{ "name": "customer_id", "type": "int" }, { "name": "email", "type": "varchar(60)" }, { "name": "phone", "type": "varchar(20)" }],
+          "rows": [
+            [1, "aXXX@XXXX.com", "XXX-XXX-1234"],
+            [2, "bXXX@XXXX.com", "XXX-XXX-0199"],
+            [3, "xxxx", null]
+          ]
+        }
+      ]
+    }
+  ]
+}

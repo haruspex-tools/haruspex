@@ -1,0 +1,17 @@
+{
+  "procedure": "chk.list_tickets",
+  "runs": [
+    {
+      "run": "list_tickets",
+      "results": [
+        { "json": "[{\"id\":-2147483648,\"code\":\"ABCDEFGH\",\"altCode\":\"ZYXWVUTS\",\"status\":\"open\",\"priority\":1,\"score\":-10,\"level\":1,\"discount\":0.00,\"rate\":0.0001,\"big\":0,\"title\":\"x\",\"note\":\"n\",\"region\":\"NE\",\"sigil\":\"a.b\",\"tagUtf8\":\"abcdefghijkl\",\"padUtf8\":\"ABCD\",\"fillUtf8\":\"\uD83D\uDE00\uD83D\uDE00\",\"muted\":-2147483648,\"restored\":1,\"owner\":{\"name\":\"Al\",\"grade\":\"A\"},\"events\":[{\"id\":-2147483648,\"kind\":\"open\",\"minutes\":1},{\"id\":2,\"kind\":\"note\"}]},{\"id\":3,\"code\":\"C3\",\"status\":\"CLOSED\",\"level\":4,\"title\":\"Three\",\"sigil\":\"(x)\",\"fillUtf8\":\"        \"},{\"id\":4,\"code\":\"D4\",\"status\":\"open      \",\"title\":\"Four\",\"fillUtf8\":\"        \",\"muted\":-5},{\"id\":5,\"code\":\"E5\",\"status\":\"held\",\"title\":\"Five\",\"fillUtf8\":\"        \",\"late\":-2147483648},{\"id\":2147483647,\"code\":\"A\",\"status\":\"held\",\"priority\":5,\"score\":99,\"level\":2,\"discount\":100.00,\"rate\":0.9999,\"big\":9223372036854775807,\"title\":\"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT\",\"note\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\",\"region\":\"sw\",\"sigil\":\"c+d   \",\"tagUtf8\":\"éééééé\",\"padUtf8\":\"é  \",\"fillUtf8\":\"abcdefgh\",\"muted\":2147483647,\"restored\":2147483647,\"late\":2147483647,\"owner\":{\"name\":\"nnnnnnnnnnnnnnnnnnnn\",\"grade\":\"b\"},\"events\":[{\"id\":2147483647,\"kind\":\"done\",\"minutes\":32767}]}]" }
+      ]
+    },
+    {
+      "run": "list_tickets, no tickets",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

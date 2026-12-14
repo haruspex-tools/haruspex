@@ -1,0 +1,18 @@
+{
+  "procedure": "crate.read_totals",
+  "runs": [
+    {
+      "run": "read_totals, numbers and a bigint as its digits",
+      "results": [
+        {
+          "columns": [{ "name": "total", "type": "bigint" }, { "name": "weight", "type": "decimal(9,2)" }, { "name": "fragile", "type": "bit" }, { "name": "packed", "type": "date" }, { "name": "crate_id", "type": "uniqueidentifier" }],
+          "rows": [
+            [9223372036854775807, 9999999.99, true, "2026-12-07", "6F9619FF-8B86-D011-B42D-00C04FC964FF"],
+            [-9007199254740991, -9999999.99, false, "2026-12-07", null],
+            [null, null, null, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

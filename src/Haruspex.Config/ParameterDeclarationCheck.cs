@@ -31,9 +31,9 @@ public static class ParameterDeclarationCheck
     internal static (Parameter? Found, string? Problem) Find(ObjectName owner, string parameter, DatabaseModel model)
     {
         // SQL Server names a numbered procedure's parameters in sys.numbered_procedure_parameters, where no extended property reaches
-        // (15135), and haruspex reads no numbered procedure (HAR1002), so nothing could read the declaration.
+        // (15135), and haruspex reads only number 1, by the name alone (HAR1025), so nothing could read the declaration.
         if (owner.Name.Contains(';', StringComparison.Ordinal))
-            return (null, $"{owner} is a numbered procedure, whose parameters can't be declared: haruspex reads no numbered procedure, and SQL Server takes no extended property on one's parameter.");
+            return (null, $"{owner} is a numbered procedure, whose parameters can't be declared: haruspex reads only number 1, by the name alone, and SQL Server takes no extended property on one's parameter.");
 
         IReadOnlyList<Parameter>? parameters = model.FindProcedure(owner)?.Parameters ?? model.FindFunction(owner)?.Parameters;
         if (parameters is null)

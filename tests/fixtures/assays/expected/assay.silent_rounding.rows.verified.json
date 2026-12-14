@@ -1,0 +1,29 @@
+{
+  "procedure": "assay.silent_rounding",
+  "runs": [
+    {
+      "run": "silent_rounding",
+      "results": [
+        {
+          "columns": [{ "name": "sample_id", "type": "int" }, { "name": "concentration_2dp", "type": "decimal(10,2)" }],
+          "rows": [
+            [1, 1.23],
+            [2, 0.50]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "silent_rounding, rounding to null",
+      "results": [
+        {
+          "columns": [{ "name": "sample_id", "type": "int" }, { "name": "concentration_2dp", "type": "decimal(10,2)" }],
+          "rows": [
+            [1, 1.23],
+            [2, 0.50]
+          ]
+        }
+      ]
+    }
+  ]
+}

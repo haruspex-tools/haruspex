@@ -19,5 +19,15 @@
     { "name": "customer_json", "procedure": "tailor.customer_json", "parameters": { "@customer_id": 2 } },
     { "name": "customer_json, no such customer", "procedure": "tailor.customer_json", "parameters": { "@customer_id": 99 } },
     { "name": "customer_sizes", "procedure": "tailor.customer_sizes" }
-  ]
+  ],
+
+  // Runs whose rows aren't kept in expected/, since they aren't the same each time, with the reason. They are run and checked.
+  "notRecorded": {
+    "customer_card, at the lower edges": "It returns a column masked with random(1, 3), which is another number each time it is read.",
+    "customer_card, at the upper edges": "It returns a column masked with random(1, 3), which is another number each time it is read.",
+    "customer_card, nulls and empty strings": "It returns a column masked with random(1, 3), which is another number each time it is read.",
+    "customer_summary": "It returns a column masked with random(1, 3), which is another number each time it is read.",
+    "bands": "It returns a column masked with random(1, 3), which is another number each time it is read.",
+    "customer_json": "It returns a column masked with random(1, 3), which is another number each time it is read."
+  }
 }

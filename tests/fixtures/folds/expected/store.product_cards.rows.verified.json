@@ -1,0 +1,31 @@
+{
+  "procedure": "store.product_cards",
+  "runs": [
+    {
+      "run": "product_cards",
+      "results": [
+        {
+          "columns": [{ "name": "product_id", "type": "int" }, { "name": "name", "type": "nvarchar(40)" }, { "name": "tags", "type": "nvarchar(max)" }],
+          "rows": [
+            [1, "kettle", "[\"blue\",\"steel\"]"],
+            [2, "mug", "[]"],
+            [3, "boiler", "[\"large\"]"],
+            [4, "refund", "[]"],
+            [5, "sample", "[]"]
+          ]
+        },
+        { "json": "[{\"product_id\":1,\"tags\":\"[\\\"blue\\\",\\\"steel\\\"]\",\"tag_list\":[\"blue\",\"steel\"]},{\"product_id\":2,\"tags\":\"[]\",\"tag_list\":[]},{\"product_id\":3,\"tags\":\"[\\\"large\\\"]\",\"tag_list\":[\"large\"]},{\"product_id\":4,\"tags\":\"[]\",\"tag_list\":[]},{\"product_id\":5,\"tags\":\"[]\",\"tag_list\":[]}]" }
+      ]
+    },
+    {
+      "run": "product_cards, no products",
+      "results": [
+        {
+          "columns": [{ "name": "product_id", "type": "int" }, { "name": "name", "type": "nvarchar(40)" }, { "name": "tags", "type": "nvarchar(max)" }],
+          "rows": []
+        },
+        { "json": null }
+      ]
+    }
+  ]
+}

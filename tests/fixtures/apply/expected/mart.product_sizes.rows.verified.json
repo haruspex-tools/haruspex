@@ -1,0 +1,21 @@
+{
+  "procedure": "mart.product_sizes",
+  "runs": [
+    {
+      "run": "product_sizes",
+      "results": [
+        {
+          "columns": [{ "name": "product_id", "type": "int" }, { "name": "code", "type": "varchar(20)" }, { "name": "label", "type": "nvarchar(80)" }, { "name": "dimension", "type": "varchar(6)" }, { "name": "size_mm", "type": "int" }],
+          "rows": [
+            [100, "MUG-01", "Plain mug", "height", 95],
+            [100, "MUG-01", "Plain mug", "width", null],
+            [101, "BOWL-02", "Red bowl", "height", null],
+            [101, "BOWL-02", "Red bowl", "width", 150],
+            [102, "JUG-03", "Tall jug", "height", 240],
+            [102, "JUG-03", "Tall jug", "width", 90]
+          ]
+        }
+      ]
+    }
+  ]
+}

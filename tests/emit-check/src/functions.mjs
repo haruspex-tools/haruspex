@@ -6,7 +6,7 @@
 // It is called with a folder holding functions.json:
 //
 //   { "setup": ["<batch>", …],
-//     "calls": [{ "name", "function", "params" (or absent), "parseJson", "db": "transaction" or "untouchable", "timeZone" (or absent) }],
+//     "calls": [{ "name", "function", "params" (or absent), "parseJson", "db": "transaction" or "untouchable", "timeZone" (or absent), "sets" }],
 //     "functions": ["<functions file>", …] (haruspex.mssql.ts when absent),
 //     "useUTC": the pool's setting (the driver's own, true, when absent) }
 //
@@ -19,7 +19,9 @@
 // { "parsedFrom": ["<call>", <key or index>, …] } as JSON.parse of the string an earlier call returned at that path, as an
 // application passes on JSON text a result handed it. The connection is given in HARUSPEX_DRIVER_CONFIG.
 //
-// It writes observed.json beside: { "calls": [{ "name", "minutesEast", "value" and "past", or "error" }] }, "minutesEast" the offset of the
+// It writes observed.json beside: { "calls": [{ "name", "minutesEast", "value" and "past", or "error", and "sets" for a call that asks
+// for them }] }, "sets" each result set's rows as the driver gave them to the function, a Date written { "$date": "<ISO 8601>" } and a
+// Buffer { "$bytes": "<base64>" }, "minutesEast" the offset of the
 // zone the call ran in on 1 July 2026, "past" the ten-millionths of a second past a millisecond of each date in the value, which its ISO
 // string leaves out, by its path ("output.at"), and an error as { "name", "kind", "message",
 // "procedure", "part", "issues", "number", "code", "procName", "isRequestError", "preceding" }: "preceding" the numbers of the server's
@@ -78,6 +80,33 @@ const past = (value, at = []) =>
       ? Object.assign({}, ...Object.entries(value).map(([key, held]) => past(held, [...at, key])))
       : {}
 
+// A result set's rows as JSON can hold them.
+const written = (value) =>
+  value instanceof Date
+    ? { $date: value.toISOString() }
+    : Buffer.isBuffer(value)
+      ? { $bytes: value.toString('base64') }
+      : Array.isArray(value)
+        ? value.map(written)
+        : value !== null && typeof value === 'object'
+          ? Object.fromEntries(Object.entries(value).map(([key, held]) => [key, written(held)]))
+          : value
+// The transaction, with the result sets of each request made through it given to `seen`.
+const watched = (seen) => ({
+  request: () => {
+    const request = transaction.request()
+    for (const way of ['execute', 'query', 'batch']) {
+      const ask = request[way].bind(request)
+      request[way] = async (...args) => {
+        const result = await ask(...args)
+        seen(result.recordsets.map((recordset) => written([...recordset])))
+        return result
+      }
+    }
+    return request
+  },
+})
+
 // Sets the process's TZ, or leaves it unset when it was: assigned undefined, it would be the string "undefined", a zone Node reads
 // as UTC, so every call would run in UTC whatever the machine's zone.
 const inZone = (timeZone) => {
@@ -98,7 +127,7 @@ try {
   for (const call of calls) {
     pool.config.parseJSON = call.parseJson ?? false
     inZone(call.timeZone ?? zone)
-    const db = call.db === 'untouchable' ? { request: () => { throw new Error('the connection was touched') } } : transaction
+    const db = call.db === 'untouchable' ? { request: () => { throw new Error('the connection was touched') } } : call.sets ? watched((sets) => (entry.sets = sets)) : transaction
     // The zone's offset from UTC on a summer's day, in minutes east, so a test can see which zone the call ran in.
     const entry = { name: call.name, minutesEast: -new Date(Date.UTC(2026, 6, 1)).getTimezoneOffset() }
     try {

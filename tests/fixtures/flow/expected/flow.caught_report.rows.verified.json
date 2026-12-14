@@ -1,0 +1,107 @@
+{
+  "procedure": "flow.caught_report",
+  "runs": [
+    {
+      "run": "caught_report, no error",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [10, 12.50],
+            [11, 0.00],
+            [12, 99.99],
+            [13, 5.00],
+            [14, 7.25],
+            [15, 3.10]
+          ]
+        },
+        {
+          "columns": [{ "name": "region_id", "type": "int" }, { "name": "name", "type": "nvarchar(30)" }],
+          "rows": [
+            [1, "Northmoor"],
+            [2, "Southgate"],
+            [3, "Eastwick"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "caught_report, error before the sales",
+      "results": [
+        {
+          "columns": [{ "name": "part_id", "type": "int" }, { "name": "name", "type": "nvarchar(30)" }, { "name": "unit", "type": "varchar(4)" }],
+          "rows": [
+            [1, "Garden bench", "each"],
+            [2, "Seat frame", "each"],
+            [3, "Slat", "m"],
+            [4, "Screw", null],
+            [5, "Varnish", "kg"],
+            [6, "Spare leg", "each"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "caught_report, error before the regions",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [10, 12.50],
+            [11, 0.00],
+            [12, 99.99],
+            [13, 5.00],
+            [14, 7.25],
+            [15, 3.10]
+          ]
+        },
+        {
+          "columns": [{ "name": "part_id", "type": "int" }, { "name": "name", "type": "nvarchar(30)" }, { "name": "unit", "type": "varchar(4)" }],
+          "rows": [
+            [1, "Garden bench", "each"],
+            [2, "Seat frame", "each"],
+            [3, "Slat", "m"],
+            [4, "Screw", null],
+            [5, "Varnish", "kg"],
+            [6, "Spare leg", "each"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "caught_report, error at the end",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [10, 12.50],
+            [11, 0.00],
+            [12, 99.99],
+            [13, 5.00],
+            [14, 7.25],
+            [15, 3.10]
+          ]
+        },
+        {
+          "columns": [{ "name": "region_id", "type": "int" }, { "name": "name", "type": "nvarchar(30)" }],
+          "rows": [
+            [1, "Northmoor"],
+            [2, "Southgate"],
+            [3, "Eastwick"]
+          ]
+        },
+        {
+          "columns": [{ "name": "part_id", "type": "int" }, { "name": "name", "type": "nvarchar(30)" }, { "name": "unit", "type": "varchar(4)" }],
+          "rows": [
+            [1, "Garden bench", "each"],
+            [2, "Seat frame", "each"],
+            [3, "Slat", "m"],
+            [4, "Screw", null],
+            [5, "Varnish", "kg"],
+            [6, "Spare leg", "each"]
+          ]
+        }
+      ]
+    }
+  ]
+}

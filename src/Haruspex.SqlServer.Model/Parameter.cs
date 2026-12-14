@@ -17,6 +17,14 @@ public sealed record Parameter(string Name, SqlType? Type, bool IsOutput, Scalar
     /// </summary>
     public bool IsReadOnly { get; init; }
 
+    /// <summary>
+    /// Whether its default is NULL, so that a call that leaves it out, or sends <c>DEFAULT</c> for it, gives it NULL: the literal
+    /// NULL, or the keyword <c>DEFAULT</c>, which the server takes for NULL whatever the type (observed:
+    /// <c>The_keyword_default_as_a_procedure_s_default_is_null_for_every_type</c>). Either word in brackets or quotes is a string,
+    /// as any bare word is.
+    /// </summary>
+    public bool DefaultIsNull => Default is NullLiteral or DefaultLiteral;
+
     /// <summary>The parameter's name.</summary>
     public override string ToString() => Name;
 }

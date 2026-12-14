@@ -1,0 +1,28 @@
+{
+  "procedure": "plot.harvest_dates",
+  "runs": [
+    {
+      "run": "harvest_dates",
+      "results": [
+        {
+          "columns": [{ "name": "name", "type": "nvarchar(40)" }, { "name": "crop", "type": "nvarchar(30)" }, { "name": "harvested", "type": "date" }],
+          "rows": [
+            ["North", "Leeks", null],
+            ["North", "Beans", "2026-07-20"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "harvest_dates, a bed with none",
+      "results": [
+        {
+          "columns": [{ "name": "name", "type": "nvarchar(40)" }, { "name": "crop", "type": "nvarchar(30)" }, { "name": "harvested", "type": "date" }],
+          "rows": [
+            ["South", null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

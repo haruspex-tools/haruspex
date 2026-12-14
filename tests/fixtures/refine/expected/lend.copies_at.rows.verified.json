@@ -1,0 +1,26 @@
+{
+  "procedure": "lend.copies_at",
+  "runs": [
+    {
+      "run": "copies_at, two copies",
+      "results": [
+        {
+          "columns": [{ "name": "copy_no", "type": "int" }, { "name": "title_id", "type": "int" }, { "name": "shelf", "type": "varchar(8)" }],
+          "rows": [
+            [1, 1, "A1"],
+            [2, 2, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "copies_at, none",
+      "results": [
+        {
+          "columns": [{ "name": "copy_no", "type": "int" }, { "name": "title_id", "type": "int" }, { "name": "shelf", "type": "varchar(8)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

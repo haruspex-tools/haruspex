@@ -1,0 +1,36 @@
+{
+  "procedure": "mart.open_purchase_by_id",
+  "runs": [
+    {
+      "run": "open_purchase_by_id, open",
+      "results": [
+        {
+          "columns": [{ "name": "purchase_id", "type": "int" }, { "name": "placed_on", "type": "date" }, { "name": "note", "type": "nvarchar(200)" }],
+          "rows": [
+            [10, "2026-10-01", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "open_purchase_by_id, with a note",
+      "results": [
+        {
+          "columns": [{ "name": "purchase_id", "type": "int" }, { "name": "placed_on", "type": "date" }, { "name": "note", "type": "nvarchar(200)" }],
+          "rows": [
+            [12, "2026-10-03", "leave at door"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "open_purchase_by_id, paid",
+      "results": [
+        {
+          "columns": [{ "name": "purchase_id", "type": "int" }, { "name": "placed_on", "type": "date" }, { "name": "note", "type": "nvarchar(200)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

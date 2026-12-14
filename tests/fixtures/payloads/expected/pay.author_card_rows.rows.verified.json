@@ -1,0 +1,28 @@
+{
+  "procedure": "pay.author_card_rows",
+  "runs": [
+    {
+      "run": "author_card_rows",
+      "results": [
+        {
+          "columns": [{ "name": "author_id", "type": "int" }, { "name": "name_card", "type": "nvarchar(max)" }, { "name": "bio_card", "type": "nvarchar(max)" }, { "name": "book_list", "type": "nvarchar(max)" }],
+          "rows": [
+            [-2147483648, "{\"name\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}", "{\"bio\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\\n\"}", "[{\"bookId\":-2147483648,\"title\":\"ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttté\"},{\"bookId\":2147483647,\"title\":\"Thin\"}]"],
+            [3, "{\"name\":\"No Books Yet\"}", "{\"bio\":\"Writes \\\"slowly\\\".\"}", "[]"],
+            [4, "{\"name\":\"Quiet Author\"}", null, "[{\"bookId\":6,\"title\":\"Unreviewed\"}]"],
+            [2147483647, "{\"name\":\"Short Name\"}", null, "[{\"bookId\":5,\"title\":\"Middle\"}]"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "author_card_rows, none",
+      "results": [
+        {
+          "columns": [{ "name": "author_id", "type": "int" }, { "name": "name_card", "type": "nvarchar(max)" }, { "name": "bio_card", "type": "nvarchar(max)" }, { "name": "book_list", "type": "nvarchar(max)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

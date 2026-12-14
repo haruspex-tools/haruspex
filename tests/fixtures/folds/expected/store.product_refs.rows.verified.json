@@ -1,0 +1,31 @@
+{
+  "procedure": "store.product_refs",
+  "runs": [
+    {
+      "run": "product_refs",
+      "results": [
+        { "json": "[{\"product_id\":1,\"ref\":\"{\\\"system\\\":\\\"erp\\\",\\\"id\\\":42}\",\"first_tag\":\"{\\\"name\\\":\\\"steel\\\"}\"},{\"product_id\":2},{\"product_id\":3,\"ref\":\"{\\\"system\\\":null,\\\"id\\\":7}\",\"first_tag\":\"{\\\"name\\\":\\\"large\\\"}\"},{\"product_id\":4},{\"product_id\":5}]" },
+        {
+          "columns": [{ "name": "product_id", "type": "int" }, { "name": "summary", "type": "nvarchar(max)" }],
+          "rows": [
+            [1, "{\"ref\":\"{\\\"id\\\":42}\",\"tags\":\"[\\\"steel\\\",\\\"blue\\\"]\"}"],
+            [2, "{\"ref\":null,\"tags\":\"[]\"}"],
+            [3, "{\"ref\":\"{\\\"id\\\":7}\",\"tags\":\"[\\\"large\\\"]\"}"],
+            [4, "{\"ref\":null,\"tags\":\"[]\"}"],
+            [5, "{\"ref\":null,\"tags\":\"[]\"}"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "product_refs, no products",
+      "results": [
+        { "json": null },
+        {
+          "columns": [{ "name": "product_id", "type": "int" }, { "name": "summary", "type": "nvarchar(max)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "procedure": "lib.update_returns",
+  "runs": [
+    {
+      "run": "update_returns",
+      "results": [
+        {
+          "columns": [{ "name": "loan_id", "type": "int" }, { "name": "was_returned", "type": "date" }, { "name": "title", "type": "nvarchar(80)" }],
+          "rows": [
+            [1, "2026-10-10", "Codex"],
+            [2, null, "Diary"]
+          ]
+        }
+      ]
+    }
+  ]
+}

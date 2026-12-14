@@ -1,0 +1,35 @@
+{
+  "procedure": "rink.lockers",
+  "runs": [
+    {
+      "run": "lockers",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "name", "type": "varchar(40)" }, { "name": "locker_no", "type": "int" }, { "name": "size", "type": "char(1)" }],
+          "rows": [
+            [null, null, 2, "L"],
+            [1, "Ada", 1, "S"],
+            [2, "Bo", null, null],
+            [3, "Cy", null, null],
+            [4, "Di", null, null],
+            [5, "Eve", null, null]
+          ]
+        },
+        {
+          "columns": [{ "name": "locker_no", "type": "int" }, { "name": "size", "type": "char(1)" }, { "name": "name", "type": "varchar(40)" }],
+          "rows": [
+            [1, "S", "Ada"],
+            [2, "L", null]
+          ]
+        },
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "locker_no", "type": "int" }],
+          "rows": [
+            [null, 2],
+            [3, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

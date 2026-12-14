@@ -36,7 +36,8 @@ dotnet run --project src/Haruspex.Cli -- generate tests/fixtures/orders/database
 - **A fixture checked per procedure** (every one that isn't a project). Its `expected/` folder holds, for each procedure,
   its IR (`sales.get_order.ir.verified.json`), its Zod (`sales.get_order.zod.verified.ts`) and its JSON Schema
   (`sales.get_order.jsonschema.verified.json`), named for the procedure and what they hold; `FixtureSnapshotTests` fails on a
-  procedure without all three, a snapshot without a procedure or any other file there. It has a seed and
+  procedure without all three, a snapshot without a procedure or any other file there. Beside them are the rows the server
+  returned (`sales.get_order.rows.verified.json`, "The rows SQL Server returned", below). It has a seed and
   runs, and the differential tests deploy it, call every procedure and check every value against the IR.
 - **A project for the CLI**: a fixture whose `haruspex.json` names a `source` folder (`Fixture.IsProject`; today `shop`,
   `market`, `glossary`, `relays`, `tariffs`, `waybills` and `scales`). Its config chooses the procedures and names them, so what it must produce is the command's files, each as a
@@ -89,6 +90,7 @@ JSON, with comments and trailing commas allowed (as in `haruspex.json`), so each
 | `setups` | Named SQL to run before a call. A run with a setup writes, so it runs alone, in a session that is rolled back. `writes` (`SET NOCOUNT ON;`) changes nothing: it is how a run of a procedure that writes asks for that session. |
 | `runs` | Each call: a `name` unique in the file (the test shows it after the fixture's name, as in `orders: get_order, no such order`), the `procedure`, its `parameters` and a `setup`. Or a call of a query file: its `name`, the `query` by its path, and its `parameters`, with no setup. |
 | `notRun` | Procedures deliberately not run, each with the reason (`Every_procedure_is_run_or_excluded_with_a_reason`). |
+| `notRecorded` | Runs, by name, whose rows aren't kept in `expected/` since they aren't the same each time, each with the reason ("The rows SQL Server returned", below). They are run and checked like the rest. |
 
 **A parameter's type comes from the procedure.** The file gives each argument as JSON: a number, a string, `true` or
 `false`, `null`, or a date and time in ISO 8601 (`"2026-11-03"`, `"2026-11-03T08:30:00.125"`, `"08:30:00"`, or with an offset,
@@ -103,6 +105,39 @@ database, so the reader has nothing to convert to: each value is given in the fo
 calls only that function, which checks what comes back with the query's schema; the procedures' check of every value against
 the IR, and of the seed's coverage, doesn't reach query files yet.
 
+## The rows SQL Server returned
+
+`expected/<procedure>.rows.verified.json` keeps what the server returned for each of a procedure's runs, so that
+[a backend](../../docs/writing-a-backend.md) can be held to real output without a server. Only the server's answers are ever
+written there: `RecordedRowsTests` runs each procedure, compares, and rewrites the files with `HARUSPEX_ACCEPT=1`. A
+change in one is a change in what the server returns, so read it as one.
+
+A run's `results` are its result sets, in order, fewer than the IR lists when one didn't arrive:
+
+- `{ "json": … }` is a `FOR JSON` result: the server's text exactly, as a string, or `null` when no row came.
+- `{ "columns": …, "rows": … }` is a rowset: each column's name and SQL type, and each row a list of values by position, since
+  names may repeat or be empty. Each value is as the server writes it with `FOR JSON`, but for a `float` or `real`, which is the
+  server's own lossless form (`CONVERT`'s style 3), since `FOR JSON` leaves out digits that some values need. XML is the text
+  the server sends, not as SqlClient rewrites it.
+
+Rows are kept in the order they came. A query with no `ORDER BY` promises none, so a change of order alone may be another query
+plan and not another answer: the files held on two servers with their own plans, and not with parallel plans forced.
+
+A procedure has no file when it returns no result, when the IR doesn't list its results, or when no run of it can be kept. A run
+can't be kept when what it returns isn't the same each time, and `notRecorded` says why. Two runs that agree don't show that a
+value is stable, so read the SQL for these:
+
+- the clock, `NEWID()` and `RAND()`, in a default too;
+- a `rowversion`, or an `IDENTITY` value, given by the run itself: a write is rolled back, but neither counter is;
+- a value that depends on the query plan, such as `OPENJSON`'s `nchar(n)`, filled out with U+0000 under some plans only;
+- a graph's `$node_id` or `$edge_id`, or an `IDENTITY` value, when one statement of the seed inserts several rows from a join: they are
+  numbered in the order the plan gives them, so seed them one statement a row;
+- a column masked with `random(…)`, which is another number each time it is read;
+- anything that names the server, the database, the login or the session.
+
+The `rowversion` of a row the seed wrote is kept, though a new database's counter doesn't always start at the same number: gallery's
+seed brings it to a fixed one first. What `COMPRESS` writes is kept too, though another build of SQL Server may write other bytes.
+
 ## Adding a fixture
 
 1. Make the folder, with `README.md` and the schema under `database/`. The schemas of all deployed fixtures share one
@@ -111,6 +146,7 @@ the IR, and of the seed's coverage, doesn't reach query files yet.
    ([their README](../Haruspex.DifferentialTests/README.md#the-seed-must-reach-every-case)).
 3. Run the tests: the snapshot tests write each procedure's `*.received.*` files into `expected/`. Check each against what
    SQL Server really does before accepting it as `*.verified.*` ([the snapshot helper](../Haruspex.Tests/Snapshotting/README.md)).
+   `RecordedRowsTests` writes the rows the same way, after any run that isn't the same each time is in `notRecorded`.
 
 Nothing else names the fixture: the emit check compiles its Zod with `tsc`, and the differential tests deploy, seed and
 call it, because they find it.

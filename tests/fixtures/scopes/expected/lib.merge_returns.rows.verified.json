@@ -1,0 +1,16 @@
+{
+  "procedure": "lib.merge_returns",
+  "runs": [
+    {
+      "run": "merge_returns, matched a returned loan",
+      "results": [
+        {
+          "columns": [{ "name": "did", "type": "nvarchar(10)" }, { "name": "loan_id", "type": "int" }, { "name": "was_returned", "type": "date" }, { "name": "title", "type": "nvarchar(80)" }],
+          "rows": [
+            ["UPDATE", 5, "2026-10-25", "Codex"]
+          ]
+        }
+      ]
+    }
+  ]
+}

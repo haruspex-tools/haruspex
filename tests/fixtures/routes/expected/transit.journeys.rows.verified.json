@@ -1,0 +1,40 @@
+{
+  "procedure": "transit.journeys",
+  "runs": [
+    {
+      "run": "journeys from Ashmoor, of one to three crossings",
+      "results": [
+        {
+          "columns": [{ "name": "origin", "type": "nvarchar(40)" }, { "name": "via", "type": "nvarchar(4000)" }, { "name": "crossings", "type": "int" }, { "name": "notes", "type": "bigint" }, { "name": "minutes", "type": "int" }, { "name": "destination", "type": "nvarchar(40)" }, { "name": "kiosk", "type": "nvarchar(20)" }, { "name": "dearest_toll", "type": "money" }],
+          "rows": [
+            ["Ashmoor", "Brackwater", 1, 0, 12, "Brackwater", null, null],
+            ["Ashmoor", "Eelstone", 1, 0, 30, "Eelstone", null, null],
+            ["Ashmoor", "Brackwater > Cobble Quay", 2, 1, 32, "Cobble Quay", "Harbour", 1.5000],
+            ["Ashmoor", "Brackwater > Cobble Quay > Dunmere", 3, 1, 41, "Dunmere", "Slipway", 1.5000]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "journeys from Brackwater, through a toll",
+      "results": [
+        {
+          "columns": [{ "name": "origin", "type": "nvarchar(40)" }, { "name": "via", "type": "nvarchar(4000)" }, { "name": "crossings", "type": "int" }, { "name": "notes", "type": "bigint" }, { "name": "minutes", "type": "int" }, { "name": "destination", "type": "nvarchar(40)" }, { "name": "kiosk", "type": "nvarchar(20)" }, { "name": "dearest_toll", "type": "money" }],
+          "rows": [
+            ["Brackwater", "Cobble Quay", 1, 1, 20, "Cobble Quay", "Harbour", 1.5000],
+            ["Brackwater", "Cobble Quay > Dunmere", 2, 1, 29, "Dunmere", "Slipway", 1.5000]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "journeys from Fennick, none",
+      "results": [
+        {
+          "columns": [{ "name": "origin", "type": "nvarchar(40)" }, { "name": "via", "type": "nvarchar(4000)" }, { "name": "crossings", "type": "int" }, { "name": "notes", "type": "bigint" }, { "name": "minutes", "type": "int" }, { "name": "destination", "type": "nvarchar(40)" }, { "name": "kiosk", "type": "nvarchar(20)" }, { "name": "dearest_toll", "type": "money" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "procedure": "calls.batch_rows",
+  "runs": [
+    {
+      "run": "batch_rows",
+      "results": [
+        {
+          "columns": [{ "name": "batch_id", "type": "int" }, { "name": "product", "type": "nvarchar(30)" }, { "name": "weight_g", "type": "int" }],
+          "rows": [
+            [10, "Rye loaf", 800],
+            [11, "Seeded roll", null],
+            [12, "Brioche", 450],
+            [13, "Baguette", 250]
+          ]
+        },
+        {
+          "columns": [{ "name": "oven_id", "type": "int" }, { "name": "label", "type": "nvarchar(20)" }, { "name": "rack_count", "type": "tinyint" }],
+          "rows": []
+        }
+      ]
+    },
+    {
+      "run": "batch_rows, an oven without racks",
+      "results": [
+        {
+          "columns": [{ "name": "batch_id", "type": "int" }, { "name": "product", "type": "nvarchar(30)" }, { "name": "weight_g", "type": "int" }],
+          "rows": [
+            [12, "Brioche", 450]
+          ]
+        },
+        {
+          "columns": [{ "name": "oven_id", "type": "int" }, { "name": "label", "type": "nvarchar(20)" }, { "name": "rack_count", "type": "tinyint" }],
+          "rows": [
+            [2, "Rotary", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "batch_rows, an oven with racks",
+      "results": [
+        {
+          "columns": [{ "name": "batch_id", "type": "int" }, { "name": "product", "type": "nvarchar(30)" }, { "name": "weight_g", "type": "int" }],
+          "rows": [
+            [10, "Rye loaf", 800],
+            [11, "Seeded roll", null]
+          ]
+        },
+        {
+          "columns": [{ "name": "oven_id", "type": "int" }, { "name": "label", "type": "nvarchar(20)" }, { "name": "rack_count", "type": "tinyint" }],
+          "rows": [
+            [1, "Deck", 4]
+          ]
+        }
+      ]
+    }
+  ]
+}

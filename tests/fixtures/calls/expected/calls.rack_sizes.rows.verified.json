@@ -1,0 +1,24 @@
+{
+  "procedure": "calls.rack_sizes",
+  "runs": [
+    {
+      "run": "rack_sizes",
+      "results": [
+        {
+          "columns": [{ "name": "rack_count", "type": "tinyint" }],
+          "rows": [
+            [4],
+            [null],
+            [2]
+          ]
+        },
+        {
+          "columns": [{ "name": "oven_id", "type": "int" }],
+          "rows": [
+            [2]
+          ]
+        }
+      ]
+    }
+  ]
+}

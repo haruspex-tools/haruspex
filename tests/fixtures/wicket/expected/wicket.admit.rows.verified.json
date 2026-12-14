@@ -1,0 +1,16 @@
+{
+  "procedure": "wicket.admit",
+  "runs": [
+    {
+      "run": "admit, a ticket",
+      "results": [
+        {
+          "columns": [{ "name": "ticket_id", "type": "int" }, { "name": "zone", "type": "tinyint" }],
+          "rows": [
+            [1, 1]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "procedure": "lib.update_through_a_cte",
+  "runs": [
+    {
+      "run": "update_through_a_cte",
+      "results": [
+        {
+          "columns": [{ "name": "loan_id", "type": "int" }, { "name": "returned_on", "type": "date" }],
+          "rows": [
+            [2, "2026-11-04"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "update_through_a_cte, no date",
+      "results": [
+        {
+          "columns": [{ "name": "loan_id", "type": "int" }, { "name": "returned_on", "type": "date" }],
+          "rows": [
+            [2, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

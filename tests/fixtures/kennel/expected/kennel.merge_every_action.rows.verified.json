@@ -1,0 +1,14 @@
+{
+  "procedure": "kennel.merge_every_action",
+  "runs": [
+    {
+      "run": "merge_every_action, owner of no booking",
+      "results": [
+        {
+          "columns": [{ "name": "did", "type": "nvarchar(10)" }, { "name": "new_stay", "type": "int" }, { "name": "old_nights", "type": "int" }, { "name": "booked", "type": "int" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

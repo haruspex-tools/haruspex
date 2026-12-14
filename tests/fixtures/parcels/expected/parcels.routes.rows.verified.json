@@ -1,0 +1,20 @@
+{
+  "procedure": "parcels.routes",
+  "runs": [
+    {
+      "run": "routes",
+      "results": [
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "route", "type": "varchar(4000)" }],
+          "rows": [
+            [1, "[{\"kind\":\"depot\",\"depot\":\"North\"},{\"kind\":\"address\",\"postcode\":\"AB1 2CD\",\"line\":\"1 Mill Lane\"}]"],
+            [2, "[{\"kind\":\"address\",\"postcode\":\"EF3 4GH\"}]"],
+            [3, "[{\"kind\":\"depot\",\"depot\":\"South\"}]"],
+            [4, "[{\"kind\":\"depot\",\"depot\":\"North\"}]"],
+            [5, "[{\"kind\":\"address\",\"postcode\":\"IJ5 6KL\",\"floor\":3}]"]
+          ]
+        }
+      ]
+    }
+  ]
+}

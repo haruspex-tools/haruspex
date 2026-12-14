@@ -1,0 +1,35 @@
+{
+  "procedure": "dye.vat_card",
+  "runs": [
+    {
+      "run": "vat_card, hot",
+      "results": [
+        { "json": "{\"id\":1,\"state\":\"idle\",\"shade\":\"teal\",\"mode\":\"Hot\"}" }
+      ]
+    },
+    {
+      "run": "vat_card, shouted",
+      "results": [
+        { "json": "{\"id\":2,\"state\":\"DYEING\",\"shade\":\"ROSE\",\"mode\":\"hot\"}" }
+      ]
+    },
+    {
+      "run": "vat_card, padded and accented",
+      "results": [
+        { "json": "{\"id\":3,\"state\":\"Rinse   \",\"shade\":\"tèal\",\"mode\":\"cold  \"}" }
+      ]
+    },
+    {
+      "run": "vat_card, no mode",
+      "results": [
+        { "json": "{\"id\":4,\"state\":\"iDlE\",\"shade\":\"Jet \"}" }
+      ]
+    },
+    {
+      "run": "vat_card, no such vat",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

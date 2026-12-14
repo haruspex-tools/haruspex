@@ -1,0 +1,28 @@
+{
+  "procedure": "mart.list_purchases",
+  "runs": [
+    {
+      "run": "list_purchases",
+      "results": [
+        {
+          "columns": [{ "name": "purchase_id", "type": "int" }, { "name": "placed_on", "type": "date" }, { "name": "lines", "type": "nvarchar(max)" }],
+          "rows": [
+            [10, "2026-10-01", "[{\"line_no\":1,\"quantity\":2,\"unit_price\":9.50,\"title\":\"Plain mug\"},{\"line_no\":2,\"quantity\":1,\"unit_price\":3.25,\"discount\":0.50,\"title\":\"Red bowl\"}]"],
+            [11, "2026-10-05", null],
+            [12, "2026-10-03", "[{\"line_no\":1,\"quantity\":4,\"unit_price\":3.25,\"title\":\"Red bowl\"}]"],
+            [13, "2026-09-20", "[{\"line_no\":1,\"quantity\":1,\"unit_price\":12.00,\"title\":\"Tall jug\"}]"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "list_purchases, none",
+      "results": [
+        {
+          "columns": [{ "name": "purchase_id", "type": "int" }, { "name": "placed_on", "type": "date" }, { "name": "lines", "type": "nvarchar(max)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

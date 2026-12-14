@@ -1,0 +1,16 @@
+{
+  "procedure": "wicket.admit_checked",
+  "runs": [
+    {
+      "run": "admit_checked, a ticket",
+      "results": [
+        {
+          "columns": [{ "name": "ticket_id", "type": "int" }],
+          "rows": [
+            [2]
+          ]
+        }
+      ]
+    }
+  ]
+}

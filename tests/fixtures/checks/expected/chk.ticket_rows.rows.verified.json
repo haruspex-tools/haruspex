@@ -1,0 +1,20 @@
+{
+  "procedure": "chk.ticket_rows",
+  "runs": [
+    {
+      "run": "ticket_rows",
+      "results": [
+        {
+          "columns": [{ "name": "id", "type": "int" }, { "name": "code", "type": "nvarchar(8)" }, { "name": "alt_code", "type": "nvarchar(8)" }, { "name": "status", "type": "varchar(10)" }, { "name": "priority", "type": "tinyint" }, { "name": "score", "type": "int" }, { "name": "level", "type": "smallint" }, { "name": "discount", "type": "decimal(5,2)" }, { "name": "rate", "type": "decimal(9,4)" }, { "name": "big", "type": "bigint" }, { "name": "title", "type": "nvarchar(60)" }, { "name": "note", "type": "varchar(30)" }, { "name": "region", "type": "char(2)" }, { "name": "sigil", "type": "varchar(6)" }, { "name": "tag_utf8", "type": "varchar(12)" }, { "name": "pad_utf8", "type": "char(4)" }, { "name": "fill_utf8", "type": "char(8)" }, { "name": "muted", "type": "int" }, { "name": "restored", "type": "int" }, { "name": "late", "type": "int" }, { "name": "owner_name", "type": "nvarchar(20)" }, { "name": "owner_grade", "type": "nchar(1)" }],
+          "rows": [
+            [-2147483648, "ABCDEFGH", "ZYXWVUTS", "open", 1, -10, 1, 0.00, 0.0001, 0, "x", "n", "NE", "a.b", "abcdefghijkl", "ABCD", "😀😀", -2147483648, 1, null, "Al", "A"],
+            [3, "C3", null, "CLOSED", null, null, 4, null, null, null, "Three", null, null, "(x)", null, null, "        ", null, null, null, null, null],
+            [4, "D4", null, "open      ", null, null, null, null, null, null, "Four", null, null, null, null, null, "        ", -5, null, null, null, null],
+            [5, "E5", null, "held", null, null, null, null, null, null, "Five", null, null, null, null, null, "        ", null, null, -2147483648, null, null],
+            [2147483647, "A", null, "held", 5, 99, 2, 100.00, 0.9999, 9223372036854775807, "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT", "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnn", "sw", "c+d   ", "éééééé", "é  ", "abcdefgh", 2147483647, 2147483647, 2147483647, "nnnnnnnnnnnnnnnnnnnn", "b"]
+          ]
+        }
+      ]
+    }
+  ]
+}

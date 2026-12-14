@@ -1,0 +1,31 @@
+{
+  "procedure": "ledger.lenient",
+  "runs": [
+    {
+      "run": "lenient, under ANSI_WARNINGS and ARITHABORT off",
+      "results": [
+        {
+          "columns": [{ "name": "line_id", "type": "int" }, { "name": "big_doubled", "type": "decimal(38,0)" }, { "name": "big_negated", "type": "decimal(38,1)" }, { "name": "big_tenth", "type": "decimal(38,6)" }, { "name": "big_scaled", "type": "decimal(38,6)" }, { "name": "per_unit", "type": "decimal(23,6)" }, { "name": "price_mod", "type": "decimal(5,2)" }, { "name": "qty_mod", "type": "int" }, { "name": "big_mod_tenths", "type": "decimal(2,1)" }, { "name": "frac_flagged", "type": "decimal(38,37)" }, { "name": "round_price", "type": "decimal(19,2)" }, { "name": "round_fee", "type": "money" }, { "name": "round_qty", "type": "int" }, { "name": "floor_fee", "type": "money" }, { "name": "ceiling_fee", "type": "money" }, { "name": "abs_qty", "type": "int" }, { "name": "abs_fee", "type": "money" }, { "name": "price_cubed", "type": "decimal(38,2)" }, { "name": "qty_squared", "type": "int" }, { "name": "price_root", "type": "decimal(38,2)" }, { "name": "sqrt_price", "type": "float" }, { "name": "log_price", "type": "float" }, { "name": "log10_fee", "type": "float" }, { "name": "exp_price", "type": "float" }],
+          "rows": [
+            [1, 2000, -1000.0, 100.000000, 500.000000, 3.125000, 0.50, 3, 0.0, null, 12.50, 10.0000, 0, 10.0000, 10.0000, 3, 10.0000, 1953.13, 9, 3.54, 3.5355339059327378e+000, 2.5257286443082556e+000, 1.0000000000000000e+000, 2.6833728652087448e+005],
+            [2, -84, 42.0, -4.200000, 10.500000, null, null, null, 0.0, 0.0000000000000000000000000000000000000, 0.00, 0.0000, 10, 0.0000, 0.0000, 5, 0.0000, 0.00, 25, 0.00, 0.0000000000000000e+000, null, null, 1.0000000000000000e+000],
+            [3, 14, -7.0, 0.700000, 0.875000, -0.805555, -7.25, -2, 0.0, null, -7.30, -3.0000, 0, -3.0000, -3.0000, 2, 3.0000, -381.08, 4, null, null, null, null, 7.1017438884254903e-004],
+            [4, null, null, null, null, 392156862745098.039176, 9.99, 127, null, null, null, null, null, 922337203685477.0000, null, 2147483647, 922337203685477.5807, null, null, 316227766.02, 3.1622776601683795e+008, 3.9143946580898778e+001, 1.4964889726830815e+001, null],
+            [5, null, null, null, null, null, null, null, null, 0.0000000000000000000000000000000000000, null, null, null, null, -922337203685477.0000, null, null, null, null, null, null, null, null, 0.0000000000000000e+000],
+            [6, 2, -1.0, 0.100000, 0.000000, 1.000000, 0.00, 0, 0.0, 0.0000000000000000000000000000000000000, 1.00, 1.0000, 0, 1.0000, 1.0000, 1, 1.0000, 1.00, 1, 1.00, 1.0000000000000000e+000, 0.0000000000000000e+000, 0.0000000000000000e+000, 2.7182818284590451e+000],
+            [7, 4, -2.0, 0.200000, 0.200000, 1.000000, 0.00, 0, 0.0, null, 2.00, 2.0000, 0, 2.0000, 2.0000, 2, 2.0000, 8.00, 4, 1.41, 1.4142135623730951e+000, 6.9314718055994529e-001, 3.0102999566398120e-001, 7.3890560989306504e+000]
+          ]
+        },
+        {
+          "columns": [{ "name": "account_id", "type": "int" }, { "name": "avg_big", "type": "decimal(38,6)" }, { "name": "avg_qty_thousands", "type": "int" }],
+          "rows": [
+            [1, 321.666666, 2000],
+            [2, null, null],
+            [3, null, null],
+            [4, 1.500000, 1500]
+          ]
+        }
+      ]
+    }
+  ]
+}

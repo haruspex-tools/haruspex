@@ -1,0 +1,27 @@
+{
+  "procedure": "crate.first_line",
+  "runs": [
+    {
+      "run": "first_line, a later line without a sku",
+      "results": [
+        {
+          "columns": [{ "name": "sku", "type": "varchar(20)" }],
+          "rows": [
+            ["BOX-S"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "first_line, a line with a null sku",
+      "results": [
+        {
+          "columns": [{ "name": "sku", "type": "varchar(20)" }],
+          "rows": [
+            [null]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -142,6 +142,8 @@ internal sealed class ProjectReading
         foreach (var script in deployment)
             DeploymentScripts.ReadFile(script, folder, listings, declarations);
         declarations.SettleSynonyms();
+        if (others is not null)
+            declarations.SettleNumbers();
         diagnostics.AddRange(declarations.Diagnostics);
 
         // What the database lacks, once however many refer to it, naming each.

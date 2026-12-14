@@ -1,0 +1,17 @@
+{
+  "procedure": "lib.counters_of_its_own_schema",
+  "runs": [
+    {
+      "run": "counters_of_its_own_schema",
+      "results": [
+        {
+          "columns": [{ "name": "counter_id", "type": "int" }, { "name": "label", "type": "varchar(20)" }, { "name": "code", "type": "varchar(6)" }],
+          "rows": [
+            [1, "periodicals", "period"],
+            [2, "maps", null]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "procedure": "calls.recount_from",
+  "runs": [
+    {
+      "run": "recount_from, no steps",
+      "results": [
+        {
+          "columns": [{ "name": "x", "type": "int" }],
+          "rows": [
+            [1]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "recount_from, one step",
+      "results": [
+        {
+          "columns": [{ "name": "x", "type": "int" }],
+          "rows": [
+            [null],
+            [1],
+            [2],
+            [4]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "procedure": "flow.sales_by_mode",
+  "runs": [
+    {
+      "run": "sales_by_mode, sales",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [10, 12.50],
+            [11, 0.00],
+            [12, 99.99],
+            [13, 5.00],
+            [14, 7.25],
+            [15, 3.10]
+          ]
+        },
+        { "json": "{\"code\":\"NTH\",\"name\":\"Northmoor\"}" }
+      ]
+    },
+    {
+      "run": "sales_by_mode, regions, no such region",
+      "results": [
+        {
+          "columns": [{ "name": "region_id", "type": "int" }, { "name": "name", "type": "nvarchar(30)" }],
+          "rows": [
+            [1, "Northmoor"],
+            [2, "Southgate"],
+            [3, "Eastwick"]
+          ]
+        },
+        { "json": null }
+      ]
+    },
+    {
+      "run": "sales_by_mode, regions with codes",
+      "results": [
+        {
+          "columns": [{ "name": "region_id", "type": "int" }, { "name": "name", "type": "nvarchar(30)" }, { "name": "code", "type": "char(3)" }],
+          "rows": [
+            [1, "Northmoor", "NTH"],
+            [2, "Southgate", "STH"],
+            [3, "Eastwick", "EST"]
+          ]
+        },
+        { "json": "{\"code\":\"STH\",\"name\":\"Southgate\"}" }
+      ]
+    },
+    {
+      "run": "sales_by_mode, regions with codes, EST",
+      "results": [
+        {
+          "columns": [{ "name": "region_id", "type": "int" }, { "name": "name", "type": "nvarchar(30)" }, { "name": "code", "type": "char(3)" }],
+          "rows": [
+            [1, "Northmoor", "NTH"],
+            [2, "Southgate", "STH"],
+            [3, "Eastwick", "EST"]
+          ]
+        },
+        { "json": "{\"code\":\"EST\",\"name\":\"Eastwick\"}" }
+      ]
+    },
+    {
+      "run": "sales_by_mode, regions with codes, WST",
+      "results": [
+        {
+          "columns": [{ "name": "region_id", "type": "int" }, { "name": "name", "type": "nvarchar(30)" }, { "name": "code", "type": "char(3)" }],
+          "rows": [
+            [1, "Northmoor", "NTH"],
+            [2, "Southgate", "STH"],
+            [3, "Eastwick", "EST"],
+            [4, "Westerby", "WST"]
+          ]
+        },
+        { "json": "{\"code\":\"WST\",\"name\":\"Westerby\"}" }
+      ]
+    },
+    {
+      "run": "sales_by_mode, returns early",
+      "results": []
+    }
+  ]
+}

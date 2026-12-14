@@ -1,0 +1,27 @@
+{
+  "procedure": "wicket.admit_quietly",
+  "runs": [
+    {
+      "run": "admit_quietly, no ticket",
+      "results": [
+        {
+          "columns": [{ "name": "ticket_id", "type": "int" }],
+          "rows": [
+            [null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "admit_quietly, a ticket",
+      "results": [
+        {
+          "columns": [{ "name": "ticket_id", "type": "int" }],
+          "rows": [
+            [1]
+          ]
+        }
+      ]
+    }
+  ]
+}

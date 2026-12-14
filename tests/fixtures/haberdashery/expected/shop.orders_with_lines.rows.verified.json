@@ -1,0 +1,17 @@
+{
+  "procedure": "shop.orders_with_lines",
+  "runs": [
+    {
+      "run": "orders_with_lines",
+      "results": [
+        {
+          "columns": [{ "name": "order_id", "type": "int" }, { "name": "customer", "type": "nvarchar(40)" }, { "name": "placed_on", "type": "date" }, { "name": "note", "type": "nvarchar(200)" }, { "name": "lines", "type": "nvarchar(max)" }],
+          "rows": [
+            [1, "Ada Thimble", "2026-03-02", "Gift wrap, please", "[{\"line_id\":10,\"order_id\":1,\"sku\":\"RIB-SAT-25\",\"qty\":3},{\"line_id\":11,\"order_id\":1,\"sku\":\"BTN-HORN-18\"}]"],
+            [3, "Cleo Bobbin", "2026-03-09", "Leave with the neighbour", null]
+          ]
+        }
+      ]
+    }
+  ]
+}

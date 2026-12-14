@@ -21,7 +21,17 @@ namespace Haruspex.DifferentialTests;
 /// Edges the seed is excused from reaching, each with the reason: a procedure (<c>bazaar.mixed</c>), a path in one
 /// (<c>bazaar.mixed results[1].units</c>) or one edge (<c>bazaar.mixed results[1].units: min</c>).
 /// </param>
-internal sealed record RunFile(bool SeedReachesEveryEdge, IReadOnlyList<ProcedureRun> Runs, IReadOnlyDictionary<string, string> NotRun, IReadOnlyList<QueryRun> QueryRuns, IReadOnlyDictionary<string, string> EdgesNotReached)
+/// <param name="NotRecorded">
+/// Runs whose output isn't kept (<see cref="RecordedRowsTests"/>), since it isn't the same each time, each with the reason, by the
+/// run's whole name. They are run and checked like the rest.
+/// </param>
+internal sealed record RunFile(
+    bool SeedReachesEveryEdge,
+    IReadOnlyList<ProcedureRun> Runs,
+    IReadOnlyDictionary<string, string> NotRun,
+    IReadOnlyList<QueryRun> QueryRuns,
+    IReadOnlyDictionary<string, string> EdgesNotReached,
+    IReadOnlyDictionary<string, string> NotRecorded)
 {
     // The file allows comments and trailing commas, as haruspex.json and tsconfig.json do, so a run can say why it is there.
     private static readonly JsonDocumentOptions Options = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
@@ -33,7 +43,7 @@ internal sealed record RunFile(bool SeedReachesEveryEdge, IReadOnlyList<Procedur
         var path = fixture.Runs ?? throw new ArgumentException($"The fixture {fixture.Name} is not deployed, so it has no runs.", nameof(fixture));
         using var document = JsonDocument.Parse(File.ReadAllText(path), Options);
         var root = document.RootElement;
-        Known(root, path, "seedReachesEveryEdge", "edgesNotReached", "setups", "runs", "notRun");
+        Known(root, path, "seedReachesEveryEdge", "edgesNotReached", "setups", "runs", "notRun", "notRecorded");
 
         var setups = root.TryGetProperty("setups", out var s)
             ? s.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal)
@@ -83,7 +93,19 @@ internal sealed record RunFile(bool SeedReachesEveryEdge, IReadOnlyList<Procedur
         var notReached = root.TryGetProperty("edgesNotReached", out var u)
             ? u.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.Ordinal)
             : [];
-        return new RunFile(edges, runs, notRun, queryRuns, notReached);
+        var notRecorded = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (root.TryGetProperty("notRecorded", out var r))
+        {
+            foreach (var run in r.EnumerateObject())
+            {
+                var name = $"{fixture.Name}: {run.Name}";
+                if (!runs.Any(known => known.Name == name))
+                    throw new InvalidOperationException($"{path}: notRecorded names the run \"{run.Name}\", which \"runs\" doesn't hold.");
+                notRecorded.Add(name, run.Value.GetString()!);
+            }
+        }
+
+        return new RunFile(edges, runs, notRun, queryRuns, notReached, notRecorded);
     }
 
     /// <summary>

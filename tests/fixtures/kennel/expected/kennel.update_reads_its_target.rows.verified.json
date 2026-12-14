@@ -1,0 +1,17 @@
+{
+  "procedure": "kennel.update_reads_its_target",
+  "runs": [
+    {
+      "run": "update_reads_its_target",
+      "results": [
+        {
+          "columns": [{ "name": "now", "type": "int" }, { "name": "before", "type": "int" }, { "name": "note", "type": "nvarchar(40)" }, { "name": "dog", "type": "nvarchar(20)" }],
+          "rows": [
+            [3, 2, "Feeds twice a day", "Biscuit"],
+            [4, 3, null, "Juno"]
+          ]
+        }
+      ]
+    }
+  ]
+}

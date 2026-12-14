@@ -1,0 +1,38 @@
+{
+  "procedure": "crate.count_lines",
+  "runs": [
+    {
+      "run": "count_lines, two lines",
+      "results": [
+        {
+          "columns": [{ "name": "lines", "type": "int" }],
+          "rows": [
+            [2]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "count_lines, an empty object",
+      "results": [
+        {
+          "columns": [{ "name": "lines", "type": "int" }],
+          "rows": [
+            [null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "count_lines, no lines",
+      "results": [
+        {
+          "columns": [{ "name": "lines", "type": "int" }],
+          "rows": [
+            [null]
+          ]
+        }
+      ]
+    }
+  ]
+}

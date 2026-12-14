@@ -35,5 +35,11 @@
     { "name": "transaction_state, outside a transaction", "procedure": "gym.transaction_state" },
     // A run with a setup is inside the transaction that is rolled back after it.
     { "name": "transaction_state, inside a transaction", "procedure": "gym.transaction_state", "setup": "writes" }
-  ]
+  ],
+
+  // Runs whose rows aren't kept in expected/, since they aren't the same each time, with the reason. They are run and checked.
+  "notRecorded": {
+    "member_dates, no offset": "It returns the current time.",
+    "member_dates, an offset": "It returns the current time."
+  }
 }

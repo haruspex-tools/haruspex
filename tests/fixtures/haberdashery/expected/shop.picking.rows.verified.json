@@ -1,0 +1,49 @@
+{
+  "procedure": "shop.picking",
+  "runs": [
+    {
+      "run": "picking",
+      "results": [
+        {
+          "columns": [{ "name": "line_id", "type": "int" }, { "name": "order_id", "type": "int" }, { "name": "sku", "type": "varchar(12)" }, { "name": "qty", "type": "int" }],
+          "rows": [
+            [10, 1, "RIB-SAT-25", 3],
+            [12, 2, "THR-COT-40", 1]
+          ]
+        },
+        {
+          "columns": [{ "name": "line_id", "type": "int" }, { "name": "order_id", "type": "int" }, { "name": "sku", "type": "varchar(12)" }, { "name": "qty", "type": "int" }, { "name": "packed", "type": "bit" }],
+          "rows": [
+            [10, 1, "RIB-SAT-25", 3, null],
+            [12, 2, "THR-COT-40", 1, null],
+            [1010, 1, "RIB-SAT-25", 3, true]
+          ]
+        },
+        {
+          "columns": [{ "name": "sku", "type": "varchar(12)" }, { "name": "qty", "type": "int" }],
+          "rows": [
+            ["BTN-HORN-18", null],
+            ["THR-COT-40", 1]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "picking, no orders",
+      "results": [
+        {
+          "columns": [{ "name": "line_id", "type": "int" }, { "name": "order_id", "type": "int" }, { "name": "sku", "type": "varchar(12)" }, { "name": "qty", "type": "int" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "line_id", "type": "int" }, { "name": "order_id", "type": "int" }, { "name": "sku", "type": "varchar(12)" }, { "name": "qty", "type": "int" }, { "name": "packed", "type": "bit" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "sku", "type": "varchar(12)" }, { "name": "qty", "type": "int" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

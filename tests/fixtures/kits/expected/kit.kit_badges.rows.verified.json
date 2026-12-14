@@ -1,0 +1,23 @@
+{
+  "procedure": "kit.kit_badges",
+  "runs": [
+    {
+      "run": "kit_badges, with parts",
+      "results": [
+        { "json": "{\"badge\":{\"kind\":\"parts\",\"count\":3},\"tally\":[{\"sku\":\"LN-01\"}],\"tiers\":[{\"tier\": \"gold\"}, {\"tier\": \"silver\", \"since\": 2024}],\"note\":\"none\",\"latest\":{\"sku\":\"LN\"},\"share\":{\"per_part\":33},\"accent\":[\"a\"],\"accent_n\":[\"ā\"]}" }
+      ]
+    },
+    {
+      "run": "kit_badges, no parts",
+      "results": [
+        { "json": "{\"badge\":{\"kind\": \"empty\", \"count\": 0},\"tally\":[{\"sku\":\"LN-01\"}],\"tiers\":[{\"tier\": \"gold\"}, {\"tier\": \"silver\", \"since\": 2024}],\"note\":\"none\",\"latest\":{\"none\": true},\"share\":[],\"accent\":[\"a\"],\"accent_n\":[\"ā\"]}" }
+      ]
+    },
+    {
+      "run": "kit_badges, stored extras",
+      "results": [
+        { "json": "{\"badge\":{\"kind\":\"parts\",\"count\":1},\"tally\":[{\"sku\":\"LN-01\"}],\"tiers\":[{\"tier\": \"gold\"}, {\"tier\": \"silver\", \"since\": 2024}],\"stored\":{\"note\": \"stored\"},\"note\":\"{\\\"kit\\\":3}\",\"latest\":{\"sku\":\"K3\"},\"share\":{\"per_part\":100},\"accent\":[\"a\"],\"accent_n\":[\"ā\"]}" }
+      ]
+    }
+  ]
+}

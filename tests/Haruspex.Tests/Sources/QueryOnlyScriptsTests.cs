@@ -60,6 +60,7 @@ public class QueryOnlyScriptsTests
         { "UserTypes", "CREATE TYPE garden.height FROM decimal(5, 2) NOT NULL;" },
         { "Procedures", "CREATE PROCEDURE garden.p AS SELECT 1 AS one;" },
         { "ProcedureChanges", "ALTER PROCEDURE garden.p AS SELECT 2 AS two;" },
+        { "OtherNumbers", "CREATE PROCEDURE garden.p;2 AS SELECT 2 AS two;" },
         { "Functions", "CREATE FUNCTION garden.f() RETURNS int AS BEGIN RETURN 1; END;" },
         { "FunctionChanges", "ALTER FUNCTION garden.f() RETURNS int AS BEGIN RETURN 2; END;" },
         { "Views", "CREATE VIEW garden.v AS SELECT 1 AS one;" },
@@ -133,7 +134,7 @@ public class QueryOnlyScriptsTests
         Assert.Equal(
             [
                 "AddedKeys", "AlteredAssemblies", "Assemblies", "CascadingKeys", "ConditionalSynonyms", "Deployed", "Diagnostics", "Enforcement", "ExtendedProperties", "FullTextKeys", "FunctionChanges", "Functions",
-                "KeyDisables", "MaskChanges", "PeriodDrops", "ProcedureChanges", "Procedures", "Sequences", "Synonyms", "TableChanges", "Tables", "Triggers",
+                "KeyDisables", "MaskChanges", "OtherNumbers", "PeriodDrops", "ProcedureChanges", "Procedures", "Sequences", "Synonyms", "TableChanges", "Tables", "Triggers",
                 "UnreadDeployments", "UserTypes", "Views", "XmlSchemaAdditions", "XmlSchemaCollections",
             ],
             records);

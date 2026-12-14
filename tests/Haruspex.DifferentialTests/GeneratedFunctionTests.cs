@@ -18,7 +18,7 @@ namespace Haruspex.DifferentialTests;
 /// A run's arguments are written for SqlClient (<c>runs.json</c>, read by <c>RunFile</c>); here each is turned into the form the
 /// parameters' schema takes: a date or time as the ISO 8601 string of its type's form, a <c>bigint</c> past 2^53 as a
 /// JavaScript bigint, a parameter declared to hold JSON as the value its text holds. Runs without a setup only read, so a fixture's are made in one transaction; a run with a setup writes,
-/// so it has its own.
+/// so it has its own. What the driver gives the functions is also what the conformance kit says it gives (<see cref="KitViewAsync"/>).
 /// </remarks>
 public class GeneratedFunctionTests(SqlServerFixture server)
 {
@@ -40,10 +40,18 @@ public class GeneratedFunctionTests(SqlServerFixture server)
         var batches = new List<(IReadOnlyList<string> Setup, List<ProcedureRun> Runs)> { ([], [.. runs.Where(r => r.Setup is null)]) };
         batches.AddRange(runs.Where(r => r.Setup is not null).Select(r => ((IReadOnlyList<string>)[r.Setup!], new List<ProcedureRun> { r })));
 
+        // A run the function refuses gets nothing from the driver to compare.
+        var recorded = valibot
+            ? []
+            : RecordedRowsTests.Recorded(fixture)
+                .SelectMany(r => r)
+                .Where(r => !NotAsRecorded.ContainsKey(r.Name) && LeftOutButGiven(document.Objects.Single(o => o.Id == r.Procedure), r).Count == 0)
+                .ToDictionary(r => r.Name, StringComparer.Ordinal);
+        var returned = new List<(ProcedureRun Run, JsonElement Sets)>();
         var failed = new List<string>();
         foreach (var (setup, batch) in batches.Where(b => b.Runs.Count > 0))
         {
-            var calls = batch.Select(r => Call(document.Objects.Single(o => o.Id == r.Procedure), r)).ToList();
+            var calls = batch.Select(r => Call(document.Objects.Single(o => o.Id == r.Procedure), r) with { Sets = recorded.ContainsKey(r.Name) }).ToList();
             var responses = await GeneratedFunctions.RunAsync(server, document, setup, calls, TestContext.Current.CancellationToken, valibot: valibot);
             foreach (var (run, response) in batch.Zip(responses))
             {
@@ -60,9 +68,43 @@ public class GeneratedFunctionTests(SqlServerFixture server)
                     failed.Add($"{run.Name}: gives {string.Join(", ", refused)}, which the function leaves out, and wasn't refused for it: {response.Error?.Message ?? "it returned"}");
                 }
             }
+
+            returned.AddRange(responses.Where(r => r.Sets is not null).Select(r => (recorded[r.Name], r.Sets!.Value)));
         }
 
         Assert.True(failed.Count == 0, string.Join("\n", failed));
+        Assert.Equal(recorded.Count, returned.Count);
+        if (returned.Count > 0)
+            await KitViewAsync(fixture, returned);
+    }
+
+    /// <summary>The recorded runs that return something else here than where they were recorded, each with the reason.</summary>
+    private static readonly Dictionary<string, string> NotAsRecorded = new(StringComparer.Ordinal)
+    {
+        ["fittings: contacts"] = "Its masks show to the login the rows are recorded with, and not to the one that calls the functions.",
+        ["funcs: transaction_state, outside a transaction"] = "The functions are called in a transaction.",
+    };
+
+    /// <summary>
+    /// The conformance kit gives a backend what the mssql driver would, worked out from the recorded rows alone (the IR package's
+    /// <c>lib/views.mjs</c>): for every recorded run, the very values the driver gave the function.
+    /// </summary>
+    private static async Task KitViewAsync(string fixture, List<(ProcedureRun Run, JsonElement Sets)> returned)
+    {
+        using var folder = new TempDirectory();
+        var expected = Fixture.Named(fixture).Expected;
+        var runs = returned.Select(r => new
+        {
+            rows = Path.Combine(expected, r.Run.Procedure + RecordedRowsTests.Suffix),
+            document = Path.Combine(expected, r.Run.Procedure + ".ir.verified.json"),
+            run = RecordedRowsTests.NameInFile(r.Run),
+            sets = r.Sets,
+        });
+        await File.WriteAllTextAsync(Path.Combine(folder.Path, "cases.json"), JsonSerializer.Serialize(new { runs }), TestContext.Current.CancellationToken);
+        Assert.True(
+            EmitCheckPackage.TryRun("node", [Path.Combine("src", "conformance-view.mjs"), folder.Path], RepositoryPaths.EmitCheck, out var output, out var why),
+            $"The kit hands over other values than the driver does ({why}):\n{output}");
+        Assert.Contains($"{returned.Count} runs", output, StringComparison.Ordinal);
     }
 
     /// <summary>The deployed fixtures that hold query files.</summary>

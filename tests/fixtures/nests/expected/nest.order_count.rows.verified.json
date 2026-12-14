@@ -1,0 +1,17 @@
+{
+  "procedure": "nest.order_count",
+  "runs": [
+    {
+      "run": "order_count",
+      "results": [
+        { "json": "{\"summary\":[{\"orders\":3}]}" }
+      ]
+    },
+    {
+      "run": "order_count, no orders",
+      "results": [
+        { "json": "{\"summary\":[{\"orders\":0}]}" }
+      ]
+    }
+  ]
+}

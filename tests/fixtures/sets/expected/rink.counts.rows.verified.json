@@ -1,0 +1,53 @@
+{
+  "procedure": "rink.counts",
+  "runs": [
+    {
+      "run": "counts",
+      "results": [
+        {
+          "columns": [{ "name": "members", "type": "bigint" }, { "name": "guests", "type": "bigint" }],
+          "rows": [
+            [5, 2]
+          ]
+        },
+        {
+          "columns": [{ "name": "person_id", "type": "int" }, { "name": "contact", "type": "varchar(80)" }],
+          "rows": [
+            [1, "0700 111"],
+            [1, "ada@example.org"],
+            [3, "cy@example.org"],
+            [5, "eve@example.org"]
+          ]
+        },
+        {
+          "columns": [{ "name": "session_id", "type": "int" }, { "name": "coach_id", "type": "int" }, { "name": "size", "type": "varchar(1)" }],
+          "rows": [
+            [1, null, "L"],
+            [1, null, "S"],
+            [2, 1, "L"],
+            [2, 1, "S"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "counts, empty rink",
+      "results": [
+        {
+          "columns": [{ "name": "members", "type": "bigint" }, { "name": "guests", "type": "bigint" }],
+          "rows": [
+            [0, 0]
+          ]
+        },
+        {
+          "columns": [{ "name": "person_id", "type": "int" }, { "name": "contact", "type": "varchar(80)" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "session_id", "type": "int" }, { "name": "coach_id", "type": "int" }, { "name": "size", "type": "varchar(1)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

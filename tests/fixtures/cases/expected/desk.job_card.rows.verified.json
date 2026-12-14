@@ -1,0 +1,35 @@
+{
+  "procedure": "desk.job_card",
+  "runs": [
+    {
+      "run": "job_card, two lines, one without a price",
+      "results": [
+        { "json": "{\"id\":11,\"status\":\"In work\",\"lines_text\":\"[{\\\"part\\\":\\\"Chain\\\",\\\"qty\\\":1},{\\\"part\\\":\\\"Brake pads\\\",\\\"qty\\\":2}]\",\"lines\":[{\"part\":\"Chain\",\"qty\":1,\"line_total\":19.99,\"free\":\"no\"},{\"part\":\"Brake pads\",\"qty\":2,\"line_total\":0.00,\"free\":\"yes\"}],\"line_ids\":[{\"id\":100},{\"id\":101}],\"parts_or_none\":[{\"part\":\"Chain\"},{\"part\":\"Brake pads\"}],\"first_text\":\"{\\\"part\\\":\\\"Chain\\\"}\",\"first_line\":{\"part\":\"Chain\"}}" }
+      ]
+    },
+    {
+      "run": "job_card, one free line",
+      "results": [
+        { "json": "{\"id\":12,\"status\":\"Done\",\"lines_text\":\"[{\\\"part\\\":\\\"Tube\\\",\\\"qty\\\":1}]\",\"lines\":[{\"part\":\"Tube\",\"qty\":1,\"line_total\":0.00,\"free\":\"yes\"}],\"line_ids\":[{\"id\":102}],\"parts_or_none\":[{\"part\":\"Tube\"}],\"first_text\":\"{\\\"part\\\":\\\"Tube\\\"}\",\"first_line\":{\"part\":\"Tube\"}}" }
+      ]
+    },
+    {
+      "run": "job_card, no lines",
+      "results": [
+        { "json": "{\"id\":10,\"status\":\"New\",\"lines_text\":\"[]\",\"lines\":[],\"line_ids\":[],\"parts_or_none\":{},\"first_text\":\"{}\",\"first_line\":{}}" }
+      ]
+    },
+    {
+      "run": "job_card, cancelled",
+      "results": [
+        { "json": "{\"id\":13,\"status\":\"Cancelled\",\"lines_text\":\"[]\",\"lines\":[],\"line_ids\":[],\"parts_or_none\":{},\"first_text\":\"{}\",\"first_line\":{}}" }
+      ]
+    },
+    {
+      "run": "job_card, no such job",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "procedure": "tally.part_counts_json",
+  "runs": [
+    {
+      "run": "part_counts_json",
+      "results": [
+        { "json": "[{\"build_id\":1,\"part\":\"wheels\",\"counted\":2},{\"build_id\":2,\"part\":\"saddles\",\"counted\":1},{\"build_id\":3,\"part\":\"saddles\",\"counted\":1},{\"build_id\":3,\"part\":\"wheels\",\"counted\":2}]" }
+      ]
+    },
+    {
+      "run": "part_counts_json, no builds",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

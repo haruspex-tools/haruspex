@@ -1,0 +1,81 @@
+{
+  "procedure": "gym.series",
+  "runs": [
+    {
+      "run": "series, up to 3",
+      "results": [
+        {
+          "columns": [{ "name": "n", "type": "int" }],
+          "rows": [
+            [1],
+            [2],
+            [3]
+          ]
+        },
+        {
+          "columns": [{ "name": "visit_id", "type": "int" }, { "name": "seat", "type": "tinyint" }],
+          "rows": [
+            [1, 1],
+            [2, 1],
+            [2, 2],
+            [3, 1],
+            [3, 2],
+            [3, 3],
+            [4, 1],
+            [5, 1],
+            [5, 2],
+            [6, 1],
+            [6, 2],
+            [6, 3]
+          ]
+        },
+        {
+          "columns": [{ "name": "step", "type": "decimal(3,2)" }],
+          "rows": [
+            [0.00],
+            [0.25],
+            [0.50],
+            [0.75],
+            [1.00]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "series, up to NULL",
+      "results": [
+        {
+          "columns": [{ "name": "n", "type": "int" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "visit_id", "type": "int" }, { "name": "seat", "type": "tinyint" }],
+          "rows": [
+            [1, 1],
+            [2, 1],
+            [2, 2],
+            [3, 1],
+            [3, 2],
+            [3, 3],
+            [4, 1],
+            [5, 1],
+            [5, 2],
+            [6, 1],
+            [6, 2],
+            [6, 3]
+          ]
+        },
+        {
+          "columns": [{ "name": "step", "type": "decimal(3,2)" }],
+          "rows": [
+            [0.00],
+            [0.25],
+            [0.50],
+            [0.75],
+            [1.00]
+          ]
+        }
+      ]
+    }
+  ]
+}

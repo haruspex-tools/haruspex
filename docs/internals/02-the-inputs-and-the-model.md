@@ -93,6 +93,10 @@ SELECT p.product_id, p.name FROM shop.product AS p;
 []
 ```
 
+A numbered procedure's other numbers (`CREATE` or `ALTER PROCEDURE shop.list_products;2`) are no part of this. The name means number 1,
+whatever other numbers there are, so each of the others is passed over with a warning
+([HAR1025](../diagnostics/HAR1025.md), [decision 0213](../decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md)).
+
 Between scripts, nothing applies an order, because nothing tells the reader one. A procedure created in one file and altered
 in another has two definitions, and which is in effect on a server depends on the order the scripts ran there, which the
 folder doesn't record. Guessing an order would make a claim haruspex can't support, so the model keeps the `CREATE` (for the

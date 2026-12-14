@@ -31,6 +31,8 @@ public class FixtureSnapshotTests
     /// <summary>What each of a procedure's snapshots ends with: its IR, its Zod, its Valibot, its plain types and its JSON Schema.</summary>
     private static readonly string[] SnapshotSuffixes = [".ir.verified.json", ".zod.verified.ts", ".valibot.verified.ts", ".types.verified.ts", ".jsonschema.verified.json"];
 
+    private const string RowsSuffix = ".rows.verified.json";
+
     /// <summary>Every fixture procedure, with its fixture. Procedure ids are unique across fixtures.</summary>
     private static readonly Dictionary<string, Fixture> FixtureOf =
         Fixtures.SelectMany(f => f.Project.Procedures.Select(p => (Procedure: p.ToString(), Fixture: f)))
@@ -59,7 +61,10 @@ public class FixtureSnapshotTests
         Assert.Equal(procedures, Snapshots(expected, ".valibot.verified.ts"));
         Assert.Equal(procedures, Snapshots(expected, ".types.verified.ts"));
         Assert.Equal(procedures, Snapshots(expected, ".jsonschema.verified.json"));
-        Assert.DoesNotContain(Reviewed(expected), f => !SnapshotSuffixes.Any(suffix => f.EndsWith(suffix, StringComparison.Ordinal)));
+
+        // The rows SQL Server returned (RecordedRowsTests), of each procedure that has a run to keep, which only a server can say.
+        Assert.Empty(Snapshots(expected, RowsSuffix).Except(procedures, StringComparer.Ordinal));
+        Assert.DoesNotContain(Reviewed(expected), f => !f.EndsWith(RowsSuffix, StringComparison.Ordinal) && !SnapshotSuffixes.Any(suffix => f.EndsWith(suffix, StringComparison.Ordinal)));
     }
 
     // A project is run as a user runs it, through the CLI in its folder with its config, and its expected/ holds what that

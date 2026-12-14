@@ -1,0 +1,71 @@
+{
+  "procedure": "rink.regulars",
+  "runs": [
+    {
+      "run": "regulars, a member who booked",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }],
+          "rows": [
+            [3]
+          ]
+        },
+        {
+          "columns": [{ "name": "email", "type": "varchar(80)" }],
+          "rows": [
+            [null],
+            ["eve@example.org"]
+          ]
+        },
+        {
+          "columns": [{ "name": "contact", "type": "varchar(80)" }],
+          "rows": [
+            [null],
+            ["0700 111"],
+            ["ada@example.org"],
+            ["cy@example.org"],
+            ["eve@example.org"]
+          ]
+        },
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "name", "type": "varchar(40)" }],
+          "rows": [
+            [1, "Ada"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "regulars, a member who did not",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }],
+          "rows": [
+            [3]
+          ]
+        },
+        {
+          "columns": [{ "name": "email", "type": "varchar(80)" }],
+          "rows": [
+            [null],
+            ["eve@example.org"]
+          ]
+        },
+        {
+          "columns": [{ "name": "contact", "type": "varchar(80)" }],
+          "rows": [
+            [null],
+            ["0700 111"],
+            ["ada@example.org"],
+            ["cy@example.org"],
+            ["eve@example.org"]
+          ]
+        },
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "name", "type": "varchar(40)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

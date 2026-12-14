@@ -1,0 +1,64 @@
+{
+  "procedure": "bazaar.lenient",
+  "runs": [
+    {
+      "run": "lenient, under ANSI_WARNINGS and ARITHABORT off",
+      "results": [
+        {
+          "columns": [{ "name": "fee", "type": "smallmoney" }, { "name": "moment", "type": "datetime" }, { "name": "ticket", "type": "int" }],
+          "rows": [
+            [6.0000, "1900-02-10T12:00:00", null],
+            [null, null, null],
+            [null, "1899-12-29T12:00:00", null],
+            [null, "1900-01-03T12:00:00", null],
+            [3.0000, "1900-01-08T06:00:00", null],
+            [1.5000, "2026-05-02T16:00:00", 0],
+            [214748.3647, "2026-05-02T16:00:00", 0],
+            [-214748.3648, "2026-05-02T16:00:00", 0],
+            [0.0000, "2026-05-02T16:00:00", 0],
+            [0.7500, "2026-05-02T16:00:00", 0]
+          ]
+        },
+        {
+          "columns": [{ "name": "day", "type": "smalldatetime" }],
+          "rows": [
+            ["2026-05-02T00:00:00"],
+            [null],
+            [null],
+            ["2026-05-02T11:30:00"],
+            ["1900-01-01T00:00:00"],
+            ["2079-06-06T23:59:00"],
+            ["2026-05-03T12:00:00"],
+            ["2026-05-03T12:30:00"]
+          ]
+        },
+        {
+          "columns": [{ "name": "amount", "type": "decimal(19,4)" }, { "name": "fee", "type": "smallmoney" }, { "name": "bids", "type": "tinyint" }],
+          "rows": [
+            [6.0000, 1.5000, 12],
+            [null, 214748.3647, 12],
+            [null, -214748.3648, 12],
+            [3000000000.0000, 0.0000, 12],
+            [3.0000, 0.7500, 12],
+            [12.9900, null, null],
+            [0.0001, null, null],
+            [922337203685477.5807, null, null],
+            [4.5000, 1.0000, 1],
+            [0.0000, 1.0000, 1],
+            [9999999.9900, 1.0000, 1]
+          ]
+        },
+        {
+          "columns": [{ "name": "barter_id", "type": "int" }, { "name": "fee_or_big", "type": "smallmoney" }, { "name": "fee_or_default", "type": "smallmoney" }],
+          "rows": [
+            [1, 1.5000, 1.5000],
+            [2, 214748.3647, 214748.3647],
+            [3, null, -214748.3648],
+            [4, null, null],
+            [5, null, 0.7500]
+          ]
+        }
+      ]
+    }
+  ]
+}

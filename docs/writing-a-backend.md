@@ -158,6 +158,90 @@ A JSON result over no rows arrives with no value at all (`mayBeAbsent`), and a r
 whose `results` is `null` is one whose results haruspex can't list: that isn't the same as `[]`, which is a procedure that returns
 none.
 
+## Check it against SQL Server
+
+A backend can read every claim and still be wrong about a value: a `bigint` the driver hands over as a string, a column that is null
+in one row of a thousand. The package holds what SQL Server returned for 330 procedures of haruspex's own test databases, 714
+runs in all, each procedure with its IR. `conformance` runs your backend over them, with no server and no network:
+
+```js examples/backend/conformance.mjs
+import { conformance } from "@haruspex.tools/ir/conformance";
+```
+
+It asks two things of a backend:
+
+- **Accept what SQL Server returned**, and hand every key of it back. A result refused fails, with the run, the place and the
+  value. So does a key or a row that went missing, and a null, a boolean, a number, a `Date` or bytes that came back as another.
+- **Refuse what the IR excludes.** A backend that accepts anything would pass the first alone. So the kit also breaks one claim at a
+  time in those same results: a null where the IR says never null, and a key left out that is always there. In a union, each
+  variant's claims are broken in a row of that variant.
+
+[`examples/backend/conformance.mjs`](../examples/backend/conformance.mjs) runs it over the backend above. `load` is given each
+document, and the text of its file, and answers with a `check` made from what the backend wrote for it:
+
+```js examples/backend/conformance.mjs
+    return {
+      check: (_, value) => {
+        const returned = results.length === 1 ? [value] : value;
+        const wrong = returned.findIndex((result, i) => predicates[`is${name}Result${i + 1}`]?.(result) === false);
+        return wrong < 0 ? { value } : { issues: [{ message: `is${name}Result${wrong + 1} says no`, path: results.length === 1 ? [] : [wrong] }] };
+      },
+    };
+```
+
+`check` is given a procedure's one result, or a list of them when it returns several. It answers with the value it hands back, or
+with `issues`, as the `validate` of a [Standard Schema](https://standardschema.dev) does, so a schema's own answer can be returned as
+it is. A Promise is waited for. A `check` that throws, or answers with neither, fails.
+
+`view` says what the value is. `"mssql"` is what that driver hands a Node application: a `Date`, a `Buffer`, JSON already parsed,
+and a `decimal` as the driver works it out, which can be a last digit away from the nearest number. One thing differs: a `varchar`
+byte that its code page gives no character arrives from the driver as U+FFFD, and is a control character here.
+`"json"` is the text of the results as JSON, with every digit the server wrote, for a backend whose code runs in another
+language. There a number handed back as a bigint or as text must have all its digits; a JavaScript number may be the nearest one,
+which is what `JSON.parse` gives. In both views, columns with no name share the key `""`, as that driver gives them.
+
+### What a target can't refuse
+
+Where your target can't express a claim, `cannotRefuse` says why:
+
+```js examples/backend/conformance.mjs
+  cannotRefuse: ({ encoding, inJsonText }) => {
+    if (encoding === "rowset") return "It writes no function for a rowset.";
+    if (inJsonText) return "It checks JSON text only as a string.";
+    return undefined;
+  },
+```
+
+It is asked only about a value the backend accepted, and the report lists every place it answered for, so a fault can't hide behind
+a reason. Read that list: each line is a claim of the IR that your output doesn't hold a value to. The example's report
+begins:
+
+```text
+Passed: 330 procedures.
+  714 of 714 runs' results accepted, with every key kept.
+  1275 of 4151 values the IR excludes refused.
+  2876 more accepted, which the backend says it can't refuse:
+```
+
+A run over no procedure fails, as does a backend that refuses nothing at all.
+
+### What it doesn't check
+
+A pass isn't a proof, and a passing report ends by saying so. The kit never sends:
+
+- a value that breaks a bound, a length, a number of digits, a value set or a type, so a backend that writes none of those checks,
+  or lets a string through for a number, still passes
+- a list or a rowset with more or fewer items than `minItems`, `maxItems` or `cardinality` allows
+- a null where `FOR JSON` would leave the key out
+- a key that the type doesn't list.
+
+Of the value a backend hands back, it doesn't compare the content of a string: one that came back as other text passes. Nor does it
+compare a value turned into another form, such as a string made into a date, or a number written as text that isn't a number. An
+`undefined` passes for a null, and an added key isn't reported.
+
+It checks nothing a backend does with parameters, `OUTPUT` values or a return code. And the results are those of haruspex's test
+databases, which show many of the IR's shapes and not every one.
+
 ## What the package holds
 
 | Export | What it is for |
@@ -170,6 +254,8 @@ none.
 | `fewestItems`, `mostItems` | How many items an array result has. |
 | `isIdentifier`, `isReserved`, `isUnusableKey`, `isInheritedMember`, `pathKey` | Which names a TypeScript module can use for a binding or a key, and how the IR writes a key in a path. |
 | `schemaName`, `parametersName`, `outputName`, `parameterKey` | The names haruspex's own modules use, for a module that stands beside one. |
+
+`@haruspex.tools/ir/conformance` holds `conformance` and the types of its options and its report.
 
 The types are generated from the IR's JSON Schema, with its descriptions as their comments. Some rules can't be said in a type,
 such as "at least one item". The comment above the type names them, and `readIr` has checked them.

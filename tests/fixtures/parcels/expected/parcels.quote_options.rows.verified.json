@@ -1,0 +1,60 @@
+{
+  "procedure": "parcels.quote_options",
+  "runs": [
+    {
+      "run": "quote_options, every option",
+      "results": [
+        {
+          "columns": [{ "name": "speed", "type": "nvarchar(4000)" }, { "name": "note", "type": "nvarchar(4000)" }, { "name": "delivery_window", "type": "nvarchar(max)" }],
+          "rows": [
+            ["express", "Leave by the door", "{\"from\":\"09:00:00\",\"to\":\"12:00:00\"}"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "quote_options, required options only",
+      "results": [
+        {
+          "columns": [{ "name": "speed", "type": "nvarchar(4000)" }, { "name": "note", "type": "nvarchar(4000)" }, { "name": "delivery_window", "type": "nvarchar(max)" }],
+          "rows": [
+            ["standard", null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "quote_options, the longest note",
+      "results": [
+        {
+          "columns": [{ "name": "speed", "type": "nvarchar(4000)" }, { "name": "note", "type": "nvarchar(4000)" }, { "name": "delivery_window", "type": "nvarchar(max)" }],
+          "rows": [
+            ["standard", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "quote_options, the shortest note",
+      "results": [
+        {
+          "columns": [{ "name": "speed", "type": "nvarchar(4000)" }, { "name": "note", "type": "nvarchar(4000)" }, { "name": "delivery_window", "type": "nvarchar(max)" }],
+          "rows": [
+            ["standard", "x", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "quote_options, none",
+      "results": [
+        {
+          "columns": [{ "name": "speed", "type": "nvarchar(4000)" }, { "name": "note", "type": "nvarchar(4000)" }, { "name": "delivery_window", "type": "nvarchar(max)" }],
+          "rows": [
+            [null, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

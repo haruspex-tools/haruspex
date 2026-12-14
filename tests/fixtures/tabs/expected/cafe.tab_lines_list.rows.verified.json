@@ -1,0 +1,53 @@
+{
+  "procedure": "cafe.tab_lines_list",
+  "runs": [
+    {
+      "run": "tab_lines_list, two lines",
+      "results": [
+        {
+          "columns": [{ "name": "line_no", "type": "int" }, { "name": "title", "type": "nvarchar(30)" }, { "name": "amount", "type": "decimal(19,2)" }, { "name": "code", "type": "char(4)" }],
+          "rows": [
+            [1, "Flat white", 6.50, "FLAT"],
+            [2, "Toast", 2.50, null]
+          ]
+        },
+        {
+          "columns": [{ "name": "title", "type": "nvarchar(30)" }, { "name": "amount", "type": "decimal(19,2)" }],
+          "rows": [
+            ["Flat white", 6.50]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "tab_lines_list, a free line",
+      "results": [
+        {
+          "columns": [{ "name": "line_no", "type": "int" }, { "name": "title", "type": "nvarchar(30)" }, { "name": "amount", "type": "decimal(19,2)" }, { "name": "code", "type": "char(4)" }],
+          "rows": [
+            [1, "Tap water", 0.00, null]
+          ]
+        },
+        {
+          "columns": [{ "name": "title", "type": "nvarchar(30)" }, { "name": "amount", "type": "decimal(19,2)" }],
+          "rows": [
+            ["Tap water", 0.00]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "tab_lines_list, none",
+      "results": [
+        {
+          "columns": [{ "name": "line_no", "type": "int" }, { "name": "title", "type": "nvarchar(30)" }, { "name": "amount", "type": "decimal(19,2)" }, { "name": "code", "type": "char(4)" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "title", "type": "nvarchar(30)" }, { "name": "amount", "type": "decimal(19,2)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

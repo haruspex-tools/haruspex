@@ -1,0 +1,18 @@
+{
+  "procedure": "gallery.list_scans",
+  "runs": [
+    {
+      "run": "list_scans",
+      "results": [
+        {
+          "columns": [{ "name": "scan_id", "type": "int" }, { "name": "scan", "type": "image" }, { "name": "scan_bytes", "type": "int" }],
+          "rows": [
+            [1, "AQIDBAU=", 5],
+            [2, null, null],
+            [3, "", 0]
+          ]
+        }
+      ]
+    }
+  ]
+}

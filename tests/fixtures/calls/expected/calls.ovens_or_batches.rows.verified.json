@@ -1,0 +1,71 @@
+{
+  "procedure": "calls.ovens_or_batches",
+  "runs": [
+    {
+      "run": "ovens_or_batches, ovens",
+      "results": [
+        {
+          "columns": [{ "name": "oven_id", "type": "int" }, { "name": "label", "type": "nvarchar(20)" }, { "name": "rack_count", "type": "tinyint" }],
+          "rows": [
+            [1, "Deck", 4],
+            [2, "Rotary", null],
+            [3, "Convection", 2]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "ovens_or_batches, batches",
+      "results": [
+        {
+          "columns": [{ "name": "batch_id", "type": "int" }, { "name": "product", "type": "nvarchar(30)" }, { "name": "weight_g", "type": "int" }],
+          "rows": [
+            [10, "Rye loaf", 800],
+            [11, "Seeded roll", null],
+            [12, "Brioche", 450],
+            [13, "Baguette", 250]
+          ]
+        },
+        {
+          "columns": [{ "name": "oven_id", "type": "int" }, { "name": "label", "type": "nvarchar(20)" }, { "name": "rack_count", "type": "tinyint" }],
+          "rows": []
+        }
+      ]
+    },
+    {
+      "run": "ovens_or_batches, an oven without racks",
+      "results": [
+        {
+          "columns": [{ "name": "batch_id", "type": "int" }, { "name": "product", "type": "nvarchar(30)" }, { "name": "weight_g", "type": "int" }],
+          "rows": [
+            [12, "Brioche", 450]
+          ]
+        },
+        {
+          "columns": [{ "name": "oven_id", "type": "int" }, { "name": "label", "type": "nvarchar(20)" }, { "name": "rack_count", "type": "tinyint" }],
+          "rows": [
+            [2, "Rotary", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "ovens_or_batches, an oven with racks",
+      "results": [
+        {
+          "columns": [{ "name": "batch_id", "type": "int" }, { "name": "product", "type": "nvarchar(30)" }, { "name": "weight_g", "type": "int" }],
+          "rows": [
+            [10, "Rye loaf", 800],
+            [11, "Seeded roll", null]
+          ]
+        },
+        {
+          "columns": [{ "name": "oven_id", "type": "int" }, { "name": "label", "type": "nvarchar(20)" }, { "name": "rack_count", "type": "tinyint" }],
+          "rows": [
+            [1, "Deck", 4]
+          ]
+        }
+      ]
+    }
+  ]
+}

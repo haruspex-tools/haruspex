@@ -1,0 +1,17 @@
+{
+  "procedure": "gallery.list_scans_json",
+  "runs": [
+    {
+      "run": "list_scans_json",
+      "results": [
+        { "json": "[{\"scan_id\":1,\"scan\":\"AQIDBAU=\"},{\"scan_id\":2},{\"scan_id\":3,\"scan\":\"\"}]" }
+      ]
+    },
+    {
+      "run": "list_scans_json, no scans",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

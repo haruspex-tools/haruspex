@@ -1,0 +1,19 @@
+{
+  "procedure": "cafe.menu_prices",
+  "runs": [
+    {
+      "run": "menu_prices",
+      "results": [
+        {
+          "columns": [{ "name": "item_id", "type": "int" }, { "name": "label", "type": "nvarchar(45)" }, { "name": "price_with_tax", "type": "decimal(12,3)" }, { "name": "pence", "type": "int" }, { "name": "code", "type": "char(4)" }, { "name": "ref", "type": "varchar(17)" }, { "name": "title_number", "type": "int" }],
+          "rows": [
+            [100, "Flat white (3.25)", 3.900, 325, "FLAT", "FLAT:100", null],
+            [101, "Toast (2.50)", 3.000, 250, "----", ":101", null],
+            [102, "Soup (6.75)", 8.100, 675, "SOUP", "SOUP:102", null],
+            [103, "1920 (4.10)", 4.920, 410, "BLND", "BLND:103", 1920]
+          ]
+        }
+      ]
+    }
+  ]
+}

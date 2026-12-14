@@ -33,7 +33,7 @@ on a column). The declaration is a claim about every caller, not a fact, and is 
   called with `DEFAULT` reads the default as it is.
 - **What can be declared.** A parameter of a procedure or function the project defines, not `OUTPUT`, of a string type (`char`,
   `varchar`, `nchar`, `nvarchar`, an alias type of one) or `json`. Anything else is HAR4117. A numbered procedure's parameter
-  (`shop.get_order;2.@order`) can't be declared: haruspex reads no numbered procedure (HAR1002), and SQL Server takes no extended
+  (`shop.get_order;2.@order`) can't be declared: haruspex reads only number 1 of one, by the name alone ([decision 0213](0213-only-number-1-of-a-numbered-procedure-is-read.md)), and SQL Server takes no extended
   property on one's parameter (15135), so the config file's key is HAR4117 and an annotation HAR4115. The schema's top can't allow
   `null` (HAR3115): SQL Server's JSON functions refuse the text `null`, and a caller with no value sends NULL.
 - **Agreement.** Where the config file and the SQL both declare a parameter, they must name the same file and pointer; otherwise

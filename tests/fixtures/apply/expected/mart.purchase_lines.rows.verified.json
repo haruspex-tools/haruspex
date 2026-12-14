@@ -1,0 +1,48 @@
+{
+  "procedure": "mart.purchase_lines",
+  "runs": [
+    {
+      "run": "purchase_lines, two lines",
+      "results": [
+        {
+          "columns": [{ "name": "line_no", "type": "int" }, { "name": "quantity", "type": "int" }, { "name": "status", "type": "varchar(4)" }],
+          "rows": [
+            [1, 2, "open"],
+            [2, 1, "open"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "purchase_lines, sent",
+      "results": [
+        {
+          "columns": [{ "name": "line_no", "type": "int" }, { "name": "quantity", "type": "int" }, { "name": "status", "type": "varchar(4)" }],
+          "rows": [
+            [1, 1, "sent"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "purchase_lines, paid",
+      "results": [
+        {
+          "columns": [{ "name": "line_no", "type": "int" }, { "name": "quantity", "type": "int" }, { "name": "status", "type": "varchar(4)" }],
+          "rows": [
+            [1, 1, "paid"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "purchase_lines, none",
+      "results": [
+        {
+          "columns": [{ "name": "line_no", "type": "int" }, { "name": "quantity", "type": "int" }, { "name": "status", "type": "varchar(4)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

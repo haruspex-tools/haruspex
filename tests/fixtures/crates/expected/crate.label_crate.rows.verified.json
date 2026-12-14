@@ -1,0 +1,18 @@
+{
+  "procedure": "crate.label_crate",
+  "runs": [
+    {
+      "run": "label_crate, five é and ten a under UTF-8",
+      "results": [
+        {
+          "columns": [{ "name": "label", "type": "varchar(10)" }, { "name": "bytes", "type": "int" }],
+          "rows": [
+            ["ééééé", 10],
+            ["aaaaaaaaaa", 10],
+            [null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

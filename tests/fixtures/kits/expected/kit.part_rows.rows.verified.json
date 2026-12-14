@@ -1,0 +1,54 @@
+{
+  "procedure": "kit.part_rows",
+  "runs": [
+    {
+      "run": "part_rows, no parts",
+      "results": [
+        {
+          "columns": [{ "name": "part_id", "type": "int" }, { "name": "sku", "type": "varchar(8)" }, { "name": "qty", "type": "tinyint" }, { "name": "qty_wide", "type": "int" }, { "name": "sku_short", "type": "nvarchar(3)" }, { "name": "sku_nchar", "type": "nchar(10)" }, { "name": "colour", "type": "nvarchar(10)" }],
+          "rows": []
+        },
+        { "json": null },
+        {
+          "columns": [{ "name": "key", "type": "nvarchar(4000)" }, { "name": "value", "type": "nvarchar(max)" }, { "name": "type", "type": "tinyint" }],
+          "rows": [
+            ["kit_id", "2", 2],
+            ["name", "Empty box", 1],
+            ["price", "0.00", 2]
+          ]
+        },
+        { "json": "[{\"name\":\"Empty box\",\"finish\":\"matt\",\"boxed\":\"false\",\"with_finish\":\"matt\",\"sizes\":[1, 2, 3]}]" }
+      ]
+    },
+    {
+      "run": "part_rows, no kit",
+      "results": [
+        {
+          "columns": [{ "name": "part_id", "type": "int" }, { "name": "sku", "type": "varchar(8)" }, { "name": "qty", "type": "tinyint" }, { "name": "qty_wide", "type": "int" }, { "name": "sku_short", "type": "nvarchar(3)" }, { "name": "sku_nchar", "type": "nchar(10)" }, { "name": "colour", "type": "nvarchar(10)" }],
+          "rows": []
+        },
+        { "json": null },
+        {
+          "columns": [{ "name": "key", "type": "nvarchar(4000)" }, { "name": "value", "type": "nvarchar(max)" }, { "name": "type", "type": "tinyint" }],
+          "rows": []
+        },
+        { "json": "[{\"finish\":\"matt\",\"boxed\":\"false\",\"with_finish\":\"matt\",\"sizes\":[1, 2, 3]}]" }
+      ]
+    },
+    {
+      "run": "part_rows, no kit and no style rows",
+      "results": [
+        {
+          "columns": [{ "name": "part_id", "type": "int" }, { "name": "sku", "type": "varchar(8)" }, { "name": "qty", "type": "tinyint" }, { "name": "qty_wide", "type": "int" }, { "name": "sku_short", "type": "nvarchar(3)" }, { "name": "sku_nchar", "type": "nchar(10)" }, { "name": "colour", "type": "nvarchar(10)" }],
+          "rows": []
+        },
+        { "json": null },
+        {
+          "columns": [{ "name": "key", "type": "nvarchar(4000)" }, { "name": "value", "type": "nvarchar(max)" }, { "name": "type", "type": "tinyint" }],
+          "rows": []
+        },
+        { "json": null }
+      ]
+    }
+  ]
+}

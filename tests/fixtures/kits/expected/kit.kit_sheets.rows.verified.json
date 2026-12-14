@@ -1,0 +1,33 @@
+{
+  "procedure": "kit.kit_sheets",
+  "runs": [
+    {
+      "run": "kit_sheets",
+      "results": [
+        { "json": "[{\"kit_id\":1,\"parts\":[{\"sku\":\"LN-01\",\"qty\":2},{\"sku\":\"LN-02-XL\",\"qty\":1},{\"sku\":\"LN\",\"qty\":255}],\"card\":{\"name\":\"Lantern\"},\"copied\":[{\"sku\":\"LN-01\",\"qty\":2},{\"sku\":\"LN-02-XL\",\"qty\":1},{\"sku\":\"LN\",\"qty\":255}]},{\"kit_id\":2,\"parts\":[],\"card\":{\"name\":\"Empty box\"},\"copied\":[]},{\"kit_id\":3,\"parts\":[{\"sku\":\"K3\",\"qty\":0}],\"card\":{\"name\":\"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk\"},\"copied\":[{\"sku\":\"K3\",\"qty\":0}]},{\"kit_id\":4,\"card\":{\"name\":\"Spare kit\"}}]" },
+        {
+          "columns": [{ "name": "kit_id", "type": "int" }, { "name": "parts", "type": "nvarchar(max)" }],
+          "rows": [
+            [-1, "[{\"sku\": \"SPARE\", \"qty\": 0}]"],
+            [1, "[{\"sku\":\"LN-01\",\"qty\":2},{\"sku\":\"LN-02-XL\",\"qty\":1},{\"sku\":\"LN\",\"qty\":255}]"],
+            [2, "[]"],
+            [3, "[{\"sku\":\"K3\",\"qty\":0}]"],
+            [4, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "kit_sheets, no kits",
+      "results": [
+        { "json": null },
+        {
+          "columns": [{ "name": "kit_id", "type": "int" }, { "name": "parts", "type": "nvarchar(max)" }],
+          "rows": [
+            [-1, "[{\"sku\": \"SPARE\", \"qty\": 0}]"]
+          ]
+        }
+      ]
+    }
+  ]
+}

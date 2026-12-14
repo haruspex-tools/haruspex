@@ -1,0 +1,27 @@
+{
+  "procedure": "meter.running_totals",
+  "runs": [
+    {
+      "run": "running_totals, three readings",
+      "results": [
+        {
+          "columns": [{ "name": "read_on", "type": "date" }, { "name": "read_year", "type": "int" }, { "name": "wh", "type": "int" }, { "name": "kwh_small", "type": "smallint" }, { "name": "running_kwh", "type": "int" }, { "name": "readings", "type": "int" }],
+          "rows": [
+            ["2026-11-01", 2026, 120000, 120, 120, 3],
+            ["2026-11-02", 2026, 95000, 95, 215, 3],
+            ["2026-11-03", 2026, 140000, 140, 355, 3]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "running_totals, none",
+      "results": [
+        {
+          "columns": [{ "name": "read_on", "type": "date" }, { "name": "read_year", "type": "int" }, { "name": "wh", "type": "int" }, { "name": "kwh_small", "type": "smallint" }, { "name": "running_kwh", "type": "int" }, { "name": "readings", "type": "int" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "procedure": "calls.walk_even",
+  "runs": [
+    {
+      "run": "walk_even, no steps",
+      "results": [
+        {
+          "columns": [{ "name": "id", "type": "int" }, { "name": "label", "type": "nvarchar(20)" }],
+          "rows": [
+            [1, "Deck"],
+            [2, "Rotary"],
+            [3, "Convection"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "walk_even, one step",
+      "results": [
+        {
+          "columns": [{ "name": "id", "type": "int" }, { "name": "note", "type": "nvarchar(40)" }],
+          "rows": [
+            [10, "crust dark"],
+            [11, null],
+            [12, null],
+            [13, "long proof"]
+          ]
+        }
+      ]
+    }
+  ]
+}

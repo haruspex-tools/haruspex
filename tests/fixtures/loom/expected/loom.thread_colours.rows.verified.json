@@ -1,0 +1,18 @@
+{
+  "procedure": "loom.thread_colours",
+  "runs": [
+    {
+      "run": "thread_colours",
+      "results": [
+        {
+          "columns": [{ "name": "pattern_id", "type": "int" }, { "name": "colours_xml", "type": "xml" }, { "name": "colours_text", "type": "nvarchar(max)" }, { "name": "ends_text", "type": "nvarchar(max)" }, { "name": "colour_list", "type": "nvarchar(max)" }, { "name": "end_count", "type": "xml" }, { "name": "names_before", "type": "nvarchar(max)" }],
+          "rows": [
+            [1, "<colour>indigo<\/colour><colour>white<\/colour>", "<colour>indigo<\/colour><colour>white<\/colour>", "<ends><end colour=\"indigo\"\/><end colour=\"white\"\/><\/ends>", "indigo, white", "<row ends=\"2\"\/>", null],
+            [2, null, null, null, null, "<row ends=\"0\"\/>", "<q><name>Twill<\/name><\/q>"],
+            [3, "", "", "<ends><end\/><\/ends>", null, "<row ends=\"1\"\/>", "<q><name>Twill<\/name><\/q><q><name>Plain<\/name><\/q>"]
+          ]
+        }
+      ]
+    }
+  ]
+}

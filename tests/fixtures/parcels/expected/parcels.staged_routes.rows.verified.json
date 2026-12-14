@@ -1,0 +1,17 @@
+{
+  "procedure": "parcels.staged_routes",
+  "runs": [
+    {
+      "run": "staged_routes",
+      "results": [
+        { "json": "[{\"parcel_id\":1,\"route\":[{\"kind\":\"depot\",\"depot\":\"North\"},{\"kind\":\"address\",\"postcode\":\"AB1 2CD\",\"line\":\"1 Mill Lane\"}]},{\"parcel_id\":2,\"route\":[{\"kind\":\"address\",\"postcode\":\"EF3 4GH\"}]},{\"parcel_id\":3,\"route\":[{\"kind\":\"depot\",\"depot\":\"South\"}]},{\"parcel_id\":4,\"route\":[{\"kind\":\"depot\",\"depot\":\"North\"}]},{\"parcel_id\":5,\"route\":[{\"kind\":\"address\",\"postcode\":\"IJ5 6KL\",\"floor\":3}]}]" }
+      ]
+    },
+    {
+      "run": "staged_routes, no parcels",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

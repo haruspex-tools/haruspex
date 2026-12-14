@@ -1,0 +1,20 @@
+{
+  "procedure": "wicket.peek",
+  "runs": [
+    {
+      "run": "peek, a ticket",
+      "results": [
+        {
+          "columns": [{ "name": "zone", "type": "tinyint" }],
+          "rows": [
+            [2]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "peek, no ticket",
+      "results": []
+    }
+  ]
+}

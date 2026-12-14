@@ -1,0 +1,27 @@
+{
+  "procedure": "cafe.guest_spending",
+  "runs": [
+    {
+      "run": "guest_spending",
+      "results": [
+        {
+          "columns": [{ "name": "guest_id", "type": "int" }, { "name": "tabs", "type": "bigint" }, { "name": "spent", "type": "decimal(19,2)" }, { "name": "best_tip", "type": "decimal(9,2)" }, { "name": "last_table", "type": "int" }],
+          "rows": [
+            [1, 2, 15.75, 1.50, 4],
+            [2, 2, 7.50, null, 2],
+            [3, 0, 0.00, null, 0]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "guest_spending, no guests",
+      "results": [
+        {
+          "columns": [{ "name": "guest_id", "type": "int" }, { "name": "tabs", "type": "bigint" }, { "name": "spent", "type": "decimal(19,2)" }, { "name": "best_tip", "type": "decimal(9,2)" }, { "name": "last_table", "type": "int" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

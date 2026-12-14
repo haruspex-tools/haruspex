@@ -1,0 +1,17 @@
+{
+  "procedure": "nest.scattered_orders",
+  "runs": [
+    {
+      "run": "scattered_orders",
+      "results": [
+        { "json": "[{\"order_id\":10,\"l\":[{\"sku\":\"C-3\"}]},{\"order_id\":11,\"l\":[{\"sku\":\"B-2\"}]},{\"order_id\":10,\"l\":[{\"sku\":\"A-1\"}]}]" }
+      ]
+    },
+    {
+      "run": "scattered_orders, no lines",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

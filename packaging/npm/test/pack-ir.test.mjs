@@ -27,7 +27,7 @@ before(() => {
   fs.mkdirSync(installed, { recursive: true });
   const unpacked = spawnSync("tar", ["-xzf", path.basename(packed.tarball), "-C", path.relative(project, installed), "--strip-components=1"], { cwd: project, encoding: "utf8" });
   assert.equal(unpacked.status, 0, unpacked.stderr);
-  fs.copyFileSync(path.join(example, "predicates.mjs"), path.join(project, "predicates.mjs"));
+  for (const file of ["predicates.mjs", "conformance.mjs"]) fs.copyFileSync(path.join(example, file), path.join(project, file));
 });
 
 after(() => fs.rmSync(project, { recursive: true, force: true }));
@@ -35,9 +35,31 @@ after(() => fs.rmSync(project, { recursive: true, force: true }));
 test("the tarball holds the modules, the types and the licence, and nothing of the scripts that make them", () => {
   assert.deepEqual(
     packed.files.map((file) => file.path).sort(),
-    ["LICENSE", "README.md", "api.d.mts", "index.mjs", ...["check", "error", "graph", "names", "parse", "read", "rows", "rules", "schema", "walk"].map((name) => `lib/${name}.mjs`), "package.json", "types.d.mts"].sort(),
+    [
+      ...["LICENSE", "README.md", "api.d.mts", "conformance.d.mts", "conformance.mjs", "index.mjs", "lib/cases.d.mts", "package.json", "types.d.mts"],
+      ...["cases", "check", "error", "excluded", "graph", "lost", "names", "parse", "read", "rows", "rules", "schema", "views", "walk"].map((name) => `lib/${name}.mjs`),
+    ].sort(),
   );
   assert.equal(path.basename(packed.tarball), "haruspex.tools-ir-0.0.0-preview-250ced9c.tgz");
+});
+
+test("the kit's cases are every recorded file with its IR, as they are but for their layout, and stay small", async () => {
+  const fixtures = path.join(repository, "tests", "fixtures");
+  const recorded = fs.readdirSync(fixtures, { recursive: true }).filter((file) => file.endsWith(".rows.verified.json"));
+  const { cases } = await import(pathToFileURL(path.join(project, "node_modules", ...irPackage.split("/"), "lib", "cases.mjs")).href);
+  assert.ok(recorded.length > 300);
+  const held = new Map(cases.map(({ ir, rows }) => [JSON.parse(rows).procedure, { ir, rows }]));
+  assert.equal(held.size, recorded.length);
+  for (const file of recorded) {
+    const rows = fs.readFileSync(path.join(fixtures, file), "utf8");
+    const ir = fs.readFileSync(path.join(fixtures, file.replace(".rows.", ".ir.")), "utf8");
+    const packed = held.get(JSON.parse(rows).procedure);
+    assert.deepEqual([JSON.parse(packed.rows), JSON.parse(packed.ir)], [JSON.parse(rows), JSON.parse(ir)], file);
+    // JSON.parse rounds a number, so its digits are looked for as they are written.
+    assert.deepEqual(packed.ir.match(/\d{16,}/g), ir.match(/\d{16,}/g), file);
+    assert.deepEqual(packed.rows.match(/\d{16,}/g), rows.match(/\d{16,}/g), file);
+  }
+  assert.ok(fs.statSync(packed.tarball).size < 300_000, `${fs.statSync(packed.tarball).size} bytes`);
 });
 
 test("the package depends on nothing and runs nothing when it is installed", () => {
@@ -74,6 +96,13 @@ test("the module it writes takes what the procedure can return and refuses what 
   for (const value of [undefined, [plant], { ...plant, id: "7" }, { ...plant, id: 2 ** 31 }, { ...plant, name: null }, { ...plant, water_log: [] }, { ...plant, water_log: null }, { ...plant, water_log: [{ litres: 1 }] }]) {
     assert.ok(!is(value), JSON.stringify(value));
   }
+});
+
+test("the conformance kit passes the example, and its page shows what the report says", () => {
+  const run = spawnSync("node", ["conformance.mjs"], { cwd: project, encoding: "utf8" });
+  assert.equal(run.status, 0, run.stdout.slice(0, 4000) + run.stderr);
+  const [, shown] = /```text\n(Passed[^`]+)```/.exec(fs.readFileSync(path.join(repository, "docs", "writing-a-backend.md"), "utf8"));
+  assert.equal(run.stdout.slice(0, shown.length), shown);
 });
 
 /** What the example writes for a procedure whose one JSON result is a row of these fields, as text and as a module. */
@@ -153,7 +182,7 @@ test("the example checks each fact of a scalar or says in the module that it doe
 });
 
 test("the pages and the example name the package as it is named", () => {
-  for (const page of ["docs/writing-a-backend.md", "packaging/npm/ir/README.md", "packaging/npm/README.md", "examples/backend/predicates.mjs"]) {
+  for (const page of ["docs/writing-a-backend.md", "packaging/npm/ir/README.md", "packaging/npm/README.md", "examples/backend/predicates.mjs", "examples/backend/conformance.mjs"]) {
     const named = [...fs.readFileSync(path.join(repository, page), "utf8").matchAll(/@haruspex\.tools\/ir[\w-]*/g)].map((match) => match[0]);
     assert.ok(named.length > 0, page);
     for (const name of named) assert.equal(name, irPackage, page);

@@ -69,5 +69,12 @@
     { "name": "claim_lined_orders, no note", "procedure": "depot.claim_lined_orders", "parameters": { "@batch": 10 }, "setup": "writes" },
     { "name": "claim_lined_orders, two lines and a note", "procedure": "depot.claim_lined_orders", "parameters": { "@batch": 10 }, "setup": "an open order with two lines" },
     { "name": "claim_lined_orders, none open", "procedure": "depot.claim_lined_orders", "parameters": { "@batch": 10 }, "setup": "every order picked" }
-  ]
+  ],
+
+  // Runs whose rows aren't kept in expected/, since they aren't the same each time, with the reason. They are run and checked.
+  "notRecorded": {
+    "place_order": "It returns an IDENTITY value it was given, and a rollback gives none back, so the number depends on the runs before it in the same database.",
+    "place_order, the whole stock": "It returns an IDENTITY value it was given, and a rollback gives none back, so the number depends on the runs before it in the same database.",
+    "place_order, a part with no stock, a note": "It returns an IDENTITY value it was given, and a rollback gives none back, so the number depends on the runs before it in the same database."
+  }
 }

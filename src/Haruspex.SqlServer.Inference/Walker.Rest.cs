@@ -121,7 +121,7 @@ internal sealed partial class Walker
         // A parameter the call leaves out takes its default, a constant, which a NULL default leaves NULL.
         var defaults = callee.Parameters
             .Where(p => matched.All(m => m.Parameter != p))
-            .SelectMany(p => p.Default is { } value && Strip(value) is not NullLiteral ? [(Value: value, Parameter: p)] : Array.Empty<(ScalarExpression Value, Parameter Parameter)>());
+            .SelectMany(p => p.Default is { } value && !p.DefaultIsNull ? [(Value: value, Parameter: p)] : Array.Empty<(ScalarExpression Value, Parameter Parameter)>());
         var passed = new Dictionary<LocalName, CallContext.Passed>();
         foreach (var (argument, parameter) in matched.Concat(defaults))
         {
