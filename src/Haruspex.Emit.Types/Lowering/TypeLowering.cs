@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Haruspex.Emit.Types.Model;
 using Haruspex.Ir;
 using static Haruspex.Emit.Types.Model.TypeExpression;
@@ -10,30 +11,34 @@ namespace Haruspex.Emit.Types.Lowering;
 /// (<see cref="ScalarNotes"/>).
 /// </summary>
 /// <param name="types">The document's named types.</param>
+/// <param name="graph">Which of them lie on one cycle.</param>
 /// <param name="nameOf">The name each named type is referred to by: its own, or that of the shape it shares.</param>
 /// <param name="sent">
 /// Whether the values are JSON a caller sends as a parameter's inferred content, whose scalars the server reads as the types the
 /// procedure gives them: each then says what its type holds, as a parameter does.
 /// </param>
-internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> types, Func<string, string> nameOf, bool sent = false)
+internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> types, IrTypeGraph graph, Func<string, string> nameOf, bool sent = false)
 {
     /// <summary>The same lowering for JSON a caller sends as a parameter's inferred content (<c>sent</c>).</summary>
-    public TypeLowering Sending => sent ? this : field ??= new TypeLowering(types, nameOf, sent: true);
+    public TypeLowering Sending => sent ? this : field ??= new TypeLowering(types, graph, nameOf, sent: true);
 
     /// <summary>The type of a value of <paramref name="type"/> that is not null, as <paramref name="encoding"/> delivers it.</summary>
-    public TypeExpression Type(IrType type, IrEncoding encoding) => type switch
+    public TypeExpression Type(IrType type, IrEncoding encoding) => Type(type, encoding, []);
+
+    /// <summary>The type of <paramref name="type"/> inside a variant of a union where the objects <paramref name="seen"/> are being told apart (<see cref="Apart"/>).</summary>
+    private TypeExpression Type(IrType type, IrEncoding encoding, ImmutableHashSet<string> seen) => type switch
     {
         IrScalar scalar => Scalar(scalar, encoding),
-        IrArray array => new ArrayOf(Unions.Nullable(Type(array.Items, encoding), array.ItemsNullable)),
-        IrTuple tuple => new TupleOf([.. tuple.Items.Select(e => Unions.Nullable(Type(e.Type, encoding), e.Nullable))]),
-        IrRecord record => RecordOf(Unions.Nullable(Type(record.Values, encoding), record.ValuesNullable)),
-        IrUnion union => Variants(union, [], encoding, new HashSet<string>(StringComparer.Ordinal)),
+        IrArray array => new ArrayOf(Unions.Nullable(Type(array.Items, encoding, seen), array.ItemsNullable)),
+        IrTuple tuple => new TupleOf([.. tuple.Items.Select(e => Unions.Nullable(Type(e.Type, encoding, seen), e.Nullable))]),
+        IrRecord record => RecordOf(Unions.Nullable(Type(record.Values, encoding, seen), record.ValuesNullable)),
+        IrUnion union => Variants(union, [], encoding, seen),
         IrRef reference => new Reference(nameOf(reference.Name)),
         IrImport import => new Reference(import.Name),
 
         // What the text holds is JSON, even in a rowset. Its type stays string, since that is what arrives, so the note names the
         // type of what it parses to.
-        IrJsonText { Content: { } content } => new Noted(Unions.String, $"JSON text, which parses to {Printing.TypesPrinter.Inline(Type(content, IrEncoding.Json))}."),
+        IrJsonText { Content: { } content } => new Noted(Unions.String, $"JSON text, which parses to {Printing.TypesPrinter.Inline(Type(content, IrEncoding.Json, seen))}."),
         IrJsonText => new Noted(Unions.String, "JSON text."),
         IrAnyJson { ObjectOrArray: true } => Unions.Of(RecordOf(new JsonValue()), new ArrayOf(new JsonValue())),
         IrAnyJson => new JsonValue(),
@@ -61,35 +66,40 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     /// (<see cref="Apart"/>). The Zod module's variants refuse those keys, so that each value is taken by its own variant; in a type
     /// they let a reader tell the variants apart by whether a key is there.
     /// </summary>
-    private TypeExpression Variants(IrUnion union, IReadOnlyList<IrType> outer, IrEncoding encoding, IReadOnlySet<string> seen) =>
+    private TypeExpression Variants(IrUnion union, List<IrType> outer, IrEncoding encoding, ImmutableHashSet<string> seen) =>
         Unions.Of(union.Variants.Select((v, i) =>
-            Apart(v, [.. union.Variants.Where((_, j) => j != i), .. outer], encoding, seen) ?? Type(v, encoding)));
+            Apart(v, [.. union.Variants.Where((_, j) => j != i), .. outer], encoding, seen) ?? Type(v, encoding, seen)));
 
     /// <summary>
     /// <paramref name="mine"/>'s type with every key only <paramref name="others"/> have at the same place as
     /// <c>key?: undefined</c>, at any depth, or null when there is none. It follows the Zod emitter's rule
-    /// (<c>TypeLowering.Apart</c> there), a recursive pair once round its cycle and no further. A variant it changes is written out
-    /// in full, since an intersection with the type it changes isn't the same type (<c>A &amp; { k?: undefined }</c> is another to
-    /// the compiler).
+    /// (<c>TypeLowering.Apart</c> there), a cycle of recursive types gone into once (<paramref name="seen"/>) and the keys refused
+    /// at its next object too. A variant it changes is written out in full, since an intersection with the type it changes isn't the
+    /// same type (<c>A &amp; { k?: undefined }</c> is another to the compiler), but for a field whose union comes back to the type,
+    /// which would be written out in itself without end (<see cref="ComesBack"/>).
     /// </summary>
-    private TypeExpression? Apart(IrType mine, IReadOnlyList<IrType> others, IrEncoding encoding, IReadOnlySet<string> seen)
+    private TypeExpression? Apart(IrType mine, List<IrType> others, IrEncoding encoding, ImmutableHashSet<string> seen)
     {
-        others = [.. others.SelectMany(Flat)];
+        others = [.. others.SelectMany(Flat).Distinct()];
         switch (mine)
         {
             case IrUnion union:
             {
+                // What its own variants already tell apart adds nothing, as in the Zod emitter.
+                var own = Flat(union).ToHashSet();
+                others = [.. others.Where(o => !own.Contains(o))];
+                if (others.Count == 0)
+                    return null;
                 var told = Variants(union, others, encoding, seen);
-                return told == Type(union, encoding) ? null : told;
+                return told == Variants(union, [], encoding, seen) ? null : told;
             }
 
             case IrRef reference when types.TryGetValue(reference.Name, out var target):
             {
                 var objects = others.OfType<IrRef>().Where(r => r.Name != reference.Name && types.ContainsKey(r.Name)).Select(r => Keyed(types[r.Name])).ToList();
-                var pair = string.Join("|", [reference.Name, .. others.OfType<IrRef>().Select(r => r.Name).Order(StringComparer.Ordinal)]);
-                if (objects.Count == 0 || seen.Contains(pair))
+                if (objects.Count == 0)
                     return null;
-                var within = new HashSet<string>(seen, StringComparer.Ordinal) { pair };
+                var within = seen.Any(name => graph.OnOneCycle(name, reference.Name)) ? null : seen.Add(reference.Name);
 
                 var changed = false;
                 var properties = new List<TypeProperty>();
@@ -97,9 +107,11 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
                 foreach (var (key, field) in fields)
                 {
                     var theirs = objects.Select(o => o.Fields.FirstOrDefault(f => f.Key == key).Field?.Type).OfType<IrType>().ToList();
-                    var told = theirs.Count > 0 ? Apart(field.Type, theirs, encoding, within) : null;
+                    var told = within is not null && theirs.Count > 0 ? Apart(field.Type, theirs, encoding, within) : null;
                     changed |= told is not null;
-                    properties.Add(told is null ? Field(key, field, encoding) : Field(key, field, told));
+                    properties.Add(told is not null ? Field(key, field, told)
+                        : ComesBack(reference.Name, field.Type) ? Same(reference.Name, key, field)
+                        : Field(key, field, Type(field.Type, encoding, within ?? seen)));
                 }
 
                 if (!target.Open)
@@ -125,6 +137,18 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
 
         static IEnumerable<IrType> Flat(IrType type) => type is IrUnion union ? union.Variants.SelectMany(Flat) : [type];
     }
+
+    /// <summary>
+    /// Whether a union within <paramref name="type"/>, a field's of <paramref name="name"/>, holds two object types or more, one of them
+    /// on a cycle with <paramref name="name"/>: its variants are written out, the object with the field among them.
+    /// </summary>
+    private bool ComesBack(string name, IrType type) =>
+        IrTypeTree.Within(type).OfType<IrUnion>().Select(u => IrTypeTree.References(u).ToList())
+            .Any(names => names.Count > 1 && names.Any(other => graph.OnOneCycle(name, other)));
+
+    /// <summary>The field as <paramref name="name"/>'s own type has it, its null and <c>undefined</c> with it, so only whether the key may be left out is said again.</summary>
+    private TypeProperty Same(string name, string key, IrField field) =>
+        new(key, new Member(new Reference(nameOf(name)), key), Optional: field.Presence == IrPresence.Optional || (field.Presence == IrPresence.OmittedWhenNull && field.Nullable));
 
     /// <summary>A scalar as the caller receives it, or, of JSON sent, as the caller gives it.</summary>
     private TypeExpression Scalar(IrScalar scalar, IrEncoding encoding)

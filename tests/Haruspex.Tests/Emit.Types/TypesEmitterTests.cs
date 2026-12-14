@@ -87,7 +87,7 @@ public class TypesEmitterTests
             Facets = new IrFacets { Values = new IrValueSet([new IrValue("open", IsString: true), new IrValue("shut", IsString: true)], IrValueMatch.Canonical, [], "fold") },
         };
         const string Set = "It is one of \"open\", \"shut\", as the database compares strings: its case, accents or trailing spaces may differ.";
-        var types = new TypeLowering(new Dictionary<string, IrObjectType>(), name => name);
+        var types = new TypeLowering(new Dictionary<string, IrObjectType>(), IrTypeGraph.Of(new IrDocument(new IrSource("tsql"), [], new Dictionary<string, IrObjectType>(), [])), name => name);
 
         Assert.Equal([Set], Notes(state));
         Assert.Equal(["In one of its forms: " + Set], Notes(new IrUnion([state, new IrScalar(IrScalarKind.Number, IrFormat.Int32, "int")])));

@@ -246,6 +246,7 @@ public class EmitCheckTests
         // Recursive types whose cycle goes through a union, whose written-out types and annotations only tsc can judge.
         File.WriteAllText(Path.Combine(generated, "cycles.zod.ts"), ZodEmitter.Emit(ValibotCycleTests.Document).Expected());
         WriteValibot(generated, "cycles", ValibotCycleTests.Document, package == RepositoryPaths.EmitCheck);
+        WriteTypes(generated, "cycles", ValibotCycleTests.Document, package == RepositoryPaths.EmitCheck);
 
         // Procedures named as the module's own helpers and the global types it writes, which must still compile.
         File.WriteAllText(Path.Combine(generated, "names.zod.ts"), ZodEmitter.Emit(HelperNames()).Expected());

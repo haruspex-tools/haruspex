@@ -49,8 +49,8 @@ internal static class TypesLowering
     {
         ArgumentNullException.ThrowIfNull(plan);
         var shapes = SharedShapes(plan);
-        var types = new TypeLowering(plan.Document.Types, name => name);
-        var shared = new TypeLowering(plan.Document.Types, name => shapes.TryGetValue(name, out var shape) ? shape.Name : name);
+        var types = new TypeLowering(plan.Document.Types, plan.Graph, name => name);
+        var shared = new TypeLowering(plan.Document.Types, plan.Graph, name => shapes.TryGetValue(name, out var shape) ? shape.Name : name);
         var hosted = new HashSet<string>(StringComparer.Ordinal);
         return
         [
@@ -138,7 +138,7 @@ internal static class TypesLowering
         var sameAs = named.ToDictionary(n => n.Name, n => n.Name, StringComparer.Ordinal);
         while (true)
         {
-            var lowering = new TypeLowering(plan.Document.Types, name => sameAs[name]);
+            var lowering = new TypeLowering(plan.Document.Types, plan.Graph, name => sameAs[name]);
             var first = new Dictionary<TypeExpression, string>();
             var next = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var type in named)
@@ -154,7 +154,7 @@ internal static class TypesLowering
 
         var shapes = new Dictionary<string, SharedShape>(StringComparer.Ordinal);
         var names = new ShapeNames(Taken(plan));
-        var types = new TypeLowering(plan.Document.Types, name => shapes.TryGetValue(name, out var shape) ? shape.Name : name);
+        var types = new TypeLowering(plan.Document.Types, plan.Graph, name => shapes.TryGetValue(name, out var shape) ? shape.Name : name);
         foreach (var group in named.GroupBy(n => sameAs[n.Name], StringComparer.Ordinal).Where(g => g.Count() > 1))
         {
             var declared = group.Where(t => t.Type.NameDeclared).Select(t => t.Name).Order(StringComparer.Ordinal).FirstOrDefault();

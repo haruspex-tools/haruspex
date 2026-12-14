@@ -92,6 +92,7 @@ internal static class TypesPrinter
         {
             TypeExpression.Keyword keyword => keyword.Name,
             TypeExpression.Reference reference => reference.Name,
+            TypeExpression.Member member => Type(member.Object) + "[" + TypeScriptText.DoubleQuoted(member.Key) + "]",
             TypeExpression.JsonValue => jsonValue,
             TypeExpression.Text text => TypeScriptText.DoubleQuoted(text.Value),
             TypeExpression.Number number => JavaScriptNumbers.Literal(number.Value),

@@ -16,6 +16,9 @@ internal abstract record TypeExpression
     /// <summary>A type the module declares or imports.</summary>
     public sealed record Reference(string Name) : TypeExpression;
 
+    /// <summary>The type an object the module declares has at one key, <c>Node["next"]</c>: that of a key that may be left out holds <c>undefined</c>.</summary>
+    public sealed record Member(Reference Object, string Key) : TypeExpression;
+
     /// <summary>A global type, with its type arguments.</summary>
     public sealed record Global(GlobalType Type, EquatableArray<TypeExpression> Arguments) : TypeExpression;
 
@@ -61,7 +64,7 @@ internal abstract record TypeExpression
         TupleOf tuple => tuple.Items.SelectMany((item, i) => item.Notes().Select(n => $"Item {(i + 1).ToString(CultureInfo.InvariantCulture)}: {n}")),
         Global global => global.Arguments.SelectMany(a => a.Notes()).Select(n => "Each value: " + n),
         Union union => OfVariants([.. union.Variants.Where(v => v is not Keyword { Name: "null" }).Select(v => v.Notes())]),
-        Keyword or Reference or JsonValue or Text or Number or ObjectOf => [],
+        Keyword or Reference or Member or JsonValue or Text or Number or ObjectOf => [],
     }).Distinct(StringComparer.Ordinal)];
 
     /// <summary>What begins a note that is true of one variant of a union, and not of every one.</summary>
@@ -81,6 +84,7 @@ internal abstract record TypeExpression
     private IEnumerable<TypeExpression> Parts(bool intoObjects) => this switch
     {
         Keyword or Reference or JsonValue or Text or Number => [],
+        Member member => [member.Object],
         Global global => global.Arguments,
         ArrayOf array => [array.Items],
         TupleOf tuple => tuple.Items,

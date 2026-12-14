@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Haruspex.Emit.Types;
 using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Valibot.Model;
 using Haruspex.Emit.Zod;
@@ -135,7 +136,7 @@ public class ValibotCycleTests
             var types = names.ToDictionary(name => name, name => new IrObjectType([Maybe("k" + name, Int), .. Enumerable.Range(0, Next(1, 3)).Select(i => Maybe("f" + i, Any(0)))]), StringComparer.Ordinal);
             var document = Returning(types);
 
-            var longest = Math.Max(ValibotEmitter.Emit(document).Expected().Length, ZodEmitter.Emit(document).Expected().Length);
+            var longest = new[] { ValibotEmitter.Emit(document).Expected(), ZodEmitter.Emit(document).Expected(), TypesEmitter.Emit(document).Expected() }.Max(module => module.Length);
 
             Assert.True(longest < 1_000_000, $"Document {n}'s module is {longest} characters long.");
         }
@@ -176,6 +177,7 @@ public class ValibotCycleTests
         Assert.Empty(document.Unknowns);
         Assert.Contains(".entries.onward)", ValibotEmitter.Emit(document).Expected(), StringComparison.Ordinal);
         Assert.NotEmpty(ZodEmitter.Emit(document).Expected());
+        Assert.Contains("[\"onward\"] | undefined; ", TypesEmitter.Emit(document).Expected(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -187,5 +189,17 @@ public class ValibotCycleTests
         Assert.Contains("  next: v.lazy(() => NodeSchema.entries.next),\n  label: v.optional(v.never()),\n", module, StringComparison.Ordinal);
         Assert.Contains("""  "sub parts": v.lazy(() => BranchSchema.entries["sub parts"]),""", module, StringComparison.Ordinal);
         Assert.Contains("  side: v.optional(v.lazy(() => RingSchema.entries.side)),\n", module, StringComparison.Ordinal);
+    }
+
+    /// <summary>The module of types reads such a field by its key; that each type is Zod's is the emit check's (<c>cycles.types-equal.ts</c>).</summary>
+    [Fact]
+    public void A_copy_in_a_module_of_types_reads_the_field_s_type_from_its_interface()
+    {
+        var module = TypesEmitter.Emit(Document).Expected();
+
+        Assert.Contains("""{ id?: number | undefined; next: Node["next"]; label?: undefined }""", module, StringComparison.Ordinal);
+        Assert.Contains("""side?: Ring["side"] | undefined; hoop?: undefined }""", module, StringComparison.Ordinal);
+        Assert.Contains("""; "sub parts": Branch["sub parts"]; size?: undefined; label?: undefined }""", module, StringComparison.Ordinal);
+        Assert.Contains("which parses to { note?: number | undefined; text?: Note[\"text\"] | undefined; label?: undefined } | ", TypesEmitter.Emit(Returning(Texts)).Expected(), StringComparison.Ordinal);
     }
 }

@@ -227,13 +227,13 @@ changes what comes out. For the same reason each object variant refuses the keys
 `.extend({ k: z.never().optional() })`, and does so at every depth: two branches whose rows have the same keys but whose nested
 `FOR JSON` lists differ would otherwise let the first variant take the second's value and strip its nested keys, whichever
 order the branches came in. The refusal follows fields, array items, JSON text's content and nested unions (a `JSON_QUERY` over
-a `CASE` of two subqueries) into nested objects. It is written inline, so a cycle of recursive types is gone
-into once: at the next object of the same cycle the keys are refused and its fields are followed no further. A Valibot copy of
-a recursive object reads the fields it doesn't change from that object's own schema, `v.lazy(() => NodeSchema.entries.next)`,
-which is declared by the time a value is parsed. Below the second object their nested objects can still lose keys: with `{ kids: A[], a? }` and
-`{ kids: B[], b? }`, a `B` value where neither it nor its children have a `b` is taken by the first variant, which strips each
-grandchild's `b`. No
-fixture or corpus has such a pair yet.
+a `CASE` of two subqueries) into nested objects. It is written inline, so a cycle of recursive types is gone into once: at the
+next object of the same cycle the keys are refused and its fields are followed no further. A Valibot copy of a recursive
+object reads the fields it doesn't change from that object's own schema, `v.lazy(() => NodeSchema.entries.next)`, which is
+declared by the time a value is parsed, and a copy in a module of types reads them by key, `Node["next"]`. Below the second
+object their nested objects can still lose keys: with `{ kids: A[], a? }` and `{ kids: B[], b? }`, a `B` value where neither
+it nor its children have a `b` is taken by the first variant, which strips each grandchild's `b`. No fixture or corpus has
+such a pair yet.
 
 **An identical shape is declared once, and every exported name is its own.** Two result sets with the same columns, or a
 callee's rows passed through by its caller, make named types whose schemas are the same. The shape is declared once, and each
