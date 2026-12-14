@@ -10,6 +10,7 @@ using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 using Haruspex.Tests.Emit.Types;
 using Haruspex.Tests.Emit.TypeScript;
+using Haruspex.Tests.Emit.Valibot;
 
 namespace Haruspex.Tests.Fixtures;
 
@@ -244,6 +245,10 @@ public class EmitCheckTests
                 MssqlEmitter.Emit(awkward, new MssqlOptions { SchemaModule = "./awkward.zod.js", IsReserved = TypeScriptNames.IsReserved }).Expected());
             WriteValibot(generated, "awkward", awkward, parity: true);
             WriteTypes(generated, "awkward", awkward, equality: true);
+
+            // Recursive types whose cycle goes through a union, whose written-out types and annotations only tsc can judge.
+            File.WriteAllText(Path.Combine(generated, "cycles.zod.ts"), ZodEmitter.Emit(ValibotCycleTests.Document).Expected());
+            WriteValibot(generated, "cycles", ValibotCycleTests.Document, parity: true);
         }
 
         // Procedures named as the module's own helpers and the global types it writes, which must still compile.

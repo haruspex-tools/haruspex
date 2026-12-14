@@ -25,6 +25,7 @@ internal static class ValibotParts
         ValibotExpression.Union union => union.Variants,
         ValibotExpression.ObjectSchema obj => obj.Properties.Select(p => p.Value),
         ValibotExpression.Lazy lazy => [lazy.Target],
+        ValibotExpression.LazyEntry entry => [entry.Schema],
         ValibotExpression.JsonObject obj => [obj.Values],
         ValibotExpression.JsonText text => [text.Content],
         ValibotExpression.JsonSent sent => [sent.Content, sent.Fits],

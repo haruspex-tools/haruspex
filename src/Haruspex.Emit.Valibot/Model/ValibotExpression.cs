@@ -102,6 +102,15 @@ internal abstract record ValibotExpression
     public sealed record Lazy(Name Target) : ValibotExpression;
 
     /// <summary>
+    /// A recursive property's schema as its own type's object has it, <c>v.lazy(() =&gt; NodeSchema.entries.next)</c>: what a copy of that
+    /// object puts at the key (<see cref="ValibotProperty.Entry"/>).
+    /// </summary>
+    /// <param name="Schema">The type's schema.</param>
+    /// <param name="Type">The type, whose property's type this is.</param>
+    /// <param name="Key">The property's key.</param>
+    public sealed record LazyEntry(Name Schema, string Type, string Key) : ValibotExpression;
+
+    /// <summary>
     /// A JSON object of <paramref name="Values"/>, the module's schema of any JSON value: a plain object, as <c>JSON.parse</c> makes, whose
     /// every key's value is one. <c>v.record</c> alone takes any object, a <c>Date</c> among them, where Zod's <c>z.record</c> and
     /// <c>z.json()</c> take only a plain one (observed: <c>ValibotObservationTests</c>), so a check of the object's prototype comes first.

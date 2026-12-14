@@ -131,7 +131,9 @@ internal static class ValibotPrinter
             output.Append("} as const\n");
         }
 
-        foreach (var declaration in module.Declarations)
+        // The schemas of a cycle's types, kept until the other properties of each are written, which any of them may spread.
+        var waiting = new StringBuilder();
+        foreach (var (declaration, next) in module.Declarations.Zip(module.Declarations.Skip(1).Append(null)))
         {
             output.Append('\n');
             // A declaration's own schema may carry notes too (a result that is unknown, or JSON text): they follow its summary.
@@ -154,7 +156,14 @@ internal static class ValibotPrinter
             var infer = ValibotModule.ValibotName + (declaration.Input ? ".InferInput" : ".InferOutput");
             if (declaration is { Recursive: true, Schema: ValibotExpression.ObjectSchema obj })
             {
-                Recursive(output, declaration.Name, obj);
+                var schemas = declaration.Cycle is null ? output : waiting;
+                Recursive(output, schemas, declaration.Name, obj);
+                if (declaration.Cycle is not null && next?.Cycle != declaration.Cycle)
+                {
+                    output.Append('\n').Append(waiting);
+                    waiting.Clear();
+                }
+
                 continue;
             }
 
@@ -171,9 +180,14 @@ internal static class ValibotPrinter
     /// out; and its schema, annotated with that type, spreading the object's entries before the recursive properties. TypeScript
     /// can't infer a type from a schema that names itself (TS7022), so the annotation is what lets it refer to itself, and a type
     /// written out wider than its schema would go unnoticed by the compiler: <c>EmitCheckTests</c> compares each such type with
-    /// the one the schema checks. Its input type is <c>unknown</c>.
+    /// the one the schema checks. Its input type is <c>unknown</c>. The annotation also names the entries a copy of the object reads
+    /// from it (<see cref="ValibotProperty.Entry"/>), which <c>GenericSchema</c> alone would hide.
     /// </summary>
-    private static void Recursive(StringBuilder output, string name, ValibotExpression.ObjectSchema obj)
+    /// <param name="output">Where its other properties and its type are written.</param>
+    /// <param name="schemas">Where its schema is: the same, unless the types of its cycle are written together (<see cref="ValibotDeclaration.Cycle"/>).</param>
+    /// <param name="name">The type's name.</param>
+    /// <param name="obj">Its object.</param>
+    private static void Recursive(StringBuilder output, StringBuilder schemas, string name, ValibotExpression.ObjectSchema obj)
     {
         var fields = ValibotModule.FieldsOf(name);
         var schema = ValibotModule.SchemaOf(name);
@@ -186,8 +200,12 @@ internal static class ValibotPrinter
             output.Append("  ").Append(Key(property.Key)).Append(optional ? "?: " : ": ").Append(type).Append('\n');
         }
 
-        output.Append("}\n")
-            .Append("export const ").Append(schema).Append(": " + ValibotModule.ValibotName + ".GenericSchema<unknown, ").Append(name).Append("> = ")
+        output.Append("}\n");
+        schemas.Append("export const ").Append(schema).Append(": " + ValibotModule.ValibotName + ".GenericSchema<unknown, ").Append(name).Append('>');
+        var entries = obj.Properties.Where(p => p.Entry).Select(p => $"readonly {Key(p.Key)}: {V}.GenericSchema<unknown, {name}[{DoubleQuoted(p.Key)}]>").ToList();
+        if (entries.Count > 0)
+            schemas.Append(" & { readonly entries: { ").Append(string.Join("; ", entries)).Append(" } }");
+        schemas.Append(" = ")
             .Append(ObjectSchema(obj with { Properties = [.. obj.Properties.Where(p => p.Recursive)], Spread = fields })).Append('\n');
     }
 
@@ -214,6 +232,7 @@ internal static class ValibotPrinter
         ValibotExpression.Name name => ValibotModule.ValibotName + ".InferOutput<typeof " + name.Path + ">",
         ValibotExpression.Lazy lazy when lazy.Target.Path.EndsWith(TypeScriptModuleNames.SchemaSuffix, StringComparison.Ordinal) =>
             lazy.Target.Path[..^TypeScriptModuleNames.SchemaSuffix.Length],
+        ValibotExpression.LazyEntry entry => entry.Type + "[" + DoubleQuoted(entry.Key) + "]",
         ValibotExpression.Noted noted => Type(noted.Expression),
         // Its type with an array's, as it always is (any JSON value, or any object or array), is exactly an array or an object of it.
         ValibotExpression.JsonObject obj => "(" + obj.Values.Path + " & object)",
@@ -262,6 +281,9 @@ internal static class ValibotPrinter
     private static InvalidOperationException Unwritable(ValibotExpression expression) =>
         new($"A recursive property's schema the type printer can't write: {Expression(expression)}.");
 
+    /// <summary>A property of an object read by its key: <c>.next</c>, or <c>["next link"]</c> where the key isn't an identifier.</summary>
+    private static string Member(string key) => Key(key) == key ? "." + key : "[" + DoubleQuoted(key) + "]";
+
     /// <summary>An expression as TypeScript, on one line but for an object schema, which puts each property on its own.</summary>
     public static string Expression(ValibotExpression expression)
     {
@@ -274,6 +296,7 @@ internal static class ValibotPrinter
             ValibotExpression.Union union => ValibotModule.ValibotName + ".union([" + List(union.Variants) + "])",
             ValibotExpression.ObjectSchema obj => ObjectSchema(obj),
             ValibotExpression.Lazy lazy => ValibotModule.ValibotName + ".lazy(() => " + lazy.Target.Path + ")",
+            ValibotExpression.LazyEntry entry => ValibotModule.ValibotName + ".lazy(() => " + entry.Schema.Path + ".entries" + Member(entry.Key) + ")",
             ValibotExpression.JsonObject obj => JsonObject(obj.Values.Path),
             ValibotExpression.JsonText text => ValibotModule.JsonTextHelperName + "(() => " + Expression(text.Content) + ")",
             ValibotExpression.JsonSent sent => ValibotModule.ValibotName + ".pipe(" + Expression(sent.Content) + ", " + ValibotModule.ValibotName + ".transform((value) => "

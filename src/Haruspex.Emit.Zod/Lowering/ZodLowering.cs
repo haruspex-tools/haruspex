@@ -58,8 +58,8 @@ internal static class ZodLowering
 
         // A reference names its type's own exported schema, which reads as what it is; only inside a shared shape does it name
         // the shapes it holds by their bindings, so that the shape is the same whichever of its types it was built from.
-        var types = new TypeLowering(plan.Document.Types, ZodModule.SchemaOf);
-        var shared = new TypeLowering(plan.Document.Types, name => shapes.SchemaOf[name]);
+        var types = new TypeLowering(plan.Document.Types, plan.Graph, ZodModule.SchemaOf);
+        var shared = new TypeLowering(plan.Document.Types, plan.Graph, name => shapes.SchemaOf[name]);
         var hosted = new HashSet<string>(StringComparer.Ordinal);
         return
         [
@@ -208,7 +208,7 @@ internal static class ZodLowering
         var sameAs = named.ToDictionary(n => n.Name, n => n.Name, StringComparer.Ordinal);
         while (true)
         {
-            var lowering = new TypeLowering(plan.Document.Types, name => ZodModule.SchemaOf(sameAs[name]));
+            var lowering = new TypeLowering(plan.Document.Types, plan.Graph, name => ZodModule.SchemaOf(sameAs[name]));
             var first = new Dictionary<ZodExpression, string>();
             var next = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var type in named)
@@ -226,7 +226,7 @@ internal static class ZodLowering
         var schemaOf = named.ToDictionary(n => n.Name, n => ZodModule.SchemaOf(n.Name), StringComparer.Ordinal);
         var host = new Dictionary<string, SharedShape>(StringComparer.Ordinal);
         var shapeNames = new ShapeNames(plan.Imports.SelectMany(i => i.Names));
-        var types = new TypeLowering(plan.Document.Types, name => schemaOf[name]);
+        var types = new TypeLowering(plan.Document.Types, plan.Graph, name => schemaOf[name]);
         foreach (var group in groups)
         {
             var declared = group.Where(t => t.Type.NameDeclared).Select(t => t.Name).Order(StringComparer.Ordinal).FirstOrDefault();

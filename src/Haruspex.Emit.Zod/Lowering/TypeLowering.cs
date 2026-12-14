@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using Haruspex.Collections;
 using Haruspex.Emit.Zod.Model;
@@ -11,6 +12,7 @@ namespace Haruspex.Emit.Zod.Lowering;
 /// each fact becomes in Zod; it writes no text.
 /// </summary>
 /// <param name="types">The document's named types, whose keys a union's variants are told apart by.</param>
+/// <param name="graph">Which of them lie on one cycle.</param>
 /// <param name="schemaOf">The binding each named type's schema is declared under: its own, or that of the shape it shares.</param>
 /// <param name="sent">
 /// Whether the values are JSON a caller sends as a parameter's inferred content, which <c>JSON.stringify</c> writes: a
@@ -22,27 +24,30 @@ namespace Haruspex.Emit.Zod.Lowering;
 /// then checked exactly on the caller's double, which <c>JSON.stringify</c> writes, rather than as a value <c>JSON.parse</c> read
 /// (docs/decisions/0189-a-declared-parameter-s-bounds-are-checked-before-it-is-sent.md).
 /// </param>
-internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> types, Func<string, string> schemaOf, bool sent = false, bool declared = false)
+internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> types, IrTypeGraph graph, Func<string, string> schemaOf, bool sent = false, bool declared = false)
 {
     /// <summary>The same lowering for JSON a caller sends as a parameter's inferred content (<c>sent</c>).</summary>
-    public TypeLowering Sending => sent ? this : field ??= new TypeLowering(types, schemaOf, sent: true);
+    public TypeLowering Sending => sent ? this : field ??= new TypeLowering(types, graph, schemaOf, sent: true);
 
     /// <summary>The same lowering for JSON a caller sends as a parameter's declared content, and no result reads (<c>declared</c>).</summary>
-    public TypeLowering Declaring => declared ? this : field ??= new TypeLowering(types, schemaOf, declared: true);
+    public TypeLowering Declaring => declared ? this : field ??= new TypeLowering(types, graph, schemaOf, declared: true);
 
     /// <summary>The schema of a value of <paramref name="type"/> that is not null, as <paramref name="encoding"/> delivers it.</summary>
-    public ZodExpression Type(IrType type, IrEncoding encoding) => type switch
+    public ZodExpression Type(IrType type, IrEncoding encoding) => Type(type, encoding, []);
+
+    /// <summary>The schema of <paramref name="type"/> inside a variant of a union where the objects <paramref name="seen"/> are being told apart (<see cref="Apart"/>).</summary>
+    private ZodExpression Type(IrType type, IrEncoding encoding, ImmutableHashSet<string> seen) => type switch
     {
         IrScalar scalar => Scalar(scalar, encoding),
-        IrArray array => Array(array, encoding),
-        IrTuple tuple => Z("tuple", new ArrayLiteral([.. tuple.Items.Select(e => Nullable(Type(e.Type, encoding), e.Nullable, e.Type))])),
-        IrRecord record => Z("record", Z("string"), Nullable(Type(record.Values, encoding), record.ValuesNullable, record.Values)),
-        IrUnion union => Union(union, encoding),
+        IrArray array => Array(array, Type(array.Items, encoding, seen)),
+        IrTuple tuple => Z("tuple", new ArrayLiteral([.. tuple.Items.Select(e => Nullable(Type(e.Type, encoding, seen), e.Nullable, e.Type))])),
+        IrRecord record => Z("record", Z("string"), Nullable(Type(record.Values, encoding, seen), record.ValuesNullable, record.Values)),
+        IrUnion union => Variants(union, [], encoding, seen),
         IrRef reference => Reference(reference),
         IrImport import => new Name(import.Name),
 
         // What the text holds is JSON, even in a rowset.
-        IrJsonText { Content: { } content } => new Noted(new JsonText(Type(content, IrEncoding.Json)), new ZodNote("A string holding JSON, checked against the schema inside.")),
+        IrJsonText { Content: { } content } => new Noted(new JsonText(Type(content, IrEncoding.Json, seen)), new ZodNote("A string holding JSON, checked against the schema inside.")),
         IrJsonText => new Noted(Z("string"), new ZodNote("A string holding JSON.")),
 
         // z.json() accepts every value JSON.parse gives and nothing else (observed in the pinned Zod: ZodObservationTests).
@@ -76,9 +81,6 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     /// An array, with its items' nullability and its length when the IR knows them (<c>json_array</c> and the aggregates; an
     /// array FOR JSON builds has neither).
     /// </summary>
-    private ZodExpression Array(IrArray array, IrEncoding encoding) => Array(array, Type(array.Items, encoding));
-
-    /// <summary>An array whose items are <paramref name="items"/>, with the array's own facts.</summary>
     private static ZodExpression Array(IrArray array, ZodExpression items)
     {
         var code = Z("array", Nullable(items, array.ItemsNullable, array.Items));
@@ -98,15 +100,13 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     /// told apart by the nested objects' keys. An object takes the variant whose keys it has, and keeps them all. Keys no variant
     /// knows are still stripped (or refused, for strict objects), as everywhere else.
     /// </summary>
-    private ZodExpression Union(IrUnion union, IrEncoding encoding) => Variants(union, [], encoding, new HashSet<string>(StringComparer.Ordinal));
-
-    /// <summary>
-    /// <paramref name="union"/>'s variants in their order, each refusing the keys only its siblings and <paramref name="outer"/>
-    /// have: a union nested in a variant is told apart from the other variants' types at its place as well as from its own.
-    /// </summary>
-    private ZodExpression Variants(IrUnion union, IReadOnlyList<IrType> outer, IrEncoding encoding, IReadOnlySet<string> seen) =>
+    /// <param name="union">The union, its variants in their order.</param>
+    /// <param name="outer">Types at the union's place whose keys each variant refuses as well as its siblings': those of the other variants, where the union is nested in one.</param>
+    /// <param name="encoding">How the value is delivered.</param>
+    /// <param name="seen">The object types being told apart around it (<see cref="Apart"/>).</param>
+    private ZodExpression Variants(IrUnion union, List<IrType> outer, IrEncoding encoding, ImmutableHashSet<string> seen) =>
         Unions.Of(SupersetsFirst(union.Variants).Select(i =>
-            Apart(union.Variants[i], [.. union.Variants.Where((_, j) => j != i), .. outer], encoding, seen) ?? Type(union.Variants[i], encoding)));
+            Apart(union.Variants[i], [.. union.Variants.Where((_, j) => j != i), .. outer], encoding, seen) ?? Type(union.Variants[i], encoding, seen)));
 
     /// <summary>
     /// <paramref name="mine"/>'s schema refusing every key that only <paramref name="others"/> have at the same place, or null
@@ -122,37 +122,47 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     /// subqueries, or a <c>JSON_ARRAY</c> of differing objects, puts a union below a variant's top level.
     /// </para>
     /// <para>
-    /// A refusal is written inline, so a pair of recursive types is followed once round its cycle and no further
-    /// (<paramref name="seen"/>). Below that, a nested object of a recursive variant is told apart only by the keys of its own
-    /// type, so it can still lose keys: with <c>{ kids: A[], a? }</c> and <c>{ kids: B[], b? }</c>, a <c>B</c> value whose own
-    /// <c>b</c> is absent is taken by the first, and each child's <c>b</c> is stripped. Writing the whole cycle would need a
-    /// schema of its own for each refusing copy, which no fixture or corpus has yet needed.
+    /// A refusal is written inline, so a cycle of recursive types is gone into once: at another object of a cycle one of whose objects is
+    /// being told apart around it (<paramref name="seen"/>), the keys are refused and the fields are followed no further. Following them
+    /// would come back to the same question, or to so many that the module's size would grow out of hand. Below that, a nested object of a
+    /// recursive variant is told apart only by what its own type's schema refuses, so it can still lose keys: with
+    /// <c>{ kids: A[], a? }</c> and <c>{ kids: B[], b? }</c>, a <c>B</c> value where neither it nor its children have a <c>b</c> is
+    /// taken by the first, and each grandchild's <c>b</c> is stripped. Writing the whole cycle would need a schema of its own for each
+    /// refusing copy, which no fixture or corpus has yet needed.
     /// </para>
     /// </remarks>
-    private ZodExpression? Apart(IrType mine, IReadOnlyList<IrType> others, IrEncoding encoding, IReadOnlySet<string> seen)
+    private ZodExpression? Apart(IrType mine, List<IrType> others, IrEncoding encoding, ImmutableHashSet<string> seen)
     {
-        others = [.. others.SelectMany(Flat)];
+        others = [.. others.SelectMany(Flat).Distinct()];
         switch (mine)
         {
             case IrUnion union:
             {
+                // What its own variants already tell apart adds nothing: two objects of a cycle often hold the same union, and each
+                // round it would ask the same again.
+                var own = Flat(union).ToHashSet();
+                others = [.. others.Where(o => !own.Contains(o))];
+                if (others.Count == 0)
+                    return null;
                 var told = Variants(union, others, encoding, seen);
-                return told == Type(union, encoding) ? null : told;
+                return told == Variants(union, [], encoding, seen) ? null : told;
             }
 
             case IrRef reference when types.TryGetValue(reference.Name, out var target):
             {
                 // Rows as the mssql driver keys them: columns without a name under one key, "" (IrKeyedRow, decision 0159).
-                var objects = others.OfType<IrRef>().Where(r => r.Name != reference.Name && types.ContainsKey(r.Name)).Select(r => Keyed(types[r.Name])).ToList();
-                var pair = string.Join("|", [reference.Name, .. others.OfType<IrRef>().Select(r => r.Name).Order(StringComparer.Ordinal)]);
-                if (objects.Count == 0 || seen.Contains(pair))
+                var siblings = others.OfType<IrRef>().Select(r => r.Name).Where(name => name != reference.Name && types.ContainsKey(name)).Distinct(StringComparer.Ordinal).ToList();
+                if (siblings.Count == 0)
                     return null;
-                var within = new HashSet<string>(seen, StringComparer.Ordinal) { pair };
+                var objects = siblings.Select(name => Keyed(types[name])).ToList();
+                var within = seen.Any(name => graph.OnOneCycle(name, reference.Name)) ? null : seen.Add(reference.Name);
 
                 var properties = new List<ZodProperty>();
                 var (keyedFields, _) = Keyed(target);
                 foreach (var (key, field) in keyedFields)
                 {
+                    if (within is null)
+                        break;
                     var theirs = objects.Select(o => o.Fields.FirstOrDefault(f => f.Key == key).Field?.Type).OfType<IrType>().ToList();
                     if (theirs.Count > 0 && Apart(field.Type, theirs, encoding, within) is { } refused)
                         properties.Add(new ZodProperty(key, Field(field, refused)));

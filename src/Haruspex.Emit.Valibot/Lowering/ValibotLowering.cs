@@ -80,10 +80,10 @@ internal static class ValibotLowering
         // the shapes it holds by their bindings, so that the shape is the same whichever of its types it was built from.
         var objects = Objects(plan);
         var jsonValue = JsonValueNameOf(plan);
-        var types = new TypeLowering(plan.Document.Types, ValibotModule.SchemaOf, objects: objects, jsonValue: jsonValue);
-        var shared = new TypeLowering(plan.Document.Types, name => shapes.SchemaOf[name], objects: objects, jsonValue: jsonValue);
+        var types = new TypeLowering(plan.Document.Types, plan.Graph, ValibotModule.SchemaOf, objects: objects, jsonValue: jsonValue);
+        var shared = new TypeLowering(plan.Document.Types, plan.Graph, name => shapes.SchemaOf[name], objects: objects, jsonValue: jsonValue);
         var hosted = new HashSet<string>(StringComparer.Ordinal);
-        return
+        return Together(
         [
             .. plan.Entries.SelectMany(entry => entry switch
             {
@@ -98,7 +98,24 @@ internal static class ValibotLowering
                     ParameterLowering.OutputDeclaration(procedure.Object, types),
                 }.OfType<ValibotDeclaration>().Select(d => new PlacedDeclaration(d, procedure.Object, [])),
             }),
-        ];
+        ]);
+    }
+
+    /// <summary>
+    /// The declarations with those of one cycle (<see cref="ValibotDeclaration.Cycle"/>) side by side, where the last of them was. The
+    /// plan puts a type after those it refers to, so what a cycle's types refer to outside it is before the last of them, and what
+    /// refers to any of them is after.
+    /// </summary>
+    private static List<PlacedDeclaration> Together(List<PlacedDeclaration> placed)
+    {
+        var last = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (index, declaration) in placed.Index())
+        {
+            if (declaration.Declaration.Cycle is { } cycle)
+                last[cycle] = index;
+        }
+
+        return last.Count == 0 ? placed : [.. placed.Select((p, i) => (Placed: p, At: p.Declaration.Cycle is { } cycle ? last[cycle] : i)).OrderBy(p => p.At).Select(p => p.Placed)];
     }
 
     /// <summary>
@@ -226,7 +243,7 @@ internal static class ValibotLowering
         var sameAs = named.ToDictionary(n => n.Name, n => n.Name, StringComparer.Ordinal);
         while (true)
         {
-            var lowering = new TypeLowering(plan.Document.Types, name => ValibotModule.SchemaOf(sameAs[name]), objects: Objects(plan), jsonValue: JsonValueNameOf(plan));
+            var lowering = new TypeLowering(plan.Document.Types, plan.Graph, name => ValibotModule.SchemaOf(sameAs[name]), objects: Objects(plan), jsonValue: JsonValueNameOf(plan));
             var first = new Dictionary<ValibotExpression, string>();
             var next = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var type in named)
@@ -244,7 +261,7 @@ internal static class ValibotLowering
         var schemaOf = named.ToDictionary(n => n.Name, n => ValibotModule.SchemaOf(n.Name), StringComparer.Ordinal);
         var host = new Dictionary<string, SharedShape>(StringComparer.Ordinal);
         var shapeNames = new ShapeNames(plan.Imports.SelectMany(i => i.Names));
-        var types = new TypeLowering(plan.Document.Types, name => schemaOf[name], objects: Objects(plan), jsonValue: JsonValueNameOf(plan));
+        var types = new TypeLowering(plan.Document.Types, plan.Graph, name => schemaOf[name], objects: Objects(plan), jsonValue: JsonValueNameOf(plan));
         foreach (var group in groups)
         {
             var declared = group.Where(t => t.Type.NameDeclared).Select(t => t.Name).Order(StringComparer.Ordinal).FirstOrDefault();
@@ -312,10 +329,12 @@ internal static class ValibotLowering
             (f.Field is { Name: IrKeyedRow.Key, Type: IrUnknownType } ? V("unknown") : (kind.RecursiveKeys.Contains(f.Key) ? cyclic : lowering).Field(f.Field, named.Encoding)).Described(f.Field.Description),
             Recursive: kind.RecursiveKeys.Contains(f.Key))
         {
+            Entry = kind.UnionKeys.Contains(f.Key),
             Explanation = explained ? [.. IrFieldText.Keyed(plan.Document, named.Name, f.Field, plan.Options.Comments)] : [],
             Description = f.Field.Description,
         });
-        return new ValibotDeclaration(named.Name, null, new ObjectSchema([.. properties], kind.Strict) { Loose = kind.Loose });
+        var together = kind.Cycle.Count > 1 && kind.Cycle.Any(name => Objects(plan)(name).UnionKeys.Count > 0);
+        return new ValibotDeclaration(named.Name, null, new ObjectSchema([.. properties], kind.Strict) { Loose = kind.Loose }) { Cycle = together ? string.Join('|', kind.Cycle) : null };
     }
 
     /// <summary>
@@ -331,8 +350,13 @@ internal static class ValibotLowering
             ? plan.Document.Types.Keys.Where(other => plan.Graph.OnOneCycle(name, other)).ToHashSet(StringComparer.Ordinal)
             : new HashSet<string>(StringComparer.Ordinal);
         var recursive = IrKeyedRow.Fields(type).Where(f => IrTypeTree.References(f.Type).Any(cycle.Contains)).Select(f => f.Name ?? IrKeyedRow.Key).ToHashSet(StringComparer.Ordinal);
-        return new ObjectKind(strict, type.Open, [.. cycle.Order(StringComparer.Ordinal)], [.. recursive.Order(StringComparer.Ordinal)]);
+        var unions = IrKeyedRow.Fields(type).Where(f => HoldsAUnionOfObjects(f.Type)).Select(f => f.Name ?? IrKeyedRow.Key).Where(recursive.Contains);
+        return new ObjectKind(strict, type.Open, [.. cycle.Order(StringComparer.Ordinal)], [.. recursive.Order(StringComparer.Ordinal)], [.. unions.Order(StringComparer.Ordinal)]);
     };
+
+    /// <summary>Whether a union within <paramref name="type"/> holds two object types or more, at any depth of it, without following a reference.</summary>
+    private static bool HoldsAUnionOfObjects(IrType type) =>
+        IrTypeTree.Within(type).OfType<IrUnion>().Any(u => IrTypeTree.References(u).Skip(1).Any());
 
     /// <summary>
     /// Why each field of a type that shares its shape is what it is, a line each, the field's name first, for the comment above
