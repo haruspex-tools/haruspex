@@ -45,9 +45,8 @@ internal static class ModuleTextReader
         if (Text(element) is not { } text)
             return WithoutText(element, type, file, diagnostics);
 
-        var quoted = ModelXml.Property(element, ModelXml.IsQuotedIdentifierOn) != "False";
         using var reader = new StringReader(text);
-        var fragment = new TSql170Parser(quoted).Parse(reader, out var errors);
+        var fragment = Parser(element).Parse(reader, out var errors);
         foreach (var error in errors)
             diagnostics.Add(new Diagnostic(SourceCodes.ParseError, error.Message, new SourceLocation(file, error.Line, error.Column)));
         if (errors.Count > 0 || fragment is not TSqlScript script || script.Batches.SelectMany(b => b.Statements).FirstOrDefault() is not { } statement)
@@ -66,10 +65,82 @@ internal static class ModuleTextReader
     }
 
     /// <summary>
+    /// A trigger on the database or the server read from its element: the events from the numbers the element lists, each group
+    /// already as its events, and the body from its text, as a module's is. Null when its text doesn't parse (each problem added to
+    /// <paramref name="diagnostics"/>).
+    /// </summary>
+    /// <remarks>
+    /// The header isn't read for the events, since a package may name one ScriptDom doesn't know (<c>CREATE_JSON_INDEX</c>, which it
+    /// refuses). The body of such a trigger is parsed after a header it does know, set where the trigger's own ends, so that what
+    /// it runs is still read and each location in it is where the trigger's text has it.
+    /// </remarks>
+    /// <param name="element">The trigger's element.</param>
+    /// <param name="file">Its location's file (<see cref="PackageLocation"/>).</param>
+    /// <param name="diagnostics">Where problems are added.</param>
+    /// <param name="parsed">The trigger's text as parsed; null when it has none, or it doesn't parse.</param>
+    public static DdlTrigger? ReadDdlTrigger(XElement element, string file, ICollection<Diagnostic> diagnostics, out TSqlScript? parsed)
+    {
+        parsed = null;
+        var name = ElementName.Last(ModelXml.Named(element));
+        var events = Events(element);
+        var onServer = ModelXml.TypeOf(element) == ModelXml.SqlServerDdlTrigger;
+        var another = ModelXml.Property(element, ModelXml.IsCaller) == "False";
+        if (Parts(element) is not var (header, body))
+        {
+            // Neither a CLR trigger nor an encrypted one's extract holds the text; nothing else is known to be without it.
+            ModuleBody withoutText = Clr(element) is { } clr ? clr : new EncryptedBody();
+            return new DdlTrigger(name, PackageLocation.Whole(file, 1), onServer, events, withoutText) { RunsAsAnother = another };
+        }
+
+        using var reader = new StringReader(header + body);
+        var fragment = Parser(element).Parse(reader, out var errors);
+        if (errors.Count > 0)
+        {
+            const string known = "CREATE TRIGGER t ON DATABASE FOR DROP_VIEW AS";
+            var line = header.Count(c => c == '\n') + 1;
+            var column = header.Length - header.LastIndexOf('\n');
+            using var bodyReader = new StringReader(known + body);
+            fragment = Parser(element).Parse(bodyReader, out errors, 0, line, column - known.Length);
+        }
+
+        foreach (var error in errors)
+            diagnostics.Add(new Diagnostic(SourceCodes.ParseError, error.Message, new SourceLocation(file, error.Line, error.Column)));
+        if (errors.Count > 0 || fragment is not TSqlScript script
+            || script.Batches.SelectMany(b => b.Statements).OfType<TriggerStatementBody>().FirstOrDefault() is not { } statement || ModuleReader.DdlTrigger(statement, file) is not { } trigger)
+        {
+            return null;
+        }
+
+        parsed = script;
+        // The header read in place of one the parser refuses has no EXECUTE AS, so the element says it as well as the text.
+        return trigger with { Name = name, OnServer = onServer, Events = events, RunsAsAnother = trigger.RunsAsAnother || another };
+    }
+
+    /// <summary>
+    /// The events a trigger on the database or the server fires for, from the number of each its element lists; every one when it
+    /// lists none, or one that isn't a number, unless it is a logon trigger, which has none to list.
+    /// </summary>
+    private static DdlEvents Events(XElement element)
+    {
+        if (ModelXml.IsTrue(element, ModelXml.IsLogon))
+            return DdlEvents.None;
+        var listed = ModelXml.Elements(element, ModelXml.EventType).Select(e => TypeSpecifier.Number(e, ModelXml.EventType)).ToList();
+        return listed.Count == 0
+            ? DdlEvents.Any
+            : listed.Aggregate(DdlEvents.None, (events, type) => events | (type is { } number ? DdlEventTypes.Covered(number) : DdlEvents.Any));
+    }
+
+    /// <summary>A parser with the <c>QUOTED_IDENTIFIER</c> the module was created with.</summary>
+    private static TSql170Parser Parser(XElement element) => new(ModelXml.Property(element, ModelXml.IsQuotedIdentifierOn) != "False");
+
+    /// <summary>
     /// A module's own text, its header and its body, which a location in it counts lines and columns in
     /// (<see cref="PackageLocation"/>); null when the package doesn't hold it.
     /// </summary>
-    public static string? Text(XElement element)
+    public static string? Text(XElement element) => Parts(element) is var (header, body) ? header + body : null;
+
+    /// <summary>The header and the body of a module's text (<see cref="Text"/>).</summary>
+    private static (string Header, string Body)? Parts(XElement element)
     {
         var type = ModelXml.TypeOf(element);
         var textElement = type is ModelXml.SqlScalarFunction or ModelXml.SqlInlineTableValuedFunction or ModelXml.SqlMultiStatementTableValuedFunction
@@ -77,7 +148,7 @@ internal static class ModuleTextReader
             : element;
         var header = ModelXml.Annotation(textElement, ModelXml.SysCommentsObjectAnnotation) is { } comments ? ModelXml.Property(comments, ModelXml.HeaderContents) : null;
         var body = ModelXml.Property(textElement, ModelXml.BodyScript) ?? ModelXml.Property(element, ModelXml.QueryScript);
-        return header is null || body is null ? null : header + body;
+        return header is null || body is null ? null : (header, body);
     }
 
     /// <summary>

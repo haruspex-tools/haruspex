@@ -867,6 +867,7 @@ trigger Purchasing.uPurchaseOrderDetail on Purchasing.PurchaseOrderDetail at ins
 trigger Purchasing.uPurchaseOrderHeader on Purchasing.PurchaseOrderHeader at instawdb.sql:4395:1
 trigger Sales.iduSalesOrderDetail on Sales.SalesOrderDetail at instawdb.sql:4432:1
 trigger Sales.uSalesOrderHeader on Sales.SalesOrderHeader at instawdb.sql:4517:1
+trigger ddlDatabaseTriggerLog on the database for CreateTable, AlterTable, DropTable, CreateIndex, AlterIndex, DropIndex, AlterFullTextIndex at instawdb.sql:169:1
 type dbo.AccountNumber nvarchar(15) at instawdb.sql:331:1
 type dbo.Flag bit at instawdb.sql:332:1
 type dbo.Name nvarchar(50) at instawdb.sql:334:1

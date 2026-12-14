@@ -7,10 +7,10 @@ fills it from a folder of `.sql` scripts or from a DACPAC.
 
 It holds tables with their columns, declared types, collations, NULL or NOT NULL, identity, primary keys, unique keys,
 CHECK constraints and the key index of their full-text index (`FullTextKey`); alias, CLR and table types (`CREATE TYPE`), a CLR type with its assembly and class, the assemblies the source creates (`ClrAssembly`) with their definitions where it proves them, a table type with its columns, keys and CHECK constraints as a
-table has them; XML schema collections with the text of each schema and their declarations (`XmlSchemaDeclarations`: global elements, content models, attributes, simple types and their facets), and the collection a typed `xml` names; stored procedures, functions of each kind, views and DML triggers,
+table has them; XML schema collections with the text of each schema and their declarations (`XmlSchemaDeclarations`: global elements, content models, attributes, simple types and their facets), and the collection a typed `xml` names; stored procedures, functions of each kind, views and triggers on a table or view,
 with their parameters, return types and options as data and their bodies as
 [ScriptDom](https://www.nuget.org/packages/Microsoft.SqlServer.TransactSql.ScriptDom) statements and expressions; synonyms
-with the name each stands for; sequences with their type; and foreign keys whose actions change the referencing table (`CascadingKey`). A column
+with the name each stands for; the triggers on the database or the server with the events each fires for (`DdlTrigger`); sequences with their type; and foreign keys whose actions change the referencing table (`CascadingKey`). A column
 records whether it is `HIDDEN`, `SPARSE` or the table's column set, and a table whether it is a node or an edge table
 (`GraphKind`), since each changes what `SELECT *` returns, and the kind decides which pseudo-columns it has. Every
 object knows where it was read (`SourceSpan`).
@@ -27,6 +27,7 @@ flowchart LR
     sources["Sources reads scripts"] --> model["DatabaseModel"]
     model --> tables["Table: Column, UniqueKey, CheckConstraint, FullTextKey, CascadingKey"]
     model --> code["Module: Procedure, Function, View, Trigger"]
+    model --> ddl["DdlTrigger: DdlEvents"]
     model --> types["UserType: AliasType, ClrType, TableType"]
     model --> named["Synonym: the name it stands for"]
     model -.->|changed after its definition| redefinition["Redefinition"]

@@ -68,6 +68,7 @@ public class QueryOnlyScriptsTests
         { "Synonyms", "CREATE SYNONYM garden.s FOR garden.plant;" },
         { "ConditionalSynonyms", "IF 1 = 1 CREATE SYNONYM garden.s FOR garden.plant;" },
         { "Triggers", "CREATE TRIGGER garden.t ON garden.plant AFTER INSERT AS SELECT 1 AS one;" },
+        { "DdlTriggers", "CREATE TRIGGER t ON DATABASE FOR CREATE_TABLE AS PRINT 'made';" },
         { "CascadingKeys", "ALTER TABLE garden.water_log ADD CONSTRAINT fk_plant FOREIGN KEY (plant_id) REFERENCES garden.plant (id) ON DELETE CASCADE;" },
         { "Enforcement", "ALTER TABLE garden.plant NOCHECK CONSTRAINT ck_height;" },
         { "MaskChanges", "ALTER TABLE garden.plant ALTER COLUMN name ADD MASKED WITH (FUNCTION = 'default()');" },
@@ -133,7 +134,7 @@ public class QueryOnlyScriptsTests
 
         Assert.Equal(
             [
-                "AddedKeys", "AlteredAssemblies", "Assemblies", "CascadingKeys", "ConditionalSynonyms", "Deployed", "Diagnostics", "Enforcement", "ExtendedProperties", "FullTextKeys", "FunctionChanges", "Functions",
+                "AddedKeys", "AlteredAssemblies", "Assemblies", "CascadingKeys", "ConditionalSynonyms", "DdlTriggers", "Deployed", "Diagnostics", "Enforcement", "ExtendedProperties", "FullTextKeys", "FunctionChanges", "Functions",
                 "KeyDisables", "MaskChanges", "OtherNumbers", "PeriodDrops", "ProcedureChanges", "Procedures", "Sequences", "Synonyms", "TableChanges", "Tables", "Triggers",
                 "UnreadDeployments", "UserTypes", "Views", "XmlSchemaAdditions", "XmlSchemaCollections",
             ],

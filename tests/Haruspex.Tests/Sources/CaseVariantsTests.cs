@@ -132,6 +132,18 @@ public class CaseVariantsTests
     }
 
     [Fact]
+    public void A_ddl_trigger_s_variables_that_differ_only_in_case_are_an_error()
+    {
+        using var dir = new TempDirectory();
+        dir.File("guard.sql", "CREATE TRIGGER guard ON DATABASE FOR ALTER_TABLE AS DECLARE @n int, @N int;");
+
+        var found = Assert.Single(SqlScriptFolder.Read(dir.Path).Diagnostics);
+
+        Assert.Equal(SourceCodes.CaseVariants, found.Code);
+        Assert.StartsWith("guard declares the variables @n (guard.sql:", found.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Another_database_s_columns_that_differ_only_in_case_are_an_error()
     {
         // A body reads another database's tables by a three-part name, matched as this database's are, so its pairs are found too.

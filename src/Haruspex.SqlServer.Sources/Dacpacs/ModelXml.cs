@@ -49,6 +49,8 @@ internal static class ModelXml
     public const string SqlView = nameof(SqlView);
     public const string SqlExtendedProperty = nameof(SqlExtendedProperty);
     public const string SqlDmlTrigger = nameof(SqlDmlTrigger);
+    public const string SqlDatabaseDdlTrigger = nameof(SqlDatabaseDdlTrigger);
+    public const string SqlServerDdlTrigger = nameof(SqlServerDdlTrigger);
     public const string SqlSynonym = nameof(SqlSynonym);
     public const string SqlXmlSchemaCollection = nameof(SqlXmlSchemaCollection);
 
@@ -85,6 +87,8 @@ internal static class ModelXml
     public const string IsInsertTrigger = nameof(IsInsertTrigger);
     public const string IsUpdateTrigger = nameof(IsUpdateTrigger);
     public const string IsDeleteTrigger = nameof(IsDeleteTrigger);
+    public const string IsLogon = nameof(IsLogon);
+    public const string EventType = nameof(EventType);
     public const string SqlClrFunctionImplementation = nameof(SqlClrFunctionImplementation);
     public const string GraphType = nameof(GraphType);
     public const string IsNode = nameof(IsNode);

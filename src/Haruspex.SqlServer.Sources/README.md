@@ -135,7 +135,8 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   with none listed, as its package reads it. A `CREATE TABLE` whose columns its script doesn't list, a FileTable's or one made
   from a query (`WITH (…) AS SELECT`), is passed over with a note (HAR1013), so a name in it is unresolved, never guessed.
   DML triggers are read from `CREATE`, `CREATE OR ALTER` and `ALTER TRIGGER`, every definition kept, since
-  which applies depends on the order the scripts run. Foreign keys with an `ON DELETE` or `ON UPDATE` action are read from
+  which applies depends on the order the scripts run. Triggers on the database and the server (`DdlTrigger`) are read the same way,
+  with the events each fires for of those haruspex follows (`DdlEventTypes`); a package gives each event by its number, a group as the events in it. Foreign keys with an `ON DELETE` or `ON UPDATE` action are read from
   `CREATE TABLE` and `ALTER TABLE … ADD`, as their actions fire the referencing table's triggers. A primary key or unique
   constraint `ALTER TABLE … ADD CONSTRAINT` adds, as AdventureWorks adds every key, is one of the table's keys
   (`AddedKey`), when the statement is a batch's and names the table with its schema: SQL Server enforces it as one the table
@@ -162,14 +163,15 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
 - **Every statement that weakens a claim is read, wherever it is.** A `NOCHECK`, a bulk load without `CHECK_CONSTRAINTS`, a key
   disabled or dropped, and a table altered, dropped or created again, under `IF`, in a block or in a body, in a folder's
   script, in a package's module text, and in a project's or a package's pre- and post-deployment scripts
-  (`WeakeningStatements`, `DeploymentScripts`). A procedure, function or view a deployment script creates, alters or drops is
+  (`WeakeningStatements`, `DeploymentScripts`). A package's module text is its DDL triggers' too. A procedure, function or view a deployment script creates, alters or drops is
   `redefined`.
 - **A DACPAC reads as its project's folder does.** For every fixture that builds as a project (all but the three
   `DacpacEquivalenceTests` lists, each with the build error that keeps it out), and for WideWorldImporters, the
   output from the package is byte for byte the folder's once locations are rewritten (`DacpacEquivalenceTests`). Every element
   of `model.xml` is read, passed over for a stated reason, or counted in one note (HAR1004). A module created with
   `ANSI_NULLS` or `QUOTED_IDENTIFIER` off is parsed and read as it runs. A CLR module, and an encrypted one an extracted
-  package holds no text for, is read from its element with a `ClrBody` or an `EncryptedBody`, never from a placeholder. A
+  package holds no text for, is read from its element with a `ClrBody` or an `EncryptedBody`, never from a placeholder. An extract
+  holds no trigger `ON ALL SERVER`, which is the server's and not the database's, though the project it was deployed from may. A
   referenced package not found is one warning (HAR1003) naming every place looked.
 - **A project reads as the package its build makes.** For two projects of its own in both formats (one database over three
   projects; every kind of item a build reads or leaves out), for WideWorldImporters' own legacy project, and for every

@@ -34,6 +34,7 @@ public class ProjectEquivalenceTests
     {
         { Path.Combine("orchard", "orchard.sqlproj"), Path.Combine("orchard", "orchard.dacpac"), ["deploy/pre.sql", "deploy/post.sql", "deploy/seed.sql"] },
         { Path.Combine("mill", "mill.sqlproj"), Path.Combine("mill", "mill.dacpac"), ["Scripts/Script.PostDeployment.sql"] },
+        { Path.Combine("aviary", "aviary.sqlproj"), Path.Combine("aviary", "aviary.dacpac"), [] },
     };
 
     [Theory]
@@ -256,6 +257,7 @@ public class ProjectEquivalenceTests
                 .Concat(model.UserTypes.Select(u => $"type {u.Name}"))
                 .Concat(model.Synonyms.Select(s => $"synonym {s.Name}"))
                 .Concat(model.Triggers.Select(t => $"trigger {t.Name}"))
+                .Concat(model.DdlTriggers.Select(t => $"trigger {t.Name} on the {(t.OnServer ? "server" : "database")} for {t.Events}"))
                 .Order(StringComparer.Ordinal);
 
         Assert.Equal(Objects(package).Except(generated ?? []), Objects(project).Except(generated ?? []));

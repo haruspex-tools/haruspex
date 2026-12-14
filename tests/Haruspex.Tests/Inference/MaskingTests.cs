@@ -160,6 +160,18 @@ public partial class MaskingTests
     }
 
     [Theory]
+    [InlineData("WITH EXECUTE AS SELF FOR ALTER_TABLE AS PRINT 'altered';", true)]
+    [InlineData("FOR ALTER_TABLE AS EXECUTE AS USER = 'clerk'; PRINT 'altered';", true)]
+    [InlineData("FOR ALTER_TABLE AS PRINT 'altered';", false)]
+    public void A_ddl_trigger_that_runs_as_another_user_keeps_every_mask_as_a_module_does(string trigger, bool kept)
+    {
+        var read = InferProcedure.Inferred("clinic.p", new SessionOptions(Unmask: true), ("tables.sql", Tables), ("guard.sql", "CREATE TRIGGER guard ON DATABASE " + trigger), ("p.sql", "CREATE PROCEDURE clinic.p AS SELECT band FROM clinic.patient;"));
+
+        Assert.Equal(kept, Facets(read.Expected(), "band")!.Values is null);
+        Assert.Equal(kept ? "guard.sql:1:1" : "", string.Concat(read.Diagnostics.Select(d => d.At)));
+    }
+
+    [Theory]
     [InlineData("EXECUTE AS USER = 'clerk'; SELECT 1 AS one; REVERT;", true)]
     [InlineData("EXECUTE AS LOGIN = 'clerk'; SELECT 1 AS one;", true)]
     [InlineData("EXECUTE AS CALLER; SELECT 1 AS one;", false)]

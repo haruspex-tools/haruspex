@@ -181,6 +181,9 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
             case TriggerStatementBody trigger when ModuleReader.Trigger(trigger, file) is { } dml:
                 into.Triggers.Add(dml);
                 break;
+            case TriggerStatementBody trigger when ModuleReader.DdlTrigger(trigger, file) is { } ddl:
+                into.DdlTriggers.Add(ddl);
+                break;
         }
     }
 

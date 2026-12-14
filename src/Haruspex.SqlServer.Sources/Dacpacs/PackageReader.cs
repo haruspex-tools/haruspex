@@ -55,6 +55,7 @@ internal static class PackageReader
         var parts = elements.Where(e => TableParts.Contains(ModelXml.TypeOf(e))).ToLookup(Owner, StringComparer.Ordinal);
         var tables = new TableReader(package.Name, package.Origin, declaredBuild || package.Origin == PackageOrigin.Built, into.Diagnostics);
         var modules = new List<XElement>();
+        var ddlTriggers = new List<XElement>();
         var notModelled = new SortedDictionary<string, int>(StringComparer.Ordinal);
         HashSet<ObjectName> tableFunctions = [.. Named(elements, ModelXml.SqlInlineTableValuedFunction), .. Named(elements, ModelXml.SqlMultiStatementTableValuedFunction)];
         var defined = new PackageObjects(
@@ -99,6 +100,9 @@ internal static class PackageReader
                     if (PackageProperties.Read(element, package.Name, defined) is { } property)
                         into.ExtendedProperties.Add(property);
                     break;
+                case ModelXml.SqlDatabaseDdlTrigger or ModelXml.SqlServerDdlTrigger:
+                    ddlTriggers.Add(element);
+                    break;
                 case var module when Modules.Contains(module):
                     modules.Add(element);
                     break;
@@ -111,6 +115,7 @@ internal static class PackageReader
         }
 
         ReadModules(modules, package.Name, into, notModelled);
+        ReadDdlTriggers(ddlTriggers, package.Name, into);
 
         // Its deployment scripts, which a deployment runs every time, for what they change (DeploymentScripts).
         foreach (var (part, text) in package.Deployment)
@@ -213,6 +218,22 @@ internal static class PackageReader
                 case null:
                     break;
             }
+        }
+    }
+
+    /// <summary>
+    /// The triggers on the database and the server, each body searched as a module's is (<see cref="ReadModules"/>): one may turn a
+    /// check off for every statement that fires it.
+    /// </summary>
+    private static void ReadDdlTriggers(List<XElement> triggers, string package, SchemaDeclarations into)
+    {
+        foreach (var element in triggers)
+        {
+            var file = PackageLocation.File(package, ElementName.Last(ModelXml.Named(element)));
+            if (ModuleTextReader.ReadDdlTrigger(element, file, into.Diagnostics, out var parsed) is { } trigger)
+                into.DdlTriggers.Add(trigger);
+            if (parsed is not null)
+                WeakeningStatements.Read(parsed, file, into, deployment: false);
         }
     }
 

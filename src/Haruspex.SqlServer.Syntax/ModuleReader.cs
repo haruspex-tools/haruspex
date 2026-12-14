@@ -72,8 +72,8 @@ public static class ModuleReader
     }
 
     /// <summary>
-    /// A DML trigger, from its <c>CREATE</c>, <c>CREATE OR ALTER</c> or <c>ALTER TRIGGER</c>; null for a DDL or logon trigger,
-    /// which no DML fires.
+    /// A DML trigger, from its <c>CREATE</c>, <c>CREATE OR ALTER</c> or <c>ALTER TRIGGER</c>; null for a DDL or logon trigger
+    /// (<see cref="DdlTrigger"/>), which no DML fires.
     /// </summary>
     /// <param name="definition">The definition.</param>
     /// <param name="file">The file it is in, relative to the source root.</param>
@@ -99,6 +99,35 @@ public static class ModuleReader
         // A trigger is in its table's schema, whatever its own name says.
         var name = new ObjectName(parent.Schema, definition.Name.BaseIdentifier.Value);
         return new Trigger(name, SyntaxReader.Span(file, definition), parent, definition.TriggerType == TriggerType.InsteadOf, events, Body(definition.StatementList, definition.MethodSpecifier))
+        {
+            RunsAsAnother = RunsAsAnother(definition.Options, definition.StatementList),
+        };
+    }
+
+    /// <summary>
+    /// A trigger on the database or the server, from its <c>CREATE</c>, <c>CREATE OR ALTER</c> or <c>ALTER TRIGGER</c>; null for a
+    /// DML trigger (<see cref="Trigger"/>).
+    /// </summary>
+    /// <param name="definition">The definition.</param>
+    /// <param name="file">The file it is in, relative to the source root.</param>
+    public static DdlTrigger? DdlTrigger(TriggerStatementBody definition, string file)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        if (definition.TriggerObject is not { TriggerScope: TriggerScope.Database or TriggerScope.AllServer } on)
+            return null;
+        var events = DdlEvents.None;
+        foreach (var action in definition.TriggerActions)
+        {
+            events |= action switch
+            {
+                { TriggerActionType: TriggerActionType.LogOn } => DdlEvents.None,
+                { EventTypeGroup: EventTypeContainer named } => DdlEventTypes.Covered((int)named.EventType),
+                { EventTypeGroup: EventGroupContainer group } => DdlEventTypes.Covered((int)group.EventGroup),
+                _ => DdlEvents.Any,
+            };
+        }
+
+        return new DdlTrigger(definition.Name.BaseIdentifier.Value, SyntaxReader.Span(file, definition), on.TriggerScope == TriggerScope.AllServer, events, Body(definition.StatementList, definition.MethodSpecifier))
         {
             RunsAsAnother = RunsAsAnother(definition.Options, definition.StatementList),
         };

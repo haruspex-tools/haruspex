@@ -97,6 +97,8 @@ internal static class ModelLocations
 
         foreach (var trigger in model.Triggers)
             lines.Add($"trigger {trigger.Name} on {trigger.Parent} at {trigger.Span}{(trigger.Body is SqlBody ? "" : ", CLR")}");
+        foreach (var trigger in model.DdlTriggers)
+            lines.Add($"trigger {trigger.Name} on the {(trigger.OnServer ? "server" : "database")} for {trigger.Events} at {trigger.Span}");
         foreach (var key in model.CascadingKeys)
             lines.Add($"cascading key {key.Referencing} to {key.Referenced} at {key.At}");
         foreach (var change in model.TableRedefinitions)

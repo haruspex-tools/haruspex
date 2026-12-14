@@ -46,7 +46,8 @@ internal static class ElementName
     public static string Last(string name) => Parts(name)[^1];
 
     /// <summary>A name with every part in brackets, a <c>]</c> doubled, as T-SQL quotes one: never ambiguous, whatever it holds.</summary>
-    public static string Quoted(ObjectName name) => Bracket(name.Schema) + "." + Bracket(name.Name);
+    public static string Quoted(ObjectName name) => Quoted(name.Schema) + "." + Quoted(name.Name);
 
-    private static string Bracket(string part) => "[" + part.Replace("]", "]]", StringComparison.Ordinal) + "]";
+    /// <summary>A part of a name in brackets, a <c>]</c> doubled.</summary>
+    public static string Quoted(string part) => "[" + part.Replace("]", "]]", StringComparison.Ordinal) + "]";
 }

@@ -16,7 +16,7 @@ flowchart LR
     parsed["ScriptDom's syntax tree"] --> reader["SyntaxReader"]
     parsed --> modules["ModuleReader"]
     reader --> values["ObjectName, SqlType, Table, SourceSpan"]
-    modules --> objects["Procedure, Function, View, Trigger, Synonym"]
+    modules --> objects["Procedure, Function, View, Trigger, DdlTrigger, Synonym"]
     modules --> reader
     sources["Sources: a script's definitions"] --> modules
     sources --> reader

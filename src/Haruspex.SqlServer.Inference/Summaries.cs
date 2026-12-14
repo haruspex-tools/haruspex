@@ -35,13 +35,17 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public SessionOptions Session { get; } = session;
 
     /// <summary>
-    /// A module that runs as another user than its caller (<see cref="Module.RunsAsAnother"/>), of this database or another the
-    /// source holds; null when none does. Its body, and whatever it calls, reads with that user's permissions, so the callers'
+    /// A module or a DDL trigger that runs as another user than its caller (<see cref="Module.RunsAsAnother"/>), of this database or
+    /// another the source holds, by its name and where it is; null when none does. Its body, and whatever it calls, reads with that user's permissions, so the callers'
     /// <c>UNMASK</c> doesn't decide what it reads.
     /// </summary>
-    public Module? RunsAsAnother { get; } = model.Procedures.Cast<Module>().Concat(model.Functions).Concat(model.Triggers)
-        .Concat(model.Databases.Values.SelectMany(d => d.Procedures.Cast<Module>().Concat(d.Functions).Concat(d.Triggers)))
-        .FirstOrDefault(m => m.RunsAsAnother);
+    public (string Name, SourceSpan Span)? RunsAsAnother { get; } =
+        (from database in model.Databases.Values.Prepend(model)
+         from module in database.Procedures.Cast<Module>().Concat(database.Functions).Concat(database.Triggers)
+             .Select(m => (m.RunsAsAnother, Name: m.Name.ToString(), m.Span))
+             .Concat(database.DdlTriggers.Select(t => (t.RunsAsAnother, t.Name, t.Span)))
+         where module.RunsAsAnother
+         select ((string, SourceSpan)?)(module.Name, module.Span)).FirstOrDefault();
 
     /// <summary>
     /// Whether a masked column gives a caller its mask (<see cref="Value.Masked"/>): unless the callers are declared to hold

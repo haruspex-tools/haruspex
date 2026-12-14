@@ -109,7 +109,7 @@ internal static class WeakeningStatements
     /// <summary>
     /// A deployment script's statement about a procedure, function or view: whatever it does (create, alter or drop), what the
     /// deployment leaves is not the definition the model has, which is recorded as its change (<see cref="SchemaDeclarations.Deployed"/>).
-    /// A DML trigger it creates or alters is one more definition of it, as every definition a folder holds is. A number other than 1
+    /// A trigger it creates or alters is one more definition of it, as every definition a folder holds is. A number other than 1
     /// of a numbered procedure is passed over, as in a folder (<see cref="OtherNumber"/>).
     /// </summary>
     private static void ReadDeployedModule(TSqlStatement statement, string file, SourceLocation at, SchemaDeclarations into)
@@ -155,6 +155,9 @@ internal static class WeakeningStatements
                 break;
             case TriggerStatementBody trigger when ModuleReader.Trigger(trigger, file) is { } dml:
                 into.Triggers.Add(dml);
+                break;
+            case TriggerStatementBody trigger when ModuleReader.DdlTrigger(trigger, file) is { } ddl:
+                into.DdlTriggers.Add(ddl);
                 break;
         }
 

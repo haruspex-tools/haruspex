@@ -56,7 +56,9 @@ internal sealed partial class PackageLocationMap
             using var stream = zip.GetEntry("model.xml")!.Open();
             var elements = XDocument.Load(stream).Root!.Element(Ns + "Model")!.Elements(Ns + "Element").ToList();
             foreach (var module in folder.Procedures.Cast<SchemaObject>().Concat(folder.Functions).Concat(folder.Views).Concat(folder.Triggers))
-                AddModule(module, elements, folderRoot, package);
+                AddModule(module.Name, module.Span, elements, folderRoot, package);
+            foreach (var trigger in folder.DdlTriggers)
+                AddDdlTrigger(trigger, elements, folderRoot, package);
             // A field's source columns (IR 0.25) name the tables of the other databases a project refers to as well as its own.
             foreach (var table in folder.Tables.Concat(folder.Databases.Values.SelectMany(d => d.Tables)))
                 AddTable(table, elements, package);
@@ -143,11 +145,22 @@ internal sealed partial class PackageLocationMap
         return match.Value;
     });
 
-    private void AddModule(SchemaObject module, List<XElement> elements, string folderRoot, string package)
+    private void AddModule(ObjectName module, SourceSpan span, List<XElement> elements, string folderRoot, string package)
     {
-        var element = elements.FirstOrDefault(e => Name(e) is { } name && SameObject(name, module.Name) && e.Attribute("Type")!.Value is not "SqlTable" and not "SqlSchema" and not "SqlSynonym");
-        if (element is null)
-            return;
+        if (elements.FirstOrDefault(e => Name(e) is { } name && SameObject(name, module) && e.Attribute("Type")!.Value is not "SqlTable" and not "SqlSchema" and not "SqlSynonym") is { } element)
+            AddText(element, span, folderRoot, PackageFile(package, module));
+    }
+
+    /// <summary>A trigger on the database or the server, whose name in a package has one part.</summary>
+    private void AddDdlTrigger(DdlTrigger trigger, List<XElement> elements, string folderRoot, string package)
+    {
+        if (elements.FirstOrDefault(e => e.Attribute("Type")!.Value is "SqlDatabaseDdlTrigger" or "SqlServerDdlTrigger" && Last(Name(e)!) == trigger.Name) is { } element)
+            AddText(element, trigger.Span, folderRoot, $"{package}/[{trigger.Name.Replace("]", "]]", StringComparison.Ordinal)}]");
+    }
+
+    /// <summary>A module's text, found in the folder's file and placed in <paramref name="target"/>.</summary>
+    private void AddText(XElement element, SourceSpan span, string folderRoot, string target)
+    {
         var textElement = element.Element(Ns + "Relationship") is not null && Relationship(element, "FunctionBody").FirstOrDefault() is { } body ? body : element;
         var header = textElement.Elements(Ns + "Annotation").FirstOrDefault(a => (string?)a.Attribute("Type") == "SysCommentsObjectAnnotation") is { } comments ? Property(comments, "HeaderContents") : null;
         var script = Property(textElement, "BodyScript") ?? Property(element, "QueryScript");
@@ -155,12 +168,12 @@ internal sealed partial class PackageLocationMap
             return;
         // A header keeps its carriage returns (as character references) and a body's CDATA loses them to XML's line-end
         // handling, so both sides are compared with every line end one LF; a line is a line either way.
-        var file = Normalised(File.ReadAllText(Path.Combine(folderRoot, module.Span.File), Encoding.UTF8));
+        var file = Normalised(File.ReadAllText(Path.Combine(folderRoot, span.File), Encoding.UTF8));
         var definition = Normalised(header + script);
         var index = file.IndexOf(definition, StringComparison.Ordinal);
         if (index < 0)
             return;
-        regions.Add((module.Span.File, PositionOf(file, index), PositionOf(file, index + definition.Length), PackageFile(package, module.Name), new Position(1, 1)));
+        regions.Add((span.File, PositionOf(file, index), PositionOf(file, index + definition.Length), target, new Position(1, 1)));
     }
 
     private void AddTable(Table table, List<XElement> elements, string package)

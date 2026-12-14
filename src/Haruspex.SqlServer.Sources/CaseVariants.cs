@@ -88,6 +88,12 @@ internal static class CaseVariants
             foreach (var found in Body(module.Name.ToString(), module.Span, parameters, (body as SqlBody)?.Statements, returns))
                 yield return found;
         }
+
+        foreach (var trigger in model.DdlTriggers)
+        {
+            foreach (var found in Body(trigger.Name, trigger.Span, [], (trigger.Body as SqlBody)?.Statements, null))
+                yield return found;
+        }
     }
 
     /// <summary>

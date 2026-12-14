@@ -24,7 +24,8 @@ never with DacFx, whose licence no free tool should have to take on
 
 What a script defines is read: `CREATE TABLE` with its columns, keys and CHECK constraints; `CREATE TYPE`; XML schema
 collections, with their schemas compiled into declarations; procedures,
-functions, views and DML triggers with their parameters and bodies; synonyms; and foreign keys with an `ON DELETE` or
+functions, views and DML triggers with their parameters and bodies; the triggers on the database or the server, with the events
+each fires for; synonyms; and foreign keys with an `ON DELETE` or
 `ON UPDATE` action, since those fire the referencing table's triggers. So is anything that changes a definition later (an
 `ALTER` or a `DROP`), and anything that may disable a constraint (`ALTER TABLE … NOCHECK CONSTRAINT`,
 `ALTER INDEX … DISABLE`). One kind of permission does change what a procedure returns: a column declared `MASKED WITH (FUNCTION =
@@ -186,7 +187,8 @@ flowchart TB
 ```
 
 A synonym is a schema object but not a module: SQL Server keeps a definition for its modules (`sys.sql_modules`), and a
-synonym has none, only the name it stands for.
+synonym has none, only the name it stands for. A trigger on the database or the server is no schema object, since its name is in no
+schema: it is a `DdlTrigger`, with a body as a module has, and the events it fires for of those haruspex follows.
 
 ## A DACPAC becomes the same model
 
@@ -208,7 +210,9 @@ Its elements come in two kinds, and each is read the way that keeps one meaning 
   an annotation (`CREATE PROCEDURE … AS`, with any comment before it) and the body. `ModuleTextReader` puts the two back
   together, parses them with ScriptDom and hands the statement to the same `ModuleReader` a folder's scripts go through. So
   there is one reading of what a procedure is, not two that can drift. The settings a module was created with, which SQL
-  Server keeps, reach the parse: one created with `QUOTED_IDENTIFIER` off reads `"word"` as the string it is there.
+  Server keeps, reach the parse: one created with `QUOTED_IDENTIFIER` off reads `"word"` as the string it is there. A trigger on the
+  database or the server is text too, but its events are data: the element lists each by its number in `sys.trigger_event_types`,
+  a group already as the events in it. They are read from there, since the header may name an event ScriptDom doesn't know.
 
 Every element is read, passed over for a reason the reader states (permissions, storage, documentation, defaults: nothing
 that changes a shape), or counted in one note ([HAR1004](../diagnostics/HAR1004.md)), so a kind of element a newer DacFx
@@ -227,7 +231,8 @@ check the server doesn't trust; a build doesn't say whether a check added by `AL
 a package is an extract only a check written in its table is read, as a folder reads none that `ALTER TABLE` adds. Both mark a
 unique index that is disabled. But an extract writes nothing on a primary key or unique constraint whose index is disabled,
 which a build can't hold, so unless a package is a build its key constraints are no key
-([decision 0120](../decisions/0120-an-extract-s-key-constraints-are-no-key.md)). A package is an extract when its `Origin.xml`
+([decision 0120](../decisions/0120-an-extract-s-key-constraints-are-no-key.md)). An extract never holds a trigger `ON ALL SERVER`,
+which belongs to the server, where a build holds one its project declares. A package is an extract when its `Origin.xml`
 names the server it came from, and a build when it names none and its product is DacFx's build task. DacFx's API, which
 community SDKs build with, writes the same `Origin.xml` for an extract it loads and writes again as for a model of scripts, so
 its packages, like any that say neither, are read as each rule's stricter side: a build for checks, an extract for keys.

@@ -5,6 +5,7 @@ using Haruspex.SqlServer.Inference;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Sources;
 using Haruspex.SqlServer.Sources.Dacpacs;
+using Haruspex.SqlServer.Sources.Projects;
 
 namespace Haruspex.Tests.Sources;
 
@@ -110,6 +111,40 @@ public class DacpacEquivalenceTests
         Assert.NotEmpty(read.Tables.SelectMany(t => t.UniqueKeys));
         AssertSame(IrInference.Infer(folder, procedures).Value, IrInference.Infer(package.Model, procedures).Value, map, zod: false);
         Assert.Empty(map.Unmapped);
+    }
+
+    /// <summary>
+    /// The aviary project's triggers on the database: one turns a check off, one writes a table, one rolls back, and one returns
+    /// rows but is disabled. Its scripts and its package hold one <c>ON ALL SERVER</c> too, which an extract never does, since the
+    /// trigger is the server's: so the extract's IR is compared with that of the scripts without it, and what it changes is said
+    /// here.
+    /// </summary>
+    [Fact]
+    public void The_aviary_s_ddl_triggers_give_one_ir_from_its_scripts_its_project_its_build_and_its_extract()
+    {
+        var folder = Path.Combine(Packages, "projects", "aviary");
+        var build = Path.Combine(Packages, "aviary", "aviary.dacpac");
+        var extract = Path.Combine(Packages, "versions", "aviary-extract.dacpac");
+        var built = DacpacReader.Read(build);
+        var extracted = DacpacReader.Read(extract);
+        var scripts = SqlScriptFolder.Read(folder).Model.WithSettings(built.Model.Settings!).WithDeclaredCollation(built.Model.DefaultCollation);
+        var project = SqlProjectReader.Read(Path.Combine(folder, "aviary.sqlproj"));
+        var procedures = scripts.Procedures.Select(p => p.Name).ToList();
+        IrDocument Infer(DatabaseModel model) => IrInference.Infer(model, procedures).Value;
+
+        Assert.Equal([], built.Diagnostics);
+        Assert.Equal([], extracted.Diagnostics);
+        Assert.Equal([], project.Diagnostics);
+        Assert.Equal(IrJsonWriter.Write(Infer(scripts)), IrJsonWriter.Write(Infer(project.Model)));
+        AssertSame(Infer(scripts), Infer(built.Model), new PackageLocationMap(scripts, folder, build), zod: false);
+
+        Assert.Equal(["watch_logins"], scripts.DdlTriggers.Select(t => t.Name).Except(extracted.Model.DdlTriggers.Select(t => t.Name)));
+        var files = Directory.EnumerateFiles(folder, "*.sql", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(folder, f)).Where(f => Path.GetFileName(f) != "server.sql");
+        var ofTheDatabase = SqlScriptFolder.Read(folder, files).Model.WithSettings(extracted.Model.Settings!).WithDeclaredCollation(extracted.Model.DefaultCollation);
+        AssertSame(Infer(ofTheDatabase), Infer(extracted.Model), new PackageLocationMap(ofTheDatabase, folder, extract), zod: false);
+
+        // The trigger on the server changes nothing that any procedure here is said to return.
+        Assert.Equal(IrJsonWriter.Write(Infer(ofTheDatabase)), IrJsonWriter.Write(Infer(scripts)));
     }
 
     [Fact]

@@ -150,6 +150,7 @@ public sealed class DatabaseModel
             XmlSchemaCollections = XmlSchemaCollections,
             Sequences = Sequences,
             Assemblies = Assemblies,
+            DdlTriggers = DdlTriggers,
         };
 
     /// <summary>The XML schema collections, in source order: what a typed <c>xml</c> column, variable or parameter is bound to.</summary>
@@ -202,6 +203,16 @@ public sealed class DatabaseModel
 
     /// <summary>The assembly with this name, matched without case as the server matches an assembly's name; or null.</summary>
     public ClrAssembly? FindAssembly(string name) => assemblies.GetValueOrDefault(name);
+
+    /// <summary>
+    /// The triggers on the database or the server that the source defines, in source order. A name may appear more than once, as a
+    /// DML trigger's may (see the constructor).
+    /// </summary>
+    public IReadOnlyList<DdlTrigger> DdlTriggers
+    {
+        get;
+        init => field = [.. (value ?? throw new ArgumentNullException(nameof(value))).OrderBy(t => t.Span, SourceSpan.InSourceOrder)];
+    } = [];
 
     /// <summary>
     /// Every extended property the source sets, in the order read: what the descriptions are found in, once the config file

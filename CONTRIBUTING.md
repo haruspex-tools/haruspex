@@ -253,7 +253,7 @@ split into parts along the constructs it covers. The families today:
 | Calls | `ExecTests` | `ExecObservationTests` | `tests/fixtures/calls` | "Calls" |
 | Numbered procedures | `NumberedProcedureTests` | `NumberedProcedureObservationTests` | none | "Calls", [decision 0213](docs/decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md) |
 | Refinement | `RefinementTests` | `RefinementObservationTests` | `tests/fixtures/refine` | "Refinement" |
-| Writes | `DmlTests` | `DmlObservationTests` | `tests/fixtures/dml` | "DML", "Triggers", "Cursors" |
+| Writes | `DmlTests` | `DmlObservationTests`, `DdlTriggerObservationTests` | `tests/fixtures/dml` | "DML", "Triggers", "Cursors" |
 | APPLY and views | `ApplyViewTests` | `ApplyViewObservationTests` | `tests/fixtures/apply` | "APPLY", "Views" |
 | PIVOT and UNPIVOT | `PivotTests` | `PivotObservationTests` | `tests/fixtures/pivots` | "PIVOT and UNPIVOT" |
 | Expressions | `ExpressionTests` | `ExpressionObservationTests`, `BitwiseGridTests` | `tests/fixtures/tabs` | "Expressions" |

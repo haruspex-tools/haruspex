@@ -118,6 +118,7 @@ public static class DescriptionFinder
             XmlSchemaCollections = model.XmlSchemaCollections,
             Sequences = model.Sequences,
             Assemblies = model.Assemblies,
+            DdlTriggers = model.DdlTriggers,
             Descriptions = descriptions,
         };
 

@@ -4,7 +4,7 @@ namespace Haruspex.SqlServer.Model;
 
 /// <summary>
 /// A DML trigger: on a table or a view, for some of <c>INSERT</c>, <c>UPDATE</c> and <c>DELETE</c>. DDL and logon triggers
-/// are not recorded: no statement a procedure's DML runs fires them.
+/// are another kind (<see cref="DdlTrigger"/>): no DML fires them.
 /// </summary>
 /// <param name="Name">Its name, in its table's schema.</param>
 /// <param name="Span">Where its definition is.</param>

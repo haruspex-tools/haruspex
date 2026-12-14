@@ -76,6 +76,9 @@ internal sealed class SchemaDeclarations
     /// <summary>Every definition of every DML trigger, in the order read.</summary>
     public List<Trigger> Triggers { get; } = [];
 
+    /// <summary>Every definition of every trigger on the database or the server, in the order read.</summary>
+    public List<DdlTrigger> DdlTriggers { get; } = [];
+
     /// <summary>The foreign keys with an action, in the order read.</summary>
     public List<CascadingKey> CascadingKeys { get; } = [];
 
@@ -130,7 +133,7 @@ internal sealed class SchemaDeclarations
         !Diagnostics.Any(d => d.IsError)
         && Tables.Count == 0 && TableChanges.Count == 0 && PeriodDrops.Count == 0 && AddedKeys.Count == 0 && FullTextKeys.Count == 0 && UserTypes.Count == 0
         && Procedures.Count == 0 && ProcedureChanges.Count == 0 && OtherNumbers.Count == 0 && Functions.Count == 0 && FunctionChanges.Count == 0
-        && Views.Count == 0 && Synonyms.Count == 0 && ConditionalSynonyms.Count == 0 && Triggers.Count == 0
+        && Views.Count == 0 && Synonyms.Count == 0 && ConditionalSynonyms.Count == 0 && Triggers.Count == 0 && DdlTriggers.Count == 0
         && CascadingKeys.Count == 0 && Enforcement.Count == 0 && MaskChanges.Count == 0 && KeyDisables.Count == 0
         && Deployed.Count == 0 && UnreadDeployments.Count == 0 && ExtendedProperties.Count == 0
         && XmlSchemaCollections.Count == 0 && XmlSchemaAdditions.Count == 0 && Sequences.Count == 0
@@ -363,6 +366,7 @@ internal sealed class SchemaDeclarations
             XmlSchemaCollections = [.. XmlSchemaCollections.Values.Select(WithAdditions)],
             Sequences = [.. Sequences.Values],
             Assemblies = [.. Assemblies.Values.Select(a => AlteredAssemblies.Contains(a.Name, StringComparer.OrdinalIgnoreCase) ? a with { Definition = null } : a)],
+            DdlTriggers = DdlTriggers,
         };
     }
 

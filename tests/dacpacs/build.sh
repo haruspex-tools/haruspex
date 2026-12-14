@@ -15,7 +15,7 @@
 #   tests/dacpacs/build.sh legacy               the legacy SSDT projects in projects/ (mill), as Visual Studio writes them
 #   tests/dacpacs/build.sh ssdt                 WideWorldImporters from its own legacy SSDT project file
 #   tests/dacpacs/build.sh versions             the orders fixture under older Microsoft.Build.Sql versions
-#   tests/dacpacs/build.sh extract              atelier and orders deployed and extracted again; needs SqlPackage on the
+#   tests/dacpacs/build.sh extract              atelier, orders and aviary deployed and extracted again; needs SqlPackage on the
 #                                               PATH, HARUSPEX_TEST_SQLSERVER, a server of your own, and SQLCMD (extract())
 #   tests/dacpacs/build.sh clr                  the CLR assembly compiled, and the script that deploys it written
 #   tests/dacpacs/build.sh shapes               the package in master.dacpac's shape, zipped from its hand-written model.xml
@@ -109,6 +109,7 @@ projects() {
   build "$work/projects/orchard" orchard "$out/orchard"
   build "$work/projects/gauge" gauge "$out/gauge"
   build "$work/projects/turnstile" turnstile "$out/turnstile"
+  build "$work/projects/aviary" aviary "$out/aviary"
 }
 
 # A legacy SSDT project builds with Visual Studio's SSDT on Windows. Here it builds with Microsoft.Build.Sql's own copy of the
@@ -186,15 +187,16 @@ versions() {
 # primary key or unique constraint whose index is disabled says nothing (decision 0120). So before atelier is extracted, the
 # indexes of a nonclustered primary key (pk_shelf), a unique constraint (uq_kiln_serial) and a unique index created apart
 # (ix_kiln_serial_peak) are disabled, by $SQLCMD: a sqlcmd command line that reaches the same server. Each package is deployed
-# to a database of its own and extracted.
+# to a database of its own and extracted. aviary's trigger ON ALL SERVER is left out of the deployment, since it would be the
+# whole server's; an extract of a database holds none either way.
 extract() {
   : "${HARUSPEX_TEST_SQLSERVER:?set HARUSPEX_TEST_SQLSERVER to a server of your own}"
   : "${SQLCMD:?set SQLCMD to a sqlcmd command line that reaches the same server, such as docker exec -e SQLCMDPASSWORD <container> /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa}"
-  for package in "$out/atelier/atelier.dacpac" "$out/fixtures/orders.dacpac"; do
+  for package in "$out/atelier/atelier.dacpac" "$out/fixtures/orders.dacpac" "$out/aviary/aviary.dacpac"; do
     local name database
     name="$(basename "$package" .dacpac)"
     database="haruspex_dacpac_$name"
-    sqlpackage /a:Publish /sf:"$package" /tcs:"$HARUSPEX_TEST_SQLSERVER;Initial Catalog=$database" > /dev/null
+    sqlpackage /a:Publish /sf:"$package" /tcs:"$HARUSPEX_TEST_SQLSERVER;Initial Catalog=$database" /p:ExcludeObjectTypes=ServerTriggers > /dev/null
     if [ "$name" = atelier ]; then
       $SQLCMD -d "$database" -b -Q "ALTER INDEX pk_shelf ON studio.shelf DISABLE; ALTER INDEX uq_kiln_serial ON studio.kiln DISABLE; ALTER INDEX ix_kiln_serial_peak ON studio.kiln DISABLE;"
     fi
