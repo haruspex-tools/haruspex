@@ -538,6 +538,25 @@ public partial class MssqlEmitterTests
         Assert.Contains(why, refusal.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A function can't take the name of a schema the module imports, and it imports the schema of another's <c>OUTPUT</c> parameters only where it
+    /// reads one back. An <c>xml</c> one with a default is left out of its function, so nothing is read and the name is free.
+    /// </summary>
+    [Fact]
+    public void A_function_may_be_named_as_the_schema_of_output_parameters_that_are_all_left_out()
+    {
+        var other = Procedure("getOutputSchema", [], Rows);
+        var xml = Parameter("@doc", new IrScalar(IrScalarKind.Xml, null, "xml"), hasDefault: true, output: true);
+
+        var planned = MssqlEmitter.Emit(Document(Procedure("get", [xml], Rows), other));
+        Assert.Equal([MssqlCodes.OutputCannotBeReceived], planned.Diagnostics.Select(d => d.Code));
+        Assert.Contains("export async function getOutputSchema(db: Queryable)", planned.Expected(), StringComparison.Ordinal);
+
+        // With one that is read back beside it, the schema is imported and the name is taken.
+        var refused = MssqlEmitter.Emit(Document(Procedure("get", [xml, Parameter("@total", Int, output: true)], Rows), other));
+        Assert.Contains(refused.Diagnostics, d => d.Code == MssqlCodes.FunctionNameTaken && d.Message.Contains("getOutputSchema, which is a name the module imports", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void A_function_named_as_its_own_results_type_is_not_refused() =>
 

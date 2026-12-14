@@ -9,6 +9,7 @@ using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Zod;
 using Haruspex.Ir;
 using Haruspex.Tests.Emit.Types;
+using Haruspex.Tests.Emit.TypeScript;
 
 namespace Haruspex.Tests.Fixtures;
 
@@ -231,6 +232,19 @@ public class EmitCheckTests
             Path.Combine(generated, "left-out.mssql.ts"),
             MssqlEmitter.Emit(LeftOut(), new MssqlOptions { SchemaModule = "./left-out.zod.js", IsReserved = TypeScriptNames.IsReserved }).Expected());
         WriteValibot(generated, "left-out", LeftOut(), package == RepositoryPaths.EmitCheck);
+
+        // Text that would break a module at each place it is written, were it not made safe there. It is only compiled: a double quote
+        // between single quotes is written \", which is right, and which the lint finds needless.
+        if (package == RepositoryPaths.EmitCheck)
+        {
+            var awkward = AwkwardNamesTests.Document(new IrScalar(IrScalarKind.Number, IrFormat.Int32, "int"));
+            File.WriteAllText(Path.Combine(generated, "awkward.zod.ts"), ZodEmitter.Emit(awkward).Expected());
+            File.WriteAllText(
+                Path.Combine(generated, "awkward.mssql.ts"),
+                MssqlEmitter.Emit(awkward, new MssqlOptions { SchemaModule = "./awkward.zod.js", IsReserved = TypeScriptNames.IsReserved }).Expected());
+            WriteValibot(generated, "awkward", awkward, parity: true);
+            WriteTypes(generated, "awkward", awkward, equality: true);
+        }
 
         // Procedures named as the module's own helpers and the global types it writes, which must still compile.
         File.WriteAllText(Path.Combine(generated, "names.zod.ts"), ZodEmitter.Emit(HelperNames()).Expected());

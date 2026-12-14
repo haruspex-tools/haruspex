@@ -129,6 +129,13 @@ public partial class FunctionObservationTests
                 """));
         }
 
+        // And its own definition fills a table that declares each of them NOT NULL, so a row with a NULL would be an error.
+        Assert.Contains(
+            $"returns @tab table({Described.Replace(",", " NOT NULL,", StringComparison.Ordinal)} NOT NULL)",
+            (await Read(scratch, "SELECT REPLACE(REPLACE(REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'sys.fn_virtualfilestats')), NCHAR(13), N''), NCHAR(10), N''), NCHAR(9), N'') AS d;"))
+                .Replace(", ", ",", StringComparison.Ordinal),
+            StringComparison.OrdinalIgnoreCase);
+
         // Every kind of file a server on Linux can hold: two data files in two filegroups, two log files, and the container a
         // memory-optimised filegroup keeps its files in, which the server calls FILESTREAM, with a table of it filled. The container
         // has no row. A FILESTREAM filegroup proper needs Windows, and was not observed.

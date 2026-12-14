@@ -3891,8 +3891,9 @@ user and a server audit the tests make and drop, and in `FunctionObservationTest
   The wrong number of arguments (313, 8144) or a column list (317) is unknown. No key is claimed.
 - **`fn_virtualfilestats(database, file)`** gives twelve columns: the numbers of the database and the file, each a `smallint`; a
   time stamp, the reads, writes, bytes and waits counted since the server started, and the file's size, nine in all, each a `bigint`; and the file's handle,
-  a `varbinary(8)`. The server describes each as never null, and none was in the row of a data file, a log file, a file of
-  `tempdb` or a database snapshot's. The container of a memory-optimised filegroup has no row, nor has a file or a database that
+  a `varbinary(8)`. None is ever null: the server describes each so, the function's own definition
+  (`OBJECT_DEFINITION(OBJECT_ID('sys.fn_virtualfilestats'))`) fills a table that declares each `NOT NULL`, and none was null in the
+  row of a data file, a log file, a file of `tempdb` or a database snapshot's. The container of a memory-optimised filegroup has no row, nor has a file or a database that
   isn't there. A FILESTREAM filegroup, which needs Windows, was not observed; it is the kind of file the server takes that
   container for. A caller without the permission gets an error (297)
   (`Fn_virtualfilestats_gives_twelve_columns_never_null_for_every_kind_of_file_it_has_a_row_for`).
