@@ -58,6 +58,10 @@ less of it, though a writer that escapes them keeps them. A greatest length read
 escaped character takes six characters of a `varchar(n)` parameter's text, or twelve for one outside the Basic Multilingual Plane,
 so a value fits fewer of them; the check refuses it before it is sent, rather than letting the server cut it short.
 
+**How it is escaped** (14 Dec 2026). A helper the module defines once, `escapedJson`, finds each string by its quotes. It was an expression written at
+each parameter, whose regular expression had a repeated group over each string: one of some 10 million characters overflowed the JavaScript engine's stack, so a value
+the parameter could take threw an error rather than being sent. The text written is the same (`EscapedJsonTests`). Only a module with such a parameter has the helper.
+
 **In the code:** `CodePageText` in the inference, used by `DeclaredColumns`, `DeclaredParameters`, `Typer.Converted` and
-`JsonLiterals`; `ParameterLowering.Sent` and `ZodExpression.JsonSent` in the Zod emitter; `CodePageTextTests`,
+`JsonLiterals`; `ParameterLowering.Sent` and `ZodExpression.JsonSent` in the Zod emitter; `TypeScriptHelpers.EscapedJsonHelper`; `CodePageTextTests`,
 `CodePageReadTests`, `ZodParametersTests`, `CodePageObservationTests` and `MssqlFunctionTests`.

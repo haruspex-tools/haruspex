@@ -25,7 +25,7 @@ internal static class ZodLowering
         var placed = Placed(plan);
         List<ZodDeclaration> declarations = [.. placed.Select(p => p.Declaration)];
         var header = Header(plan.Document.Source, plan.Document.Version, declarations, LeavesOutNullKeys(plan.Document, placed.SelectMany(p => p.Types)));
-        return new ZodModule([.. header], plan.Imports, UsesJsonText(declarations), [.. declarations], plan.Document.Folds, UsesMultipleOf(declarations), UsesJsonType(declarations), RefusesJsonType(declarations));
+        return new ZodModule([.. header], plan.Imports, UsesJsonText(declarations), [.. declarations], plan.Document.Folds, UsesMultipleOf(declarations), UsesJsonType(declarations), RefusesJsonType(declarations), EscapesJson(declarations));
     }
 
     /// <summary>
@@ -46,6 +46,10 @@ internal static class ZodLowering
     /// <summary>Whether a declaration checks JSON text for what the <c>json</c> type refuses, text a caller writes or text that may pass its limits, so that the module defines the helper the check calls.</summary>
     internal static bool RefusesJsonType(IEnumerable<ZodDeclaration> declarations) =>
         declarations.SelectMany(d => ZodParts.Within(d.Schema)).Any(e => e is JsonTypeRefusesNothing or JsonTypeRefusal or JsonTypeKeeps { Limits: true } or JsonTypeChange { Limits: true });
+
+    /// <summary>Whether a declaration sends JSON text to a <c>char</c> or <c>varchar</c> parameter, so that the module defines the helper that escapes it.</summary>
+    internal static bool EscapesJson(IEnumerable<ZodDeclaration> declarations) =>
+        declarations.SelectMany(d => ZodParts.Within(d.Schema)).Any(e => e is JsonSent { Escaped: true });
 
     /// <summary>
     /// The plan's every entry as declarations, in the module's order, each with what it rests on, which decides the file it goes

@@ -20,6 +20,12 @@ internal static class TypeScriptModuleNames
     /// </summary>
     public const string JsonTypeRefusalHelperName = "jsonTypeRefuses";
 
+    /// <summary>
+    /// The name of the helper that writes JSON text for a <c>char</c> or <c>varchar</c> parameter, which no imported name may take. It
+    /// binds no type.
+    /// </summary>
+    public const string EscapedJsonHelperName = "escapedJson";
+
     /// <summary>The name the step helper binds in the module, which no imported name may take. It binds no type.</summary>
     public const string MultipleOfHelperName = "isMultipleOf";
 

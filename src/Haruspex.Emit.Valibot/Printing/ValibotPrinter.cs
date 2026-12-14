@@ -114,6 +114,8 @@ internal static class ValibotPrinter
             output.Append(TypeScriptHelpers.JsonTypeHelper);
         if (module.JsonTypeRefusalHelper)
             output.Append(TypeScriptHelpers.JsonTypeRefusalHelper);
+        if (module.EscapedJsonHelper)
+            output.Append(TypeScriptHelpers.EscapedJsonHelper);
         if (module.JsonValue is { } jsonValue)
             output.Append(JsonValueHelper(jsonValue));
         if (module.Folds is { Count: > 0 } folds)
@@ -277,7 +279,7 @@ internal static class ValibotPrinter
             ValibotExpression.JsonObject obj => JsonObject(obj.Values.Path),
             ValibotExpression.JsonText text => ValibotModule.JsonTextHelperName + "(() => " + Expression(text.Content) + ")",
             ValibotExpression.JsonSent sent => ValibotModule.ValibotName + ".pipe(" + Expression(sent.Content) + ", " + ValibotModule.ValibotName + ".transform((value) => "
-                + (sent.Escaped ? TypeScriptHelpers.EscapedJson : "JSON.stringify(value)") + "), " + Expression(sent.Fits) + ")",
+                + (sent.Escaped ? ValibotModule.EscapedJsonHelperName + "(JSON.stringify(value))" : "JSON.stringify(value)") + "), " + Expression(sent.Fits) + ")",
             ValibotExpression.Noted noted => Expression(noted.Expression),
             ValibotExpression.Number number => JavaScriptNumbers.Literal(number.Value),
             ValibotExpression.Text text => DoubleQuoted(text.Value),
