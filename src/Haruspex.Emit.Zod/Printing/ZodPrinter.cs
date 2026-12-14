@@ -67,6 +67,8 @@ internal static class ZodPrinter
             output.Append(TypeScriptHelpers.JsonTypeHelper);
         if (module.JsonTypeRefusalHelper)
             output.Append(TypeScriptHelpers.JsonTypeRefusalHelper);
+        if (module.EscapedJsonHelper)
+            output.Append(TypeScriptHelpers.EscapedJsonHelper);
         if (module.Folds is { Count: > 0 } folds)
         {
             output.Append(TypeScriptHelpers.CanonicalHelper).Append("const folds = {\n");
@@ -121,7 +123,7 @@ internal static class ZodPrinter
             ZodExpression.Union union => ZodModule.ZodName + ".union([" + List(union.Variants) + "])",
             ZodExpression.ObjectSchema obj => ObjectSchema(obj),
             ZodExpression.JsonText text => ZodModule.JsonTextHelperName + "(() => " + Expression(text.Content) + ")",
-            ZodExpression.JsonSent sent => Expression(sent.Content) + ".transform((value) => " + (sent.Escaped ? TypeScriptHelpers.EscapedJson : "JSON.stringify(value)") + ").pipe(" + Expression(sent.Fits) + ")",
+            ZodExpression.JsonSent sent => Expression(sent.Content) + ".transform((value) => " + (sent.Escaped ? ZodModule.EscapedJsonHelperName + "(JSON.stringify(value))" : "JSON.stringify(value)") + ").pipe(" + Expression(sent.Fits) + ")",
             ZodExpression.Noted noted => Expression(noted.Expression),
             ZodExpression.Number number => JavaScriptNumbers.Literal(number.Value),
             ZodExpression.Text text => DoubleQuoted(text.Value),

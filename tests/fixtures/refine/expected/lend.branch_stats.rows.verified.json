@@ -1,0 +1,31 @@
+{
+  "procedure": "lend.branch_stats",
+  "runs": [
+    {
+      "run": "branch_stats",
+      "results": [
+        {
+          "columns": [{ "name": "branch_id", "type": "int" }, { "name": "name", "type": "nvarchar(40)" }, { "name": "city", "type": "nvarchar(40)" }, { "name": "loans", "type": "bigint" }, { "name": "borrowers", "type": "bigint" }, { "name": "first_borrower", "type": "int" }, { "name": "first_shelf", "type": "varchar(8)" }],
+          "rows": [
+            [1, "Central", "Riverton", 3, 2, 1, "A1"],
+            [3, "Hillside", "Oakfield", 1, 1, 2, null],
+            [4, "Meadow", "Fairview", 0, 0, null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "branch_stats, no loans",
+      "results": [
+        {
+          "columns": [{ "name": "branch_id", "type": "int" }, { "name": "name", "type": "nvarchar(40)" }, { "name": "city", "type": "nvarchar(40)" }, { "name": "loans", "type": "bigint" }, { "name": "borrowers", "type": "bigint" }, { "name": "first_borrower", "type": "int" }, { "name": "first_shelf", "type": "varchar(8)" }],
+          "rows": [
+            [1, "Central", "Riverton", 0, 0, null, "A1"],
+            [3, "Hillside", "Oakfield", 0, 0, null, null],
+            [4, "Meadow", "Fairview", 0, 0, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

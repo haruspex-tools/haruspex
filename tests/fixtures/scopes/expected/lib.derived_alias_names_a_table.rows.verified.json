@@ -1,0 +1,18 @@
+{
+  "procedure": "lib.derived_alias_names_a_table",
+  "runs": [
+    {
+      "run": "derived_alias_names_a_table",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "last_on", "type": "date" }],
+          "rows": [
+            [1, "2026-10-15"],
+            [2, "2026-10-05"],
+            [3, "2026-10-21"]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "procedure": "assay.attempted_readings",
+  "runs": [
+    {
+      "run": "attempted_readings",
+      "results": [
+        {
+          "columns": [{ "name": "sample_id", "type": "int" }, { "name": "attempted_2dp", "type": "decimal(10,2)" }, { "name": "attempted_4dp", "type": "decimal(12,4)" }],
+          "rows": [
+            [1, 1.23, 2.5000],
+            [2, 0.50, 1.0000]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "attempted_readings, rounding fails",
+      "results": [
+        {
+          "columns": [{ "name": "sample_id", "type": "int" }, { "name": "attempted_2dp", "type": "decimal(10,2)" }, { "name": "attempted_4dp", "type": "decimal(12,4)" }],
+          "rows": [
+            [1, null, 2.5000],
+            [2, null, 1.0000]
+          ]
+        }
+      ]
+    }
+  ]
+}

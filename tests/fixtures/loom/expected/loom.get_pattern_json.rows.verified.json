@@ -1,0 +1,23 @@
+{
+  "procedure": "loom.get_pattern_json",
+  "runs": [
+    {
+      "run": "get_pattern_json, with notes",
+      "results": [
+        { "json": "{\"pattern_id\":1,\"draft\":\"<draft shafts=\\\"4\\\" sett=\\\"12.5\\\" title=\\\"Twill\\\"><threading><end colour=\\\"indigo\\\"\\/><end colour=\\\"white\\\"\\/><\\/threading><treadling\\/><\\/draft>\",\"notes\":\"<notes by=\\\"Ada\\\"\\/>\"}" }
+      ]
+    },
+    {
+      "run": "get_pattern_json, no notes",
+      "results": [
+        { "json": "{\"pattern_id\":3,\"draft\":\"<draft shafts=\\\"2\\\"><threading><end\\/><\\/threading><\\/draft>\",\"notes\":null}" }
+      ]
+    },
+    {
+      "run": "get_pattern_json, no such pattern",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

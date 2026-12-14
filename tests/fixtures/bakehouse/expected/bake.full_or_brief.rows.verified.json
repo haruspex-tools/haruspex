@@ -1,0 +1,23 @@
+{
+  "procedure": "bake.full_or_brief",
+  "runs": [
+    {
+      "run": "full_or_brief, full",
+      "results": [
+        { "json": "[{\"id\":1,\"sales\":[{\"sale_id\":10,\"loaves\":3},{\"sale_id\":11,\"loaves\":1}]},{\"id\":2,\"sales\":[{\"sale_id\":12,\"loaves\":12}]},{\"id\":3}]" }
+      ]
+    },
+    {
+      "run": "full_or_brief, brief",
+      "results": [
+        { "json": "[{\"id\":1,\"sales\":[{\"sale_id\":10},{\"sale_id\":11}]},{\"id\":2,\"sales\":[{\"sale_id\":12}]},{\"id\":3}]" }
+      ]
+    },
+    {
+      "run": "full_or_brief, no shops",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

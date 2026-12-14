@@ -1,0 +1,106 @@
+{
+  "procedure": "parcels.parcel_paths",
+  "runs": [
+    {
+      "run": "parcel_paths",
+      "results": [
+        { "json": "[{\"parcel_id\":1,\"speed\":\"express\",\"signature\":\"true\",\"note\":\"Leave with the porter\",\"window_from\":\"09:00:00\",\"attempts\":\"2\",\"first_kind\":\"depot\",\"second_postcode\":\"AB1 2CD\",\"scanner\":\"S-4\",\"delivery_window\":{\"from\":\"09:00:00\",\"to\":\"12:00:00\"},\"tags\":[\"fragile\"]},{\"parcel_id\":2,\"speed\":\"standard\",\"signature\":\"false\",\"first_kind\":\"address\"},{\"parcel_id\":3,\"speed\":\"standard\",\"signature\":\"false\",\"first_kind\":\"depot\"},{\"parcel_id\":4,\"first_kind\":\"depot\"},{\"parcel_id\":5,\"speed\":\"express\",\"signature\":\"true\",\"note\":\"\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\",\"first_kind\":\"address\"}]" },
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "key", "type": "nvarchar(4000)" }, { "name": "type", "type": "tinyint" }],
+          "rows": [
+            [1, "attempts", 2],
+            [1, "note", 1],
+            [1, "signature", 3],
+            [1, "speed", 1],
+            [1, "window", 5],
+            [2, "signature", 3],
+            [2, "speed", 1],
+            [3, "note", 0],
+            [3, "signature", 3],
+            [3, "speed", 1],
+            [5, "note", 1],
+            [5, "signature", 3],
+            [5, "speed", 1]
+          ]
+        },
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "kind", "type": "varchar(7)" }, { "name": "depot", "type": "nvarchar(20)" }, { "name": "floor", "type": "int" }],
+          "rows": [
+            [1, "address", null, null],
+            [1, "depot", "North", null],
+            [2, "address", null, null],
+            [3, "depot", "South", null],
+            [4, "depot", "North", null],
+            [5, "address", null, 3]
+          ]
+        },
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "window_to", "type": "nvarchar(8)" }],
+          "rows": [
+            [1, "12:00:00"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "parcel_paths, the shortest note",
+      "results": [
+        { "json": "[{\"parcel_id\":1,\"speed\":\"express\",\"signature\":\"true\",\"note\":\"Leave with the porter\",\"window_from\":\"09:00:00\",\"attempts\":\"2\",\"first_kind\":\"depot\",\"second_postcode\":\"AB1 2CD\",\"scanner\":\"S-4\",\"delivery_window\":{\"from\":\"09:00:00\",\"to\":\"12:00:00\"},\"tags\":[\"fragile\"]},{\"parcel_id\":2,\"speed\":\"standard\",\"signature\":\"false\",\"note\":\"x\",\"first_kind\":\"address\"},{\"parcel_id\":3,\"speed\":\"standard\",\"signature\":\"false\",\"first_kind\":\"depot\"},{\"parcel_id\":4,\"first_kind\":\"depot\"},{\"parcel_id\":5,\"speed\":\"express\",\"signature\":\"true\",\"note\":\"\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00\",\"first_kind\":\"address\"}]" },
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "key", "type": "nvarchar(4000)" }, { "name": "type", "type": "tinyint" }],
+          "rows": [
+            [1, "attempts", 2],
+            [1, "note", 1],
+            [1, "signature", 3],
+            [1, "speed", 1],
+            [1, "window", 5],
+            [2, "note", 1],
+            [2, "signature", 3],
+            [2, "speed", 1],
+            [3, "note", 0],
+            [3, "signature", 3],
+            [3, "speed", 1],
+            [5, "note", 1],
+            [5, "signature", 3],
+            [5, "speed", 1]
+          ]
+        },
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "kind", "type": "varchar(7)" }, { "name": "depot", "type": "nvarchar(20)" }, { "name": "floor", "type": "int" }],
+          "rows": [
+            [1, "address", null, null],
+            [1, "depot", "North", null],
+            [2, "address", null, null],
+            [3, "depot", "South", null],
+            [4, "depot", "North", null],
+            [5, "address", null, 3]
+          ]
+        },
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "window_to", "type": "nvarchar(8)" }],
+          "rows": [
+            [1, "12:00:00"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "parcel_paths, no parcels",
+      "results": [
+        { "json": null },
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "key", "type": "nvarchar(4000)" }, { "name": "type", "type": "tinyint" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "kind", "type": "varchar(7)" }, { "name": "depot", "type": "nvarchar(20)" }, { "name": "floor", "type": "int" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "window_to", "type": "nvarchar(8)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

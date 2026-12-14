@@ -1,0 +1,18 @@
+{
+  "procedure": "lib.exists_and_in",
+  "runs": [
+    {
+      "run": "exists_and_in",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "email", "type": "varchar(80)" }],
+          "rows": [
+            [1, "ada@example.test"],
+            [2, null],
+            [3, "cy@example.test"]
+          ]
+        }
+      ]
+    }
+  ]
+}

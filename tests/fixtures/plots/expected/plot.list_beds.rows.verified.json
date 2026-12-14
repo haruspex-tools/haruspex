@@ -1,0 +1,19 @@
+{
+  "procedure": "plot.list_beds",
+  "runs": [
+    {
+      "run": "list_beds",
+      "results": [
+        {
+          "columns": [{ "name": "bed_id", "type": "int" }, { "name": "name", "type": "nvarchar(40)" }, { "name": "area_m2", "type": "decimal(6,2)" }, { "name": "soil", "type": "varchar(5)" }, { "name": "sowings", "type": "int" }],
+          "rows": [
+            [1, "North", 12.50, "clay", 2],
+            [2, "South", null, "loam", 0],
+            [3, "Shed side", 3.00, "sand", 1],
+            [4, "Pond edge", null, "clay", 1]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -58,6 +58,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR1022](HAR1022.md) | error | Names that differ only in case |
 | [HAR1023](HAR1023.md) | error | Two of the source's folders hold the same scripts |
 | [HAR1024](HAR1024.md) | note | A description that isn't read |
+| [HAR1025](HAR1025.md) | warning | A numbered procedure that isn't read |
 
 ## Inference
 

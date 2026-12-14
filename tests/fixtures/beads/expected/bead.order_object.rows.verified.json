@@ -1,0 +1,35 @@
+{
+  "procedure": "bead.order_object",
+  "runs": [
+    {
+      "run": "order_object, lines, gifts alike and both channels",
+      "results": [
+        { "json": "{\"id\":1,\"card\":{\"orderId\":1,\"ref\":\"BD-0001\",\"lines\":[{\"lineId\":10,\"qty\":2,\"price\":0.50},{\"lineId\":11,\"qty\":1,\"price\":12.00},{\"lineId\":12,\"qty\":30,\"price\":-1.25}],\"channels\":{\"retail\":true,\"trade\":true}},\"lineByGift\":{\"0\":10,\"1\":11,\"0\":12},\"twice\":{\"n\":1,\"n\":1}}" }
+      ]
+    },
+    {
+      "run": "order_object, no lines and no channel",
+      "results": [
+        { "json": "{\"id\":2,\"card\":{\"orderId\":2,\"ref\":\"BD-0002\",\"lines\":[],\"channels\":{}},\"lineByGift\":{},\"twice\":{\"n\":1,\"n\":2}}" }
+      ]
+    },
+    {
+      "run": "order_object, one line and retail",
+      "results": [
+        { "json": "{\"id\":3,\"card\":{\"orderId\":3,\"ref\":\"BD-0003\",\"lines\":[{\"lineId\":20,\"qty\":5,\"price\":99999.99}],\"channels\":{\"retail\":true}},\"lineByGift\":{\"1\":20},\"twice\":{\"n\":1,\"n\":3}}" }
+      ]
+    },
+    {
+      "run": "order_object, trade",
+      "results": [
+        { "json": "{\"id\":4,\"card\":{\"orderId\":4,\"ref\":\"BD-0004\",\"lines\":[],\"channels\":{\"trade\":true}},\"lineByGift\":{},\"twice\":{\"n\":1,\"n\":4}}" }
+      ]
+    },
+    {
+      "run": "order_object, no such order",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

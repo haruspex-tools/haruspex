@@ -1,0 +1,19 @@
+{
+  "procedure": "lib.alias_reused_inside",
+  "runs": [
+    {
+      "run": "alias_reused_inside",
+      "results": [
+        {
+          "columns": [{ "name": "title", "type": "nvarchar(80)" }, { "name": "pages", "type": "smallint" }],
+          "rows": [
+            ["Atlas", 320],
+            ["Codex", 90],
+            ["Diary", 150],
+            ["Ephemeris", 60]
+          ]
+        }
+      ]
+    }
+  ]
+}

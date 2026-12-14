@@ -144,6 +144,10 @@ examples of what 0.1.0 does, not all of it:
 - **JSON text the application writes** for a `json` parameter, or for a `json` column of a table type, is checked before the call,
   and most of what SQL Server was seen to refuse is refused there, such as the number `1e30`
   ([decision 0203](decisions/0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md)).
+- **A few plain numbers from 1e21 up**, in the JSON of a `json` parameter, are refused where they went through before. SQL Server's `json` type stored each
+  as a slightly different number without an error: `3.8e+22` as `3.7999999999999996e+22`. The application gets an error that names the number, and nothing is sent.
+  To keep such a value exactly, send it as text in the JSON (`"38000000000000000000000"`) or in a parameter and column of its own, such as a `decimal(38,0)`. Either
+  changes the procedure that reads it ([decision 0214](decisions/0214-a-json-number-is-judged-by-what-the-type-keeps-of-it.md)).
 - **A number for a `decimal`, `money` or `smallmoney`** is refused when it has more places than the type or is outside its range, however
   small the difference. So a value read from a row at a scale of 23 or more may be refused when it is sent back
   ([decision 0202](decisions/0202-a-decimal-sent-is-held-to-its-places-exactly.md)).
@@ -161,6 +165,14 @@ examples of what 0.1.0 does, not all of it:
     ([decision 0208](decisions/0208-an-output-parameter-that-can-t-be-received-is-left-out-where-it-has-a-default.md)). A caller that gives one no longer compiles.
   - **A `json` one with a default changes what its function returns.** `output` has no key for it, and where it was the only `OUTPUT` parameter there is no `output`: a function that returned
     `{ result, output }` returns the result itself.
+- **A parameter written `= DEFAULT`** has NULL as its default. So where the procedure refuses NULL, the parameter must now be given, as one written
+  `= NULL` must. A call that leaves it out no longer compiles, and it always failed on the server
+  ([decision 0161](decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)).
+- **A numbered procedure** is read as its number 1 alone, and each other number (`get_order;2`) gives a warning ([HAR1025](diagnostics/HAR1025.md),
+  [decision 0213](decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md)).
+  - **One whose number 1 isn't in the source** has no function now. It had one with another number's parameters and results. Add the script that creates number 1.
+  - **A procedure that runs `EXEC get_order;2`** has unknown results there, where it had number 1's.
+  - **A source that creates both numbers** is read, where it stopped the run.
 - **A procedure whose function would be named `clockTime`**, such as `clock_time`, is refused, since the module now uses that name itself,
   and nothing is written. Give the function another name in the config file ([HAR5201](diagnostics/HAR5201.md)).
 

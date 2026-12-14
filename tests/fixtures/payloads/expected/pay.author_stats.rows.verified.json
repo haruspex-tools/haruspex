@@ -1,0 +1,17 @@
+{
+  "procedure": "pay.author_stats",
+  "runs": [
+    {
+      "run": "author_stats",
+      "results": [
+        { "json": "[{\"authorId\":-2147483648,\"bookIds\":[-2147483648,2147483647],\"prices\":{\"ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttté\":9999999.99,\"Thin\":0.00}},{\"authorId\":4,\"bookIds\":[6],\"prices\":{\"Unreviewed\":1.00}},{\"authorId\":2147483647,\"bookIds\":[5],\"prices\":{\"Middle\":12.50}}]" }
+      ]
+    },
+    {
+      "run": "author_stats, no books",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

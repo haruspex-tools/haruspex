@@ -1,0 +1,24 @@
+{
+  "procedure": "kennel.rollup_and_having",
+  "runs": [
+    {
+      "run": "rollup_and_having",
+      "results": [
+        {
+          "columns": [{ "name": "owner_id", "type": "int" }, { "name": "dogs", "type": "int" }, { "name": "top_chip", "type": "varchar(15)" }],
+          "rows": [
+            [1, 3, "C-0005"],
+            [null, 3, "C-0005"]
+          ]
+        },
+        {
+          "columns": [{ "name": "owner_id", "type": "int" }, { "name": "phone", "type": "varchar(20)" }],
+          "rows": [
+            [1, "555-0101"],
+            [3, "555-0103"]
+          ]
+        }
+      ]
+    }
+  ]
+}

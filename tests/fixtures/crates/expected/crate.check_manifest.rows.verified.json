@@ -1,0 +1,31 @@
+{
+  "procedure": "crate.check_manifest",
+  "runs": [
+    {
+      "run": "check_manifest, JSON",
+      "results": [
+        {
+          "columns": [{ "name": "ref", "type": "nvarchar(4000)" }],
+          "rows": [
+            ["M-1"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "check_manifest, no ref",
+      "results": [
+        {
+          "columns": [{ "name": "ref", "type": "nvarchar(4000)" }],
+          "rows": [
+            [null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "check_manifest, not JSON",
+      "results": []
+    }
+  ]
+}

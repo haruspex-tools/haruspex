@@ -1,0 +1,19 @@
+{
+  "procedure": "kennel.where_reaches_inside",
+  "runs": [
+    {
+      "run": "where_reaches_inside",
+      "results": [
+        {
+          "columns": [{ "name": "dog_id", "type": "int" }, { "name": "chip_or_stray", "type": "varchar(15)" }, { "name": "chip_json", "type": "nvarchar(max)" }],
+          "rows": [
+            [1, "C-0001", "{\"chip\":\"C-0001\"}"],
+            [2, "C-0002", "{\"chip\":\"C-0002\"}"],
+            [4, "stray", "{\"chip\":\"C-0004\"}"],
+            [5, "C-0005", "{\"chip\":\"C-0005\"}"]
+          ]
+        }
+      ]
+    }
+  ]
+}

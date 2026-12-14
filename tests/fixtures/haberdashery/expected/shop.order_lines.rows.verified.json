@@ -1,0 +1,28 @@
+{
+  "procedure": "shop.order_lines",
+  "runs": [
+    {
+      "run": "order_lines, two lines",
+      "results": [
+        {
+          "columns": [{ "name": "customer", "type": "nvarchar(40)" }, { "name": "line_id", "type": "int" }, { "name": "order_id", "type": "int" }, { "name": "sku", "type": "varchar(12)" }, { "name": "qty", "type": "int" }],
+          "rows": [
+            ["Ada Thimble", 10, 1, "RIB-SAT-25", 3],
+            ["Ada Thimble", 11, 1, "BTN-HORN-18", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "order_lines, no lines",
+      "results": [
+        {
+          "columns": [{ "name": "customer", "type": "nvarchar(40)" }, { "name": "line_id", "type": "int" }, { "name": "order_id", "type": "int" }, { "name": "sku", "type": "varchar(12)" }, { "name": "qty", "type": "int" }],
+          "rows": [
+            ["Cleo Bobbin", null, null, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

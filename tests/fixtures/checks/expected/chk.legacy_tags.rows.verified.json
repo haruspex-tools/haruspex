@@ -1,0 +1,18 @@
+{
+  "procedure": "chk.legacy_tags",
+  "runs": [
+    {
+      "run": "legacy_tags",
+      "results": [
+        {
+          "columns": [{ "name": "id", "type": "int" }, { "name": "code", "type": "char(4)" }, { "name": "kept", "type": "char(4)" }, { "name": "wide", "type": "nchar(4)" }, { "name": "stamp", "type": "binary(4)" }],
+          "rows": [
+            [-2147483648, "a", "a   ", "a   ", "AQ=="],
+            [2, "abcd", "abcd", "abcd", "AQIDBA=="],
+            [2147483647, null, "    ", null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

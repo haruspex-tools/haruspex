@@ -857,7 +857,7 @@ reason of its own, unless the call declares them (`WITH RESULT SETS`, above) or 
 | `EXEC (@sql)`, `EXEC (N'…')`, `sp_executesql` | `dynamic-sql` |
 | `EXEC @name` | `procedure-variable` |
 | A name starting `sp_` or `xp_` | `system-procedure`. SQL Server runs its own procedure of that name if it has one, whatever schema is written and whatever the database defines (`A_system_procedures_name_runs_the_system_procedure_whatever_the_project_defines`), and which it has is not known here, so even a procedure of the project named so is not followed. One the catalogue lists is followed instead (below) |
-| Another database, a linked server (`AT`), `OPENDATASOURCE`, a synonym, or no such procedure | `missing-procedure` |
+| Another database, a linked server (`AT`), `OPENDATASOURCE`, a synonym, a number other than 1 of a numbered procedure (`EXEC dbo.p;2`), or no such procedure | `missing-procedure` |
 | An unqualified name that more than one schema has | `ambiguous-procedure` |
 | A CLR procedure | `external-code` |
 | A procedure created `WITH ENCRYPTION` whose text the source lacks, as in a DACPAC extracted from a database | `encrypted-definition`. The placeholder such a package holds would claim the procedure returns nothing, so its body is never read (`An_encrypted_procedure_whose_text_the_source_lacks_has_unknown_results_with_their_own_reason`) |
@@ -2872,10 +2872,11 @@ The code is `ParameterReads.Changes.cs`, beside the refusals of the section befo
 - **Silent.** `float`; `CAST`, `CONVERT` and `TRY_CAST` of `JSON_VALUE` and assignment of it, which round alike but aren't in the
   tree; a number none of those tried is; and what the section before leaves silent.
 - **The `json` type changes a number before any read.** A parameter of the type reads a number written with an exponent as a
-  double, and keeps that double rounded to 10 decimal places, refusing one of 10^28 or more (error 1007), whatever the session; any other it keeps as written. Inference
+  double, and keeps that double rounded to 10 decimal places, refusing one of 10^28 or more (error 1007), whatever the session; any other of at most 38 digits it keeps as written. Inference
   says nothing of it: the type is `json-text` either way, and the reads see the kept number. The generated function refuses such a
   number before it is sent
-  ([decision 0195](../../docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md)).
+  ([decision 0195](../../docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md),
+  [decision 0214](../../docs/decisions/0214-a-json-number-is-judged-by-what-the-type-keeps-of-it.md)).
 
 ## Calls to REST endpoints
 

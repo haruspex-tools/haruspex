@@ -1,0 +1,36 @@
+{
+  "procedure": "till.basket_total",
+  "runs": [
+    {
+      "run": "basket_total, a product",
+      "results": [
+        {
+          "columns": [{ "name": "product_id", "type": "int" }, { "name": "quantity", "type": "smallint" }, { "name": "note", "type": "nvarchar(200)" }],
+          "rows": [
+            [1, 2, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "basket_total, a product and a note",
+      "results": [
+        {
+          "columns": [{ "name": "product_id", "type": "int" }, { "name": "quantity", "type": "smallint" }, { "name": "note", "type": "nvarchar(200)" }],
+          "rows": [
+            [2, 2, "gift"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "basket_total, none",
+      "results": [
+        {
+          "columns": [{ "name": "product_id", "type": "int" }, { "name": "quantity", "type": "smallint" }, { "name": "note", "type": "nvarchar(200)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

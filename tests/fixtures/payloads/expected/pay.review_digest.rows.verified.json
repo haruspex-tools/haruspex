@@ -1,0 +1,38 @@
+{
+  "procedure": "pay.review_digest",
+  "runs": [
+    {
+      "run": "review_digest",
+      "results": [
+        {
+          "columns": [{ "name": "ids", "type": "nvarchar(max)" }, { "name": "stars", "type": "nvarchar(max)" }],
+          "rows": [
+            ["[-2147483648,7,2147483647]", "{\"-2147483648\":1,\"7\":3,\"2147483647\":5}"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "review_digest, no reviews",
+      "results": [
+        {
+          "columns": [{ "name": "ids", "type": "nvarchar(max)" }, { "name": "stars", "type": "nvarchar(max)" }],
+          "rows": [
+            [null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "review_digest, one review",
+      "results": [
+        {
+          "columns": [{ "name": "ids", "type": "nvarchar(max)" }, { "name": "stars", "type": "nvarchar(max)" }],
+          "rows": [
+            ["[7]", "{\"7\":3}"]
+          ]
+        }
+      ]
+    }
+  ]
+}

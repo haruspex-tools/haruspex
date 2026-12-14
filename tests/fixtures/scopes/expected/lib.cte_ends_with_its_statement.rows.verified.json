@@ -1,0 +1,26 @@
+{
+  "procedure": "lib.cte_ends_with_its_statement",
+  "runs": [
+    {
+      "run": "cte_ends_with_its_statement",
+      "results": [
+        {
+          "columns": [{ "name": "shelf_id", "type": "int" }, { "name": "label", "type": "nvarchar(40)" }],
+          "rows": [
+            [1, "Ada"],
+            [2, "Bo"],
+            [3, "Cy"],
+            [4, "Di"]
+          ]
+        },
+        {
+          "columns": [{ "name": "shelf_id", "type": "int" }, { "name": "label", "type": "varchar(10)" }],
+          "rows": [
+            [1, "A1"],
+            [2, "B2"]
+          ]
+        }
+      ]
+    }
+  ]
+}

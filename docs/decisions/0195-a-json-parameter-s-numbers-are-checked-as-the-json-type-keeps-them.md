@@ -5,7 +5,9 @@
 **Decision.** Where a parameter of SQL Server's `json` type holds JSON the generated function writes (declared, [decision
 0143](0143-a-parameter-s-json-may-be-declared.md), or inferred, [decision 0181](0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md)),
 the function refuses the text it would send when the type would change or refuse a number in it, before anything is sent. Its
-verdict is the server's on every double a caller passes: the type keeps a number's value exactly when the check lets it through.
+verdict was meant to be the server's on every double a caller passes. It wasn't on those whose text lies halfway between two doubles, such as `3.8e+22`:
+[decision 0214](0214-a-json-number-is-judged-by-what-the-type-keeps-of-it.md)
+amends this record, and replaces the rule below with one that compares what the type keeps.
 
 - **The check** is a refine on the text, after `JSON.stringify`, calling a helper the module defines once, `jsonTypeChanges`:
   `.pipe(z.string().refine((text) => jsonTypeChanges(text) === undefined, { error: (issue) => jsonTypeChanges(String(issue.input)) }))`.
@@ -45,7 +47,8 @@ a variable, `CAST`, and an insert into a `json` column, whose later reads see th
 The rule was compared with the server on 28,906 texts at level 170 and 28,900 at level 160 while this was designed (random bits,
 small, large and plain numbers, the 40 doubles each side of each boundary, the ties at the tenth place), with no difference.
 
-**Why the check's verdict is the server's.** A caller passes a double `v`, and `JSON.stringify` writes each finite number as
+**Why the check's verdict is the server's**, but for the halfway doubles: the argument takes the server to read a text as JavaScript does,
+which decision 0214 found false there. A caller passes a double `v`, and `JSON.stringify` writes each finite number as
 `ToString(v)` (ECMA-262), the shortest text that reads back as `v`, with an exponent exactly when `v` isn't 0 and is below 1e-6 or
 at least 1e21 in size. "Kept" means the server keeps a text that reads back as `v`.
 
@@ -60,7 +63,7 @@ at least 1e21 in size. "Kept" means the server keeps a text that reads back as `
   unless that is 10^28 or more. The double written `1e+28` is below 10^28 and the next one above it, so the type refuses exactly the
   doubles above the double 1e28 in size, which is what the helper compares.
 
-NaN and ±Infinity are refused by `z.number()` first. So for every double the helper lets through exactly what the type keeps.
+NaN and ±Infinity are refused by `z.number()` first. So for every double whose text isn't halfway between two, the helper lets through exactly what the type keeps.
 
 **What the claim rests on.** `JsonTypeNumbersTests` runs a `json` parameter's declared number (alone, nullable, bounded) as an
 object's key and as an array's items, and its inferred JSON, in Node against the pinned Zod 4.6.7: for each double, the parameters

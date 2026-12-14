@@ -1,0 +1,27 @@
+{
+  "procedure": "crate.list_packed",
+  "runs": [
+    {
+      "run": "list_packed, a line and its packing",
+      "results": [
+        {
+          "columns": [{ "name": "sku", "type": "varchar(20)" }, { "name": "packing", "type": "nvarchar(max)" }],
+          "rows": [
+            ["BOX-S", "[1]"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "list_packed, no packing",
+      "results": [
+        {
+          "columns": [{ "name": "sku", "type": "varchar(20)" }, { "name": "packing", "type": "nvarchar(max)" }],
+          "rows": [
+            ["BOX-S", null]
+          ]
+        }
+      ]
+    }
+  ]
+}

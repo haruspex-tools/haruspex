@@ -1,0 +1,17 @@
+{
+  "procedure": "nest.one_order",
+  "runs": [
+    {
+      "run": "one_order, two lines",
+      "results": [
+        { "json": "{\"order_id\":10,\"placed_on\":\"2026-01-01\",\"l\":[{\"sku\":\"A-1\"},{\"sku\":\"C-3\"}]}" }
+      ]
+    },
+    {
+      "run": "one_order, no lines",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

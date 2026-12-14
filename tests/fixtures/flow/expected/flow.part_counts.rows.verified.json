@@ -1,0 +1,23 @@
+{
+  "procedure": "flow.part_counts",
+  "runs": [
+    {
+      "run": "part_counts",
+      "results": [
+        {
+          "columns": [{ "name": "part_id", "type": "int" }, { "name": "unit", "type": "varchar(4)" }, { "name": "component_id", "type": "int" }, { "name": "quantity", "type": "smallint" }],
+          "rows": [
+            [1, "each", 2, 1],
+            [1, "each", 5, 2],
+            [2, "each", 3, 6],
+            [2, "each", 4, 24],
+            [3, "m", null, null],
+            [4, null, null, null],
+            [5, "kg", null, null],
+            [6, "each", null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

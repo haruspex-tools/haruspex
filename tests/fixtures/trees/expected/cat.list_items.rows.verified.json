@@ -1,0 +1,17 @@
+{
+  "procedure": "cat.list_items",
+  "runs": [
+    {
+      "run": "list_items",
+      "results": [
+        { "json": "[{\"id\":-2147483648,\"label\":{\"id\":-2147483648,\"text\":\"ttttttttttttttttttté\"},\"noteLabel\":{\"id\":-2147483648,\"text\":\"nnnnnnnnnnnnnnnnnnnn\"},\"tag\":{\"id\":null,\"note\":\"nnnnnnnnnnnnnnnnnnnn\"}},{\"id\":7,\"relatedText\":\"{\\\"id\\\":2147483647,\\\"title\\\":\\\"Trowel\\\",\\\"note\\\":\\\"Steel\\\",\\\"category\\\":\\\"Trowels\\\"}\",\"related\":{\"id\":2147483647,\"title\":\"Trowel\",\"note\":\"Steel\",\"category\":\"Trowels\"},\"label\":{\"id\":7,\"text\":\"Hose\"},\"tag\":{\"id\":2147483647,\"note\":null}},{\"id\":8,\"relatedText\":\"{\\\"id\\\":7,\\\"title\\\":\\\"Hose\\\",\\\"category\\\":\\\"Garden\\\"}\",\"related\":{\"id\":7,\"title\":\"Hose\",\"category\":\"Garden\"},\"label\":{\"id\":8,\"text\":\"Gloves\"},\"tag\":{\"id\":7,\"note\":null}},{\"id\":2147483647,\"relatedText\":\"{\\\"id\\\":-2147483648,\\\"title\\\":\\\"ttttttttttttttttttté\\\",\\\"note\\\":\\\"nnnnnnnnnnnnnnnnnnnn\\\",\\\"category\\\":\\\"sssssssssssssssssssé\\\"}\",\"related\":{\"id\":-2147483648,\"title\":\"ttttttttttttttttttté\",\"note\":\"nnnnnnnnnnnnnnnnnnnn\",\"category\":\"sssssssssssssssssssé\"},\"label\":{\"id\":2147483647,\"text\":\"Trowel\"},\"noteLabel\":{\"id\":2147483647,\"text\":\"Steel\"},\"tag\":{\"id\":-2147483648,\"note\":\"Steel\"}}]" }
+      ]
+    },
+    {
+      "run": "list_items, no items",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

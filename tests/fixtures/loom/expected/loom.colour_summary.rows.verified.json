@@ -1,0 +1,27 @@
+{
+  "procedure": "loom.colour_summary",
+  "runs": [
+    {
+      "run": "colour_summary",
+      "results": [
+        {
+          "columns": [{ "name": "colours", "type": "xml" }, { "name": "name", "type": "nvarchar(max)" }],
+          "rows": [
+            ["<colour>indigo<\/colour><colour>white<\/colour>", "<name>Twill<\/name>"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "colour_summary, no such pattern",
+      "results": [
+        {
+          "columns": [{ "name": "colours", "type": "xml" }, { "name": "name", "type": "nvarchar(max)" }],
+          "rows": [
+            [null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

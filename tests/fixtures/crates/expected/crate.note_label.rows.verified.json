@@ -1,0 +1,27 @@
+{
+  "procedure": "crate.note_label",
+  "runs": [
+    {
+      "run": "note_label",
+      "results": [
+        {
+          "columns": [{ "name": "text", "type": "nvarchar(4000)" }],
+          "rows": [
+            ["fragile"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "note_label, an empty object",
+      "results": [
+        {
+          "columns": [{ "name": "text", "type": "nvarchar(4000)" }],
+          "rows": [
+            [null]
+          ]
+        }
+      ]
+    }
+  ]
+}

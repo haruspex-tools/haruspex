@@ -1,0 +1,71 @@
+{
+  "procedure": "depot.cancel_order",
+  "runs": [
+    {
+      "run": "cancel_order, cancelled already",
+      "results": [
+        {
+          "columns": [{ "name": "was", "type": "varchar(10)" }, { "name": "now", "type": "varchar(10)" }, { "name": "note", "type": "nvarchar(200)" }],
+          "rows": [
+            ["cancelled", "cancelled", null]
+          ]
+        },
+        {
+          "columns": [{ "name": "lines_left", "type": "bigint" }],
+          "rows": [
+            [0]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "cancel_order, no note",
+      "results": [
+        {
+          "columns": [{ "name": "was", "type": "varchar(10)" }, { "name": "now", "type": "varchar(10)" }, { "name": "note", "type": "nvarchar(200)" }],
+          "rows": [
+            ["open", "cancelled", null]
+          ]
+        },
+        {
+          "columns": [{ "name": "lines_left", "type": "bigint" }],
+          "rows": [
+            [0]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "cancel_order, a note",
+      "results": [
+        {
+          "columns": [{ "name": "was", "type": "varchar(10)" }, { "name": "now", "type": "varchar(10)" }, { "name": "note", "type": "nvarchar(200)" }],
+          "rows": [
+            ["picked", "cancelled", "rush"]
+          ]
+        },
+        {
+          "columns": [{ "name": "lines_left", "type": "bigint" }],
+          "rows": [
+            [0]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "cancel_order, no such order",
+      "results": [
+        {
+          "columns": [{ "name": "was", "type": "varchar(10)" }, { "name": "now", "type": "varchar(10)" }, { "name": "note", "type": "nvarchar(200)" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "lines_left", "type": "bigint" }],
+          "rows": [
+            [0]
+          ]
+        }
+      ]
+    }
+  ]
+}

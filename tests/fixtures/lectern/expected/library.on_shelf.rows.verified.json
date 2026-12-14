@@ -1,0 +1,17 @@
+{
+  "procedure": "library.on_shelf",
+  "runs": [
+    {
+      "run": "on_shelf",
+      "results": [
+        {
+          "columns": [{ "name": "book_id", "type": "int" }, { "name": "title", "type": "nvarchar(200)" }, { "name": "mark", "type": "nvarchar(12)" }, { "name": "same_mark", "type": "nvarchar(12)" }],
+          "rows": [
+            [1, "A Field Guide to Moths", "B-12", "B-12"],
+            [3, "The Long Winter Garden", "C-03", "C-03"]
+          ]
+        }
+      ]
+    }
+  ]
+}

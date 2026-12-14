@@ -1,0 +1,19 @@
+{
+  "procedure": "dye.list_vats",
+  "runs": [
+    {
+      "run": "list_vats",
+      "results": [
+        {
+          "columns": [{ "name": "vat_id", "type": "int" }, { "name": "state", "type": "varchar(10)" }, { "name": "shade", "type": "char(4)" }, { "name": "mode", "type": "varchar(8)" }, { "name": "batch", "type": "varchar(12)" }, { "name": "label", "type": "nvarchar(10)" }, { "name": "grade", "type": "varchar(8)" }, { "name": "tone", "type": "varchar(8)" }, { "name": "finish", "type": "varchar(8)" }],
+          "rows": [
+            [1, "idle", "teal", "Hot", "wool-a", "warp", "fine", "pale", "matt"],
+            [2, "DYEING", "ROSE", "hot", "SILK.B", "WEFT", "COARSE", "Deep", "GLOSS"],
+            [3, "Rinse   ", "tèal", "cold  ", "fl­ax_c", null, null, "café", "Matt "],
+            [4, "iDlE", "Jet ", null, null, null, null, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

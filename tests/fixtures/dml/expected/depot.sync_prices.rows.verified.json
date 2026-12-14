@@ -1,0 +1,18 @@
+{
+  "procedure": "depot.sync_prices",
+  "runs": [
+    {
+      "run": "sync_prices",
+      "results": [
+        {
+          "columns": [{ "name": "change", "type": "nvarchar(10)" }, { "name": "new_part", "type": "int" }, { "name": "old_part", "type": "int" }, { "name": "new_amount", "type": "decimal(9,2)" }, { "name": "listed_amount", "type": "decimal(9,2)" }],
+          "rows": [
+            ["UPDATE", 2, 2, 6.00, 6.00],
+            ["INSERT", 3, null, 7.50, 7.50],
+            ["DELETE", null, 4, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

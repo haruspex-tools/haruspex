@@ -84,6 +84,7 @@ public partial class MssqlFunctionTests
             [
                 new GeneratedFunctions.Call("rounded", "logRate", Params(("reading", Params(("rate", 1e-11)))), Db: "untouchable"),
                 new GeneratedFunctions.Call("past", "logRate", Params(("reading", Params(("rate", 1e29)))), Db: "untouchable"),
+                new GeneratedFunctions.Call("halfway", "logRate", Params(("reading", Params(("rate", 3.8e22)))), Db: "untouchable"),
             ],
             token,
             valibot: true);
@@ -93,7 +94,7 @@ public partial class MssqlFunctionTests
             ["{\"rate\":0.1}", "{\"rate\":0.0000001500}", "{\"rate\":99999999999999991611392.0000000000}"],
             kept.Select(k => k.Value!.Value[0].GetProperty("kept").GetString()));
         Assert.Equal(
-            [("HaruspexParameterError", "reading"), ("HaruspexParameterError", "reading")],
+            Enumerable.Repeat(("HaruspexParameterError", "reading"), 3),
             refused.Select(r => (r.Error!.Name, string.Join(".", Assert.Single(r.Error.Issues).Path))));
     }
 

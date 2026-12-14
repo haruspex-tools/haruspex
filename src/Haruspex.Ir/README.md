@@ -1035,7 +1035,7 @@ change of it (`parameter-refuses-null-changed`). `an error the IF's condition ma
 it has one, which the server takes when the condition raises.
 
 A parameter refused with `hasDefault` true may be left out: the server accepts that call, which takes the default. When that
-default is the literal NULL, the call then fails as one that sent NULL, so the default is refused too, and the parameter says so
+default is NULL (the literal, or in T-SQL the keyword `DEFAULT`, which is NULL), the call then fails as one that sent NULL, so the default is refused too, and the parameter says so
 with `defaultRefused` true (0.45,
 [decision 0161](../../docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md)): it may not be left out.
 `defaultRefused` is written only there, on a parameter with `refusesNull` and `hasDefault` true, where it decides a claim, and is

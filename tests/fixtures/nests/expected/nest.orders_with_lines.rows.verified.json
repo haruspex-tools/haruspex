@@ -1,0 +1,17 @@
+{
+  "procedure": "nest.orders_with_lines",
+  "runs": [
+    {
+      "run": "orders_with_lines",
+      "results": [
+        { "json": "[{\"order_id\":10,\"placed_on\":\"2026-01-01\",\"l\":[{\"sku\":\"A-1\",\"qty\":1},{\"sku\":\"C-3\",\"qty\":2}]},{\"order_id\":11,\"placed_on\":\"2026-01-02\",\"l\":[{\"sku\":\"B-2\",\"qty\":3}]}]" }
+      ]
+    },
+    {
+      "run": "orders_with_lines, no orders",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

@@ -342,7 +342,7 @@ public class ZodParametersTests
         // reads it back as the character. Keys are left as written, since a path never finds an escaped key (CodePageObservationTests;
         // through the driver, MssqlFunctionTests).
         Assert.Equal(
-            """JSON.stringify(value).replace(/"(?:[^"\\]|\\.)*"(:?)/g, (s: string, key: string) => key === ":" ? s : s.replace(/[^ -\x7f]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")))""",
+            "escapedJson(JSON.stringify(value))",
             Serialised(sql));
 
     [Theory]

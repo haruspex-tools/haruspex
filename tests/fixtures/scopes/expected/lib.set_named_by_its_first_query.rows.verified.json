@@ -1,0 +1,24 @@
+{
+  "procedure": "lib.set_named_by_its_first_query",
+  "runs": [
+    {
+      "run": "set_named_by_its_first_query",
+      "results": [
+        {
+          "columns": [{ "name": "who", "type": "nvarchar(80)" }, { "name": "kind", "type": "varchar(6)" }],
+          "rows": [
+            ["Atlas", "book"],
+            ["Bestiary", "book"],
+            ["Codex", "book"],
+            ["Diary", "book"],
+            ["Ephemeris", "book"],
+            ["Ada", "member"],
+            ["Bo", "member"],
+            ["Cy", "member"],
+            ["Di", "member"]
+          ]
+        }
+      ]
+    }
+  ]
+}

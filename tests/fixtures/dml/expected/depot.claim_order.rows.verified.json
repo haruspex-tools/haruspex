@@ -1,0 +1,36 @@
+{
+  "procedure": "depot.claim_order",
+  "runs": [
+    {
+      "run": "claim_order, no note",
+      "results": [
+        {
+          "columns": [{ "name": "order_id", "type": "int" }, { "name": "placed_at", "type": "datetime2(0)" }, { "name": "state", "type": "varchar(10)" }, { "name": "note", "type": "nvarchar(200)" }, { "name": "was", "type": "varchar(10)" }],
+          "rows": [
+            [1, "2026-11-01T09:00:00", "picked", null, "open"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "claim_order, a note",
+      "results": [
+        {
+          "columns": [{ "name": "order_id", "type": "int" }, { "name": "placed_at", "type": "datetime2(0)" }, { "name": "state", "type": "varchar(10)" }, { "name": "note", "type": "nvarchar(200)" }, { "name": "was", "type": "varchar(10)" }],
+          "rows": [
+            [3, "2026-11-03T11:15:00", "picked", "no lines yet", "open"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "claim_order, none open",
+      "results": [
+        {
+          "columns": [{ "name": "order_id", "type": "int" }, { "name": "placed_at", "type": "datetime2(0)" }, { "name": "state", "type": "varchar(10)" }, { "name": "note", "type": "nvarchar(200)" }, { "name": "was", "type": "varchar(10)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "procedure": "depot.get_order",
+  "runs": [
+    {
+      "run": "get_order, with lines and no note",
+      "results": [
+        { "json": "{\"id\":1,\"status\":\"open\",\"lines\":[{\"part\":1,\"qty\":2}]}" }
+      ]
+    },
+    {
+      "run": "get_order, no lines",
+      "results": [
+        { "json": "{\"id\":3,\"status\":\"open\",\"note\":\"no lines yet\"}" }
+      ]
+    },
+    {
+      "run": "get_order, no such order",
+      "results": [
+        { "json": null }
+      ]
+    },
+    {
+      "run": "get_order, picked, a line of one",
+      "results": [
+        { "json": "{\"id\":2,\"status\":\"picked\",\"note\":\"rush\",\"lines\":[{\"part\":2,\"qty\":1}]}" }
+      ]
+    },
+    {
+      "run": "get_order, cancelled",
+      "results": [
+        { "json": "{\"id\":1,\"status\":\"cancelled\",\"lines\":[{\"part\":1,\"qty\":2}]}" }
+      ]
+    }
+  ]
+}

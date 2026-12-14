@@ -1,0 +1,28 @@
+{
+  "procedure": "mart.purchase_overview",
+  "runs": [
+    {
+      "run": "purchase_overview",
+      "results": [
+        {
+          "columns": [{ "name": "purchase_id", "type": "int" }, { "name": "customer_name", "type": "nvarchar(50)" }, { "name": "placed_on", "type": "date" }, { "name": "line_count", "type": "bigint" }, { "name": "first_sku", "type": "varchar(20)" }],
+          "rows": [
+            [10, "Ada", "2026-10-01", 2, "MUG-01"],
+            [11, "Ada", "2026-10-05", 0, null],
+            [12, "Cleo", "2026-10-03", 1, "BOWL-02"],
+            [13, "Cleo", "2026-09-20", 1, "JUG-03"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "purchase_overview, none",
+      "results": [
+        {
+          "columns": [{ "name": "purchase_id", "type": "int" }, { "name": "customer_name", "type": "nvarchar(50)" }, { "name": "placed_on", "type": "date" }, { "name": "line_count", "type": "bigint" }, { "name": "first_sku", "type": "varchar(20)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

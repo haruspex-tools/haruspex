@@ -1,0 +1,47 @@
+{
+  "procedure": "cafe.tab_summary",
+  "runs": [
+    {
+      "run": "tab_summary, closed with items",
+      "results": [
+        {
+          "columns": [{ "name": "tab_id", "type": "int" }, { "name": "name", "type": "nvarchar(40)" }, { "name": "display_name", "type": "nvarchar(40)" }, { "name": "phone", "type": "varchar(15)" }, { "name": "items", "type": "bigint" }, { "name": "subtotal", "type": "decimal(38,2)" }, { "name": "subtotal_2dp", "type": "decimal(19,2)" }, { "name": "discounts", "type": "decimal(38,2)" }, { "name": "due", "type": "decimal(20,2)" }, { "name": "opened_on", "type": "varchar(10)" }, { "name": "closed_text", "type": "varchar(19)" }],
+          "rows": [
+            [10, "Ada", "Ace", "0123 456", 2, 9.00, 9.00, 0.50, 8.50, "2026-11-01", "2026-11-01 09:00:00"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "tab_summary, open",
+      "results": [
+        {
+          "columns": [{ "name": "tab_id", "type": "int" }, { "name": "name", "type": "nvarchar(40)" }, { "name": "display_name", "type": "nvarchar(40)" }, { "name": "phone", "type": "varchar(15)" }, { "name": "items", "type": "bigint" }, { "name": "subtotal", "type": "decimal(38,2)" }, { "name": "subtotal_2dp", "type": "decimal(19,2)" }, { "name": "discounts", "type": "decimal(38,2)" }, { "name": "due", "type": "decimal(20,2)" }, { "name": "opened_on", "type": "varchar(10)" }, { "name": "closed_text", "type": "varchar(19)" }],
+          "rows": [
+            [11, "Ada", "Ace", "0123 456", 1, 6.75, 6.75, 0.00, 6.75, "2026-11-02", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "tab_summary, no items, no nickname",
+      "results": [
+        {
+          "columns": [{ "name": "tab_id", "type": "int" }, { "name": "name", "type": "nvarchar(40)" }, { "name": "display_name", "type": "nvarchar(40)" }, { "name": "phone", "type": "varchar(15)" }, { "name": "items", "type": "bigint" }, { "name": "subtotal", "type": "decimal(38,2)" }, { "name": "subtotal_2dp", "type": "decimal(19,2)" }, { "name": "discounts", "type": "decimal(38,2)" }, { "name": "due", "type": "decimal(20,2)" }, { "name": "opened_on", "type": "varchar(10)" }, { "name": "closed_text", "type": "varchar(19)" }],
+          "rows": [
+            [13, "Bo", "Bo", "no phone", 0, 0.00, 0.00, 0.00, 0.00, "2026-11-04", "2026-11-04 13:00:00"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "tab_summary, no such tab",
+      "results": [
+        {
+          "columns": [{ "name": "tab_id", "type": "int" }, { "name": "name", "type": "nvarchar(40)" }, { "name": "display_name", "type": "nvarchar(40)" }, { "name": "phone", "type": "varchar(15)" }, { "name": "items", "type": "bigint" }, { "name": "subtotal", "type": "decimal(38,2)" }, { "name": "subtotal_2dp", "type": "decimal(19,2)" }, { "name": "discounts", "type": "decimal(38,2)" }, { "name": "due", "type": "decimal(20,2)" }, { "name": "opened_on", "type": "varchar(10)" }, { "name": "closed_text", "type": "varchar(19)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

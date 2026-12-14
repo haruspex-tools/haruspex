@@ -1,0 +1,27 @@
+{
+  "procedure": "calls.oven_cards",
+  "runs": [
+    {
+      "run": "oven_cards",
+      "results": [
+        {
+          "columns": [{ "name": "ovenId", "type": "bigint" }, { "name": "name", "type": "nvarchar(6)" }, { "name": "racks", "type": "smallint" }],
+          "rows": [
+            [1, "Deck", 4],
+            [2, "Rotary", null],
+            [3, "Convec", 2]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "oven_cards, no ovens",
+      "results": [
+        {
+          "columns": [{ "name": "ovenId", "type": "bigint" }, { "name": "name", "type": "nvarchar(6)" }, { "name": "racks", "type": "smallint" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

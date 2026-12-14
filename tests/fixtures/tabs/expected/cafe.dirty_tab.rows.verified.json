@@ -1,0 +1,39 @@
+{
+  "procedure": "cafe.dirty_tab",
+  "runs": [
+    {
+      "run": "dirty_tab, with a note",
+      "results": [
+        {
+          "columns": [{ "name": "tab_id", "type": "int" }, { "name": "note", "type": "varchar(20)" }],
+          "rows": [
+            [11, "abc"]
+          ]
+        },
+        {
+          "columns": [{ "name": "tab_id", "type": "int" }, { "name": "note", "type": "varchar(20)" }],
+          "rows": [
+            [11, "abc"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "dirty_tab, no note",
+      "results": [
+        {
+          "columns": [{ "name": "tab_id", "type": "int" }, { "name": "note", "type": "varchar(20)" }],
+          "rows": [
+            [12, null]
+          ]
+        },
+        {
+          "columns": [{ "name": "tab_id", "type": "int" }, { "name": "note", "type": "varchar(20)" }],
+          "rows": [
+            [12, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

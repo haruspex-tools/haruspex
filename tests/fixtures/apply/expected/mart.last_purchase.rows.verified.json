@@ -1,0 +1,44 @@
+{
+  "procedure": "mart.last_purchase",
+  "runs": [
+    {
+      "run": "last_purchase",
+      "results": [
+        {
+          "columns": [{ "name": "customer_id", "type": "int" }, { "name": "name", "type": "nvarchar(50)" }, { "name": "purchase_id", "type": "int" }, { "name": "placed_on", "type": "date" }, { "name": "status", "type": "varchar(4)" }],
+          "rows": [
+            [1, "Ada", 11, "2026-10-05", "paid"],
+            [2, "Bo", null, null, null],
+            [3, "Cleo", 12, "2026-10-03", "open"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "last_purchase, a sent one last",
+      "results": [
+        {
+          "columns": [{ "name": "customer_id", "type": "int" }, { "name": "name", "type": "nvarchar(50)" }, { "name": "purchase_id", "type": "int" }, { "name": "placed_on", "type": "date" }, { "name": "status", "type": "varchar(4)" }],
+          "rows": [
+            [1, "Ada", 11, "2026-10-05", "paid"],
+            [2, "Bo", null, null, null],
+            [3, "Cleo", 13, "2026-10-10", "sent"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "last_purchase, no purchases",
+      "results": [
+        {
+          "columns": [{ "name": "customer_id", "type": "int" }, { "name": "name", "type": "nvarchar(50)" }, { "name": "purchase_id", "type": "int" }, { "name": "placed_on", "type": "date" }, { "name": "status", "type": "varchar(4)" }],
+          "rows": [
+            [1, "Ada", null, null, null],
+            [2, "Bo", null, null, null],
+            [3, "Cleo", null, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

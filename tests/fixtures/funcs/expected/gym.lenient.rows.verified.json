@@ -1,0 +1,21 @@
+{
+  "procedure": "gym.lenient",
+  "runs": [
+    {
+      "run": "lenient, under ANSI_WARNINGS and ARITHABORT off",
+      "results": [
+        {
+          "columns": [{ "name": "visit_id", "type": "int" }, { "name": "room_before", "type": "tinyint" }, { "name": "heavy", "type": "float" }, { "name": "fee_scaled", "type": "money" }, { "name": "far_future", "type": "datetime" }],
+          "rows": [
+            [1, null, 1.0000000000000000e+308, 500000000000000.0000, "4763-11-29T00:00:00"],
+            [2, 1, null, null, "7501-10-26T00:00:00"],
+            [3, 2, null, null, null],
+            [4, 3, 1.0000000000000000e+308, 250000000000000.0000, "4763-11-29T00:00:00"],
+            [5, 1, null, 500000000000000.0000, "7501-10-26T00:00:00"],
+            [6, 2, null, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

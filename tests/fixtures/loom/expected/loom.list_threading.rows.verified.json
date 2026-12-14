@@ -1,0 +1,19 @@
+{
+  "procedure": "loom.list_threading",
+  "runs": [
+    {
+      "run": "list_threading",
+      "results": [
+        {
+          "columns": [{ "name": "pattern_id", "type": "int" }, { "name": "has_ends", "type": "bit" }, { "name": "ends", "type": "xml" }, { "name": "colour", "type": "nvarchar(20)" }, { "name": "end_xml", "type": "xml" }],
+          "rows": [
+            [1, true, "<end colour=\"indigo\"\/><end colour=\"white\"\/>", "indigo", "<end colour=\"indigo\"\/>"],
+            [1, true, "<end colour=\"indigo\"\/><end colour=\"white\"\/>", "white", "<end colour=\"white\"\/>"],
+            [2, null, null, null, null],
+            [3, true, "<end\/>", null, "<end\/>"]
+          ]
+        }
+      ]
+    }
+  ]
+}

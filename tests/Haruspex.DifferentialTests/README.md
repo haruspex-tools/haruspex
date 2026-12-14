@@ -185,6 +185,12 @@ sales.list_orders results[0][2].salesperson_name: the IR claims a non-null value
 wrong `nullable: false` or exact value set, and wrong declared results of a dynamic-SQL procedure, are rejected by the
 generated Zod on SQL Server's real output, while the right ones are accepted.
 
+## The rows a backend is held to
+
+`RecordedRowsTests` keeps what each run returned in the fixture's `expected/`, for a backend that has no server
+([the fixtures' README](../fixtures/README.md#the-rows-sql-server-returned) gives the form), and fails when the server no
+longer returns it. `HARUSPEX_ACCEPT=1` rewrites the files; nothing else writes them.
+
 ## The seed must reach every case
 
 A non-null claim is only tested by data that could break it. So the validator also records what it saw at

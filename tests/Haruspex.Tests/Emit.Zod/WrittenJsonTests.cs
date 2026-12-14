@@ -108,6 +108,19 @@ public class WrittenJsonTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void A_number_JSON_rawJSON_writes_is_refused_only_where_the_type_changes_or_refuses_it(bool valibot) => Judge(
+        valibot,
+        new IrRef("Open"),
+        inferred: false,
+        ("{ z: JSON.rawJSON('1.00000000000e-1') }", null), ("{ z: JSON.rawJSON('12345678901234567890.123456789012345678') }", null),
+        ("{ z: JSON.rawJSON('1.23456789012e0') }", "The json type rounds 1.23456789012e0 to 10 decimal places"),
+        ("{ z: JSON.rawJSON('1e29') }", "The json type refuses 1e29, past 1e28 (error 1007)"),
+        ("{ z: 3.8e22 }", "The json type would store 3.8e+22 as 3.7999999999999996e+22, a slightly different number"),
+        ("{ z: JSON.rawJSON('1.' + '0'.repeat(126)) }", null), ("{ z: JSON.rawJSON('1.' + '0'.repeat(127)) }", $"The json type refuses 1.{new string('0', 127)}, a number of more than 128 characters (error 13648)"));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void JSON_that_can_pass_no_limit_is_checked_for_its_numbers_alone(bool valibot)
     {
         var closed = WrittenJsonSchemas.Module(Document(new IrRef("Closed")), valibot);

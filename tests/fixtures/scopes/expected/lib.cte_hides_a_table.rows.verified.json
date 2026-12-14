@@ -1,0 +1,19 @@
+{
+  "procedure": "lib.cte_hides_a_table",
+  "runs": [
+    {
+      "run": "cte_hides_a_table",
+      "results": [
+        {
+          "columns": [{ "name": "shelf_id", "type": "int" }, { "name": "label", "type": "nvarchar(40)" }],
+          "rows": [
+            [1, "Ada"],
+            [2, "Bo"],
+            [3, "Cy"],
+            [4, "Di"]
+          ]
+        }
+      ]
+    }
+  ]
+}

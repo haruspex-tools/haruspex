@@ -1,0 +1,36 @@
+{
+  "procedure": "chk.owner_by_name",
+  "runs": [
+    {
+      "run": "owner_by_name",
+      "results": [
+        {
+          "columns": [{ "name": "name", "type": "nvarchar(20)" }],
+          "rows": [
+            ["Al"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "owner_by_name, the longest name",
+      "results": [
+        {
+          "columns": [{ "name": "name", "type": "nvarchar(20)" }],
+          "rows": [
+            ["nnnnnnnnnnnnnnnnnnnn"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "owner_by_name, no such owner",
+      "results": [
+        {
+          "columns": [{ "name": "name", "type": "nvarchar(20)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

@@ -28,5 +28,11 @@
     { "name": "list_scans", "procedure": "gallery.list_scans" },
     { "name": "list_scans_json", "procedure": "gallery.list_scans_json" },
     { "name": "list_scans_json, no scans", "procedure": "gallery.list_scans_json", "setup": "no scans" }
-  ]
+  ],
+
+  // Runs whose rows aren't kept in expected/, since they aren't the same each time, with the reason. They are run and checked.
+  "notRecorded": {
+    "add_image, a thumbnail": "It returns the rowversion its INSERT was given, which counts every such write to the database, one rolled back included.",
+    "add_image, no thumbnail": "It returns the rowversion its INSERT was given, which counts every such write to the database, one rolled back included."
+  }
 }

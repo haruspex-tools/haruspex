@@ -1,0 +1,71 @@
+{
+  "procedure": "flow.sale_line",
+  "runs": [
+    {
+      "run": "sale_line",
+      "results": [
+        {
+          "columns": [{ "name": "line", "type": "nvarchar(max)" }],
+          "rows": [
+            ["{\"sale_id\":13,\"amount\":5.00,\"channel\":\"web\"}"]
+          ]
+        },
+        {
+          "columns": [{ "name": "region_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [2, 5.00]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sale_line, no such sale",
+      "results": [
+        {
+          "columns": [{ "name": "line", "type": "nvarchar(max)" }],
+          "rows": [
+            [null]
+          ]
+        },
+        {
+          "columns": [{ "name": "region_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }],
+          "rows": []
+        }
+      ]
+    },
+    {
+      "run": "sale_line, nothing paid, in store",
+      "results": [
+        {
+          "columns": [{ "name": "line", "type": "nvarchar(max)" }],
+          "rows": [
+            ["{\"sale_id\":11,\"amount\":0.00,\"channel\":\"store\"}"]
+          ]
+        },
+        {
+          "columns": [{ "name": "region_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [1, 0.00]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sale_line, by phone",
+      "results": [
+        {
+          "columns": [{ "name": "line", "type": "nvarchar(max)" }],
+          "rows": [
+            ["{\"sale_id\":12,\"amount\":99.99,\"channel\":\"phone\"}"]
+          ]
+        },
+        {
+          "columns": [{ "name": "region_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [2, 99.99]
+          ]
+        }
+      ]
+    }
+  ]
+}

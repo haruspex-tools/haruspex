@@ -146,6 +146,9 @@ internal sealed class ScriptReader(string file, SchemaDeclarations into, ScriptS
                 var tableType = SyntaxReader.TableType(SyntaxReader.Name(table.Name), table.Definition, SyntaxReader.Span(file, table));
                 into.Define(into.UserTypes, tableType.Name, tableType, At(table));
                 break;
+            case ProcedureStatementBody numbered when OtherNumber.Of(numbered, file) is { } other:
+                into.OtherNumbers.Add(other);
+                break;
             case CreateProcedureStatement or CreateOrAlterProcedureStatement:
                 var procedure = ModuleReader.Procedure((ProcedureStatementBody)statement, file) with { AnsiNullsOff = ansiNullsOff };
                 procedures.Create(procedure.Name, procedure, At(statement), statement is CreateOrAlterProcedureStatement);

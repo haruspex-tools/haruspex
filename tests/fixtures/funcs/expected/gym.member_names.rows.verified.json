@@ -1,0 +1,47 @@
+{
+  "procedure": "gym.member_names",
+  "runs": [
+    {
+      "run": "member_names",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "code_left", "type": "varchar(5)" }, { "name": "code_trimmed", "type": "varchar(5)" }, { "name": "nickname_trimmed", "type": "nvarchar(20)" }, { "name": "name_unx", "type": "varchar(40)" }, { "name": "code_upper", "type": "varchar(5)" }, { "name": "nickname_lower", "type": "nvarchar(20)" }, { "name": "plan_lower", "type": "varchar(10)" }, { "name": "name_start", "type": "varchar(3)" }, { "name": "nickname_end", "type": "nvarchar(2)" }, { "name": "name_rest", "type": "varchar(10)" }, { "name": "prefs_start", "type": "nvarchar(max)" }, { "name": "code_length", "type": "int" }, { "name": "prefs_length", "type": "bigint" }, { "name": "nickname_bytes", "type": "int" }, { "name": "joined_bytes", "type": "int" }, { "name": "name_doubled", "type": "varchar(8000)" }, { "name": "nickname_zeroed", "type": "nvarchar(4000)" }, { "name": "name_escaped", "type": "nvarchar(max)" }, { "name": "label", "type": "nvarchar(4000)" }, { "name": "custom_label", "type": "nvarchar(4000)" }, { "name": "locker", "type": "nvarchar(4000)" }],
+          "rows": [
+            [1, "A1   ", "A1", "annie", "Ann", "A1   ", "annie", "basic", "Ann", "ie", "", "{\"loc", 2, 15, 10, 3, "aann", "annie", "Ann", "Ann (annie)", "Ann!", "L7"],
+            [2, "B2   ", "B2", null, "Ba", "B2   ", null, "plus", "Bax", null, "", "{\"loc", 2, 15, null, 3, "Baax", null, "Bax", "Bax ((null))", "Bax!", null],
+            [3, "C3   ", "C3", "cy", "Cy", "C3   ", " cy ", "basic", "Cyx", "y ", "", "{\"loc", 2, 20, 8, 3, "Cyx", " cy ", "Cyx", "Cyx ( cy )", "Cyx!", null],
+            [4, "D4   ", "D4", null, "Dee", "D4   ", null, "plus", "Dee", null, "", null, 2, null, null, 3, "Dee", null, "Dee", "Dee ((null))", "Dee!", null],
+            [5, "E5   ", "E5", "Ox", "ave", "E5   ", "ox", "basic", "Xav", "Ox", "ex", "{\"loc", 2, 5013, 4, 3, "Xaavex", "0x", "Xavex", "Xavex (Ox)", "Xavex!", null]
+          ]
+        },
+        { "json": "[{\"id\":1,\"shout\":\"ANN\",\"tail\":\"nie\",\"locker\":\"L7\",\"nickname_length\":5},{\"id\":2,\"shout\":\"BAX\"},{\"id\":3,\"shout\":\"CYX\",\"tail\":\"cy \",\"nickname_length\":3},{\"id\":4,\"shout\":\"DEE\"},{\"id\":5,\"shout\":\"XAVEX\",\"tail\":\"Ox\",\"nickname_length\":2}]" }
+      ]
+    },
+    {
+      "run": "member_names, a NULL format",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "code_left", "type": "varchar(5)" }, { "name": "code_trimmed", "type": "varchar(5)" }, { "name": "nickname_trimmed", "type": "nvarchar(20)" }, { "name": "name_unx", "type": "varchar(40)" }, { "name": "code_upper", "type": "varchar(5)" }, { "name": "nickname_lower", "type": "nvarchar(20)" }, { "name": "plan_lower", "type": "varchar(10)" }, { "name": "name_start", "type": "varchar(3)" }, { "name": "nickname_end", "type": "nvarchar(2)" }, { "name": "name_rest", "type": "varchar(10)" }, { "name": "prefs_start", "type": "nvarchar(max)" }, { "name": "code_length", "type": "int" }, { "name": "prefs_length", "type": "bigint" }, { "name": "nickname_bytes", "type": "int" }, { "name": "joined_bytes", "type": "int" }, { "name": "name_doubled", "type": "varchar(8000)" }, { "name": "nickname_zeroed", "type": "nvarchar(4000)" }, { "name": "name_escaped", "type": "nvarchar(max)" }, { "name": "label", "type": "nvarchar(4000)" }, { "name": "custom_label", "type": "nvarchar(4000)" }, { "name": "locker", "type": "nvarchar(4000)" }],
+          "rows": [
+            [1, "A1   ", "A1", "annie", "Ann", "A1   ", "annie", "basic", "Ann", "ie", "", "{\"loc", 2, 15, 10, 3, "aann", "annie", "Ann", "Ann (annie)", null, "L7"],
+            [2, "B2   ", "B2", null, "Ba", "B2   ", null, "plus", "Bax", null, "", "{\"loc", 2, 15, null, 3, "Baax", null, "Bax", "Bax ((null))", null, null],
+            [3, "C3   ", "C3", "cy", "Cy", "C3   ", " cy ", "basic", "Cyx", "y ", "", "{\"loc", 2, 20, 8, 3, "Cyx", " cy ", "Cyx", "Cyx ( cy )", null, null],
+            [4, "D4   ", "D4", null, "Dee", "D4   ", null, "plus", "Dee", null, "", null, 2, null, null, 3, "Dee", null, "Dee", "Dee ((null))", null, null],
+            [5, "E5   ", "E5", "Ox", "ave", "E5   ", "ox", "basic", "Xav", "Ox", "ex", "{\"loc", 2, 5013, 4, 3, "Xaavex", "0x", "Xavex", "Xavex (Ox)", null, null]
+          ]
+        },
+        { "json": "[{\"id\":1,\"shout\":\"ANN\",\"tail\":\"nie\",\"locker\":\"L7\",\"nickname_length\":5},{\"id\":2,\"shout\":\"BAX\"},{\"id\":3,\"shout\":\"CYX\",\"tail\":\"cy \",\"nickname_length\":3},{\"id\":4,\"shout\":\"DEE\"},{\"id\":5,\"shout\":\"XAVEX\",\"tail\":\"Ox\",\"nickname_length\":2}]" }
+      ]
+    },
+    {
+      "run": "member_names, empty gym",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "code_left", "type": "varchar(5)" }, { "name": "code_trimmed", "type": "varchar(5)" }, { "name": "nickname_trimmed", "type": "nvarchar(20)" }, { "name": "name_unx", "type": "varchar(40)" }, { "name": "code_upper", "type": "varchar(5)" }, { "name": "nickname_lower", "type": "nvarchar(20)" }, { "name": "plan_lower", "type": "varchar(10)" }, { "name": "name_start", "type": "varchar(3)" }, { "name": "nickname_end", "type": "nvarchar(2)" }, { "name": "name_rest", "type": "varchar(10)" }, { "name": "prefs_start", "type": "nvarchar(max)" }, { "name": "code_length", "type": "int" }, { "name": "prefs_length", "type": "bigint" }, { "name": "nickname_bytes", "type": "int" }, { "name": "joined_bytes", "type": "int" }, { "name": "name_doubled", "type": "varchar(8000)" }, { "name": "nickname_zeroed", "type": "nvarchar(4000)" }, { "name": "name_escaped", "type": "nvarchar(max)" }, { "name": "label", "type": "nvarchar(4000)" }, { "name": "custom_label", "type": "nvarchar(4000)" }, { "name": "locker", "type": "nvarchar(4000)" }],
+          "rows": []
+        },
+        { "json": null }
+      ]
+    }
+  ]
+}

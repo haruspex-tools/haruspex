@@ -25,14 +25,17 @@ VALUES (10, 1, 100, 2, 9.50, NULL),
        (13, 1, 102, 1, 12.00, NULL);
 GO
 
--- Prices, then a change to one of them in a later batch, so its history row has a period of its own (an UPDATE in the
--- same transaction leaves one of no length, which no FOR SYSTEM_TIME clause returns).
+-- Prices, then a change to one of them at a later time, so its history row has a period of its own (one of no length, which
+-- an UPDATE at the same time leaves, is returned by no FOR SYSTEM_TIME clause). The seed waits for the clock to move on, not
+-- for a length of time: the server's clock was seen to give one time for more than 50 ms (14 Dec 2026, about one new database
+-- in 600, under load).
 INSERT INTO mart.price (product_id, amount)
 VALUES (100, 9.50),
        (101, 3.25);
 GO
 
-WAITFOR DELAY '00:00:00.050';
+WHILE SYSUTCDATETIME() <= (SELECT MAX(valid_from) FROM mart.price)
+    WAITFOR DELAY '00:00:00.010';
 GO
 
 UPDATE mart.price SET amount = 3.75 WHERE product_id = 101;

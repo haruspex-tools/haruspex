@@ -1,0 +1,18 @@
+{
+  "procedure": "lib.apply_reads_its_left_side",
+  "runs": [
+    {
+      "run": "apply_reads_its_left_side",
+      "results": [
+        {
+          "columns": [{ "name": "name", "type": "nvarchar(40)" }, { "name": "title", "type": "nvarchar(80)" }, { "name": "loaned_on", "type": "date" }],
+          "rows": [
+            ["Ada", "Diary", "2026-10-15"],
+            ["Bo", "Atlas", "2026-10-05"],
+            ["Cy", "Codex", "2026-10-21"]
+          ]
+        }
+      ]
+    }
+  ]
+}

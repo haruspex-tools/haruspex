@@ -22,7 +22,7 @@ it. It is read from scripts and from a package alike, by the reader that reads `
 - **What can't be read is HAR4115**: a value that isn't literal text, a property set twice, updated or dropped, one on a
   procedure the source doesn't define, one on anything but a procedure itself, and one on a numbered procedure's group. The server
   takes it on the group (`dir.numbered`) and on no one number of it, and a source that defines only `;1` reads it as that procedure,
-  so the property can't say which number's results it declares; the model marks a numbered definition (`Procedure.Numbered`). A
+  so the property can't say which number's results it declares; the model marks a numbered definition, and one with another number beside it (`Procedure.Numbered`, [decision 0213](0213-only-number-1-of-a-numbered-procedure-is-read.md)). A
   file that can't be read is HAR3001, a pointer to nothing HAR3113, an empty path HAR4115, and a URL HAR3112, as for a schema the
   SQL names.
 - **No warning that nothing uses it.** The config file's declaration that no selected procedure uses is HAR4203, since the

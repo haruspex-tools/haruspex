@@ -1,5 +1,6 @@
-// Compares the generated modules' jsonTypeChanges with a reference of one regular expression, over random JSON texts: the evidence that
-// skipping each string by its quotes finds the numbers that reading each string as a token finds. The reference is plainer, but can't
+// Compares what the generated modules' jsonTypeChanges says of random JSON texts with what it says of each number alone, found by a
+// reference of one regular expression: the evidence that skipping each string by its quotes finds the numbers that reading each string as a
+// token finds. What it says of a number is tested elsewhere (JsonTypeNumbersTests). The reference is plainer, but can't
 // be generated: its repeated group overflows the JavaScript engine's stack on a string of some 10 million characters. Called by
 // JsonTypeNumbersTests as `node src/json-type-agreement.mjs <folder> <seed> <count>`, the folder holding module.ts, which exports the
 // helper. Writes results.json beside it, { "said": how many texts the helper said something of, "differ": the first texts of a
@@ -12,11 +13,9 @@ const [folder, seed, count] = process.argv.slice(2)
 const { jsonTypeChanges } = await import(pathToFileURL(path.join(folder, 'module.ts')).href)
 
 const reference = (text) => {
-  for (const [token, fraction, exponent] of text.matchAll(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.(\d+))?(?:[eE]([+-]?\d+))?/g)) {
-    if (exponent === undefined) continue
-    const power = Number(exponent)
-    if (power < 0 && (fraction ?? '').length - power > 10) return `The json type rounds ${token} to 10 decimal places`
-    if (power >= 0 && Math.abs(Number(token)) > 1e28) return `The json type refuses ${token}, past 1e28 (error 1007)`
+  for (const [token] of text.matchAll(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g)) {
+    const said = token.startsWith('"') ? undefined : jsonTypeChanges(`[${token}]`)
+    if (said !== undefined) return said
   }
   return undefined
 }

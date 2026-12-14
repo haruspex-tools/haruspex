@@ -1,0 +1,49 @@
+{
+  "procedure": "till.shift_times",
+  "runs": [
+    {
+      "run": "shift_times, the day and the opening",
+      "results": [
+        {
+          "columns": [{ "name": "day", "type": "date" }, { "name": "opened_at", "type": "datetime2(0)" }, { "name": "logged_at", "type": "datetime" }, { "name": "rota_slot", "type": "smalldatetime" }, { "name": "till_time", "type": "time(3)" }, { "name": "stamped_at", "type": "datetimeoffset(7)" }, { "name": "clocked_at", "type": "datetime2(7)" }],
+          "rows": [
+            ["2026-11-16", "2026-11-16T08:30:00", null, null, null, null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "shift_times, every type",
+      "results": [
+        {
+          "columns": [{ "name": "day", "type": "date" }, { "name": "opened_at", "type": "datetime2(0)" }, { "name": "logged_at", "type": "datetime" }, { "name": "rota_slot", "type": "smalldatetime" }, { "name": "till_time", "type": "time(3)" }, { "name": "stamped_at", "type": "datetimeoffset(7)" }, { "name": "clocked_at", "type": "datetime2(7)" }],
+          "rows": [
+            ["2026-11-16", "2026-11-16T08:30:00", "2026-11-16T08:30:00.997", "2026-11-16T09:00:00", "08:30:00.125", "2026-11-16T08:30:00.1234567+05:30", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "shift_times, the edges",
+      "results": [
+        {
+          "columns": [{ "name": "day", "type": "date" }, { "name": "opened_at", "type": "datetime2(0)" }, { "name": "logged_at", "type": "datetime" }, { "name": "rota_slot", "type": "smalldatetime" }, { "name": "till_time", "type": "time(3)" }, { "name": "stamped_at", "type": "datetimeoffset(7)" }, { "name": "clocked_at", "type": "datetime2(7)" }],
+          "rows": [
+            ["0001-01-01", "0001-01-01T00:00:00", null, null, null, null, "2026-11-16T08:30:00.1234567"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "shift_times, nulls",
+      "results": [
+        {
+          "columns": [{ "name": "day", "type": "date" }, { "name": "opened_at", "type": "datetime2(0)" }, { "name": "logged_at", "type": "datetime" }, { "name": "rota_slot", "type": "smalldatetime" }, { "name": "till_time", "type": "time(3)" }, { "name": "stamped_at", "type": "datetimeoffset(7)" }, { "name": "clocked_at", "type": "datetime2(7)" }],
+          "rows": [
+            [null, null, null, null, null, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

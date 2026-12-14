@@ -1,0 +1,37 @@
+{
+  "procedure": "loom.count_threads",
+  "runs": [
+    {
+      "run": "count_threads",
+      "results": [
+        {
+          "columns": [{ "name": "colour", "type": "nvarchar(20)" }, { "name": "coloured", "type": "bit" }, { "name": "end_xml", "type": "xml" }],
+          "rows": [
+            ["indigo", true, "<end colour=\"indigo\"\/>"],
+            ["white", true, "<end colour=\"white\"\/>"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "count_threads, no ends",
+      "results": [
+        {
+          "columns": [{ "name": "colour", "type": "nvarchar(20)" }, { "name": "coloured", "type": "bit" }, { "name": "end_xml", "type": "xml" }],
+          "rows": []
+        }
+      ]
+    },
+    {
+      "run": "count_threads, an end with no colour",
+      "results": [
+        {
+          "columns": [{ "name": "colour", "type": "nvarchar(20)" }, { "name": "coloured", "type": "bit" }, { "name": "end_xml", "type": "xml" }],
+          "rows": [
+            [null, false, "<end\/>"]
+          ]
+        }
+      ]
+    }
+  ]
+}

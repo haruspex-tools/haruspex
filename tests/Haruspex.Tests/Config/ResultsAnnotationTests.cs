@@ -320,6 +320,15 @@ public class ResultsAnnotationTests
     }
 
     [Fact]
+    public void A_procedure_with_another_number_beside_it_is_refused_as_a_numbered_one_is()
+    {
+        var run = Run("dir.reconcile", "CREATE PROCEDURE dir.numbered AS SELECT 1 AS member_id;\nGO\nCREATE PROCEDURE dir.numbered;2 AS SELECT 2 AS member_id;\nGO\n" + On("numbered"));
+
+        Assert.IsType<Failed<IrDocument>>(run);
+        Assert.Contains("is a numbered procedure, and a property on its name is on the whole group", Only(run).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_packages_numbered_procedures_group_is_refused_as_a_scripts_is()
     {
         using var dir = new TempDirectory();

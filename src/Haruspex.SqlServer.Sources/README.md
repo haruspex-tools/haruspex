@@ -142,7 +142,8 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   declares, and an unqualified name may mean another table. A CHECK it adds is not read, which only claims less. A procedure, function or view is the
   definition that stands once its script has run, read in batch order (`ScriptDefinitions`): a stub created and then altered is
   its `ALTER`, one dropped and created again its last `CREATE` (decision 0080); one that two scripts define or change records the
-  second as a `Redefinition`. A synonym keeps the name it stands for, read in batch order too: one dropped and created again is
+  second as a `Redefinition`. A numbered procedure's number 1 is the procedure, and a definition of any other number is passed over with a
+  warning (`OtherNumber`, HAR1025, [decision 0213](../../docs/decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md)). A synonym keeps the name it stands for, read in batch order too: one dropped and created again is
   its last `CREATE`, and one two scripts create, or one created again after a drop that may not run, is HAR1002 (decision 0112); one that a `CREATE SYNONYM` under `IF`, in a block
   or a body, or in a deployment script may move to another target is HAR1002 too. Every
   object keeps where it was read (`SourceSpan`).

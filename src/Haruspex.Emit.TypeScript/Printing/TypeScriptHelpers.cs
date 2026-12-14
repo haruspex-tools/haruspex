@@ -7,15 +7,41 @@ namespace Haruspex.Emit.TypeScript.Printing;
 internal static class TypeScriptHelpers
 {
     /// <summary>
-    /// JSON text with every UTF-16 code unit past U+007F in a string value written as a JSON escape, and keys as written: a path never
+    /// The helper that writes JSON text for a <c>char</c> or <c>varchar</c> parameter (a schema's <c>JsonSent</c> expression, escaped): every
+    /// UTF-16 code unit past U+007F in a string value written as a JSON escape, and keys as written: a path never
     /// finds a key written as an escape (observed by ann3-review), so a key the code page holds must arrive as itself, and one it
-    /// lacks folds, which the reads allow for (<c>CodePageText</c>). Every string token is matched from the left, so each match starts at a real
-    /// opening quote, and in <c>JSON.stringify</c>'s output one followed by <c>:</c> is a key and any other a value. It leaves no unit below U+0020, so the class of every unit but U+0020 to U+007F is
+    /// lacks folds, which the reads allow for (<c>CodePageText</c>). In <c>JSON.stringify</c>'s output a string followed by <c>:</c> is a key
+    /// and any other a value. That output holds no unit below U+0020, so the class of every unit but U+0020 to U+007F is
     /// those past U+007F, and a regular expression without the <c>u</c> flag matches each unit: a character outside the Basic
     /// Multilingual Plane becomes the escapes of its two surrogates, which the server reads back as the character (observed:
-    /// <c>CodePageObservationTests</c>, <c>MssqlFunctionTests</c>).
+    /// <c>CodePageObservationTests</c>, <c>MssqlFunctionTests</c>). Each string is found by its quotes, to the first one an even number of
+    /// backslashes comes before, and not by a regular expression: one with a repeated group overflows the JavaScript engine's stack on a string
+    /// of some 10 million characters. Why: docs/decisions/0145-varchar-json-is-read-through-its-code-page.md.
     /// </summary>
-    public const string EscapedJson = "JSON.stringify(value).replace(/\"(?:[^\"\\\\]|\\\\.)*\"(:?)/g, (s: string, key: string) => key === \":\" ? s : s.replace(/[^ -\\x7f]/g, (c) => \"\\\\u\" + c.charCodeAt(0).toString(16).padStart(4, \"0\")))";
+    public const string EscapedJsonHelper = $$"""
+
+        // JSON text, from JSON.stringify, with each character past ASCII in a string value written as an escape, which every code page keeps.
+        // A key is left as it is, since SQL Server's paths never find one written as an escape.
+        const {{TypeScriptModuleNames.EscapedJsonHelperName}} = (text: string): string => {
+          let written = ''
+          let from = 0
+          for (let start = text.indexOf('"'); start !== -1; start = text.indexOf('"', from)) {
+            let end = start
+            let slashes = 1
+            while (slashes % 2 === 1) {
+              end = text.indexOf('"', end + 1)
+              slashes = 0
+              while (text.charAt(end - 1 - slashes) === '\\') slashes++
+            }
+            const part = text.slice(from, end + 1)
+            const key = text.charAt(end + 1) === ':'
+            written += key ? part : part.replace(/[^ -\x7f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+            from = end + 1
+          }
+          return written + text.slice(from)
+        }
+
+        """;
 
     /// <summary>
     /// A canonical value set's mapping (a schema's <c>Canonical</c> expression), by a fold as the IR README defines its canonical
@@ -81,22 +107,32 @@ internal static class TypeScriptHelpers
     /// <c>json</c> type would not keep, said, or <c>undefined</c> when it keeps every one. The text is read from the left and each string
     /// skipped whole, to the first quote after it that an even number of backslashes comes before, so a number inside a string or a key is
     /// never read as one. No regular expression reads a string: one with a repeated group overflows the JavaScript engine's stack on a string
-    /// of some 10 million characters, which the server takes. The type keeps a number
-    /// written without an exponent as written; one written with an exponent it reads as a double and keeps rounded half away from zero
-    /// to 10 decimal places, refusing one 10^28 or more in size (error 1007), observed: <c>JsonTypeNumberObservationTests</c>. On the
-    /// text <c>JSON.stringify</c> writes, whose exponent is negative only below 1e-6 and positive only from 1e21, that keeps the
-    /// double's value exactly where a negative exponent's number has at most 10 decimal places, and a positive one's is at most the
-    /// double 1e28 in size, the largest below 10^28. Why: docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md.
+    /// of some 10 million characters, which the server takes.
+    /// <para>A number's value is the double JavaScript reads, and it is kept where what the type keeps reads back as that double. So each number
+    /// is taken through what the type does to it (<c>JsonTypeNumberObservationTests</c>), and the results compared; how it is written decides only
+    /// which of these is done:</para>
+    /// <list type="bullet">
+    /// <item>One of more than 128 characters is refused (error 13648).</item>
+    /// <item>One of at most 38 digits without an exponent is kept as written. The 0 alone before a point isn't a digit here.</item>
+    /// <item>One of more digits without an exponent is rounded as it is written, half away from zero, to 10 decimal places.</item>
+    /// <item>One with an exponent is read as a double, whose exact value is rounded half away from zero to 10 decimal places, which is
+    /// what ECMA-262 says of <c>toFixed(10)</c>, or refused at 10^28 (error 1007). The double 1e28 is the largest below 10^28.</item>
+    /// <item>Halfway between two doubles the type reads the one nearer zero, and JavaScript the even one. JavaScript reads a trace less than
+    /// the number as the type does, and the number itself where it isn't halfway. This holds of 19 digits or fewer, zeros at either end not counted, and
+    /// <c>JSON.stringify</c> writes at most 17. In more, the type reads a number at halfway or very little above it as either, so nothing is said.</item>
+    /// </list>
+    /// No <c>BigInt</c>: an application whose <c>target</c> is older than ES2020 has no such name, and compiles the rest of the module. Why:
+    /// docs/decisions/0214-a-json-number-is-judged-by-what-the-type-keeps-of-it.md.
     /// </summary>
     public const string JsonTypeHelper = $$"""
 
-        // The first number in JSON text that SQL Server's json type would not keep as the double it was written from, or undefined. The type
-        // reads a number with an exponent as a double, keeps that double rounded to 10 decimal places and refuses one of 10^28 or more
-        // (error 1007); it keeps any other as written. Exact on the text JSON.stringify writes.
+        // The first number in JSON text whose value SQL Server's json type would not keep, or undefined. The type reads a number with an exponent
+        // as a double, rounds it to 10 decimal places and refuses one of 10^28 or more (error 1007); it keeps any other of at most 38 digits as
+        // written. So what it keeps is worked out here, and compared with the number JavaScript reads.
         const {{TypeScriptModuleNames.JsonTypeHelperName}} = (text: string): string | undefined => {
-          const tokens = /"|-?\d+(?:\.(\d+))?(?:[eE]([+-]?\d+))?/g // A string's opening quote, or a number.
+          const tokens = /"|-?(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?/g // A string's opening quote, or a number.
           for (let found = tokens.exec(text); found !== null; found = tokens.exec(text)) {
-            const [token, fraction, exponent] = found
+            const [token, whole = '', fraction = '', exponent] = found
             if (token === '"') {
               let end = found.index
               let slashes = 1
@@ -108,10 +144,26 @@ internal static class TypeScriptHelpers
               if (end > 0) tokens.lastIndex = end + 1 // Always, in JSON text.
               continue
             }
-            if (exponent === undefined) continue
-            const power = Number(exponent)
-            if (power < 0 && (fraction ?? '').length - power > 10) return `The json type rounds ${token} to 10 decimal places`
-            if (power >= 0 && Math.abs(Number(token)) > 1e28) return `The json type refuses ${token}, past 1e28 (error 1007)`
+            if (token.length > 128) return `The json type refuses ${token}, a number of more than 128 characters (error 13648)`
+            if (exponent === undefined && whole.length + fraction.length - (whole === '0' ? 1 : 0) <= 38) continue // Kept as written.
+            const digits = (whole + fraction).replace(/^0+/, '')
+            if (digits === '') continue // Zero.
+            const value = Math.abs(Number(token))
+            if (value > 1e28) return `The json type refuses ${token}, past 1e28 (error 1007)`
+            let kept = value
+            if (exponent !== undefined && value > 0) {
+              // A number halfway between two that JavaScript can hold is stored as the one nearer zero, as a trace less than it would be read.
+              // Seen to hold for 19 digits or fewer, not counting zeros at either end.
+              const less = digits.replace(/[1-9]0*$/, (end) => `${Number(end.charAt(0)) - 1}${'9'.repeat(end.length + 29)}`)
+              const read = digits.replace(/0+$/, '').length > 19 ? value : Number(`${less}e${Number(exponent) - fraction.length - 30}`)
+              kept = Number(read.toFixed(10))
+              if (kept !== value && read !== value) return `The json type would store ${token} as ${Number(token) < 0 ? -kept : kept}, a slightly different number`
+            } else if (fraction.length > 10) {
+              const places = `0${whole}${fraction.slice(0, 10)}`
+              const up = places.replace(/[0-8]9*$/, (end) => `${Number(end.charAt(0)) + 1}${'0'.repeat(end.length - 1)}`)
+              kept = Number(`${fraction.charAt(10) >= '5' ? up : places}e-10`)
+            }
+            if (kept !== value || value === 0) return `The json type rounds ${token} to 10 decimal places`
           }
           return undefined
         }

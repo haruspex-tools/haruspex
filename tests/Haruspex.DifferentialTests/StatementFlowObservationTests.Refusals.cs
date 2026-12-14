@@ -132,15 +132,24 @@ public partial class StatementFlowObservationTests
     [InlineData("int = null", "EXEC dbo.obs_refuse_default @x = DEFAULT;", " ! 50001")]
     [InlineData("int = NULL", "EXEC dbo.obs_refuse_default DEFAULT;", " ! 50001")]
     [InlineData("int = NULL", "EXEC dbo.obs_refuse_default @x = 4;", "x: 4")]
+    [InlineData("int = DEFAULT", "EXEC dbo.obs_refuse_default;", " ! 50001")]
+    [InlineData("nvarchar(10) = default", "EXEC dbo.obs_refuse_default DEFAULT;", " ! 50001")]
+    [InlineData("int = DEFAULT", "EXEC dbo.obs_refuse_default @x = 4;", "x: 4")]
     [InlineData("int = 5", "EXEC dbo.obs_refuse_default;", "x: 5")]
     [InlineData("int = -1", "EXEC dbo.obs_refuse_default @x = DEFAULT;", "x: -1")]
     [InlineData("nvarchar(10) = N'NULL'", "EXEC dbo.obs_refuse_default;", "x: NULL")]
     [InlineData("nvarchar(10) = none", "EXEC dbo.obs_refuse_default;", "x: none")]
+    [InlineData("nvarchar(10) = [DEFAULT]", "EXEC dbo.obs_refuse_default;", "x: DEFAULT")]
+    [InlineData("nvarchar(10) = \"DEFAULT\"", "EXEC dbo.obs_refuse_default;", "x: DEFAULT")]
+    [InlineData("nvarchar(10) = [NULL]", "EXEC dbo.obs_refuse_default;", "x: NULL")]
+    [InlineData("nvarchar(10) = \"NULL\"", "EXEC dbo.obs_refuse_default;", "x: NULL")]
+    [InlineData("money = -$5", "EXEC dbo.obs_refuse_default;", "x: -5.0000")]
     public async Task A_parameter_left_out_or_sent_default_takes_its_default_and_only_a_null_one_meets_the_guard(string declared, string call, string outcome)
     {
         // The server accepts a call that leaves the parameter out, or sends DEFAULT for it, and the parameter then holds its
-        // default: the literal NULL fails at the guard as a NULL sent would, and any other default, the string 'NULL' and a bare
-        // word read as a string among them, passes it. So only a default written as NULL makes leaving the parameter out fail.
+        // default: the literal NULL, or the keyword DEFAULT, which is NULL too, fails at the guard as a NULL sent would, and any
+        // other default, the string 'NULL', a bare word and either keyword in brackets or quotes among them, passes it. So only a
+        // default written as NULL or DEFAULT makes leaving the parameter out fail.
         string[] setup = [$"CREATE PROCEDURE dbo.obs_refuse_default @x {declared} AS IF @x IS NULL THROW 50001, N'x is required', 1; SELECT @x AS x;"];
 
         Assert.Equal(outcome, (await Run(setup, call)).ToString());

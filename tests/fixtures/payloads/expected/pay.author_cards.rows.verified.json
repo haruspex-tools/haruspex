@@ -1,0 +1,23 @@
+{
+  "procedure": "pay.author_cards",
+  "runs": [
+    {
+      "run": "author_cards",
+      "results": [
+        { "json": "[{\"authorId\":-2147483648,\"card\":{\"name\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"about\":{\"bio\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\\n\"},\"books\":[{\"bookId\":-2147483648,\"title\":\"ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttté\"},{\"bookId\":2147483647,\"title\":\"Thin\"}]},{\"authorId\":3,\"card\":{\"name\":\"No Books Yet\"},\"about\":{\"bio\":\"Writes \\\"slowly\\\".\"},\"books\":[]},{\"authorId\":4,\"card\":{\"name\":\"Quiet Author\"},\"books\":[{\"bookId\":6,\"title\":\"Unreviewed\"}]},{\"authorId\":2147483647,\"card\":{\"name\":\"Short Name\"},\"books\":[{\"bookId\":5,\"title\":\"Middle\"}]}]" }
+      ]
+    },
+    {
+      "run": "author_cards, none",
+      "results": [
+        { "json": "[{\"authorId\":10}]" }
+      ]
+    },
+    {
+      "run": "author_cards, no range",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

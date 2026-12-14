@@ -1,0 +1,82 @@
+{
+  "procedure": "parcels.get_parcel",
+  "runs": [
+    {
+      "run": "get_parcel, every option",
+      "results": [
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "label", "type": "nvarchar(40)" }, { "name": "options", "type": "nvarchar(max)" }, { "name": "route", "type": "varchar(4000)" }, { "name": "extra", "type": "nvarchar(max)" }],
+          "rows": [
+            [1, "Bicycle wheel", "{\"speed\":\"express\",\"signature\":true,\"note\":\"Leave with the porter\",\"window\":{\"from\":\"09:00:00\",\"to\":\"12:00:00\"},\"attempts\":2}", "[{\"kind\":\"depot\",\"depot\":\"North\"},{\"kind\":\"address\",\"postcode\":\"AB1 2CD\",\"line\":\"1 Mill Lane\"}]", "{\"scanner\":\"S-4\",\"tags\":[\"fragile\"]}"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "get_parcel, required options only",
+      "results": [
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "label", "type": "nvarchar(40)" }, { "name": "options", "type": "nvarchar(max)" }, { "name": "route", "type": "varchar(4000)" }, { "name": "extra", "type": "nvarchar(max)" }],
+          "rows": [
+            [2, "Tea chest", "{\"speed\":\"standard\",\"signature\":false}", "[{\"kind\":\"address\",\"postcode\":\"EF3 4GH\"}]", "[1,\"two\",null]"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "get_parcel, no options",
+      "results": [
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "label", "type": "nvarchar(40)" }, { "name": "options", "type": "nvarchar(max)" }, { "name": "route", "type": "varchar(4000)" }, { "name": "extra", "type": "nvarchar(max)" }],
+          "rows": [
+            [4, "Kite", null, "[{\"kind\":\"depot\",\"depot\":\"North\"}]", "{}"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "get_parcel, no extra",
+      "results": [
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "label", "type": "nvarchar(40)" }, { "name": "options", "type": "nvarchar(max)" }, { "name": "route", "type": "varchar(4000)" }, { "name": "extra", "type": "nvarchar(max)" }],
+          "rows": [
+            [3, "Umbrella stand", "{\"speed\":\"standard\",\"signature\":false,\"note\":null}", "[{\"kind\":\"depot\",\"depot\":\"South\"}]", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "get_parcel, the longest note",
+      "results": [
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "label", "type": "nvarchar(40)" }, { "name": "options", "type": "nvarchar(max)" }, { "name": "route", "type": "varchar(4000)" }, { "name": "extra", "type": "nvarchar(max)" }],
+          "rows": [
+            [5, "Hamper", "{\"speed\":\"express\",\"signature\":true,\"note\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}", "[{\"kind\":\"address\",\"postcode\":\"IJ5 6KL\",\"floor\":3}]", "[]"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "get_parcel, the shortest note",
+      "results": [
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "label", "type": "nvarchar(40)" }, { "name": "options", "type": "nvarchar(max)" }, { "name": "route", "type": "varchar(4000)" }, { "name": "extra", "type": "nvarchar(max)" }],
+          "rows": [
+            [2, "Tea chest", "{\"speed\":\"standard\",\"signature\":false,\"note\":\"x\"}", "[{\"kind\":\"address\",\"postcode\":\"EF3 4GH\"}]", "[1,\"two\",null]"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "get_parcel, a scalar extra",
+      "results": [
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "label", "type": "nvarchar(40)" }, { "name": "options", "type": "nvarchar(max)" }, { "name": "route", "type": "varchar(4000)" }, { "name": "extra", "type": "nvarchar(max)" }],
+          "rows": [
+            [4, "Kite", null, "[{\"kind\":\"depot\",\"depot\":\"North\"}]", "\"loose\""]
+          ]
+        }
+      ]
+    }
+  ]
+}

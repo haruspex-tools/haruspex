@@ -1,0 +1,27 @@
+{
+  "procedure": "crate.first_sku",
+  "runs": [
+    {
+      "run": "first_sku",
+      "results": [
+        {
+          "columns": [{ "name": "sku", "type": "nvarchar(4000)" }],
+          "rows": [
+            ["BOX-S"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "first_sku, none",
+      "results": [
+        {
+          "columns": [{ "name": "sku", "type": "nvarchar(4000)" }],
+          "rows": [
+            [null]
+          ]
+        }
+      ]
+    }
+  ]
+}

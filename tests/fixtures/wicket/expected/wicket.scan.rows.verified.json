@@ -1,0 +1,27 @@
+{
+  "procedure": "wicket.scan",
+  "runs": [
+    {
+      "run": "scan, a code",
+      "results": [
+        {
+          "columns": [{ "name": "ticket_id", "type": "int" }, { "name": "holder", "type": "nvarchar(40)" }],
+          "rows": [
+            [2, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "scan, no holder",
+      "results": [
+        {
+          "columns": [{ "name": "ticket_id", "type": "int" }, { "name": "holder", "type": "nvarchar(40)" }],
+          "rows": [
+            [1, "Ada"]
+          ]
+        }
+      ]
+    }
+  ]
+}

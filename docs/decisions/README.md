@@ -180,6 +180,9 @@ no record was deleted to make them.
 | [0207](0207-a-date-or-time-output-parameter-is-bound-as-its-own-type.md) | 13 Dec 2026 | A date or time OUTPUT parameter is bound as its own type |
 | [0208](0208-an-output-parameter-that-can-t-be-received-is-left-out-where-it-has-a-default.md) | 14 Dec 2026 | An OUTPUT parameter that can't be received is left out where it has a default |
 | [0210](0210-json-a-function-writes-is-checked-for-the-json-type-s-limits.md) | 14 Dec 2026 | JSON a function writes is checked for the `json` type's limits |
+| [0212](0212-a-backend-is-held-to-recorded-rows.md) | 14 Dec 2026 | A backend is held to rows recorded from SQL Server |
+| [0213](0213-only-number-1-of-a-numbered-procedure-is-read.md) | 14 Dec 2026 | Only number 1 of a numbered procedure is read |
+| [0214](0214-a-json-number-is-judged-by-what-the-type-keeps-of-it.md) | 14 Dec 2026 | A JSON number is judged by what the `json` type keeps of it |
 
 ## Writing a record
 

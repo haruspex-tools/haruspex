@@ -1,0 +1,41 @@
+{
+  "procedure": "desk.status_totals",
+  "runs": [
+    {
+      "run": "status_totals",
+      "results": [
+        {
+          "columns": [{ "name": "status", "type": "varchar(3)" }, { "name": "filter", "type": "varchar(3)" }, { "name": "line_rows", "type": "bigint" }, { "name": "priced", "type": "decimal(38,2)" }, { "name": "most", "type": "smallint" }],
+          "rows": [
+            ["D", "any", 2, 0.00, null],
+            ["N", "any", 2, 0.00, null],
+            ["W", "any", 2, 19.99, 2],
+            ["X", "any", 1, 0.00, null],
+            ["all", "any", 7, 19.99, 2]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "status_totals, done",
+      "results": [
+        {
+          "columns": [{ "name": "status", "type": "varchar(3)" }, { "name": "filter", "type": "varchar(3)" }, { "name": "line_rows", "type": "bigint" }, { "name": "priced", "type": "decimal(38,2)" }, { "name": "most", "type": "smallint" }],
+          "rows": [
+            ["D", "D", 2, 0.00, null],
+            ["all", "D", 2, 0.00, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "status_totals, no jobs",
+      "results": [
+        {
+          "columns": [{ "name": "status", "type": "varchar(3)" }, { "name": "filter", "type": "varchar(3)" }, { "name": "line_rows", "type": "bigint" }, { "name": "priced", "type": "decimal(38,2)" }, { "name": "most", "type": "smallint" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

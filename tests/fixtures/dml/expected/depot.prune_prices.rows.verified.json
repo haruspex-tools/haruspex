@@ -1,0 +1,18 @@
+{
+  "procedure": "depot.prune_prices",
+  "runs": [
+    {
+      "run": "prune_prices",
+      "results": [
+        {
+          "columns": [{ "name": "change", "type": "nvarchar(10)" }, { "name": "part", "type": "int" }, { "name": "listed_part", "type": "int" }, { "name": "code", "type": "varchar(20)" }],
+          "rows": [
+            ["UPDATE", 1, 1, "A-100"],
+            ["UPDATE", 2, 2, "B-200"],
+            ["DELETE", 4, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

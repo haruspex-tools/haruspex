@@ -1,0 +1,24 @@
+{
+  "procedure": "vals.sample_rows",
+  "runs": [
+    {
+      "run": "sample_rows",
+      "results": [
+        {
+          "columns": [{ "name": "id", "type": "int" }, { "name": "label", "type": "nvarchar(40)" }, { "name": "tiny", "type": "tinyint" }, { "name": "small", "type": "smallint" }, { "name": "whole", "type": "int" }, { "name": "big", "type": "bigint" }, { "name": "dec19_2", "type": "decimal(19,2)" }, { "name": "dec38_0", "type": "decimal(38,0)" }, { "name": "num9_3", "type": "decimal(9,3)" }, { "name": "dec5_5", "type": "decimal(5,5)" }, { "name": "cash", "type": "money" }, { "name": "smallCash", "type": "smallmoney" }, { "name": "approx", "type": "float" }, { "name": "approxReal", "type": "real" }, { "name": "flag", "type": "bit" }, { "name": "day", "type": "date" }, { "name": "t0", "type": "time(0)" }, { "name": "t3", "type": "time(3)" }, { "name": "t7", "type": "time(7)" }, { "name": "dt2_0", "type": "datetime2(0)" }, { "name": "dt2_3", "type": "datetime2(3)" }, { "name": "dt2_7", "type": "datetime2(7)" }, { "name": "dto0", "type": "datetimeoffset(0)" }, { "name": "dto3", "type": "datetimeoffset(3)" }, { "name": "dto7", "type": "datetimeoffset(7)" }, { "name": "smallDt", "type": "smalldatetime" }, { "name": "legacyDt", "type": "datetime" }, { "name": "guid", "type": "uniqueidentifier" }, { "name": "code", "type": "char(5)" }, { "name": "ncode", "type": "nchar(5)" }, { "name": "vcode", "type": "varchar(5)" }, { "name": "body", "type": "nvarchar(max)" }],
+          "rows": [
+            [-2147483648, "lowest key", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+            [1, "typical", 7, -12, 42, 1234567890123, 12.50, 1, 1.500, 0.50000, 12.5000, 1.2500, 1.0000000000000001e-001, 5.0000000000000000e-001, true, "2026-03-04", "05:06:07", "05:06:07.100", "05:06:07.1234567", "2026-03-04T05:06:07", "2026-03-04T05:06:07.123", "2026-03-04T05:06:07.1234567", "2026-03-04T05:06:07+05:30", "2026-03-04T05:06:07.500-08:00", "2026-03-04T05:06:07.1234567+01:00", "2026-03-04T05:06:00", "2026-03-04T05:06:07.997", "C0FFEE00-1234-4ABC-8DEF-0123456789AB", "AB   ", "😀😀 ", "AB", "with \"quotes\", a \\ and a line break\n"],
+            [2, "maxima: every type at its largest values", 255, 32767, 2147483647, 9223372036854775807, 99999999999999999.99, 99999999999999999999999999999999999999, 999999.999, 0.99999, 922337203685477.5807, 214748.3647, 1.7900000000000000e+308, 3.3999999521443642e+038, true, "9999-12-31", "23:59:59", "23:59:59.999", "23:59:59.9999999", "9999-12-31T23:59:59", "9999-12-31T23:59:59.999", "9999-12-31T23:59:59.9999999", "9999-12-31T23:59:59+14:00", "9999-12-31T23:59:59.999+14:00", "9999-12-31T23:59:59.9999999+14:00", "2079-06-06T23:59:00", "9999-12-31T23:59:59.997", "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF", "ABCDE", "ABCDE", "ABCDE", "x"],
+            [3, "minima", 0, -32768, -2147483648, -9223372036854775808, -99999999999999999.99, -99999999999999999999999999999999999999, -999999.999, -0.99999, -922337203685477.5808, -214748.3648, -1.7900000000000000e+308, -3.3999999521443642e+038, false, "0001-01-01", "00:00:00", "00:00:00", "00:00:00", "0001-01-01T00:00:00", "0001-01-01T00:00:00", "0001-01-01T00:00:00", "0001-01-01T00:00:00-14:00", "0001-01-01T00:00:00-14:00", "0001-01-01T00:00:00-14:00", "1900-01-01T00:00:00", "1753-01-01T00:00:00", "00000000-0000-0000-0000-000000000000", "     ", "     ", "", ""],
+            [4, "zero fractions and offsets", 1, 0, 0, 0, 0.00, 0, 0.000, 0.00000, 0.0000, 0.0000, 0.0000000000000000e+000, 0.0000000000000000e+000, false, "2026-03-04", "05:06:07", "05:06:07", "05:06:07", "2026-03-04T05:06:07", "2026-03-04T05:06:07", "2026-03-04T05:06:07", "2026-03-04T05:06:07Z", "2026-03-04T05:06:07Z", "2026-03-04T05:06:07Z", "2026-03-04T05:06:00", "2026-03-04T05:06:07", "C0FFEE00-1234-4ABC-8DEF-0123456789AB", "A    ", "A    ", "A", "{\"looks\":\"like json\"}"],
+            [5, "nulls", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+            [6, "partial", null, null, null, null, null, null, null, null, null, null, null, null, false, null, "05:06:07", null, null, null, null, null, null, null, null, null, null, "C0FFEE00-1234-4ABC-8DEF-0123456789AB", null, null, null, null],
+            [7, "partial reversed", null, null, 1, null, null, null, null, null, null, null, null, null, null, "2026-03-04", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+            [2147483647, "highest key", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

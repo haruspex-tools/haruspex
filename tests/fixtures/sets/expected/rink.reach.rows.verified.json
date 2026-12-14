@@ -1,0 +1,73 @@
+{
+  "procedure": "rink.reach",
+  "runs": [
+    {
+      "run": "reach, a member and a guest",
+      "results": [
+        {
+          "columns": [{ "name": "person_id", "type": "int" }, { "name": "name", "type": "varchar(40)" }, { "name": "contact", "type": "varchar(80)" }, { "name": "kind", "type": "varchar(6)" }],
+          "rows": [
+            [1, "Gus", "0700 111", "guest"],
+            [1, "Ada", "ada@example.org", "member"]
+          ]
+        },
+        {
+          "columns": [{ "name": "name", "type": "varchar(40)" }, { "name": "kind", "type": "varchar(6)" }],
+          "rows": [
+            ["Hal", "guest"],
+            ["Ada", "member"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "reach, a member only, a lesson",
+      "results": [
+        {
+          "columns": [{ "name": "person_id", "type": "int" }, { "name": "name", "type": "varchar(40)" }, { "name": "contact", "type": "varchar(80)" }, { "name": "kind", "type": "varchar(6)" }],
+          "rows": [
+            [3, "Cy", "cy@example.org", "member"]
+          ]
+        },
+        {
+          "columns": [{ "name": "name", "type": "varchar(40)" }, { "name": "kind", "type": "varchar(6)" }],
+          "rows": [
+            ["Gus", "guest"],
+            ["Cy", "member"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "reach, a member and a guest without contacts",
+      "results": [
+        {
+          "columns": [{ "name": "person_id", "type": "int" }, { "name": "name", "type": "varchar(40)" }, { "name": "contact", "type": "varchar(80)" }, { "name": "kind", "type": "varchar(6)" }],
+          "rows": [
+            [2, "Hal", null, "guest"],
+            [2, "Bo", null, "member"]
+          ]
+        },
+        {
+          "columns": [{ "name": "name", "type": "varchar(40)" }, { "name": "kind", "type": "varchar(6)" }],
+          "rows": [
+            ["Ada", "member"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "reach, nobody",
+      "results": [
+        {
+          "columns": [{ "name": "person_id", "type": "int" }, { "name": "name", "type": "varchar(40)" }, { "name": "contact", "type": "varchar(80)" }, { "name": "kind", "type": "varchar(6)" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "name", "type": "varchar(40)" }, { "name": "kind", "type": "varchar(6)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

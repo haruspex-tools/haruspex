@@ -64,6 +64,9 @@ haruspex: error HAR1023: db/inner is inside db, so its scripts would be read twi
 HAR1024
 db/p2.sql:3:1: note HAR1024: The description of lib.book is set more than once, so which stands isn't known, and it has none.
 
+HAR1025
+db/p2.sql:1:1: warning HAR1025: lib.get_book;2 isn't read: haruspex reads only number 1 of a numbered procedure, the one a call of lib.get_book runs. Give it a name of its own.
+
 HAR2001
 db/p1.sql:1:27: note HAR2001: lib.p results: SET is not modelled yet, so the procedure's result sets cannot be listed.
 

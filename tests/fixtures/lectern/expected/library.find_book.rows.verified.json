@@ -1,0 +1,36 @@
+{
+  "procedure": "library.find_book",
+  "runs": [
+    {
+      "run": "find_book, a shelved book",
+      "results": [
+        {
+          "columns": [{ "name": "book_id", "type": "int" }, { "name": "title", "type": "nvarchar(200)" }, { "name": "loud", "type": "nvarchar(200)" }, { "name": "shelf_mark", "type": "nvarchar(12)" }, { "name": "pages", "type": "int" }],
+          "rows": [
+            [1, "A Field Guide to Moths", "A FIELD GUIDE TO MOTHS", "B-12", 312]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "find_book, an unshelved book",
+      "results": [
+        {
+          "columns": [{ "name": "book_id", "type": "int" }, { "name": "title", "type": "nvarchar(200)" }, { "name": "loud", "type": "nvarchar(200)" }, { "name": "shelf_mark", "type": "nvarchar(12)" }, { "name": "pages", "type": "int" }],
+          "rows": [
+            [2, "Knots for Sailors", "KNOTS FOR SAILORS", null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "find_book, no such book",
+      "results": [
+        {
+          "columns": [{ "name": "book_id", "type": "int" }, { "name": "title", "type": "nvarchar(200)" }, { "name": "loud", "type": "nvarchar(200)" }, { "name": "shelf_mark", "type": "nvarchar(12)" }, { "name": "pages", "type": "int" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

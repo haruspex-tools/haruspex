@@ -1,0 +1,16 @@
+{
+  "procedure": "wicket.log_then_admit",
+  "runs": [
+    {
+      "run": "log_then_admit, a ticket",
+      "results": [
+        {
+          "columns": [{ "name": "ticket_id", "type": "int" }],
+          "rows": [
+            [1]
+          ]
+        }
+      ]
+    }
+  ]
+}

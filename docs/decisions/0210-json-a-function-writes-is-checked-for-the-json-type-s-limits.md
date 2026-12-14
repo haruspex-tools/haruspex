@@ -38,10 +38,9 @@ now, as `jsonTypeRefuses` does, and says the same of every JSON text (`JsonTypeN
 
 **What stays unchecked, and why.**
 
-- *A number `JSON.rawJSON` writes.* A caller may pass one inside an open object, with digits no number of JavaScript's is written with. One of
-  more than 128 characters is refused where the limits are checked (13648), and so is one past 1e28 in more than 38 digits (1007), but one rounded to 10 places is sent.
-- *A refusal that is wrong.* `jsonTypeChanges` counts the decimal places as written, so it refuses `JSON.rawJSON('1.00000000000e-1')` as
-  rounded, where the type keeps 0.1. `JSON.stringify` writes no number of its own with trailing zeros, so only `JSON.rawJSON` reaches it.
+- *A number `JSON.rawJSON` writes in 20 digits or more*, in the rare place where the server was seen to read such a number either way.
+  [Decision 0214](0214-a-json-number-is-judged-by-what-the-type-keeps-of-it.md) says where, and mends what this
+  record first listed here: a number refused though the type keeps it, and some that were rounded and sent.
 - *Nesting of thousands of levels.* The content's schema or `JSON.stringify` itself overflows the engine's stack before either
   helper runs. The function throws the engine's own error, not one that names the parameter, and nothing is sent.
 - *The limits of text in an `nvarchar` or `varchar` parameter.* The server takes it as a string, whatever it holds.

@@ -1,0 +1,55 @@
+{
+  "procedure": "shop.order_summary",
+  "runs": [
+    {
+      "run": "order_summary, two lines",
+      "results": [
+        {
+          "columns": [{ "name": "card", "type": "nvarchar(max)" }],
+          "rows": [
+            ["{\"order_id\":1,\"customer\":\"Ada Thimble\",\"placed_on\":\"2026-03-02\",\"note\":\"Gift wrap, please\"}"]
+          ]
+        },
+        {
+          "columns": [{ "name": "line_id", "type": "int" }, { "name": "order_id", "type": "int" }, { "name": "sku", "type": "varchar(12)" }, { "name": "qty", "type": "int" }],
+          "rows": [
+            [10, 1, "RIB-SAT-25", 3],
+            [11, 1, "BTN-HORN-18", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "order_summary, an order without a note",
+      "results": [
+        {
+          "columns": [{ "name": "card", "type": "nvarchar(max)" }],
+          "rows": [
+            ["{\"order_id\":2,\"customer\":\"Bram Needle\",\"placed_on\":\"2026-03-05\"}"]
+          ]
+        },
+        {
+          "columns": [{ "name": "line_id", "type": "int" }, { "name": "order_id", "type": "int" }, { "name": "sku", "type": "varchar(12)" }, { "name": "qty", "type": "int" }],
+          "rows": [
+            [12, 2, "THR-COT-40", 1]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "order_summary, no such order",
+      "results": [
+        {
+          "columns": [{ "name": "card", "type": "nvarchar(max)" }],
+          "rows": [
+            [null]
+          ]
+        },
+        {
+          "columns": [{ "name": "line_id", "type": "int" }, { "name": "order_id", "type": "int" }, { "name": "sku", "type": "varchar(12)" }, { "name": "qty", "type": "int" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

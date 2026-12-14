@@ -1,0 +1,22 @@
+{
+  "procedure": "rink.everyone",
+  "runs": [
+    {
+      "run": "everyone",
+      "results": [
+        {
+          "columns": [{ "name": "person_id", "type": "int" }, { "name": "name", "type": "varchar(40)" }, { "name": "contact", "type": "varchar(80)" }, { "name": "kind", "type": "varchar(6)" }, { "name": "level", "type": "varchar(10)" }],
+          "rows": [
+            [1, "Gus", "0700 111", "guest", null],
+            [2, "Hal", null, "guest", null],
+            [1, "Ada", "ada@example.org", "member", "coach"],
+            [2, "Bo", null, "member", "novice"],
+            [3, "Cy", "cy@example.org", "member", null],
+            [4, "Di", null, "member", "skater"],
+            [5, "Eve", "eve@example.org", "member", "novice"]
+          ]
+        }
+      ]
+    }
+  ]
+}

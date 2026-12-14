@@ -1,0 +1,17 @@
+{
+  "procedure": "library.books_json",
+  "runs": [
+    {
+      "run": "books_json",
+      "results": [
+        { "json": "[{\"id\":1,\"shelf\":{\"title\":\"A Field Guide to Moths\",\"mark\":\"B-12\",\"length\":22}},{\"id\":2,\"shelf\":{\"title\":\"Knots for Sailors\",\"length\":17}},{\"id\":3,\"shelf\":{\"title\":\"The Long Winter Garden\",\"mark\":\"C-03\",\"length\":22}}]" }
+      ]
+    },
+    {
+      "run": "books_json, no books",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

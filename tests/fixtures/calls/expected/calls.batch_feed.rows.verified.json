@@ -1,0 +1,26 @@
+{
+  "procedure": "calls.batch_feed",
+  "runs": [
+    {
+      "run": "batch_feed",
+      "results": [
+        { "json": "[{\"id\":10,\"name\":\"Rye loaf\",\"grams\":800},{\"id\":11,\"name\":\"Seeded roll\"},{\"id\":12,\"name\":\"Brioche\",\"grams\":450},{\"id\":13,\"name\":\"Baguette\",\"grams\":250}]" },
+        { "json": "[{},{\"size\":2},{\"size\":2},{\"size\":4}]" }
+      ]
+    },
+    {
+      "run": "batch_feed, one oven",
+      "results": [
+        { "json": "[{\"id\":2,\"name\":\"Rotary\"},{\"id\":12,\"name\":\"Brioche\",\"grams\":450}]" },
+        { "json": "[{},{\"size\":2},{\"size\":2},{\"size\":4}]" }
+      ]
+    },
+    {
+      "run": "batch_feed, nothing baked",
+      "results": [
+        { "json": null },
+        { "json": null }
+      ]
+    }
+  ]
+}

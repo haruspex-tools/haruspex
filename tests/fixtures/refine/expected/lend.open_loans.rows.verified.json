@@ -1,0 +1,18 @@
+{
+  "procedure": "lend.open_loans",
+  "runs": [
+    {
+      "run": "open_loans",
+      "results": [
+        {
+          "columns": [{ "name": "loan_id", "type": "int" }, { "name": "lent_on", "type": "date" }, { "name": "due_on", "type": "date" }, { "name": "member_id", "type": "int" }, { "name": "member", "type": "nvarchar(60)" }, { "name": "nickname", "type": "nvarchar(20)" }],
+          "rows": [
+            [2, "2026-10-01", "2026-10-15", 1, "Ann", "Annie"],
+            [5, "2026-10-20", "2026-11-03", 3, "Cy", null],
+            [6, "2026-11-01", "2026-11-05", 2, "Bob", null]
+          ]
+        }
+      ]
+    }
+  ]
+}

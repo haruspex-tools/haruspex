@@ -1,0 +1,23 @@
+{
+  "procedure": "shop.order_card",
+  "runs": [
+    {
+      "run": "order_card, with a note",
+      "results": [
+        { "json": "{\"order_id\":1,\"customer\":\"Ada Thimble\",\"placed_on\":\"2026-03-02\",\"note\":\"Gift wrap, please\"}" }
+      ]
+    },
+    {
+      "run": "order_card, without a note",
+      "results": [
+        { "json": "{\"order_id\":2,\"customer\":\"Bram Needle\",\"placed_on\":\"2026-03-05\"}" }
+      ]
+    },
+    {
+      "run": "order_card, no such order",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

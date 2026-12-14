@@ -24,9 +24,9 @@ public sealed record Procedure(ObjectName Name, SourceSpan Span, EquatableArray<
     public bool AnsiNullsOff { get; init; }
 
     /// <summary>
-    /// Whether the definition names a number (<c>CREATE PROCEDURE dir.n;1</c>): the procedure is one of a numbered group, which
-    /// shares its name with the others, so that what is set on the name (an extended property, which SQL Server takes on the group
-    /// and on no one number of it) says nothing of which number it means. Two of one group are one name defined twice (HAR1002).
+    /// Whether the procedure is number 1 of a numbered group: its definition names the number (<c>CREATE PROCEDURE dir.n;1</c>), or the
+    /// source defines another number of it, which is passed over (HAR1025). The group shares its name, so that what is set on the
+    /// name (an extended property, which SQL Server takes on the group and on no one number of it) says nothing of which number it means.
     /// </summary>
     public bool Numbered { get; init; }
 

@@ -1,0 +1,35 @@
+{
+  "procedure": "pay.get_author",
+  "runs": [
+    {
+      "run": "get_author, the longest values and both extreme books",
+      "results": [
+        { "json": "{\"author\":{\"id\":-2147483648,\"name\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"bio\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\\n\",\"profile\":{\"links\":[\"https://example.invalid/a\"],\"since\":1999},\"books\":[{\"id\":-2147483648,\"title\":\"ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttté\",\"isbn\":\"9780000000001\",\"price\":9999999.99,\"published\":\"2001-02-03\"},{\"id\":2147483647,\"title\":\"Thin\",\"price\":0.00}],\"reviews\":[{\"id\":-2147483648,\"stars\":1,\"comment\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\\\"\\n\"},{\"id\":2147483647,\"stars\":5}]}}" }
+      ]
+    },
+    {
+      "run": "get_author, one book, nulls",
+      "results": [
+        { "json": "{\"author\":{\"id\":2147483647,\"name\":\"Short Name\",\"bio\":null,\"profile\":null,\"books\":[{\"id\":5,\"title\":\"Middle\",\"isbn\":\"9780000000002\",\"price\":12.50,\"published\":\"2020-05-06\"}],\"reviews\":[{\"id\":7,\"stars\":3,\"comment\":\"Fine.\"}]}}" }
+      ]
+    },
+    {
+      "run": "get_author, no books",
+      "results": [
+        { "json": "{\"author\":{\"id\":3,\"name\":\"No Books Yet\",\"bio\":\"Writes \\\"slowly\\\".\",\"profile\":[],\"books\":null,\"reviews\":null}}" }
+      ]
+    },
+    {
+      "run": "get_author, a book with no reviews",
+      "results": [
+        { "json": "{\"author\":{\"id\":4,\"name\":\"Quiet Author\",\"bio\":null,\"profile\":{},\"books\":[{\"id\":6,\"title\":\"Unreviewed\",\"isbn\":\"9780000000003\",\"price\":1.00,\"published\":\"2010-01-01\"}],\"reviews\":null}}" }
+      ]
+    },
+    {
+      "run": "get_author, no such author",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

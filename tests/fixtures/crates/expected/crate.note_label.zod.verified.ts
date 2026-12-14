@@ -2,6 +2,27 @@
 // Rowset results follow the default type mapping of the mssql (tedious) driver.
 import { z } from 'zod'
 
+// JSON text, from JSON.stringify, with each character past ASCII in a string value written as an escape, which every code page keeps.
+// A key is left as it is, since SQL Server's paths never find one written as an escape.
+const escapedJson = (text: string): string => {
+  let written = ''
+  let from = 0
+  for (let start = text.indexOf('"'); start !== -1; start = text.indexOf('"', from)) {
+    let end = start
+    let slashes = 1
+    while (slashes % 2 === 1) {
+      end = text.indexOf('"', end + 1)
+      slashes = 0
+      while (text.charAt(end - 1 - slashes) === '\\') slashes++
+    }
+    const part = text.slice(from, end + 1)
+    const key = text.charAt(end + 1) === ':'
+    written += key ? part : part.replace(/[^ -\x7f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+    from = end + 1
+  }
+  return written + text.slice(from)
+}
+
 export const NoteLabelRowSchema = z.object({
   /**
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
@@ -23,7 +44,7 @@ export type NoteLabelNote = z.infer<typeof NoteLabelNoteSchema>
 /** crate.note_label: its parameters, checked before anything is sent. */
 export const NoteLabelParamsSchema = z.strictObject({
   /** JSON inferred from what the procedure reads: the value is checked against its schema, then sent as its JSON text, every character past ASCII in a string value escaped so that the code page keeps it, and that text must fit the parameter's type. */
-  note: NoteLabelNoteSchema.transform((value) => JSON.stringify(value).replace(/"(?:[^"\\]|\\.)*"(:?)/g, (s: string, key: string) => key === ":" ? s : s.replace(/[^ -\x7f]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")))).pipe(z.string()).nullable(),
+  note: NoteLabelNoteSchema.transform((value) => escapedJson(JSON.stringify(value))).pipe(z.string()).nullable(),
 })
 export type NoteLabelParams = z.input<typeof NoteLabelParamsSchema>
 

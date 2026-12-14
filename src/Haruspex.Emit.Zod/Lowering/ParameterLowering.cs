@@ -120,13 +120,14 @@ internal static class ParameterLowering
         if (jsonType)
         {
             // The json type rewrites a number written with an exponent, so its text is checked for one it would change or refuse.
-            // Why: docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md.
+            // Why: docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md and
+            // docs/decisions/0214-a-json-number-is-judged-by-what-the-type-keeps-of-it.md.
             // JSON that may pass one of the type's limits is checked for them too, and no other, whose output stays as short as it is.
             // Why: docs/decisions/0210-json-a-function-writes-is-checked-for-the-json-type-s-limits.md.
             var limits = JsonTypeLimits.MayPass(content, named);
             return new Noted(
                 new JsonSent((inferred ? types.Sending : types.Declaring).Type(content, IrEncoding.Json), text.Then("refine", new JsonTypeKeeps(limits), new ObjectLiteral([new ZodProperty("error", new JsonTypeChange(limits))]))),
-                new ZodNote(what + ": the value is checked against its schema, then sent as its JSON text, which is refused where it holds a number the json type would change or refuse: one below 1e-6 of more than 10 decimal places, or one past 1e28."
+                new ZodNote(what + ": the value is checked against its schema, then sent as its JSON text, which is refused where it holds a number the json type would change or refuse: one below 1e-6 of more than 10 decimal places, one past 1e28, and a few from 1e21 up, such as 3.8e+22, that it would store as a slightly different number."
                     + (limits ? " Also refused: a scalar at the top, more than 128 levels of nesting and a key of more than 7998 bytes." : "")));
         }
 

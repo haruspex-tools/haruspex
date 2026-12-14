@@ -1,0 +1,27 @@
+{
+  "procedure": "lend.overdue_members",
+  "runs": [
+    {
+      "run": "overdue_members",
+      "results": [
+        {
+          "columns": [{ "name": "name", "type": "nvarchar(60)" }, { "name": "email", "type": "varchar(80)" }, { "name": "due_on", "type": "date" }],
+          "rows": [
+            ["Ann", "ann@example.test", "2026-10-15"],
+            ["Cy", "cy@example.test", "2026-11-03"],
+            ["Bob", null, "2026-11-05"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "overdue_members, none yet",
+      "results": [
+        {
+          "columns": [{ "name": "name", "type": "nvarchar(60)" }, { "name": "email", "type": "varchar(80)" }, { "name": "due_on", "type": "date" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

@@ -68,10 +68,15 @@ The layout is esbuild's and Biome's, which solved this first:
 
 | Package | Holds | Installed |
 |---|---|---|
-| `@haruspex.tools/ir` | the reader, its types and its helpers, the licence | by a backend's author |
+| `@haruspex.tools/ir` | the reader, its types and its helpers, the conformance kit with its cases, the licence | by a backend's author |
 
 It holds no binary, so `pack-ir.mjs` packs it from a clone alone, at the version the `haruspex` package of the same commit has. No
 workflow runs that script, and `publish.mjs` refuses the package, until the maintainer settles its name and publishes it.
+
+The conformance kit's cases, `lib/cases.mjs`, are written as the package is staged (`conformanceCases` in `packages.mjs`), from the IR
+and the rows in `tests/fixtures`, and aren't committed
+([decision 0212](../../docs/decisions/0212-a-backend-is-held-to-recorded-rows.md)). So a clone's `ir/conformance.mjs` runs only once
+it is packed or staged.
 
 `generate-ir.mjs` writes `ir/types.d.mts` and `ir/lib/schema.mjs` from the newest schema in `schemas/ir`. Run it after a change to
 the IR's schema, and read what changed in the types: a test fails while either file isn't what it writes. A rule the schema can't

@@ -1,0 +1,35 @@
+{
+  "procedure": "crate.place_order",
+  "runs": [
+    {
+      "run": "place_order, lines passed on to place_lines",
+      "results": [
+        {
+          "columns": [{ "name": "sku", "type": "varchar(20)" }, { "name": "qty", "type": "smallint" }, { "name": "packing", "type": "nvarchar(max)" }, { "name": "title", "type": "nvarchar(40)" }],
+          "rows": [
+            ["BOX-S", 1, "{\"wrap\":\"paper\"}", "Small box"],
+            ["NOT-STOCKED", null, null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "place_order, an empty object",
+      "results": [
+        {
+          "columns": [{ "name": "sku", "type": "varchar(20)" }, { "name": "qty", "type": "smallint" }, { "name": "packing", "type": "nvarchar(max)" }, { "name": "title", "type": "nvarchar(40)" }],
+          "rows": []
+        }
+      ]
+    },
+    {
+      "run": "place_order, null",
+      "results": [
+        {
+          "columns": [{ "name": "sku", "type": "varchar(20)" }, { "name": "qty", "type": "smallint" }, { "name": "packing", "type": "nvarchar(max)" }, { "name": "title", "type": "nvarchar(40)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

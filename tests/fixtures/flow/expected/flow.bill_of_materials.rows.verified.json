@@ -1,0 +1,17 @@
+{
+  "procedure": "flow.bill_of_materials",
+  "runs": [
+    {
+      "run": "bill_of_materials, two levels",
+      "results": [
+        { "json": "[{\"assemblyId\":1,\"part\":{\"id\":2,\"name\":\"Seat frame\",\"unit\":\"each\"},\"quantity\":1},{\"assemblyId\":1,\"part\":{\"id\":5,\"name\":\"Varnish\",\"unit\":\"kg\"},\"quantity\":2},{\"assemblyId\":2,\"part\":{\"id\":3,\"name\":\"Slat\",\"unit\":\"m\"},\"quantity\":6},{\"assemblyId\":2,\"part\":{\"id\":4,\"name\":\"Screw\"},\"quantity\":24}]" }
+      ]
+    },
+    {
+      "run": "bill_of_materials, a part with no components",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

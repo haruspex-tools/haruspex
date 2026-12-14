@@ -1,0 +1,17 @@
+{
+  "procedure": "pay.list_books",
+  "runs": [
+    {
+      "run": "list_books",
+      "results": [
+        { "json": "[{\"id\":-2147483648,\"pair\":[-2147483648,9999999.99],\"labels\":[\"ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttté\",\"9780000000001\"],\"slots\":[\"ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttté\",\"9780000000001\",\"2001-02-03\"],\"reviews\":{\"stars\":[1],\"comments\":[\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\\\"\\n\"],\"latest\":{\"stars\":1,\"posted\":\"2026-01-02T03:04:05Z\"}},\"tags\":{\"classic\":100,\"tag-of-twenty-chars!\":1,\"unweighted\":null},\"firstReviewText\":\"{\\\"id\\\":-2147483648,\\\"stars\\\":1}\",\"firstReview\":{\"text\":\"{\\\"id\\\":-2147483648,\\\"stars\\\":1}\",\"live\":{\"id\":-2147483648,\"stars\":1}},\"meta\":{\"author\":{\"id\":-2147483648,\"name\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}},{\"id\":5,\"pair\":[5,12.50],\"labels\":[\"Middle\",\"9780000000002\"],\"slots\":[\"Middle\",\"9780000000002\",\"2020-05-06\"],\"reviews\":{\"stars\":[3],\"comments\":[\"Fine.\"],\"latest\":{\"stars\":3,\"posted\":\"2026-03-04T05:06:07+01:00\"}},\"tags\":{\"middle\":50},\"firstReviewText\":\"{\\\"id\\\":7,\\\"stars\\\":3}\",\"firstReview\":{\"text\":\"{\\\"id\\\":7,\\\"stars\\\":3}\",\"live\":{\"id\":7,\"stars\":3}},\"meta\":{\"author\":{\"id\":2147483647,\"name\":\"Short Name\"}}},{\"id\":6,\"pair\":[6,1.00],\"labels\":[\"Unreviewed\",\"9780000000003\"],\"slots\":[\"Unreviewed\",\"9780000000003\",\"2010-01-01\"],\"reviews\":{},\"firstReview\":{\"text\":null,\"live\":null},\"meta\":{\"author\":{\"id\":4,\"name\":\"Quiet Author\"}}},{\"id\":2147483647,\"pair\":[2147483647,0.00],\"labels\":[\"Thin\"],\"slots\":[\"Thin\",null,null],\"reviews\":{\"stars\":[5],\"comments\":[null],\"latest\":{\"stars\":5,\"posted\":\"2026-02-03T04:05:06-05:30\"}},\"firstReviewText\":\"{\\\"id\\\":2147483647,\\\"stars\\\":5}\",\"firstReview\":{\"text\":\"{\\\"id\\\":2147483647,\\\"stars\\\":5}\",\"live\":{\"id\":2147483647,\"stars\":5}},\"meta\":{\"author\":{\"id\":-2147483648,\"name\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}}]" }
+      ]
+    },
+    {
+      "run": "list_books, no books",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

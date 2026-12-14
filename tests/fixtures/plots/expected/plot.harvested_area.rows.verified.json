@@ -1,0 +1,27 @@
+{
+  "procedure": "plot.harvested_area",
+  "runs": [
+    {
+      "run": "harvested_area",
+      "results": [
+        {
+          "columns": [{ "name": "bed_id", "type": "int" }, { "name": "area_m2", "type": "decimal(38,2)" }],
+          "rows": [
+            [1, 12.50],
+            [3, 3.00],
+            [4, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "harvested_area, no sowings",
+      "results": [
+        {
+          "columns": [{ "name": "bed_id", "type": "int" }, { "name": "area_m2", "type": "decimal(38,2)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

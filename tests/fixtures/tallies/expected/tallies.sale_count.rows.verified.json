@@ -1,0 +1,16 @@
+{
+  "procedure": "tallies.sale_count",
+  "runs": [
+    {
+      "run": "sale_count",
+      "results": [
+        {
+          "columns": [{ "name": "", "type": "int" }],
+          "rows": [
+            [3]
+          ]
+        }
+      ]
+    }
+  ]
+}

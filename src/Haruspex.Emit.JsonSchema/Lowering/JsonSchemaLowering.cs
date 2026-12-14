@@ -207,7 +207,7 @@ internal static class JsonSchemaLowering
         // JSON a json parameter is sent: the type rewrites a number written with an exponent, which no keyword says, so a note does
         // (docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md).
         return plan.JsonTypeContents.Contains(name)
-            ? schema.Noted(new SchemaNote("Sent as a json parameter's text, where a number below 1e-6 of more than 10 decimal places is rounded, and one past 1e28 refused; the generated Zod checks it.", JsonSchemaCaveat.JsonTypeNumbers))
+            ? schema.Noted(new SchemaNote("Sent as a json parameter's text, where a number below 1e-6 of more than 10 decimal places is rounded, one past 1e28 refused, and a few from 1e21 up, such as 3.8e+22, stored as a slightly different number; the generated Zod checks it.", JsonSchemaCaveat.JsonTypeNumbers))
             : schema;
     }
 

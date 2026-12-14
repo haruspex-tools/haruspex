@@ -91,7 +91,7 @@ internal static class ParameterLowering
         var sql = (parameter.Type as IrScalar)?.Sql;
         var note = (inferred ? "JSON inferred from what the procedure reads" : "JSON the parameter is declared to hold") + ": send the text JSON.stringify writes of this value."
             + (parameter.IsJsonType
-                ? " The json type may change or refuse a number below 1e-6 of more than 10 decimal places, or one past 1e28."
+                ? " The json type may change or refuse a number below 1e-6 of more than 10 decimal places, or one past 1e28, and stores a few from 1e21 up, such as 3.8e+22, as a slightly different number."
                     + (JsonTypeLimits.MayPass(content, named) ? " It refuses a scalar at the top, more than 128 levels of nesting and a key of more than 7998 bytes." : "")
                 : sql is null || ScalarNotes.Sent((IrScalar)parameter.Type, SentPlace.Parameter) is not { } holds ? "" : " " + holds)
             + (sql is not null && (sql.StartsWith("varchar", StringComparison.OrdinalIgnoreCase) || sql.StartsWith("char", StringComparison.OrdinalIgnoreCase))

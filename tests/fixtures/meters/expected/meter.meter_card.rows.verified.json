@@ -1,0 +1,38 @@
+{
+  "procedure": "meter.meter_card",
+  "runs": [
+    {
+      "run": "meter_card, with readings",
+      "results": [
+        {
+          "columns": [{ "name": "card", "type": "nvarchar(max)" }],
+          "rows": [
+            ["{\"id\":2,\"label\":\"Kiln\",\"readings\":2,\"days\":[{\"on\":\"2026-11-01\",\"wh\":800000},{\"on\":\"2026-11-02\",\"wh\":0}]}"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "meter_card, no readings",
+      "results": [
+        {
+          "columns": [{ "name": "card", "type": "nvarchar(max)" }],
+          "rows": [
+            ["{\"id\":3,\"label\":\"Shed\",\"readings\":0}"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "meter_card, no such meter",
+      "results": [
+        {
+          "columns": [{ "name": "card", "type": "nvarchar(max)" }],
+          "rows": [
+            [null]
+          ]
+        }
+      ]
+    }
+  ]
+}

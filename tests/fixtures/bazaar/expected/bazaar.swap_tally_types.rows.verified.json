@@ -1,0 +1,39 @@
+{
+  "procedure": "bazaar.swap_tally_types",
+  "runs": [
+    {
+      "run": "swap_tally_types",
+      "results": [
+        {
+          "columns": [{ "name": "worth", "type": "decimal(18,0)" }, { "name": "share", "type": "decimal(18,0)" }, { "name": "grade", "type": "char(1)" }, { "name": "mark", "type": "varchar(1)" }, { "name": "opened", "type": "time(7)" }, { "name": "logged", "type": "datetimeoffset(7)" }, { "name": "counted", "type": "datetime2(7)" }, { "name": "weight", "type": "real" }],
+          "rows": [
+            [999999999999999999, -999999999999999999, "A", "z", "23:59:59.9999999", "9999-12-31T23:59:59.9999999+14:00", "9999-12-31T23:59:59.9999999", 3.3999999521443642e+038],
+            [12, 7, "B", "q", "08:30:00", "2026-05-02T09:00:00+01:00", "2026-05-02T09:00:00.1234567", 1.5000000000000000e+000],
+            [12, 7, "B", "q", "08:30:00", "2026-05-02T09:00:00+01:00", "2026-05-02T09:00:00.1234567", 1.5000000000000000e+000]
+          ]
+        },
+        {
+          "columns": [{ "name": "worth", "type": "decimal(18,0)" }, { "name": "share", "type": "decimal(18,0)" }, { "name": "grade", "type": "char(1)" }, { "name": "mark", "type": "varchar(1)" }, { "name": "opened", "type": "time(7)" }, { "name": "logged", "type": "datetimeoffset(7)" }, { "name": "counted", "type": "datetime2(7)" }, { "name": "weight", "type": "real" }],
+          "rows": [
+            [12, 7, "A", "z", "08:30:00", "9999-12-31T23:59:59.9999999+14:00", "2026-05-02T09:00:00.1234567", 3.3999999521443642e+038]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "swap_tally_types, no tallies",
+      "results": [
+        {
+          "columns": [{ "name": "worth", "type": "decimal(18,0)" }, { "name": "share", "type": "decimal(18,0)" }, { "name": "grade", "type": "char(1)" }, { "name": "mark", "type": "varchar(1)" }, { "name": "opened", "type": "time(7)" }, { "name": "logged", "type": "datetimeoffset(7)" }, { "name": "counted", "type": "datetime2(7)" }, { "name": "weight", "type": "real" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "worth", "type": "decimal(18,0)" }, { "name": "share", "type": "decimal(18,0)" }, { "name": "grade", "type": "char(1)" }, { "name": "mark", "type": "varchar(1)" }, { "name": "opened", "type": "time(7)" }, { "name": "logged", "type": "datetimeoffset(7)" }, { "name": "counted", "type": "datetime2(7)" }, { "name": "weight", "type": "real" }],
+          "rows": [
+            [null, null, null, null, null, null, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

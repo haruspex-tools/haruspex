@@ -1,0 +1,17 @@
+{
+  "procedure": "nest.rooted_orders",
+  "runs": [
+    {
+      "run": "rooted_orders",
+      "results": [
+        { "json": "{\"root\":[{\"order_id\":10,\"note\":\"leave at door\"},{\"order_id\":11},{\"order_id\":12}]}" }
+      ]
+    },
+    {
+      "run": "rooted_orders, no orders",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

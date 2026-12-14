@@ -1,0 +1,62 @@
+{
+  "procedure": "assay.exact_readings",
+  "runs": [
+    {
+      "run": "exact_readings",
+      "results": [
+        {
+          "columns": [{ "name": "sample_id", "type": "int" }, { "name": "dilution_4dp", "type": "decimal(12,4)" }, { "name": "doubled", "type": "decimal(11,2)" }, { "name": "standard", "type": "decimal(10,2)" }, { "name": "text_standard", "type": "decimal(10,2)" }, { "name": "whole_part", "type": "int" }, { "name": "concentration_money", "type": "money" }, { "name": "absorbance_2dp", "type": "decimal(10,2)" }, { "name": "fee_4dp", "type": "decimal(19,4)" }, { "name": "concentration_rounded", "type": "decimal(10,4)" }, { "name": "concentration_squared", "type": "decimal(21,8)" }, { "name": "unit", "type": "decimal(23,13)" }, { "name": "fee_squared", "type": "money" }, { "name": "fraction", "type": "decimal(5,4)" }],
+          "rows": [
+            [1, 2.5000, 5.00, 1.25, 1.20, 1, 1.2345, 0.43, 12.3456, 1.2300, 1.52399025, 1.0000000000000, 152.4138, 0.2345],
+            [2, 1.0000, 2.00, 1.25, 1.20, 0, 0.5000, 1.50, 3.0000, 0.5000, 0.25000000, 1.0000000000000, 9.0000, 0.5000]
+          ]
+        },
+        {
+          "columns": [{ "name": "sample_id", "type": "int" }, { "name": "total", "type": "decimal(38,4)" }, { "name": "mean_fee", "type": "money" }],
+          "rows": [
+            [1, 1.2345, 12.3456],
+            [2, 0.5000, 3.0000]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "exact_readings, rounding to null",
+      "results": [
+        {
+          "columns": [{ "name": "sample_id", "type": "int" }, { "name": "dilution_4dp", "type": "decimal(12,4)" }, { "name": "doubled", "type": "decimal(11,2)" }, { "name": "standard", "type": "decimal(10,2)" }, { "name": "text_standard", "type": "decimal(10,2)" }, { "name": "whole_part", "type": "int" }, { "name": "concentration_money", "type": "money" }, { "name": "absorbance_2dp", "type": "decimal(10,2)" }, { "name": "fee_4dp", "type": "decimal(19,4)" }, { "name": "concentration_rounded", "type": "decimal(10,4)" }, { "name": "concentration_squared", "type": "decimal(21,8)" }, { "name": "unit", "type": "decimal(23,13)" }, { "name": "fee_squared", "type": "money" }, { "name": "fraction", "type": "decimal(5,4)" }],
+          "rows": [
+            [1, 2.5000, 5.00, 1.25, 1.20, 1, 1.2345, 0.43, 12.3456, 1.2300, 1.52399025, 1.0000000000000, 152.4138, 0.2345],
+            [2, 1.0000, 2.00, 1.25, 1.20, 0, 0.5000, 1.50, 3.0000, 0.5000, 0.25000000, 1.0000000000000, 9.0000, 0.5000]
+          ]
+        },
+        {
+          "columns": [{ "name": "sample_id", "type": "int" }, { "name": "total", "type": "decimal(38,4)" }, { "name": "mean_fee", "type": "money" }],
+          "rows": [
+            [1, 1.2345, 12.3456],
+            [2, 0.5000, 3.0000]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "exact_readings, rounding fails",
+      "results": [
+        {
+          "columns": [{ "name": "sample_id", "type": "int" }, { "name": "dilution_4dp", "type": "decimal(12,4)" }, { "name": "doubled", "type": "decimal(11,2)" }, { "name": "standard", "type": "decimal(10,2)" }, { "name": "text_standard", "type": "decimal(10,2)" }, { "name": "whole_part", "type": "int" }, { "name": "concentration_money", "type": "money" }, { "name": "absorbance_2dp", "type": "decimal(10,2)" }, { "name": "fee_4dp", "type": "decimal(19,4)" }, { "name": "concentration_rounded", "type": "decimal(10,4)" }, { "name": "concentration_squared", "type": "decimal(21,8)" }, { "name": "unit", "type": "decimal(23,13)" }, { "name": "fee_squared", "type": "money" }, { "name": "fraction", "type": "decimal(5,4)" }],
+          "rows": [
+            [1, 2.5000, 5.00, 1.25, 1.20, 1, 1.2345, 0.43, 12.3456, 1.2300, 1.52399025, 1.0000000000000, 152.4138, 0.2345],
+            [2, 1.0000, 2.00, 1.25, 1.20, 0, 0.5000, 1.50, 3.0000, 0.5000, 0.25000000, 1.0000000000000, 9.0000, 0.5000]
+          ]
+        },
+        {
+          "columns": [{ "name": "sample_id", "type": "int" }, { "name": "total", "type": "decimal(38,4)" }, { "name": "mean_fee", "type": "money" }],
+          "rows": [
+            [1, 1.2345, 12.3456],
+            [2, 0.5000, 3.0000]
+          ]
+        }
+      ]
+    }
+  ]
+}

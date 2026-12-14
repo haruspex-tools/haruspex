@@ -779,7 +779,7 @@ and in the file it names:
   document as differing (HAR6015).
 - **What can't be read is an error** (HAR4115): a value that isn't literal text, a property set twice, updated or dropped, one on a
   procedure the source doesn't define, one on anything but a procedure (a function, a table, a parameter), which SQL Server takes
-  but haruspex doesn't read there, one on a numbered procedure (`get_order;1`), whose name SQL Server gives the whole group, and
+  but haruspex doesn't read there, one on a numbered procedure (`get_order;1`, or `get_order` beside a `get_order;2`), whose name SQL Server gives the whole group, and
   one naming no file (empty, or a pointer alone). A file that can't be read is HAR3001, a pointer to nothing HAR3113, and a URL is
   refused (HAR3112).
 - **The name is compared ignoring case**, as SQL Server compares it in a database that ignores case. A database that compares
@@ -902,7 +902,7 @@ it doesn't infer, which use stops it. Otherwise it types the JSON only when it i
 - **The key** is the parameter, `schema.object.@name`, its `@` included, a part that holds a dot in brackets. It must be a
   parameter of a procedure or function in the project, not `OUTPUT`, of a string type (`char`, `varchar`, `nchar`, `nvarchar`,
   directly or through an alias type) or `json`; anything else is HAR4117. A numbered procedure's parameter
-  (`shop.get_order;2.@order`) can't be declared: haruspex reads no numbered procedure.
+  (`shop.get_order;2.@order`) can't be declared: haruspex reads only number 1, by the name alone ([HAR1025](diagnostics/HAR1025.md)).
 - **`jsonSchema`** is the schema file, as for [`columns`](#json-stored-in-a-column-columns), and is read as
   [the JSON Schemas a declaration reads](#the-json-schemas-a-declaration-reads) says. Its top can't allow `null` (HAR3115): SQL
   Server's JSON functions refuse the text `null`, and a caller with no value sends NULL, which the parameter's own nullability says.
@@ -938,8 +938,10 @@ it doesn't infer, which use stops it. Otherwise it types the JSON only when it i
   expression haruspex doesn't run. Where the parameter is of the `json` type, the text sent is checked too: the type reads a
   number written with an exponent as a double, and keeps that double rounded to 10 decimal places, refusing one of 10^28 or more
   (error 1007), so the function refuses a number
-  below 1e-6 of more than 10 decimal places, such as `1e-11`, and one past 1e28, and lets through every number the type keeps as
-  the double passed ([decision 0195](decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md)).
+  below 1e-6 of more than 10 decimal places, such as `1e-11`, one past 1e28, and a few from 1e21 up, such as `3.8e+22`, that the type would
+  store as a slightly different number. It lets through every number the type keeps as
+  the double passed ([decision 0195](decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md),
+  [decision 0214](decisions/0214-a-json-number-is-judged-by-what-the-type-keeps-of-it.md)).
 - **Where the procedure disagrees with the declaration**, a procedure's parameter is warned of, and the declaration still types it.
   HAR2107 names a value the schema allows that a read certain to run fails on
   ([decision 0183](decisions/0183-a-declared-parameter-the-procedure-refuses-is-warned-of.md)). HAR2108 names a number the

@@ -1,0 +1,20 @@
+{
+  "procedure": "lib.order_by_an_alias",
+  "runs": [
+    {
+      "run": "order_by_an_alias",
+      "results": [
+        {
+          "columns": [{ "name": "heading", "type": "nvarchar(80)" }, { "name": "pages", "type": "smallint" }],
+          "rows": [
+            ["Atlas", 320],
+            ["Bestiary", null],
+            ["Codex", 90],
+            ["Diary", 150],
+            ["Ephemeris", 60]
+          ]
+        }
+      ]
+    }
+  ]
+}

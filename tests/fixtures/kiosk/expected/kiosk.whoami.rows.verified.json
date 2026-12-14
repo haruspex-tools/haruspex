@@ -1,0 +1,16 @@
+{
+  "procedure": "kiosk.whoami",
+  "runs": [
+    {
+      "run": "whoami",
+      "results": [
+        {
+          "columns": [{ "name": "region", "type": "varchar(9)" }, { "name": "region_n", "type": "nvarchar(9)" }, { "name": "host", "type": "varchar(15)" }, { "name": "region_length", "type": "int" }, { "name": "fallback", "type": "varchar(6)" }],
+          "rows": [
+            ["$(Region)", "$(Region)", "kiosk-$(Region)", 9, "shared"]
+          ]
+        }
+      ]
+    }
+  ]
+}

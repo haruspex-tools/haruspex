@@ -1,0 +1,27 @@
+{
+  "procedure": "crate.list_lines",
+  "runs": [
+    {
+      "run": "list_lines, one object",
+      "results": [
+        {
+          "columns": [{ "name": "sku", "type": "varchar(20)" }, { "name": "qty", "type": "smallint" }],
+          "rows": [
+            ["BOX-S", -32768]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "list_lines, a null sku and no qty",
+      "results": [
+        {
+          "columns": [{ "name": "sku", "type": "varchar(20)" }, { "name": "qty", "type": "smallint" }],
+          "rows": [
+            [null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "procedure": "kiosk.list_stalls",
+  "runs": [
+    {
+      "run": "list_stalls",
+      "results": [
+        {
+          "columns": [{ "name": "stall_id", "type": "int" }, { "name": "region", "type": "varchar(40)" }, { "name": "kind", "type": "varchar(10)" }, { "name": "reach", "type": "varchar(10)" }],
+          "rows": [
+            [1, "$(Region)", "food", "$(Region)"],
+            [2, "shared", "craft", "everywhere"]
+          ]
+        }
+      ]
+    }
+  ]
+}

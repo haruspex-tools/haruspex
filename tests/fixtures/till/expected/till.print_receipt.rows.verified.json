@@ -1,0 +1,36 @@
+{
+  "procedure": "till.print_receipt",
+  "runs": [
+    {
+      "run": "print_receipt, the receipt left out",
+      "results": [
+        {
+          "columns": [{ "name": "name", "type": "nvarchar(40)" }, { "name": "price", "type": "decimal(9,2)" }],
+          "rows": [
+            ["Tea, loose", 4.50]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "print_receipt, the receipt given",
+      "results": [
+        {
+          "columns": [{ "name": "name", "type": "nvarchar(40)" }, { "name": "price", "type": "decimal(9,2)" }],
+          "rows": [
+            ["Tea bags", 2.25]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "print_receipt, no such product",
+      "results": [
+        {
+          "columns": [{ "name": "name", "type": "nvarchar(40)" }, { "name": "price", "type": "decimal(9,2)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

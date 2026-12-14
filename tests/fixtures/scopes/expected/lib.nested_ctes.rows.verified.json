@@ -1,0 +1,33 @@
+{
+  "procedure": "lib.nested_ctes",
+  "runs": [
+    {
+      "run": "nested_ctes",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "taken", "type": "bigint" }, { "name": "most", "type": "bigint" }, { "name": "name", "type": "nvarchar(40)" }],
+          "rows": [
+            [1, 2, 2, "Ada"],
+            [2, 1, 2, "Bo"],
+            [3, 2, 2, "Cy"],
+            [4, null, 2, "Di"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "nested_ctes, no loans",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "taken", "type": "bigint" }, { "name": "most", "type": "bigint" }, { "name": "name", "type": "nvarchar(40)" }],
+          "rows": [
+            [1, null, null, "Ada"],
+            [2, null, null, "Bo"],
+            [3, null, null, "Cy"],
+            [4, null, null, "Di"]
+          ]
+        }
+      ]
+    }
+  ]
+}

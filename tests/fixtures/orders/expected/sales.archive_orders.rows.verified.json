@@ -1,0 +1,18 @@
+{
+  "procedure": "sales.archive_orders",
+  "runs": [
+    {
+      "run": "archive_orders",
+      "results": [
+        {
+          "columns": [{ "name": "order_id", "type": "int" }],
+          "rows": [
+            [100],
+            [101],
+            [102]
+          ]
+        }
+      ]
+    }
+  ]
+}

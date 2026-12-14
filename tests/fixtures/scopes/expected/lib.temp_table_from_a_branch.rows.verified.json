@@ -1,0 +1,17 @@
+{
+  "procedure": "lib.temp_table_from_a_branch",
+  "runs": [
+    {
+      "run": "temp_table_from_a_branch",
+      "results": [
+        {
+          "columns": [{ "name": "book_id", "type": "int" }, { "name": "title", "type": "nvarchar(80)" }],
+          "rows": [
+            [10, "Atlas"],
+            [13, "Diary"]
+          ]
+        }
+      ]
+    }
+  ]
+}

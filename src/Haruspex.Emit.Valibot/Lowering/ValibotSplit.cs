@@ -70,6 +70,7 @@ internal static class ValibotSplit
                 expressions.Any(e => e is ValibotExpression.MultipleOfStep),
                 ValibotLowering.UsesJsonType(declarations),
                 ValibotLowering.RefusesJsonType(declarations),
+                ValibotLowering.EscapesJson(declarations),
                 names.Contains(jsonValue) ? jsonValue : null);
         });
     }

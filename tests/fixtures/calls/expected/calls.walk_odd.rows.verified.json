@@ -1,0 +1,32 @@
+{
+  "procedure": "calls.walk_odd",
+  "runs": [
+    {
+      "run": "walk_odd, no steps",
+      "results": [
+        {
+          "columns": [{ "name": "id", "type": "int" }, { "name": "note", "type": "nvarchar(40)" }],
+          "rows": [
+            [10, "crust dark"],
+            [11, null],
+            [12, null],
+            [13, "long proof"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "walk_odd, three steps",
+      "results": [
+        {
+          "columns": [{ "name": "id", "type": "int" }, { "name": "label", "type": "nvarchar(20)" }],
+          "rows": [
+            [1, "Deck"],
+            [2, "Rotary"],
+            [3, "Convection"]
+          ]
+        }
+      ]
+    }
+  ]
+}

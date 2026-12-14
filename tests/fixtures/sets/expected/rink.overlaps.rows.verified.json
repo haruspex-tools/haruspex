@@ -1,0 +1,67 @@
+{
+  "procedure": "rink.overlaps",
+  "runs": [
+    {
+      "run": "overlaps, counts kept",
+      "results": [
+        {
+          "columns": [{ "name": "email", "type": "varchar(80)" }],
+          "rows": [
+            [null],
+            ["cy@example.org"]
+          ]
+        },
+        {
+          "columns": [{ "name": "kind", "type": "varchar(8)" }],
+          "rows": [
+            ["hockey"],
+            ["public"]
+          ]
+        },
+        {
+          "columns": [{ "name": "member_id", "type": "int" }],
+          "rows": [
+            [1],
+            [2]
+          ]
+        },
+        {
+          "columns": [{ "name": "members", "type": "bigint" }, { "name": "guests", "type": "bigint" }],
+          "rows": [
+            [5, 2]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "overlaps, counts filtered out",
+      "results": [
+        {
+          "columns": [{ "name": "email", "type": "varchar(80)" }],
+          "rows": [
+            [null],
+            ["cy@example.org"]
+          ]
+        },
+        {
+          "columns": [{ "name": "kind", "type": "varchar(8)" }],
+          "rows": [
+            ["hockey"],
+            ["public"]
+          ]
+        },
+        {
+          "columns": [{ "name": "member_id", "type": "int" }],
+          "rows": [
+            [1],
+            [2]
+          ]
+        },
+        {
+          "columns": [{ "name": "members", "type": "bigint" }, { "name": "guests", "type": "bigint" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

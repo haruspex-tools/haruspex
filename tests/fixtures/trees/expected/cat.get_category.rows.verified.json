@@ -1,0 +1,41 @@
+{
+  "procedure": "cat.get_category",
+  "runs": [
+    {
+      "run": "get_category, the whole catalogue",
+      "results": [
+        { "json": "{\"id\":5,\"name\":\"Garden\",\"subcategories\":[{\"id\":-2147483648,\"name\":\"Tools\",\"contents\":{\"subcategories\":[{\"id\":2,\"name\":\"Hand tools\",\"contents\":{\"subcategories\":[{\"id\":2147483647,\"name\":\"Trowels\",\"contents\":{\"items\":[{\"id\":2147483647,\"title\":\"Trowel\"}]}}]}}]}},{\"id\":3,\"name\":\"sssssssssssssssssssé\",\"contents\":{\"items\":[{\"id\":-2147483648,\"title\":\"ttttttttttttttttttté\"}]}}],\"contents\":{\"items\":[{\"id\":7,\"title\":\"Hose\"},{\"id\":8,\"title\":\"Gloves\"}],\"subcategories\":[{\"id\":-2147483648,\"name\":\"Tools\",\"contents\":{\"subcategories\":[{\"id\":2,\"name\":\"Hand tools\",\"contents\":{\"subcategories\":[{\"id\":2147483647,\"name\":\"Trowels\",\"contents\":{\"items\":[{\"id\":2147483647,\"title\":\"Trowel\"}]}}]}}]}},{\"id\":3,\"name\":\"sssssssssssssssssssé\",\"contents\":{\"items\":[{\"id\":-2147483648,\"title\":\"ttttttttttttttttttté\"}]}}]}}" }
+      ]
+    },
+    {
+      "run": "get_category, lowest key",
+      "results": [
+        { "json": "{\"id\":-2147483648,\"name\":\"Tools\",\"subcategories\":[{\"id\":2,\"name\":\"Hand tools\",\"contents\":{\"subcategories\":[{\"id\":2147483647,\"name\":\"Trowels\",\"contents\":{\"items\":[{\"id\":2147483647,\"title\":\"Trowel\"}]}}]}}],\"contents\":{\"subcategories\":[{\"id\":2,\"name\":\"Hand tools\",\"contents\":{\"subcategories\":[{\"id\":2147483647,\"name\":\"Trowels\",\"contents\":{\"items\":[{\"id\":2147483647,\"title\":\"Trowel\"}]}}]}}]}}" }
+      ]
+    },
+    {
+      "run": "get_category, a leaf, highest key",
+      "results": [
+        { "json": "{\"id\":2147483647,\"name\":\"Trowels\",\"contents\":{\"items\":[{\"id\":2147483647,\"title\":\"Trowel\"}]}}" }
+      ]
+    },
+    {
+      "run": "get_category, the longest name",
+      "results": [
+        { "json": "{\"id\":3,\"name\":\"sssssssssssssssssssé\",\"contents\":{\"items\":[{\"id\":-2147483648,\"title\":\"ttttttttttttttttttté\"}]}}" }
+      ]
+    },
+    {
+      "run": "get_category, empty",
+      "results": [
+        { "json": "{\"id\":4,\"name\":\"Empty\",\"contents\":{}}" }
+      ]
+    },
+    {
+      "run": "get_category, no such category",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

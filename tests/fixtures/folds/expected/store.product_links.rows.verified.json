@@ -1,0 +1,17 @@
+{
+  "procedure": "store.product_links",
+  "runs": [
+    {
+      "run": "product_links",
+      "results": [
+        { "json": "[{\"product_id\":0,\"links\":\"[{\\\"name\\\":\\\"catalogue\\\"}]\"},{\"product_id\":1,\"links\":\"[{\\\"name\\\":\\\"steel\\\"},{\\\"name\\\":\\\"blue\\\"}]\"},{\"product_id\":2},{\"product_id\":3,\"links\":\"[{\\\"name\\\":\\\"large\\\"}]\"},{\"product_id\":4},{\"product_id\":5}]" }
+      ]
+    },
+    {
+      "run": "product_links, no products",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

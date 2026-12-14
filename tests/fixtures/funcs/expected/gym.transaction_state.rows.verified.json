@@ -1,0 +1,27 @@
+{
+  "procedure": "gym.transaction_state",
+  "runs": [
+    {
+      "run": "transaction_state, outside a transaction",
+      "results": [
+        {
+          "columns": [{ "name": "state", "type": "smallint" }, { "name": "report", "type": "nvarchar(max)" }],
+          "rows": [
+            [0, "{\"state\":0}"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "transaction_state, inside a transaction",
+      "results": [
+        {
+          "columns": [{ "name": "state", "type": "smallint" }, { "name": "report", "type": "nvarchar(max)" }],
+          "rows": [
+            [1, "{\"state\":1}"]
+          ]
+        }
+      ]
+    }
+  ]
+}

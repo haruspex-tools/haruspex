@@ -109,7 +109,8 @@ internal static class GeneratedFunctions
     /// <param name="ParseJson">The pool's parseJSON setting for the call.</param>
     /// <param name="Db"><c>transaction</c>, or <c>untouchable</c> for a connection whose <c>request()</c> throws.</param>
     /// <param name="TimeZone">The time zone the call runs in (its process's <c>TZ</c>), or null for the machine's.</param>
-    public sealed record Call(string Name, string Function, IReadOnlyDictionary<string, object?>? Params = null, bool ParseJson = false, string Db = "transaction", string? TimeZone = null);
+    /// <param name="Sets">Whether to give back the result sets as the driver gave them to the function (<see cref="Response.Sets"/>).</param>
+    public sealed record Call(string Name, string Function, IReadOnlyDictionary<string, object?>? Params = null, bool ParseJson = false, string Db = "transaction", string? TimeZone = null, bool Sets = false);
 
     /// <summary>
     /// A parameter's value that is <c>JSON.parse</c> of the string an earlier call returned at a path, the call's name first, then
@@ -123,8 +124,9 @@ internal static class GeneratedFunctions
     /// <summary>
     /// What a call returned, as JSON holds it, or what it threw, and the offset from UTC of the zone it ran in on 1 July 2026, in minutes
     /// east. <paramref name="Past"/> holds what a date's JSON leaves out: the ten-millionths of a second past its millisecond, by its path (<c>output.at</c>).
+    /// <paramref name="Sets"/> holds the driver's result sets when the call asks for them, a date as <c>{ "$date" }</c> and bytes as <c>{ "$bytes" }</c>.
     /// </summary>
-    public sealed record Response(string Name, JsonElement? Value, Failure? Error, int MinutesEast, IReadOnlyDictionary<string, int>? Past = null);
+    public sealed record Response(string Name, JsonElement? Value, Failure? Error, int MinutesEast, IReadOnlyDictionary<string, int>? Past = null, JsonElement? Sets = null);
 
     /// <summary>
     /// An error a function threw: its name and kind, the procedure and part a haruspex error names with its issues, and the

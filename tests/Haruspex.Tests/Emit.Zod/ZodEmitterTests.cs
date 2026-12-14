@@ -272,6 +272,7 @@ public partial class ZodEmitterTests
     [InlineData("z")]
     [InlineData("jsonText")]
     [InlineData("jsonTypeRefuses")]
+    [InlineData("escapedJson")]
     public void An_imported_name_the_module_defines_is_refused(string name)
     {
         var doc = OneResult(IrEncoding.Json, Field("a", new IrImport(name, "./a")));

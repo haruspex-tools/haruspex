@@ -1,0 +1,60 @@
+{
+  "procedure": "flow.sale_receipt",
+  "runs": [
+    {
+      "run": "sale_receipt, with a note",
+      "results": [
+        {
+          "columns": [{ "name": "receipt", "type": "nvarchar(max)" }, { "name": "channel", "type": "varchar(6)" }],
+          "rows": [
+            ["{\"sale_id\":13,\"amount\":5.00,\"note\":\"gift wrap\"}", "web"]
+          ]
+        },
+        {
+          "columns": [{ "name": "amount_after", "type": "decimal(9,2)" }],
+          "rows": [
+            [5.00]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sale_receipt, without a note",
+      "results": [
+        {
+          "columns": [{ "name": "receipt", "type": "nvarchar(max)" }, { "name": "channel", "type": "varchar(6)" }],
+          "rows": [
+            ["{\"sale_id\":12,\"amount\":99.99}", "phone"]
+          ]
+        },
+        {
+          "columns": [{ "name": "amount_after", "type": "decimal(9,2)" }],
+          "rows": [
+            [99.99]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sale_receipt, no such sale",
+      "results": []
+    },
+    {
+      "run": "sale_receipt, nothing paid, in store",
+      "results": [
+        {
+          "columns": [{ "name": "receipt", "type": "nvarchar(max)" }, { "name": "channel", "type": "varchar(6)" }],
+          "rows": [
+            ["{\"sale_id\":11,\"amount\":0.00,\"note\":\"returned the same day\"}", "store"]
+          ]
+        },
+        {
+          "columns": [{ "name": "amount_after", "type": "decimal(9,2)" }],
+          "rows": [
+            [0.00]
+          ]
+        }
+      ]
+    }
+  ]
+}

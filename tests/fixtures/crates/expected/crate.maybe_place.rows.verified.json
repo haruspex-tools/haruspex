@@ -1,0 +1,61 @@
+{
+  "procedure": "crate.maybe_place",
+  "runs": [
+    {
+      "run": "maybe_place, not confirmed, a line without a sku",
+      "results": [
+        {
+          "columns": [{ "name": "confirmed", "type": "bit" }],
+          "rows": [
+            [false]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "maybe_place, confirmed, a line not stocked with its packing",
+      "results": [
+        {
+          "columns": [{ "name": "confirmed", "type": "bit" }],
+          "rows": [
+            [true]
+          ]
+        },
+        {
+          "columns": [{ "name": "sku", "type": "varchar(20)" }, { "name": "qty", "type": "smallint" }, { "name": "packing", "type": "nvarchar(max)" }, { "name": "title", "type": "nvarchar(40)" }],
+          "rows": [
+            ["NOT-STOCKED", 3, "{\"wrap\":\"paper\"}", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "maybe_place, confirmed, a stocked line with no qty or packing",
+      "results": [
+        {
+          "columns": [{ "name": "confirmed", "type": "bit" }],
+          "rows": [
+            [true]
+          ]
+        },
+        {
+          "columns": [{ "name": "sku", "type": "varchar(20)" }, { "name": "qty", "type": "smallint" }, { "name": "packing", "type": "nvarchar(max)" }, { "name": "title", "type": "nvarchar(40)" }],
+          "rows": [
+            ["BOX-S", null, null, "Small box"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "maybe_place, confirm null",
+      "results": [
+        {
+          "columns": [{ "name": "confirmed", "type": "bit" }],
+          "rows": [
+            [null]
+          ]
+        }
+      ]
+    }
+  ]
+}
