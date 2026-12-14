@@ -192,7 +192,46 @@ public class AwkwardNamesTests
     {
         var document = Document(Int) with { Source = new IrSource("tsql") { Builds = ["a\nb\u2028c.dacpac"] } };
 
-        foreach (var module in new[] { ZodEmitter.Emit(document).Expected(), ValibotEmitter.Emit(document).Expected(), TypesEmitter.Emit(document).Expected() })
+        foreach (var module in Emitted(document))
             Assert.Contains("\n// Its types assume that a b c.dacpac was built from a project", module, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// A procedure's, a query file's, a type's or a column's name may hold an <c>@</c> after a space, or start with one, as a JSON key
+    /// <c>@type</c> does. TypeScript reads a tag there, and an editor strikes out what <c>@deprecated</c> is on, so a name's is written
+    /// as a description's is. In the <c>haruspex explain</c> command the name must stay the one a shell gives, so it is quoted apart.
+    /// </summary>
+    [Fact]
+    public void A_name_in_a_comment_writes_no_tag()
+    {
+        var row = new IrObjectType([new IrField("@type", Int, IrPresence.OmittedWhenNull, [NoRows]), new IrField("note @deprecated use text", Int, IrPresence.OmittedWhenNull, [NoRows])])
+        {
+            Identity = new IrTypeIdentity(IrTypeOwner.Procedure, "crew.purge @deprecated rows", "results[0][]"),
+        };
+        var purge = new IrObject("crew.purge @deprecated rows", "Purge", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@id", Int, false, new IrPassedIn())], [new IrResult(IrEncoding.Rowset, new IrArray(new IrRef("PurgeRow")), [])]);
+        var query = new IrObject("sql/old @deprecated.sql", "Old", IrObjectKind.Query, "sql/old @deprecated.sql:1:1", [], [new IrResult(IrEncoding.Rowset, new IrArray(new IrRef("PurgeRow")), [])]) { Text = "SELECT 1;" };
+
+        var modules = Emitted(new IrDocument(new IrSource("tsql"), [purge, query], new Dictionary<string, IrObjectType> { ["PurgeRow"] = row }, []));
+
+        foreach (var module in modules)
+        {
+            Assert.DoesNotMatch(@"(?m)^\s*(?:/\*)?\*.*\s@", module);
+            Assert.Matches(@"crew\.purge \\@deprecated rows\b", module);
+        }
+
+        foreach (var module in modules.SkipLast(1))
+        {
+            Assert.Contains("   * Why: haruspex explain 'crew.purge '\"@\"'deprecated rows' '[\"@type\"]'\n", module, StringComparison.Ordinal);
+            Assert.Contains("   * Why: haruspex explain 'crew.purge '\"@\"'deprecated rows' '[\"note '\"@\"'deprecated use text\"]'\n", module, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>Every emitter's module of one document, that of the functions last.</summary>
+    private static string[] Emitted(IrDocument document) =>
+    [
+        ZodEmitter.Emit(document).Expected(),
+        ValibotEmitter.Emit(document).Expected(),
+        TypesEmitter.Emit(document).Expected(),
+        MssqlEmitter.Emit(document, new MssqlOptions { SchemaModule = "./s.js", IsReserved = TypeScriptNames.IsReserved }).Expected(),
+    ];
 }

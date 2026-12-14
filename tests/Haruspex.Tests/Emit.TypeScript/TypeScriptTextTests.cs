@@ -116,6 +116,7 @@ public class TypeScriptTextTests
         Assert.Equal("", TypeScriptText.Documentation([], "  "));
         Assert.Equal("  /** One. */\n", TypeScriptText.Documentation(["One."], "  "));
         Assert.Equal("  /**\n   * One.\n   * Two *\\/.\n   */\n", TypeScriptText.Documentation(["One.", "Two */."], "  "));
+        Assert.Equal("/**\n * \\@a b@c \\@d '@e' \\@f \u200b\\@g\n * @internal\n */\n", TypeScriptText.Documentation(["@a b@c @d '@e'\n@f \u200b@g"], "", TypeScriptText.InternalTag));
     }
 
     [Fact]

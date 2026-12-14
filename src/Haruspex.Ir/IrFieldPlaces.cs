@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Haruspex.Ir;
 
@@ -14,7 +15,7 @@ namespace Haruspex.Ir;
 /// set made a name or a place and its rows left out: <c>results[0][].qty</c> is <c>qty</c> when the object has one set.
 /// A type with no identity, or one a function owns, which several objects may reach, is named by its type's name instead.
 /// </remarks>
-public static class IrFieldPlaces
+public static partial class IrFieldPlaces
 {
     /// <summary>
     /// The object and path a field of <paramref name="typeName"/> is named by, as <c>explain</c> takes them; the type's name and
@@ -157,13 +158,18 @@ public static class IrFieldPlaces
     /// <summary>
     /// A word as a shell takes it, so that a command written in a comment or a message runs as written: as it is when it holds
     /// nothing a shell reads, and otherwise in single quotes. A <c>*/</c> inside is split as <c>*'"/"'</c>, the same word to a shell,
-    /// so that the command never ends the comment it is written in, nor needs the escape a comment would give it.
+    /// so that the command never ends the comment it is written in, nor needs the escape a comment would give it. An <c>@</c> that a
+    /// documentation comment would read as a tag's, at the start or after a space, is quoted apart from the space in the same way.
     /// </summary>
     public static string ShellWord(string word)
     {
         ArgumentNullException.ThrowIfNull(word);
-        return word.Length > 0 && word.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '/' or '-' or '@')
+        return word.Length > 0 && word[0] != '@' && word.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '/' or '-' or '@')
             ? word
-            : "'" + word.Replace("'", "'\\''", StringComparison.Ordinal).Replace("*/", "*'\"/\"'", StringComparison.Ordinal) + "'";
+            : "'" + Tag.Replace(word.Replace("'", "'\\''", StringComparison.Ordinal).Replace("*/", "*'\"/\"'", StringComparison.Ordinal), "'\"@\"'") + "'";
     }
+
+    /// <summary>An <c>@</c> after what TypeScript counts as a space. One that starts a word is after the quote.</summary>
+    [GeneratedRegex(@"(?<=[\s\p{Cf}])@", RegexOptions.CultureInvariant)]
+    private static partial Regex Tag { get; }
 }

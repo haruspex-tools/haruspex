@@ -44,9 +44,9 @@ internal static class TypesPrinter
                     .. declaration.Summary is { } summary ? [summary] : Array.Empty<string>(),
                     .. declaration.Type.Notes(),
                     .. declaration.Explanation,
-                    .. declaration.Internal ? ["@internal"] : Array.Empty<string>(),
                 ],
-                ""));
+                "",
+                declaration.Internal ? TypeScriptText.InternalTag : null));
             output.Append(declaration.Exported || declaration.Internal ? "export " : "");
             if (declaration.Type.Bare is TypeExpression.ObjectOf { Properties.Count: > 0 } obj)
                 Interface(output, declaration.Name, obj, types);

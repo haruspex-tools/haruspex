@@ -340,11 +340,11 @@ internal static class MssqlPrinter
             .Append("// The database module's functions: one for each procedure and query file, which runs it through the mssql driver,\n")
             .Append("// checking what goes in and what comes back. They belong on the server, which holds the connection and its credentials.\n");
         if (IrSourceText.Baseline(document.Source) is { } combined)
-            output.Append("// ").Append(combined).Append('\n');
+            output.Append("// ").Append(Comment(combined)).Append('\n');
         if (IrSourceText.Builds(document.Source) is { } builds)
-            output.Append("// ").Append(builds).Append('\n');
+            output.Append("// ").Append(Comment(builds)).Append('\n');
         if (IrSourceText.CompatibilityLevel(document.Source) is { } level)
-            output.Append("// ").Append(level).Append('\n');
+            output.Append("// ").Append(Comment(level)).Append('\n');
         if (options.ServerOnly)
             output.Append("import 'server-only'\n");
         output.Append("import sql from 'mssql'\n");
