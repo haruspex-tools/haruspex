@@ -196,6 +196,16 @@ public class AwkwardNamesTests
             Assert.Contains("\n// Its types assume that a b c.dacpac was built from a project", module, StringComparison.Ordinal);
     }
 
+    /// <summary>So does the baseline's, which has a line of its own in the header.</summary>
+    [Fact]
+    public void A_baseline_s_package_name_can_t_end_the_line_of_the_header_that_names_it()
+    {
+        var document = Document(Int) with { Source = new IrSource("tsql") { Baseline = new IrSource("tsql") { Package = new IrPackage("a\nb\u2028c.dacpac", new string('d', 64)) } } };
+
+        foreach (var module in Emitted(document))
+            Assert.Contains("\n// Combined with a baseline (a b c.dacpac): results accept", module, StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// A procedure's, a query file's, a type's or a column's name may hold an <c>@</c> after a space, or start with one, as a JSON key
     /// <c>@type</c> does. TypeScript reads a tag there, and an editor strikes out what <c>@deprecated</c> is on, so a name's is written

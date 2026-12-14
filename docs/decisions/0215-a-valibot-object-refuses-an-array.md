@@ -8,10 +8,11 @@ optional takes an array and that a record does, and said that only an untyped ca
 **Decision.** Where the IR says an object or a record, the Valibot module refuses an array, as the Zod module does.
 
 - **An object** is written `noArray(v.object({…}))`, through a helper the module defines, unless one of its required keys is one that no
-  array has. Valibot's own check then refuses every array, and the object is written as before. An array has its indexes (`0`, `1`), its
-  `length` and the names it inherits from `Array.prototype` and `Object.prototype` (`values`, `map`, `constructor`, `toString`). The
-  rule looks at a key's name and not at its type. A key whose schema is the application's own counts as optional, since the module
-  can't see whether it is.
+  array has of itself. Valibot's own check then refuses an array, and the object is written as before. An array that code has given the
+  object's own keys, such as `Object.assign([], { id: 1 })`, still gets through there; JSON can't make one. An array has its indexes
+  (`0`, `1`), its `length` and the names it inherits from `Array.prototype` and `Object.prototype` (`values`, `map`, `constructor`,
+  `toString`). The rule looks at a key's name and not at its type. A key whose schema is the application's own counts as optional, since
+  the module can't see whether it is.
 - **A record** is written `plainRecord(v.record(v.string(), …))`, which takes a plain object only, decided as Zod 4.6.7 decides it: by
   what made the object. One with no prototype is plain, and so is one of another realm, as in a test runner. `v.record` alone takes an array,
   a date, a map and a class's instance. The module's schema of any JSON value uses the same check. It compared the prototype with

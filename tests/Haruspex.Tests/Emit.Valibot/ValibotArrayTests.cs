@@ -1,6 +1,10 @@
+using System.Text.Json.Nodes;
+using Haruspex.Collections;
 using Haruspex.Emit.Valibot;
 using Haruspex.Emit.Valibot.Lowering;
+using Haruspex.Emit.Valibot.Model;
 using Haruspex.Ir;
+using Haruspex.Tests.Emit.Zod;
 
 namespace Haruspex.Tests.Emit.Valibot;
 
@@ -82,6 +86,61 @@ public class ValibotArrayTests
         Assert.True(ArrayKeys.Fit(new IrObjectType([Key("settings", new IrImport("SettingsSchema", "./s"))])));
         Assert.False(ArrayKeys.Fit(new IrObjectType([Key("settings", new IrImport("SettingsSchema", "./s")), Key("id", Int)])));
     }
+
+    /// <summary>A table type may have a column named <c>length</c> and no other, which an empty list has, so a row is written against arrays too.</summary>
+    [Fact]
+    public void A_list_is_no_row_of_a_table_type_whose_columns_a_list_has()
+    {
+        var row = new IrObjectType([Key("length", Int)]) { Identity = new IrTypeIdentity(IrTypeOwner.TableType, "yard.cut", "<yard.cut>") };
+        var document = Of(new IrObject("yard.saw", "Saw", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@cuts", new IrArray(new IrRef("CutRow")), false, new IrPassedTable("yard.cut"))], [])) with
+        {
+            Types = new Dictionary<string, IrObjectType> { ["CutRow"] = row }.ToEquatableMap(t => t.Key, t => t.Value),
+            TableTypes = new Dictionary<string, IrTableType> { ["yard.cut"] = new("yard", "cut", [new IrTableColumn("length", "int", false) { Type = Int }], "t.sql:1:1") }.ToEquatableMap(t => t.Key, t => t.Value),
+        };
+
+        Verdicts(document, "SawParams", ("""{"cuts":[{"length":2}]}""", true), ("""{"cuts":[[]]}""", false));
+    }
+
+    /// <summary>The config file names the result sets, and may name them as a list's own members. Their rows are unknown here, so their names alone decide.</summary>
+    [Fact]
+    public void A_list_is_no_object_of_named_result_sets_whose_names_a_list_has()
+    {
+        var document = Of(new IrObject("yard.sizes", "Sizes", IrObjectKind.Procedure, "p.sql:1:1", [], [Set("length"), Set("values")]));
+
+        Verdicts(document, "Sizes", ("""{"length":1,"values":2}""", true), ("[]", false));
+
+        static IrResult Set(string name) => new(IrEncoding.Json, Unknown, []) { Name = name };
+    }
+
+    /// <summary>A description goes round the schema that says the key may be left out, which must still be seen inside it.</summary>
+    [Fact]
+    public void A_list_is_no_parameters_object_whose_only_key_is_optional_and_described()
+    {
+        var document = Of(new IrObject("yard.find", "Find", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter("@size", Int, HasDefault: true, new IrPassedIn()) { Description = "How long it is." }], []));
+
+        Verdicts(document, "FindParams", ("{}", true), ("""{"size":1}""", true), ("[]", false));
+    }
+
+    /// <summary>JSON a parameter is declared to hold may be checked by the application's own schema, which may be optional as a field's may.</summary>
+    [Fact]
+    public void A_parameter_whose_json_has_an_imported_schema_is_not_one_that_keeps_an_array_out()
+    {
+        Assert.Contains("SetParamsSchema = noArray(v.strictObject({\n", Setting(new IrImport("SettingsSchema", "./s")), StringComparison.Ordinal);
+        Assert.Contains("SetParamsSchema = v.strictObject({\n", Setting(new IrArray(Int)), StringComparison.Ordinal);
+
+        static string Setting(IrType content) => ValibotEmitter.Emit(Of(Taking("yard.set", "Set", "@settings", content))).Expected();
+    }
+
+    private static IrDocument Of(IrObject obj) => new(new IrSource("tsql"), [obj], new Dictionary<string, IrObjectType>(), []);
+
+    /// <summary>Holds the schema of <paramref name="name"/> in the document's module to what it takes and refuses.</summary>
+    private static void Verdicts(IrDocument document, string name, params (string Value, bool Accepted)[] cases) =>
+        ZodVerdictTests.Verdicts("module.ts", ValibotEmitter.Emit(document).Expected(), new JsonArray([.. cases.Select(c =>
+        {
+            var verdict = ZodVerdictTests.Case("schema", ValibotModule.SchemaOf(name), null, c.Accepted);
+            verdict["value"] = JsonNode.Parse(c.Value);
+            return verdict;
+        })]));
 
     [Theory]
     [InlineData("0", true)]

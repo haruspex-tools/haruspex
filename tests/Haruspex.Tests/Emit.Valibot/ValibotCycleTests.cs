@@ -28,6 +28,8 @@ public class ValibotCycleTests
 
     private static IrRef To(string name) => new(name);
 
+    private const string Awkward = "it's \"next\"] \\ */ @x\n";
+
     private static readonly Dictionary<string, IrObjectType> Types = new(StringComparer.Ordinal)
     {
         // The field is the type itself or another object.
@@ -45,6 +47,9 @@ public class ValibotCycleTests
         // An array of the union, whose key is no identifier.
         ["Branch"] = new([Maybe("name", Int), Key("sub parts", new IrArray(Either(To("Branch"), To("Twig"))))]),
         ["Twig"] = new([Maybe("size", Int), Maybe("sub parts", new IrArray(To("Leaf")))]),
+
+        // A key that would end the string, the index, the comment or the line it is written in, read from its type and its schema by name.
+        ["Turn"] = new([Maybe("turn", Int), Maybe(Awkward, Either(To("Turn"), To("Leaf")))]),
 
         // A union in a union, and unions that overlap without being the same.
         ["Knot"] = new([Maybe("knot", Int), Maybe("tied", Either(To("Leaf"), new IrArray(Either(To("Knot"), To("Loop")))))]),
@@ -81,6 +86,8 @@ public class ValibotCycleTests
         ("GetPong", """{"other":{"other":{"other":{"label":1}}}}""", true),
         ("GetBranch", """{"sub parts":[{"sub parts":[{"size":1}]},{"size":2,"sub parts":[{"label":3}]}]}""", true),
         ("GetBranch", """{"sub parts":[{"sub parts":[{"name":1}]}]}""", false),
+        ("GetTurn", """{"it's \"next\"] \\ */ @x\n":{"it's \"next\"] \\ */ @x\n":{"it's \"next\"] \\ */ @x\n":{"label":1}}}}""", true),
+        ("GetTurn", """{"it's \"next\"] \\ */ @x\n":{"it's \"next\"] \\ */ @x\n":{"turn":"x"}}}""", false),
         ("GetKnot", """{"tied":[{"tied":[{"knot":1}]},{"tied":[{"loop":1}]},{"tied":{"label":1}}]}""", true),
         ("GetLoop", """{"tied":[{"tied":{"tied":[{"loop":1}]}}]}""", true),
     ];
@@ -178,6 +185,19 @@ public class ValibotCycleTests
         Assert.Contains(".entries.onward)", ValibotEmitter.Emit(document).Expected(), StringComparison.Ordinal);
         Assert.NotEmpty(ZodEmitter.Emit(document).Expected());
         Assert.Contains("[\"onward\"] | undefined; ", TypesEmitter.Emit(document).Expected(), StringComparison.Ordinal);
+    }
+
+    /// <summary>The key as text in each place it is an index: of the type, in a schema's annotation, the Valibot module's type and the types module's, and of the schema's entries.</summary>
+    [Fact]
+    public void An_awkward_name_that_holds_a_union_is_quoted_where_a_copy_reads_it()
+    {
+        const string key = """["it's \"next\"] \\ */ @x\n"]""";
+        var module = ValibotEmitter.Emit(Document).Expected();
+
+        Assert.Contains("v.GenericSchema<unknown, Turn" + key + ">", module, StringComparison.Ordinal);
+        Assert.Contains("?: Turn" + key + " | undefined;", module, StringComparison.Ordinal);
+        Assert.Contains("v.lazy(() => TurnSchema.entries" + key + ")", module, StringComparison.Ordinal);
+        Assert.Contains("Turn" + key + " | undefined", TypesEmitter.Emit(Document).Expected(), StringComparison.Ordinal);
     }
 
     [Fact]
