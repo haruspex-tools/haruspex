@@ -149,6 +149,7 @@ scalar.@@timeticks
 scalar.publishingservername
 scalar.get_filestream_transaction_context
 scalar.$partition
+scalar.identity
 scalar.textptr
 scalar.textvalid
 scalar.current_user

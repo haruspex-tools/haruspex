@@ -365,4 +365,72 @@ public partial class FunctionObservationTests
 
         Assert.Equal(["100: ok", "110: ok", "120: ok", "130: ok", "140: ok", "150: ok", "160: ok", "170: ok"], outcomes);
     }
+
+    // ---- IDENTITY() ---------------------------------------------------------------------------------------------------------
+
+    private static readonly string[] Numbered = ["CREATE TABLE dbo.obs_numbered (a int NULL);", "INSERT INTO dbo.obs_numbered VALUES (5), (NULL);"];
+
+    [Fact]
+    public async Task The_identity_function_makes_a_column_of_the_type_it_names_never_null()
+    {
+        // In SELECT … INTO a temporary table: the column's type, that it is NOT NULL, and that it is an identity.
+        (string Written, string Made)[] types =
+        [
+            ("IDENTITY(int, 1, 1)", "int,10,0"), ("IDENTITY(integer, 1, 1)", "int,10,0"), ("IDENTITY(tinyint, 1, 1)", "tinyint,3,0"), ("IDENTITY(smallint, 5, -1)", "smallint,5,0"),
+            ("IDENTITY(bigint)", "bigint,19,0"), ("IDENTITY(decimal(10, 0), 1, 1)", "decimal,10,0"), ("IDENTITY(decimal, 1, 1)", "decimal,18,0"),
+            ("IDENTITY(numeric(38), 1, 1)", "numeric,38,0"),
+        ];
+        foreach (var (written, made) in types)
+        {
+            Assert.Equal(
+                $"type,precision,scale,may_be_null,numbered: {made},0,1 | rows,nulls: 4,0",
+                (await Run(Numbered, $"""
+                    SELECT {written} AS i, x.a INTO #made FROM dbo.obs_numbered AS x;
+                    SELECT TYPE_NAME(c.system_type_id) AS type, c.precision, c.scale, CAST(c.is_nullable AS int) AS may_be_null, CAST(c.is_identity AS int) AS numbered
+                    FROM tempdb.sys.columns AS c WHERE c.object_id = OBJECT_ID('tempdb..#made') AND c.name = 'i';
+                    INSERT INTO #made (a) VALUES (NULL);
+                    INSERT INTO #made VALUES (1);
+                    SELECT COUNT(*) AS rows, SUM(IIF(m.i IS NULL, 1, 0)) AS nulls FROM #made AS m;
+                    """)).ToString());
+        }
+
+        // CREATE TABLE … AS SELECT makes the same column.
+        Assert.Equal(
+            "type,may_be_null,numbered: int,0,1",
+            (await Run(Numbered, """
+                CREATE TABLE #made WITH (DISTRIBUTION = ROUND_ROBIN) AS SELECT IDENTITY(int, 1, 1) AS i, x.a FROM dbo.obs_numbered AS x;
+                SELECT TYPE_NAME(c.system_type_id) AS type, CAST(c.is_nullable AS int) AS may_be_null, CAST(c.is_identity AS int) AS numbered
+                FROM tempdb.sys.columns AS c WHERE c.object_id = OBJECT_ID('tempdb..#made') AND c.name = 'i';
+                """)).ToString());
+
+        // An alias type, which takes no schema here, makes a column of the type underneath it.
+        Assert.Equal(
+            "type: int",
+            (await Run([.. Numbered, "CREATE TYPE dbo.obs_code FROM int NOT NULL;"], """
+                SELECT IDENTITY(obs_code, 1, 1) AS i INTO #made FROM dbo.obs_numbered;
+                SELECT TYPE_NAME(c.user_type_id) AS type FROM tempdb.sys.columns AS c WHERE c.object_id = OBJECT_ID('tempdb..#made');
+                """)).ToString());
+
+        // A NULL is refused where a value may be given, and so is letting the column take one.
+        const string Made = "SELECT IDENTITY(int, 1, 1) AS i, x.a INTO #made FROM dbo.obs_numbered AS x; ";
+        Assert.Equal(339, (await Run(Numbered, Made + "SET IDENTITY_INSERT #made ON; INSERT INTO #made (i, a) VALUES (NULL, 1);")).Error);
+        Assert.Equal(8147, (await Run(Numbered, Made + "ALTER TABLE #made ALTER COLUMN i int NULL;")).Error);
+    }
+
+    [Fact]
+    public async Task The_identity_function_is_refused_elsewhere_and_of_any_other_type()
+    {
+        async Task<string> Refused(string select) =>
+            (await Run(Numbered, select)).Error?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "ok";
+
+        // Without INTO (177), in a set operation (1057), and within an expression or a derived table, where it is no syntax (102, 156).
+        Assert.Equal("177", await Refused("SELECT IDENTITY(int, 1, 1) AS i FROM dbo.obs_numbered;"));
+        Assert.Equal("102", await Refused("SELECT IDENTITY(int, 1, 1) + 0 AS i INTO #made FROM dbo.obs_numbered;"));
+        Assert.Equal("156", await Refused("SELECT x.i INTO #made FROM (SELECT IDENTITY(int, 1, 1) AS i FROM dbo.obs_numbered) AS x;"));
+        Assert.Equal("1057", await Refused("SELECT IDENTITY(int, 1, 1) AS i INTO #made FROM dbo.obs_numbered UNION ALL SELECT 1;"));
+
+        // Of a type an identity column can't have.
+        Assert.Equal("2749", await Refused("SELECT IDENTITY(float, 1, 1) AS i INTO #made FROM dbo.obs_numbered;"));
+        Assert.Equal("2749", await Refused("SELECT IDENTITY(decimal(10, 2), 1, 1) AS i INTO #made FROM dbo.obs_numbered;"));
+    }
 }

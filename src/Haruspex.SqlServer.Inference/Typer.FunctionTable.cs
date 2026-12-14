@@ -597,8 +597,9 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.PublishingServerName, (0, 0), "nvarchar(128)", [SessionState], ["Publishingservername_is_nvarchar_128_the_servers_own_name_outside_replication", Restarted], (a, e, s) => a.Typed(Sysname, [a.SessionStateAt(e, "NULL on a server with no local name")], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.GetFilestreamTransactionContext, (0, 0), "not modelled: needs FILESTREAM, which runs only on Windows, not observed", [], ["Get_filestream_transaction_context_is_refused_where_filestream_is_off_as_it_is_on_linux"], (a, e, s) => a.NotModelled(e, "GET_FILESTREAM_TRANSACTION_CONTEXT() is a varbinary(128), but it needs FILESTREAM, which runs only on Windows, so when it is NULL has not been observed."), readsOnlyItsArguments: false),
 
-        // ---- partitions and text pointers (Typer.Storage.cs) ----
+        // ---- partitions, text pointers and identity columns (Typer.Storage.cs) ----
         Typing(ScalarFunctions.Partition, (1, 1), "int, never null", [], ["Partition_is_an_int_never_null_for_a_null_argument_or_one_that_overflows", StorageLevels], (a, e, s) => a.Partition((PartitionFunctionCall)e, s), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.IdentityColumn, null, "in SELECT … INTO, a column of the type it names, never null", [], ["The_identity_function_makes_a_column_of_the_type_it_names_never_null", "The_identity_function_is_refused_elsewhere_and_of_any_other_type"], (a, e, s) => a.NotModelled(e, "IDENTITY() makes a column only in SELECT … INTO, and only a temporary table's is followed."), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.TextPtr, (1, 1), "varbinary(16), of a table's text, ntext or image column", [OutOfRange], ["Textptr_is_a_varbinary_16_null_for_a_value_never_written_and_not_for_one_changed_to_null", "Textptr_of_a_not_null_column_of_a_linked_server_is_null", StorageLevels], (a, e, s) => a.TextPointer(Call(e), s), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.TextValid, (2, 2), "int, 0 or 1, never null", [], ["Textvalid_is_an_int_of_0_or_1_never_null_for_a_null_name_or_pointer", StorageLevels], (a, e, s) => a.TextValid(Call(e), s), readsOnlyItsArguments: false),
 
@@ -751,6 +752,7 @@ internal sealed partial class Typer
             GlobalVariableExpression global => F.Named(global.Name, FunctionForm.Scalar),
             NextValueForExpression => ScalarFunctions.NextValueFor,
             PartitionFunctionCall => ScalarFunctions.Partition,
+            IdentityFunctionCall => ScalarFunctions.IdentityColumn,
             AtTimeZoneCall => ScalarFunctions.AtTimeZone,
             CastCall => ScalarFunctions.Cast,
             ConvertCall => ScalarFunctions.Convert,

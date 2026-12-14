@@ -93,12 +93,12 @@ public class FunctionTableTests
 
         // The sweep reaches every function the table types, but GROUPING and GROUPING_ID, which need a GROUP BY, NEXT VALUE FOR,
         // which needs a sequence (FunctionTests.Session.cs types it from each kind of sequence), $PARTITION, which needs a partition
-        // function, and TEXTPTR, which needs a text, ntext or image column (FunctionTests.ServerAndStorage.cs types both), AI_GENERATE_EMBEDDINGS, which
+        // function, IDENTITY(), which only SELECT … INTO takes, and TEXTPTR, which needs a text, ntext or image column (FunctionTests.ServerAndStorage.cs types each), AI_GENERATE_EMBEDDINGS, which
         // needs an external model (VectorTests types it; VectorObservationTests makes one in a database of its own), UPDATE(),
         // which the server refuses outside a trigger (Update_of_a_column_is_refused_outside_a_trigger), and REGEXP_LIKE, which it
         // refuses as a value (Regexp_like_is_a_condition_refused_as_a_value).
         Assert.Empty(Table.Where(t => t.Type is not null && !reached.Contains(t.Function))
-            .Select(t => t.Function.Code).Except(["aggregate.grouping", "aggregate.grouping_id", "scalar.next value for", "scalar.$partition", "scalar.textptr", "scalar.ai_generate_embeddings", "scalar.update", "scalar.regexp_like"]));
+            .Select(t => t.Function.Code).Except(["aggregate.grouping", "aggregate.grouping_id", "scalar.next value for", "scalar.$partition", "scalar.identity", "scalar.textptr", "scalar.ai_generate_embeddings", "scalar.update", "scalar.regexp_like"]));
     }
 
     [Fact]

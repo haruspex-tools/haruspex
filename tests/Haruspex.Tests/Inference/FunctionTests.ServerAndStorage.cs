@@ -153,4 +153,36 @@ public partial class FunctionTests
         Unknown(doc, "c");
         Unknown(doc, "d");
     }
+
+    [Theory]
+    [InlineData("IDENTITY(int, 1, 1)", "int")]
+    [InlineData("IDENTITY(integer, 1, 1)", "int")]
+    [InlineData("IDENTITY(tinyint, 1, 1)", "tinyint")]
+    [InlineData("IDENTITY(smallint, 5, -1)", "smallint")]
+    [InlineData("IDENTITY(bigint)", "bigint")]
+    [InlineData("IDENTITY(decimal(10, 0), 1, 1)", "decimal(10,0)")]
+    [InlineData("IDENTITY(decimal, 1, 1)", "decimal(18,0)")]
+    [InlineData("IDENTITY(numeric(38), 1, 1)", "numeric(38,0)")]
+    public void Identity_in_select_into_makes_a_column_of_the_type_it_names_never_null(string identity, string type)
+    {
+        // The_identity_function_makes_a_column_of_the_type_it_names_never_null. An insert that leaves the column out gives it its
+        // next value, so it stays never null.
+        var doc = Procedure($"SELECT {identity} AS i, t.v INTO #made FROM dbo.t AS t; INSERT INTO #made (v) VALUES (NULL); INSERT INTO #made VALUES (1); SELECT m.i, m.v FROM #made AS m;");
+        Assert.Equal(type, Typed(doc, "i"));
+        Assert.Equal(type, Typed(Procedure($"CREATE TABLE #made WITH (DISTRIBUTION = ROUND_ROBIN) AS SELECT {identity} AS i, t.v FROM dbo.t AS t; SELECT m.i FROM #made AS m;"), "i"));
+    }
+
+    [Theory]
+    [InlineData("SELECT IDENTITY(float, 1, 1) AS i INTO #made FROM dbo.t; SELECT i FROM #made;")]
+    [InlineData("SELECT IDENTITY(decimal(10, 2), 1, 1) AS i INTO #made FROM dbo.t; SELECT i FROM #made;")]
+    [InlineData("SELECT IDENTITY(code, 1, 1) AS i INTO #made FROM dbo.t; SELECT i FROM #made;")]
+    [InlineData("SELECT IDENTITY(int, 1, 1) AS i INTO #made FROM dbo.t UNION ALL SELECT 1; SELECT i FROM #made;")]
+    [InlineData("SELECT IDENTITY(int, 1, 1) AS i FROM dbo.t;")]
+    public void Identity_as_the_server_refuses_it_or_of_an_alias_type_is_unknown(string body)
+    {
+        // The_identity_function_is_refused_elsewhere_and_of_any_other_type, and
+        // The_identity_function_makes_a_column_of_the_type_it_names_never_null for the alias type.
+        var doc = InferProcedure.Infer("dbo.p", ("tables.sql", Tables), ("code.sql", "CREATE TYPE dbo.code FROM int NOT NULL;"), ("p.sql", $"CREATE PROCEDURE dbo.p AS\n{body}"));
+        Unknown(doc, "i");
+    }
 }

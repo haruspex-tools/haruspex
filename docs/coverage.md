@@ -15,13 +15,13 @@ type something, it claims nothing about it, and the unknown's reason links to wh
 | What | Count |
 |---|---:|
 | Built-in functions the reference documents | 340 |
-| In the catalogue | 334 |
-| Not in it, and unknown where they are called | 6 |
+| In the catalogue | 335 |
+| Not in it, and unknown where they are called | 5 |
 | Not in it, and read without an unknown, as a condition that proves nothing | 0 |
 | Constructs ScriptDom parses | 567 |
-| Modelled, wholly or in part | 188 |
+| Modelled, wholly or in part | 189 |
 | Read, changing no result | 31 |
-| Unknown | 286 |
+| Unknown | 285 |
 | Not in a procedure's body, or never parsed from one | 40 |
 | Parts of another construct | 22 |
 
@@ -196,14 +196,14 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### Data type functions
 
-5 of 6 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/data-type-functions-transact-sql?view=sql-server-ver17).
+6 of 6 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/data-type-functions-transact-sql?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
 | `DATALENGTH` | `scalar.datalength` | int, bigint over max |  | [Len_and_datalength_are_int_or_bigint_over_max_and_len_ignores_trailing_spaces](../tests/Haruspex.DifferentialTests/FunctionObservationTests.cs) |
 | `IDENT_SEED` | `scalar.ident_seed` | numeric(38,0) | `out-of-range` | [Ident_seed_and_ident_incr_are_numeric_38_0_and_null_for_a_table_without_an_identity_a_missing_one_or_one_the_caller_cannot_see](../tests/Haruspex.DifferentialTests/FunctionObservationTests.CursorsAndTriggers.cs) |
 | `IDENT_CURRENT` | `scalar.ident_current` | numeric(38,0) | `out-of-range` | [Ident_current_is_numeric_38_0_and_null_for_a_table_without_an_identity_a_missing_one_or_one_the_caller_cannot_see](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Session.cs) |
-| `IDENTITY` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `IDENTITY` | `scalar.identity` | in SELECT … INTO, a column of the type it names, never null |  | [The_identity_function_makes_a_column_of_the_type_it_names_never_null](../tests/Haruspex.DifferentialTests/FunctionObservationTests.ServerAndStorage.cs), [The_identity_function_is_refused_elsewhere_and_of_any_other_type](../tests/Haruspex.DifferentialTests/FunctionObservationTests.ServerAndStorage.cs) |
 | `IDENT_INCR` | `scalar.ident_incr` | numeric(38,0) | `out-of-range` | [Ident_seed_and_ident_incr_are_numeric_38_0_and_null_for_a_table_without_an_identity_a_missing_one_or_one_the_caller_cannot_see](../tests/Haruspex.DifferentialTests/FunctionObservationTests.CursorsAndTriggers.cs) |
 | `SQL_VARIANT_PROPERTY` | `scalar.sql_variant_property` | not modelled: sql_variant |  | [Session_context_connectionproperty_and_sessionproperty_are_sql_variant](../tests/Haruspex.DifferentialTests/FunctionObservationTests.SessionAndServer.cs) |
 
@@ -896,7 +896,7 @@ And these 245 statements aren't modelled: each ends what haruspex can list, so t
 | `@@ROWCOUNT, …` | `GlobalVariableExpression` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#session-values) in part; otherwise unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | Those the built-in functions above list with a code are typed; @@SERVICENAME, and any they do not list, are not modelled. |
 | `AT TIME ZONE` | `AtTimeZoneCall` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#dates) | datetimeoffset of the date's fractional digits; NULL only when the date or the zone is. |
 | `NEXT VALUE FOR` | `NextValueForExpression` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#session-values) in part; otherwise unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | The sequence's type, never NULL; a sequence the project doesn't define, and OVER, aren't modelled. |
-| `IDENTITY( … ) in SELECT INTO` | `IdentityFunctionCall` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | Not modelled yet. |
+| `IDENTITY( … ) in SELECT INTO` | `IdentityFunctionCall` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#a-temporary-tables-columns) in part; otherwise unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | The temporary table's column is of the type named, never NULL; a type an identity column can't have is unknown. |
 | `$PARTITION.f( … )` | `PartitionFunctionCall` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#partitions-and-text-pointers) | An int, never NULL, for a NULL too; whether the partition function is there isn't checked. |
 | `EXTRACT( part FROM x )` | `ExtractFromExpression` | never parsed from a body | Fabric's form, which SQL Server's parser doesn't make. |
 | `{ fn … }` | `OdbcFunctionCall` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | Not modelled. |

@@ -293,6 +293,14 @@ primary key, unique constraints and unfiltered unique indexes it declares (`A_ta
   computed column, as `INSERT … EXEC` does (below, "Calls"), and when a column may be an identity column the table becomes
   unknown (`An_insert_without_a_column_list_skips_an_identity_and_a_computed_column`). Under `SET IDENTITY_INSERT … ON`, which
   is not tracked, an insert without a column list always fails (545, 8101), so it writes nothing that this claim misses.
+- **`IDENTITY(type, seed, increment)`** in a `SELECT … INTO`, or a `CREATE TABLE … AS SELECT`, makes an identity column of
+  the type it names: a `tinyint`, `smallint`, `int`, `bigint`, or a `decimal` or `numeric` of scale 0, with 18 digits where
+  it gives none. It is never null: the server refuses a NULL stored in it (339) and to let it take one (8147). It keeps no
+  seed or range, since an insert under `IDENTITY_INSERT` may store any value
+  (`The_identity_function_makes_a_column_of_the_type_it_names_never_null`). The server refuses the function anywhere else
+  (177, 1057, 102), and of any other type (2749), so there it is unknown
+  (`The_identity_function_is_refused_elsewhere_and_of_any_other_type`). An alias type, of which it makes a column of the type
+  underneath, isn't modelled. What it makes in a permanent table isn't followed, as no `SELECT … INTO` one is.
 - **JSON** stored in a column is text once stored (`Json_stored_in_a_temporary_table_is_text_but_json_through_a_cte_stays_json`).
   `SELECT … INTO` makes `nvarchar(max)` of a `FOR JSON` subquery or a constructor, so the column is JSON text of its content
   ("JSON built here, traced", below), but `json` of one `RETURNING json`, which is not tracked, so other live JSON selected into a table is unknown. A

@@ -1,12 +1,15 @@
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference.Lattice;
+using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
+using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Inference;
 
-// Which partition a value is in, and the pointers of the old text types. README.md in this folder ("Partitions and text pointers")
-// gives the rules, observed in FunctionObservationTests.ServerAndStorage.cs.
+// Which partition a value is in, the pointers of the old text types, and the column IDENTITY() makes. README.md in this folder
+// ("Partitions and text pointers", "A temporary table's columns") gives the rules, observed in
+// FunctionObservationTests.ServerAndStorage.cs.
 internal sealed partial class Typer
 {
     /// <summary>
@@ -65,5 +68,22 @@ internal sealed partial class Typer
         return Converts(0, BuiltInType.VarChar) && Converts(1, BuiltInType.VarBinary)
             ? Within(Typed(ScalarType.Of(BuiltInType.Int), [], call), 0, 1, "TEXTVALID")
             : NotModelled(call, "SQL Server takes only a name that converts to varchar implicitly, and a pointer that converts to varbinary (206, 257, 260).");
+    }
+
+    /// <summary>
+    /// The column <c>IDENTITY(type, seed, increment)</c> makes in <c>SELECT … INTO</c>, the one place the server takes it (177): of the
+    /// type written, 18 digits where a decimal gives none, and never null, as any identity column (observed:
+    /// The_identity_function_makes_a_column_of_the_type_it_names_never_null). Unknown for a type an identity column can't have, which the
+    /// server refuses (2749), and for an alias type, which it takes, making a column of the type underneath, but which isn't followed.
+    /// </summary>
+    internal Value IdentityColumn(IdentityFunctionCall call)
+    {
+        if (SyntaxReader.Type(call.DataType) is not { Kind: SqlTypeKind.BuiltIn } type)
+            return NotModelled(call, "IDENTITY() of an alias type is not modelled.");
+        return SchemaRules.ResolveType(model, type)?.Scalar is { } scalar
+            && (scalar.Type == BuiltInType.TinyInt || scalar.Type == BuiltInType.SmallInt || scalar.Type == BuiltInType.Int || scalar.Type == BuiltInType.BigInt
+                || ((scalar.Type == BuiltInType.Decimal || scalar.Type == BuiltInType.Numeric) && scalar.Scale == 0))
+            ? Typed(scalar, [], call)
+            : NotModelled(call, "SQL Server makes an identity column only of a tinyint, smallint, int, bigint, or a decimal or numeric of scale 0 (2749).");
     }
 }
