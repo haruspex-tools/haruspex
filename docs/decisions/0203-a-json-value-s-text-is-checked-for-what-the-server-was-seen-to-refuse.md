@@ -67,7 +67,7 @@ lets through only the first two kinds above.
   passes numbers without an exponent, some of which the server refuses.
 - *A parser of haruspex's own.* `JSON.parse` agreed with the server on every text tried, so a second grammar would be more to trust for
   nothing gained.
-- *A regular expression over the text's tokens*, as `jsonTypeChanges` has. A repeated group over a string of 10 million characters
+- *A regular expression over the text's tokens*, as `jsonTypeChanges` had when this was decided. A repeated group over a string of 10 million characters
   overflows the JavaScript engine's stack and throws, where the server takes the text.
 - *No margin above 1e28.* It would refuse text the server takes.
 - *The check in the generated function.* The schema is where every other value a caller sends is checked, and a caller who checks rows

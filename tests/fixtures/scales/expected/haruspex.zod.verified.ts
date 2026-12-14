@@ -20,7 +20,20 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
 // reads a number with an exponent as a double, keeps that double rounded to 10 decimal places and refuses one of 10^28 or more
 // (error 1007); it keeps any other as written. Exact on the text JSON.stringify writes.
 const jsonTypeChanges = (text: string): string | undefined => {
-  for (const [token, fraction, exponent] of text.matchAll(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.(\d+))?(?:[eE]([+-]?\d+))?/g)) {
+  const tokens = /"|-?\d+(?:\.(\d+))?(?:[eE]([+-]?\d+))?/g // A string's opening quote, or a number.
+  for (let found = tokens.exec(text); found !== null; found = tokens.exec(text)) {
+    const [token, fraction, exponent] = found
+    if (token === '"') {
+      let end = found.index
+      let slashes = 1
+      while (slashes % 2 === 1) {
+        end = text.indexOf('"', end + 1)
+        slashes = 0
+        while (text.charAt(end - 1 - slashes) === '\\') slashes++
+      }
+      if (end > 0) tokens.lastIndex = end + 1 // Always, in JSON text.
+      continue
+    }
     if (exponent === undefined) continue
     const power = Number(exponent)
     if (power < 0 && (fraction ?? '').length - power > 10) return `The json type rounds ${token} to 10 decimal places`
