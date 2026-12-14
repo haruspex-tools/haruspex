@@ -15,6 +15,45 @@ const reference = (text) =>
     key === ':' ? s : s.replace(/[^ -\x7f]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')),
   )
 
+// What JSON text reads as: each character outside a string, and each string as a quote and the UTF-16 units it holds; undefined where a string
+// isn't JSON's. Not JSON.parse: that of Node 24.15.0, 24.18.0, 26.7.0, 26.8.1 and 26.8.2 was observed to read a few keys that hold an escape as
+// another key, so a right answer failed here.
+const short = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' }
+const reading = (text) => {
+  const read = []
+  for (let at = 0; at < text.length; at++) {
+    if (text[at] !== '"') {
+      read.push(text[at])
+      continue
+    }
+    let held = '"'
+    for (at++; text[at] !== '"'; at++) {
+      if (at >= text.length || text[at] < ' ') return undefined
+      if (text[at] !== '\\') {
+        held += text[at]
+        continue
+      }
+      at++
+      if (text[at] === 'u') {
+        const unit = text.slice(at + 1, at + 5)
+        if (!/^[\da-fA-F]{4}$/.test(unit)) return undefined
+        held += String.fromCharCode(Number.parseInt(unit, 16))
+        at += 4
+      } else if (Object.hasOwn(short, text[at] ?? '')) {
+        held += short[text[at]]
+      } else {
+        return undefined
+      }
+    }
+    read.push(held)
+  }
+  return read
+}
+const alike = (answer, text) => {
+  const [a, b] = [reading(answer), reading(text)]
+  return a !== undefined && b !== undefined && a.length === b.length && a.every((part, i) => part === b[i])
+}
+
 // A linear congruential generator: the same values on every run of a seed, which Math.random can't give.
 let state = Number(seed) >>> 0
 const below = (n) => {
@@ -39,7 +78,7 @@ for (let i = 0; i < Number(count); i++) {
   const text = JSON.stringify(value(0))
   const answer = escapedJson(text)
   if (answer !== text) escaped++
-  if ((answer !== reference(text) || JSON.stringify(JSON.parse(answer)) !== text) && differ.length < 20) differ.push(`${text}: ${answer}, not ${reference(text)}`)
+  if ((answer !== reference(text) || !alike(answer, text)) && differ.length < 20) differ.push(`${text}: ${answer}, not ${reference(text)}`)
 }
 await writeFile(path.join(folder, 'results.json'), JSON.stringify({ escaped, differ }))
 console.log(`${count} texts`)
