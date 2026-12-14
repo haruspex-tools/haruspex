@@ -3732,6 +3732,29 @@ test's own.
 - **`UPDATE(column)`** is refused outside a trigger (140), so no body haruspex types holds one; in a condition it proves nothing,
   as any other (`Update_of_a_column_is_refused_outside_a_trigger`).
 
+### Partitions and text pointers
+
+Which partition a value is in, and the pointers of the old `text`, `ntext` and `image` types (`Typer.Storage.cs`). Observed in
+`FunctionObservationTests.ServerAndStorage.cs`, at every compatibility level from 100
+(`Partition_and_the_text_pointers_are_there_at_every_compatibility_level`).
+
+- **`$PARTITION.f(x)`** is `int`, never null, whatever its argument: a NULL is in a partition as any value is (the first, or the second
+  where the function's first boundary is NULL and goes to the right), and a value too large for the function's type is an error or,
+  with `ANSI_WARNINGS` and `ARITHABORT` off, in the first. So the argument's reasons are not the call's. Whether the project has the
+  partition function isn't checked: the server refuses the call otherwise (208). No range is claimed
+  (`Partition_is_an_int_never_null_for_a_null_argument_or_one_that_overflows`).
+- **`TEXTPTR(c)`** is `varbinary(16)`, always `out-of-range`, beside the column's own reasons (an outer join's among them). It is NULL for
+  a value that was NULL when its row was inserted, and for a column of a linked server even when it is `NOT NULL`. A value changed
+  to NULL keeps its pointer, so **`TEXTPTR(c) IS NOT NULL` proves nothing of `c`**. It is typed only of a table's own `text`, `ntext` or
+  `image` column: the server refuses most other arguments, a view's column among them (280, 8116). It takes a temporary table's or a
+  table variable's too, of which only an `image` column is typed, since haruspex doesn't follow what the other two store (`Textptr_is_a_varbinary_16_null_for_a_value_never_written_and_not_for_one_changed_to_null`,
+  `Textptr_of_a_not_null_column_of_a_linked_server_is_null`). Where `FOR JSON AUTO` would put one was not observed over every source, so
+  it is not placed.
+- **`TEXTVALID(name, pointer)`** is `int`, 0 or 1, never null, though the server describes it as nullable: a NULL name or pointer gives
+  0, as does a column that isn't there (`Textvalid_is_an_int_of_0_or_1_never_null_for_a_null_name_or_pointer`). A name that doesn't convert
+  to `varchar` implicitly, or a pointer that doesn't to `varbinary`, a string among them, is refused, so the call is unknown
+  (`Textvalid_takes_a_name_and_a_pointer_of_the_types_that_convert_implicitly`).
+
 ### Catalogue functions
 
 The lookups of an object, a schema, a database, a type, a column, an index, a file or a filegroup, `OBJECT_DEFINITION`,

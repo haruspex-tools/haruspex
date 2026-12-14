@@ -3,8 +3,9 @@ using Haruspex.DifferentialTests.Server;
 namespace Haruspex.DifferentialTests;
 
 // The functions that say what the server has done since it started and where its files stand: the counting global variables,
-// PUBLISHINGSERVERNAME, GET_FILESTREAM_TRANSACTION_CONTEXT and fn_virtualfilestats. Inference's README.md, "Session values" and
-// "The system rowsets", gives the rules these rest on.
+// PUBLISHINGSERVERNAME, GET_FILESTREAM_TRANSACTION_CONTEXT and fn_virtualfilestats; and which partition a value is in, and the
+// pointers of the old text types. Inference's README.md, "Session values", "The system rowsets" and "Partitions and text pointers",
+// gives the rules these rest on.
 public partial class FunctionObservationTests
 {
     private const string ServerCounters = """
@@ -217,6 +218,149 @@ public partial class FunctionObservationTests
                 """,
                 token);
             outcomes.Add($"{level}: {await Outcome(scratch, "EXEC dbo.obs_files;", token)}");
+        }
+
+        Assert.Equal(["100: ok", "110: ok", "120: ok", "130: ok", "140: ok", "150: ok", "160: ok", "170: ok"], outcomes);
+    }
+
+    // ---- $PARTITION, and the text pointers ------------------------------------------------------------------------------
+
+    private static readonly string[] Partitions =
+    [
+        "CREATE PARTITION FUNCTION obs_left (int) AS RANGE LEFT FOR VALUES (1, 10);",
+        "CREATE PARTITION FUNCTION obs_right_null (int) AS RANGE RIGHT FOR VALUES (NULL, 10);",
+        "CREATE PARTITION FUNCTION obs_one (datetime2(0)) AS RANGE LEFT FOR VALUES ();",
+    ];
+
+    [Fact]
+    public async Task Partition_is_an_int_never_null_for_a_null_argument_or_one_that_overflows()
+    {
+        // An int the server describes as never null. A NULL is in a partition as any value is: the first, or the second where the
+        // function's first boundary is NULL and goes to the right. A value too large for the function's type is an error, but with
+        // ANSI_WARNINGS and ARITHABORT off it is read as NULL, so it is in the first partition, and the result still isn't NULL.
+        Assert.Equal("a int, b int", await Describe("SELECT $PARTITION.obs_left(5) AS a, $PARTITION.obs_one(NULL) AS b", Partitions));
+        Assert.Equal(
+            "a,b,c,d,e,f,g: 2,3,1,1,2,1,2 | described: 0",
+            (await Run(Partitions, """
+                DECLARE @none int, @nowhen datetime2(0);
+                SELECT $PARTITION.obs_left(5) AS a, $PARTITION.obs_left('11') AS b, $PARTITION.obs_left(NULL) AS c, $PARTITION.obs_left(@none) AS d,
+                       $PARTITION.obs_right_null(@none) AS e, $PARTITION.obs_one(@nowhen) AS f, $partition.OBS_LEFT(2) AS g;
+                SELECT CAST(is_nullable AS int) AS described FROM sys.dm_exec_describe_first_result_set(N'SELECT $PARTITION.obs_left(NULL) AS a', NULL, 0);
+                """)).ToString());
+        const string TooLarge = "DECLARE @large bigint = 99999999999; SELECT $PARTITION.obs_left(@large) AS a;";
+        Assert.Equal(8115, (await Run(Partitions, TooLarge)).Error);
+        Assert.Equal("a: 1", (await Run(Partitions, "SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; " + TooLarge)).ToString());
+
+        // A function that isn't there (208), and two arguments (8144).
+        Assert.Equal(208, (await Run([], "SELECT $PARTITION.obs_none(1) AS a;")).Error);
+        Assert.Equal(8144, (await Run(Partitions, "SELECT $PARTITION.obs_left(1, 2) AS a;")).Error);
+    }
+
+    private const string Pointed = """
+        CREATE TABLE dbo.obs_text (id int NOT NULL, t text NULL, n ntext NULL, i image NULL, tn text NOT NULL, v varchar(max) NULL);
+        INSERT INTO dbo.obs_text (id, t, n, i, tn, v) VALUES (1, 'a', N'a', 0x01, '', 'a'), (2, NULL, NULL, NULL, 'b', NULL);
+        INSERT INTO dbo.obs_text (id, tn) VALUES (3, 'c');
+        """;
+
+    [Fact]
+    public async Task Textptr_is_a_varbinary_16_null_for_a_value_never_written_and_not_for_one_changed_to_null()
+    {
+        // Described as nullable. It is NULL for a value that was NULL when its row was inserted, and for a row an outer join makes up.
+        // A value updated to NULL keeps its pointer: so a pointer that is not NULL never proves that its column isn't.
+        Assert.Equal("a varbinary(16), b varbinary(16)", await Describe("SELECT TEXTPTR(x.t) AS a, TEXTPTR(x.tn) AS b FROM dbo.obs_text AS x", [Pointed]));
+        Assert.Equal(
+            "id,t,n,i,tn: 1,v,v,v,v;2,N,N,N,v;3,N,N,N,v | id,outer_tn: 1,v;2,v;3,N | value,pointer: N,v | temporary: v | variable: v",
+            (await Run([Pointed], """
+                SELECT x.id, IIF(TEXTPTR(x.t) IS NULL, 'N', 'v') AS t, IIF(TEXTPTR(x.n) IS NULL, 'N', 'v') AS n, IIF(TEXTPTR(x.i) IS NULL, 'N', 'v') AS i,
+                       IIF(TEXTPTR(x.tn) IS NULL, 'N', 'v') AS tn
+                FROM dbo.obs_text AS x ORDER BY x.id;
+                SELECT x.id, IIF(TEXTPTR(y.tn) IS NULL, 'N', 'v') AS outer_tn FROM dbo.obs_text AS x LEFT JOIN dbo.obs_text AS y ON y.id = x.id + 1 ORDER BY x.id;
+                UPDATE dbo.obs_text SET t = NULL WHERE id = 1;
+                SELECT IIF(x.t IS NULL, 'N', 'v') AS value, IIF(TEXTPTR(x.t) IS NULL, 'N', 'v') AS pointer FROM dbo.obs_text AS x WHERE x.id = 1;
+                CREATE TABLE #obs_text (tn text NOT NULL); INSERT INTO #obs_text VALUES ('a');
+                SELECT IIF(TEXTPTR(x.tn) IS NULL, 'N', 'v') AS temporary FROM #obs_text AS x;
+                DECLARE @obs_text TABLE (tn text NOT NULL); INSERT INTO @obs_text VALUES ('a');
+                SELECT IIF(TEXTPTR(x.tn) IS NULL, 'N', 'v') AS variable FROM @obs_text AS x;
+                """)).ToString());
+
+        // Only a table's own text, ntext or image column: not a view's, a derived table's or a CTE's (280), and not a varchar(max) (8116).
+        Assert.Equal(280, (await Run([Pointed, "CREATE VIEW dbo.obs_texts AS SELECT tn FROM dbo.obs_text;"], "SELECT TEXTPTR(x.tn) AS a FROM dbo.obs_texts AS x;")).Error);
+        Assert.Equal(280, (await Run([Pointed], "SELECT TEXTPTR(x.tn) AS a FROM (SELECT tn FROM dbo.obs_text) AS x;")).Error);
+        Assert.Equal(280, (await Run([Pointed], "WITH c AS (SELECT tn FROM dbo.obs_text) SELECT TEXTPTR(x.tn) AS a FROM c AS x;")).Error);
+        Assert.Equal(8116, (await Run([Pointed], "SELECT TEXTPTR(x.v) AS a FROM dbo.obs_text AS x;")).Error);
+    }
+
+    [Fact]
+    public async Task Textptr_of_a_not_null_column_of_a_linked_server_is_null()
+    {
+        // The test's own server, linked to itself, since a linked server is the whole server's (the shared one is never changed).
+        await server.RequireAsync();
+        var token = TestContext.Current.CancellationToken;
+        await using var own = await RestartedServer.StartAsync(TestContext.Current.SendDiagnosticMessage);
+        Assert.Equal("pointer: v", await own.ReadAsync(
+            """
+            CREATE TABLE dbo.obs_far (tn text NOT NULL);
+            INSERT INTO dbo.obs_far VALUES ('a');
+            DECLARE @password nvarchar(60) = CONVERT(nvarchar(36), NEWID()) + N'Aa1!';
+            EXECUTE (N'CREATE LOGIN obs_far WITH PASSWORD = N''' + @password + N''', CHECK_POLICY = OFF; ALTER SERVER ROLE sysadmin ADD MEMBER obs_far;');
+            EXECUTE sp_addlinkedserver N'elsewhere', N'', N'MSOLEDBSQL', N'localhost', NULL, N'Encrypt=Optional;TrustServerCertificate=Yes';
+            EXECUTE sp_addlinkedsrvlogin N'elsewhere', N'false', NULL, N'obs_far', @password;
+            SELECT IIF(TEXTPTR(x.tn) IS NULL, 'N', 'v') AS pointer FROM dbo.obs_far AS x;
+            """,
+            token));
+        Assert.Equal("pointer: N", await own.ReadAsync("SELECT IIF(TEXTPTR(x.tn) IS NULL, 'N', 'v') AS pointer FROM elsewhere.master.dbo.obs_far AS x;", token));
+    }
+
+    [Fact]
+    public async Task Textvalid_is_an_int_of_0_or_1_never_null_for_a_null_name_or_pointer()
+    {
+        // The server describes it as nullable, but it is 0 for a NULL of either, and for a column or a table that isn't there.
+        Assert.Equal("a int", await Describe("SELECT TEXTVALID('dbo.obs_text.tn', 0x00) AS a"));
+        Assert.Equal(
+            "a,b,c,d,e,f,g,h: 1,0,0,0,0,0,0,0 | described: 1",
+            (await Run([Pointed], """
+                DECLARE @p varbinary(16) = (SELECT TEXTPTR(x.tn) FROM dbo.obs_text AS x WHERE x.id = 1), @none varchar(20), @nothing varbinary(16);
+                SELECT TEXTVALID('dbo.obs_text.tn', @p) AS a, TEXTVALID('dbo.obs_text.tn', @nothing) AS b, TEXTVALID(@none, @p) AS c, TEXTVALID(NULL, NULL) AS d,
+                       TEXTVALID('dbo.obs_text.gone', @p) AS e, TEXTVALID('dbo.gone.tn', @p) AS f, TEXTVALID('', @p) AS g, TEXTVALID('dbo.obs_text.tn', 0x00) AS h;
+                SELECT CAST(is_nullable AS int) AS described FROM sys.dm_exec_describe_first_result_set(N'SELECT TEXTVALID(''dbo.obs_text.tn'', 0x00) AS a', NULL, 0);
+                """)).ToString());
+        Assert.Equal(174, (await Run([], "SELECT TEXTVALID('dbo.obs_text.tn') AS a;")).Error);
+        Assert.Equal(257, (await Run([], "SELECT TEXTVALID('dbo.obs_text.tn', 'x') AS a;")).Error);
+    }
+
+    [Fact]
+    public async Task Textvalid_takes_a_name_and_a_pointer_of_the_types_that_convert_implicitly()
+    {
+        // The name converts to varchar and the pointer to varbinary. Through a column of each type: 206 and 260 are the refusals.
+        (string Type, int? Name, int? Pointer)[] types =
+        [
+            ("int", null, null), ("decimal(5,2)", null, null), ("float", null, null), ("varchar(10)", null, 260), ("nvarchar(10)", null, 260), ("datetime", null, 260),
+            ("uniqueidentifier", null, null), ("varbinary(10)", null, null), ("rowversion", 206, null), ("xml", 260, 260), ("sql_variant", 260, 260), ("json", 260, 206),
+            ("text", null, 206), ("image", 206, null),
+        ];
+        foreach (var (type, name, pointer) in types)
+        {
+            string[] table = [$"CREATE TABLE dbo.obs_typed (v {type} NULL);"];
+            Assert.Equal((type, name, pointer), (type,
+                (await Run(table, "SELECT TEXTVALID(x.v, 0x00) AS a FROM dbo.obs_typed AS x;")).Error,
+                (await Run(table, "SELECT TEXTVALID('dbo.obs_typed.v', x.v) AS a FROM dbo.obs_typed AS x;")).Error));
+        }
+    }
+
+    [Fact]
+    public async Task Partition_and_the_text_pointers_are_there_at_every_compatibility_level()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync(Pointed, token);
+        await scratch.ExecuteAsync(Partitions[0], token);
+        var outcomes = new List<string>();
+        foreach (var level in new[] { 100, 110, 120, 130, 140, 150, 160, 170 })
+        {
+            await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level};", token);
+            await scratch.ExecuteAsync(
+                "CREATE OR ALTER PROCEDURE dbo.obs_pointers AS SELECT $PARTITION.obs_left(x.id) AS a, TEXTPTR(x.t) AS b, TEXTVALID('dbo.obs_text.t', TEXTPTR(x.t)) AS c FROM dbo.obs_text AS x;", token);
+            outcomes.Add($"{level}: {await Outcome(scratch, "EXEC dbo.obs_pointers;", token)}");
         }
 
         Assert.Equal(["100: ok", "110: ok", "120: ok", "130: ok", "140: ok", "150: ok", "160: ok", "170: ok"], outcomes);

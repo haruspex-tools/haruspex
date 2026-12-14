@@ -5,6 +5,8 @@
 
 # T-SQL keywords, functions, types and settings, and SQL Server's own names
 addextendedproperty
+addlinkedserver
+addlinkedsrvlogin
 applock
 arithabort
 arithignore
@@ -186,7 +188,9 @@ sysutcdatetime
 tablesample
 tablock
 tempdb
+textptr
 textsize
+textvalid
 timefromparts
 tinyint
 tinyints

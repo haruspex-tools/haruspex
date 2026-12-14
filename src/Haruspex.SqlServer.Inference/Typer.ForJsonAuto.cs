@@ -250,8 +250,10 @@ internal sealed partial class Typer
             FunctionCall { CallTarget: not null } method => XmlMethods.Named(method.FunctionName.Value) is not null,
             FunctionCall { OverClause: not null } call => BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Window) is not null,
 
-            // GET_FILESTREAM_TRANSACTION_CONTEXT is refused wherever it could be observed, so its place was not.
-            FunctionCall call => (BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) is { } scalar && scalar != ScalarFunctions.GetFilestreamTransactionContext)
+            // GET_FILESTREAM_TRANSACTION_CONTEXT is refused wherever it could be observed, and TEXTPTR over any source but a table, so
+            // their place was not.
+            FunctionCall call => (BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) is { } scalar
+                    && scalar != ScalarFunctions.GetFilestreamTransactionContext && scalar != ScalarFunctions.TextPtr)
                 || BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Aggregate) is not null,
             _ => false,
         };

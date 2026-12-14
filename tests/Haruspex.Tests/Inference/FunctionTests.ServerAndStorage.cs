@@ -1,3 +1,4 @@
+using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
 
 namespace Haruspex.Tests.Inference;
@@ -87,4 +88,69 @@ public partial class FunctionTests
     [InlineData("SELECT v.DbId FROM ::fn_virtualfilestats(1, 1) AS v;")]
     public void Fn_virtualfilestats_called_as_the_server_refuses_or_not_modelled_is_unknown(string body) =>
         Unknown(Procedure(body), "DbId");
+
+    private const string Pointed = "CREATE TABLE dbo.tx (id int NOT NULL, t text NULL, n ntext NULL, i image NULL, tn text NOT NULL, v varchar(max) NULL);\nGO\n";
+
+    private static IrDocument Pointers(string body) =>
+        InferProcedure.Infer("dbo.p", ("tables.sql", Tables), ("tx.sql", Pointed), ("p.sql", $"CREATE PROCEDURE dbo.p AS\n{body}"));
+
+    [Fact]
+    public void Partition_is_an_int_never_null_whatever_its_argument()
+    {
+        // Partition_is_an_int_never_null_for_a_null_argument_or_one_that_overflows: neither a NULL nor an overflow makes it NULL.
+        var doc = Procedure("SELECT $PARTITION.by_id(v) AS a, $PARTITION.by_id(NULL) AS b, $PARTITION.by_id(bi * 2) AS c, $PARTITION.by_id(id, 1) AS d, $PARTITION.by_id(missing) AS e FROM dbo.t;");
+        Assert.Equal("int", Typed(doc, "a"));
+        Assert.Equal("int", Typed(doc, "b"));
+        Assert.Equal("int", Typed(doc, "c"));
+        Unknown(doc, "d");
+        Unknown(doc, "e");
+        Assert.NotEqual(IrFactSourceKind.Engine, Assert.IsType<IrScalar>(Field(doc, "a").Type).Facets?.Min?.From.Kind);
+    }
+
+    [Fact]
+    public void Textptr_of_a_tables_text_column_may_always_be_null()
+    {
+        // Textptr_is_a_varbinary_16_null_for_a_value_never_written_and_not_for_one_changed_to_null, and
+        // Textptr_of_a_not_null_column_of_a_linked_server_is_null.
+        var doc = Pointers("SELECT TEXTPTR(x.tn) AS a, TEXTPTR(x.t) AS b, TEXTPTR((x.n)) AS c, TEXTPTR(y.i) AS d, TEXTPTR(y.tn) AS e FROM dbo.tx AS x LEFT JOIN dbo.tx AS y ON y.id = x.id + 1;");
+        Assert.Equal("varbinary(16) out-of-range", Typed(doc, "a"));
+        Assert.Contains("no text pointer", Assert.Single(Field(doc, "a").NullableBecause).Detail, StringComparison.Ordinal);
+        foreach (var (name, reason) in new[] { ("b", "nullable-column"), ("c", "nullable-column"), ("d", "unmatched-row"), ("e", "unmatched-row") })
+        {
+            Assert.StartsWith("varbinary(16) ", Typed(doc, name), StringComparison.Ordinal);
+            Assert.Contains("out-of-range", Typed(doc, name), StringComparison.Ordinal);
+            Assert.Contains(reason, Typed(doc, name), StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData("SELECT TEXTPTR(x.v) AS a FROM dbo.tx AS x;")]
+    [InlineData("SELECT TEXTPTR(x.tn) AS a FROM (SELECT tn FROM dbo.tx) AS x;")]
+    [InlineData("WITH c AS (SELECT tn FROM dbo.tx) SELECT TEXTPTR(x.tn) AS a FROM c AS x;")]
+    [InlineData("SELECT TEXTPTR(CAST('a' AS text)) AS a;")]
+    [InlineData("SELECT TEXTPTR(x.tn, 1) AS a FROM dbo.tx AS x;")]
+    public void Textptr_of_anything_the_server_refuses_is_unknown(string body) => Unknown(Pointers(body), "a");
+
+    [Fact]
+    public void Textptr_with_a_value_never_proves_its_column()
+    {
+        // Textptr_is_a_varbinary_16_null_for_a_value_never_written_and_not_for_one_changed_to_null: a value changed to NULL keeps
+        // its pointer, so neither the column nor the pointer read again is proved.
+        // Each is read of an image column, since a text or ntext column's own value is unknown.
+        foreach (var filter in new[] { "TEXTPTR(x.i) IS NOT NULL", "TEXTPTR(x.i) <> 0x00", "TEXTVALID('dbo.tx.i', TEXTPTR(x.i)) = 1" })
+            Assert.Contains("nullable-column", Typed(Pointers($"SELECT x.i AS a FROM dbo.tx AS x WHERE {filter};"), "a"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Textvalid_is_an_int_of_0_or_1_never_null()
+    {
+        // Textvalid_is_an_int_of_0_or_1_never_null_for_a_null_name_or_pointer, and
+        // Textvalid_takes_a_name_and_a_pointer_of_the_types_that_convert_implicitly for d.
+        var doc = Pointers("SELECT TEXTVALID('dbo.tx.t', TEXTPTR(x.t)) AS a, TEXTVALID(NULL, NULL) AS b, TEXTVALID('dbo.tx.t') AS c, TEXTVALID('dbo.tx.t', 'x') AS d FROM dbo.tx AS x;");
+        Assert.Equal("int", Typed(doc, "a"));
+        Assert.Equal(("0", "1", "TEXTVALID"), Range(doc, "a"));
+        Assert.Equal("int", Typed(doc, "b"));
+        Unknown(doc, "c");
+        Unknown(doc, "d");
+    }
 }

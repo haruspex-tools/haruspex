@@ -92,12 +92,13 @@ public class FunctionTableTests
         Assert.True(problems.Count == 0, string.Join("\n", problems.Distinct()));
 
         // The sweep reaches every function the table types, but GROUPING and GROUPING_ID, which need a GROUP BY, NEXT VALUE FOR,
-        // which needs a sequence (FunctionTests.Session.cs types it from each kind of sequence), AI_GENERATE_EMBEDDINGS, which
+        // which needs a sequence (FunctionTests.Session.cs types it from each kind of sequence), $PARTITION, which needs a partition
+        // function, and TEXTPTR, which needs a text, ntext or image column (FunctionTests.ServerAndStorage.cs types both), AI_GENERATE_EMBEDDINGS, which
         // needs an external model (VectorTests types it; VectorObservationTests makes one in a database of its own), UPDATE(),
         // which the server refuses outside a trigger (Update_of_a_column_is_refused_outside_a_trigger), and REGEXP_LIKE, which it
         // refuses as a value (Regexp_like_is_a_condition_refused_as_a_value).
         Assert.Empty(Table.Where(t => t.Type is not null && !reached.Contains(t.Function))
-            .Select(t => t.Function.Code).Except(["aggregate.grouping", "aggregate.grouping_id", "scalar.next value for", "scalar.ai_generate_embeddings", "scalar.update", "scalar.regexp_like"]));
+            .Select(t => t.Function.Code).Except(["aggregate.grouping", "aggregate.grouping_id", "scalar.next value for", "scalar.$partition", "scalar.textptr", "scalar.ai_generate_embeddings", "scalar.update", "scalar.regexp_like"]));
     }
 
     [Fact]
@@ -132,6 +133,8 @@ public class FunctionTableTests
             return Regex.IsMatch(body, $@"\b{function.Name}\b", RegexOptions.IgnoreCase);
         if (function == ScalarFunctions.NextValueFor)
             return Regex.IsMatch(body, @"\bNEXT\s+VALUE\s+FOR\b", RegexOptions.IgnoreCase);
+        if (function == ScalarFunctions.Partition)
+            return Regex.IsMatch(body, @"\$PARTITION\.\w+\s*\(", RegexOptions.IgnoreCase);
         if (function.Name.StartsWith("@@", StringComparison.Ordinal))
             return Regex.IsMatch(body, $@"(?<![\w@]){function.Name}(?!\w)", RegexOptions.IgnoreCase);
         return Regex.Matches(body, $@"\b{function.Name}\s*\(", RegexOptions.IgnoreCase)

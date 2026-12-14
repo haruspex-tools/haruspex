@@ -148,6 +148,9 @@ scalar.@@total_write
 scalar.@@timeticks
 scalar.publishingservername
 scalar.get_filestream_transaction_context
+scalar.$partition
+scalar.textptr
+scalar.textvalid
 scalar.current_user
 scalar.session_user
 scalar.system_user

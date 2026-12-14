@@ -188,6 +188,8 @@ internal sealed partial class Typer
 
     private const string ServerCounts = "The_servers_counters_are_int_with_a_value_wherever_they_are_read_and_past_an_int_were_not_observed";
 
+    private const string StorageLevels = "Partition_and_the_text_pointers_are_there_at_every_compatibility_level";
+
     private const string NoNames = "App_name_and_host_name_are_nvarchar_128_and_empty_not_null_for_a_client_that_sends_neither";
 
     private const string Logins = "The_login_functions_are_nvarchar_int_or_varbinary_and_null_for_a_user_without_a_login_or_a_login_that_is_missing";
@@ -595,6 +597,11 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.PublishingServerName, (0, 0), "nvarchar(128)", [SessionState], ["Publishingservername_is_nvarchar_128_the_servers_own_name_outside_replication", Restarted], (a, e, s) => a.Typed(Sysname, [a.SessionStateAt(e, "NULL on a server with no local name")], e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.GetFilestreamTransactionContext, (0, 0), "not modelled: needs FILESTREAM, which runs only on Windows, not observed", [], ["Get_filestream_transaction_context_is_refused_where_filestream_is_off_as_it_is_on_linux"], (a, e, s) => a.NotModelled(e, "GET_FILESTREAM_TRANSACTION_CONTEXT() is a varbinary(128), but it needs FILESTREAM, which runs only on Windows, so when it is NULL has not been observed."), readsOnlyItsArguments: false),
 
+        // ---- partitions and text pointers (Typer.Storage.cs) ----
+        Typing(ScalarFunctions.Partition, (1, 1), "int, never null", [], ["Partition_is_an_int_never_null_for_a_null_argument_or_one_that_overflows", StorageLevels], (a, e, s) => a.Partition((PartitionFunctionCall)e, s), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.TextPtr, (1, 1), "varbinary(16), of a table's text, ntext or image column", [OutOfRange], ["Textptr_is_a_varbinary_16_null_for_a_value_never_written_and_not_for_one_changed_to_null", "Textptr_of_a_not_null_column_of_a_linked_server_is_null", StorageLevels], (a, e, s) => a.TextPointer(Call(e), s), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.TextValid, (2, 2), "int, 0 or 1, never null", [], ["Textvalid_is_an_int_of_0_or_1_never_null_for_a_null_name_or_pointer", StorageLevels], (a, e, s) => a.TextValid(Call(e), s), readsOnlyItsArguments: false),
+
         Typing(ScalarFunctions.CurrentUser, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.SessionUser, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.SystemUser, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
@@ -743,6 +750,7 @@ internal sealed partial class Typer
             ParameterlessCall { ParameterlessCallType: ParameterlessCallType.User } => ScalarFunctions.User,
             GlobalVariableExpression global => F.Named(global.Name, FunctionForm.Scalar),
             NextValueForExpression => ScalarFunctions.NextValueFor,
+            PartitionFunctionCall => ScalarFunctions.Partition,
             AtTimeZoneCall => ScalarFunctions.AtTimeZone,
             CastCall => ScalarFunctions.Cast,
             ConvertCall => ScalarFunctions.Convert,
@@ -787,6 +795,7 @@ internal sealed partial class Typer
             FunctionCall call => call.Parameters.Count,
             LeftFunctionCall left => left.Parameters.Count,
             RightFunctionCall right => right.Parameters.Count,
+            PartitionFunctionCall partition => partition.Parameters.Count,
             _ => null,
         };
         if (typing.Arity is var (least, most) && count is { } n && (n < least || n > most))

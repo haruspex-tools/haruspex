@@ -4504,6 +4504,86 @@ CURRENT_TRANSACTION_ID() -> bigint number/int64 {[-9223372036854775808 922337203
 @@TIMETICKS -> int number/int32 {[-2147483648 2147483647]}
 PUBLISHINGSERVERNAME() -> nvarchar(128) string null:session-state {length<=128}
 GET_FILESTREAM_TRANSACTION_CONTEXT() -> unknown unsupported-expression: GET_FILESTREAM_TRANSACTION_CONTEXT(): GET_FILESTREAM_TRANSACTION_CONTEXT() is a varbinary(128), but it needs FILESTREAM, which runs only on Windows, so when it is NULL has not been observed.
+TEXTVALID(bt, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(ti, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(si, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(i, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(bi, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(d52, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(d380, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(d3838, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(n102, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(m, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(sm, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(f, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(r, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(f24, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(f25, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(c3, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(v10, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(vx, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(nc3, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(nv10, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(nvx, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(dt, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(tm3, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(dtm, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(dt23, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(sdt, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(dto3, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(u, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(bin4, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(vb10, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(x, 0x00) -> unknown unsupported-expression: TEXTVALID(x, 0x00): SQL Server takes only a name that converts to varchar implicitly, and a pointer that converts to varbinary (206, 257, 260).
+TEXTVALID(sv, 0x00) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+TEXTVALID(j, 0x00) -> unknown (no unknown recorded)
+TEXTVALID(1, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(12345, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(2.50, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID('ab', 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(N'ab', 0x00) -> int number/int32 {[0 1]}
+TEXTVALID(1e0, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID($1, 0x00) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', bt) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', ti) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', si) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', i) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', bi) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', d52) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', d380) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', d3838) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', n102) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', m) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', sm) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', f) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', r) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', f24) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', f25) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', c3) -> unknown unsupported-expression: TEXTVALID('dbo.g.i', c3): SQL Server takes only a name that converts to varchar implicitly, and a pointer that converts to varbinary (206, 257, 260).
+TEXTVALID('dbo.g.i', v10) -> unknown unsupported-expression: TEXTVALID('dbo.g.i', v10): SQL Server takes only a name that converts to varchar implicitly, and a pointer that converts to varbinary (206, 257, 260).
+TEXTVALID('dbo.g.i', vx) -> unknown unsupported-expression: TEXTVALID('dbo.g.i', vx): SQL Server takes only a name that converts to varchar implicitly, and a pointer that converts to varbinary (206, 257, 260).
+TEXTVALID('dbo.g.i', nc3) -> unknown unsupported-expression: TEXTVALID('dbo.g.i', nc3): SQL Server takes only a name that converts to varchar implicitly, and a pointer that converts to varbinary (206, 257, 260).
+TEXTVALID('dbo.g.i', nv10) -> unknown unsupported-expression: TEXTVALID('dbo.g.i', nv10): SQL Server takes only a name that converts to varchar implicitly, and a pointer that converts to varbinary (206, 257, 260).
+TEXTVALID('dbo.g.i', nvx) -> unknown unsupported-expression: TEXTVALID('dbo.g.i', nvx): SQL Server takes only a name that converts to varchar implicitly, and a pointer that converts to varbinary (206, 257, 260).
+TEXTVALID('dbo.g.i', dt) -> unknown unsupported-expression: TEXTVALID('dbo.g.i', dt): SQL Server takes only a name that converts to varchar implicitly, and a pointer that converts to varbinary (206, 257, 260).
+TEXTVALID('dbo.g.i', tm3) -> unknown unsupported-expression: TEXTVALID('dbo.g.i', tm3): SQL Server takes only a name that converts to varchar implicitly, and a pointer that converts to varbinary (206, 257, 260).
+TEXTVALID('dbo.g.i', dtm) -> unknown unsupported-expression: TEXTVALID('dbo.g.i', dtm): SQL Server takes only a name that converts to varchar implicitly, and a pointer that converts to varbinary (206, 257, 260).
+TEXTVALID('dbo.g.i', dt23) -> unknown unsupported-expression: TEXTVALID('dbo.g.i', dt23): SQL Server takes only a name that converts to varchar implicitly, and a pointer that converts to varbinary (206, 257, 260).
+TEXTVALID('dbo.g.i', sdt) -> unknown unsupported-expression: TEXTVALID('dbo.g.i', sdt): SQL Server takes only a name that converts to varchar implicitly, and a pointer that converts to varbinary (206, 257, 260).
+TEXTVALID('dbo.g.i', dto3) -> unknown unsupported-expression: TEXTVALID('dbo.g.i', dto3): SQL Server takes only a name that converts to varchar implicitly, and a pointer that converts to varbinary (206, 257, 260).
+TEXTVALID('dbo.g.i', u) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', bin4) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', vb10) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', x) -> unknown unsupported-expression: TEXTVALID('dbo.g.i', x): SQL Server takes only a name that converts to varchar implicitly, and a pointer that converts to varbinary (206, 257, 260).
+TEXTVALID('dbo.g.i', sv) -> unknown unsupported-sql-type: The type sql_variant is not modelled yet.
+TEXTVALID('dbo.g.i', j) -> unknown (no unknown recorded)
+TEXTVALID('dbo.g.i', 1) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', 12345) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', 2.50) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', 'ab') -> unknown unsupported-expression: TEXTVALID('dbo.g.i', 'ab'): SQL Server takes only a name that converts to varchar implicitly, and a pointer that converts to varbinary (206, 257, 260).
+TEXTVALID('dbo.g.i', N'ab') -> unknown unsupported-expression: TEXTVALID('dbo.g.i', N'ab'): SQL Server takes only a name that converts to varchar implicitly, and a pointer that converts to varbinary (206, 257, 260).
+TEXTVALID('dbo.g.i', 1e0) -> int number/int32 {[0 1]}
+TEXTVALID('dbo.g.i', $1) -> int number/int32 {[0 1]}
 CURRENT_USER -> unknown unsupported-expression: CURRENT_USER: a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
 SESSION_USER -> unknown unsupported-expression: SESSION_USER: a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
 SYSTEM_USER -> unknown unsupported-expression: SYSTEM_USER: a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.

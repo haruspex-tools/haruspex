@@ -153,15 +153,16 @@ public partial class ForJsonAutoTests
     {
         // The rule keeps a call of any of them, so a function added to the catalogue needs a probe before this passes: all but NEXT
         // VALUE FOR, which needs a sequence, NEWSEQUENTIALID, which the server refuses outside a column's default, UPDATE(), which
-        // it refuses outside a trigger (140), REGEXP_LIKE, which it refuses as a value (156), AI_GENERATE_EMBEDDINGS, which needs an external model, and
-        // GET_FILESTREAM_TRANSACTION_CONTEXT, which needs FILESTREAM and is kept as neither.
+        // it refuses outside a trigger (140), REGEXP_LIKE, which it refuses as a value (156), AI_GENERATE_EMBEDDINGS, which needs an external model,
+        // GET_FILESTREAM_TRANSACTION_CONTEXT, which needs FILESTREAM, TEXTPTR, which is refused of any source but a table (280), and
+        // $PARTITION, which needs a partition function. The last three are never kept.
         var kept = string.Join("\n", AutoPlacement.Flat);
         var grouped = string.Join("\n", AutoPlacement.FlatGrouped);
         static bool Called(string probes, BuiltInFunction f, string after) =>
             Regex.IsMatch(probes, $@"(?m)(?<![\w@]){Regex.Escape(f.Name)}{after}", RegexOptions.IgnoreCase);
 
         Assert.Empty(ScalarFunctions.All.Where(f => f != ScalarFunctions.NextValueFor && f != ScalarFunctions.NewSequentialId && f != ScalarFunctions.Updated && f != ScalarFunctions.RegexpLike && f != ScalarFunctions.AiGenerateEmbeddings
-            && f != ScalarFunctions.GetFilestreamTransactionContext && !Called(kept, f, @"(?!\w)")).Select(f => f.Code));
+            && f != ScalarFunctions.GetFilestreamTransactionContext && f != ScalarFunctions.TextPtr && f != ScalarFunctions.Partition && !Called(kept, f, @"(?!\w)")).Select(f => f.Code));
         Assert.Empty(AggregateFunctions.All.Where(f => !Called(grouped, f, @"\(")).Select(f => f.Code));
         Assert.Empty(WindowFunctions.All.Where(f => !Called(kept, f, @"\([^\n]*\bOVER\b")).Select(f => f.Code));
     }

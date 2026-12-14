@@ -15,13 +15,13 @@ type something, it claims nothing about it, and the unknown's reason links to wh
 | What | Count |
 |---|---:|
 | Built-in functions the reference documents | 340 |
-| In the catalogue | 331 |
-| Not in it, and unknown where they are called | 9 |
+| In the catalogue | 334 |
+| Not in it, and unknown where they are called | 6 |
 | Not in it, and read without an unknown, as a condition that proves nothing | 0 |
 | Constructs ScriptDom parses | 567 |
-| Modelled, wholly or in part | 187 |
+| Modelled, wholly or in part | 188 |
 | Read, changing no result | 31 |
-| Unknown | 287 |
+| Unknown | 286 |
 | Not in a procedure's body, or never parsed from one | 40 |
 | Parts of another construct | 22 |
 
@@ -502,11 +502,11 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### System functions
 
-32 of 33 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/system-functions-transact-sql?view=sql-server-ver17).
+33 of 33 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/t-sql/functions/system-functions-transact-sql?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
-| `$PARTITION` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `$PARTITION` | `scalar.$partition` | int, never null |  | [Partition_is_an_int_never_null_for_a_null_argument_or_one_that_overflows](../tests/Haruspex.DifferentialTests/FunctionObservationTests.ServerAndStorage.cs), [Partition_and_the_text_pointers_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.ServerAndStorage.cs) |
 | `ERROR_PROCEDURE` | `scalar.error_procedure` | nvarchar(128) | `session-state` | [Error_functions_are_null_outside_a_catch_and_error_procedure_inside_one_for_an_error_outside_a_module](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Session.cs) |
 | `@@ERROR` | `scalar.@@error` | int, never null |  | [Rowcount_trancount_and_error_are_int_rowcount_big_a_bigint_and_none_is_ever_null](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Session.cs) |
 | `ERROR_SEVERITY` | `scalar.error_severity` | int | `session-state` | [Error_functions_are_null_outside_a_catch_and_error_procedure_inside_one_for_an_error_outside_a_module](../tests/Haruspex.DifferentialTests/FunctionObservationTests.Session.cs) |
@@ -561,12 +561,12 @@ and the tests that observed it on SQL Server. Any other is what haruspex gives f
 
 ### Text and image functions
 
-0 of 2 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/toc.json?view=sql-server-ver17).
+2 of 2 in the catalogue. Listed in [the reference](https://learn.microsoft.com/en-us/sql/toc.json?view=sql-server-ver17).
 
 | Function | Code | Gives | NULL besides its arguments | Observed in |
 |---|---|---|---|---|
-| `TEXTPTR` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
-| `TEXTVALID` | | not modelled: unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | | |
+| `TEXTPTR` | `scalar.textptr` | varbinary(16), of a table's text, ntext or image column | `out-of-range` | [Textptr_is_a_varbinary_16_null_for_a_value_never_written_and_not_for_one_changed_to_null](../tests/Haruspex.DifferentialTests/FunctionObservationTests.ServerAndStorage.cs), [Textptr_of_a_not_null_column_of_a_linked_server_is_null](../tests/Haruspex.DifferentialTests/FunctionObservationTests.ServerAndStorage.cs), [Partition_and_the_text_pointers_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.ServerAndStorage.cs) |
+| `TEXTVALID` | `scalar.textvalid` | int, 0 or 1, never null |  | [Textvalid_is_an_int_of_0_or_1_never_null_for_a_null_name_or_pointer](../tests/Haruspex.DifferentialTests/FunctionObservationTests.ServerAndStorage.cs), [Partition_and_the_text_pointers_are_there_at_every_compatibility_level](../tests/Haruspex.DifferentialTests/FunctionObservationTests.ServerAndStorage.cs) |
 
 ### Trigger functions
 
@@ -897,7 +897,7 @@ And these 245 statements aren't modelled: each ends what haruspex can list, so t
 | `AT TIME ZONE` | `AtTimeZoneCall` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#dates) | datetimeoffset of the date's fractional digits; NULL only when the date or the zone is. |
 | `NEXT VALUE FOR` | `NextValueForExpression` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#session-values) in part; otherwise unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | The sequence's type, never NULL; a sequence the project doesn't define, and OVER, aren't modelled. |
 | `IDENTITY( … ) in SELECT INTO` | `IdentityFunctionCall` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | Not modelled yet. |
-| `$PARTITION.f( … )` | `PartitionFunctionCall` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | Not modelled yet. |
+| `$PARTITION.f( … )` | `PartitionFunctionCall` | [modelled](../src/Haruspex.SqlServer.Inference/README.md#partitions-and-text-pointers) | An int, never NULL, for a NULL too; whether the partition function is there isn't checked. |
 | `EXTRACT( part FROM x )` | `ExtractFromExpression` | never parsed from a body | Fabric's form, which SQL Server's parser doesn't make. |
 | `{ fn … }` | `OdbcFunctionCall` | unknown, [`unsupported-expression`](diagnostics/HAR2005.md) | Not modelled. |
 | `SQL_ type in { fn CONVERT }` | `OdbcConvertSpecification` | part of `OdbcFunctionCall` |  |
