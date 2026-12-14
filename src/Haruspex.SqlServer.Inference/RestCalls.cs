@@ -84,11 +84,17 @@ internal static class RestCalls
             using var document = JsonDocument.Parse(headers.Length > ArgumentLength ? headers[..ArgumentLength] : headers);
             return document.RootElement.ValueKind is JsonValueKind.Object or JsonValueKind.Array;
         }
-        catch (JsonException)
+        catch (Exception e) when (IsNotJson(e))
         {
             return false;
         }
     }
+
+    /// <summary>
+    /// Whether <see cref="JsonDocument"/> threw <paramref name="e"/> because the text isn't JSON: its own exception, or an
+    /// <see cref="ArgumentException"/> where the cut falls between the two halves of a character, which UTF-8 can't write.
+    /// </summary>
+    private static bool IsNotJson(Exception e) => e is JsonException or ArgumentException;
 
     private static Format? AcceptedBy(string headers, out string why)
     {
@@ -98,7 +104,14 @@ internal static class RestCalls
             using var document = JsonDocument.Parse(headers);
             if (document.RootElement.ValueKind != JsonValueKind.Object)
                 return Format.Json; // JSON but not an object: the call fails (31620), so the format is any.
-            var accepts = document.RootElement.EnumerateObject().Where(p => p.Name.Equals("Accept", StringComparison.OrdinalIgnoreCase)).ToList();
+            var keys = document.RootElement.EnumerateObject().Select(p => (Name: JsonLiterals.TextOf(p), p.Value)).ToList();
+            if (keys.Any(k => k.Name is null))
+            {
+                why = "its @headers have a key that escapes half of a UTF-16 surrogate pair alone, with which no call was observed";
+                return null;
+            }
+
+            var accepts = keys.Where(k => string.Equals(k.Name, "Accept", StringComparison.OrdinalIgnoreCase)).ToList();
             if (accepts.Count == 0)
                 return Format.Json;
             if (accepts.Count > 1 || accepts[0].Value.ValueKind != JsonValueKind.String)
@@ -107,7 +120,13 @@ internal static class RestCalls
                 return null;
             }
 
-            switch ((accepts[0].Value.GetString() ?? "").ToUpperInvariant())
+            if (JsonLiterals.TextOf(accepts[0].Value) is not { } accept)
+            {
+                why = "its @headers give Accept a value that escapes half of a UTF-16 surrogate pair alone, whose format was not observed";
+                return null;
+            }
+
+            switch (accept.ToUpperInvariant())
             {
                 case "APPLICATION/JSON":
                     return Format.Json;
@@ -116,11 +135,11 @@ internal static class RestCalls
                 case "TEXT/PLAIN" or "TEXT/XML" or "TEXT/HTML" or "TEXT/CSV":
                     return Format.Text;
                 default:
-                    why = $"its @headers accept {accepts[0].Value.GetString()}, whose format was not observed";
+                    why = $"its @headers accept {accept}, whose format was not observed";
                     return null;
             }
         }
-        catch (JsonException)
+        catch (Exception e) when (IsNotJson(e))
         {
             return Format.Json; // Not JSON: the call returns 1 before writing @response (IsJson), so the format is any.
         }

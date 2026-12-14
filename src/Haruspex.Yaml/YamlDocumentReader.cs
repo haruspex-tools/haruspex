@@ -52,10 +52,11 @@ public static partial class YamlDocumentReader
             return new YamlReading(null, "it is not UTF-8 text");
         }
 
+        using var reader = new StringReader(text);
+        var scanner = new Scanner(reader);
+        var parser = new Parser(scanner);
         try
         {
-            using var reader = new StringReader(text);
-            var parser = new Parser(reader);
             parser.Consume<StreamStart>();
             if (!parser.TryConsume<DocumentStart>(out _))
                 return new YamlReading(null, "it holds no document");
@@ -76,9 +77,17 @@ public static partial class YamlDocumentReader
         }
         catch (YamlException e)
         {
-            return new YamlReading(null, e.Start.Equals(Mark.Empty) ? e.Message : $"line {e.Start.Line.ToString(CultureInfo.InvariantCulture)}, column {e.Start.Column.ToString(CultureInfo.InvariantCulture)}: {e.Message}");
+            return new YamlReading(null, e.Start.Equals(Mark.Empty) ? e.Message : $"{Place(e.Start)}: {e.Message}");
+        }
+        catch (ArgumentException e) when (e.ParamName is "highSurrogate" or "lowSurrogate")
+        {
+            // YamlDotNet's scanner joins the two escapes it finds together with char.ConvertToUtf32, which throws where they aren't
+            // a pair (observed, YamlDotNet 18.1.0). It says no place, so the one the scanner had come to, inside the string, is named.
+            return new YamlReading(null, $"{Place(scanner.CurrentPosition)}: a string escapes half of a UTF-16 surrogate pair alone, so it is not text");
         }
     }
+
+    private static string Place(Mark at) => $"line {at.Line.ToString(CultureInfo.InvariantCulture)}, column {at.Column.ToString(CultureInfo.InvariantCulture)}";
 
     private static void Write(Utf8JsonWriter json, Node node, ref int written)
     {

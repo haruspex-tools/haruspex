@@ -57,6 +57,20 @@ public partial class ColumnDeclarationTests
         Assert.Equal(["schemas/settings.schema.json:1:1: error HAR3002: The file is in UTF-16, not UTF-8; save it as UTF-8."], Problems(dir, Read(dir)));
     }
 
+    [Theory]
+    [InlineData("""{ "type": "string", "const": "\ud83d" }""", "1:30", "This string")]
+    [InlineData("""{ "type": "object", "properties": { "\ud83d": { "type": "string" } } }""", "1:37", "This key")]
+    [InlineData("""{ "$ref": "#/$defs/\ud83d" }""", "1:11", "This string")]
+    public void A_schema_file_s_half_of_a_surrogate_pair_is_said_where_it_is(string schema, string at, string what)
+    {
+        using var dir = new TempDirectory();
+        dir.File("schemas/settings.schema.json", schema);
+
+        Assert.Equal(
+            [$"schemas/settings.schema.json:{at}: error HAR3002: {what} escapes half of a UTF-16 surrogate pair alone, so it is not text: write both halves, or the character itself."],
+            Problems(dir, Read(dir)));
+    }
+
     private static string Sha256(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
     /// <summary>The fields of the object type a reference names in the declaration.</summary>

@@ -104,6 +104,8 @@ public static class IrPath
             {
                 if (!TryReadString(text, i + 1, out var key, out var end) || end >= text.Length || text[end] != ']')
                     return Fail(text, i, "[\" must be followed by a JSON string and ]", out error);
+                if (key is null)
+                    return Fail(text, i, "the quoted key escapes half of a UTF-16 surrogate pair alone, so it is not text", out error);
                 result.Add(new IrPathKey(key));
                 i = end + 1;
             }
@@ -154,10 +156,10 @@ public static class IrPath
         return false;
     }
 
-    /// <summary>Reads the JSON string starting at <paramref name="start"/> (its opening quote); <paramref name="end"/> is the index after it.</summary>
-    private static bool TryReadString(string text, int start, out string value, out int end)
+    /// <summary>Reads the JSON string starting at <paramref name="start"/> (its opening quote); <paramref name="end"/> is the index after it. <paramref name="value"/> is null when it is JSON and no text: it escapes half of a UTF-16 surrogate pair alone.</summary>
+    private static bool TryReadString(string text, int start, out string? value, out int end)
     {
-        value = "";
+        value = null;
         end = start + 1;
         while (end < text.Length && text[end] != '"')
             end += text[end] == '\\' ? 2 : 1;
@@ -175,6 +177,11 @@ public static class IrPath
         catch (JsonException)
         {
             return false;
+        }
+        catch (InvalidOperationException)
+        {
+            // Thrown on reading out a string token only for such a half: the bytes are the encoder's own, so they are UTF-8.
+            return true;
         }
     }
 

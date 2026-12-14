@@ -548,6 +548,21 @@ public class OpenApiServiceTests
     }
 
     [Theory]
+    [InlineData("\\ude00\\ud83d", "line 2, column 4: This string escapes half of a UTF-16 surrogate pair alone")]
+    [InlineData("caf\u00e9", "line 2, column 4: This string has bytes that are not UTF-8: save the file as UTF-8.")]
+    public void A_document_s_string_that_is_not_text_is_said_where_it_is(string written, string why)
+    {
+        using var dir = new TempDirectory();
+        dir.File("openapi/billing.json", "");
+        File.WriteAllBytes(Path.Combine(dir.Path, "openapi", "billing.json"), Encoding.Latin1.GetBytes($"{{ \"openapi\":\n   \"{written}\" }}"));
+
+        var problem = Assert.Single(Read(dir, """{ "services": [{ "url": "https://billing.example/api", "openapi": "openapi/billing.json" }] }""").Diagnostics);
+
+        Assert.Equal("HAR3002", problem.Code.ToString());
+        Assert.Contains($"the OpenAPI document openapi/billing.json is not JSON ({why}", problem.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("a: 1\na: 2\n", "the key \"a\" is given twice")]
     [InlineData("openapi: 3.0.3\n---\nopenapi: 3.1.0\n", "more than one document")]
     public void Yaml_that_can_t_be_read_is_refused_naming_the_document(string yaml, string why)

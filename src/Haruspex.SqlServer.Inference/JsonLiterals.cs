@@ -26,7 +26,8 @@ namespace Haruspex.SqlServer.Inference;
 /// in the database's code page, so one whose text is not ASCII is not modelled, though its escapes are (<see cref="Parse"/>). A key written as an escape is not
 /// modelled either, since a path never finds it (<see cref="HasEscapedKey"/>). Strings and
 /// numbers have value sets of exactly their values (fact source <c>expression</c>, the
-/// literal's location); a number whose value a JavaScript number cannot hold exactly has none. A JSON <c>null</c> is
+/// literal's location); a number whose value a JavaScript number cannot hold exactly has none, and neither has a string that
+/// escapes half of a UTF-16 surrogate pair alone. A JSON <c>null</c> is
 /// <c>null-literal</c>. An array is a tuple, each position its own type, so <c>'[]'</c> is the empty tuple, which joins with
 /// any array (<see cref="JsonShapes.Join"/>).
 /// </para>
@@ -143,8 +144,11 @@ internal static class JsonLiterals
 
                 return new TupleShape([.. items]);
             case JsonValueKind.String:
-                var text = element.GetString()!; // Never null: the element is a string, not a JSON null.
-                return Scalar(IrScalarKind.String, new IrValue(text, IsString: true), at);
+                // A string that is no text is one all the same to the server, which takes it (observed:
+                // A_json_escape_of_half_a_surrogate_pair_is_taken_as_it_is), so only its value is left unsaid: no value set can hold it.
+                return TextOf(element) is { } text
+                    ? Scalar(IrScalarKind.String, new IrValue(text, IsString: true), at)
+                    : new ScalarShape(new IrScalar(IrScalarKind.String, null, null), null);
             case JsonValueKind.Number:
                 var raw = element.GetRawText();
 
@@ -165,6 +169,28 @@ internal static class JsonLiterals
             default:
                 // JSON null: the value is null, its type anything; a string is as good as any, and the reason says it is null.
                 return new ScalarShape(new IrScalar(IrScalarKind.String, null, null), null);
+        }
+    }
+
+    /// <summary>
+    /// A JSON string's text; null when no text is the string: it escapes half of a UTF-16 surrogate pair alone (<c>"\ud83d"</c>),
+    /// which is valid JSON, so the parser takes it and only reading it out throws.
+    /// </summary>
+    /// <param name="element">A JSON string.</param>
+    public static string? TextOf(JsonElement element) => Text(element.GetString);
+
+    /// <summary>A key's text; null when no text is the key, as for a string (<see cref="TextOf(JsonElement)"/>).</summary>
+    public static string? TextOf(JsonProperty property) => Text(() => property.Name);
+
+    private static string? Text(Func<string?> read)
+    {
+        try
+        {
+            return read();
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
         }
     }
 

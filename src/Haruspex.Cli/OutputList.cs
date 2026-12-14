@@ -108,9 +108,19 @@ internal static class OutputList
     private static EarlierList Entries(string text)
     {
         using var document = JsonDocument.Parse(text);
-        if (document.RootElement.ValueKind != JsonValueKind.Object
-            || !document.RootElement.TryGetProperty("files", out var files)
-            || files.ValueKind != JsonValueKind.Array
+        JsonElement files = default;
+        try
+        {
+            if (document.RootElement.ValueKind == JsonValueKind.Object)
+                document.RootElement.TryGetProperty("files", out files);
+        }
+        catch (InvalidOperationException)
+        {
+            // A key may be a lone surrogate escape as a path may (below), and looking for another key reads it out to compare.
+            return new EarlierList.Unreadable("a key in it isn't text: it escapes half of a UTF-16 surrogate pair alone.");
+        }
+
+        if (files.ValueKind != JsonValueKind.Array
             || files.EnumerateArray().Any(f => f.ValueKind != JsonValueKind.String))
         {
             return new EarlierList.Unreadable("it isn't an object whose \"files\" is a list of paths.");

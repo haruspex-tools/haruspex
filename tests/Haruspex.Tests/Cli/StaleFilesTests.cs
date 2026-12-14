@@ -239,6 +239,20 @@ public class StaleFilesTests
         Assert.Contains("this list of the files generate wrote can't be read: a path in it isn't text", said, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void A_list_whose_key_is_a_lone_surrogate_escape_is_unreadable()
+    {
+        // Keys are looked through from the last, so one after "files" is read.
+        using var folder = Shop();
+        Assert.Equal(0, Run(folder, "generate").ExitCode);
+        folder.File("out/haruspex.files.json", """{ "files": ["admin.zod.ts"], "\uD800": 1 }""");
+
+        var (exitCode, said) = Run(folder, "check");
+
+        Assert.True(exitCode == 1, said);
+        Assert.Contains("this list of the files generate wrote can't be read: a key in it isn't text: it escapes half of a UTF-16 surrogate pair alone.", said, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("../x.ts")]
     [InlineData("sub/../../x.ts")]

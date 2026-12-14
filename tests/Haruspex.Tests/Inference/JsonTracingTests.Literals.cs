@@ -67,6 +67,23 @@ public partial class JsonTracingTests
         Assert.Equal(["é"], Assert.IsType<IrScalar>(Assert.Single(Fields(doc, items[1].Type)).Type).Facets!.Values!.Items.Select(v => v.Text));
     }
 
+    [Theory]
+    [InlineData("\\ud83d")]
+    [InlineData("\\ude00")]
+    [InlineData("\\ude00\\ud83d")]
+    [InlineData("\\ud83d\\ude00\\ud83d")]
+    public void A_string_that_escapes_half_a_surrogate_pair_is_a_string_of_no_known_value(string half)
+    {
+        // Observed: A_json_escape_of_half_a_surrogate_pair_is_taken_as_it_is. The server takes it, so it is no error and no unknown;
+        // no text holds it, and the json type changes it, so its value is not claimed.
+        var doc = Infer($$"""SELECT json_query(N'["{{half}}", {"k": "{{half}}"}]') AS x FOR JSON PATH;""");
+
+        var items = Assert.IsType<IrTuple>(Field(doc, "x").Type).Items;
+        Assert.Equal(new IrScalar(IrScalarKind.String, null, null), items[0].Type);
+        Assert.Equal(new IrScalar(IrScalarKind.String, null, null), Assert.Single(Fields(doc, items[1].Type)).Type);
+        Assert.Empty(doc.Unknowns);
+    }
+
     [Fact]
     public void An_n_literal_keeps_a_string_that_is_not_ascii()
     {

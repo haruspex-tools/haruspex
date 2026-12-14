@@ -52,6 +52,27 @@ public class JsonTracingObservationTests(SqlServerFixture server)
         Assert.Equal("key,value,type: 0,1,2", await Select($"{One} SELECT j.[key], j.value, j.type FROM @one CROSS APPLY OPENJSON(N'[1]x') AS j;"));
     }
 
+    /// <summary>
+    /// JSON may escape half of a UTF-16 surrogate pair alone, and the server takes it: the document is valid, <c>json_query</c>,
+    /// <c>JSON_MODIFY</c> and <c>FOR JSON</c> keep the escape as it is written, and <c>JSON_VALUE</c> and <c>OPENJSON</c> give the
+    /// half itself. Only the <c>json</c> type changes a value's, to U+FFFD itself, and it keeps a key's.
+    /// </summary>
+    [Theory]
+    [InlineData("\\ud83d", 0xD83D)]
+    [InlineData("\\ude00", 0xDE00)]
+    public async Task A_json_escape_of_half_a_surrogate_pair_is_taken_as_it_is(string half, int unit)
+    {
+        var document = $$"""N'{"a":"{{half}}","{{half}}":1}'""";
+
+        Assert.Equal("ok: 1", await Select($"{One} SELECT ISJSON({document}) AS ok FROM @one;"));
+        Assert.Equal(
+            $$$"""j: [{"q":{"a":"{{{half}}}","{{{half}}}":1},"m":{"a":"{{{half}}}","{{{half}}}":1,"b":2}}]""",
+            await Select($"{One} SELECT (SELECT json_query({document}) AS q, json_modify({document}, '$.b', 2) AS m FROM @one FOR JSON PATH) AS j;"));
+        Assert.Equal($"v: {unit}", await Select($"{One} SELECT UNICODE(json_value({document}, '$.a') COLLATE Latin1_General_100_BIN2) AS v FROM @one;"));
+        Assert.Equal($"k,v: 97,{unit};{unit},49", await Select($"{One} SELECT UNICODE(j.[key]) AS k, UNICODE(j.value) AS v FROM @one CROSS APPLY OPENJSON({document}) AS j;"));
+        Assert.Equal($$"""t: {"a":"{{(char)0xFFFD}}","{{half}}":1}""", await Select($"{One} SELECT CAST(CAST({document} AS json) AS nvarchar(max)) AS t FROM @one;"));
+    }
+
     [Fact]
     public async Task A_literal_without_n_is_converted_to_the_code_page_before_it_is_read_as_json()
     {

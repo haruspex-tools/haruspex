@@ -323,6 +323,32 @@ public class ConfigReaderTests
         Assert.Equal($"haruspex.json:1:1: error HAR3002: {message}", Assert.Single(result.Diagnostics).ToString());
     }
 
+    /// <summary>
+    /// JSON may escape half of a UTF-16 surrogate pair alone, which the reader takes and no text holds, and it takes bytes in a string
+    /// that aren't UTF-8 until the string is read. Each is said of the string, where it starts, with what to do about it.
+    /// </summary>
+    [Theory]
+    [InlineData("\\ud83d", "escapes half of a UTF-16 surrogate pair alone, so it is not text: write both halves, or the character itself.")]
+    [InlineData("\\uDE00", "escapes half of a UTF-16 surrogate pair alone, so it is not text: write both halves, or the character itself.")]
+    [InlineData("\\ude00\\ud83d", "escapes half of a UTF-16 surrogate pair alone, so it is not text: write both halves, or the character itself.")]
+    [InlineData("a\\ud83db", "escapes half of a UTF-16 surrogate pair alone, so it is not text: write both halves, or the character itself.")]
+    [InlineData("\\ud83d\\ude00\\ud83d", "escapes half of a UTF-16 surrogate pair alone, so it is not text: write both halves, or the character itself.")]
+    [InlineData("caf\u00e9", "has bytes that are not UTF-8: save the file as UTF-8.")]
+    [InlineData("caf\u00e9\\ud83d", "has bytes that are not UTF-8: save the file as UTF-8.")]
+    public void A_string_that_is_not_text_is_said_where_it_starts(string written, string problem)
+    {
+        // The bytes of é in Latin-1, as an editor that saves in Windows's code page writes it: no character of UTF-8.
+        static string Problem(string text) => Assert.Single(ConfigReader.Read(Encoding.Latin1.GetBytes(text), "haruspex.json", Path.GetTempPath()).Diagnostics).ToString();
+
+        Assert.Equal($"haruspex.json:2:11: error HAR3002: This string {problem}", Problem("{\n  \"out\":  \"" + written + "\" }"));
+        Assert.Equal($"haruspex.json:2:3: error HAR3002: This key {problem}", Problem("{\n  \"" + written + "\": 1 }"));
+        Assert.Equal($"haruspex.json:2:17: error HAR3002: This key {problem}", Problem("{\n  \"schemas\":  { \"" + written + "\": {} } }"));
+    }
+
+    [Fact]
+    public void A_whole_surrogate_pair_is_read_as_its_character() =>
+        Assert.Equal("out\ud83d\ude00", Path.GetFileName(ConfigReader.Read(Encoding.UTF8.GetBytes("""{ "out": "out\ud83d\ude00" }"""), "haruspex.json", Path.GetTempPath()).Expected().Out));
+
     /// <summary>A line comment ends at a carriage return as at a line feed, as old Mac editors end lines, so the object after it is read.</summary>
     [Fact]
     public void A_line_comment_ends_at_a_carriage_return()
