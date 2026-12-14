@@ -92,8 +92,11 @@ internal static partial class TypeScriptText
     /// <summary>A string literal in double quotes.</summary>
     public static string DoubleQuoted(string text) => "\"" + Escaped(text) + "\"";
 
-    /// <summary>A string literal in single quotes.</summary>
-    public static string SingleQuoted(string text) => "'" + Escaped(text).Replace("'", "\\'", StringComparison.Ordinal) + "'";
+    /// <summary>
+    /// A string literal in single quotes. A double quote is as it is there, where a linter finds its escape needless; each one in the
+    /// escaped text is after its own backslash, so no other is taken away.
+    /// </summary>
+    public static string SingleQuoted(string text) => "'" + Escaped(text).Replace("\\\"", "\"", StringComparison.Ordinal).Replace("'", "\\'", StringComparison.Ordinal) + "'";
 
     /// <summary>A string's characters escaped as in JSON, which is valid inside a TypeScript string literal of either quote.</summary>
     private static string Escaped(string text) => JsonEncodedText.Encode(text, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).ToString();

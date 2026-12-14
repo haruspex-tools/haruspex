@@ -234,22 +234,18 @@ public class EmitCheckTests
             MssqlEmitter.Emit(LeftOut(), new MssqlOptions { SchemaModule = "./left-out.zod.js", IsReserved = TypeScriptNames.IsReserved }).Expected());
         WriteValibot(generated, "left-out", LeftOut(), package == RepositoryPaths.EmitCheck);
 
-        // Text that would break a module at each place it is written, were it not made safe there. It is only compiled: a double quote
-        // between single quotes is written \", which is right, and which the lint finds needless.
-        if (package == RepositoryPaths.EmitCheck)
-        {
-            var awkward = AwkwardNamesTests.Document(new IrScalar(IrScalarKind.Number, IrFormat.Int32, "int"));
-            File.WriteAllText(Path.Combine(generated, "awkward.zod.ts"), ZodEmitter.Emit(awkward).Expected());
-            File.WriteAllText(
-                Path.Combine(generated, "awkward.mssql.ts"),
-                MssqlEmitter.Emit(awkward, new MssqlOptions { SchemaModule = "./awkward.zod.js", IsReserved = TypeScriptNames.IsReserved }).Expected());
-            WriteValibot(generated, "awkward", awkward, parity: true);
-            WriteTypes(generated, "awkward", awkward, equality: true);
+        // Text that would break a module at each place it is written, were it not made safe there.
+        var awkward = AwkwardNamesTests.Document(new IrScalar(IrScalarKind.Number, IrFormat.Int32, "int"));
+        File.WriteAllText(Path.Combine(generated, "awkward.zod.ts"), ZodEmitter.Emit(awkward).Expected());
+        File.WriteAllText(
+            Path.Combine(generated, "awkward.mssql.ts"),
+            MssqlEmitter.Emit(awkward, new MssqlOptions { SchemaModule = "./awkward.zod.js", IsReserved = TypeScriptNames.IsReserved }).Expected());
+        WriteValibot(generated, "awkward", awkward, package == RepositoryPaths.EmitCheck);
+        WriteTypes(generated, "awkward", awkward, package == RepositoryPaths.EmitCheck);
 
-            // Recursive types whose cycle goes through a union, whose written-out types and annotations only tsc can judge.
-            File.WriteAllText(Path.Combine(generated, "cycles.zod.ts"), ZodEmitter.Emit(ValibotCycleTests.Document).Expected());
-            WriteValibot(generated, "cycles", ValibotCycleTests.Document, parity: true);
-        }
+        // Recursive types whose cycle goes through a union, whose written-out types and annotations only tsc can judge.
+        File.WriteAllText(Path.Combine(generated, "cycles.zod.ts"), ZodEmitter.Emit(ValibotCycleTests.Document).Expected());
+        WriteValibot(generated, "cycles", ValibotCycleTests.Document, package == RepositoryPaths.EmitCheck);
 
         // Procedures named as the module's own helpers and the global types it writes, which must still compile.
         File.WriteAllText(Path.Combine(generated, "names.zod.ts"), ZodEmitter.Emit(HelperNames()).Expected());
