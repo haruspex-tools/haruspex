@@ -194,9 +194,9 @@ public sealed partial class Binder
                 if (call.Columns.Count > 0 && XmlMethods.Named(call.SchemaObject.BaseIdentifier.Value) == XmlMethod.Nodes && NodesTarget(call.SchemaObject) is { } target)
                     return (call.Alias?.Value, Nodes(adding, call, target, call.Parameters, call.Columns));
 
-                // sys.fn_my_permissions and the other security rowsets, the server's own with or without sys.
-                if (SecurityRowsetCall.Called(call.SchemaObject) is { } rowset)
-                    return (call.Alias?.Value ?? call.SchemaObject.BaseIdentifier.Value, new SecurityRowsetCall(call, QueryScope.Empty(adding.Outer, adding.Names), rowset));
+                // sys.fn_my_permissions and the other system rowsets, the server's own with or without sys.
+                if (SystemRowsetCall.Called(call.SchemaObject) is { } rowset)
+                    return (call.Alias?.Value ?? call.SchemaObject.BaseIdentifier.Value, new SystemRowsetCall(call, QueryScope.Empty(adding.Outer, adding.Names), rowset));
 
                 // A table-valued function takes no table hints (a syntax error), so it is never read uncommitted by its own.
                 var callee = Callee(call.SchemaObject);
@@ -530,9 +530,9 @@ public sealed partial class Binder
         if (name.SchemaIdentifier is not null)
             return Model.FindFunction(SyntaxReader.Name(name)) is { } function ? new KnownCallee(function) : new MissingCallee();
 
-        // Without a schema, fn_my_permissions and the other security rowsets are the server's, whatever the project defines
+        // Without a schema, fn_my_permissions and the other system rowsets are the server's, whatever the project defines
         // (observed: A_bare_fn_name_is_the_system_rowset_whatever_the_project_defines).
-        if (SecurityRowsetCall.Called(name) is not null)
+        if (SystemRowsetCall.Called(name) is not null)
             return new MissingCallee();
         return SchemaNames.Resolve(Model.Functions, name.BaseIdentifier.Value, search) switch
         {

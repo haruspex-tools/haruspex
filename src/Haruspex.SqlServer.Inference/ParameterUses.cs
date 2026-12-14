@@ -341,10 +341,10 @@ internal sealed class ParameterUses(DatabaseModel model, SourceSpan source, Bind
                 Found.Add((name, node.Parameters));
         }
 
-        /// <summary>A table function's call; a security rowset's, the server's own however it is named, is none of the project's.</summary>
+        /// <summary>A table function's call; a system rowset's, the server's own however it is named, is none of the project's.</summary>
         public override void Visit(SchemaObjectFunctionTableReference node)
         {
-            if (SecurityRowsetCall.Called(node.SchemaObject) is null)
+            if (SystemRowsetCall.Called(node.SchemaObject) is null)
                 Found.Add((SyntaxReader.Name(node.SchemaObject), node.Parameters));
         }
 

@@ -178,7 +178,7 @@ internal sealed partial class Generator(int seed)
 
         // Forms haruspex leaves unknown (docs/coverage.md): a clause, a statement's ending or a function.
         private static readonly string[] UnmodelledForms =
-            ["group-by-all", "for-xml-raw", "xmlnamespaces", "checksum-over", "sql-variant", "connections", "checksum-agg"];
+            ["group-by-all", "for-xml-raw", "xmlnamespaces", "checksum-over", "sql-variant", "principal-id", "checksum-agg"];
 
         // ---- statements ---------------------------------------------------------------------------
 
@@ -251,7 +251,7 @@ internal sealed partial class Generator(int seed)
                 "for-xml-raw" or "group-by-all" or "xmlnamespaces" => Node.Text("\nSELECT 1 AS c1 FOR XML RAW;"),
                 "checksum-over" => Node.Text("\nSELECT CHECKSUM_AGG(s.station_id) OVER () AS c1 FROM qm.station AS s;"),
                 "sql-variant" => Node.Text("\nSELECT CAST(SQL_VARIANT_PROPERTY(s.station_id, 'Precision') AS int) AS c1 FROM qm.station AS s;"),
-                "connections" => Node.Text("\nSELECT @@CONNECTIONS AS c1 FROM qm.station AS s;"),
+                "principal-id" => Node.Text("\nSELECT DATABASE_PRINCIPAL_ID() AS c1 FROM qm.station AS s;"),
                 "checksum-agg" => Node.Text("\nSELECT CHECKSUM_AGG(s.station_id) AS c1 FROM qm.station AS s;"),
                 _ => throw new InvalidOperationException(form),
             };
@@ -872,11 +872,11 @@ internal sealed partial class Generator(int seed)
                 return Node.Expr(family, "CAST(SQL_VARIANT_PROPERTY(", E(Family.Int), ", 'Precision') AS int)");
             }
 
-            if (unmodelled == "connections" && family == Family.Int)
+            if (unmodelled == "principal-id" && family == Family.Int)
             {
-                Use("unmodelled:connections");
+                Use("unmodelled:principal-id");
                 unmodelled = null;
-                return Node.Expr(family, "@@CONNECTIONS");
+                return Node.Expr(family, "DATABASE_PRINCIPAL_ID()");
             }
 
             return family switch

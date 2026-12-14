@@ -3607,7 +3607,8 @@ Observed in `FunctionObservationTests.Names.cs`.
 The values a call reads from its session or its database have the type the server fixes, and are nullable unless they are
 never NULL in any state: where the statement stands narrows nothing, so a value that is NULL outside a `CATCH` is nullable
 inside one too ([decision 0146](../../docs/decisions/0146-a-session-value-is-nullable-unless-it-is-never-null-in-any-state.md)).
-Observed in `FunctionObservationTests.Session.cs` and `FunctionObservationTests.SessionAndServer.cs`.
+Observed in `FunctionObservationTests.Session.cs`, `FunctionObservationTests.SessionAndServer.cs` and
+`FunctionObservationTests.ServerAndStorage.cs`.
 
 - **`@@ROWCOUNT`**, **`@@TRANCOUNT`** and **`@@ERROR`** are `int`, and **`ROWCOUNT_BIG()`** is `bigint`, never null: at the
   start of a batch, after a query of no rows, in a `CATCH`, and inside a scalar function
@@ -3633,6 +3634,19 @@ Observed in `FunctionObservationTests.Session.cs` and `FunctionObservationTests.
   a restart). **`@@SERVICENAME`** is not modelled: every server observed gave its name, but a named instance needs Windows,
   which wasn't observed
   (`A_startup_procedure_gets_every_value_and_servername_is_null_on_a_server_with_no_local_name`).
+- **The server's counters**, `@@CONNECTIONS`, `@@CPU_BUSY`, `@@IDLE`, `@@IO_BUSY`, `@@PACK_RECEIVED`, `@@PACK_SENT`,
+  `@@PACKET_ERRORS`, `@@TOTAL_ERRORS`, `@@TOTAL_READ` and `@@TOTAL_WRITE`, are `int`, `arithmetic-overflow`. The server describes
+  each as never null, and each had a value wherever it was read, but each counts from the server's start, and **what it gives
+  once it passes the largest `int` was not observed**. Microsoft's reference says that `@@CPU_BUSY` and `@@IO_BUSY` overflow after
+  about 49 days of the processors' time, with a warning, and the server gives NULL for other arithmetic that overflows with a
+  warning, so NULL is allowed. It is allowed whatever the config file's `"session"` declares, since what the session's options
+  do to a counter was not observed either. `ISNULL` with a value never null removes it. **`@@TIMETICKS`** is `int`, never null: the
+  microseconds in a tick, which the machine fixes and nothing adds to
+  (`The_servers_counters_are_int_with_a_value_wherever_they_are_read_and_past_an_int_were_not_observed`).
+- **`PUBLISHINGSERVERNAME()`** is `nvarchar(128)`, `session-state`: NULL on a server with no local name, as `@@SERVERNAME` is. No
+  replication was observed (`Publishingservername_is_nvarchar_128_the_servers_own_name_outside_replication`).
+  **`GET_FILESTREAM_TRANSACTION_CONTEXT()`** is not modelled: it needs FILESTREAM, which runs only on Windows
+  (`Get_filestream_transaction_context_is_refused_where_filestream_is_off_as_it_is_on_linux`).
 - **`CURRENT_TIMEZONE()`** and **`CURRENT_TIMEZONE_ID()`** are `nvarchar(128)`, `session-state`. Neither was seen to be NULL, but
   the server takes its zone from its host and describes both as nullable, and only servers on Linux were observed. One on
   Windows, where a host's zone can be missing or its own, was not, so neither is claimed never null, and the reason says only
@@ -3654,8 +3668,7 @@ Observed in `FunctionObservationTests.Session.cs` and `FunctionObservationTests.
   takes it only in a `uniqueidentifier` column's default, and refuses a procedure that calls it (302;
   `Newsequentialid_is_refused_outside_a_columns_default`).
 - Each of these is there at every compatibility level from 100
-  (`The_session_and_server_functions_are_there_at_every_compatibility_level`). The other global variables (`@@CPU_BUSY`,
-  `@@PACK_RECEIVED`, …) are not modelled.
+  (`The_session_and_server_functions_are_there_at_every_compatibility_level`).
 - **`XACT_STATE()`** is `smallint`, never null, and -1, 0 or 1, as a range and as a closed set, so the Zod is
   `z.literal([-1, 0, 1])`: 0 outside a transaction, 1 in one that can commit (a trigger's statement among them) and -1 in one
   that can only be rolled back, in a batch, a procedure, a function, a trigger and a `CATCH`. The server describes it as
@@ -3814,20 +3827,22 @@ defines ([decision 0174](../../docs/decisions/0174-a-catalogue-lookup-is-nullabl
   version that is not an integer, is not modelled: the server converts it, which inference doesn't follow.
 - Each is there at every compatibility level from 100 (`The_security_functions_are_there_at_every_compatibility_level`).
 
-### The security rowsets
+### The system rowsets
 
-`sys.fn_my_permissions`, `sys.fn_builtin_permissions` and `sys.fn_get_audit_file` in `FROM`, a join or `APPLY`
-(`Typer.SecurityRowsets.cs`, bound as `SecurityRowsetCall`). Observed in `FunctionObservationTests.SecurityRowsets.cs`, with a
-user and a server audit the tests make and drop.
+`sys.fn_my_permissions`, `sys.fn_builtin_permissions`, `sys.fn_get_audit_file` and `sys.fn_virtualfilestats` in `FROM`, a join or
+`APPLY` (`Typer.SystemRowsets.cs`, bound as `SystemRowsetCall`). Observed in `FunctionObservationTests.SecurityRowsets.cs`, with a
+user and a server audit the tests make and drop, and in `FunctionObservationTests.ServerAndStorage.cs`.
 
 - **The name.** Each is the server's own when called with `sys.` and when called without a schema, whatever function of that
   name the project defines in `dbo` or the procedure's schema; only `dbo.fn_my_permissions` names the project's
-  (`A_bare_fn_name_is_the_system_rowset_whatever_the_project_defines`). So a call without a schema is never bound to a
+  (`A_bare_fn_name_is_the_system_rowset_whatever_the_project_defines`,
+  `Fn_virtualfilestats_is_the_servers_own_without_a_schema_and_is_there_at_every_compatibility_level`). So a call without a schema is never bound to a
   function of the project, nor are its arguments read as that function's parameters. The name and `sys` are matched ignoring
   case, which in a case-sensitive database types more than the server does: there `SYS.fn_my_permissions` and
   `FN_MY_PERMISSIONS` are refused (208), so no row comes and nothing typed is false. A name with a database
-  (`master.sys.fn_my_permissions`) is not modelled. The old `::fn_my_permissions` form is refused at every level (195), and
-  is not modelled; the others are there at every compatibility level from 100
+  (`master.sys.fn_my_permissions`) is not modelled. The old `::fn_my_permissions` form is refused at every level (195). The
+  server still takes `::fn_virtualfilestats`, at every level, but no `::` form is modelled; the others are there at every
+  compatibility level from 100
   (`The_security_rowsets_are_there_at_every_compatibility_level_and_the_colon_form_at_none`).
 - **`fn_my_permissions(securable, class)`** gives `entity_name` and `subentity_name`, each an `nvarchar(128)`, and
   `permission_name`, an `nvarchar(60)`. **`fn_builtin_permissions(class)`** gives `class_desc`, `permission_name`,
@@ -3843,6 +3858,13 @@ user and a server audit the tests make and drop.
   (`Fn_my_permissions_is_never_null_for_any_class_securable_or_caller`, `Fn_builtin_permissions_is_never_null_for_any_class`).
   The arguments change which rows come, never the columns; one the server can't read is an error, which describes nothing.
   The wrong number of arguments (313, 8144) or a column list (317) is unknown. No key is claimed.
+- **`fn_virtualfilestats(database, file)`** gives twelve columns: the numbers of the database and the file, each a `smallint`; a
+  time stamp, the reads, writes, bytes and waits counted since the server started, and the file's size, nine in all, each a `bigint`; and the file's handle,
+  a `varbinary(8)`. The server describes each as never null, and none was in the row of a data file, a log file, a file of
+  `tempdb` or a database snapshot's. The container of a memory-optimised filegroup has no row, nor has a file or a database that
+  isn't there. A FILESTREAM filegroup, which needs Windows, was not observed; it is the kind of file the server takes that
+  container for. A caller without the permission gets an error (297)
+  (`Fn_virtualfilestats_gives_twelve_columns_never_null_for_every_kind_of_file_it_has_a_row_for`).
 - **`fn_get_audit_file` is unknown** (`unsupported-source`): its columns and their types depend on the version of SQL Server,
   which a project doesn't record. SQL Server 2025 describes 49 columns, the same at 160 and 170. Microsoft's reference marks
   columns added in 2012, 2016 and 2017, and nine as Azure SQL Database's or Managed Instance's alone, all of which this server

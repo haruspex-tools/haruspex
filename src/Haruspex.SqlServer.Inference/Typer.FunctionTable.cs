@@ -186,6 +186,8 @@ internal sealed partial class Typer
 
     private const string Restarted = "A_startup_procedure_gets_every_value_and_servername_is_null_on_a_server_with_no_local_name";
 
+    private const string ServerCounts = "The_servers_counters_are_int_with_a_value_wherever_they_are_read_and_past_an_int_were_not_observed";
+
     private const string NoNames = "App_name_and_host_name_are_nvarchar_128_and_empty_not_null_for_a_client_that_sends_neither";
 
     private const string Logins = "The_login_functions_are_nvarchar_int_or_varbinary_and_null_for_a_user_without_a_login_or_a_login_that_is_missing";
@@ -577,6 +579,22 @@ internal sealed partial class Typer
         Typing(ScalarFunctions.CurrentTimeZone, (0, 0), "nvarchar(128); no NULL was observed, on Linux only", [SessionState], [TimeZones, "The_session_and_server_functions_are_there_at_every_compatibility_level"], (a, e, s) => a.TimeZone(e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.CurrentTimeZoneId, (0, 0), "nvarchar(128); no NULL was observed, on Linux only", [SessionState], [TimeZones, "The_session_and_server_functions_are_there_at_every_compatibility_level"], (a, e, s) => a.TimeZone(e), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.ServiceName, null, "not modelled: a named instance's, on Windows, not observed", [], [Restarted, "The_session_and_server_functions_are_there_at_every_compatibility_level"], (a, e, s) => a.NotModelled(e, "@@SERVICENAME is nvarchar(128), but whether it can be NULL depends on the installation, and a named instance on Windows has not been observed."), readsOnlyItsArguments: false),
+
+        // Each counts from the server's start, so the state past the largest int was not observed.
+        Typing(ScalarFunctions.Connections, null, "int", [ArithmeticOverflow], [ServerCounts, Restarted], (a, e, s) => a.ServerCounter(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.CpuBusy, null, "int", [ArithmeticOverflow], [ServerCounts, Restarted], (a, e, s) => a.ServerCounter(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.Idle, null, "int", [ArithmeticOverflow], [ServerCounts, Restarted], (a, e, s) => a.ServerCounter(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.IoBusy, null, "int", [ArithmeticOverflow], [ServerCounts, Restarted], (a, e, s) => a.ServerCounter(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.PackReceived, null, "int", [ArithmeticOverflow], [ServerCounts, Restarted], (a, e, s) => a.ServerCounter(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.PackSent, null, "int", [ArithmeticOverflow], [ServerCounts, Restarted], (a, e, s) => a.ServerCounter(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.PacketErrors, null, "int", [ArithmeticOverflow], [ServerCounts, Restarted], (a, e, s) => a.ServerCounter(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.TotalErrors, null, "int", [ArithmeticOverflow], [ServerCounts, Restarted], (a, e, s) => a.ServerCounter(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.TotalRead, null, "int", [ArithmeticOverflow], [ServerCounts, Restarted], (a, e, s) => a.ServerCounter(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.TotalWrite, null, "int", [ArithmeticOverflow], [ServerCounts, Restarted], (a, e, s) => a.ServerCounter(e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.TimeTicks, null, "int, never null", [], [ServerCounts, Restarted], (a, e, s) => a.Typed(ScalarType.Of(BuiltInType.Int), [], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.PublishingServerName, (0, 0), "nvarchar(128)", [SessionState], ["Publishingservername_is_nvarchar_128_the_servers_own_name_outside_replication", Restarted], (a, e, s) => a.Typed(Sysname, [a.SessionStateAt(e, "NULL on a server with no local name")], e), readsOnlyItsArguments: false),
+        Typing(ScalarFunctions.GetFilestreamTransactionContext, (0, 0), "not modelled: needs FILESTREAM, which runs only on Windows, not observed", [], ["Get_filestream_transaction_context_is_refused_where_filestream_is_off_as_it_is_on_linux"], (a, e, s) => a.NotModelled(e, "GET_FILESTREAM_TRANSACTION_CONTEXT() is a varbinary(128), but it needs FILESTREAM, which runs only on Windows, so when it is NULL has not been observed."), readsOnlyItsArguments: false),
+
         Typing(ScalarFunctions.CurrentUser, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.SessionUser, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
         Typing(ScalarFunctions.SystemUser, null, "not modelled: a login through a Windows group, not observed", [], [Logins], (a, e, s) => a.NotModelled(e, LoginNotObserved), readsOnlyItsArguments: false),
@@ -695,6 +713,7 @@ internal sealed partial class Typer
         Typing(RowsetFunctions.FnMyPermissions, (2, 2), "entity_name and subentity_name, each an nvarchar(128); permission_name, an nvarchar(60); each never null", [], [PermissionColumns, MyPermissions, BareRowsets, RowsetLevels], null, readsOnlyItsArguments: false),
         Typing(RowsetFunctions.FnBuiltinPermissions, (1, 1), "class_desc, permission_name, covering_permission_name, parent_class_desc and parent_covering_permission_name, each an nvarchar(60); type, a varchar(4); each never null", [], [PermissionColumns, BuiltinPermissions, BareRowsets, RowsetLevels], null, readsOnlyItsArguments: false),
         Typing(RowsetFunctions.FnGetAuditFile, null, "not modelled: its columns and their types depend on the version of SQL Server, which a project doesn't record", [], ["Fn_get_audit_file_gives_the_columns_of_the_servers_version_whatever_the_level", BareRowsets, RowsetLevels], null, readsOnlyItsArguments: false),
+        Typing(RowsetFunctions.FnVirtualFileStats, (2, 2), "DbId and FileId, each a smallint; TimeStamp, NumberReads, BytesRead, IoStallReadMS, NumberWrites, BytesWritten, IoStallWriteMS, IoStallMS and BytesOnDisk, each a bigint; FileHandle, a varbinary(8); each never null", [], ["Fn_virtualfilestats_gives_twelve_columns_never_null_for_every_kind_of_file_it_has_a_row_for", "Fn_virtualfilestats_is_the_servers_own_without_a_schema_and_is_there_at_every_compatibility_level"], null, readsOnlyItsArguments: false),
         Typing(RowsetFunctions.OpenJson, null, "its WITH columns as declared, or key, value and type", [], ["Openjson_with_over_json_built_here_converts_its_own_types_exactly_and_cuts_strings_short", "Openjson_without_with_over_json_built_here_gives_its_keys_and_their_types"], null, readsOnlyItsArguments: false),
     ];
 

@@ -4491,6 +4491,19 @@ HOST_NAME() -> nvarchar(128) string {length<=128}
 CURRENT_TRANSACTION_ID() -> bigint number/int64 {[-9223372036854775808 9223372036854775807]}
 @@SERVERNAME -> nvarchar(128) string null:session-state {length<=128}
 @@SERVICENAME -> unknown unsupported-expression: @@SERVICENAME: @@SERVICENAME is nvarchar(128), but whether it can be NULL depends on the installation, and a named instance on Windows has not been observed.
+@@CONNECTIONS -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
+@@CPU_BUSY -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
+@@IDLE -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
+@@IO_BUSY -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
+@@PACK_RECEIVED -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
+@@PACK_SENT -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
+@@PACKET_ERRORS -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
+@@TOTAL_ERRORS -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
+@@TOTAL_READ -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
+@@TOTAL_WRITE -> int number/int32 null:arithmetic-overflow {[-2147483648 2147483647]}
+@@TIMETICKS -> int number/int32 {[-2147483648 2147483647]}
+PUBLISHINGSERVERNAME() -> nvarchar(128) string null:session-state {length<=128}
+GET_FILESTREAM_TRANSACTION_CONTEXT() -> unknown unsupported-expression: GET_FILESTREAM_TRANSACTION_CONTEXT(): GET_FILESTREAM_TRANSACTION_CONTEXT() is a varbinary(128), but it needs FILESTREAM, which runs only on Windows, so when it is NULL has not been observed.
 CURRENT_USER -> unknown unsupported-expression: CURRENT_USER: a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
 SESSION_USER -> unknown unsupported-expression: SESSION_USER: a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.
 SYSTEM_USER -> unknown unsupported-expression: SYSTEM_USER: a login through a Windows group may make it NULL, and no Windows server has been observed, so it is not modelled.

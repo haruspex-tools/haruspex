@@ -109,6 +109,18 @@ internal sealed partial class Typer
     private IrNullReason SessionStateAt(TSqlFragment call, string when) => new(IrNullRule.SessionState, At(call).ToString()) { Detail = when };
 
     /// <summary>
+    /// A global variable that counts from the server's start (<c>@@CONNECTIONS</c>, <c>@@CPU_BUSY</c> and the like): an int, which the
+    /// server describes as never null. No server observed had counted past the largest int, and Microsoft's reference says of two
+    /// that they overflow, so each may be NULL by overflow, whatever the session's options, since what those do to it was not
+    /// observed either (The_servers_counters_are_int_with_a_value_wherever_they_are_read_and_past_an_int_were_not_observed).
+    /// </summary>
+    private Value ServerCounter(ScalarExpression call) =>
+        Typed(
+            ScalarType.Of(BuiltInType.Int),
+            [new IrNullReason(IrNullRule.ArithmeticOverflow, At(call).ToString()) { Detail = "no NULL was observed, but what the counter gives once it passes the largest int was not observed" }],
+            call);
+
+    /// <summary>
     /// <c>CURRENT_TIMEZONE()</c> and <c>CURRENT_TIMEZONE_ID()</c>: nvarchar(128), described as nullable. The server takes its zone
     /// from its host. No NULL was seen, but only a server on Linux was observed, so it may be one on Windows, and the reason says no more
     /// than that (observed: The_servers_time_zone_is_nvarchar_128_and_no_null_was_seen_on_linux).

@@ -130,6 +130,7 @@ parseonly
 patindex
 preparedocument
 procoption
+publishingservername
 pwdcompare
 pwdencrypt
 quotename
@@ -189,6 +190,7 @@ textsize
 timefromparts
 tinyint
 tinyints
+timeticks
 timezone
 todatetimeoffset
 tran
