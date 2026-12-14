@@ -106,6 +106,8 @@ internal static class ClrSources
                 public static void FillCoin(object row, out SqlInt32 v) { v = Coin(); }
                 public static SqlString Json(SqlInt32 id) { return new SqlString("{\"id\":" + id.ToString() + "}"); }
                 public static void Apply(SqlString group) { }
+                public static void Report(out object log, out SqlInt32 n) { log = "read"; n = new SqlInt32(7); }
+                public static void ReportXml(out SqlXml log) { log = SqlXml.Null; }
             }
             """);
         return source.ToString();

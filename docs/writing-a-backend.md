@@ -161,7 +161,7 @@ none.
 ## Check it against SQL Server
 
 A backend can read every claim and still be wrong about a value: a `bigint` the driver hands over as a string, a column that is null
-in one row of a thousand. The package holds what SQL Server returned for 329 procedures of haruspex's own test databases, 711
+in one row of a thousand. The package holds what SQL Server returned for 330 procedures of haruspex's own test databases, 714
 runs in all, each procedure with its IR. `conformance` runs your backend over them, with no server and no network:
 
 ```js examples/backend/conformance.mjs
@@ -217,10 +217,10 @@ a reason. Read that list: each line is a claim of the IR that your output doesn'
 begins:
 
 ```text
-Passed: 329 procedures.
-  711 of 711 runs' results accepted, with every key kept.
-  1275 of 4145 values the IR excludes refused.
-  2870 more accepted, which the backend says it can't refuse:
+Passed: 330 procedures.
+  714 of 714 runs' results accepted, with every key kept.
+  1275 of 4151 values the IR excludes refused.
+  2876 more accepted, which the backend says it can't refuse:
 ```
 
 A run over no procedure fails, as does a backend that refuses nothing at all.

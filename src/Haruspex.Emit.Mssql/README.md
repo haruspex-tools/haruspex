@@ -21,7 +21,7 @@ fail where browser code imports the functions.
 flowchart LR
     document["IrDocument"] --> plan["FunctionPlanner: a MssqlFunction each"]
     options["MssqlOptions: the schema module, server-only, reserved words"] --> plan
-    plan --> print["MssqlPrinter"]
+    plan --> print["MssqlPrinter, with TypeScriptText"]
     print --> module["haruspex.mssql.ts"]
 ```
 
@@ -69,11 +69,12 @@ files of several config files are ([decision 0074](https://github.com/haruspex-t
   ([decision 0188](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0188-a-vector-parameter-takes-an-array-of-its-dimensions-reals.md)).
   XML is sent as `sql.Xml`, text the server parses, and text that isn't XML fails the call with the server's error 9400: the
   parameters' schema takes any string. mssql 12.7.14 can't receive an `xml` `OUTPUT` parameter (it declares `sql.Xml` as
-  `nvarchar`, and the call fails with error 257 however it is bound, observed), so a procedure with one has no function, with a
-  warning (HAR5206), and the module's other functions are written. Nor can it receive a `json` one, with the same error: a procedure with one
-  that has no default has no function either, while one with a default, which a call may leave out and then works, keeps its function. Nor has a procedure with an `OUTPUT` parameter whose type isn't known (`sql_variant`, a CLR type, an alias the project doesn't define), with a
-  default or without: bound without a driver's type, the function wouldn't compile, and the module with it
-  ([decision 0133](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0133-an-xml-value-is-a-kind-of-its-own-a-branded-string.md)).
+  `nvarchar`, and the call fails with error 257 however it is bound, observed), nor can it receive a `json` one, with the same error,
+  and one whose type isn't known (`sql_variant`, a CLR type, an alias the project doesn't define) has no driver's type to be bound as, without which the module wouldn't compile
+  ([decision 0133](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0133-an-xml-value-is-a-kind-of-its-own-a-branded-string.md)). Such a parameter with a default is left out of the
+  function: its type takes no value for it, one that arrives all the same is a `ParameterError`, and neither the binding nor the result has it. Without a default the procedure has no function.
+  Both are a warning (HAR5206), and the module's other functions are written
+  ([decision 0208](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0208-an-output-parameter-that-can-t-be-received-is-left-out-where-it-has-a-default.md)).
 - **A table-valued parameter is sent as an `sql.Table` of its type** (`TableValue`, built by the module's `table` helper): the
   type named by its schema and name apart, so that no name needs quoting, and every column declared in the type's order, each
   with the driver's type of a scalar parameter of its type, since the server matches the columns by place. A `bigint` is sent as

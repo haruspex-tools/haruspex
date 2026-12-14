@@ -6,7 +6,7 @@ namespace Haruspex.Emit.Mssql.Planning;
 /// <summary>One procedure's or query file's function, decided before anything is written: what it is named, sends and reads.</summary>
 /// <param name="Name">The function's name: the object's settled name with a lower-case first word (<c>getOrder</c>).</param>
 /// <param name="Procedure">The procedure or query file.</param>
-/// <param name="Bindings">Its parameters, in declared order.</param>
+/// <param name="Bindings">Its parameters, in declared order, but for those it leaves out (<see cref="LeftOut"/>).</param>
 /// <param name="Results">How each result set is read, in order; null when its results can't be listed, and the function hands over every result set as it arrives.</param>
 internal sealed record MssqlFunction(string Name, IrObject Procedure, EquatableArray<Binding> Bindings, EquatableArray<IrEncoding>? Results)
 {
@@ -50,7 +50,17 @@ internal sealed record MssqlFunction(string Name, IrObject Procedure, EquatableA
     /// </summary>
     public static IReadOnlyList<string> KeysBesideSets { get; } = ["output", "returnValue"];
 
-    /// <summary>Whether the procedure has <c>OUTPUT</c> parameters, whose values come back.</summary>
+    /// <summary>
+    /// The keys of the <c>OUTPUT</c> parameters with a default that the driver can't receive: the function refuses a value for one, binds nothing
+    /// and hands nothing back, as if the procedure had none
+    /// (<c>docs/decisions/0208-an-output-parameter-that-can-t-be-received-is-left-out-where-it-has-a-default.md</c>).
+    /// </summary>
+    public EquatableArray<string> LeftOut { get; init; } = [];
+
+    /// <summary>Whether the function takes the parameters' object: where every parameter is left out too, so that a value given for one is refused.</summary>
+    public bool TakesParameters => Bindings.Count > 0 || LeftOut.Count > 0;
+
+    /// <summary>Whether the function hands back <c>OUTPUT</c> parameters' values.</summary>
     public bool HasOutput => Bindings.Any(b => b.IsOutput);
 
     /// <summary>

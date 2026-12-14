@@ -157,6 +157,28 @@ public class EmitCheckTests
     }
 
     /// <summary>
+    /// Runs the functions of <see cref="LeftOut"/> against a double that keeps what is bound: a value for a parameter left out, NULL too, is a
+    /// <c>ParameterError</c> before a request is made, whatever its type was to TypeScript, and <c>undefined</c> is leaving it out
+    /// (<c>src/left-out.mjs</c>). <c>src/left-out-usage.ts</c> holds what TypeScript refuses.
+    /// </summary>
+    [Fact]
+    public void A_value_for_a_parameter_the_function_leaves_out_is_refused_before_a_request_is_made()
+    {
+        EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the functions were not run against a test double");
+        WriteGenerated(RepositoryPaths.EmitCheck);
+        EmitCheckPackage.EnsureInstalled(RepositoryPaths.EmitCheck);
+
+        Assert.True(
+            EmitCheckPackage.TryRun("node", [Path.Combine("src", "left-out.mjs")], RepositoryPaths.EmitCheck, out var output, out var why),
+            $"A generated function took a parameter it leaves out ({why}):\n{output}");
+
+        // Without exactOptionalPropertyTypes too, which the package's own config has on.
+        Assert.True(
+            EmitCheckPackage.TryRun("node", [Path.Combine("node_modules", "typescript", "bin", "tsc"), "--noEmit", "-p", "tsconfig.optional.json"], RepositoryPaths.EmitCheck, out output, out why),
+            $"tsc rejected the calls without exactOptionalPropertyTypes ({why}):\n{output}");
+    }
+
+    /// <summary>
     /// Every fixture's module in <c>generated</c> under <paramref name="package"/>, Zod's and Valibot's, each with the functions that
     /// import it; and, where the package compiles them, each fixture's parity file (<see cref="Parity"/>).
     /// </summary>
@@ -202,6 +224,13 @@ public class EmitCheckTests
             Path.Combine(generated, "dates.mssql.ts"),
             MssqlEmitter.Emit(Dates(), new MssqlOptions { SchemaModule = "./dates.zod.js", IsReserved = TypeScriptNames.IsReserved }).Expected());
         WriteValibot(generated, "dates", Dates(), package == RepositoryPaths.EmitCheck);
+
+        // OUTPUT parameters the functions leave out, which src/left-out-usage.ts and src/left-out.mjs call.
+        File.WriteAllText(Path.Combine(generated, "left-out.zod.ts"), ZodEmitter.Emit(LeftOut()).Expected());
+        File.WriteAllText(
+            Path.Combine(generated, "left-out.mssql.ts"),
+            MssqlEmitter.Emit(LeftOut(), new MssqlOptions { SchemaModule = "./left-out.zod.js", IsReserved = TypeScriptNames.IsReserved }).Expected());
+        WriteValibot(generated, "left-out", LeftOut(), package == RepositoryPaths.EmitCheck);
 
         // Procedures named as the module's own helpers and the global types it writes, which must still compile.
         File.WriteAllText(Path.Combine(generated, "names.zod.ts"), ZodEmitter.Emit(HelperNames()).Expected());
@@ -389,6 +418,20 @@ public class EmitCheckTests
         var lower = camel.Select(n => string.Concat(n.Split('_').Select(w => char.ToUpperInvariant(w[0]) + w[1..]))).ToHashSet(StringComparer.Ordinal);
         return document with { Objects = [.. document.Objects.Select(o => lower.Contains(o.Name) ? o with { Name = char.ToLowerInvariant(o.Name[0]) + o.Name[1..] } : o)] };
     }
+
+    /// <summary>
+    /// <c>OUTPUT</c> parameters no driver type receives, each with a default: beside others, the only one of its procedure, and
+    /// one whose name is no identifier.
+    /// </summary>
+    private static IrDocument LeftOut() => InferProcedure.Infer(
+        "hangar.*",
+        ("schema.sql", "CREATE SCHEMA hangar;"),
+        ("list_kites.sql", "CREATE PROCEDURE hangar.list_kites @colour nvarchar(20), @log xml = NULL OUTPUT AS SELECT @colour AS colour;"),
+        ("count_kites.sql", """
+            CREATE PROCEDURE hangar.count_kites @colour nvarchar(20), @log json = NULL OUTPUT, @last_seen# sql_variant = 1 OUTPUT, @n int OUTPUT, @spare money = NULL OUTPUT
+            AS SELECT @colour AS colour;
+            """),
+        ("where_next.sql", "CREATE PROCEDURE hangar.where_next @spot geography = NULL OUTPUT AS SELECT 1 AS n;"));
 
     /// <summary>The date and time types as <c>OUTPUT</c> parameters, one with a default, beside an input one, which is sent as text.</summary>
     private static IrDocument Dates() => InferProcedure.Infer(

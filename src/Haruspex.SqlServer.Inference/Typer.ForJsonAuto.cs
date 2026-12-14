@@ -249,7 +249,11 @@ internal sealed partial class Typer
             ParameterlessCall { ParameterlessCallType: ParameterlessCallType.CurrentTimestamp or ParameterlessCallType.CurrentDate or ParameterlessCallType.CurrentUser or ParameterlessCallType.SessionUser or ParameterlessCallType.SystemUser or ParameterlessCallType.User } => true,
             FunctionCall { CallTarget: not null } method => XmlMethods.Named(method.FunctionName.Value) is not null,
             FunctionCall { OverClause: not null } call => BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Window) is not null,
-            FunctionCall call => BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) is not null
+
+            // GET_FILESTREAM_TRANSACTION_CONTEXT is refused wherever it could be observed, and TEXTPTR over any source but a table, so
+            // their place was not.
+            FunctionCall call => (BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Scalar) is { } scalar
+                    && scalar != ScalarFunctions.GetFilestreamTransactionContext && scalar != ScalarFunctions.TextPtr)
                 || BuiltInFunctions.Named(call.FunctionName.Value, FunctionForm.Aggregate) is not null,
             _ => false,
         };
@@ -282,7 +286,7 @@ internal sealed partial class Typer
             // A call binding can't resolve (a synonym for a function among them) was not observed.
             TableFunctionCall => AutoSource.NotObserved,
             OpenJsonCall or SplitCall or SeriesCall or RegexpTableCall => AutoSource.NotTable,
-            FullTextCall or ChunksCall or SecurityRowsetCall or PseudoTable or PivotTable or UnpivotTable => AutoSource.NotObserved,
+            FullTextCall or ChunksCall or SystemRowsetCall or PseudoTable or PivotTable or UnpivotTable => AutoSource.NotObserved,
         },
         UnresolvedTarget => AutoSource.NotObserved,
     };

@@ -293,6 +293,14 @@ primary key, unique constraints and unfiltered unique indexes it declares (`A_ta
   computed column, as `INSERT … EXEC` does (below, "Calls"), and when a column may be an identity column the table becomes
   unknown (`An_insert_without_a_column_list_skips_an_identity_and_a_computed_column`). Under `SET IDENTITY_INSERT … ON`, which
   is not tracked, an insert without a column list always fails (545, 8101), so it writes nothing that this claim misses.
+- **`IDENTITY(type, seed, increment)`** in a `SELECT … INTO`, or a `CREATE TABLE … AS SELECT`, makes an identity column of
+  the type it names: a `tinyint`, `smallint`, `int`, `bigint`, or a `decimal` or `numeric` of scale 0, with 18 digits where
+  it gives none. It is never null: the server refuses a NULL stored in it (339) and to let it take one (8147). It keeps no
+  seed or range, since an insert under `IDENTITY_INSERT` may store any value
+  (`The_identity_function_makes_a_column_of_the_type_it_names_never_null`). The server refuses the function anywhere else
+  (177, 1057, 102), and of any other type (2749), so there it is unknown
+  (`The_identity_function_is_refused_elsewhere_and_of_any_other_type`). An alias type, of which it makes a column of the type
+  underneath, isn't modelled. What it makes in a permanent table isn't followed, as no `SELECT … INTO` one is.
 - **JSON** stored in a column is text once stored (`Json_stored_in_a_temporary_table_is_text_but_json_through_a_cte_stays_json`).
   `SELECT … INTO` makes `nvarchar(max)` of a `FOR JSON` subquery or a constructor, so the column is JSON text of its content
   ("JSON built here, traced", below), but `json` of one `RETURNING json`, which is not tracked, so other live JSON selected into a table is unknown. A
@@ -3209,7 +3217,7 @@ client is handed is the text the server writes the instance as: the mssql driver
 (`An_xml_column_is_null_only_where_it_is_and_an_empty_instance_is_not`,
 `The_driver_hands_over_xml_as_its_text_and_sends_text_as_xml`). The driver can't receive an `xml` `OUTPUT` parameter, which fails
 the call with error 257 however it is bound (`An_xml_output_parameter_fails_the_call_whatever_it_is_bound_as`); the IR still types
-it, and the mssql emitter leaves out that procedure's function with a warning (HAR5206), writing the rest. Observed in `XmlObservationTests`, `XmlExpressionObservationTests` and `XmlSchemaObservationTests`; the
+it, and the mssql emitter, with a warning (HAR5206), leaves the parameter out of the function where it has a default, and leaves out the function where it has none. Observed in `XmlObservationTests`, `XmlExpressionObservationTests` and `XmlSchemaObservationTests`; the
 unit tests are `XmlTests`, `XmlExpressionTests` and `XmlSchemaTests`, and the fixture `tests/fixtures/loom`.
 
 - **Conversions.** `CAST(… AS xml)` and `CONVERT(xml, …)`, with or without a style, are `xml`, NULL only when the operand is; text
@@ -3607,7 +3615,8 @@ Observed in `FunctionObservationTests.Names.cs`.
 The values a call reads from its session or its database have the type the server fixes, and are nullable unless they are
 never NULL in any state: where the statement stands narrows nothing, so a value that is NULL outside a `CATCH` is nullable
 inside one too ([decision 0146](../../docs/decisions/0146-a-session-value-is-nullable-unless-it-is-never-null-in-any-state.md)).
-Observed in `FunctionObservationTests.Session.cs` and `FunctionObservationTests.SessionAndServer.cs`.
+Observed in `FunctionObservationTests.Session.cs`, `FunctionObservationTests.SessionAndServer.cs` and
+`FunctionObservationTests.ServerAndStorage.cs`.
 
 - **`@@ROWCOUNT`**, **`@@TRANCOUNT`** and **`@@ERROR`** are `int`, and **`ROWCOUNT_BIG()`** is `bigint`, never null: at the
   start of a batch, after a query of no rows, in a `CATCH`, and inside a scalar function
@@ -3633,6 +3642,19 @@ Observed in `FunctionObservationTests.Session.cs` and `FunctionObservationTests.
   a restart). **`@@SERVICENAME`** is not modelled: every server observed gave its name, but a named instance needs Windows,
   which wasn't observed
   (`A_startup_procedure_gets_every_value_and_servername_is_null_on_a_server_with_no_local_name`).
+- **The server's counters**, `@@CONNECTIONS`, `@@CPU_BUSY`, `@@IDLE`, `@@IO_BUSY`, `@@PACK_RECEIVED`, `@@PACK_SENT`,
+  `@@PACKET_ERRORS`, `@@TOTAL_ERRORS`, `@@TOTAL_READ` and `@@TOTAL_WRITE`, are `int`, `arithmetic-overflow`. The server describes
+  each as never null, and each had a value wherever it was read, but each counts from the server's start, and **what it gives
+  once it passes the largest `int` was not observed**. Microsoft's reference says that `@@CPU_BUSY` and `@@IO_BUSY` overflow after
+  about 49 days of the processors' time, with a warning, and the server gives NULL for other arithmetic that overflows with a
+  warning, so NULL is allowed. It is allowed whatever the config file's `"session"` declares, since what the session's options
+  do to a counter was not observed either. `ISNULL` with a value never null removes it. **`@@TIMETICKS`** is `int`, never null: the
+  microseconds in a tick, which the machine fixes and nothing adds to
+  (`The_servers_counters_are_int_with_a_value_wherever_they_are_read_and_past_an_int_were_not_observed`).
+- **`PUBLISHINGSERVERNAME()`** is `nvarchar(128)`, `session-state`: NULL on a server with no local name, as `@@SERVERNAME` is. No
+  replication was observed (`Publishingservername_is_nvarchar_128_the_servers_own_name_outside_replication`).
+  **`GET_FILESTREAM_TRANSACTION_CONTEXT()`** is not modelled: it needs FILESTREAM, which runs only on Windows
+  (`Get_filestream_transaction_context_is_refused_where_filestream_is_off_as_it_is_on_linux`).
 - **`CURRENT_TIMEZONE()`** and **`CURRENT_TIMEZONE_ID()`** are `nvarchar(128)`, `session-state`. Neither was seen to be NULL, but
   the server takes its zone from its host and describes both as nullable, and only servers on Linux were observed. One on
   Windows, where a host's zone can be missing or its own, was not, so neither is claimed never null, and the reason says only
@@ -3654,8 +3676,7 @@ Observed in `FunctionObservationTests.Session.cs` and `FunctionObservationTests.
   takes it only in a `uniqueidentifier` column's default, and refuses a procedure that calls it (302;
   `Newsequentialid_is_refused_outside_a_columns_default`).
 - Each of these is there at every compatibility level from 100
-  (`The_session_and_server_functions_are_there_at_every_compatibility_level`). The other global variables (`@@CPU_BUSY`,
-  `@@PACK_RECEIVED`, …) are not modelled.
+  (`The_session_and_server_functions_are_there_at_every_compatibility_level`).
 - **`XACT_STATE()`** is `smallint`, never null, and -1, 0 or 1, as a range and as a closed set, so the Zod is
   `z.literal([-1, 0, 1])`: 0 outside a transaction, 1 in one that can commit (a trigger's statement among them) and -1 in one
   that can only be rolled back, in a batch, a procedure, a function, a trigger and a `CATCH`. The server describes it as
@@ -3718,6 +3739,29 @@ test's own.
   (`Trigger_nestlevel_is_int_and_null_only_for_a_null_argument_in_and_out_of_a_trigger`).
 - **`UPDATE(column)`** is refused outside a trigger (140), so no body haruspex types holds one; in a condition it proves nothing,
   as any other (`Update_of_a_column_is_refused_outside_a_trigger`).
+
+### Partitions and text pointers
+
+Which partition a value is in, and the pointers of the old `text`, `ntext` and `image` types (`Typer.Storage.cs`). Observed in
+`FunctionObservationTests.ServerAndStorage.cs`, at every compatibility level from 100
+(`Partition_and_the_text_pointers_are_there_at_every_compatibility_level`).
+
+- **`$PARTITION.f(x)`** is `int`, never null, whatever its argument: a NULL is in a partition as any value is (the first, or the second
+  where the function's first boundary is NULL and goes to the right), and a value too large for the function's type is an error or,
+  with `ANSI_WARNINGS` and `ARITHABORT` off, in the first. So the argument's reasons are not the call's. Whether the project has the
+  partition function isn't checked: the server refuses the call otherwise (208). No range is claimed
+  (`Partition_is_an_int_never_null_for_a_null_argument_or_one_that_overflows`).
+- **`TEXTPTR(c)`** is `varbinary(16)`, always `out-of-range`, beside the column's own reasons (an outer join's among them). It is NULL for
+  a value that was NULL when its row was inserted, and for a column of a linked server even when it is `NOT NULL`. A value changed
+  to NULL keeps its pointer, so **`TEXTPTR(c) IS NOT NULL` proves nothing of `c`**. It is typed only of a table's own `text`, `ntext` or
+  `image` column: the server refuses most other arguments, a view's column among them (280, 8116). It takes a temporary table's or a
+  table variable's too, of which only an `image` column is typed, since haruspex doesn't follow what the other two store (`Textptr_is_a_varbinary_16_null_for_a_value_never_written_and_not_for_one_changed_to_null`,
+  `Textptr_of_a_not_null_column_of_a_linked_server_is_null`). Where `FOR JSON AUTO` would put one was not observed over every source, so
+  it is not placed.
+- **`TEXTVALID(name, pointer)`** is `int`, 0 or 1, never null, though the server describes it as nullable: a NULL name or pointer gives
+  0, as does a column that isn't there (`Textvalid_is_an_int_of_0_or_1_never_null_for_a_null_name_or_pointer`). A name that doesn't convert
+  to `varchar` implicitly, or a pointer that doesn't to `varbinary`, a string among them, is refused, so the call is unknown
+  (`Textvalid_takes_a_name_and_a_pointer_of_the_types_that_convert_implicitly`).
 
 ### Catalogue functions
 
@@ -3814,20 +3858,22 @@ defines ([decision 0174](../../docs/decisions/0174-a-catalogue-lookup-is-nullabl
   version that is not an integer, is not modelled: the server converts it, which inference doesn't follow.
 - Each is there at every compatibility level from 100 (`The_security_functions_are_there_at_every_compatibility_level`).
 
-### The security rowsets
+### The system rowsets
 
-`sys.fn_my_permissions`, `sys.fn_builtin_permissions` and `sys.fn_get_audit_file` in `FROM`, a join or `APPLY`
-(`Typer.SecurityRowsets.cs`, bound as `SecurityRowsetCall`). Observed in `FunctionObservationTests.SecurityRowsets.cs`, with a
-user and a server audit the tests make and drop.
+`sys.fn_my_permissions`, `sys.fn_builtin_permissions`, `sys.fn_get_audit_file` and `sys.fn_virtualfilestats` in `FROM`, a join or
+`APPLY` (`Typer.SystemRowsets.cs`, bound as `SystemRowsetCall`). Observed in `FunctionObservationTests.SecurityRowsets.cs`, with a
+user and a server audit the tests make and drop, and in `FunctionObservationTests.ServerAndStorage.cs`.
 
 - **The name.** Each is the server's own when called with `sys.` and when called without a schema, whatever function of that
   name the project defines in `dbo` or the procedure's schema; only `dbo.fn_my_permissions` names the project's
-  (`A_bare_fn_name_is_the_system_rowset_whatever_the_project_defines`). So a call without a schema is never bound to a
+  (`A_bare_fn_name_is_the_system_rowset_whatever_the_project_defines`,
+  `Fn_virtualfilestats_is_the_servers_own_without_a_schema_and_is_there_at_every_compatibility_level`). So a call without a schema is never bound to a
   function of the project, nor are its arguments read as that function's parameters. The name and `sys` are matched ignoring
   case, which in a case-sensitive database types more than the server does: there `SYS.fn_my_permissions` and
   `FN_MY_PERMISSIONS` are refused (208), so no row comes and nothing typed is false. A name with a database
-  (`master.sys.fn_my_permissions`) is not modelled. The old `::fn_my_permissions` form is refused at every level (195), and
-  is not modelled; the others are there at every compatibility level from 100
+  (`master.sys.fn_my_permissions`) is not modelled. The old `::fn_my_permissions` form is refused at every level (195). The
+  server still takes `::fn_virtualfilestats`, at every level, but no `::` form is modelled; the others are there at every
+  compatibility level from 100
   (`The_security_rowsets_are_there_at_every_compatibility_level_and_the_colon_form_at_none`).
 - **`fn_my_permissions(securable, class)`** gives `entity_name` and `subentity_name`, each an `nvarchar(128)`, and
   `permission_name`, an `nvarchar(60)`. **`fn_builtin_permissions(class)`** gives `class_desc`, `permission_name`,
@@ -3843,6 +3889,13 @@ user and a server audit the tests make and drop.
   (`Fn_my_permissions_is_never_null_for_any_class_securable_or_caller`, `Fn_builtin_permissions_is_never_null_for_any_class`).
   The arguments change which rows come, never the columns; one the server can't read is an error, which describes nothing.
   The wrong number of arguments (313, 8144) or a column list (317) is unknown. No key is claimed.
+- **`fn_virtualfilestats(database, file)`** gives twelve columns: the numbers of the database and the file, each a `smallint`; a
+  time stamp, the reads, writes, bytes and waits counted since the server started, and the file's size, nine in all, each a `bigint`; and the file's handle,
+  a `varbinary(8)`. The server describes each as never null, and none was in the row of a data file, a log file, a file of
+  `tempdb` or a database snapshot's. The container of a memory-optimised filegroup has no row, nor has a file or a database that
+  isn't there. A FILESTREAM filegroup, which needs Windows, was not observed; it is the kind of file the server takes that
+  container for. A caller without the permission gets an error (297)
+  (`Fn_virtualfilestats_gives_twelve_columns_never_null_for_every_kind_of_file_it_has_a_row_for`).
 - **`fn_get_audit_file` is unknown** (`unsupported-source`): its columns and their types depend on the version of SQL Server,
   which a project doesn't record. SQL Server 2025 describes 49 columns, the same at 160 and 170. Microsoft's reference marks
   columns added in 2012, 2016 and 2017, and nine as Azure SQL Database's or Managed Instance's alone, all of which this server

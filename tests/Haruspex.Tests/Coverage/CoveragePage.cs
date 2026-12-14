@@ -144,7 +144,7 @@ internal static partial class CoveragePage
     /// </summary>
     public static readonly string[] Unlisted = ["sys.fn_get_audit_file_v2"];
 
-    /// <summary>The schema the reference names the security rowsets in (<c>sys.fn_my_permissions</c>); the catalogue names them without it.</summary>
+    /// <summary>The schema the reference names the system rowsets in (<c>sys.fn_my_permissions</c>); the catalogue names them without it.</summary>
     private const string SysSchema = "sys.";
 
     private const string TableHead = "| Function | Code | Gives | NULL besides its arguments | Observed in |\n|---|---|---|---|---|\n";

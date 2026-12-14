@@ -5,6 +5,8 @@
 
 # T-SQL keywords, functions, types and settings, and SQL Server's own names
 addextendedproperty
+addlinkedserver
+addlinkedsrvlogin
 applock
 arithabort
 arithignore
@@ -15,6 +17,7 @@ asymkeyproperty
 certencoded
 certprivatekey
 certproperty
+changetable
 charindex
 checkident
 clob
@@ -129,6 +132,7 @@ parseonly
 patindex
 preparedocument
 procoption
+publishingservername
 pwdcompare
 pwdencrypt
 quotename
@@ -184,10 +188,13 @@ sysutcdatetime
 tablesample
 tablock
 tempdb
+textptr
 textsize
+textvalid
 timefromparts
 tinyint
 tinyints
+timeticks
 timezone
 todatetimeoffset
 tran

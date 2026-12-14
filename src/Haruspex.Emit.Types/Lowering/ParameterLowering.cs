@@ -14,12 +14,12 @@ namespace Haruspex.Emit.Types.Lowering;
 internal static class ParameterLowering
 {
     /// <summary>The declaration of <paramref name="obj"/>'s parameters, or null when it has none.</summary>
-    public static TypeDeclaration? Declaration(IrObject obj, TypeLowering types) => obj.Parameters.Count == 0
+    public static TypeDeclaration? Declaration(IrObject obj, TypeLowering types, IReadOnlyDictionary<string, IrObjectType> named) => obj.Parameters.Count == 0
         ? null
         : new TypeDeclaration(
             TypeScriptModuleNames.ParametersOf(obj.Name),
             $"{obj.Id}: its parameters. Nothing here checks them.",
-            new ObjectOf([.. obj.Parameters.Select(p => Property(p, types))]))
+            new ObjectOf([.. obj.Parameters.Select(p => Property(p, types, named))]))
         {
             Description = obj.Description,
         };
@@ -52,7 +52,7 @@ internal static class ParameterLowering
     /// A parameter's property: null unless the IR says a NULL fails every call
     /// (<c>docs/decisions/0158-a-parameter-a-guard-refuses-null-is-required.md</c>), and optional where the call may leave it out.
     /// </summary>
-    private static TypeProperty Property(IrParameter parameter, TypeLowering types)
+    private static TypeProperty Property(IrParameter parameter, TypeLowering types, IReadOnlyDictionary<string, IrObjectType> named)
     {
         var key = TypeScriptModuleNames.Key(parameter);
         if (parameter is { TableType: { } tableType, Type: IrArray { Items: IrRef row } })
@@ -66,12 +66,12 @@ internal static class ParameterLowering
             };
         }
 
-        var value = parameter.JsonContent is { } content ? Sent(content, parameter, types)
+        var value = parameter.JsonContent is { } content ? Sent(content, parameter, types, named)
             : Vector(parameter.Type) is { } vector ? SentVector(vector, types)
             : Value(parameter.Type, types, SentPlace.Parameter, parameter.IsJsonType);
         return new TypeProperty(
             key,
-            Unions.Nullable(value, !parameter.RefusesNull).With(parameter.IsOutput ? "An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results" + (ScalarNotes.Output(parameter.Type) is null ? "." : ", as text if it is bound as text.") : null),
+            Unions.Nullable(value, !parameter.RefusesNull).With(parameter.IsOutput ? OutputParameterNotes.Of(parameter, ScalarNotes.Output(parameter.Type) is null ? "" : ", as text if it is bound as text") : null),
             parameter.MayBeLeftOut || parameter.IsOutput)
         {
             Description = parameter.Description,
@@ -82,15 +82,17 @@ internal static class ParameterLowering
     /// A parameter that holds JSON, declared or inferred: the type of the value, with what its text must be. A <c>varchar</c> one's
     /// characters past ASCII must be escapes, or its code page may change them
     /// (<c>docs/decisions/0145-varchar-json-is-read-through-its-code-page.md</c>), and the <c>json</c> type rewrites some numbers
-    /// (<c>docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md</c>).
+    /// (<c>docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md</c>)
+    /// and refuses text past its limits (<c>docs/decisions/0210-json-a-function-writes-is-checked-for-the-json-type-s-limits.md</c>).
     /// </summary>
-    private static Noted Sent(IrType content, IrParameter parameter, TypeLowering types)
+    private static Noted Sent(IrType content, IrParameter parameter, TypeLowering types, IReadOnlyDictionary<string, IrObjectType> named)
     {
         var inferred = parameter.Content is null;
         var sql = (parameter.Type as IrScalar)?.Sql;
         var note = (inferred ? "JSON inferred from what the procedure reads" : "JSON the parameter is declared to hold") + ": send the text JSON.stringify writes of this value."
             + (parameter.IsJsonType
                 ? " The json type may change or refuse a number below 1e-6 of more than 10 decimal places, or one past 1e28."
+                    + (JsonTypeLimits.MayPass(content, named) ? " It refuses a scalar at the top, more than 128 levels of nesting and a key of more than 7998 bytes." : "")
                 : sql is null || ScalarNotes.Sent((IrScalar)parameter.Type, SentPlace.Parameter) is not { } holds ? "" : " " + holds)
             + (sql is not null && (sql.StartsWith("varchar", StringComparison.OrdinalIgnoreCase) || sql.StartsWith("char", StringComparison.OrdinalIgnoreCase))
                 ? " Write such a character in a string value as a JSON escape to keep it."

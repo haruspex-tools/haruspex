@@ -45,6 +45,9 @@ if (TypeScriptNames.IsReserved("class"))
   the keys an object literal or the mssql driver can't carry.
 - **Numbers as JavaScript reads them** (`Doubles`, `JavaScriptNumbers`): every number, in JSON or in source, is the nearest
   double, so a bound is written as the double it means.
+- **Comments, keys and strings** (`TypeScriptText`): text from the database made safe for its place, in one copy, which the
+  printers of the Zod, Valibot and plain types modules and of the mssql functions all call. A `*/` or a line break can't end a
+  comment, a key that is no identifier is quoted, and a string is escaped as JSON escapes it.
 - **The names of shapes declared once** (`ShapeNames`), from a hash of the shape's text as the module writes it.
 
 ## What it deliberately doesn't do

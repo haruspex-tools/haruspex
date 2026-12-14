@@ -154,12 +154,13 @@ examples of what 0.1.0 does, not all of it:
   text, but a test double sees a `Date` where it saw text, and gives one back. A `datetimeoffset` outside the type is the driver's error `EPARAM`
   before the call, where it was the server's error 8114
   ([decision 0207](decisions/0207-a-date-or-time-output-parameter-is-bound-as-its-own-type.md)).
-- **An `OUTPUT` parameter that can't be received** costs the procedure its function, with a warning that says which parameter and why
-  ([HAR5206](diagnostics/HAR5206.md)): one of type `json` without a default, whose calls all failed, or one of a type haruspex doesn't know, such as
-  `sql_variant`, whose function didn't compile. If the application calls it, return the value in a result set. Where the type is
-  an alias, add its `CREATE TYPE` to the source.
-- **A `json` `OUTPUT` parameter with a default** keeps the procedure's function, whose comment now says to leave the parameter out. A call that gives it
-  fails, as it did.
+- **An `OUTPUT` parameter that can't be received**, of type `xml` or `json` or of a type haruspex doesn't know, such as `sql_variant`, no longer gives a function that fails or doesn't compile.
+  A warning says which parameter and why ([HAR5206](diagnostics/HAR5206.md)). Where the type is an alias, adding its `CREATE TYPE` to the source gives the parameter its type.
+  - **Without a default**, the procedure has no function. If the application calls it, return the value in a result set, or give the parameter a default.
+  - **With a default**, the function leaves the parameter out: it takes no value for it and doesn't return what the procedure sets it to
+    ([decision 0208](decisions/0208-an-output-parameter-that-can-t-be-received-is-left-out-where-it-has-a-default.md)). A caller that gives one no longer compiles.
+  - **A `json` one with a default changes what its function returns.** `output` has no key for it, and where it was the only `OUTPUT` parameter there is no `output`: a function that returned
+    `{ result, output }` returns the result itself.
 - **A procedure whose function would be named `clockTime`**, such as `clock_time`, is refused, since the module now uses that name itself,
   and nothing is written. Give the function another name in the config file ([HAR5201](diagnostics/HAR5201.md)).
 

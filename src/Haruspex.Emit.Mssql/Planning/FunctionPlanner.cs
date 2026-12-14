@@ -79,33 +79,15 @@ internal static class FunctionPlanner
                 continue;
             }
 
-            // The driver can't receive an xml OUTPUT parameter: bound as Xml or as NVarChar(MAX), the server fails the call with
-            // error 257, an implicit conversion from xml to nvarchar (observed with mssql 12.7.14:
-            // An_xml_output_parameter_fails_the_call_whatever_it_is_bound_as). That procedure's function alone is left out, with a
-            // warning; the module's other functions are written.
-            if (obj.Parameters.FirstOrDefault(p => p is { IsOutput: true, Type: IrScalar { Kind: IrScalarKind.Xml } }) is { } xml)
+            // An OUTPUT parameter the driver can't receive, and can't be left out, costs the procedure its function. That function alone is
+            // left out, with a warning; the module's other functions are written.
+            if (obj.Parameters.FirstOrDefault(p => IsNotReceived(p) && !p.MayBeLeftOut) is { } required)
             {
-                refusals.Add(MssqlCodes.OutputCannotBeReceived.At(null, $"{obj.Id} has an xml OUTPUT parameter, {xml.Name}, which the mssql driver (12.7.14) can't receive: the call fails with error 257 however it is bound, so the module has no function for it. Return the XML in a result set instead, or convert it to nvarchar(max) in the procedure."));
+                refusals.Add(NotReceived(document, obj, required));
                 continue;
             }
 
-            // Nor a json one, with the same error (A_json_output_parameter_fails_the_call_whatever_it_is_bound_as). One with a default may
-            // be left out, and the call then works (A_json_output_parameter_with_a_default_works_when_it_is_left_out), so its function is
-            // written, with a comment that says to leave it out.
-            if (obj.Parameters.FirstOrDefault(p => !p.MayBeLeftOut && IsJsonOutput(p)) is { } json)
-            {
-                refusals.Add(MssqlCodes.OutputCannotBeReceived.At(null, $"{obj.Id} has a json OUTPUT parameter, {json.Name}, which the mssql driver (12.7.14) can't receive: the call fails with error 257 however it is bound, so the module has no function for it. Return the JSON in a result set instead, or convert it to nvarchar(max) in the procedure."));
-                continue;
-            }
-
-            // Any other with no driver's type to bind it as, which is one whose type isn't known: bound without one, the function doesn't
-            // compile, and the module with it, so it is left out with a default or without.
-            if (obj.Parameters.FirstOrDefault(p => p.IsOutput && DriverTypes.OfOutput(p.Type) is null) is { } untyped)
-            {
-                var detail = document.Unknowns.FirstOrDefault(u => u.Object == obj.Id && u.Path == "parameters." + untyped.Name)?.Detail.TrimEnd('.');
-                refusals.Add(MssqlCodes.OutputCannotBeReceived.At(null, $"{obj.Id} has an OUTPUT parameter, {untyped.Name}, that no type of the mssql driver can be chosen for{(detail is null ? "" : $" ({detail})")}, so the module has no function for it. Return the value in a result set instead, or give the parameter a type haruspex knows."));
-                continue;
-            }
+            refusals.AddRange(obj.Parameters.Where(IsNotReceived).Select(p => NotReceived(document, obj, p)));
 
             (string Text, string Declaration)? batch = obj.Kind == IrObjectKind.Query ? Batch(obj, refusals) : null;
             functions.Add(Function(name, obj, document, refusals) with { Batch = batch });
@@ -115,18 +97,49 @@ internal static class FunctionPlanner
     }
 
     /// <summary>
-    /// Whether <paramref name="parameter"/> is an <c>OUTPUT</c> one of the type <c>json</c>. JSON text without content is that type's alone: a
-    /// <c>vector</c>'s has content, and a string that holds JSON is a string.
+    /// Whether <paramref name="parameter"/> is an <c>OUTPUT</c> one whose value no type of the driver's is known to receive. An <c>xml</c> or
+    /// <c>json</c> one fails the call with error 257, an implicit conversion to <c>nvarchar</c>, whatever it is bound as, NULL included (observed
+    /// with mssql 12.7.14: <c>An_xml_output_parameter_fails_the_call_whatever_it_is_bound_as</c> and its counterpart for <c>json</c>). Any
+    /// other has no driver's type to bind it as, since its type isn't known, and bound without one the module doesn't compile.
     /// </summary>
-    public static bool IsJsonOutput(IrParameter parameter) => parameter is { IsOutput: true, Type: IrJsonText { Content: null } };
+    private static bool IsNotReceived(IrParameter parameter) =>
+        parameter.IsOutput && (parameter is { Type: IrScalar { Kind: IrScalarKind.Xml } } or { IsJsonType: true } || DriverTypes.OfOutput(parameter.Type) is null);
+
+    /// <summary>
+    /// The warning of <paramref name="parameter"/>, which the driver can't receive: that the function leaves it out where the call may, and
+    /// that the procedure has no function where it may not. It doesn't say that a call without it works, since a default that doesn't fit the
+    /// parameter's type fails one, and the IR doesn't hold the default.
+    /// </summary>
+    private static Diagnostic NotReceived(IrDocument document, IrObject obj, IrParameter parameter)
+    {
+        const string Without = "It has a default, so the function leaves it out: it takes no value for it, the default applies, and what the procedure sets it to doesn't come back.";
+        if ((parameter.IsJsonType ? "json" : parameter.Type is IrScalar { Kind: IrScalarKind.Xml } ? "xml" : null) is { } type)
+        {
+            var fails = $"{obj.Id} has {(type == "xml" ? "an" : "a")} {type} OUTPUT parameter, {parameter.Name}, which the mssql driver (12.7.14) can't receive: ";
+            var instead = $" the {type.ToUpperInvariant()} in a result set instead, or convert it to nvarchar(max) in the procedure.";
+            return MssqlCodes.OutputCannotBeReceived.At(null, fails + (parameter.MayBeLeftOut
+                ? $"a call that gives it fails with error 257 however it is bound. {Without} If you need the value, return{instead}"
+                : $"the call fails with error 257 however it is bound, so the module has no function for it. Return{instead}"));
+        }
+
+        var detail = document.Unknowns.FirstOrDefault(u => u.Object == obj.Id && u.Path == "parameters." + parameter.Name)?.Detail.TrimEnd('.');
+        var untyped = $"{obj.Id} has an OUTPUT parameter, {parameter.Name}, that no type of the mssql driver can be chosen for{(detail is null ? "" : $" ({detail})")}";
+        const string Instead = " the value in a result set instead, or give the parameter a type haruspex knows.";
+        return MssqlCodes.OutputCannotBeReceived.At(null, untyped + (parameter.MayBeLeftOut
+            ? $". {Without} If you need the value, return{Instead}"
+            : $", so the module has no function for it. Return{Instead}"));
+    }
 
     /// <summary>
     /// The function of <paramref name="obj"/>, named <paramref name="name"/>: what it binds and how it reads each result set. Its
     /// table-valued parameters' tables come from <paramref name="document"/>; without it, as for the function's shape alone, none
-    /// is planned.
+    /// is planned. A parameter the driver can't receive is left out of what it binds (<see cref="MssqlFunction.LeftOut"/>).
     /// </summary>
     public static MssqlFunction Function(string name, IrObject obj, IrDocument? document = null, List<Diagnostic>? refusals = null) =>
-        new(name, obj, [.. obj.Parameters.Select(p => Bind(p) with { Table = document is null ? null : Table(obj, p, document, refusals) })], obj.Results is { } results ? [.. results.Select(r => r.Encoding)] : null);
+        new(name, obj, [.. obj.Parameters.Where(p => !IsNotReceived(p)).Select(p => Bind(p) with { Table = document is null ? null : Table(obj, p, document, refusals) })], obj.Results is { } results ? [.. results.Select(r => r.Encoding)] : null)
+        {
+            LeftOut = [.. obj.Parameters.Where(IsNotReceived).Select(p => SchemaModuleNames.Key(p.Name))],
+        };
 
     /// <summary>
     /// The table a table-valued parameter's rows are sent as: its type's name, and each column of its row, in the row's order,
@@ -205,7 +218,7 @@ internal static class FunctionPlanner
         yield return SchemaModuleNames.ResultsSchema(procedure.Name);
         if (procedure.Parameters.Count > 0)
             yield return SchemaModuleNames.ParametersSchema(procedure.Name);
-        if (procedure.Parameters.Any(p => p.IsOutput))
+        if (procedure.Parameters.Any(p => p.IsOutput && !IsNotReceived(p)))
             yield return SchemaModuleNames.OutputSchema(procedure.Name);
     }
 

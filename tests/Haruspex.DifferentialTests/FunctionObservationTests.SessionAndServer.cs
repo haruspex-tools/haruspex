@@ -338,7 +338,8 @@ public partial class FunctionObservationTests
     public async Task A_startup_procedure_gets_every_value_and_servername_is_null_on_a_server_with_no_local_name()
     {
         // Both need the server restarted, so this starts one of its own (RestartedServer), removed after. A startup procedure runs
-        // in a session no client opened; @@SERVERNAME reads the local server's row, which sp_dropserver removes from the next start on.
+        // in a session no client opened; @@SERVERNAME reads the local server's row, which sp_dropserver removes from the next start on,
+        // and so does PUBLISHINGSERVERNAME().
         await server.RequireAsync();
         var token = TestContext.Current.CancellationToken;
         await using var own = await RestartedServer.StartAsync(TestContext.Current.SendDiagnosticMessage);
@@ -353,13 +354,17 @@ public partial class FunctionObservationTests
                 s_min_active_rowversion varbinary(8) NULL, s_host_id char(10) NULL, s_current_request_id int NULL, s_app_name nvarchar(128) NULL,
                 s_host_name nvarchar(128) NULL, s_version nvarchar(300) NULL, s_language nvarchar(128) NULL, s_current_transaction_id bigint NULL,
                 s_original_db_name nvarchar(128) NULL, s_datefirst tinyint NULL, s_fetch_status int NULL, s_cursor_rows int NULL,
-                s_cursor_status smallint NULL, service_name nvarchar(128) NULL);
+                s_cursor_status smallint NULL, service_name nvarchar(128) NULL, counters varchar(20) NULL);
             EXECUTE (N'CREATE PROCEDURE dbo.obs_startup AS
                 INSERT INTO dbo.obs_started
                 SELECT @@SPID, @@PROCID, @@NESTLEVEL, @@OPTIONS, @@TEXTSIZE, @@LOCK_TIMEOUT, @@MAX_CONNECTIONS, @@MAX_PRECISION, @@LANGID,
                        @@DBTS, MIN_ACTIVE_ROWVERSION(), HOST_ID(), CURRENT_REQUEST_ID(), APP_NAME(), HOST_NAME(), @@VERSION, @@LANGUAGE,
                        CURRENT_TRANSACTION_ID(), ORIGINAL_DB_NAME(), @@DATEFIRST, @@FETCH_STATUS, @@CURSOR_ROWS,
-                       CURSOR_STATUS(''global'', ''obs_none''), @@SERVICENAME;');
+                       CURSOR_STATUS(''global'', ''obs_none''), @@SERVICENAME,
+                       CONCAT(IIF(@@CONNECTIONS IS NULL, ''N'', ''v''), IIF(@@CPU_BUSY IS NULL, ''N'', ''v''), IIF(@@IDLE IS NULL, ''N'', ''v''),
+                              IIF(@@IO_BUSY IS NULL, ''N'', ''v''), IIF(@@PACK_RECEIVED IS NULL, ''N'', ''v''), IIF(@@PACK_SENT IS NULL, ''N'', ''v''),
+                              IIF(@@PACKET_ERRORS IS NULL, ''N'', ''v''), IIF(@@TOTAL_ERRORS IS NULL, ''N'', ''v''), IIF(@@TOTAL_READ IS NULL, ''N'', ''v''),
+                              IIF(@@TOTAL_WRITE IS NULL, ''N'', ''v''), IIF(@@TIMETICKS IS NULL, ''N'', ''v''));');
             EXECUTE sp_procoption N'dbo.obs_startup', 'startup', 'on';
             SELECT IIF(@@SERVERNAME IS NULL, 0, 1) AS named;
             DECLARE @name sysname = @@SERVERNAME;
@@ -379,7 +384,7 @@ public partial class FunctionObservationTests
                    IIF(s_version IS NULL, 'N', 'v'), IIF(s_language IS NULL, 'N', 'v'), IIF(s_current_transaction_id IS NULL, 'N', 'v'),
                    IIF(s_original_db_name IS NULL, 'N', 'v'), IIF(s_datefirst IS NULL, 'N', 'v'), IIF(s_fetch_status IS NULL, 'N', 'v'),
                    IIF(s_cursor_rows IS NULL, 'N', 'v'), IIF(s_cursor_status IS NULL, 'N', 'v')) AS flags,
-                   DATALENGTH(s_app_name) AS app_name, DATALENGTH(s_host_name) AS host_name, DATALENGTH(s_original_db_name) AS original_db_name, service_name
+                   DATALENGTH(s_app_name) AS app_name, DATALENGTH(s_host_name) AS host_name, DATALENGTH(s_original_db_name) AS original_db_name, service_name, counters
             FROM dbo.obs_started;
             """;
         var started = "";
@@ -390,8 +395,8 @@ public partial class FunctionObservationTests
                 await Task.Delay(TimeSpan.FromSeconds(1), token);
         }
 
-        Assert.Equal($"flags,app_name,host_name,original_db_name,service_name: {EveryValue},0,0,0,MSSQLSERVER", started);
-        Assert.Equal("servername,row: null,0", await Read("SELECT @@SERVERNAME AS servername, (SELECT COUNT(*) FROM sys.servers WHERE server_id = 0) AS row;"));
+        Assert.Equal($"flags,app_name,host_name,original_db_name,service_name,counters: {EveryValue},0,0,0,MSSQLSERVER,{EveryCounter}", started);
+        Assert.Equal("servername,publisher,row: null,null,0", await Read("SELECT @@SERVERNAME AS servername, PUBLISHINGSERVERNAME() AS publisher, (SELECT COUNT(*) FROM sys.servers WHERE server_id = 0) AS row;"));
     }
 
     [Fact]

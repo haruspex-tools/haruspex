@@ -67,8 +67,8 @@ internal static class ZodSplit
                 [.. declarations],
                 folds.Count == 0 ? null : plan.Document.Folds.Where(f => folds.Contains(f.Key)).ToEquatableMap(f => f.Key, f => f.Value),
                 expressions.Any(e => e is ZodExpression.MultipleOfStep),
-                expressions.Any(e => e is ZodExpression.JsonTypeKeeps or ZodExpression.JsonTypeChange),
-                expressions.Any(e => e is ZodExpression.JsonTypeRefusesNothing or ZodExpression.JsonTypeRefusal));
+                ZodLowering.UsesJsonType(declarations),
+                ZodLowering.RefusesJsonType(declarations));
         });
     }
 }

@@ -172,52 +172,96 @@ public partial class MssqlEmitterTests
     }
 
     [Fact]
-    public void A_procedure_with_a_json_output_parameter_has_no_function_unless_the_parameter_may_be_left_out()
+    public void A_procedure_with_a_json_output_parameter_with_no_default_has_no_function()
     {
-        // A_json_output_parameter_fails_the_call_whatever_it_is_bound_as and A_json_output_parameter_with_a_default_works_when_it_is_left_out
-        // (mssql 12.7.14). One that only takes json keeps its function, as does one whose JSON text is a vector's or whose string holds JSON.
+        // A_json_output_parameter_fails_the_call_whatever_it_is_bound_as (mssql 12.7.14). One that only takes json keeps its function, as does
+        // one whose JSON text is a vector's or whose string holds JSON. An IR may also say json of a scalar.
         var json = new IrJsonText();
         var vector = new IrJsonText(new IrArray(new IrScalar(IrScalarKind.Number, IrFormat.Float, "real")) { MinItems = 3, MaxItems = 3 });
         var emitted = MssqlEmitter.Emit(Document(
             Procedure("Describe", [Parameter("@spec", json, output: true)], Rows),
-            Procedure("Offer", [Parameter("@spec", json, output: true) with { HasDefault = true }], Rows),
+            Procedure("Report", [Parameter("@spec", new IrScalar(IrScalarKind.String, null, "json"), output: true)], Rows),
             Procedure("Take", [Parameter("@spec", json)], Rows),
             Procedure("Embed", [Parameter("@spec", vector, output: true)], Rows),
             Procedure("Say", [Parameter("@spec", new IrScalar(IrScalarKind.String, null, "nvarchar(max)"), output: true)], Rows)));
 
         var module = Assert.IsType<Succeeded<string>>(emitted);
-        var warning = Assert.Single(module.Diagnostics);
-        Assert.Equal(("HAR5206", DiagnosticSeverity.Warning), (warning.Code.ToString(), warning.Severity));
-        Assert.Contains("shop.Describe has a json OUTPUT parameter, @spec", warning.Message, StringComparison.Ordinal);
-        // Whoever calls it is told, where they call it, and nobody else is.
-        Assert.Contains("/**\n * Calls shop.Offer.\n * Leave out spec: the mssql driver can't receive a json OUTPUT parameter, and a call that gives one, even as null, fails with error 257.\n */\nexport async function offer(", module.Value, StringComparison.Ordinal);
-        Assert.Single(module.Value.Split('\n'), line => line.Contains("Leave out", StringComparison.Ordinal));
-        Assert.Equal(["embed", "offer", "say", "take"], Functions().Matches(module.Value).Select(m => m.Groups["name"].Value).Order(StringComparer.Ordinal));
+        const string Reason = "which the mssql driver (12.7.14) can't receive: the call fails with error 257 however it is bound, so the module has no function for it. Return the JSON in a result set instead, or convert it to nvarchar(max) in the procedure.";
+        Assert.Equal([$"shop.Describe has a json OUTPUT parameter, @spec, {Reason}", $"shop.Report has a json OUTPUT parameter, @spec, {Reason}"], module.Diagnostics.Select(d => d.Message));
+        Assert.Equal(["embed", "say", "take"], Functions().Matches(module.Value).Select(m => m.Groups["name"].Value).Order(StringComparer.Ordinal));
     }
 
     [Fact]
-    public void A_procedure_with_an_output_parameter_of_no_known_type_has_no_function_and_the_warning_says_which_and_why()
+    public void A_procedure_with_an_output_parameter_of_no_known_type_and_no_default_has_no_function_and_the_warning_says_which_and_why()
     {
-        // Bound without a driver's type, the function doesn't compile, with a default or without, and nor does the module. One that only
-        // takes such a value is bound for the driver to type, and one whose unknown says nothing more is still named.
+        // Bound without a driver's type, the function doesn't compile, and nor does the module. One that only takes such a value is bound for
+        // the driver to type. Where another such parameter has a default, the one that costs the function is the one named.
         var unknown = new IrUnknownType(IrUnknownReason.UnsupportedSqlType);
         var document = Document(
-            Procedure("Pick", [Parameter("@n", Int, output: true), Parameter("@any", unknown, output: true)], Rows),
-            Procedure("Spare", [Parameter("@any", unknown, hasDefault: true, output: true)], Rows),
+            Procedure("Pick", [Parameter("@n", Int, output: true), Parameter("@spare", unknown, hasDefault: true, output: true), Parameter("@any", unknown, output: true)], Rows),
             Procedure("Take", [Parameter("@any", unknown)], Rows),
             Procedure("Count", [Parameter("@n", Int, output: true)], Rows));
         var emitted = MssqlEmitter.Emit(document with { Unknowns = [new IrUnknown("shop.Pick", "parameters.@any", IrUnknownReason.UnsupportedSqlType, "The type sql_variant is not modelled yet.", "p.sql:1:1")] });
 
         var module = Assert.IsType<Succeeded<string>>(emitted);
         Assert.Equal(["count", "take"], Functions().Matches(module.Value).Select(m => m.Groups["name"].Value).Order(StringComparer.Ordinal));
-        const string Remedy = "so the module has no function for it. Return the value in a result set instead, or give the parameter a type haruspex knows.";
+        var warning = Assert.Single(module.Diagnostics);
+        Assert.Equal("shop.Pick has an OUTPUT parameter, @any, that no type of the mssql driver can be chosen for (The type sql_variant is not modelled yet), so the module has no function for it. Return the value in a result set instead, or give the parameter a type haruspex knows.", warning.Message);
+        Assert.Equal(("HAR5206", DiagnosticSeverity.Warning), (warning.Code.ToString(), warning.Severity));
+    }
+
+    private const string LeavesOut = "It has a default, so the function leaves it out: it takes no value for it, the default applies, and what the procedure sets it to doesn't come back. If you need the value, return";
+
+    [Fact]
+    public void An_output_parameter_that_can_t_be_received_is_left_out_of_the_function_where_it_has_a_default()
+    {
+        // Every_type_the_driver_can_t_receive_may_be_left_out_where_it_has_a_default (OutputParameterTests): the procedure runs without it, and
+        // the rest of what it hands back arrives.
+        var emitted = MssqlEmitter.Emit(Document(
+            Procedure("Describe", [Parameter("@id", Int), Parameter("@spec", new IrScalar(IrScalarKind.Xml, null, "xml"), hasDefault: true, output: true), Parameter("@n", Int, output: true), Parameter("@odd name", new IrJsonText(), hasDefault: true, output: true)], Rows)));
+
+        var module = Assert.IsType<Succeeded<string>>(emitted);
+        const string Message = "Must be left out: no type of the mssql driver is known to receive this OUTPUT parameter, so no value is sent for it";
+        Assert.EndsWith(
+            $$"""
+            /**
+             * Calls shop.Describe.
+             * Takes no spec, an OUTPUT parameter no type of the mssql driver is known to receive: its default applies, and what the procedure sets it to doesn't come back.
+             * Takes no odd name, an OUTPUT parameter no type of the mssql driver is known to receive: its default applies, and what the procedure sets it to doesn't come back.
+             * A DescribeParams, as its schema's parse returns, may hold them, so TypeScript refuses one here: pass its other properties.
+             */
+            export async function describe(db: Queryable, params: types.DescribeParams & { spec?: never; 'odd name'?: never }): Promise<{ result: types.Describe; output: Omit<types.DescribeOutput, 'spec' | 'odd name'> }> {
+              const p = await checked(DescribeParamsSchema, params, (issues) => new ParameterError('shop.Describe', issues))
+              if (p.spec !== undefined) throw new ParameterError('shop.Describe', [{ message: '{{Message}}', path: ['spec'] }])
+              if (p['odd name'] !== undefined) throw new ParameterError('shop.Describe', [{ message: '{{Message}}', path: ['odd name'] }])
+              const request = db.request()
+              request.input('id', sql.Int, p.id)
+              request.output('n', sql.Int, p.n)
+              const response = await request.execute('shop.Describe')
+
+            """,
+            module.Value[..module.Value.IndexOf("  const sets", StringComparison.Ordinal)],
+            StringComparison.Ordinal);
         Assert.Equal(
             [
-                $"shop.Pick has an OUTPUT parameter, @any, that no type of the mssql driver can be chosen for (The type sql_variant is not modelled yet), {Remedy}",
-                $"shop.Spare has an OUTPUT parameter, @any, that no type of the mssql driver can be chosen for, {Remedy}",
+                $"shop.Describe has an xml OUTPUT parameter, @spec, which the mssql driver (12.7.14) can't receive: a call that gives it fails with error 257 however it is bound. {LeavesOut} the XML in a result set instead, or convert it to nvarchar(max) in the procedure.",
+                $"shop.Describe has a json OUTPUT parameter, @odd name, which the mssql driver (12.7.14) can't receive: a call that gives it fails with error 257 however it is bound. {LeavesOut} the JSON in a result set instead, or convert it to nvarchar(max) in the procedure.",
             ],
             module.Diagnostics.Select(d => d.Message));
         Assert.All(module.Diagnostics, d => Assert.Equal(("HAR5206", DiagnosticSeverity.Warning), (d.Code.ToString(), d.Severity)));
+    }
+
+    [Fact]
+    public void A_function_whose_only_output_parameter_is_left_out_returns_its_result_itself_and_still_takes_the_parameters_to_refuse_it()
+    {
+        var emitted = MssqlEmitter.Emit(Document(Procedure("Spare", [Parameter("@any", new IrUnknownType(IrUnknownReason.UnsupportedSqlType), hasDefault: true, output: true)], Rows)));
+
+        var module = Assert.IsType<Succeeded<string>>(emitted);
+        Assert.Contains("export async function spare(db: Queryable, params: types.SpareParams & { any?: never } = {}): Promise<types.Spare> {\n", module.Value, StringComparison.Ordinal);
+        Assert.Contains("import {\n  SpareParamsSchema,\n  SpareSchema,\n}", module.Value, StringComparison.Ordinal);
+        Assert.Contains("  if (p.any !== undefined) throw new ParameterError('shop.Spare', ", module.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("request.output(", module.Value, StringComparison.Ordinal);
+        Assert.Equal($"shop.Spare has an OUTPUT parameter, @any, that no type of the mssql driver can be chosen for. {LeavesOut} the value in a result set instead, or give the parameter a type haruspex knows.", Assert.Single(module.Diagnostics).Message);
     }
 
     [GeneratedRegex(@"^export async function (?<name>\w+)\(", RegexOptions.Multiline)]

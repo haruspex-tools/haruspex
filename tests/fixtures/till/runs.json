@@ -46,6 +46,9 @@
       "parameters": { "@day": null, "@opened_at": null, "@logged_at": null, "@rota_slot": null, "@till_time": null, "@stamped_at": null, "@clocked_at": null }
     },
     { "name": "next_shift, the opening alone", "procedure": "till.next_shift", "parameters": { "@opened_at": "0001-01-01T00:00:00" } },
+    { "name": "print_receipt, the receipt left out", "procedure": "till.print_receipt", "parameters": { "@product_id": 1, "@copies": null } },
+    { "name": "print_receipt, the receipt given", "procedure": "till.print_receipt", "parameters": { "@product_id": 2, "@receipt": null, "@copies": null } },
+    { "name": "print_receipt, no such product", "procedure": "till.print_receipt", "parameters": { "@product_id": 99, "@copies": null } },
     { "name": "price_band, a null rate", "procedure": "till.price_band", "parameters": { "@lowest": 1, "@rate": null } },
     { "name": "shift_times, nulls", "procedure": "till.shift_times", "parameters": { "@day": null, "@opened_at": null } },
     { "name": "ring_up, nulls", "procedure": "till.ring_up", "parameters": { "@product_id": 1, "@quantity": 1, "@basket_id": null, "@discount": null, "@gift": null } },

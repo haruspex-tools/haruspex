@@ -128,6 +128,11 @@ type, `sql.DateTime2(7)` for a `datetime2(7)`, and comes back as the `Date` a co
 Every parameter accepts `null`, since a procedure can't declare one `NOT NULL`. One with a default may be
 left out, and it is then not sent at all, so that its default applies.
 
+An `OUTPUT` parameter that the driver can't receive, such as an `xml` or `json` one, must be left out: the function's type takes no value for it, not even `null`, and what it returns
+doesn't hold it. It is written so only where the parameter has a default; without one the procedure has no function ([HAR5206](diagnostics/HAR5206.md)). The schemas still describe the
+parameter, so what their `parse` returns may hold it and isn't accepted as the argument: pass its other properties
+([decision 0208](decisions/0208-an-output-parameter-that-can-t-be-received-is-left-out-where-it-has-a-default.md)).
+
 ## When a call fails
 
 A function fails in one of three ways, each thrown

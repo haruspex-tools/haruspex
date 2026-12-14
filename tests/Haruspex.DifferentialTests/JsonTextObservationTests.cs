@@ -61,15 +61,27 @@ public class JsonTextObservationTests(SqlServerFixture server)
         Assert.Equal(JsonTexts.Edges.Select(e => Invariant($"{level} {e.Name}: {(e.Refused is { } error ? Invariant($"{error} then 8061") : "taken")}")), outcomes);
     }
 
+    /// <summary>
+    /// The server answers with the length of the string it read, so the whole text arrived. It doesn't hand the text back, which took
+    /// longer. The call takes 2 to 3 seconds on a quiet server. On 14 Dec 2026, with two other runs on one short of memory, it passed
+    /// the client's 30 seconds, blocked by nothing: the server was reading and writing its pages. So it is given longer.
+    /// </summary>
     [Fact]
     public async Task A_json_parameter_takes_a_string_of_20_million_characters()
     {
+        const int Length = 20_000_000;
         var token = TestContext.Current.CancellationToken;
         await using var scratch = await server.ScratchAsync();
-        await PrepareAsync(scratch, 170, token);
+        await scratch.ExecuteAsync("ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = 170;", token);
+        await scratch.ExecuteAsync("CREATE PROCEDURE dbo.measure_json @j json AS SELECT DATALENGTH(value) / 2 FROM OPENJSON(@j);", token);
         await using var connection = await scratch.OpenAsync(token);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "dbo.measure_json";
+        command.CommandType = CommandType.StoredProcedure;
+        command.CommandTimeout = 300;
+        command.Parameters.Add(new SqlParameter("@j", SqlDbType.NVarChar, -1) { Value = "[\"" + new string('a', Length) + "\"]" });
 
-        Assert.Equal("taken", await Sent(connection, "dbo.take_json", new SqlParameter("@j", SqlDbType.NVarChar, -1) { Value = "[\"" + new string('a', 20_000_000) + "\"]" }, token));
+        Assert.Equal(Length, Convert.ToInt32(await command.ExecuteScalarAsync(token), CultureInfo.InvariantCulture));
     }
 
     /// <summary>

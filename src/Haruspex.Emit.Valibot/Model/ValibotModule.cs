@@ -19,7 +19,8 @@ namespace Haruspex.Emit.Valibot.Model;
 /// Whether the module defines the helper that <see cref="ValibotExpression.JsonTypeKeeps"/> and <see cref="ValibotExpression.JsonTypeChange"/> call.
 /// </param>
 /// <param name="JsonTypeRefusalHelper">
-/// Whether the module defines the helper that <see cref="ValibotExpression.JsonTypeRefusesNothing"/> and <see cref="ValibotExpression.JsonTypeRefusal"/> call.
+/// Whether the module defines the helper that <see cref="ValibotExpression.JsonTypeRefusesNothing"/> and <see cref="ValibotExpression.JsonTypeRefusal"/> call,
+/// and <see cref="ValibotExpression.JsonTypeKeeps"/> and <see cref="ValibotExpression.JsonTypeChange"/> of text that may pass a limit.
 /// </param>
 /// <param name="JsonValue">
 /// The name the module binds its schema of any JSON value and that value's type to, or null when it needs none: Valibot has no

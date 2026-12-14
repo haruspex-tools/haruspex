@@ -28,6 +28,17 @@ public class MssqlReturnShapeTests
     }
 
     [Fact]
+    public void An_output_parameter_the_function_leaves_out_changes_no_shape()
+    {
+        // So a caller isn't broken when its procedure gains one, and the shape says nothing the function doesn't hand back (decision 0208).
+        var leftOut = Output with { Name = "@log", Type = new IrScalar(IrScalarKind.Xml, null, "xml"), HasDefault = true };
+
+        Assert.Equal("the result itself", MssqlEmitter.ReturnShape(Procedure([leftOut], false, Rows)).Description);
+        Assert.Equal("{ result, output }", MssqlEmitter.ReturnShape(Procedure([leftOut, Output], false, Rows)).Description);
+        Assert.Equal("nothing", MssqlEmitter.ReturnShape(Procedure([leftOut], false)).Description);
+    }
+
+    [Fact]
     public void A_result_returned_itself_that_becomes_an_object_loses_its_callers_and_a_field_gained_keeps_them()
     {
         var alone = MssqlEmitter.ReturnShape(Procedure([], false, Rows));

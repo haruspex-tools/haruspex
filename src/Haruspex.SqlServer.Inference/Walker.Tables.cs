@@ -61,8 +61,11 @@ internal sealed partial class Walker
                     $"{how} {name} makes an identity column by IDENTITY() beside another column that may be one, which SQL Server refuses (8108).", at));
             }
 
-            // Never null: a column without a name was refused above.
-            return new KnownTable(name, [.. row.Columns.Select((c, i) => new TempColumn(c.Name!, Stored(c.Value, $"{name}.{c.Name}", c.At, c.Expression), null, identity[i]))]);
+            return new KnownTable(name, [.. row.Columns.Select((c, i) => new TempColumn(
+                c.Name!, // Never null: a column without a name was refused above.
+                c.Expression is IdentityFunctionCall numbered ? typer.IdentityColumn(numbered) : Stored(c.Value, $"{name}.{c.Name}", c.At, c.Expression),
+                null,
+                identity[i]))]);
         }, why => Unknown(name, why));
         return state.WithTemp(name, table);
     }

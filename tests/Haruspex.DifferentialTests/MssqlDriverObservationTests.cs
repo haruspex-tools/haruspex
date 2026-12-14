@@ -265,19 +265,19 @@ public partial class MssqlDriverObservationTests(SqlServerFixture server)
     }
 
     [Fact]
-    public async Task A_json_output_parameter_with_a_default_works_when_it_is_left_out()
+    public async Task An_output_parameter_of_a_type_haruspex_types_as_unknown_fails_the_call_but_for_text()
     {
-        // So its function is written, and only a call that gives the parameter fails.
+        // Bound as text, with no value. So the mssql module has no function that gives one (HAR5206). That of text and ntext it could give, if
+        // haruspex knew the types.
+        (string Type, int? Error)[] types = [("sql_variant", 206), ("hierarchyid", 257), ("geography", 257), ("geometry", 257), ("text", null), ("ntext", null)];
         var calls = await MssqlDriver.RunAsync(
             server,
             null,
-            ["""CREATE PROCEDURE dbo.obs_driver_json_spare @v json = NULL OUTPUT AS SET @v = N'{"a":1}'; SELECT 1 AS n;"""],
-            [new("left out", ParseJson: false, Procedure: "dbo.obs_driver_json_spare")],
+            [.. types.Select((t, i) => $"CREATE PROCEDURE dbo.obs_driver_unknown_{i} @v {t.Type} = NULL OUTPUT AS SELECT 1 AS n;")],
+            [.. types.Select((t, i) => new MssqlDriver.Call(t.Type, ParseJson: false, Procedure: $"dbo.obs_driver_unknown_{i}", Parameters: new Dictionary<string, object?> { ["v"] = new MssqlDriver.OutputValue(new("NVarChar", ["MAX"])) }))],
             TestContext.Current.CancellationToken);
 
-        var response = Assert.Single(calls);
-        Assert.Null(response.Error);
-        Assert.Equal(1, OnlyRow(response).Row.GetProperty("n").GetInt32());
+        Assert.Equal(types.Select(t => (t.Type, t.Error)), calls.Select(c => (c.Name, c.Error?.Number)));
     }
 
     [Fact]

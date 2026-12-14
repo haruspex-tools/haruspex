@@ -63,6 +63,8 @@ public class OutputParameterTests(SqlServerFixture server)
     private static string Shown(GeneratedFunctions.Response response) =>
         response.Error is { } error ? $"{error.Name} {error.Code} {error.Number} {error.Message} {string.Join("; ", error.Issues.Select(i => i.Message))}" : $"{response.Value}";
 
+    private static string Compact(GeneratedFunctions.Response response) => response.Value is { } value ? JsonSerializer.Serialize(value) : Shown(response);
+
     private static JsonElement Row(GeneratedFunctions.Response response)
     {
         Assert.True(response.Value is not null, $"{response.Name}: {Shown(response)}");
@@ -309,5 +311,115 @@ public class OutputParameterTests(SqlServerFixture server)
             var output = response.Value!.Value.GetProperty("output").GetProperty("v");
             Assert.True(JsonElement.DeepEquals(held, output), $"{response.Name}: it comes back as {output}, and the column as {held}");
         });
+    }
+
+    /// <summary>
+    /// The types no driver type is known to receive, each with a default that fits it and the value the procedure sets, which is lost.
+    /// </summary>
+    private static readonly (string Type, string Default, string Set)[] NotReceived =
+    [
+        ("xml", "NULL", "N'<a/>'"),
+        ("xml", "N'<b/>'", "N'<a/>'"),
+        ("json", "NULL", "N'{}'"),
+        ("json", "N'[]'", "N'{}'"),
+        ("sql_variant", "NULL", "1"),
+        ("sql_variant", "bare", "1"),
+        ("rota.anything", "0x01", "1"),
+        ("hierarchyid", "NULL", "'/1/'"),
+        ("hierarchyid", "'/2/'", "'/1/'"),
+        ("geography", "NULL", "'POINT(1 1)'"),
+        ("geography", "'POINT(2 2)'", "'POINT(1 1)'"),
+        ("geometry", "NULL", "'POINT(1 1)'"),
+        ("geometry", "'POINT(2 2)'", "'POINT(1 1)'"),
+        ("text", "NULL", "'a'"),
+        ("ntext", "N'b'", "N'a'"),
+    ];
+
+    /// <summary>
+    /// A call without the parameter applies its default, NULL or not, and hands back the result sets, the other <c>OUTPUT</c> parameters and the
+    /// return code; a value for it, or NULL, is refused before the connection is touched. Why: docs/decisions/0208-an-output-parameter-that-can-t-be-received-is-left-out-where-it-has-a-default.md.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Every_type_the_driver_can_t_receive_may_be_left_out_where_it_has_a_default(bool valibot)
+    {
+        string[] batches =
+        [
+            "CREATE TYPE rota.anything FROM sql_variant;",
+            .. NotReceived.Select((t, i) => $"""
+                CREATE PROCEDURE rota.tell_{i} @colour nvarchar(20), @log {t.Type} = {t.Default} OUTPUT, @n int OUTPUT, @spare int = 4 OUTPUT AS
+                SELECT @colour AS colour, IIF(@log IS NULL, 1, 0) AS without;
+                SET @log = {t.Set}; SET @n = 7; SET @spare += 1;
+                SELECT @spare AS spare;
+                RETURN 3;
+                """),
+        ];
+        var document = Infer(batches);
+        var calls = NotReceived.SelectMany((t, i) =>
+        {
+            var function = Function(document, $"rota.tell_{i}");
+            return new GeneratedFunctions.Call[]
+            {
+                new($"{t.Type} = {t.Default} left out", function, Params(("colour", "red"), ("spare", 8))),
+                new($"{t.Type} = {t.Default} alone", function, Params(("colour", "red"))),
+                new($"{t.Type} = {t.Default} given", function, Params(("colour", "red"), ("log", t.Type == "json" ? "{}" : "<a/>")), Db: "untouchable"),
+                new($"{t.Type} = {t.Default} given NULL", function, Params(("colour", "red"), ("log", null)), Db: "untouchable"),
+            };
+        }).ToList();
+
+        var responses = await Run(document, batches, valibot, useUtc: true, calls);
+
+        foreach (var ((type, @default, _), four) in NotReceived.Zip(responses.Chunk(4)))
+        {
+            var without = @default == "NULL" ? 1 : 0;
+            Assert.Equal(
+                (type, $$"""{"result1":[{"colour":"red","without":{{without}}}],"result2":[{"spare":9}],"output":{"n":7,"spare":9},"returnValue":3}"""),
+                (type, Compact(four[0])));
+            Assert.Equal(
+                (type, $$"""{"result1":[{"colour":"red","without":{{without}}}],"result2":[{"spare":5}],"output":{"n":7},"returnValue":3}"""),
+                (type, Compact(four[1])));
+            Assert.All(four.Skip(2), refused => Assert.Equal((refused.Name, "HaruspexParameterError", "log"), (refused.Name, refused.Error?.Name, string.Join(".", refused.Error?.Issues.Single().Path ?? []))));
+        }
+    }
+
+    /// <summary>
+    /// The server takes a procedure whose default doesn't fit its type, or is one the body refuses, and fails each call that leaves the parameter out with its own error. The
+    /// IR holds no default, so the function is written, and HAR5206 says that the default applies, not that the call works.
+    /// </summary>
+    [Theory]
+    [InlineData("xml", "N'<a>'", 9400)]
+    [InlineData("json", "bare", 13609)]
+    [InlineData("hierarchyid", "'bare'", 8114)]
+    [InlineData("geography", "'bare'", 8114)]
+    [InlineData("xml", "NULL", 50000)]
+    public async Task A_default_that_can_t_be_used_fails_the_call_that_leaves_the_parameter_out_with_the_server_s_error(string type, string @default, int error)
+    {
+        string[] batches =
+        [
+            $"CREATE PROCEDURE rota.tell @log {type} = {@default} OUTPUT AS IF @log IS NULL THROW 50000, N'No log.', 1; SELECT 1 AS n;",
+        ];
+
+        var response = Assert.Single(await Run(Infer(batches), batches, valibot: false, useUtc: true, [new("left out", "tell")]));
+
+        Assert.Equal((true, error), (response.Error?.IsRequestError, response.Error?.Number));
+    }
+
+    /// <summary>
+    /// A CLR procedure's parameter takes a default only of a type that isn't large: none for <c>xml</c> (1096), and one for <c>sql_variant</c>,
+    /// with which the call that leaves it out runs. A cursor and a numbered procedure past the first take none either way.
+    /// </summary>
+    [Fact]
+    public async Task A_clr_procedure_s_variant_may_be_left_out_and_its_xml_takes_no_default()
+    {
+        await using var clr = await server.ClrAsync();
+        Assert.Equal(1096, await clr.ErrorAsync("CREATE PROCEDURE dbo.report_xml @log xml = NULL OUTPUT AS EXTERNAL NAME Shelf.[Shelf].ReportXml;"));
+        await clr.ExecuteAsync("CREATE PROCEDURE dbo.report_xml @log xml OUTPUT AS EXTERNAL NAME Shelf.[Shelf].ReportXml;");
+        await clr.ExecuteAsync("CREATE PROCEDURE dbo.report @log sql_variant = NULL OUTPUT, @n int OUTPUT AS EXTERNAL NAME Shelf.[Shelf].Report;");
+        Assert.Equal("n: 7", (await clr.CallAsync("DECLARE @n int; EXEC dbo.report @n = @n OUTPUT; SELECT @n AS n;")).ToString());
+
+        Assert.Equal(102, await clr.ErrorAsync("CREATE PROCEDURE dbo.walk @log cursor VARYING = NULL OUTPUT AS SELECT 1 AS n;"));
+        await clr.ExecuteAsync("CREATE PROCEDURE dbo.pair AS SELECT 1 AS n;");
+        Assert.Equal(2003, await clr.ErrorAsync("CREATE PROCEDURE dbo.pair;2 @log xml = NULL OUTPUT AS SELECT 2 AS n;"));
     }
 }
