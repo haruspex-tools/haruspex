@@ -27,7 +27,7 @@ before(() => {
   fs.mkdirSync(installed, { recursive: true });
   const unpacked = spawnSync("tar", ["-xzf", path.basename(packed.tarball), "-C", path.relative(project, installed), "--strip-components=1"], { cwd: project, encoding: "utf8" });
   assert.equal(unpacked.status, 0, unpacked.stderr);
-  fs.copyFileSync(path.join(example, "predicates.mjs"), path.join(project, "predicates.mjs"));
+  for (const file of ["predicates.mjs", "conformance.mjs"]) fs.copyFileSync(path.join(example, file), path.join(project, file));
 });
 
 after(() => fs.rmSync(project, { recursive: true, force: true }));
@@ -96,6 +96,13 @@ test("the module it writes takes what the procedure can return and refuses what 
   for (const value of [undefined, [plant], { ...plant, id: "7" }, { ...plant, id: 2 ** 31 }, { ...plant, name: null }, { ...plant, water_log: [] }, { ...plant, water_log: null }, { ...plant, water_log: [{ litres: 1 }] }]) {
     assert.ok(!is(value), JSON.stringify(value));
   }
+});
+
+test("the conformance kit passes the example, and its page shows what the report says", () => {
+  const run = spawnSync("node", ["conformance.mjs"], { cwd: project, encoding: "utf8" });
+  assert.equal(run.status, 0, run.stdout.slice(0, 4000) + run.stderr);
+  const [, shown] = /```text\n(Passed[^`]+)```/.exec(fs.readFileSync(path.join(repository, "docs", "writing-a-backend.md"), "utf8"));
+  assert.equal(run.stdout.slice(0, shown.length), shown);
 });
 
 /** What the example writes for a procedure whose one JSON result is a row of these fields, as text and as a module. */
@@ -175,7 +182,7 @@ test("the example checks each fact of a scalar or says in the module that it doe
 });
 
 test("the pages and the example name the package as it is named", () => {
-  for (const page of ["docs/writing-a-backend.md", "packaging/npm/ir/README.md", "packaging/npm/README.md", "examples/backend/predicates.mjs"]) {
+  for (const page of ["docs/writing-a-backend.md", "packaging/npm/ir/README.md", "packaging/npm/README.md", "examples/backend/predicates.mjs", "examples/backend/conformance.mjs"]) {
     const named = [...fs.readFileSync(path.join(repository, page), "utf8").matchAll(/@haruspex\.tools\/ir[\w-]*/g)].map((match) => match[0]);
     assert.ok(named.length > 0, page);
     for (const name of named) assert.equal(name, irPackage, page);

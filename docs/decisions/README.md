@@ -178,6 +178,7 @@ no record was deleted to make them.
 | [0205](0205-plain-types-for-teams-that-validate-elsewhere.md) | 13 Dec 2026 | Plain types for teams that validate elsewhere |
 | [0206](0206-a-backend-in-any-language-reads-the-ir-through-a-package.md) | 13 Dec 2026 | A backend outside haruspex reads the IR through a package |
 | [0207](0207-a-date-or-time-output-parameter-is-bound-as-its-own-type.md) | 13 Dec 2026 | A date or time OUTPUT parameter is bound as its own type |
+| [0212](0212-a-backend-is-held-to-recorded-rows.md) | 14 Dec 2026 | A backend is held to rows recorded from SQL Server |
 
 ## Writing a record
 
