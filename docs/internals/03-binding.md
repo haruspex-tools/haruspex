@@ -185,6 +185,11 @@ A one-part name is looked for in the names the body has defined first, and in th
    `SchemaNames.Resolve` is the one rule for every kind of name. It gives the decision itself, `OneObject`, `SeveralObjects` or
    `NoObject` (which then means `dbo`'s), and each user says only what it makes of each.
 
+   A body of the project may also make a table that the project doesn't define, in a schema looked in before the one where the name
+   was found. Once it is made the name means it, so a read of the name is unknown, and a write may be to either (`Binder.Made`;
+   observed: `A_table_a_body_makes_in_the_procedures_schema_is_read_in_place_of_dbos`,
+   `A_table_a_batch_makes_without_a_schema_is_the_callers_and_is_read_in_place_of_dbos`).
+
 Each thing a FROM can read that is not a table of the schema is a `RelationSymbol`: a `CommonTable`, a `DerivedTable` (with its
 query, bound), a `ValuesTable`, a `ViewRelation`, a `TableFunctionCall`, an `XmlNodesCall` (XML's `nodes()`, which the
 parser reads as a function's call and its column list tells apart), an `OpenJsonCall`, an `OpenXmlCall`, a `SeriesCall`, a

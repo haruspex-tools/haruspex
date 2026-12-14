@@ -27,8 +27,8 @@ public sealed partial class Binder
             return InSchema(SyntaxReader.Name(name), at);
         return SchemaNames.Resolve(Readable(), name.BaseIdentifier.Value, search) switch
         {
-            OneObject one => InSchema(one.Named.Name, at),
-            NoObject none => InSchema(none.InDbo, at),
+            OneObject one => Unqualified(one.Named.Name, at),
+            NoObject none => Unqualified(none.InDbo, at),
             SeveralObjects several => Unresolved(
                 BindingProblemKind.UnresolvedTable,
                 $"{name.BaseIdentifier.Value} is not schema-qualified, and {string.Join(" and ", several.Candidates.Select(c => $"the {SchemaNames.Kind(c)} {c.Name}"))} have that name: which is searched depends on the caller's default schema."),

@@ -389,8 +389,8 @@ public sealed partial class Binder
         // Views, synonyms and functions count too: a body may read one of them instead of a table.
         return SchemaNames.Resolve(Readable(), name.BaseIdentifier.Value, search) switch
         {
-            OneObject one => InSchema(one.Named.Name, at),
-            NoObject none => InSchema(none.InDbo, at),
+            OneObject one => Unqualified(one.Named.Name, at),
+            NoObject none => Unqualified(none.InDbo, at),
             SeveralObjects several => Unresolved(
                 BindingProblemKind.UnresolvedTable,
                 $"{name.BaseIdentifier.Value} is not schema-qualified, and {string.Join(" and ", several.Candidates.Select(c => $"the {SchemaNames.Kind(c)} {c.Name}"))} have that name: which is read depends on the caller's default schema."),

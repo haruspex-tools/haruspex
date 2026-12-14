@@ -150,6 +150,34 @@ public partial class BindingObservationTests
                 [.. Everywhere, "CREATE PROCEDURE obs_a.obs_p AS BEGIN SELECT who FROM obs_no_a; SELECT who FROM obs_only_b; END;"],
                 "EXEC obs_a.obs_p;"));
 
+    [Theory]
+    [InlineData("CREATE TABLE obs_a.obs_no_a (who varchar(20) NULL);")]
+    [InlineData("EXEC dbo.obs_make;")]
+    // Until the table is made the name is dbo's. Made by the body or by a procedure it calls, it is read and written in place of dbo's.
+    public async Task A_table_a_body_makes_in_the_procedures_schema_is_read_in_place_of_dbos(string make) =>
+        Assert.Equal(
+            "who: dbo | who: made",
+            (await Run(
+                [
+                    .. Everywhere,
+                    "CREATE PROCEDURE dbo.obs_make AS CREATE TABLE obs_a.obs_no_a (who varchar(20) NULL);",
+                    $"CREATE PROCEDURE obs_a.obs_p AS BEGIN SELECT who FROM obs_no_a; {make} INSERT INTO obs_no_a (who) VALUES ('made'); SELECT who FROM obs_no_a; END;",
+                ],
+                "EXEC obs_a.obs_p;")).ToString());
+
+    [Fact]
+    public async Task A_table_a_batch_makes_without_a_schema_is_the_callers_and_is_read_in_place_of_dbos() =>
+        Assert.Equal(
+            "who: dbo | who: made | s: obs_b",
+            (await Run(
+                [.. Everywhere, "CREATE TABLE dbo.obs_one (who varchar(5) NOT NULL); INSERT INTO dbo.obs_one VALUES ('dbo');", "ALTER ROLE db_owner ADD MEMBER obs_other;"],
+                AsOther("""
+                    SELECT who FROM obs_one;
+                    EXEC (N'CREATE TABLE obs_one (who varchar(20) NULL); INSERT INTO obs_one (who) VALUES (''made'');');
+                    EXEC (N'SELECT who FROM obs_one;');
+                    SELECT SCHEMA_NAME(schema_id) AS s FROM sys.tables WHERE name = 'obs_one' AND schema_id <> SCHEMA_ID('dbo');
+                    """))).ToString());
+
     [Fact]
     public async Task A_name_in_a_dbo_procedure_is_dbos_for_a_caller_whose_default_schema_has_one() =>
         Assert.Equal(

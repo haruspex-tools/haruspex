@@ -57,6 +57,50 @@ public partial class ConstructTests
         Assert.Equal(length, Length(doc));
     }
 
+    /// <summary>A procedure of another schema that may have made sales.no_sales, which the project doesn't define.</summary>
+    private const string Maker = "CREATE PROCEDURE archive.make AS CREATE TABLE sales.no_sales (name varchar(7) NULL);";
+
+    [Theory]
+    [InlineData("sales.p", false)]
+    [InlineData("dbo.p", true)]
+    [InlineData("archive.p", true)]
+    public void A_table_a_body_may_make_in_the_module_s_schema_comes_before_dbos(string procedure, bool known)
+    {
+        // Observed: A_table_a_body_makes_in_the_procedures_schema_is_read_in_place_of_dbos. Any body may have run before. A procedure
+        // looks in no schema but its own and dbo.
+        var doc = InferProcedure.Infer(
+            procedure,
+            ("tables.sql", ThreeSchemas),
+            ("make.sql", Maker),
+            ("p.sql", $"CREATE PROCEDURE {procedure} AS SELECT n.name FROM no_sales AS n;"));
+
+        if (known)
+            Assert.Empty(doc.Unknowns);
+        else
+            Assert.Contains("sales.no_sales is changed by CREATE TABLE", Unknown(doc, "results[0][].name").Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_write_to_a_table_a_body_may_make_in_the_module_s_schema_may_be_to_either()
+    {
+        var doc = InferProcedure.Infer(
+            "sales.p",
+            ("tables.sql", ThreeSchemas),
+            ("make.sql", Maker),
+            ("p.sql", "CREATE PROCEDURE sales.p AS INSERT INTO no_sales (name) OUTPUT inserted.name VALUES ('a');"));
+
+        Assert.Contains(doc.Unknowns, u => u.Path == "results[0][].name");
+    }
+
+    [Fact]
+    public void A_table_a_body_may_make_in_any_schema_may_be_what_a_query_file_reads()
+    {
+        // It is the caller's where their default schema is the one it is made in.
+        var doc = InferQuery.Infer("CREATE TABLE dbo.hen (id int NOT NULL);\nGO\nCREATE PROCEDURE dbo.make AS CREATE TABLE stage.hen (id int NULL);", "SELECT h.id FROM hen AS h;");
+
+        Assert.Contains("stage.hen is changed by CREATE TABLE", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_table_only_another_schema_has_is_unresolved_in_a_procedure()
     {

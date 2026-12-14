@@ -108,11 +108,30 @@ public sealed partial class Binder
         var objects = searched.Own is null ? Readable().Where(o => o is not Function) : Readable();
         return SchemaNames.Resolve(objects, name, searched) switch
         {
-            OneObject one => [one.Named.Name],
+            OneObject one => Either(one.Named.Name),
             SeveralObjects several => [.. several.Candidates.Select(c => c.Name)],
-            NoObject none => [none.InDbo],
+            NoObject none => Either(none.InDbo),
         };
+
+        List<ObjectName> Either(ObjectName found) => Made(name, searched, found) is { } made ? [made.Name, found] : [found];
     }
+
+    /// <summary>
+    /// The table that a body may make in a schema looked in before the one where a name without a schema was found; null when none
+    /// may. The project doesn't define it, so the search finds the other, but once it is made the name means it (observed:
+    /// A_table_a_body_makes_in_the_procedures_schema_is_read_in_place_of_dbos).
+    /// </summary>
+    /// <param name="name">The name as written, without a schema.</param>
+    /// <param name="searched">Where it is looked for: where the caller decides, the table may be in any schema.</param>
+    /// <param name="found">What it was found to mean.</param>
+    private Redefinition? Made(string name, SchemaSearch searched, ObjectName found) => searched.Own is { } own
+        ? found.Schema.Equals(own, StringComparison.OrdinalIgnoreCase) ? null : Model.FindTableRedefinition(new ObjectName(own, name))
+        : Model.TableRedefinitions.FirstOrDefault(r => r.Name.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && r.Name != found);
+
+    /// <summary>What a name without a schema reads in FROM, found to mean <paramref name="found"/> (<see cref="Made"/>).</summary>
+    private SourceTarget Unqualified(ObjectName found, SourceLocation at) => Made(found.Name, search, found) is { } made
+        ? new UnresolvedTarget(Problem(BindingProblemKind.TableRedefined, Redefinitions.Why(made), made.At))
+        : InSchema(found, at);
 
     /// <summary>
     /// The sequence <c>NEXT VALUE FOR</c> names: by its schema when it names one, and otherwise as a table's name is found from
