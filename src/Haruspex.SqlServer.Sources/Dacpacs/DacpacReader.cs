@@ -43,6 +43,7 @@ public static class DacpacReader
         var others = new Dictionary<string, DacPackage>(StringComparer.OrdinalIgnoreCase);
         var unread = packages.ReadInto(own, [root], others);
         own.SettleSynonyms();
+        own.SettleNumbers();
         diagnostics.AddRange(own.Diagnostics);
 
         // Each other database the package refers to, read with the packages of its own database; its references to a third

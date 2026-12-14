@@ -139,12 +139,12 @@ public sealed partial class Binder
             ExecutableStringList => Unknowable(UnknowableCallKind.DynamicSql, $"{text} runs dynamic SQL, a string built when the procedure runs, so its result sets are not known."),
             ExecutableProcedureReference { ProcedureReference.ProcedureVariable: { } variable } => Unknowable(UnknowableCallKind.ProcedureVariable, $"{text} runs the procedure named in {variable.Name}, which is chosen when it runs."),
             ExecutableProcedureReference { AdHocDataSource: not null } => Unknowable(UnknowableCallKind.MissingProcedure, $"{text} runs a procedure through OPENDATASOURCE, which is not in the project."),
-            ExecutableProcedureReference { ProcedureReference.ProcedureReference.Name: { } name } => BindProcedure(name, text, at),
+            ExecutableProcedureReference { ProcedureReference.ProcedureReference: { Name: { } name } called } => BindProcedure(name, ProcedureNumber.Other(called), text, at),
             _ => Unknowable(UnknowableCallKind.MissingProcedure, $"{text} is not a form of EXEC that is modelled."),
         };
     }
 
-    private CallTarget BindProcedure(SchemaObjectName name, string text, SourceLocation at)
+    private CallTarget BindProcedure(SchemaObjectName name, string? other, string text, SourceLocation at)
     {
         var own = name.BaseIdentifier.Value;
 
@@ -153,6 +153,15 @@ public sealed partial class Binder
         // not known here; so even a procedure of the project with such a name is not followed.
         if (own.Equals("sp_executesql", StringComparison.OrdinalIgnoreCase))
             return new UnknowableCall(UnknowableCallKind.DynamicSql, null, $"{text} runs dynamic SQL, a string built when the procedure runs, so its result sets are not known.", at);
+
+        // Any number but 1 is a procedure of its own, never the one its name alone means, and none is read (decision 0213). No name is
+        // given, so that what is declared of the procedure's results isn't taken for this one's.
+        if (other is not null)
+        {
+            var group = name.SchemaIdentifier is null ? own : SyntaxReader.Name(name).ToString();
+            return new UnknowableCall(UnknowableCallKind.MissingProcedure, null, $"{text} runs number {other} of the numbered procedure {group}, and haruspex reads only number 1 of one.", at);
+        }
+
         if (own.StartsWith("sp_", StringComparison.OrdinalIgnoreCase) || own.StartsWith("xp_", StringComparison.OrdinalIgnoreCase))
         {
             // One the catalogue lists is SQL Server's own whatever the schema written, as above.

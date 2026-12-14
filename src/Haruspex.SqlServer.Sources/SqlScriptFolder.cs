@@ -68,6 +68,7 @@ public static class SqlScriptFolder
         ReadInto(declarations, ScriptFile.InOrder(root, (listed ?? []).Select(path => Path.GetRelativePath(root, path)), listed: true));
         // The model first: settling it reports what only every script together shows (SchemaDeclarations.SettleSynonyms).
         var model = declarations.ToModel();
+        declarations.SettleNumbers();
         return new SchemaReadResult(model, [.. declarations.Diagnostics, .. CaseVariants.In(model)]);
     }
 
@@ -148,6 +149,7 @@ public static class SqlScriptFolder
 
         ReadInto(declarations, ScriptFile.InOrder(directory, files.Select(file => Path.GetRelativePath(directory, file)), listed: true));
         var model = declarations.ToModel();
+        declarations.SettleNumbers();
         return new SchemaReadResult(model, [.. declarations.Diagnostics, .. CaseVariants.In(model)])
         {
             // As found, as each script's position is, so that the IR's folders and its locations name them alike.
@@ -201,6 +203,7 @@ public static class SqlScriptFolder
         ReadInto(declarations, ScriptFile.InOrder(directory, files));
         // The model first: settling it reports what only every script together shows (SchemaDeclarations.SettleSynonyms).
         var model = declarations.ToModel();
+        declarations.SettleNumbers();
         return new SchemaReadResult(model, [.. declarations.Diagnostics, .. CaseVariants.In(model)]);
     }
 

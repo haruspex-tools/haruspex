@@ -779,7 +779,7 @@ and in the file it names:
   document as differing (HAR6015).
 - **What can't be read is an error** (HAR4115): a value that isn't literal text, a property set twice, updated or dropped, one on a
   procedure the source doesn't define, one on anything but a procedure (a function, a table, a parameter), which SQL Server takes
-  but haruspex doesn't read there, one on a numbered procedure (`get_order;1`), whose name SQL Server gives the whole group, and
+  but haruspex doesn't read there, one on a numbered procedure (`get_order;1`, or `get_order` beside a `get_order;2`), whose name SQL Server gives the whole group, and
   one naming no file (empty, or a pointer alone). A file that can't be read is HAR3001, a pointer to nothing HAR3113, and a URL is
   refused (HAR3112).
 - **The name is compared ignoring case**, as SQL Server compares it in a database that ignores case. A database that compares
@@ -902,7 +902,7 @@ it doesn't infer, which use stops it. Otherwise it types the JSON only when it i
 - **The key** is the parameter, `schema.object.@name`, its `@` included, a part that holds a dot in brackets. It must be a
   parameter of a procedure or function in the project, not `OUTPUT`, of a string type (`char`, `varchar`, `nchar`, `nvarchar`,
   directly or through an alias type) or `json`; anything else is HAR4117. A numbered procedure's parameter
-  (`shop.get_order;2.@order`) can't be declared: haruspex reads no numbered procedure.
+  (`shop.get_order;2.@order`) can't be declared: haruspex reads only number 1, by the name alone ([HAR1025](diagnostics/HAR1025.md)).
 - **`jsonSchema`** is the schema file, as for [`columns`](#json-stored-in-a-column-columns), and is read as
   [the JSON Schemas a declaration reads](#the-json-schemas-a-declaration-reads) says. Its top can't allow `null` (HAR3115): SQL
   Server's JSON functions refuse the text `null`, and a caller with no value sends NULL, which the parameter's own nullability says.

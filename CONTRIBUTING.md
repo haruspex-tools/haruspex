@@ -248,6 +248,7 @@ split into parts along the constructs it covers. The families today:
 |---|---|---|---|---|
 | Statement flow | `StatementFlowTests` | `StatementFlowObservationTests` | `tests/fixtures/flow` | "The state", "Result sets are positional", "CTEs" |
 | Calls | `ExecTests` | `ExecObservationTests` | `tests/fixtures/calls` | "Calls" |
+| Numbered procedures | `NumberedProcedureTests` | `NumberedProcedureObservationTests` | none | "Calls", [decision 0213](docs/decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md) |
 | Refinement | `RefinementTests` | `RefinementObservationTests` | `tests/fixtures/refine` | "Refinement" |
 | Writes | `DmlTests` | `DmlObservationTests` | `tests/fixtures/dml` | "DML", "Triggers", "Cursors" |
 | APPLY and views | `ApplyViewTests` | `ApplyViewObservationTests` | `tests/fixtures/apply` | "APPLY", "Views" |

@@ -28,6 +28,9 @@ internal static class PackageLocation
     /// <summary>The file part of a location in <paramref name="name"/>, an object of <paramref name="package"/>.</summary>
     public static string File(string package, ObjectName name) => package + "/" + ElementName.Quoted(name);
 
+    /// <summary>The file part of a location in another number of the numbered procedure <paramref name="name"/>: <c>sales.dacpac/[sales].[get_order].[2]</c>.</summary>
+    public static string File(string package, ObjectName name, string number) => File(package, name) + ".[" + number + "]";
+
     /// <summary>A span that starts at the object's first line, for an object that has no text of its own to measure.</summary>
     public static SourceSpan Whole(string file, int lines) => new(file, 1, 1, Math.Max(lines, 1), 1);
 }

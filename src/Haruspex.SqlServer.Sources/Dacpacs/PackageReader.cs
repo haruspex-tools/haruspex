@@ -167,16 +167,27 @@ internal static class PackageReader
             .Select(element =>
             {
                 var diagnostics = new List<Diagnostic>();
-                var file = PackageLocation.File(package, ElementName.Object(ModelXml.Named(element)));
+                // Another number of a numbered procedure is an element named after its group's, whose own name finds its text
+                // (PackageLines); without its text, as an encrypted one's in an extract, the name is all that says which it is.
+                var number = ModelXml.TypeOf(element) == ModelXml.SqlProcedure && ElementName.Parts(ModelXml.Named(element)) is [_, _, var written] ? written : null;
+                var name = ElementName.Object(ModelXml.Named(element));
+                var file = number is null ? PackageLocation.File(package, name) : PackageLocation.File(package, name, number);
                 var module = ModuleTextReader.Read(element, file, diagnostics, out var parsed);
-                return (Element: element, File: file, Module: module, Parsed: parsed, Diagnostics: diagnostics);
+                var other = number is null ? null : new OtherNumber(name, number, module?.Span.Start ?? PackageLocation.Whole(file, 1).Start);
+                return (Element: element, File: file, Module: other is null ? module : null, Other: other, Parsed: parsed, Diagnostics: diagnostics);
             })
             .ToList();
-        foreach (var (element, file, module, parsed, diagnostics) in read)
+        foreach (var (element, file, module, other, parsed, diagnostics) in read)
         {
             into.Diagnostics.AddRange(diagnostics);
             if (parsed is not null)
                 WeakeningStatements.Read(parsed, file, into, deployment: false);
+            if (other is not null)
+            {
+                into.OtherNumbers.Add(other);
+                continue;
+            }
+
             if (module is null && diagnostics.Count == 0)
             {
                 var kind = $"{ModelXml.TypeOf(element)} without its text";

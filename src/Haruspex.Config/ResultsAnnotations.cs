@@ -202,7 +202,7 @@ public static class ResultsAnnotations
         if (model.FindProcedure(name) is { Numbered: true } numbered)
         {
             // The server takes the property on a numbered group (observed), where it says nothing of which number's results it
-            // declares; haruspex reads the group's first only because it is the one the source defines.
+            // declares, though haruspex reads only number 1.
             problems.Add(ConfigCodes.AnnotationNotRead.At(property.At, $"The results declared on {named} aren't read: {numbered.Name} is a numbered procedure, and a property on its name is on the whole group, so it can't say which number's results it declares. Give the procedure a name of its own."));
             return null;
         }
@@ -210,7 +210,7 @@ public static class ResultsAnnotations
         if (model.FindProcedure(name) is { } procedure)
             return procedure;
 
-        // SQL Server takes no extended property on a numbered procedure (15135, observed), and haruspex reads none (HAR1002).
+        // SQL Server takes no extended property on a numbered procedure (15135, observed), and haruspex reads only number 1 (HAR1025).
         problems.Add(ConfigCodes.AnnotationNotRead.At(property.At, $"The results declared on {named} are passed over: the source doesn't define {name}."));
         return null;
     }

@@ -126,4 +126,11 @@ public static class SourceCodes
     /// output has no description there (docs/decisions/0128-a-column-s-description-reaches-the-fields-that-are-that-column.md).
     /// </summary>
     public static DiagnosticCode DescriptionNotRead { get; } = new(1024, DiagnosticSeverity.Note, "A description that isn't read");
+
+    /// <summary>
+    /// A definition of a number other than 1 of a numbered procedure (<c>CREATE PROCEDURE dbo.p;2</c>), which is passed over: a call of
+    /// <c>dbo.p</c> runs number 1, whatever other numbers there are
+    /// (docs/decisions/0213-only-number-1-of-a-numbered-procedure-is-read.md).
+    /// </summary>
+    public static DiagnosticCode NumberNotRead { get; } = new(1025, DiagnosticSeverity.Warning, "A numbered procedure that isn't read");
 }

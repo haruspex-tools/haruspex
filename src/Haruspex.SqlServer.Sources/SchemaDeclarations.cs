@@ -49,6 +49,9 @@ internal sealed class SchemaDeclarations
     /// <summary>Each script's change to each procedure, in the order read (<see cref="Change{T}"/>).</summary>
     public Dictionary<ObjectName, List<Change<Procedure>>> ProcedureChanges { get; } = [];
 
+    /// <summary>Every definition of a number other than 1 of a numbered procedure, wherever it is, in the order read (<see cref="SettleNumbers"/>).</summary>
+    public List<OtherNumber> OtherNumbers { get; } = [];
+
     /// <summary>The functions, each from its <c>CREATE</c> or <c>CREATE OR ALTER</c>.</summary>
     public Dictionary<ObjectName, Function> Functions { get; } = [];
 
@@ -126,7 +129,7 @@ internal sealed class SchemaDeclarations
     public bool IsEmpty =>
         !Diagnostics.Any(d => d.IsError)
         && Tables.Count == 0 && TableChanges.Count == 0 && PeriodDrops.Count == 0 && AddedKeys.Count == 0 && FullTextKeys.Count == 0 && UserTypes.Count == 0
-        && Procedures.Count == 0 && ProcedureChanges.Count == 0 && Functions.Count == 0 && FunctionChanges.Count == 0
+        && Procedures.Count == 0 && ProcedureChanges.Count == 0 && OtherNumbers.Count == 0 && Functions.Count == 0 && FunctionChanges.Count == 0
         && Views.Count == 0 && Synonyms.Count == 0 && ConditionalSynonyms.Count == 0 && Triggers.Count == 0
         && CascadingKeys.Count == 0 && Enforcement.Count == 0 && MaskChanges.Count == 0 && KeyDisables.Count == 0
         && Deployed.Count == 0 && UnreadDeployments.Count == 0 && ExtendedProperties.Count == 0
@@ -245,6 +248,37 @@ internal sealed class SchemaDeclarations
         return synonymsInEffect = result;
     }
 
+    /// <summary>
+    /// Reports each definition of a number other than 1 of a numbered procedure (HAR1025), once every script is read, since any of
+    /// them may define number 1. Called once, for the database whose procedures are described: those of another database it refers
+    /// to are never called by name here, so nothing is said of them.
+    /// </summary>
+    public void SettleNumbers()
+    {
+        if (OtherNumbers.Count == 0)
+            return;
+        var defined = ProceduresInEffect().Select(p => p.Name).ToHashSet();
+        foreach (var other in OtherNumbers)
+        {
+            var lacking = defined.Contains(other.Name) ? "" : $" The source doesn't define number 1, so nothing is known of {other.Name}, and it has no function.";
+            Diagnostics.Add(new Diagnostic(
+                SourceCodes.NumberNotRead,
+                $"{other.Name};{other.Number} isn't read: haruspex reads only number 1 of a numbered procedure, the one a call of {other.Name} runs. Give it a name of its own.{lacking}",
+                other.At));
+        }
+    }
+
+    /// <summary>
+    /// The procedures as the scripts leave them, each marked as numbered where another number of its group was passed over: what is
+    /// set on the group's name is then on every number of it (<see cref="Procedure.Numbered"/>).
+    /// </summary>
+    private IEnumerable<Procedure> ProceduresInEffect()
+    {
+        var numbered = OtherNumbers.Select(o => o.Name).ToHashSet();
+        return DefinitionsInEffect.Modules(Procedures, ProcedureChanges, (procedure, why) => procedure with { Redefinition = why }, alterAloneStands: true)
+            .Select(p => numbered.Contains(p.Name) ? p with { Numbered = true } : p);
+    }
+
     /// <summary>The synonyms <see cref="SettleSynonyms"/> settled, or null before it is called.</summary>
     private List<Synonym>? synonymsInEffect;
 
@@ -311,7 +345,7 @@ internal sealed class SchemaDeclarations
         return new(
             [.. Tables.Values.Select(t => WithFullTextKeys(ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(t, MaskChanges), AddedKeys), Enforcement, KeyDisables)))],
             UserTypes.Values,
-            DefinitionsInEffect.Modules(Procedures, ProcedureChanges, (procedure, why) => procedure with { Redefinition = why }, alterAloneStands: true)
+            ProceduresInEffect()
                 .Select(p => p.Redefinition is null && deployed(p.Name) is { } why ? p with { Redefinition = why } : p),
             DefinitionsInEffect.Modules(Functions, FunctionChanges, (function, why) => function with { Redefinition = why }, alterAloneStands: false)
                 .Select(f => f.Redefinition is null && deployed(f.Name) is { } why ? f with { Redefinition = why } : f),
