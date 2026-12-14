@@ -1015,7 +1015,7 @@ it on the stack of calls.
 
 ## Triggers
 
-`DmlTriggers.cs`. An `AFTER` trigger fires once per statement, rows or not, and its result sets arrive among the caller's
+`FiredTriggers.cs`. An `AFTER` trigger fires once per statement, rows or not, and its result sets arrive among the caller's
 where the statement is (`A_triggers_select_reaches_the_client_even_when_no_row_is_affected`). SQL Server allows this unless
 the server's `disallow results from triggers` option is on, and it is off by default
 (`Results_from_triggers_are_allowed_by_default`). The feature is deprecated, but not removed, and the option is the server
@@ -1035,14 +1035,15 @@ Which triggers a write may fire is followed transitively, each step observed:
 | a synonym | those of its object, followed like a write to it (`A_write_through_a_synonym_fires_the_triggers_of_its_table`); an object outside the project is warned of, naming both |
 | a `DELETE` or `UPDATE` of a table that foreign keys reference with an action (`ON DELETE CASCADE`, `SET NULL`, `SET DEFAULT`, or `ON UPDATE` ones) | the `DELETE` and `UPDATE` triggers of the referencing table (`A_cascading_delete_fires_the_triggers_of_the_referencing_table`), from `CREATE TABLE` or `ALTER TABLE … ADD` |
 | inside a trigger, its own writes and calls | followed the same way (`A_triggers_own_dml_fires_other_triggers_whose_results_reach_the_client`): nested triggers are on by default |
+| inside a trigger or a procedure it calls, a statement that defines a permanent table or an index | the DDL triggers that cover its event (`A_dml_triggers_own_ddl_fires_a_ddl_trigger_whose_results_reach_the_caller`), each followed the same way (`A_ddl_trigger_fires_others_by_its_own_ddl_and_writes`) |
 
 Every trigger reachable is checked, which is more than fire; that only claims less. A trigger runs in the session of the
 statement that fired it, so a temporary table it changes is the procedure's
 (`A_trigger_changes_the_temporary_table_of_the_procedure_whose_write_fires_it`): after the write, each temporary table a
 reachable trigger, or a procedure it calls, may write, alter or drop is unknown (`Walker.Triggered`). A trigger **may return results**
 unless every statement in it, at any depth, is one known to return none: control flow, declarations and assignments
-(`SELECT @v = …` included), `PRINT`, `RAISERROR`, `THROW`, transactions, `SET` options, temporary tables and indexes,
-`TRUNCATE`, cursor statements with `FETCH … INTO`, writes (each followed as above, with no `OUTPUT` without `INTO`), and
+(`SELECT @v = …` included), `PRINT`, `RAISERROR`, `THROW`, transactions, `SET` options, the statements that make, alter or
+drop a table or an index (each followed to the DDL triggers it fires), `TRUNCATE`, cursor statements with `FETCH … INTO`, writes (each followed as above, with no `OUTPUT` without `INTO`), and
 calls of the project's procedures, read the same way. A `SELECT` that returns rows, a `FETCH` without `INTO`, dynamic SQL, a
 system procedure, a CLR trigger or procedure, and any other statement (`WAITFOR`, `DBCC`, …) count. A trigger's `SELECT`
 that defines a cursor returns nothing.
@@ -1051,8 +1052,18 @@ that defines a cursor returns nothing.
 which would make every procedure that writes a table of another database unknown, but haruspex warns, once per table: the
 CLI writes `file:line:column: warning HAR2101: … is written here but is not defined in the project, …`. The same goes for a table
 of another database, a synonym for an object outside the project, and a table a view reads that the project does not
-define. DDL triggers are not read: no
-write fires them, and the walk stops at a DDL statement, which does ("Flow statements"). A trigger disabled by `DISABLE TRIGGER` is still counted, which only claims less.
+define. A trigger disabled by `DISABLE TRIGGER` is still counted, which only claims less.
+
+**DDL triggers.** Which event a statement raises is one answer, `DdlStatements.cs`, for every body: `CREATE`, `ALTER` and `DROP`
+of a permanent table or its index raise the event of that name, `SELECT … INTO` a permanent table raises `CREATE_TABLE`, and the
+same of a temporary table, local or global, raise none
+(`A_statement_raises_the_ddl_event_it_is_said_to_and_one_of_a_temporary_table_raises_none`). A statement it doesn't know counts as
+one that may raise any. Which triggers cover an event is read with the trigger, its event groups included. A DDL trigger may
+return results by the same rule as any other, and an unqualified table in one is looked for in `dbo`, whoever runs the statement
+(`An_unqualified_table_in_a_ddl_trigger_is_looked_for_in_dbo`). One `ON ALL SERVER` always counts as one that may: it runs in
+`master`, so the names in it are not the project's. A statement on a table named in another database fires that database's
+triggers, not this one's (`A_table_of_another_database_fires_none_of_this_databases_ddl_triggers`), so it counts too. The walk
+itself still stops at a DDL statement in a procedure ("Flow statements").
 
 ## Cursors
 

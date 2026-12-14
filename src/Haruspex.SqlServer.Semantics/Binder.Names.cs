@@ -29,6 +29,25 @@ public sealed partial class Binder
     }
 
     /// <summary>
+    /// Whether a name written as a table means one of a database, rather than a temporary one, local or global, which is in
+    /// <c>tempdb</c> whatever its other parts say (<see cref="Temporary(SchemaObjectName)"/>).
+    /// </summary>
+    /// <param name="name">The name as written.</param>
+    public static bool IsPermanent(SchemaObjectName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return !name.BaseIdentifier.Value.StartsWith('#');
+    }
+
+    /// <summary>Whether a name says which database its object is in, which may be another than the one the statement runs in.</summary>
+    /// <param name="name">The name as written; a temporary table's is not asked about.</param>
+    public static bool NamesDatabase(SchemaObjectName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return name.DatabaseIdentifier is not null;
+    }
+
+    /// <summary>
     /// The local temporary table a write's target names (<see cref="Temporary(SchemaObjectName)"/>), when it is written as a
     /// table's name rather than a table variable or a function; null otherwise. An alias a FROM clause gives may share the name, so
     /// a caller asks this only of a write without one.

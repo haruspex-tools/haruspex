@@ -8,7 +8,7 @@ using Microsoft.SqlServer.TransactSql.ScriptDom;
 namespace Haruspex.SqlServer.Inference;
 
 /// <summary>
-/// Whether the triggers a write fires may return result sets. A trigger's result sets arrive in the caller's
+/// Whether the triggers a statement fires may return result sets. A trigger's result sets arrive in the caller's
 /// stream where the statement is, even when no row is affected, and SQL Server allows them unless the server's
 /// <c>disallow results from triggers</c> option is on, which it is not by default (observed in <c>DmlObservationTests</c>;
 /// README.md in this folder, "Triggers"). So a statement that fires a trigger of the project that may return results
@@ -20,7 +20,8 @@ namespace Haruspex.SqlServer.Inference;
 /// Which triggers fire is followed transitively, each step observed: the triggers on the table for the statement's events
 /// (an <c>INSTEAD OF</c> one included); for a view, its <c>INSTEAD OF</c> triggers, and for the events none covers, the
 /// tables it reads; for a delete or update, the triggers of the tables whose foreign keys cascade from it; and each
-/// trigger's own writes and calls. Every reachable trigger is checked, a superset of those that fire, which claims less.
+/// trigger's own writes and calls; and for a statement in one that defines a permanent table or an index, the DDL triggers that
+/// cover its event (<see cref="DdlStatements"/>). Every reachable trigger is checked, a superset of those that fire, which claims less.
 /// </para>
 /// <para>
 /// A trigger may return results unless every statement in it is known not to: a list kept short on purpose. A
@@ -28,7 +29,7 @@ namespace Haruspex.SqlServer.Inference;
 /// anything but a procedure of the project (which is read the same way), and any statement not on the list count.
 /// </para>
 /// </remarks>
-internal sealed class DmlTriggers(DatabaseModel model, List<Diagnostic> warnings)
+internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnings)
 {
     private readonly HashSet<string> warned = new(StringComparer.OrdinalIgnoreCase);
 
@@ -40,7 +41,7 @@ internal sealed class DmlTriggers(DatabaseModel model, List<Diagnostic> warnings
     /// <param name="binder">The binder of the body the write is in, which resolves its names.</param>
     /// <param name="events">The statements the write is, for triggers: a MERGE is each of its actions.</param>
     /// <param name="at">Where the write is.</param>
-    public (UnknownShape? Why, IReadOnlyList<Trigger> Reached) Check(DmlTarget target, Binder binder, DmlEvents events, SourceLocation at)
+    public (UnknownShape? Why, IReadOnlyList<FiredTrigger> Reached) Check(DmlTarget target, Binder binder, DmlEvents events, SourceLocation at)
     {
         var visited = new HashSet<Visit>();
         foreach (var written in target.Objects)
@@ -116,8 +117,8 @@ internal sealed class DmlTriggers(DatabaseModel model, List<Diagnostic> warnings
         var remaining = events;
         foreach (var trigger in model.TriggersOn(name).Where(t => (t.Events & events) != 0))
         {
-            visited.Add(new TriggerVisit(trigger));
-            if (Returns(trigger, visited) is { } why)
+            visited.Add(new TriggerVisit(new FiredTrigger(trigger.Name.ToString(), trigger.Span, trigger.Body)));
+            if (Returns(trigger.Body, trigger.Span, SchemaSearch.Within(trigger), visited) is { } why)
                 return $"fires the trigger {trigger.Name} on {name} ({trigger.Span}), which {why}";
 
             // On a view, INSTEAD OF runs in place of the statement, so the tables underneath are written only by what it does.
@@ -159,9 +160,9 @@ internal sealed class DmlTriggers(DatabaseModel model, List<Diagnostic> warnings
     }
 
     /// <summary>Why a trigger may return result sets, as words; null when every statement in it is known to return none.</summary>
-    private string? Returns(Trigger trigger, HashSet<Visit> visited) => trigger.Body switch
+    private string? Returns(ModuleBody trigger, SourceSpan span, SchemaSearch within, HashSet<Visit> visited) => trigger switch
     {
-        SqlBody body => Statements(body.Statements, new Binder(model, trigger.Span, SchemaSearch.Within(trigger)), trigger.Span, visited),
+        SqlBody body => Statements(body.Statements, new Binder(model, span, within), span, visited),
         EncryptedBody => "is encrypted, and the source holds a placeholder, not its text",
         ClrBody or NoBody => "is a CLR trigger, whose code is not in the project",
     };
@@ -173,7 +174,7 @@ internal sealed class DmlTriggers(DatabaseModel model, List<Diagnostic> warnings
         foreach (var statement in found.Statements)
         {
             var at = where.At(statement);
-            if (Statement(statement, found.CursorQueries, binder, at, visited) is { } why)
+            if ((Statement(statement, found.CursorQueries, binder, at, visited) ?? Fires(statement, at, visited)) is { } why)
                 return why;
         }
 
@@ -206,6 +207,46 @@ internal sealed class DmlTriggers(DatabaseModel model, List<Diagnostic> warnings
                 or WaitForStatement { WaitForOption: WaitForOption.Delay or WaitForOption.Time } => null,
             _ => $"runs {statement.ScriptTokenStream[statement.FirstTokenIndex].Text.ToUpperInvariant()} at {at}, which is not known to return no result set",
         };
+    }
+
+    /// <summary>
+    /// How a statement fires a DDL trigger that may return results, as words; null when it fires none. A trigger of the database
+    /// fires for what is done to the database's own objects, so one named in another database may fire triggers that aren't known.
+    /// </summary>
+    private string? Fires(TSqlStatement statement, SourceLocation at, HashSet<Visit> visited)
+    {
+        var runs = $"runs {statement.ScriptTokenStream[statement.FirstTokenIndex].Text.ToUpperInvariant()} at {at}";
+        if (DdlStatements.Raised(statement) is not var (events, objects))
+            return $"{runs}, and which DDL triggers that fires is not known";
+        if (objects.FirstOrDefault(Binder.NamesDatabase) is { } elsewhere)
+            return $"{runs} of {FragmentText.OneLine(elsewhere)}, in a database it names, whose DDL triggers are not known";
+        return Fires(events, visited) is { } why ? $"{runs}, which {why}" : null;
+    }
+
+    /// <summary>
+    /// How one of these events fires a DDL trigger that may return results, as words; null when none covers them, or none that does
+    /// may return any.
+    /// </summary>
+    /// <remarks>
+    /// One on the server counts as one that may, whichever of the source's databases declares it: it runs in <c>master</c>, so the
+    /// names in it are not the project's, and what it does is not followed. An unqualified name in one on the database is looked for
+    /// in <c>dbo</c>, whoever runs the statement (observed: An_unqualified_table_in_a_ddl_trigger_is_looked_for_in_dbo).
+    /// </remarks>
+    private string? Fires(DdlEvents events, HashSet<Visit> visited)
+    {
+        var onServer = model.Databases.Values.Prepend(model).SelectMany(d => d.DdlTriggers).FirstOrDefault(t => t.OnServer && (t.Events & events) != 0);
+        if (onServer is not null)
+            return $"fires the DDL trigger {onServer.Name} on the server ({onServer.Span}), which runs in master, where what it does is not followed";
+        foreach (var trigger in model.DdlTriggers.Where(t => !t.OnServer && (t.Events & events) != 0))
+        {
+            if (visited.Add(new TriggerVisit(new FiredTrigger(trigger.Name, trigger.Span, trigger.Body)))
+                && Returns(trigger.Body, trigger.Span, SchemaSearch.Within("dbo"), visited) is { } why)
+            {
+                return $"fires the DDL trigger {trigger.Name} ({trigger.Span}), which {why}";
+            }
+        }
+
+        return null;
     }
 
     private string? Write(DataModificationSpecification spec, FromClause? from, WithCtesAndXmlNamespaces? with, DmlEvents events, Binder binder, SourceLocation at, HashSet<Visit> visited)
@@ -307,5 +348,5 @@ internal sealed class DmlTriggers(DatabaseModel model, List<Diagnostic> warnings
     private sealed record CallVisit(ObjectName Procedure) : Visit;
 
     /// <summary>A trigger reached, which may fire.</summary>
-    private sealed record TriggerVisit(Trigger Trigger) : Visit;
+    private sealed record TriggerVisit(FiredTrigger Trigger) : Visit;
 }

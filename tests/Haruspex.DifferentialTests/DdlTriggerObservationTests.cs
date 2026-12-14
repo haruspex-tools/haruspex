@@ -1,7 +1,9 @@
 using System.Globalization;
 using Haruspex.DifferentialTests.Server;
+using Haruspex.SqlServer.Inference;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Syntax;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.DifferentialTests;
 
@@ -46,4 +48,97 @@ public class DdlTriggerObservationTests(SqlServerFixture server)
         Assert.Equal(Followed.Keys.Order(StringComparer.Ordinal), listed.Select(e => e.Name).Where(Followed.ContainsKey).Order(StringComparer.Ordinal));
         Assert.Equal([], listed.Where(e => DdlEventTypes.Covered(e.Type) != Below(e.Type, e.Name)).Select(e => $"{e.Type} {e.Name} covers {Below(e.Type, e.Name)}, not {DdlEventTypes.Covered(e.Type)}"));
     }
+
+    /// <summary>A DDL trigger for every event of the database, which returns the name of the one that fired it.</summary>
+    private const string Listening = "CREATE TRIGGER obs_seen ON DATABASE FOR DDL_DATABASE_LEVEL_EVENTS AS SELECT EVENTDATA().value('(/EVENT_INSTANCE/EventType)[1]', 'nvarchar(100)') AS fired;";
+
+    private static readonly string[] Kites =
+    [
+        "CREATE TABLE dbo.obs_kite (id int NOT NULL PRIMARY KEY, span int NOT NULL, CONSTRAINT ck_obs_kite_span CHECK (span > 0));",
+        "CREATE TABLE dbo.obs_shelf (id int NOT NULL);",
+        "CREATE PROCEDURE dbo.obs_index_kites AS CREATE INDEX ix_obs_span ON dbo.obs_kite (span);",
+    ];
+
+    [Theory]
+    [InlineData("CREATE TABLE dbo.obs_made (id int); DROP TABLE dbo.obs_made;", "fired: CREATE_TABLE | fired: DROP_TABLE | a: 1")]
+    [InlineData("ALTER TABLE dbo.obs_kite ADD extra int;", "fired: ALTER_TABLE | a: 1")]
+    [InlineData("SELECT id INTO dbo.obs_copied FROM inserted;", "fired: CREATE_TABLE | a: 1")]
+    [InlineData("EXEC dbo.obs_index_kites;", "fired: CREATE_INDEX | a: 1")]
+    public async Task A_dml_triggers_own_ddl_fires_a_ddl_trigger_whose_results_reach_the_caller(string body, string expected) =>
+        Assert.Equal(expected, await Run(
+            [
+                .. Kites,
+                $"CREATE TRIGGER dbo.obs_shelf_made ON dbo.obs_shelf AFTER INSERT AS {body}",
+                "CREATE PROCEDURE dbo.obs_p AS INSERT INTO dbo.obs_shelf (id) VALUES (1); SELECT 1 AS a;",
+                Listening,
+            ],
+            "EXEC dbo.obs_p"));
+
+    [Theory]
+    [InlineData("CREATE TABLE dbo.obs_made (id int NOT NULL PRIMARY KEY, n int, INDEX ix_obs_n (n));", "CREATE_TABLE")]
+    [InlineData("SELECT id INTO dbo.obs_made FROM dbo.obs_kite;", "CREATE_TABLE")]
+    [InlineData("ALTER TABLE dbo.obs_kite ADD extra int;", "ALTER_TABLE")]
+    [InlineData("ALTER TABLE dbo.obs_kite ALTER COLUMN span bigint NOT NULL;", "ALTER_TABLE", "ALTER TABLE dbo.obs_kite DROP CONSTRAINT ck_obs_kite_span;")]
+    [InlineData("ALTER TABLE dbo.obs_kite DROP CONSTRAINT ck_obs_kite_span;", "ALTER_TABLE")]
+    [InlineData("ALTER TABLE dbo.obs_kite NOCHECK CONSTRAINT ck_obs_kite_span;", "ALTER_TABLE")]
+    [InlineData("ALTER TABLE dbo.obs_kite WITH CHECK CHECK CONSTRAINT ALL;", "ALTER_TABLE")]
+    [InlineData("ALTER TABLE dbo.obs_kite DISABLE TRIGGER ALL;", "ALTER_TABLE")]
+    [InlineData("ALTER TABLE dbo.obs_kite REBUILD;", "ALTER_TABLE")]
+    [InlineData("DROP TABLE dbo.obs_shelf;", "DROP_TABLE")]
+    [InlineData("CREATE INDEX ix_obs_span ON dbo.obs_kite (span);", "CREATE_INDEX")]
+    [InlineData("CREATE COLUMNSTORE INDEX ix_obs_span ON dbo.obs_kite (span);", "CREATE_INDEX")]
+    [InlineData("ALTER INDEX ALL ON dbo.obs_kite REBUILD;", "ALTER_INDEX")]
+    [InlineData("DROP INDEX ix_obs_id ON dbo.obs_shelf;", "DROP_INDEX", "CREATE INDEX ix_obs_id ON dbo.obs_shelf (id);")]
+    [InlineData("TRUNCATE TABLE dbo.obs_kite;", "")]
+    [InlineData("INSERT INTO dbo.obs_shelf (id) VALUES (1); UPDATE dbo.obs_shelf SET id = 2; DELETE FROM dbo.obs_shelf; MERGE dbo.obs_shelf AS s USING (VALUES (1)) AS v (id) ON s.id = v.id WHEN NOT MATCHED THEN INSERT (id) VALUES (v.id);", "")]
+    [InlineData("CREATE TABLE #t (id int NOT NULL); ALTER TABLE #t ADD n int; CREATE INDEX ix ON #t (n); ALTER INDEX ix ON #t REBUILD; DROP INDEX ix ON #t; ALTER TABLE #t NOCHECK CONSTRAINT ALL; DROP TABLE #t;", "")]
+    [InlineData("CREATE TABLE ##obs_t (id int NOT NULL); ALTER TABLE ##obs_t ADD n int; CREATE INDEX ix ON ##obs_t (n); ALTER INDEX ix ON ##obs_t REBUILD; DROP INDEX ix ON ##obs_t; DROP TABLE ##obs_t;", "")]
+    [InlineData("SELECT id INTO #t FROM dbo.obs_kite; SELECT id INTO ##obs_t FROM dbo.obs_kite; DROP TABLE #t, ##obs_t;", "")]
+    public async Task A_statement_raises_the_ddl_event_it_is_said_to_and_one_of_a_temporary_table_raises_none(string statement, string expected, string? before = null)
+    {
+        var fired = await Run([.. Kites, .. before is null ? Array.Empty<string>() : [before], Listening], statement);
+
+        Assert.Equal(expected.Length == 0 ? "" : $"fired: {expected}", fired);
+        Assert.Equal(expected, string.Join(", ", Raised(statement)));
+    }
+
+    /// <summary>The events haruspex says the statements of a batch raise, by the server's names.</summary>
+    private static IEnumerable<string> Raised(string batch)
+    {
+        var parsed = (TSqlScript)new TSql170Parser(initialQuotedIdentifiers: true).Parse(new StringReader(batch), out var errors);
+        Assert.Empty(errors);
+        var raised = parsed.Batches.SelectMany(b => b.Statements).Select(DdlStatements.Raised).ToList();
+        Assert.DoesNotContain(null, raised);
+        return Followed.Where(f => raised.Any(r => r!.Value.Events == f.Value)).Select(f => f.Key);
+    }
+
+    [Fact]
+    public async Task A_table_of_another_database_fires_none_of_this_databases_ddl_triggers() =>
+        Assert.Equal("fired: DROP_TABLE", await Run([.. Kites, Listening], "CREATE TABLE tempdb.dbo.obs_ddl_elsewhere (id int); DROP TABLE tempdb.dbo.obs_ddl_elsewhere; DROP TABLE dbo.obs_shelf;"));
+
+    [Fact]
+    public async Task An_unqualified_table_in_a_ddl_trigger_is_looked_for_in_dbo() =>
+        // The procedure and the table altered are another schema's, which has a table of the name too.
+        Assert.Equal("dbo,own: 1,0", await Run(
+            [
+                "CREATE SCHEMA obs_loft;",
+                "CREATE TABLE obs_loft.box (id int NOT NULL);",
+                "CREATE TABLE obs_loft.note (id int NOT NULL);",
+                "CREATE TABLE dbo.note (id int NOT NULL);",
+                "CREATE TRIGGER obs_noted ON DATABASE FOR ALTER_TABLE AS INSERT INTO note (id) VALUES (1);",
+                "CREATE PROCEDURE obs_loft.obs_p AS ALTER TABLE obs_loft.box ADD n int;",
+                "EXEC obs_loft.obs_p;",
+            ],
+            "SELECT (SELECT COUNT(*) FROM dbo.note) AS dbo, (SELECT COUNT(*) FROM obs_loft.note) AS own"));
+
+    [Fact]
+    public async Task A_ddl_trigger_fires_others_by_its_own_ddl_and_writes() =>
+        Assert.Equal("fired: CREATE_INDEX | noted: 1", await Run(
+            [
+                .. Kites,
+                "CREATE TRIGGER obs_altered ON DATABASE FOR ALTER_TABLE AS EXEC dbo.obs_index_kites; INSERT INTO dbo.obs_shelf (id) VALUES (1);",
+                "CREATE TRIGGER obs_indexed ON DATABASE FOR CREATE_INDEX AS SELECT 'CREATE_INDEX' AS fired;",
+                "CREATE TRIGGER dbo.obs_shelf_noted ON dbo.obs_shelf AFTER INSERT AS SELECT 1 AS noted;",
+            ],
+            "ALTER TABLE dbo.obs_kite ADD extra int;"));
 }

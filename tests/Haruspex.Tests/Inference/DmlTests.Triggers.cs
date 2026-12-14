@@ -252,6 +252,84 @@ public partial class DmlTests
         Assert.Single(Results(doc));
     }
 
+    [Theory]
+    [InlineData("CREATE TABLE dbo.made (id int); DROP TABLE dbo.made;", "CREATE_TABLE")]
+    [InlineData("CREATE TABLE dbo.made (id int); DROP TABLE dbo.made;", "DROP_TABLE")]
+    [InlineData("ALTER TABLE dbo.note ADD extra int;", "ALTER_TABLE")]
+    [InlineData("ALTER TABLE dbo.note NOCHECK CONSTRAINT ALL;", "DDL_TABLE_EVENTS")]
+    [InlineData("SELECT id INTO dbo.copied FROM inserted;", "CREATE_TABLE")]
+    [InlineData("SELECT id INTO ##copied FROM inserted; CREATE INDEX ix ON dbo.note (text);", "CREATE_INDEX")]
+    [InlineData("ALTER INDEX ALL ON dbo.note REBUILD;", "DDL_INDEX_EVENTS")]
+    [InlineData("DROP INDEX ix ON dbo.note;", "DROP_INDEX")]
+    [InlineData("EXEC dbo.index_notes;", "DDL_DATABASE_LEVEL_EVENTS")]
+    public void A_triggers_own_ddl_is_followed_to_the_ddl_triggers_it_fires(string statement, string events)
+    {
+        // Observed: A_dml_triggers_own_ddl_fires_a_ddl_trigger_whose_results_reach_the_caller.
+        IrDocument Of(string body) => Doc(
+            ("trigger", $"CREATE TRIGGER dbo.item_made ON dbo.item AFTER INSERT AS {statement}"),
+            ("index", "CREATE PROCEDURE dbo.index_notes AS CREATE INDEX ix ON dbo.note (text);"),
+            ("ddl", $"CREATE TRIGGER seen ON DATABASE FOR {events} AS {body}"),
+            ("p", "CREATE PROCEDURE dbo.p AS INSERT INTO dbo.item (id) VALUES (1); SELECT 1 AS a;"));
+
+        var unknown = ResultsUnknown(Of("SELECT 1 AS fired;"));
+        Assert.Equal(IrUnknownReason.TriggerResults, unknown.Reason);
+        Assert.Contains("DDL trigger seen", unknown.Detail, StringComparison.Ordinal);
+        Assert.Single(Results(Of("INSERT INTO dbo.note (text) VALUES (N'seen');")));
+    }
+
+    [Theory]
+    [InlineData("CREATE TABLE #made (id int); ALTER TABLE #made ADD more int; CREATE INDEX ix ON #made (id); DROP INDEX ix ON #made; DROP TABLE #made;")]
+    [InlineData("CREATE TABLE ##made (id int); DROP TABLE ##made;")]
+    [InlineData("SELECT id INTO #made FROM inserted;")]
+    [InlineData("TRUNCATE TABLE dbo.note;")]
+    [InlineData("CREATE TABLE dbo.made (id int);")]
+    public void A_triggers_own_ddl_that_fires_no_ddl_trigger_adds_nothing(string statement)
+    {
+        // Observed: A_statement_raises_the_ddl_event_it_is_said_to_and_one_of_a_temporary_table_raises_none. The last raises
+        // CREATE_TABLE, which neither trigger is for.
+        var doc = Doc(
+            ("trigger", $"CREATE TRIGGER dbo.item_made ON dbo.item AFTER INSERT AS {statement}"),
+            ("tables", statement.Contains("dbo.made", StringComparison.Ordinal) ? "CREATE TRIGGER seen ON DATABASE FOR ALTER_TABLE, DDL_INDEX_EVENTS AS SELECT 1 AS fired;" : "CREATE TRIGGER seen ON DATABASE FOR DDL_DATABASE_LEVEL_EVENTS AS SELECT 1 AS fired;"),
+            ("p", "CREATE PROCEDURE dbo.p AS INSERT INTO dbo.item (id) VALUES (1); SELECT 1 AS a;"));
+
+        Assert.Single(Results(doc));
+    }
+
+    [Theory]
+    [InlineData("CREATE TRIGGER seen ON DATABASE WITH ENCRYPTION FOR CREATE_TABLE AS PRINT 'made';", true)]
+    [InlineData("CREATE TRIGGER seen ON ALL SERVER FOR CREATE_TABLE AS PRINT 'made';", false)]
+    [InlineData("CREATE TRIGGER seen ON ALL SERVER FOR DROP_TABLE AS PRINT 'made';", true)]
+    [InlineData("CREATE TRIGGER seen ON DATABASE FOR CREATE_TABLE AS CREATE TABLE dbo.again (id int);", true)]
+    [InlineData("CREATE TRIGGER seen ON DATABASE FOR CREATE_TABLE AS ALTER TABLE dbo.note ADD more int; \nGO\n CREATE TRIGGER loud ON DATABASE FOR ALTER_TABLE AS SELECT 1 AS fired;", false)]
+    [InlineData("CREATE TRIGGER seen ON DATABASE FOR CREATE_TABLE AS INSERT INTO note (text) VALUES (N'made');\nGO\nCREATE TRIGGER dbo.note_loud ON dbo.note AFTER INSERT AS SELECT 1 AS fired;", false)]
+    public void What_a_ddl_trigger_returns_is_followed_unless_it_is_on_the_server(string ddl, bool known)
+    {
+        // A server's trigger runs in master, so what it does is not followed. Observed of the rest:
+        // A_ddl_trigger_fires_others_by_its_own_ddl_and_writes, An_unqualified_table_in_a_ddl_trigger_is_looked_for_in_dbo.
+        var doc = Doc(
+            ("trigger", "CREATE TRIGGER dbo.item_made ON dbo.item AFTER INSERT AS CREATE TABLE dbo.made (id int);"),
+            ("ddl", ddl),
+            ("p", "CREATE PROCEDURE dbo.p AS INSERT INTO dbo.item (id) VALUES (1); SELECT 1 AS a;"));
+
+        if (known)
+            Assert.Single(Results(doc));
+        else
+            Assert.Equal(IrUnknownReason.TriggerResults, ResultsUnknown(doc).Reason);
+    }
+
+    [Fact]
+    public void A_triggers_ddl_in_another_database_is_not_followed()
+    {
+        // That database's own DDL triggers fire, not this one's (observed: A_table_of_another_database_fires_none_of_this_databases_ddl_triggers).
+        var doc = Doc(
+            ("trigger", "CREATE TRIGGER dbo.item_made ON dbo.item AFTER INSERT AS CREATE TABLE other_db.dbo.made (id int);"),
+            ("p", "CREATE PROCEDURE dbo.p AS INSERT INTO dbo.item (id) VALUES (1); SELECT 1 AS a;"));
+
+        var unknown = ResultsUnknown(doc);
+        Assert.Equal(IrUnknownReason.TriggerResults, unknown.Reason);
+        Assert.Contains("other_db.dbo.made", unknown.Detail, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_table_outside_the_project_is_written_with_one_warning()
     {

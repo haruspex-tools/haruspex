@@ -391,7 +391,8 @@ such prefix, which is what a `CATCH` block starts from.
   iteration in `FunctionSummaries.Solve`.
 - `ViewSummaries`: views, read once per way of reading them (`ViewSummaries.Read`), and table-valued functions, read once
   per set of arguments (`ViewSummaries.Function`).
-- `DmlTriggers`: whether the triggers a write fires may return result sets, followed through cascades and other triggers.
+- `FiredTriggers`: whether the triggers a write fires may return result sets, followed through cascades and other triggers, and
+  through the DDL triggers that what they run fires.
 - `ProcedureCalls`: following `EXEC`, the cache of walks, and the fixed point for procedures that call themselves.
 - `ResultTrack`: result sets as positions; `CallContext`: what a callee is walked from.
 - The rules each relies on are in [the Inference README](../../src/Haruspex.SqlServer.Inference/README.md), "Calls",

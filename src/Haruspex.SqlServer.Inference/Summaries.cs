@@ -10,7 +10,7 @@ namespace Haruspex.SqlServer.Inference;
 /// What every body of a document may ask about the objects it reads or calls, worked out once per document: what each scalar
 /// function returns (<see cref="FunctionSummaries"/>), what each view and each call of a table-valued function holds
 /// (<see cref="ViewSummaries"/>), what each call of a procedure does (<see cref="ProcedureCalls"/>), and what the triggers a
-/// write fires may return (<see cref="DmlTriggers"/>); with the bindings every body shares. The guide's chapter
+/// write fires may return (<see cref="FiredTriggers"/>); with the bindings every body shares. The guide's chapter
 /// <c>docs/internals/07-summaries-and-recursion.md</c> explains summaries.
 /// </summary>
 /// <remarks>
@@ -20,7 +20,7 @@ namespace Haruspex.SqlServer.Inference;
 /// </remarks>
 /// <param name="model">The model the document is inferred from.</param>
 /// <param name="declarations">The results declared for procedures whose results can't be inferred.</param>
-/// <param name="warnings">Where this run of inference adds what could not be checked, once each (<see cref="DmlTriggers"/>); the run returns them.</param>
+/// <param name="warnings">Where this run of inference adds what could not be checked, once each (<see cref="FiredTriggers"/>); the run returns them.</param>
 /// <param name="session">The options the callers' connections are declared to set.</param>
 /// <param name="columns">The columns declared to hold JSON of a schema.</param>
 /// <param name="endpoints">The external REST endpoints declared to send a response of a schema.</param>
@@ -90,7 +90,7 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public Bindings Bindings { get; } = new(model);
 
     /// <summary>What the triggers a write fires may return, shared by every walk so that each gap is warned of once.</summary>
-    public DmlTriggers Triggers { get; } = new(model, warnings);
+    public FiredTriggers Triggers { get; } = new(model, warnings);
 
     private readonly Dictionary<SourceLocation, Diagnostic> jsonText = [];
 
@@ -172,6 +172,6 @@ internal sealed class Summaries(DatabaseModel model, IReadOnlyDictionary<ObjectN
     public IReadOnlySet<LocalName> TempWrites(ObjectName name) => procedures.TempWrites(name);
 
     /// <summary>The temporary tables a trigger, or any procedure it calls, may change (<see cref="ProcedureCalls.TempWrites(TSqlFragment, SourceSpan)"/>).</summary>
-    public IReadOnlySet<LocalName> TempWrites(Trigger trigger) =>
+    public IReadOnlySet<LocalName> TempWrites(FiredTrigger trigger) =>
         trigger.Body is SqlBody { Statements: var body } ? procedures.TempWrites(body, trigger.Span) : [];
 }

@@ -15,7 +15,7 @@ internal sealed partial class Walker
     /// <summary>
     /// A write: <c>INSERT</c>, <c>UPDATE</c>, <c>DELETE</c> or <c>MERGE</c>, of any target. It returns no result set
     /// (observed: Dml_on_a_permanent_table_returns_no_result_set) unless it has an <c>OUTPUT</c> without <c>INTO</c>, or fires
-    /// a trigger that may return one (<see cref="DmlTriggers"/>), which makes the procedure's results unknown. What it does to
+    /// a trigger that may return one (<see cref="FiredTriggers"/>), which makes the procedure's results unknown. What it does to
     /// a temporary table is <paramref name="write"/>'s; a temporary table it changes through a CTE becomes unknown.
     /// </summary>
     /// <param name="statement">The statement.</param>

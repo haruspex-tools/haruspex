@@ -22,6 +22,7 @@ charindex
 checkident
 clob
 collationproperty
+columnstore
 columnproperty
 connectionproperty
 containstable

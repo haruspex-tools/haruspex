@@ -87,7 +87,7 @@ internal sealed partial class Walker
         if (written.Unmodelled is not null || (written.Direct is not null && (spec.OutputClause is not null || spec.OutputIntoClause is not null)))
             return Blocked(insert);
 
-        // Into a permanent table: what its triggers may return (DmlTriggers), then the rows of its OUTPUT, if it has one.
+        // Into a permanent table: what its triggers may return (FiredTriggers), then the rows of its OUTPUT, if it has one.
         var (fired, reached) = followsCalls ? summaries.Triggers.Check(written, binder, DmlEvents.Insert, at) : (null, []);
         if (fired is not null)
         {
@@ -397,11 +397,11 @@ internal sealed partial class Walker
     }
 
     /// <summary>
-    /// The state after the triggers a write may fire (<see cref="DmlTriggers.Check"/>) have run: each temporary table one of them,
+    /// The state after the triggers a write may fire (<see cref="FiredTriggers.Check"/>) have run: each temporary table one of them,
     /// or a procedure it calls, may write, alter or drop is unknown, since a trigger runs in the session that fired it, so its
     /// <c>#t</c> is the procedure's (observed: A_trigger_changes_the_temporary_table_of_the_procedure_whose_write_fires_it).
     /// </summary>
-    private FlowState Triggered(FlowState state, IReadOnlyList<Trigger> reached, SourceLocation at)
+    private FlowState Triggered(FlowState state, IReadOnlyList<FiredTrigger> reached, SourceLocation at)
     {
         foreach (var trigger in reached)
         {
