@@ -330,6 +330,79 @@ public partial class DmlTests
         Assert.Contains("other_db.dbo.made", unknown.Detail, StringComparison.Ordinal);
     }
 
+    /// <summary>A project whose write to dbo.item fires a trigger, and what else the trigger needs.</summary>
+    private static IrDocument Fires(string trigger, string procedure) => Doc(
+        ("trigger", $"CREATE TRIGGER dbo.item_set ON dbo.item AFTER INSERT AS {trigger}"),
+        ("again", "CREATE PROCEDURE dbo.again AS ROLLBACK; BEGIN TRANSACTION;"),
+        ("note", "CREATE TRIGGER dbo.note_set ON dbo.note AFTER INSERT AS EXEC dbo.again;"),
+        ("p", $"CREATE PROCEDURE dbo.p @id int AS {procedure}"));
+
+    /// <summary>A column made NOT NULL before the write, so that one a rollback may have made nullable again is told by its claim.</summary>
+    private const string Tightened = "CREATE TABLE #t (id int NULL); BEGIN TRANSACTION; ALTER TABLE #t ALTER COLUMN id int NOT NULL; ";
+
+    [Theory]
+    [InlineData("ROLLBACK; BEGIN TRANSACTION;", false)]
+    [InlineData("IF 1 = 2 ROLLBACK TRANSACTION;", false)]
+    [InlineData("EXEC dbo.again;", false)]
+    [InlineData("INSERT INTO dbo.note (text) VALUES (N'x');", false)]
+    [InlineData("ROLLBACK TRANSACTION before;", false)]
+    [InlineData("SAVE TRANSACTION mine; ROLLBACK TRANSACTION mine;", false)]
+    [InlineData("COMMIT; BEGIN TRANSACTION;", true)]
+    [InlineData("BEGIN TRANSACTION; COMMIT;", true)]
+    [InlineData("SAVE TRANSACTION mine;", true)]
+    [InlineData("RAISERROR (N'no', 16, 1);", true)]
+    [InlineData("BEGIN TRY THROW 50001, N'no', 1; END TRY BEGIN CATCH PRINT N'caught'; END CATCH;", true)]
+    public void A_trigger_that_may_roll_back_leaves_a_temporary_table_unknown(string trigger, bool known)
+    {
+        // Observed: A_trigger_that_rolls_back_undoes_what_the_procedure_did_to_its_temporary_table, where an error
+        // or a COMMIT undoes nothing. One that rolls back to a savepoint of its own keeps the change, and is not told apart.
+        var after = Fires(trigger, Tightened + "INSERT INTO dbo.item (id) VALUES (1); SELECT t.id FROM #t AS t;");
+        var caught = Fires(trigger, Tightened + "BEGIN TRY INSERT INTO dbo.item (id) VALUES (1); RETURN; END TRY BEGIN CATCH SELECT t.id FROM #t AS t; END CATCH;");
+
+        foreach (var doc in new[] { after, caught })
+        {
+            if (known)
+                Assert.DoesNotContain(doc.Unknowns, u => u.Reason == IrUnknownReason.UnsupportedStatement);
+            else
+                Assert.Contains(doc.Unknowns, u => u.Reason == IrUnknownReason.UnsupportedStatement && u.Detail.Contains("ROLLBACK at", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void A_trigger_that_rolls_back_is_seen_by_the_callers_catch()
+    {
+        var doc = Doc(
+            ("trigger", "CREATE TRIGGER dbo.item_set ON dbo.item AFTER INSERT AS ROLLBACK;"),
+            ("q", "CREATE PROCEDURE dbo.q AS INSERT INTO dbo.item (id) VALUES (1);"),
+            ("p", $"CREATE PROCEDURE dbo.p AS {Tightened}BEGIN TRY EXEC dbo.q; RETURN; END TRY BEGIN CATCH SELECT t.id FROM #t AS t; END CATCH;"));
+
+        Assert.Contains(doc.Unknowns, u => u.Detail.Contains("ROLLBACK at", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("COMMIT;", "BEGIN TRANSACTION; BEGIN TRANSACTION;", "COMMIT;", false)]
+    [InlineData("ROLLBACK; BEGIN TRANSACTION;", "BEGIN TRANSACTION; BEGIN TRANSACTION;", "COMMIT;", false)]
+    [InlineData("PRINT N'x';", "BEGIN TRANSACTION; BEGIN TRANSACTION;", "COMMIT;", true)]
+    [InlineData("COMMIT; BEGIN TRANSACTION;", "BEGIN TRANSACTION;", "", true)]
+    [InlineData("COMMIT;", "BEGIN TRANSACTION; BEGIN TRANSACTION;", "", true)]
+    public void A_trigger_that_ends_a_transaction_leaves_one_open_and_no_more(string trigger, string before, string between, bool held)
+    {
+        // Observed: A_trigger_that_commits_one_of_two_transactions_leaves_the_other_and_raises_no_error. With none left, the row the
+        // guard found is not held for the read.
+        var doc = Fires(trigger, $"""
+            SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+            {before}
+            INSERT INTO dbo.item (id) VALUES (@id + 1);
+            {between}
+            IF NOT EXISTS (SELECT 1 FROM dbo.item AS i WITH (UPDLOCK, HOLDLOCK) WHERE i.id = @id) RETURN;
+            SELECT (SELECT i.qty FROM dbo.item AS i WHERE i.id = @id) AS qty;
+            WHILE @@TRANCOUNT > 0 COMMIT;
+            """);
+
+        var why = Field(doc, "qty").NullableBecause.Select(b => b.Rule);
+        Assert.Equal(!held, why.Contains(IrNullRule.ReadTwice));
+    }
+
     [Fact]
     public void A_table_outside_the_project_is_written_with_one_warning()
     {

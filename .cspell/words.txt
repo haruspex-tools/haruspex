@@ -159,6 +159,7 @@ rowsets
 rowstat
 rowversion
 rtrim
+savepoint
 schemabinding
 semantickeyphrasetable
 semanticsimilaritydetailstable

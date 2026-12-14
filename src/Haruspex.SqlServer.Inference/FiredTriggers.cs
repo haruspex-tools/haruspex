@@ -34,14 +34,13 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     private readonly HashSet<string> warned = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Why a write fires a trigger that may return result sets, or null when none of those it may fire does, with every trigger it
-    /// may fire, at any depth, when none does. Warns, once per name, of each object written that the project does not define.
+    /// What the triggers a write may fire can do, at any depth. Warns, once per name, of each object written that the project does not define.
     /// </summary>
     /// <param name="target">What the write is aimed at.</param>
     /// <param name="binder">The binder of the body the write is in, which resolves its names.</param>
     /// <param name="events">The statements the write is, for triggers: a MERGE is each of its actions.</param>
     /// <param name="at">Where the write is.</param>
-    public (UnknownShape? Why, IReadOnlyList<FiredTrigger> Reached) Check(DmlTarget target, Binder binder, DmlEvents events, SourceLocation at)
+    public Fired Check(DmlTarget target, Binder binder, DmlEvents events, SourceLocation at)
     {
         var visited = new HashSet<Visit>();
         foreach (var written in target.Objects)
@@ -52,12 +51,19 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
             foreach (var name in resolved)
             {
                 if (Reaches(name, events, binder, at, visited) is { } why)
-                    return (new UnknownShape(IrUnknownReason.TriggerResults, $"The write at {at} {why}", at), []);
+                    return Fired.None with { Why = new UnknownShape(IrUnknownReason.TriggerResults, $"The write at {at} {why}", at) };
             }
         }
 
-        return (null, [.. visited.OfType<TriggerVisit>().Select(v => v.Trigger)]);
+        return Followed(visited);
     }
+
+    /// <summary>What triggers that return nothing can do, from every step that followed them.</summary>
+    private static Fired Followed(HashSet<Visit> visited) => new(
+        null,
+        [.. visited.OfType<TriggerVisit>().Select(v => v.Trigger)],
+        visited.OfType<EndVisit>().FirstOrDefault(v => v.RollsBack)?.At,
+        visited.OfType<EndVisit>().Any());
 
     /// <summary>Warns of a name written that resolves to nothing, as written, by its canonical subject (<see cref="Subject(ObjectName)"/>).</summary>
     private void Warn(SchemaObjectName written, SourceLocation at) =>
@@ -174,6 +180,8 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         foreach (var statement in found.Statements)
         {
             var at = where.At(statement);
+            if (statement is RollbackTransactionStatement or CommitTransactionStatement)
+                visited.Add(new EndVisit(at, statement is RollbackTransactionStatement));
             if ((Statement(statement, found.CursorQueries, binder, at, visited) ?? Fires(statement, at, visited)) is { } why)
                 return why;
         }
@@ -349,4 +357,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
 
     /// <summary>A trigger reached, which may fire.</summary>
     private sealed record TriggerVisit(FiredTrigger Trigger) : Visit;
+
+    /// <summary>A statement followed that ends a transaction: a <c>ROLLBACK</c>, of all of it or to a savepoint, or a <c>COMMIT</c>.</summary>
+    private sealed record EndVisit(SourceLocation At, bool RollsBack) : Visit;
 }

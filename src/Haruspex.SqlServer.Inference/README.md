@@ -1040,7 +1040,19 @@ Which triggers a write may fire is followed transitively, each step observed:
 Every trigger reachable is checked, which is more than fire; that only claims less. A trigger runs in the session of the
 statement that fired it, so a temporary table it changes is the procedure's
 (`A_trigger_changes_the_temporary_table_of_the_procedure_whose_write_fires_it`): after the write, each temporary table a
-reachable trigger, or a procedure it calls, may write, alter or drop is unknown (`Walker.Triggered`). A trigger **may return results**
+reachable trigger, or a procedure it calls, may write, alter or drop is unknown (`Walker.Triggered`).
+
+A reachable trigger with a `ROLLBACK`, itself, in a procedure it calls or in a trigger it fires, leaves every temporary table
+unknown, as a `ROLLBACK` in the procedure does: it undoes what the procedure did to them, and the procedure goes on with no error
+when the trigger begins a transaction again, or finds them so in a `CATCH`
+(`A_trigger_that_rolls_back_undoes_what_the_procedure_did_to_its_temporary_table`). One to a savepoint counts, even one of the
+trigger's own, which undoes nothing of the procedure's: the two are not told apart. An error in a trigger, and one it catches,
+undo nothing until the procedure's own `ROLLBACK`, which the walk reads. After a trigger with a `ROLLBACK` or a `COMMIT`, at most
+one of the transactions the body began is known to be open
+(`A_trigger_that_commits_one_of_two_transactions_leaves_the_other_and_raises_no_error`). A procedure called can't do this unseen:
+an `EXEC` that leaves another count of transactions fails (266).
+
+A trigger **may return results**
 unless every statement in it, at any depth, is one known to return none: control flow, declarations and assignments
 (`SELECT @v = …` included), `PRINT`, `RAISERROR`, `THROW`, transactions, `SET` options, the statements that make, alter or
 drop a table or an index (each followed to the DDL triggers it fires), `TRUNCATE`, cursor statements with `FETCH … INTO`, writes (each followed as above, with no `OUTPUT` without `INTO`), and

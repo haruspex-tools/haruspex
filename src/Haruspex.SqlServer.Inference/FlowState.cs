@@ -179,6 +179,15 @@ internal sealed record FlowState
         : new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { Transactions = rolledBack ? 0 : Transactions, Found = [] });
 
     /// <summary>
+    /// This state after a trigger that may have ended a transaction: one is still open if one was, or the statement that fired it
+    /// fails (3609), but how many more is not known, and nothing is said of it (observed:
+    /// A_trigger_that_commits_one_of_two_transactions_leaves_the_other_and_raises_no_error).
+    /// </summary>
+    public FlowState EndedByTrigger() => Transactions <= 1
+        ? this
+        : new(Temps, Variables, Results, ReadUncommitted, Json, Stored, Unassigned, Possible, Session with { Transactions = 1 });
+
+    /// <summary>
     /// The state a CATCH starts from: no row held any more, and none of the body's transactions known to be open. Whether every
     /// error that reaches a CATCH leaves the transaction open with its locks is not observed (a deadlock victim's was seen to,
     /// unable to commit but still holding them), and a severe one may end it, so a CATCH claims less, which costs a claim only in

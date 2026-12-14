@@ -340,7 +340,7 @@ internal sealed partial class Walker
             case LabelStatement:
                 return Continue(state);
             case RollbackTransactionStatement:
-                return Continue(RolledBack(state, at).Written(rolledBack: true));
+                return Continue(RolledBack(state, at, $"The ROLLBACK at {at} may have undone what the procedure did to it.").Written(rolledBack: true));
             case DeclareVariableStatement declare:
                 foreach (var element in declare.Declarations.Where(d => d.Value is not null))
                     state = Assign(state, names.Declarations.Declared(element).Name, typer.AssignedValue(AssignmentKind.Equals, element.Value, Reading(state), element), definitely: true, at, element.Value);
@@ -566,9 +566,9 @@ internal sealed partial class Walker
     /// been begun by the caller, so nothing the procedure did to one is known any more. Table variables and variables are
     /// not transactional.
     /// </summary>
-    private static FlowState RolledBack(FlowState state, SourceLocation at)
+    private static FlowState RolledBack(FlowState state, SourceLocation at, string detail)
     {
-        var why = new UnknownTable(new UnknownShape(IrUnknownReason.UnsupportedStatement, $"The ROLLBACK at {at} may have undone what the procedure did to it.", at));
+        var why = new UnknownTable(new UnknownShape(IrUnknownReason.UnsupportedStatement, detail, at));
         return state.WithTemps(state.Temps.ToEquatableMap(t => t.Key, _ => (TempTable)why));
     }
 

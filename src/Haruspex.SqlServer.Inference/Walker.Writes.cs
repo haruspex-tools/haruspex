@@ -40,16 +40,16 @@ internal sealed partial class Walker
         var target = DmlTarget.Of(spec.Target, from, with);
         if (target.Unmodelled is not null)
             return Blocked(statement);
-        var (fired, reached) = followsCalls ? summaries.Triggers.Check(target, binder, events, at) : (null, []);
-        if (fired is not null)
+        var fired = followsCalls ? summaries.Triggers.Check(target, binder, events, at) : Fired.None;
+        if (fired.Why is not null)
         {
-            blocker ??= fired;
+            blocker ??= fired.Why;
             return Outcome.Ends;
         }
 
         // A write that may reach a permanent table may remove a row an existence guard found (FoundRow); one to a temporary
         // table or table variable fires no trigger.
-        var after = Triggered(target.Objects.Count > 0 ? write(target).Written() : write(target), reached, at);
+        var after = Triggered(target.Objects.Count > 0 ? write(target).Written() : write(target), fired, at);
 
         // A temporary table changed underneath a CTE is not followed, so what it holds is not known.
         foreach (var name in target.Temps.Where(t => after.Temp(t) is KnownTable))

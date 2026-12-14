@@ -88,10 +88,10 @@ internal sealed partial class Walker
             return Blocked(insert);
 
         // Into a permanent table: what its triggers may return (FiredTriggers), then the rows of its OUTPUT, if it has one.
-        var (fired, reached) = followsCalls ? summaries.Triggers.Check(written, binder, DmlEvents.Insert, at) : (null, []);
-        if (fired is not null)
+        var fired = followsCalls ? summaries.Triggers.Check(written, binder, DmlEvents.Insert, at) : Fired.None;
+        if (fired.Why is not null)
         {
-            blocker ??= fired;
+            blocker ??= fired.Why;
             return Outcome.Ends;
         }
 
@@ -101,7 +101,7 @@ internal sealed partial class Walker
             var forgotten = Assigned(execute, Forgotten(state, why, at));
             if (written.Direct is { IsVariable: true } variable)
                 return Continue(TableVariableWritten(forgotten, variable, null, null, null, at, $"by a call whose result sets are not known: {why.Detail.TrimEnd('.')}"));
-            return Continue(Output(insert, spec, null, null, insert.WithCtesAndXmlNamespaces, written, state, forgotten));
+            return Continue(Output(insert, spec, null, null, insert.WithCtesAndXmlNamespaces, written, state, Triggered(forgotten, fired, at)));
         }
 
         if (called.After is not { } after)
@@ -118,7 +118,7 @@ internal sealed partial class Walker
         }
 
         if (written.Direct is not { } target)
-            return Continue(Output(insert, spec, null, null, insert.WithCtesAndXmlNamespaces, written, state, Triggered(after, reached, at)));
+            return Continue(Output(insert, spec, null, null, insert.WithCtesAndXmlNamespaces, written, state, Triggered(after, fired, at)));
 
         // Into a table variable: what its traced columns hold as JSON is what the callee's columns hold, by position.
         if (target.IsVariable)
@@ -128,7 +128,7 @@ internal sealed partial class Walker
         }
 
         if (!target.IsTemporary)
-            return Continue(Triggered(after, reached, at));
+            return Continue(Triggered(after, fired, at));
         if (after.Temp(target) is not KnownTable table)
             return Continue(after);
 
@@ -401,9 +401,16 @@ internal sealed partial class Walker
     /// or a procedure it calls, may write, alter or drop is unknown, since a trigger runs in the session that fired it, so its
     /// <c>#t</c> is the procedure's (observed: A_trigger_changes_the_temporary_table_of_the_procedure_whose_write_fires_it).
     /// </summary>
-    private FlowState Triggered(FlowState state, IReadOnlyList<FiredTrigger> reached, SourceLocation at)
+    /// <remarks>
+    /// One that may roll back, even to a savepoint, leaves every temporary table unknown, since the rollback undoes what the
+    /// procedure did to it. The procedure goes on without an error when the trigger begins a transaction again, and otherwise
+    /// reaches a CATCH, its own or a caller's, with the same undone (observed:
+    /// A_trigger_that_rolls_back_undoes_what_the_procedure_did_to_its_temporary_table). A CATCH starts from the state after each
+    /// statement of its TRY as well as before it, so this state is enough for both.
+    /// </remarks>
+    private FlowState Triggered(FlowState state, Fired fired, SourceLocation at)
     {
-        foreach (var trigger in reached)
+        foreach (var trigger in fired.Reached)
         {
             foreach (var name in summaries.TempWrites(trigger).Where(n => state.Temp(n) is KnownTable))
             {
@@ -414,7 +421,11 @@ internal sealed partial class Walker
             }
         }
 
-        return state;
+        if (fired.EndsTransaction)
+            state = state.EndedByTrigger();
+        return fired.RollsBack is { } rollback
+            ? RolledBack(state, at, $"The write at {at} may fire a trigger that runs the ROLLBACK at {rollback}, which may undo what the procedure did to it.")
+            : state;
     }
 
     /// <summary>

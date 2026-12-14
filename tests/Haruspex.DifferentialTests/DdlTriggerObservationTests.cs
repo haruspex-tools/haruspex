@@ -9,7 +9,7 @@ namespace Haruspex.DifferentialTests;
 
 /// <summary>
 /// DDL triggers on the server: which statements fire one, and what one does to the body that fired it. Every trigger here is
-/// <c>ON DATABASE</c>, made in the test's own transaction and rolled back with it: one <c>ON ALL SERVER</c> would be everyone's.
+/// <c>ON DATABASE</c>, in the test's own transaction or a database of its own: one <c>ON ALL SERVER</c> would be everyone's.
 /// Observed on SQL Server 2025 RTM-CU10.
 /// </summary>
 public class DdlTriggerObservationTests(SqlServerFixture server)
@@ -141,4 +141,100 @@ public class DdlTriggerObservationTests(SqlServerFixture server)
                 "CREATE TRIGGER dbo.obs_shelf_noted ON dbo.obs_shelf AFTER INSERT AS SELECT 1 AS noted;",
             ],
             "ALTER TABLE dbo.obs_kite ADD extra int;"));
+
+    /// <summary>
+    /// What a trigger does, then what its procedure finds when it goes on after the statement that fired it, and when it catches the
+    /// error instead, if there is one: how many transactions are open, and whether a change it made to <c>#t</c> in one is undone or kept.
+    /// </summary>
+    private static readonly (string Trigger, string Goes, string Caught)[] Ends =
+    [
+        ("ROLLBACK; BEGIN TRANSACTION;", "s: 1 undone", ""),
+        ("EXEC dbo.obs_again;", "s: 1 undone", ""),
+        ("INSERT INTO dbo.obs_note (id) VALUES (1);", "s: 1 undone", ""),
+        ("ROLLBACK TRANSACTION before;", "s: 1 undone", ""),
+        ("SAVE TRANSACTION mine; ROLLBACK TRANSACTION mine;", "s: 1 kept", ""),
+        ("ROLLBACK;", " ! 3609", "s: 0 undone"),
+        ("COMMIT; BEGIN TRANSACTION;", "s: 1 kept", ""),
+        ("COMMIT;", " ! 3609", "s: 0 kept"),
+        ("DECLARE @i int = CONVERT(int, 'x');", " ! 245", "s: 1 kept, doomed"),
+        ("THROW 50001, N'no', 1;", " ! 50001", "s: 1 kept{thrown}"),
+        ("BEGIN TRY THROW 50001, N'no', 1; END TRY BEGIN CATCH PRINT N'caught'; END CATCH;", " ! 3616", "s: 1 kept, doomed"),
+    ];
+
+    /// <summary>
+    /// A trigger that rolls back undoes what the procedure did to its temporary table, whichever kind it is: itself, in a procedure it
+    /// calls, in a trigger it fires, or to a savepoint the procedure made. When it begins a transaction again the procedure goes on,
+    /// with no error to say so. A trigger that fails, or that commits, undoes nothing: an error leaves the transaction open, unable to
+    /// commit (but for a THROW in a DDL trigger), and the change there until the procedure's own ROLLBACK.
+    /// </summary>
+    [Theory]
+    [InlineData("INSERT INTO dbo.obs_shelf (id) VALUES (1);", "ON dbo.obs_shelf AFTER INSERT", ", doomed")]
+    [InlineData("CREATE TABLE dbo.obs_made (id int);", "ON DATABASE FOR CREATE_TABLE", "")]
+    public async Task A_trigger_that_rolls_back_undoes_what_the_procedure_did_to_its_temporary_table(string fires, string on, string thrown)
+    {
+        var token = TestContext.Current.CancellationToken;
+        const string Tightened = "CREATE TABLE #t (id int NULL); BEGIN TRANSACTION; SAVE TRANSACTION before; ALTER TABLE #t ALTER COLUMN id int NOT NULL;";
+        const string Read = "SELECT CONCAT(@@TRANCOUNT, (SELECT IIF(c.is_nullable = 1, ' undone', ' kept') FROM tempdb.sys.columns AS c WHERE c.object_id = OBJECT_ID('tempdb..#t')), IIF(XACT_STATE() = -1, ', doomed', '')) AS s; WHILE @@TRANCOUNT > 0 ROLLBACK;";
+
+        // The triggers end transactions, so the test needs a database of its own rather than a transaction rolled back.
+        await using var scratch = await server.ScratchAsync();
+        string[] setup =
+        [
+            .. Kites,
+            "CREATE TABLE dbo.obs_note (id int NOT NULL);",
+            "CREATE PROCEDURE dbo.obs_again AS ROLLBACK; BEGIN TRANSACTION;",
+            "CREATE TRIGGER dbo.obs_note_again ON dbo.obs_note AFTER INSERT AS EXEC dbo.obs_again;",
+            $"CREATE PROCEDURE dbo.obs_goes AS SET NOCOUNT ON; {Tightened} {fires} {Read}",
+            $"CREATE PROCEDURE dbo.obs_caught AS SET NOCOUNT ON; {Tightened} BEGIN TRY {fires} END TRY BEGIN CATCH {Read} END CATCH; WHILE @@TRANCOUNT > 0 ROLLBACK;",
+        ];
+        foreach (var batch in setup)
+            await scratch.ExecuteAsync(batch, token);
+
+        async Task<string> Call(string procedure)
+        {
+            await scratch.ExecuteAsync("DROP TABLE IF EXISTS dbo.obs_made;", token);
+            await using var session = await scratch.SessionAsync(token);
+            await using var command = session.Command($"EXEC dbo.{procedure};");
+            return (await ObservedCall.Read(command, errorsAsMessages: false, token)).ToString();
+        }
+
+        var seen = new List<(string, string, string)>();
+        foreach (var (trigger, _, _) in Ends)
+        {
+            await scratch.ExecuteAsync($"CREATE OR ALTER TRIGGER obs_trigger {on} AS SET NOCOUNT ON; {trigger}", token);
+            seen.Add((trigger, await Call("obs_goes"), await Call("obs_caught")));
+        }
+
+        Assert.Equal(Ends.Select(e => e with { Caught = e.Caught.Replace("{thrown}", thrown, StringComparison.Ordinal) }), seen);
+    }
+
+    /// <summary>
+    /// An EXEC after which fewer transactions are open raises 266, so a call that succeeds left as many. A statement whose trigger
+    /// commits one of two raises nothing (3609 is for none left), so only a trigger can leave a procedure fewer than it counts.
+    /// </summary>
+    [Fact]
+    public async Task A_trigger_that_commits_one_of_two_transactions_leaves_the_other_and_raises_no_error()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        string[] setup =
+        [
+            .. Kites,
+            "CREATE TRIGGER dbo.obs_shelf_set ON dbo.obs_shelf AFTER INSERT AS SET NOCOUNT ON; COMMIT;",
+            "CREATE PROCEDURE dbo.obs_commit AS COMMIT;",
+        ];
+        foreach (var batch in setup)
+            await scratch.ExecuteAsync(batch, token);
+
+        async Task<string> Call(string statement)
+        {
+            await using var session = await scratch.SessionAsync(token);
+            await using var command = session.Command($"SET NOCOUNT ON; BEGIN TRANSACTION; BEGIN TRANSACTION; {statement} SELECT @@TRANCOUNT AS n;");
+            return (await ObservedCall.Read(command, errorsAsMessages: true, token)).ToString();
+        }
+
+        Assert.Equal("n: 1", await Call("INSERT INTO dbo.obs_shelf (id) VALUES (1);"));
+        Assert.Equal("n: 1 ~ 266", await Call("EXEC dbo.obs_commit;"));
+        Assert.Equal("n: 1 ~ 266", await Call("EXEC (N'COMMIT;');"));
+    }
 }
