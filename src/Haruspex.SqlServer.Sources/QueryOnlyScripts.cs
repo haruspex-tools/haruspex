@@ -13,7 +13,8 @@ public static class QueryOnlyScripts
     /// <remarks>
     /// The test is the folder reader's own (<c>ScriptReader</c>, into <c>SchemaDeclarations</c>), so it can't drift from what the
     /// reader takes: a query, an <c>INSERT</c> or <c>UPDATE</c>, a <c>DECLARE</c>, an <c>EXEC</c> or a <c>SET</c> the reader passes
-    /// over adds nothing, while a definition, an <c>ALTER</c>, a <c>NOCHECK</c>, a bulk load or a statement that doesn't parse does.
+    /// over adds nothing, while a definition, an <c>ALTER</c>, a <c>NOCHECK</c>, a bulk load, a <c>SELECT … INTO</c>
+    /// a permanent table or a statement that doesn't parse does.
     /// Leaving such a script out of the source could claim more than the deployed database holds; leaving out one that adds
     /// nothing changes nothing read. Read alone, a script can't be told to change an object defined in another, so a change is
     /// recorded as such, which counts.

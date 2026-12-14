@@ -61,23 +61,25 @@ public partial class ConstructTests
     private const string Maker = "CREATE PROCEDURE archive.make AS CREATE TABLE sales.no_sales (name varchar(7) NULL);";
 
     [Theory]
-    [InlineData("sales.p", false)]
-    [InlineData("dbo.p", true)]
-    [InlineData("archive.p", true)]
-    public void A_table_a_body_may_make_in_the_module_s_schema_comes_before_dbos(string procedure, bool known)
+    [InlineData("sales.p", "CREATE TABLE sales.no_sales (name varchar(7) NULL);", "CREATE TABLE")]
+    [InlineData("sales.p", "SELECT c.name INTO sales.no_sales FROM sales.customer AS c;", "SELECT … INTO")]
+    [InlineData("sales.p", "SELECT c.name INTO #no_sales FROM sales.customer AS c;", null)]
+    [InlineData("dbo.p", "CREATE TABLE sales.no_sales (name varchar(7) NULL);", null)]
+    [InlineData("archive.p", "SELECT c.name INTO sales.no_sales FROM sales.customer AS c;", null)]
+    public void A_table_a_body_may_make_in_the_module_s_schema_comes_before_dbos(string procedure, string make, string? by)
     {
         // Observed: A_table_a_body_makes_in_the_procedures_schema_is_read_in_place_of_dbos. Any body may have run before. A procedure
         // looks in no schema but its own and dbo.
         var doc = InferProcedure.Infer(
             procedure,
             ("tables.sql", ThreeSchemas),
-            ("make.sql", Maker),
+            ("make.sql", $"CREATE PROCEDURE archive.make AS {make}"),
             ("p.sql", $"CREATE PROCEDURE {procedure} AS SELECT n.name FROM no_sales AS n;"));
 
-        if (known)
+        if (by is null)
             Assert.Empty(doc.Unknowns);
         else
-            Assert.Contains("sales.no_sales is changed by CREATE TABLE", Unknown(doc, "results[0][].name").Detail, StringComparison.Ordinal);
+            Assert.Contains($"sales.no_sales is changed by {by}", Unknown(doc, "results[0][].name").Detail, StringComparison.Ordinal);
     }
 
     [Fact]

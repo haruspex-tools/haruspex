@@ -36,6 +36,9 @@ public enum RedefiningStatement
     /// <summary>A <c>CREATE TABLE</c> that isn't the table's definition: nested in another statement, or in a deployment script.</summary>
     CreateTable,
 
+    /// <summary><c>SELECT … INTO</c> a permanent table, which makes it, wherever it is.</summary>
+    SelectInto,
+
     /// <summary><c>CREATE PROCEDURE</c> in a deployment script.</summary>
     CreateProcedure,
 

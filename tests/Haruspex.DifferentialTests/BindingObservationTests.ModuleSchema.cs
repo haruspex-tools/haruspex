@@ -153,6 +153,7 @@ public partial class BindingObservationTests
     [Theory]
     [InlineData("CREATE TABLE obs_a.obs_no_a (who varchar(20) NULL);")]
     [InlineData("EXEC dbo.obs_make;")]
+    [InlineData("SELECT CAST(NULL AS varchar(20)) AS who INTO obs_a.obs_no_a WHERE 1 = 0;")]
     // Until the table is made the name is dbo's. Made by the body or by a procedure it calls, it is read and written in place of dbo's.
     public async Task A_table_a_body_makes_in_the_procedures_schema_is_read_in_place_of_dbos(string make) =>
         Assert.Equal(

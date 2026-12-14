@@ -149,9 +149,9 @@ said (`2 warnings acknowledged (--verbose lists them).`); `--verbose` lists each
 beside it), then a folder of `.sql` files. Hidden folders, `node_modules`, and `bin` and `obj` for anything but a DACPAC, are
 passed over. The folder is the deepest that holds every script a folder source takes something from: a script the folder reader
 passes over whole (queries, `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `EXEC`, `SET NOCOUNT`) changes nothing about the database, and
-any other (a definition, an `ALTER`, a `NOCHECK`, a bulk load, one that doesn't parse) may, so it is read. So the application's
-query files in a folder of their own, beside the database's, are not read as the database's scripts; init names such a folder,
-for you to add as [`queries`](configuration.md#query-files-queries) if that is what it holds. A query script in a folder that
+any other (a definition, an `ALTER`, a `NOCHECK`, a bulk load, a `SELECT … INTO` a permanent table, one that doesn't parse) may,
+so it is read. So the application's query files in a folder of their own, beside the database's, are not read as the database's
+scripts; init names such a folder, for you to add as [`queries`](configuration.md#query-files-queries) if that is what it holds. A query script in a folder that
 holds none of the database's scripts but has one further down, so that the folder can't be named, is named as itself: left out,
 with the `queries` entry that would type it, or read as the database's and not typed, with the database's scripts below its
 folder, which keep the folder in the source. When the folder that holds every

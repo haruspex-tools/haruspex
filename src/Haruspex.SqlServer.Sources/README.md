@@ -202,7 +202,7 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   is the one the project names, and a range or a floating version isn't resolved. Given a folder, it reads every script in it.
 - **No running scripts.** A folder of scripts doesn't say the order they run in, so a statement that changes an object after
   its definition in another script (`ALTER PROCEDURE`, `DROP PROCEDURE`), or that changes a table anywhere (`ALTER TABLE …
-  ALTER COLUMN`, `DROP TABLE`, a nested `CREATE TABLE`), is recorded as a `Redefinition`, not applied. Only a script's own procedures, functions and
+  ALTER COLUMN`, `DROP TABLE`, a nested `CREATE TABLE`, a `SELECT … INTO`), is recorded as a `Redefinition`, not applied. Only a script's own procedures, functions and
   views are played in its order; an `ALTER PROCEDURE` or `ALTER VIEW` that no other script names stands
   ([decision 0080](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0080-the-last-definition-in-a-script-stands.md)). Changes made only through code that would have to run, such as `EXEC sp_rename` or dynamic
   SQL, are not seen.

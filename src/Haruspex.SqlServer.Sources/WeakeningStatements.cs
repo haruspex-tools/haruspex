@@ -22,8 +22,8 @@ namespace Haruspex.SqlServer.Sources;
 /// <para>
 /// <b>What changes a table.</b> An <c>ALTER TABLE</c> that can do more than tighten it (<see cref="OnlyTightens"/>), a
 /// <c>DROP TABLE</c>, and a <c>CREATE TABLE</c> that isn't the table's definition: one nested in another statement, which is a
-/// second definition that may run in place of the first, or any in a deployment script, which defines nothing the model takes. A
-/// temporary table (<c>#t</c>) is no table of the database. A foreign key or a key that a nested statement adds is not read: it
+/// second definition that may run in place of the first, or any in a deployment script, which defines nothing the model takes; and a
+/// <c>SELECT … INTO</c>, which makes a table the model has no definition of, wherever it is. A temporary table (<c>#t</c>) is no table of the database. A foreign key or a key that a nested statement adds is not read: it
 /// only tightens, so leaving it out claims less.
 /// </para>
 /// <para>
@@ -277,6 +277,9 @@ internal static class WeakeningStatements
                 break;
             case CreateTableStatement create when notADefinition && !IsTemporary(create.SchemaObjectName):
                 Change(create.SchemaObjectName, RedefiningStatement.CreateTable);
+                break;
+            case SelectStatement { Into: { } made } when !IsTemporary(made):
+                Change(made, RedefiningStatement.SelectInto);
                 break;
         }
 

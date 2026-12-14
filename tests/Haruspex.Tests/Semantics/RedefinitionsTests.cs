@@ -19,6 +19,7 @@ public class RedefinitionsTests
         [RedefiningStatement.CreateOrAlterView] = "CREATE OR ALTER VIEW",
         [RedefiningStatement.DropView] = "DROP VIEW",
         [RedefiningStatement.CreateTable] = "CREATE TABLE",
+        [RedefiningStatement.SelectInto] = "SELECT … INTO",
         [RedefiningStatement.CreateProcedure] = "CREATE PROCEDURE",
         [RedefiningStatement.CreateOrAlterProcedure] = "CREATE OR ALTER PROCEDURE",
         [RedefiningStatement.CreateFunction] = "CREATE FUNCTION",

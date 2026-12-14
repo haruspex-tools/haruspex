@@ -261,7 +261,7 @@ internal static class Init
     /// the query files would be read as the database's scripts, and with them whatever else is below the application's folder
     /// that this search passes over but a folder source reads (installed packages, hidden folders, a build's output). A script the
     /// reader takes nothing from can be left out without changing what is read; any other (a definition, an <c>ALTER</c>, a
-    /// <c>NOCHECK</c>, a bulk load) may change what is claimed, so the source holds every one, and claims no more than the database
+    /// <c>NOCHECK</c>, a bulk load, a <c>SELECT … INTO</c> a permanent table) may change what is claimed, so the source holds every one, and claims no more than the database
     /// it describes. The folders of the others are returned, for the developer to name as query files if they are: those the
     /// source leaves out, and those it holds, which it reads as the database's scripts and so doesn't type, with what made it hold them.
     /// </remarks>
