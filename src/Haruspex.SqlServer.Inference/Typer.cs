@@ -109,9 +109,8 @@ internal sealed partial class Typer(
             HasDefault: p.Default is not null || p.IsReadOnly,
             IsOutput: p.IsOutput)
         {
-            // Every source reads a procedure's parameters from its text, so the default is as written: only NULL itself counts, not
-            // the string 'NULL' or a bare word, which the server reads as a string.
-            DefaultIsNull = p.Default is NullLiteral,
+            // Every source reads a procedure's parameters from its text, so the default is as written.
+            DefaultIsNull = p.DefaultIsNull,
         })),
     ];
 

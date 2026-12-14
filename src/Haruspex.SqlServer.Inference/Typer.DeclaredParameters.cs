@@ -16,7 +16,7 @@ internal sealed partial class Typer
     /// <param name="declared">Its declared value: JSON text of the schema's type, or live JSON for a <c>json</c> parameter, and its null reasons.</param>
     internal static Value WithDefault(Parameter parameter, Value declared)
     {
-        if (parameter.Default is not { } fallback || Strip(fallback) is NullLiteral)
+        if (parameter.Default is not { } fallback || parameter.DefaultIsNull)
             return declared;
 
         Value sent;

@@ -319,12 +319,14 @@ public class ParameterDeclarationTests
         Assert.True(FieldOf(doc, "shop.p", "mode").Nullable);
     }
 
-    [Fact]
-    public void A_default_of_the_declared_shape_keeps_the_declaration_and_a_null_default_adds_nothing()
+    [Theory]
+    [InlineData("NULL")]
+    [InlineData("DEFAULT")]
+    public void A_default_of_the_declared_shape_keeps_the_declaration_and_a_null_default_adds_nothing(string none)
     {
         var doc = Run(
-            """
-            CREATE PROCEDURE shop.p @order nvarchar(max) = N'{"mode":"fast"}', @other nvarchar(max) = NULL AS
+            $$"""
+            CREATE PROCEDURE shop.p @order nvarchar(max) = N'{"mode":"fast"}', @other nvarchar(max) = {{none}} AS
             IF @order IS NULL OR @other IS NULL RETURN;
             SELECT json_value(@order, '$.mode') AS mode, json_value(@other, '$.mode') AS other_mode;
             """,

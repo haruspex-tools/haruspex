@@ -20,6 +20,37 @@ public partial class DacpacReaderTests
         }
     }
 
+    [Theory]
+    [InlineData("db")]
+    [InlineData("db/kites.sqlproj")]
+    [InlineData("kites.dacpac")]
+    public void A_default_written_as_the_keyword_is_null_from_every_source(string source)
+    {
+        // The package's element as Microsoft.Build.Sql 2.3.0 writes one: the header as written, and the default's script beside it.
+        const string Guard = "IF @colour IS NULL THROW 50001, N'A colour is needed.', 1; SELECT @colour AS colour;";
+        using var folder = new TempDirectory();
+        folder.File("db/find_kites.sql", $"CREATE PROCEDURE dbo.find_kites @colour nvarchar(20) = DEFAULT AS {Guard}");
+        folder.File("db/kites.sqlproj", """<Project Sdk="Microsoft.Build.Sql/2.3.0"><PropertyGroup><DSP>Microsoft.Data.Tools.Schema.Sql.Sql170DatabaseSchemaProvider</DSP></PropertyGroup></Project>""");
+        TestPackage.Write(Path.Combine(folder.Path, "kites.dacpac"), $"""
+            <Element Type="SqlProcedure" Name="[dbo].[find_kites]">
+              <Property Name="BodyScript"><Value><![CDATA[ {Guard}]]></Value></Property><Property Name="IsAnsiNullsOn" Value="True" />
+              <Relationship Name="Parameters"><Entry><Element Type="SqlSubroutineParameter" Name="[dbo].[find_kites].[@colour]">
+                <Property Name="DefaultExpressionScript"><Value><![CDATA[DEFAULT]]></Value></Property>
+                <Relationship Name="Type"><Entry><Element Type="SqlTypeSpecifier"><Property Name="Length" Value="20" /><Relationship Name="Type"><Entry><References ExternalSource="BuiltIns" Name="[nvarchar]" /></Entry></Relationship></Element></Entry></Relationship>
+              </Element></Entry></Relationship>
+              <Annotation Type="SysCommentsObjectAnnotation"><Property Name="HeaderContents" Value="CREATE PROCEDURE dbo.find_kites @colour nvarchar(20) = DEFAULT AS" /></Annotation>
+            </Element>
+            """);
+
+        var path = Path.Combine(folder.Path, source);
+        var project = source.EndsWith(".dacpac", StringComparison.Ordinal) ? SqlProject.LoadPackage(path, []) : source.EndsWith(".sqlproj", StringComparison.Ordinal) ? SqlProject.LoadProject(path, []) : SqlProject.Load(path);
+        var parameter = Assert.Single(Assert.Single(project.Infer([new ObjectName("dbo", "find_kites")]).Expected().Objects).Parameters);
+
+        Assert.True(parameter.HasDefault);
+        Assert.True(parameter.DefaultRefused);
+        Assert.False(parameter.MayBeLeftOut);
+    }
+
     [Fact]
     public void A_procedure_whose_body_the_package_lacks_says_nothing_of_its_null_default()
     {

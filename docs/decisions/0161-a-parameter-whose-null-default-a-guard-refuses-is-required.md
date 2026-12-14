@@ -8,7 +8,9 @@ server guarantees and 0158 left out, and one correction of it.
 *A refused parameter whose default is the literal NULL is required.* Leaving it out, or sending `DEFAULT` for it, gives it NULL,
 which the guard refuses, so a call that leaves it out fails as one that sends NULL. The IR records it (0.45): such a parameter
 has `"defaultNull": true` beside `"hasDefault": true` and `"nullable": false`, and `IrParameter.MayBeLeftOut` is false. Its
-generated schema drops `.optional()` as well as `.nullable()`, and its function binds it as it binds a parameter with no default. A
+generated schema drops `.optional()` as well as `.nullable()`, and its function binds it as it binds a parameter with no default. The
+keyword `DEFAULT` as a default (`@x int = DEFAULT`) is that NULL too, and is read as it is (corrected 14 Dec 2026, when it was found
+taken for a default that isn't NULL). A
 default of any other value, the string `'NULL'` and a bare word among them, leaves the parameter optional. The fact is written only
 on a refused parameter, where it changes a claim; on any other, a NULL default changes nothing a client does, and writing it there
 would change the version of nearly every document for a fact nothing reads. So its absence says nothing of what a default is.
@@ -44,6 +46,10 @@ through: `IF COALESCE(@tiny, '300') = '300' THROW … ELSE INSERT …` refused i
 
 - `@x int = NULL` left out, sent `DEFAULT` by name or by position, fails at the guard; `= 5`, `= -1`, `= N'NULL'` and `= none` (a
   bare word, read as the string) pass it (`A_parameter_left_out_or_sent_default_takes_its_default_and_only_a_null_one_meets_the_guard`).
+- `@x … = DEFAULT` gives NULL for every type, an alias type `NOT NULL` among them
+  (`The_keyword_default_as_a_procedure_s_default_is_null_for_every_type`). `[DEFAULT]`, `"DEFAULT"` and `[NULL]` are strings, as any
+  bare word is. A function, a table type and a cursor take no such default
+  (`A_function_a_table_type_and_a_cursor_take_no_default_written_as_the_keyword`), and a CLR procedure's is recorded as NULL.
 - `sys.parameters` has `has_default_value` 0 and `default_value` NULL for every parameter of a T-SQL procedure, and
   `OBJECT_DEFINITION` holds the header as written (`A_procedures_defaults_are_in_its_definition_and_not_in_sys_parameters`).
   SqlPackage 170.6.60's extract keeps that header in the package, and `DefaultExpressionScript` beside it
