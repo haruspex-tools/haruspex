@@ -1,0 +1,9 @@
+{
+  // The calls that leave an OUTPUT parameter out, compiled without exactOptionalPropertyTypes, as most projects are, where an
+  // optional property may also be given undefined.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "exactOptionalPropertyTypes": false
+  },
+  "include": ["src/left-out-usage.ts"]
+}

@@ -10,20 +10,21 @@ namespace Haruspex.Tests.Fixtures;
 /// A module whose only value of a type is an <c>OUTPUT</c> parameter defines every helper it calls: whatever a schema or a function
 /// needs of the module, it needs wherever the type is met. Each type has a module of its own, for Zod and Valibot and the functions over
 /// each, whole and split, which compiles and loads. A module of many types would hide a helper that one type leaves out behind
-/// another that writes it. The plain types of each, whole and split, compile beside them. A type no driver type receives has a warning in place of its function, and the rest compiles.
+/// another that writes it. The plain types of each, whole and split, compile beside them. A type no driver type receives has a warning in place of its function where it has no default, and
+/// with one a function that leaves it out; both compile.
 /// </summary>
 public class OutputParameterModulesTests
 {
-    /// <summary>Types haruspex doesn't know, one of them an alias the project doesn't define: a procedure with an <c>OUTPUT</c> parameter of one has no function.</summary>
-    private static readonly string[] Unknown = ["sql_variant", "hierarchyid", "geography", "geometry", "text", "ntext", "vector(3, float16)", "depot.elsewhere"];
+    /// <summary>Types no driver type receives, the ones haruspex doesn't know among them, and of those an alias the project doesn't define: a procedure whose <c>OUTPUT</c> parameter of one has no default has no function.</summary>
+    private static readonly string[] NotReceived = ["xml", "json", "sql_variant", "hierarchyid", "geography", "geometry", "text", "ntext", "vector(3, float16)", "depot.elsewhere"];
 
     private static readonly string[] Types =
     [
         "bigint", "int", "smallint", "tinyint", "bit", "decimal(9,2)", "decimal(38,30)", "money", "smallmoney", "float", "real",
         "date", "time(0)", "time(7)", "datetime", "smalldatetime", "datetime2(0)", "datetime2(7)", "datetimeoffset(0)", "datetimeoffset(7)",
         "char(5)", "varchar(5)", "varchar(max)", "nchar(5)", "nvarchar(5)", "nvarchar(max)", "sysname",
-        "binary(4)", "varbinary(4)", "varbinary(max)", "rowversion", "uniqueidentifier", "xml", "json", "vector(3)", "depot.stamp",
-        .. Unknown,
+        "binary(4)", "varbinary(4)", "varbinary(max)", "rowversion", "uniqueidentifier", "vector(3)", "depot.stamp",
+        .. NotReceived,
     ];
 
     /// <summary>One procedure in each of two schemas, so that the split has two modules, each with the type as an <c>OUTPUT</c> parameter alone.</summary>
@@ -46,7 +47,7 @@ public class OutputParameterModulesTests
         Directory.CreateDirectory(folder);
         try
         {
-            var files = Types.SelectMany((type, i) => Write(folder, $"t{i}", Document(type), Unknown.Contains(type))).ToList();
+            var files = Types.SelectMany((type, i) => Write(folder, $"t{i}", Document(type), NotReceived.Contains(type))).ToList();
             File.WriteAllText(Path.Combine(folder, "tsconfig.json"), """{ "extends": "../../tsconfig.nodenext.json", "include": ["*.ts"] }""");
             var tsc = Path.Combine(RepositoryPaths.EmitCheck, "node_modules", "typescript", "bin", "tsc");
             Assert.True(EmitCheckPackage.TryRun("node", [tsc, "--noEmit", "-p", "."], folder, out var compiled, out var why), $"tsc rejected a module ({why}; t<n> is the type at n):\n{compiled}");
@@ -62,8 +63,8 @@ public class OutputParameterModulesTests
         }
     }
 
-    /// <summary>The modules of <paramref name="document"/>, whole and split by schema, for both libraries; the names of their files. Whether the type is <paramref name="unknown"/> says which functions there are.</summary>
-    private static List<string> Write(string folder, string name, IrDocument document, bool unknown)
+    /// <summary>The modules of <paramref name="document"/>, whole and split by schema, for both libraries; the names of their files. Whether the type is one <paramref name="notReceived"/> says which functions there are.</summary>
+    private static List<string> Write(string folder, string name, IrDocument document, bool notReceived)
     {
         var modules = IrModules.Of(document, document.Objects.ToDictionary(o => o.Id, o => o.Id[..o.Id.IndexOf('.', StringComparison.Ordinal)], StringComparer.Ordinal));
         var files = new List<string>();
@@ -87,7 +88,8 @@ public class OutputParameterModulesTests
         {
             var whole = Functions(MssqlEmitter.Emit(document, new MssqlOptions { SchemaModule = $"./{name}.{library}.js" }));
             Assert.Contains("function tally(", whole, StringComparison.Ordinal);
-            Assert.True(!unknown || !(whole.Contains("function keep(", StringComparison.Ordinal) || whole.Contains("function hold(", StringComparison.Ordinal)), $"{name} has a function for a type haruspex doesn't know.");
+            Assert.Equal((name, !notReceived, true), (name, whole.Contains("function keep(", StringComparison.Ordinal), whole.Contains("function hold(", StringComparison.Ordinal)));
+            Assert.Equal(notReceived, whole.Contains("held?: never", StringComparison.Ordinal));
             Add($"{name}.{library}-mssql.ts", whole);
             foreach (var (module, text) in Functions(MssqlEmitter.Emit(document, new MssqlOptions(), modules, m => $"./{name}.{m}.{library}.js")))
                 Add($"{name}.{module}.{library}-mssql.ts", text);
@@ -96,6 +98,6 @@ public class OutputParameterModulesTests
         return files;
     }
 
-    /// <summary>What was written, beside a warning that a procedure has no function (HAR5206).</summary>
+    /// <summary>What was written, beside a warning of a parameter no driver type receives (HAR5206).</summary>
     private static T Functions<T>(Haruspex.Diagnostics.Outcome<T> outcome) => Assert.IsType<Haruspex.Diagnostics.Succeeded<T>>(outcome).Value;
 }

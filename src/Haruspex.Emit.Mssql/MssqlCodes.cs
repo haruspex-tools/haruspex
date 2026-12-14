@@ -37,9 +37,9 @@ public static class MssqlCodes
     public static DiagnosticCode ParameterUnusable { get; } = new(5205, DiagnosticSeverity.Error, "A parameter the driver can't send");
 
     /// <summary>
-    /// An <c>OUTPUT</c> parameter that no type of the driver's receives: one of type <c>xml</c>, or of type <c>json</c> with no default, whose call
-    /// fails with error 257 bound as <c>Xml</c> or as text (observed with mssql 12.7.14), or one whose type isn't known, such as
-    /// <c>sql_variant</c>. A warning, not a refusal: only that procedure's function is left out, and the rest of the module is written.
+    /// An <c>OUTPUT</c> parameter that no type of the driver's receives: one of type <c>xml</c> or <c>json</c>, which fails the call with error 257
+    /// bound as <c>Xml</c> or as text (observed with mssql 12.7.14), or one whose type isn't known, such as <c>sql_variant</c>. A warning, not
+    /// a refusal: with a default the parameter is left out of the function, and without one only that procedure's function is left out.
     /// </summary>
     public static DiagnosticCode OutputCannotBeReceived { get; } = new(5206, DiagnosticSeverity.Warning, "An OUTPUT parameter no driver type receives");
 }

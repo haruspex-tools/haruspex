@@ -353,7 +353,7 @@ internal static class MssqlPrinter
 
         // Each helper only where a function uses it: a linter reports one that nothing calls.
         output.Append(Prelude);
-        if (functions.Any(f => f.Bindings.Count > 0 || f.Results is not [] || f.HasOutput))
+        if (functions.Any(f => f.TakesParameters || f.Results is not [] || f.HasOutput))
             output.Append(Checking);
         if (functions.Any(f => f.Results?.Contains(IrEncoding.Json) == true))
             output.Append(JsonReading);
@@ -380,12 +380,28 @@ internal static class MssqlPrinter
     }
 
     /// <summary>
-    /// A line for each <c>json</c> <c>OUTPUT</c> parameter, which the driver can't receive: the function is written because the call works without
-    /// it (HAR5206), so whoever calls it is told to leave it out.
+    /// A line for each parameter the function leaves out (<see cref="MssqlFunction.LeftOut"/>), for whoever would give it, and one for a caller
+    /// whose value has the schema's own type, which holds it and so doesn't compile here.
     /// </summary>
-    private static IEnumerable<string> Unreceived(IrObject procedure) =>
-        procedure.Parameters.Where(FunctionPlanner.IsJsonOutput).Select(p =>
-            $"Leave out {SchemaModuleNames.Key(p.Name).Replace("@", "\\@", StringComparison.Ordinal)}: the mssql driver can't receive a json OUTPUT parameter, and a call that gives one, even as null, fails with error 257.");
+    private static IEnumerable<string> LeftOut(MssqlFunction function) => function.LeftOut.Count == 0
+        ? []
+        : [
+            .. function.LeftOut.Select(key =>
+                $"Takes no {key.Replace("@", "\\@", StringComparison.Ordinal)}, an OUTPUT parameter no type of the mssql driver is known to receive: its default applies, and what the procedure sets it to doesn't come back."),
+            $"A {SchemaModuleNames.Parameters(function.Procedure.Name)}, as its schema's parse returns, may hold {(function.LeftOut.Count == 1 ? "it" : "them")}, so TypeScript refuses one here: pass its other properties.",
+        ];
+
+    /// <summary>The parameters' type: the schema module's, with no value possible for a parameter left out. <c>Omit</c> alone would take a variable that holds one.</summary>
+    private static string ParametersType(MssqlFunction function) =>
+        "types." + SchemaModuleNames.Parameters(function.Procedure.Name)
+            + (function.LeftOut.Count == 0 ? "" : " & { " + string.Join("; ", function.LeftOut.Select(key => (IrIdentifiers.IsIdentifier(key) ? key : Quoted(key)) + "?: never")) + " }");
+
+    /// <summary>The type of what the <c>OUTPUT</c> parameters hold: the schema module's, without those left out.</summary>
+    private static string OutputType(MssqlFunction function)
+    {
+        var type = "types." + SchemaModuleNames.Output(function.Procedure.Name);
+        return function.LeftOut.Count == 0 ? type : $"Omit<{type}, {string.Join(" | ", function.LeftOut.Select(Quoted))}>";
+    }
 
     /// <summary>
     /// The schemas the functions use, by name and sorted, and the types through one namespace, <c>types</c>, both from the schema
@@ -400,7 +416,7 @@ internal static class MssqlPrinter
             var name = function.Procedure.Name;
             if (function.Results is not [])
                 values.Add(SchemaModuleNames.ResultsSchema(name));
-            if (function.Bindings.Count > 0)
+            if (function.TakesParameters)
                 values.Add(SchemaModuleNames.ParametersSchema(name));
             if (function.HasOutput)
                 values.Add(SchemaModuleNames.OutputSchema(name));
@@ -432,22 +448,30 @@ internal static class MssqlPrinter
         var fields = Fields(function).ToList();
 
         var what = (function.Batch is null ? "Calls " : "Runs the query file ") + procedure.Id + ".";
-        string[] lines = [.. DescriptionLines(procedure.Description), what, .. Unreceived(procedure), .. explanation];
+        string[] lines = [.. DescriptionLines(procedure.Description), what, .. LeftOut(function), .. explanation];
         output.Append('\n').Append(lines is [var one]
             ? "/** " + Comment(one) + " */\n"
             : "/**\n" + string.Concat(lines.Select(line => " * " + Comment(line) + "\n")) + " */\n");
         output
             .Append("export async function ").Append(function.Name).Append("(db: Queryable")
-            .Append(function.Bindings.Count > 0 ? ", params: types." + SchemaModuleNames.Parameters(name) + (function.Bindings.All(b => b.OnlyWhenGiven) ? " = {}" : "") : "")
+            .Append(function.TakesParameters ? ", params: " + ParametersType(function) + (function.Bindings.All(b => b.OnlyWhenGiven) ? " = {}" : "") : "")
             .Append("): Promise<").Append(
                 function.ReturnsNothing ? "void"
                 : function.ReturnsResultAlone ? fields[0].Type
                 : "{ " + string.Join("; ", fields.Select(f => f.Name + ": " + f.Type)) + " }").Append("> {\n");
 
-        if (function.Bindings.Count > 0)
+        if (function.TakesParameters)
         {
             output.Append("  const p = await checked(").Append(SchemaModuleNames.ParametersSchema(name))
                 .Append(", params, (issues) => new ParameterError(").Append(id).Append(", issues))\n");
+        }
+
+        // The type refuses a value, and this one that reaches the function without a type: dropped, its caller would think it sent.
+        foreach (var key in function.LeftOut)
+        {
+            output.Append("  if (").Append(Parameter(key)).Append(" !== undefined) throw new ParameterError(").Append(id)
+                .Append(", [{ message: 'Must be left out: no type of the mssql driver is known to receive this OUTPUT parameter, so no value is sent for it', path: [")
+                .Append(Quoted(key)).Append("] }])\n");
         }
 
         output.Append("  const request = db.request()\n");
@@ -521,7 +545,7 @@ internal static class MssqlPrinter
         var sets = function.Results is { Count: > 1 };
         return function.Returned.Select((name, i) => name switch
         {
-            "output" => (name, "types." + SchemaModuleNames.Output(function.Procedure.Name), name),
+            "output" => (name, OutputType(function), name),
             "returnValue" => (name, "number", "returnValue: response.returnValue"),
 
             // The sets come first, so a set's place among the fields is its place among the sets. A set's name is never output
@@ -606,12 +630,15 @@ internal static class MssqlPrinter
     private static string Bind(Binding binding)
     {
         var key = Quoted(binding.Key);
-        var value = "p" + (IrIdentifiers.IsIdentifier(binding.Key) ? "." + binding.Key : "[" + key + "]");
+        var value = Parameter(binding.Key);
         var call = binding.Table is { } table
             ? $"request.input({key}, table({Quoted(table.Schema)}, {Quoted(table.Name)}, [{string.Join(", ", table.Columns.Select(c => $"[{Quoted(c.Name)}, {Type(c.Type)}{(Sending(c.Type) is { } convert ? ", " + convert : "")}]"))}], {value}))"
             : $"request.{(binding.IsOutput ? "output" : "input")}({key}, {(binding.Type is { } type ? Type(type) + ", " : "")}{(Sending(binding.Type) is { } convert ? $"{convert}({value})" : value)})";
         return binding.OnlyWhenGiven ? $"if ({value} !== undefined) {call}" : call;
     }
+
+    /// <summary>The checked parameter of that key.</summary>
+    private static string Parameter(string key) => "p" + (IrIdentifiers.IsIdentifier(key) ? "." + key : "[" + Quoted(key) + "]");
 
     private static string Type(DriverType type) =>
         "sql." + type.Name + (type.Arguments.Count == 0 ? "" : "(" + string.Join(", ", type.Arguments.Select(a => a == "MAX" ? "sql.MAX" : a)) + ")");

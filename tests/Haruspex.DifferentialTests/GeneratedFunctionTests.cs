@@ -10,7 +10,9 @@ namespace Haruspex.DifferentialTests;
 /// The database module end to end: every run of every fixture calls its procedure through the function haruspex generates for
 /// it, through the mssql driver, as an application does, and the function must return without a failure. So the parameters'
 /// schema accepts what the run sends, the driver's types bind it, and every result set and <c>OUTPUT</c> parameter passes its
-/// schema (a <c>ResultError</c> otherwise).
+/// schema (a <c>ResultError</c> otherwise). The one exception is a run that gives an <c>OUTPUT</c> parameter the function leaves
+/// out, which the function must refuse
+/// (docs/decisions/0208-an-output-parameter-that-can-t-be-received-is-left-out-where-it-has-a-default.md).
 /// </summary>
 /// <remarks>
 /// A run's arguments are written for SqlClient (<c>runs.json</c>, read by <c>RunFile</c>); here each is turned into the form the
@@ -43,7 +45,21 @@ public class GeneratedFunctionTests(SqlServerFixture server)
         {
             var calls = batch.Select(r => Call(document.Objects.Single(o => o.Id == r.Procedure), r)).ToList();
             var responses = await GeneratedFunctions.RunAsync(server, document, setup, calls, TestContext.Current.CancellationToken, valibot: valibot);
-            failed.AddRange(responses.Where(r => r.Error is not null).Select(r => $"{r.Name}: {r.Error!.Name}: {r.Error.Message}"));
+            foreach (var (run, response) in batch.Zip(responses))
+            {
+                var refused = LeftOutButGiven(document.Objects.Single(o => o.Id == run.Procedure), run);
+                if (refused.Count == 0)
+                {
+                    if (response.Error is { } error)
+                    {
+                        failed.Add($"{run.Name}: {error.Name}: {error.Message}");
+                    }
+                }
+                else if (response.Error is not { Name: "HaruspexParameterError" } refusal || !refused.All(p => refusal.Message.Contains($"{p}: Must be left out", StringComparison.Ordinal)))
+                {
+                    failed.Add($"{run.Name}: gives {string.Join(", ", refused)}, which the function leaves out, and wasn't refused for it: {response.Error?.Message ?? "it returned"}");
+                }
+            }
         }
 
         Assert.True(failed.Count == 0, string.Join("\n", failed));
@@ -86,6 +102,16 @@ public class GeneratedFunctionTests(SqlServerFixture server)
 
         Assert.True(notRun.Count == 0, "No run in runs.json calls these query files: " + string.Join(", ", notRun));
     }
+
+    /// <summary>
+    /// The <c>OUTPUT</c> parameters <paramref name="run"/> gives that no type of the mssql driver is known to receive: <c>xml</c>,
+    /// <c>json</c> and a type haruspex doesn't know.
+    /// </summary>
+    private static List<string> LeftOutButGiven(IrObject procedure, ProcedureRun run) =>
+        [.. procedure.Parameters
+            .Where(p => p.IsOutput && (p.IsJsonType || p.Type is IrUnknownType or IrScalar { Kind: IrScalarKind.Xml }))
+            .Select(p => p.Name)
+            .Where(name => run.Parameters.Keys.Contains(name, StringComparer.OrdinalIgnoreCase))];
 
     private static GeneratedFunctions.Call Call(IrObject procedure, ProcedureRun run) =>
         new(
