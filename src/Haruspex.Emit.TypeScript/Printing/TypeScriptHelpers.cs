@@ -159,7 +159,8 @@ internal static class TypeScriptHelpers
                 if (repeated > 0 || text.charAt(next) !== ':') continue
                 // A lone surrogate is stored as U+FFFD, and takes its 3 bytes.
                 const key = text.slice(start, at).replace(/\p{Surrogate}/gu, String.fromCharCode(0xfffd))
-                if (new TextEncoder().encode(key).length > 7998) return 'A key of more than 7998 bytes of UTF-8 as written, the most the json type takes (error 13646)'
+                // Counted only where it may be past the limit: the key is as written, escapes included, and a UTF-16 unit of it is at most 3 bytes.
+                if (key.length * 3 > 7998 && new TextEncoder().encode(key).length > 7998) return 'A key of more than 7998 bytes of UTF-8 as written, the most the json type takes (error 13646)'
                 const keys = open[open.length - 1]
                 if (keys?.has(key)) repeated = open.length
                 keys?.add(key)
