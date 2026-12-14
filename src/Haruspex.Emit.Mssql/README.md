@@ -21,7 +21,7 @@ fail where browser code imports the functions.
 flowchart LR
     document["IrDocument"] --> plan["FunctionPlanner: a MssqlFunction each"]
     options["MssqlOptions: the schema module, server-only, reserved words"] --> plan
-    plan --> print["MssqlPrinter"]
+    plan --> print["MssqlPrinter, with TypeScriptText"]
     print --> module["haruspex.mssql.ts"]
 ```
 

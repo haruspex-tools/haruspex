@@ -21,7 +21,7 @@ flowchart LR
     typeGraph --> plan
     options["ZodOptions: strip or strict objects"] --> plan
     plan --> lower["ZodLowering, TypeLowering and ParameterLowering: a ZodModule"]
-    lower --> print["ZodPrinter"]
+    lower --> print["ZodPrinter, with TypeScriptHelpers and TypeScriptText"]
     print --> module["one TypeScript module"]
 ```
 

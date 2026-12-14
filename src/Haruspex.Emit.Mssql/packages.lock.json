@@ -11,6 +11,14 @@
           "Haruspex.Collections": "[0.0.0-preview, )"
         }
       },
+      "haruspex.emit.typescript": {
+        "type": "Project",
+        "dependencies": {
+          "Haruspex.Collections": "[0.0.0-preview, )",
+          "Haruspex.Diagnostics": "[0.0.0-preview, )",
+          "Haruspex.Ir": "[0.0.0-preview, )"
+        }
+      },
       "haruspex.ir": {
         "type": "Project",
         "dependencies": {
