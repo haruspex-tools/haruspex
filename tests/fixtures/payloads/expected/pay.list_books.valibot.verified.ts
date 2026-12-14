@@ -38,13 +38,34 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
     : units % (digits * 10n ** BigInt(exponent - power)) === 0n
 }
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
+// Whether a value is a plain object, as JSON.parse makes one: no array, Date or Map, which v.record takes as an object.
+const isPlainObject = (value: unknown): boolean => {
+  if (typeof value !== 'object' || value === null) return false
+  const made: unknown = value.constructor
+  return typeof made !== 'function' || Object.prototype.hasOwnProperty.call(Object(made.prototype), 'isPrototypeOf')
+}
+
+// A record schema that takes a plain object only.
+const plainRecord = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema>(schema: T): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> =>
+  v.pipe(v.custom<v.InferInput<T>>(isPlainObject, (issue) => `Invalid type: Expected Object but received ${issue.received}`), schema)
+
 export const ListBooksReviewsLatestSchema = v.object({
   stars: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(5)),
   posted: v.pipe(v.string(), v.regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$/), v.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/)),
 })
 export type ListBooksReviewsLatest = v.InferOutput<typeof ListBooksReviewsLatestSchema>
 
-export const ListBooksReviewsSchema = v.object({
+export const ListBooksReviewsSchema = noArray(v.object({
   /**
    * May be null: it is an aggregate over rows that may be none, and null over none (empty-aggregate).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
@@ -66,7 +87,7 @@ export const ListBooksReviewsSchema = v.object({
    * Why: haruspex explain pay.list_books reviews.latest
    */
   latest: v.optional(ListBooksReviewsLatestSchema),
-})
+}))
 export type ListBooksReviews = v.InferOutput<typeof ListBooksReviewsSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
@@ -126,7 +147,7 @@ export const ListBooksRowSchema = v.object({
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain pay.list_books tags
    */
-  tags: v.optional(v.record(v.string(), v.nullable(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100))))),
+  tags: v.optional(plainRecord(v.record(v.string(), v.nullable(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)))))),
   /**
    * A string holding JSON, checked against the schema inside.
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).

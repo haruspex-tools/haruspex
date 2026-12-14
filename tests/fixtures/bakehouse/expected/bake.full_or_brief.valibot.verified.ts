@@ -4,6 +4,16 @@
 // optional rather than nullable.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const FullOrBriefSaleSchema = v.object({
   sale_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   loaves: v.pipe(v.number(), v.integer(), v.gtValue(0), v.maxValue(32767)),
@@ -40,9 +50,9 @@ export const FullOrBriefRow2Schema = v.object({
 export type FullOrBriefRow2 = v.InferOutput<typeof FullOrBriefRow2Schema>
 
 /** bake.full_or_brief: its parameters, checked before anything is sent. */
-export const FullOrBriefParamsSchema = v.strictObject({
+export const FullOrBriefParamsSchema = noArray(v.strictObject({
   full: v.optional(v.nullable(v.boolean())),
-})
+}))
 export type FullOrBriefParams = v.InferOutput<typeof FullOrBriefParamsSchema>
 
 /** bake.full_or_brief: returns JSON, null when no rows match. */

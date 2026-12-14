@@ -34,6 +34,16 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
     : units % (digits * 10n ** BigInt(exponent - power)) === 0n
 }
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const JobCardLinesTextSchema = v.object({
   part: v.pipe(v.string(), v.maxLength(30)),
   qty: v.pipe(v.number(), v.integer(), v.minValue(-32768), v.maxValue(32767)),
@@ -66,22 +76,22 @@ export const JobCardPartsOrNoneSchema = shapef83efe
 export type JobCardPartsOrNone = v.InferOutput<typeof JobCardPartsOrNoneSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape4ae965 = v.object({
-})
+const shape6331a1 = noArray(v.object({
+}))
 
-export const JobCardPartsOrNone2Schema = shape4ae965
+export const JobCardPartsOrNone2Schema = shape6331a1
 export type JobCardPartsOrNone2 = v.InferOutput<typeof JobCardPartsOrNone2Schema>
 
 export const JobCardFirstTextSchema = shapef83efe
 export type JobCardFirstText = v.InferOutput<typeof JobCardFirstTextSchema>
 
-export const JobCardFirstText2Schema = shape4ae965
+export const JobCardFirstText2Schema = shape6331a1
 export type JobCardFirstText2 = v.InferOutput<typeof JobCardFirstText2Schema>
 
 export const JobCardFirstLineSchema = shapef83efe
 export type JobCardFirstLine = v.InferOutput<typeof JobCardFirstLineSchema>
 
-export const JobCardFirstLine2Schema = shape4ae965
+export const JobCardFirstLine2Schema = shape6331a1
 export type JobCardFirstLine2 = v.InferOutput<typeof JobCardFirstLine2Schema>
 
 export const JobCardRowSchema = v.object({
@@ -103,14 +113,14 @@ export const JobCardRowSchema = v.object({
   line_ids: v.optional(v.array(JobCardLineIdSchema)),
   parts_or_none: v.union([v.pipe(v.array(JobCardPartsOrNoneSchema), v.minLength(1)), JobCardPartsOrNone2Schema]),
   /** A string holding JSON, checked against the schema inside. */
-  first_text: jsonText(() => v.union([JobCardFirstTextSchema, v.object({
+  first_text: jsonText(() => v.union([JobCardFirstTextSchema, noArray(v.object({
   ...JobCardFirstText2Schema.entries,
   part: v.optional(v.never()),
-})])),
-  first_line: v.union([JobCardFirstLineSchema, v.object({
+}))])),
+  first_line: v.union([JobCardFirstLineSchema, noArray(v.object({
   ...JobCardFirstLine2Schema.entries,
   part: v.optional(v.never()),
-})]),
+}))]),
 })
 export type JobCardRow = v.InferOutput<typeof JobCardRowSchema>
 

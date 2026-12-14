@@ -183,6 +183,7 @@ no record was deleted to make them.
 | [0212](0212-a-backend-is-held-to-recorded-rows.md) | 14 Dec 2026 | A backend is held to rows recorded from SQL Server |
 | [0213](0213-only-number-1-of-a-numbered-procedure-is-read.md) | 14 Dec 2026 | Only number 1 of a numbered procedure is read |
 | [0214](0214-a-json-number-is-judged-by-what-the-type-keeps-of-it.md) | 14 Dec 2026 | A JSON number is judged by what the `json` type keeps of it |
+| [0215](0215-a-valibot-object-refuses-an-array.md) | 14 Dec 2026 | A Valibot object refuses an array |
 
 ## Writing a record
 

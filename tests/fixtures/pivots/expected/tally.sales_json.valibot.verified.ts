@@ -23,7 +23,17 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
     : units % (digits * 10n ** BigInt(exponent - power)) === 0n
 }
 
-export const SalesJsonRowSchema = v.object({
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
+export const SalesJsonRowSchema = noArray(v.object({
   /** varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units. */
   region: v.optional(v.pipe(v.string(), v.maxLength(10))),
   /**
@@ -44,7 +54,7 @@ export const SalesJsonRowSchema = v.object({
    * Why: haruspex explain tally.sales_json y2026
    */
   y2026: v.optional(v.pipe(v.number(), v.finite(), v.minValue(-1e+36), v.maxValue(1e+36), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01"))),
-})
+}))
 export type SalesJsonRow = v.InferOutput<typeof SalesJsonRowSchema>
 
 /** tally.sales_json: returns JSON, null when no rows match. */

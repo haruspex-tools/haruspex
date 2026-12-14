@@ -26,6 +26,21 @@ internal static class TypeScriptModuleNames
     /// </summary>
     public const string EscapedJsonHelperName = "escapedJson";
 
+    /// <summary>
+    /// The name of the Valibot module's helper that keeps an array from being taken for an object, which no imported name may take. It
+    /// binds no type.
+    /// </summary>
+    public const string NoArrayHelperName = "noArray";
+
+    /// <summary>The name of the Valibot module's check that a value is a plain object, which no imported name may take. It binds no type.</summary>
+    public const string PlainObjectHelperName = "isPlainObject";
+
+    /// <summary>
+    /// The name of the Valibot module's helper that keeps any other object from being taken for a record, which no imported name may
+    /// take. It binds no type.
+    /// </summary>
+    public const string PlainRecordHelperName = "plainRecord";
+
     /// <summary>The name the step helper binds in the module, which no imported name may take. It binds no type.</summary>
     public const string MultipleOfHelperName = "isMultipleOf";
 

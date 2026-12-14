@@ -6,8 +6,24 @@
 //   elsewhere n bounds the length from above.
 import * as v from 'valibot'
 
-// Any JSON value, as JSON.parse gives it: Valibot has no schema of its own for one. An array is tried before an object, whose
-// record takes an array too; an object is a plain one, as JSON.parse makes, since a record takes any object.
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
+// Whether a value is a plain object, as JSON.parse makes one: no array, Date or Map, which v.record takes as an object.
+const isPlainObject = (value: unknown): boolean => {
+  if (typeof value !== 'object' || value === null) return false
+  const made: unknown = value.constructor
+  return typeof made !== 'function' || Object.prototype.hasOwnProperty.call(Object(made.prototype), 'isPrototypeOf')
+}
+
+// Any JSON value, as JSON.parse gives it: Valibot has no schema of its own for one.
 type jsonValue = string | number | boolean | null | jsonValue[] | { [key: string]: jsonValue }
 const jsonValue: v.GenericSchema<jsonValue> = v.lazy(() =>
   v.union([
@@ -16,7 +32,7 @@ const jsonValue: v.GenericSchema<jsonValue> = v.lazy(() =>
     v.boolean(),
     v.null(),
     v.array(jsonValue),
-    v.pipe(v.custom<jsonValue & object>((value) => typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype), v.record(v.string(), jsonValue)),
+    v.pipe(v.custom<jsonValue & object>(isPlainObject), v.record(v.string(), jsonValue)),
   ]),
 )
 
@@ -39,12 +55,12 @@ export const TryPlaceRowSchema = v.object({
 export type TryPlaceRow = v.InferOutput<typeof TryPlaceRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapec3850a = v.strictObject({
+const shape807313 = noArray(v.strictObject({
   sku: v.optional(v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite()), v.boolean()]))),
   qty: v.optional(v.nullable(v.union([v.string(), v.pipe(v.number(), v.integer(), v.minValue(-32768), v.maxValue(32767))]))),
   /** Any JSON object or array. */
-  packing: v.optional(v.nullable(v.union([v.array(jsonValue), v.pipe(v.custom<jsonValue & object>((value) => typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype), v.record(v.string(), jsonValue))]))),
-})
+  packing: v.optional(v.nullable(v.union([v.array(jsonValue), v.pipe(v.custom<jsonValue & object>(isPlainObject), v.record(v.string(), jsonValue))]))),
+}))
 
 /**
  * sku: May be left out: no read of a parameter's JSON certain to run requires the key.
@@ -54,7 +70,7 @@ const shapec3850a = v.strictObject({
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain TryPlaceLines packing
  */
-export const TryPlaceLinesSchema = shapec3850a
+export const TryPlaceLinesSchema = shape807313
 export type TryPlaceLines = v.InferOutput<typeof TryPlaceLinesSchema>
 
 /**
@@ -65,7 +81,7 @@ export type TryPlaceLines = v.InferOutput<typeof TryPlaceLinesSchema>
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain TryPlaceLines2 packing
  */
-export const TryPlaceLines2Schema = shapec3850a
+export const TryPlaceLines2Schema = shape807313
 export type TryPlaceLines2 = v.InferOutput<typeof TryPlaceLines2Schema>
 
 /** crate.try_place: its parameters, checked before anything is sent. */

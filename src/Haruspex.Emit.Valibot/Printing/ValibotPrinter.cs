@@ -53,16 +53,59 @@ internal static class ValibotPrinter
         """;
 
     /// <summary>
+    /// An object written against arrays (<see cref="ValibotExpression.ObjectSchema.RefusesArrays"/>). The check is the first of a pipe, so it
+    /// sees the value before the object's schema reads it as an object, and a value it refuses goes no further. A pipe has no entries,
+    /// which an object spread from this one, and a caller who reads one key's schema, take from here, so they are put back.
+    /// Alternatives are in docs/decisions/0215-a-valibot-object-refuses-an-array.md.
+    /// </summary>
+    private const string NoArrayHelper = $$"""
+
+        // An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+        // as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+        const {{ValibotModule.NoArrayHelperName}} = /* @__NO_SIDE_EFFECTS__ */ <T extends {{V}}.GenericSchema & { readonly entries: {{V}}.ObjectEntries }>(
+          schema: T,
+        ): {{V}}.GenericSchema<{{V}}.InferInput<T>, {{V}}.InferOutput<T>> & { readonly entries: T['entries'] } =>
+          Object.assign(
+            {{V}}.pipe({{V}}.custom<{{V}}.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+            { entries: schema.entries },
+          )
+
+        """;
+
+    /// <summary>
+    /// Whether a value is a plain object, decided as Zod 4.6.7 decides it for <c>z.record</c> and <c>z.json</c>: by what made it, so one
+    /// with no prototype, or of another realm (a test runner's, a worker's), is one, and an array, a <c>Date</c> or a <c>Map</c> isn't.
+    /// </summary>
+    private const string PlainObjectHelper = $$"""
+
+        // Whether a value is a plain object, as JSON.parse makes one: no array, Date or Map, which v.record takes as an object.
+        const {{ValibotModule.PlainObjectHelperName}} = (value: unknown): boolean => {
+          if (typeof value !== 'object' || value === null) return false
+          const made: unknown = value.constructor
+          return typeof made !== 'function' || Object.prototype.hasOwnProperty.call(Object(made.prototype), 'isPrototypeOf')
+        }
+
+        """;
+
+    /// <summary>A record (<see cref="ValibotExpression.PlainRecord"/>), its input type what the record's own is.</summary>
+    private const string PlainRecordHelper = $$"""
+
+        // A record schema that takes a plain object only.
+        const {{ValibotModule.PlainRecordHelperName}} = /* @__NO_SIDE_EFFECTS__ */ <T extends {{V}}.GenericSchema>(schema: T): {{V}}.GenericSchema<{{V}}.InferInput<T>, {{V}}.InferOutput<T>> =>
+          {{V}}.pipe({{V}}.custom<{{V}}.InferInput<T>>({{ValibotModule.PlainObjectHelperName}}, (issue) => `Invalid type: Expected Object but received ${issue.received}`), schema)
+
+        """;
+
+    /// <summary>
     /// The schema of any JSON value (<see cref="ValibotModule.JsonValue"/>), named <paramref name="name"/>, and its type: what
     /// <c>JSON.parse</c> gives, and nothing else, as Zod's <c>z.json()</c> is (observed: <c>ValibotObservationTests</c>). A number is
-    /// finite, since <c>JSON.parse("1e400")</c> is an infinity, which JSON can't hold. An array is tried before an object, a record
-    /// of a plain object only (<see cref="ValibotExpression.JsonObject"/>), which takes an array too. The type is written with an index signature, which a recursive type alias may hold where <c>Record</c> can't (TS2456), and
+    /// finite, since <c>JSON.parse("1e400")</c> is an infinity, which JSON can't hold. An object is a
+    /// record of a plain object only (<see cref="ValibotExpression.JsonObject"/>). The type is written with an index signature, which a recursive type alias may hold where <c>Record</c> can't (TS2456), and
     /// which typescript-eslint's <c>consistent-indexed-object-style</c> allows for that reason.
     /// </summary>
     private static string JsonValueHelper(string name) => $$"""
 
-        // Any JSON value, as JSON.parse gives it: Valibot has no schema of its own for one. An array is tried before an object, whose
-        // record takes an array too; an object is a plain one, as JSON.parse makes, since a record takes any object.
+        // Any JSON value, as JSON.parse gives it: Valibot has no schema of its own for one.
         type {{name}} = string | number | boolean | null | {{name}}[] | { [key: string]: {{name}} }
         const {{name}}: {{V}}.GenericSchema<{{name}}> = {{V}}.lazy(() =>
           {{V}}.union([
@@ -85,7 +128,7 @@ internal static class ValibotPrinter
     /// signature, which typescript-eslint's <c>consistent-indexed-object-style</c> refuses outside a recursive type.
     /// </summary>
     private static string JsonObject(string values) =>
-        $"{V}.pipe({V}.custom<{values} & object>((value) => typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype), {V}.record({V}.string(), {values}))";
+        $"{V}.pipe({V}.custom<{values} & object>({ValibotModule.PlainObjectHelperName}), {V}.record({V}.string(), {values}))";
 
     /// <summary>The name Valibot is imported under, for the helpers' text.</summary>
     private const string V = ValibotModule.ValibotName;
@@ -110,6 +153,12 @@ internal static class ValibotPrinter
             output.Append(TypeScriptHelpers.JsonTypeRefusalHelper);
         if (module.EscapedJsonHelper)
             output.Append(TypeScriptHelpers.EscapedJsonHelper);
+        if (module.NoArrayHelper)
+            output.Append(NoArrayHelper);
+        if (module.PlainObjectHelper)
+            output.Append(PlainObjectHelper);
+        if (module.PlainRecordHelper)
+            output.Append(PlainRecordHelper);
         if (module.JsonValue is { } jsonValue)
             output.Append(JsonValueHelper(jsonValue));
         if (module.Folds is { Count: > 0 } folds)
@@ -187,7 +236,7 @@ internal static class ValibotPrinter
     {
         var fields = ValibotModule.FieldsOf(name);
         var schema = ValibotModule.SchemaOf(name);
-        var plain = obj with { Properties = [.. obj.Properties.Where(p => !p.Recursive)], Strict = false, Loose = false };
+        var plain = obj with { Properties = [.. obj.Properties.Where(p => !p.Recursive)], Strict = false, Loose = false, RefusesArrays = false };
         output.Append("const ").Append(fields).Append(" = ").Append(ObjectSchema(plain)).Append('\n')
             .Append("export type ").Append(name).Append(" = " + ValibotModule.ValibotName + ".InferOutput<typeof ").Append(fields).Append("> & {\n");
         foreach (var property in obj.Properties.Where(p => p.Recursive))
@@ -232,6 +281,7 @@ internal static class ValibotPrinter
         ValibotExpression.Noted noted => Type(noted.Expression),
         // Its type with an array's, as it always is (any JSON value, or any object or array), is exactly an array or an object of it.
         ValibotExpression.JsonObject obj => "(" + obj.Values.Path + " & object)",
+        ValibotExpression.PlainRecord record => "Record<string, " + Type(record.Values) + ">",
         ValibotExpression.JsonText => "string",
         ValibotExpression.Canonical canonical => string.Join(" | ", canonical.Items.Select(DoubleQuoted)),
         ValibotExpression.Union union => string.Join(" | ", union.Variants.Select(v => Grouped(Type(v)))),
@@ -251,7 +301,6 @@ internal static class ValibotPrinter
             { Function: "instance", Arguments: [ValibotExpression.Name type] } => type.Path,
             { Function: "picklist", Arguments: [ValibotExpression.ArrayLiteral items] } => string.Join(" | ", items.Items.Select(Expression)),
             { Function: "array", Arguments: [var items] } => Grouped(Type(items)) + "[]",
-            { Function: "record", Arguments: [_, var values] } => "Record<string, " + Type(values) + ">",
             { Function: "strictTuple", Arguments: [ValibotExpression.ArrayLiteral items] } => "[" + string.Join(", ", items.Items.Select(Type)) + "]",
             { Function: "nullable", Arguments: [var inner] } => Grouped(Type(inner)) + " | null",
             { Function: "optional", Arguments: [var inner] } => Grouped(Type(inner)) + " | undefined",
@@ -294,6 +343,7 @@ internal static class ValibotPrinter
             ValibotExpression.Lazy lazy => ValibotModule.ValibotName + ".lazy(() => " + lazy.Target.Path + ")",
             ValibotExpression.LazyEntry entry => ValibotModule.ValibotName + ".lazy(() => " + entry.Schema.Path + ".entries" + Member(entry.Key) + ")",
             ValibotExpression.JsonObject obj => JsonObject(obj.Values.Path),
+            ValibotExpression.PlainRecord record => ValibotModule.PlainRecordHelperName + "(" + V + ".record(" + V + ".string(), " + Expression(record.Values) + "))",
             ValibotExpression.JsonText text => ValibotModule.JsonTextHelperName + "(() => " + Expression(text.Content) + ")",
             ValibotExpression.JsonSent sent => ValibotModule.ValibotName + ".pipe(" + Expression(sent.Content) + ", " + ValibotModule.ValibotName + ".transform((value) => "
                 + (sent.Escaped ? ValibotModule.EscapedJsonHelperName + "(JSON.stringify(value))" : "JSON.stringify(value)") + "), " + Expression(sent.Fits) + ")",
@@ -329,7 +379,7 @@ internal static class ValibotPrinter
     /// </summary>
     private static string ObjectSchema(ValibotExpression.ObjectSchema obj)
     {
-        var text = new StringBuilder(ValibotModule.ValibotName).Append(obj.Strict ? ".strictObject({\n" : obj.Loose ? ".looseObject({\n" : ".object({\n");
+        var text = new StringBuilder(obj.RefusesArrays ? ValibotModule.NoArrayHelperName + "(" + V : V).Append(obj.Strict ? ".strictObject({\n" : obj.Loose ? ".looseObject({\n" : ".object({\n");
         if (obj.Spread is { } spread)
             text.Append("  ...").Append(spread).Append(".entries,\n");
         foreach (var property in obj.Properties)
@@ -338,7 +388,7 @@ internal static class ValibotPrinter
             text.Append("  ").Append(Key(property.Key)).Append(": ").Append(Expression(property.Value)).Append(",\n");
         }
 
-        return text.Append("})").ToString();
+        return text.Append(obj.RefusesArrays ? "}))" : "})").ToString();
     }
 
     /// <summary>

@@ -4,6 +4,16 @@
 // optional rather than nullable.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const NotesOrNamesRowSchema = v.object({
   id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   note: v.optional(v.pipe(v.string(), v.maxLength(40))),
@@ -17,9 +27,9 @@ export const NotesOrNamesRow2Schema = v.object({
 export type NotesOrNamesRow2 = v.InferOutput<typeof NotesOrNamesRow2Schema>
 
 /** flow.notes_or_names: its parameters, checked before anything is sent. */
-export const NotesOrNamesParamsSchema = v.strictObject({
+export const NotesOrNamesParamsSchema = noArray(v.strictObject({
   notes: v.optional(v.nullable(v.boolean())),
-})
+}))
 export type NotesOrNamesParams = v.InferOutput<typeof NotesOrNamesParamsSchema>
 
 /** flow.notes_or_names: returns JSON, null when no rows match. */

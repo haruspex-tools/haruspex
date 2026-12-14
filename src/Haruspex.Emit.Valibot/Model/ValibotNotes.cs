@@ -22,6 +22,7 @@ internal static class ValibotNotes
         ValibotExpression.Call call => [.. call.Arguments],
         ValibotExpression.Pipe pipe => [pipe.Schema, .. pipe.Steps],
         ValibotExpression.Union union => union.Variants,
+        ValibotExpression.PlainRecord record => [record.Values],
         ValibotExpression.JsonText text => [text.Content],
         ValibotExpression.JsonSent sent => [sent.Content, sent.Fits],
         ValibotExpression.ArrayLiteral array => array.Items,

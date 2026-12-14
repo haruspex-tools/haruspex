@@ -49,25 +49,14 @@ const load = async (document) => {
 }
 const run = (options = {}) => conformance({ view: library === 'jsonschema' ? 'json' : 'mssql', load, print: () => {}, ...options })
 
-// What the library can't be made to refuse as the emitter writes it, place by place, so that nothing joins the list unseen.
-const array = "Valibot's object takes a list for an object, and the union's object has no key that the list would lack."
-const known = {
-  zod: {},
-  jsonschema: {},
-  valibot: {
-    'desk.job_card results[0].parts_or_none[] never-null': array,
-    'desk.job_card results[0].parts_or_none[].part never-null': array,
-    'desk.job_card results[0].parts_or_none[].part always-present': array,
-  },
-}[library]
+// What the library can't be made to refuse as the emitter writes it: in a Zod or Valibot module nothing.
 const inText = 'A JSON Schema says nothing that is checked of what a string holds.'
-const cannotRefuse = ({ object, path, claim, inJsonText }) =>
-  library === 'jsonschema' && inJsonText ? inText : known[`${object} ${path} ${claim}`]
+const cannotRefuse = ({ inJsonText }) => (library === 'jsonschema' && inJsonText ? inText : undefined)
 const right = await run({ cannotRefuse })
 console.log(right.text)
 assert.match(right.text, /\nNot checked: .*a bound, a length, a number of digits or items, a value set or a type\.$/)
 assert.ok(right.passed)
-assert.deepEqual(right.notRefused.filter(({ reason }) => reason !== inText).map(({ object, path, claim }) => `${object} ${path} ${claim}`).sort(), Object.keys(known).sort())
+assert.deepEqual(right.notRefused.filter(({ reason }) => reason !== inText), [])
 
 // In the view as text every digit counts: a check that keeps them all is right, and one that keeps a digit too few isn't. A whole
 // number may come back as a bigint, or as its text.

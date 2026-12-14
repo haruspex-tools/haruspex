@@ -19,6 +19,16 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
     : units % (digits * 10n ** BigInt(exponent - power)) === 0n
 }
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const ReadTotalsRowSchema = v.object({
   /**
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
@@ -51,14 +61,14 @@ export const ReadTotalsRowSchema = v.object({
 export type ReadTotalsRow = v.InferOutput<typeof ReadTotalsRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapecdafb9 = v.strictObject({
+const shape538e2d = noArray(v.strictObject({
   /** A bigint sent as a JavaScript number, which holds an integer exactly only up to 2^53: send a larger one as the string of its digits. */
   total: v.optional(v.nullable(v.union([v.string(), v.pipe(v.number(), v.safeInteger())]))),
   weight: v.optional(v.nullable(v.union([v.string(), v.pipe(v.number(), v.finite(), v.minValue(-9999999.99), v.maxValue(9999999.99), v.check((value) => isMultipleOf(value, 1n, -2), "Not a multiple of 0.01"))]))),
   fragile: v.optional(v.nullable(v.union([v.string(), v.pipe(v.number(), v.finite()), v.boolean()]))),
   packed: v.optional(v.nullable(v.union([v.string(), v.pipe(v.number(), v.finite())]))),
   crateId: v.optional(v.nullable(v.string())),
-})
+}))
 
 /**
  * total: May be left out: no read of a parameter's JSON certain to run requires the key.
@@ -72,7 +82,7 @@ const shapecdafb9 = v.strictObject({
  * crateId: May be left out: no read of a parameter's JSON certain to run requires the key.
  * crateId: Why: haruspex explain ReadTotalsCounts crateId
  */
-export const ReadTotalsCountsSchema = shapecdafb9
+export const ReadTotalsCountsSchema = shape538e2d
 export type ReadTotalsCounts = v.InferOutput<typeof ReadTotalsCountsSchema>
 
 /**
@@ -87,7 +97,7 @@ export type ReadTotalsCounts = v.InferOutput<typeof ReadTotalsCountsSchema>
  * crateId: May be left out: no read of a parameter's JSON certain to run requires the key.
  * crateId: Why: haruspex explain ReadTotalsCounts2 crateId
  */
-export const ReadTotalsCounts2Schema = shapecdafb9
+export const ReadTotalsCounts2Schema = shape538e2d
 export type ReadTotalsCounts2 = v.InferOutput<typeof ReadTotalsCounts2Schema>
 
 /** crate.read_totals: its parameters, checked before anything is sent. */

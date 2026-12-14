@@ -10,7 +10,17 @@
 //   and keeps the digits of any decimal of up to 15 significant digits.
 import * as v from 'valibot'
 
-export const GetMemberHomeSchema = v.object({
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
+export const GetMemberHomeSchema = noArray(v.object({
   /**
    * May be null: it comes from the optional side of an outer join, which has no row when nothing matches (unmatched-row).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
@@ -25,7 +35,7 @@ export const GetMemberHomeSchema = v.object({
    * Why: haruspex explain lend.get_member home.city
    */
   city: v.optional(v.pipe(v.string(), v.maxLength(40))),
-})
+}))
 export type GetMemberHome = v.InferOutput<typeof GetMemberHomeSchema>
 
 export const GetMemberRowSchema = v.object({

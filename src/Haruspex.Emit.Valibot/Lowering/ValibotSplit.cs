@@ -71,7 +71,10 @@ internal static class ValibotSplit
                 ValibotLowering.UsesJsonType(declarations),
                 ValibotLowering.RefusesJsonType(declarations),
                 ValibotLowering.EscapesJson(declarations),
-                names.Contains(jsonValue) ? jsonValue : null);
+                names.Contains(jsonValue) ? jsonValue : null,
+                ValibotLowering.KeepsArraysOut(declarations),
+                names.Contains(jsonValue) || ValibotLowering.ChecksPlainObjects(declarations),
+                ValibotLowering.HoldsRecords(declarations));
         });
     }
 }

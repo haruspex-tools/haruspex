@@ -28,6 +28,9 @@ namespace Haruspex.Emit.Valibot.Model;
 /// schema of its own for what <c>JSON.parse</c> gives, as Zod's <c>z.json()</c> is. <see cref="JsonValueName"/>, unless a type or a
 /// binding of the module takes it (<c>ValibotLowering.JsonValueNameOf</c>).
 /// </param>
+/// <param name="NoArrayHelper">Whether the module defines the helper that <see cref="ValibotExpression.ObjectSchema.RefusesArrays"/> calls.</param>
+/// <param name="PlainObjectHelper">Whether the module defines the check that a value is a plain object, which the helper below and the schemas of any JSON value and object call.</param>
+/// <param name="PlainRecordHelper">Whether the module defines the helper that <see cref="ValibotExpression.PlainRecord"/> calls.</param>
 internal sealed record ValibotModule(
     EquatableArray<string> Header,
     EquatableArray<TypeScriptImport> Imports,
@@ -38,7 +41,10 @@ internal sealed record ValibotModule(
     bool JsonTypeHelper = false,
     bool JsonTypeRefusalHelper = false,
     bool EscapedJsonHelper = false,
-    string? JsonValue = null)
+    string? JsonValue = null,
+    bool NoArrayHelper = false,
+    bool PlainObjectHelper = false,
+    bool PlainRecordHelper = false)
 {
     /// <summary>
     /// The name of the schema of any JSON value and its type, where a module needs one and nothing else in it has the name. A type
@@ -60,6 +66,15 @@ internal sealed record ValibotModule(
 
     /// <inheritdoc cref="TypeScriptModuleNames.EscapedJsonHelperName"/>
     public const string EscapedJsonHelperName = TypeScriptModuleNames.EscapedJsonHelperName;
+
+    /// <inheritdoc cref="TypeScriptModuleNames.NoArrayHelperName"/>
+    public const string NoArrayHelperName = TypeScriptModuleNames.NoArrayHelperName;
+
+    /// <inheritdoc cref="TypeScriptModuleNames.PlainObjectHelperName"/>
+    public const string PlainObjectHelperName = TypeScriptModuleNames.PlainObjectHelperName;
+
+    /// <inheritdoc cref="TypeScriptModuleNames.PlainRecordHelperName"/>
+    public const string PlainRecordHelperName = TypeScriptModuleNames.PlainRecordHelperName;
 
     /// <inheritdoc cref="TypeScriptModuleNames.MultipleOfHelperName"/>
     public const string MultipleOfHelperName = TypeScriptModuleNames.MultipleOfHelperName;

@@ -159,6 +159,22 @@ public class EmitCheckTests
     }
 
     /// <summary>
+    /// Runs the schemas and functions of <see cref="ValibotArrayTests.Document"/> (<c>src/arrays.mjs</c>): an array where the IR says an
+    /// object is refused, and not sent as an object of its indexes, and no object is refused with it.
+    /// </summary>
+    [Fact]
+    public void A_list_is_never_read_or_sent_as_an_object()
+    {
+        EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the schemas were not given arrays");
+        WriteGenerated(RepositoryPaths.EmitCheck);
+        EmitCheckPackage.EnsureInstalled(RepositoryPaths.EmitCheck);
+
+        Assert.True(
+            EmitCheckPackage.TryRun("node", [Path.Combine("src", "arrays.mjs")], RepositoryPaths.EmitCheck, out var output, out var why),
+            $"A generated module took an array for an object, or refused an object ({why}):\n{output}");
+    }
+
+    /// <summary>
     /// Runs the functions of <see cref="LeftOut"/> against a double that keeps what is bound: a value for a parameter left out, NULL too, is a
     /// <c>ParameterError</c> before a request is made, whatever its type was to TypeScript, and <c>undefined</c> is leaving it out
     /// (<c>src/left-out.mjs</c>). <c>src/left-out-usage.ts</c> holds what TypeScript refuses.
@@ -233,6 +249,13 @@ public class EmitCheckTests
             Path.Combine(generated, "left-out.mssql.ts"),
             MssqlEmitter.Emit(LeftOut(), new MssqlOptions { SchemaModule = "./left-out.zod.js", IsReserved = TypeScriptNames.IsReserved }).Expected());
         WriteValibot(generated, "left-out", LeftOut(), package == RepositoryPaths.EmitCheck);
+
+        // Objects an array could pass for, which src/arrays.mjs and src/arrays-usage.ts give one.
+        File.WriteAllText(Path.Combine(generated, "arrays.zod.ts"), ZodEmitter.Emit(ValibotArrayTests.Document).Expected());
+        File.WriteAllText(
+            Path.Combine(generated, "arrays.mssql.ts"),
+            MssqlEmitter.Emit(ValibotArrayTests.Document, new MssqlOptions { SchemaModule = "./arrays.zod.js", IsReserved = TypeScriptNames.IsReserved }).Expected());
+        WriteValibot(generated, "arrays", ValibotArrayTests.Document, package == RepositoryPaths.EmitCheck);
 
         // Text that would break a module at each place it is written, were it not made safe there.
         var awkward = AwkwardNamesTests.Document(new IrScalar(IrScalarKind.Number, IrFormat.Int32, "int"));

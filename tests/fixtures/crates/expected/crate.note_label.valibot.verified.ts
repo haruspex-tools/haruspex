@@ -23,6 +23,16 @@ const escapedJson = (text: string): string => {
   return written + text.slice(from)
 }
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const NoteLabelRowSchema = v.object({
   /**
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent).
@@ -32,13 +42,13 @@ export const NoteLabelRowSchema = v.object({
 })
 export type NoteLabelRow = v.InferOutput<typeof NoteLabelRowSchema>
 
-export const NoteLabelNoteSchema = v.strictObject({
+export const NoteLabelNoteSchema = noArray(v.strictObject({
   /**
    * May be left out: no read of a parameter's JSON certain to run requires the key.
    * Why: haruspex explain NoteLabelNote text
    */
   text: v.optional(v.nullable(v.union([v.pipe(v.string(), v.maxLength(4000)), v.pipe(v.number(), v.finite()), v.boolean()]))),
-})
+}))
 export type NoteLabelNote = v.InferOutput<typeof NoteLabelNoteSchema>
 
 /** crate.note_label: its parameters, checked before anything is sent. */

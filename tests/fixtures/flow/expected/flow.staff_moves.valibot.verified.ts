@@ -2,6 +2,16 @@
 // Rowset results follow the default type mapping of the mssql (tedious) driver.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const StaffMovesRowSchema = v.object({
   employee_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   reports_to: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))),
@@ -9,9 +19,9 @@ export const StaffMovesRowSchema = v.object({
 export type StaffMovesRow = v.InferOutput<typeof StaffMovesRowSchema>
 
 /** flow.staff_moves: its parameters, checked before anything is sent. */
-export const StaffMovesParamsSchema = v.strictObject({
+export const StaffMovesParamsSchema = noArray(v.strictObject({
   assign: v.optional(v.nullable(v.boolean())),
-})
+}))
 export type StaffMovesParams = v.InferOutput<typeof StaffMovesParamsSchema>
 
 /** flow.staff_moves: returns rows. */

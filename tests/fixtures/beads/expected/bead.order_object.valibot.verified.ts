@@ -17,6 +17,27 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
     : units % (digits * 10n ** BigInt(exponent - power)) === 0n
 }
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
+// Whether a value is a plain object, as JSON.parse makes one: no array, Date or Map, which v.record takes as an object.
+const isPlainObject = (value: unknown): boolean => {
+  if (typeof value !== 'object' || value === null) return false
+  const made: unknown = value.constructor
+  return typeof made !== 'function' || Object.prototype.hasOwnProperty.call(Object(made.prototype), 'isPrototypeOf')
+}
+
+// A record schema that takes a plain object only.
+const plainRecord = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema>(schema: T): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> =>
+  v.pipe(v.custom<v.InferInput<T>>(isPlainObject, (issue) => `Invalid type: Expected Object but received ${issue.received}`), schema)
+
 export const OrderObjectCardLineSchema = v.object({
   lineId: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   qty: v.pipe(v.number(), v.integer(), v.minValue(-32768), v.maxValue(32767)),
@@ -24,7 +45,7 @@ export const OrderObjectCardLineSchema = v.object({
 })
 export type OrderObjectCardLine = v.InferOutput<typeof OrderObjectCardLineSchema>
 
-export const OrderObjectCardChannelsSchema = v.object({
+export const OrderObjectCardChannelsSchema = noArray(v.object({
   /**
    * May be null: a CASE without ELSE is null when no condition holds (no-branch-matched).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
@@ -39,7 +60,7 @@ export const OrderObjectCardChannelsSchema = v.object({
    * Why: haruspex explain bead.order_object card.channels.trade
    */
   trade: v.optional(v.boolean()),
-})
+}))
 export type OrderObjectCardChannels = v.InferOutput<typeof OrderObjectCardChannelsSchema>
 
 export const OrderObjectCardSchema = v.object({
@@ -58,7 +79,7 @@ export const OrderObjectRowSchema = v.object({
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
    * Why: haruspex explain bead.order_object lineByGift
    */
-  lineByGift: v.optional(v.record(v.string(), v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)))),
+  lineByGift: v.optional(plainRecord(v.record(v.string(), v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))))),
   /**
    * Not known (json-shape-unknown); the IR's unknowns say why.
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.

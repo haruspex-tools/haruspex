@@ -21,6 +21,16 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
     : units % (digits * 10n ** BigInt(exponent - power)) === 0n
 }
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const ListOrdersRowSchema = v.object({
   order_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   placed_at: v.date(),
@@ -51,9 +61,9 @@ export const ListOrdersRowSchema = v.object({
 export type ListOrdersRow = v.InferOutput<typeof ListOrdersRowSchema>
 
 /** sales.list_orders: its parameters, checked before anything is sent. */
-export const ListOrdersParamsSchema = v.strictObject({
+export const ListOrdersParamsSchema = noArray(v.strictObject({
   customer_id: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)))),
-})
+}))
 export type ListOrdersParams = v.InferOutput<typeof ListOrdersParamsSchema>
 
 /** sales.list_orders: returns rows. */

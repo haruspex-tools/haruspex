@@ -34,8 +34,8 @@ internal static class ParameterLowering
     {
         if (obj.Parameters.Count == 0)
             return null;
-        var properties = obj.Parameters.Select(p => new ValibotProperty(Key(p), Property(p, types, named).Described(p.Description)) { Description = p.Description });
-        return new ValibotDeclaration(ValibotModule.ParametersOf(obj.Name), $"{obj.Id}: its parameters, checked before anything is sent.", new ObjectSchema([.. properties], Strict: true))
+        var properties = obj.Parameters.Select(p => new ValibotProperty(Key(p), Property(p, types, named).Described(p.Description)) { Description = p.Description }).ToList();
+        return new ValibotDeclaration(ValibotModule.ParametersOf(obj.Name), $"{obj.Id}: its parameters, checked before anything is sent.", new ObjectSchema([.. properties], Strict: true) { RefusesArrays = ArrayKeys.Fit(obj.Parameters.Zip(properties)) })
         {
             Description = obj.Description,
             // What the caller passes isn't what the schema gives where a value is sent as its JSON text: a parameter's, or a
@@ -62,8 +62,8 @@ internal static class ParameterLowering
             var value = types.Type(p.Type, IrEncoding.Rowset);
             value = p.Type is IrUnknownType ? value : value.Nullable();
             return new ValibotProperty(Key(p), (p.HasDefault ? value.Optional() : value).Described(p.Description)) { Description = p.Description };
-        });
-        return new ValibotDeclaration(ValibotModule.OutputOf(obj.Name), $"{obj.Id}: what its OUTPUT parameters hold when it ends.", new ObjectSchema([.. properties], Strict: false));
+        }).ToList();
+        return new ValibotDeclaration(ValibotModule.OutputOf(obj.Name), $"{obj.Id}: what its OUTPUT parameters hold when it ends.", new ObjectSchema([.. properties], Strict: false) { RefusesArrays = ArrayKeys.Fit(outputs.Zip(properties)) });
     }
 
     /// <inheritdoc cref="TypeScriptModuleNames.Key"/>
@@ -201,7 +201,7 @@ internal static class ParameterLowering
             return new ValibotProperty(f.Name ?? throw new InvalidOperationException("A table type's column has a name."), f.Nullable ? value.Nullable() : value);
         });
         var summary = row.Identity is { Object: var tableType } ? $"A row of the table type {tableType}, as a table-valued parameter sends it." : null;
-        return new ValibotDeclaration(name, summary, new ObjectSchema([.. properties], Strict: true)) { Input = TakesVectors(row) };
+        return new ValibotDeclaration(name, summary, new ObjectSchema([.. properties], Strict: true) { RefusesArrays = ArrayKeys.Fit(row) }) { Input = TakesVectors(row) };
     }
 
     /// <summary>What the schema checks of the <c>json</c> type's text, and what it leaves to the server and the type.</summary>

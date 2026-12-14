@@ -2,6 +2,16 @@
 // Rowset results follow the default type mapping of the mssql (tedious) driver.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const NextShiftRowSchema = v.object({
   opened_at: v.nullable(v.date()),
   day: v.nullable(v.date()),
@@ -14,7 +24,7 @@ export const NextShiftRowSchema = v.object({
 export type NextShiftRow = v.InferOutput<typeof NextShiftRowSchema>
 
 /** till.next_shift: its parameters, checked before anything is sent. */
-export const NextShiftParamsSchema = v.strictObject({
+export const NextShiftParamsSchema = noArray(v.strictObject({
   /** An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results. */
   opened_at: v.optional(v.nullable(v.pipe(v.string(), v.regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z)|(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?)$/), v.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/, "Expected a datetime2(0) such as 2026-11-16T08:30:00, in whole seconds and no offset")))),
   /** An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results. */
@@ -29,7 +39,7 @@ export const NextShiftParamsSchema = v.strictObject({
   stamped_at: v.optional(v.nullable(v.pipe(v.string(), v.regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$/), v.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,7})?(Z|[+-]\d{2}:\d{2})$/, "Expected a datetimeoffset(7) such as 2026-11-16T08:30:00+05:30, with at most 7 digits of a second and an offset")))),
   /** An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results. */
   clocked_at: v.optional(v.nullable(v.pipe(v.string(), v.regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z)|(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?)$/), v.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,7})?$/, "Expected a datetime2(7) such as 2026-11-16T08:30:00, with at most 7 digits of a second and no offset")))),
-})
+}))
 export type NextShiftParams = v.InferOutput<typeof NextShiftParamsSchema>
 
 /** till.next_shift: returns rows. */

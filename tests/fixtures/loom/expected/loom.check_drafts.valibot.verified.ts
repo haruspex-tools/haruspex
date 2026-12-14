@@ -2,6 +2,16 @@
 // Rowset results follow the default type mapping of the mssql (tedious) driver.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const CheckDraftsRowSchema = v.object({
   pattern_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   checked_draft: v.nullable(v.pipe(v.string(), v.brand("Xml"))),
@@ -17,10 +27,10 @@ export const CheckDraftsRowSchema = v.object({
 export type CheckDraftsRow = v.InferOutput<typeof CheckDraftsRowSchema>
 
 /** loom.check_drafts: its parameters, checked before anything is sent. */
-export const CheckDraftsParamsSchema = v.strictObject({
+export const CheckDraftsParamsSchema = noArray(v.strictObject({
   /** XML text, which the server refuses when it isn't well formed or its type, xml(DOCUMENT dbo.card_schema), doesn't allow it. */
   card: v.optional(v.nullable(v.string())),
-})
+}))
 export type CheckDraftsParams = v.InferOutput<typeof CheckDraftsParamsSchema>
 
 /** loom.check_drafts: returns rows. */

@@ -8,6 +8,16 @@
 //   may differ, so it is a note rather than v.picklist.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const SearchTitlesRowSchema = v.object({
   title_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   name: v.pipe(v.string(), v.maxLength(60)),
@@ -23,12 +33,12 @@ export const SearchTitlesRowSchema = v.object({
 export type SearchTitlesRow = v.InferOutput<typeof SearchTitlesRowSchema>
 
 /** lend.search_titles: its parameters, checked before anything is sent. */
-export const SearchTitlesParamsSchema = v.strictObject({
+export const SearchTitlesParamsSchema = noArray(v.strictObject({
   name: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(60, "More than 60 UTF-16 code units, which nvarchar(60) would cut short")))),
   author: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(60, "More than 60 UTF-16 code units, which nvarchar(60) would cut short")))),
   /** varchar(10) counts bytes and its collation isn't declared, so a value of 10 characters or fewer may take more; its function sends it as varchar(10), and the server refuses it (error 8016), where sent otherwise it is cut short. A character its code page lacks is replaced. */
   genre: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(10, "More than 10 UTF-16 code units, which varchar(10) would cut short")))),
-})
+}))
 export type SearchTitlesParams = v.InferOutput<typeof SearchTitlesParamsSchema>
 
 /** lend.search_titles: returns rows. */

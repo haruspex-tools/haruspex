@@ -23,7 +23,17 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
     : units % (digits * 10n ** BigInt(exponent - power)) === 0n
 }
 
-export const RegionReportRegionSchema = v.object({
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
+export const RegionReportRegionSchema = noArray(v.object({
   /**
    * One of "NTH", "STH", "EST", "WST", as the database compares strings.
    * char(3) counts bytes and its collation isn't declared, so the length is at most 3 UTF-16 code units.
@@ -40,7 +50,7 @@ export const RegionReportRegionSchema = v.object({
    * Why: haruspex explain flow.region_report region.name
    */
   name: v.optional(v.pipe(v.string(), v.maxLength(30))),
-})
+}))
 export type RegionReportRegion = v.InferOutput<typeof RegionReportRegionSchema>
 
 export const RegionReportRowSchema = v.object({
@@ -68,10 +78,10 @@ export const RegionReportRowSchema = v.object({
 export type RegionReportRow = v.InferOutput<typeof RegionReportRowSchema>
 
 /** flow.region_report: its parameters, checked before anything is sent. */
-export const RegionReportParamsSchema = v.strictObject({
+export const RegionReportParamsSchema = noArray(v.strictObject({
   /** varchar(6) counts bytes and its collation isn't declared, so a value of 6 characters or fewer may take more; its function sends it as varchar(6), and the server refuses it (error 8016), where sent otherwise it is cut short. A character its code page lacks is replaced. */
   channel: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(6, "More than 6 UTF-16 code units, which varchar(6) would cut short")))),
-})
+}))
 export type RegionReportParams = v.InferOutput<typeof RegionReportParamsSchema>
 
 /** flow.region_report: returns JSON, null when no rows match. */

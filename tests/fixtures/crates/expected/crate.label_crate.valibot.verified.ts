@@ -6,6 +6,16 @@
 //   elsewhere n bounds the length from above.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const LabelCrateRowSchema = v.object({
   /**
    * varchar(10) counts bytes and its collation isn't declared, so the length is at most 10 UTF-16 code units.
@@ -22,22 +32,22 @@ export const LabelCrateRowSchema = v.object({
 export type LabelCrateRow = v.InferOutput<typeof LabelCrateRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shape168d28 = v.strictObject({
+const shapec6dc6d = noArray(v.strictObject({
   label: v.optional(v.nullable(v.union([v.pipe(v.string(), v.maxLength(10)), v.pipe(v.number(), v.finite()), v.boolean()]))),
-})
+}))
 
 /**
  * label: May be left out: no read of a parameter's JSON certain to run requires the key.
  * label: Why: haruspex explain LabelCrateLabel label
  */
-export const LabelCrateLabelSchema = shape168d28
+export const LabelCrateLabelSchema = shapec6dc6d
 export type LabelCrateLabel = v.InferOutput<typeof LabelCrateLabelSchema>
 
 /**
  * label: May be left out: no read of a parameter's JSON certain to run requires the key.
  * label: Why: haruspex explain LabelCrateLabel2 label
  */
-export const LabelCrateLabel2Schema = shape168d28
+export const LabelCrateLabel2Schema = shapec6dc6d
 export type LabelCrateLabel2 = v.InferOutput<typeof LabelCrateLabel2Schema>
 
 /** crate.label_crate: its parameters, checked before anything is sent. */

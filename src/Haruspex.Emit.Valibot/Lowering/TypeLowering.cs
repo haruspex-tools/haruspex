@@ -61,8 +61,7 @@ internal sealed class TypeLowering(
         // A strict tuple: v.tuple drops items past its own, where Zod's z.tuple refuses them (observed: ValibotObservationTests).
         IrTuple tuple => V("strictTuple", new ArrayLiteral([.. tuple.Items.Select(e => Nullable(Type(e.Type, encoding, seen), e.Nullable, e.Type))])),
 
-        // v.record takes an array as well, as an object of its indexes (a stated limit: decision 0197).
-        IrRecord record => V("record", V("string"), Nullable(Type(record.Values, encoding, seen), record.ValuesNullable, record.Values)),
+        IrRecord record => new PlainRecord(Nullable(Type(record.Values, encoding, seen), record.ValuesNullable, record.Values)),
         IrUnion union => Variants(union, [], encoding, seen),
         IrRef reference => Reference(reference),
         IrImport import => new Name(import.Name),
@@ -230,15 +229,16 @@ internal sealed class TypeLowering(
     private ObjectSchema Spreading(string name, IrObjectType target, List<ValibotProperty> properties, IrEncoding encoding)
     {
         var kind = objects?.Invoke(name) ?? throw new InvalidOperationException($"A union of {name} needs to know how its object treats other keys.");
+        var refusesArrays = ArrayKeys.Fit(target);
         if (!kind.Recursive)
-            return new ObjectSchema([.. properties], kind.Strict) { Loose = kind.Loose, Spread = schemaOf(name) };
+            return new ObjectSchema([.. properties], kind.Strict) { Loose = kind.Loose, RefusesArrays = refusesArrays, Spread = schemaOf(name) };
 
         // The recursive fields, lazily, unless a property refusing a key already stands in for one.
         var cycle = Lazily(kind.Cycle.ToHashSet(StringComparer.Ordinal));
         var recursive = Keyed(target).Fields
             .Where(f => kind.RecursiveKeys.Contains(f.Key) && !properties.Any(p => p.Key == f.Key))
             .Select(f => new ValibotProperty(f.Key, kind.UnionKeys.Contains(f.Key) ? Entry(name, f.Key, f.Field) : cycle.Field(f.Field, encoding), Recursive: true));
-        return new ObjectSchema([.. recursive, .. properties], kind.Strict) { Loose = kind.Loose, Spread = ValibotModule.FieldsOf(name) };
+        return new ObjectSchema([.. recursive, .. properties], kind.Strict) { Loose = kind.Loose, RefusesArrays = refusesArrays, Spread = ValibotModule.FieldsOf(name) };
     }
 
     /// <summary>
@@ -249,18 +249,19 @@ internal sealed class TypeLowering(
     private ValibotExpression Entry(string name, string key, IrField field)
     {
         var entry = new LazyEntry(new Name(schemaOf(name)), name, key);
-        return field.Presence == IrPresence.Optional || (field.Presence == IrPresence.OmittedWhenNull && field.Nullable) ? entry.Optional() : entry;
+        return LeftOut(field) ? entry.Optional() : entry;
     }
+
+    /// <summary>Whether an object may be without <paramref name="field"/>'s key, which its schema is then <c>v.optional</c> of.</summary>
+    internal static bool LeftOut(IrField field) => field.Presence == IrPresence.Optional || (field.Presence == IrPresence.OmittedWhenNull && field.Nullable);
 
     /// <summary>
     /// The positions of a union's variants, those that take an array first, then those of more keys. <c>v.union</c> returns the
-    /// first variant that accepts a value. An object whose keys are all optional, and a record, take an array as an object of its
-    /// indexes, and give an object: before an array variant, they would take its values, and <c>[]</c> would be sent as
-    /// <c>"{}"</c> (observed: <c>ValibotObservationTests</c>). An array variant takes no object, so putting it first changes no
-    /// other verdict. A <c>v.object</c> strips the keys it doesn't know, so an object variant whose keys are a subset of another's
-    /// would accept the other's values and drop their extra keys. A rowset's columns are always all there, so a row only fits
-    /// a variant whose keys it has, and putting more keys first makes the one it takes its own. An array of objects is ordered
-    /// by its objects. Equal counts keep the IR's order.
+    /// first variant that accepts a value. An array variant takes no object, and an object or a record no array
+    /// (<see cref="ArrayKeys"/>), so which of them is first changes no verdict. A <c>v.object</c> strips the
+    /// keys it doesn't know, so an object variant whose keys are a subset of another's would accept the other's values and drop
+    /// their extra keys. A rowset's columns are always all there, so a row only fits a variant whose keys it has, and putting
+    /// more keys first makes the one it takes its own. An array of objects is ordered by its objects. Equal counts keep the IR's order.
     /// </summary>
     private IEnumerable<int> SupersetsFirst(EquatableArray<IrType> variants) =>
         Enumerable.Range(0, variants.Count).OrderByDescending(i => TakesAnArray(variants[i])).ThenByDescending(i => KeyCount(variants[i])).ThenBy(i => i);

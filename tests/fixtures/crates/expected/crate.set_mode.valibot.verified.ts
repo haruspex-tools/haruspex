@@ -2,8 +2,14 @@
 // Rowset results follow the default type mapping of the mssql (tedious) driver.
 import * as v from 'valibot'
 
-// Any JSON value, as JSON.parse gives it: Valibot has no schema of its own for one. An array is tried before an object, whose
-// record takes an array too; an object is a plain one, as JSON.parse makes, since a record takes any object.
+// Whether a value is a plain object, as JSON.parse makes one: no array, Date or Map, which v.record takes as an object.
+const isPlainObject = (value: unknown): boolean => {
+  if (typeof value !== 'object' || value === null) return false
+  const made: unknown = value.constructor
+  return typeof made !== 'function' || Object.prototype.hasOwnProperty.call(Object(made.prototype), 'isPrototypeOf')
+}
+
+// Any JSON value, as JSON.parse gives it: Valibot has no schema of its own for one.
 type jsonValue = string | number | boolean | null | jsonValue[] | { [key: string]: jsonValue }
 const jsonValue: v.GenericSchema<jsonValue> = v.lazy(() =>
   v.union([
@@ -12,7 +18,7 @@ const jsonValue: v.GenericSchema<jsonValue> = v.lazy(() =>
     v.boolean(),
     v.null(),
     v.array(jsonValue),
-    v.pipe(v.custom<jsonValue & object>((value) => typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype), v.record(v.string(), jsonValue)),
+    v.pipe(v.custom<jsonValue & object>(isPlainObject), v.record(v.string(), jsonValue)),
   ]),
 )
 
@@ -37,7 +43,7 @@ export const SetModeOptionsSchema = v.strictObject({
    * May be left out: no read of a parameter's JSON certain to run requires the key.
    * Why: haruspex explain SetModeOptions limits
    */
-  limits: v.optional(v.nullable(v.union([v.array(jsonValue), v.pipe(v.custom<jsonValue & object>((value) => typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype), v.record(v.string(), jsonValue))]))),
+  limits: v.optional(v.nullable(v.union([v.array(jsonValue), v.pipe(v.custom<jsonValue & object>(isPlainObject), v.record(v.string(), jsonValue))]))),
 })
 export type SetModeOptions = v.InferOutput<typeof SetModeOptionsSchema>
 

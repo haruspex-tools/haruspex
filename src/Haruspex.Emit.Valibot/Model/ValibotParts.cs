@@ -27,6 +27,7 @@ internal static class ValibotParts
         ValibotExpression.Lazy lazy => [lazy.Target],
         ValibotExpression.LazyEntry entry => [entry.Schema],
         ValibotExpression.JsonObject obj => [obj.Values],
+        ValibotExpression.PlainRecord record => [record.Values],
         ValibotExpression.JsonText text => [text.Content],
         ValibotExpression.JsonSent sent => [sent.Content, sent.Fits],
         ValibotExpression.Noted noted => [noted.Expression],

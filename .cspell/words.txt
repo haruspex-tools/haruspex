@@ -285,6 +285,9 @@ msbuild
 predeploy
 postdeploy
 
+# A method of JavaScript's arrays, which the Valibot emitter lists by name
+unshift
+
 # Words of the subject that the dictionary lacks
 bigints
 callees

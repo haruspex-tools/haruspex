@@ -19,6 +19,17 @@ const jsonText = (content: () => v.GenericSchema): v.GenericSchema<string> => {
   )
 }
 
+// Whether a value is a plain object, as JSON.parse makes one: no array, Date or Map, which v.record takes as an object.
+const isPlainObject = (value: unknown): boolean => {
+  if (typeof value !== 'object' || value === null) return false
+  const made: unknown = value.constructor
+  return typeof made !== 'function' || Object.prototype.hasOwnProperty.call(Object(made.prototype), 'isPrototypeOf')
+}
+
+// A record schema that takes a plain object only.
+const plainRecord = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema>(schema: T): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> =>
+  v.pipe(v.custom<v.InferInput<T>>(isPlainObject, (issue) => `Invalid type: Expected Object but received ${issue.received}`), schema)
+
 export const ReviewDigestRowSchema = v.object({
   /**
    * A string holding JSON, checked against the schema inside.
@@ -33,7 +44,7 @@ export const ReviewDigestRowSchema = v.object({
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain pay.review_digest stars
    */
-  stars: v.nullable(jsonText(() => v.record(v.string(), v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(5))))),
+  stars: v.nullable(jsonText(() => plainRecord(v.record(v.string(), v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(5)))))),
 })
 export type ReviewDigestRow = v.InferOutput<typeof ReviewDigestRowSchema>
 

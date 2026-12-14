@@ -8,6 +8,16 @@
 //   elsewhere n bounds the length from above.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const MemberNamesResult1RowSchema = v.object({
   member_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /**
@@ -134,9 +144,9 @@ export const MemberNamesResult2RowSchema = v.object({
 export type MemberNamesResult2Row = v.InferOutput<typeof MemberNamesResult2RowSchema>
 
 /** gym.member_names: its parameters, checked before anything is sent. */
-export const MemberNamesParamsSchema = v.strictObject({
+export const MemberNamesParamsSchema = noArray(v.strictObject({
   format: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(100, "More than 100 UTF-16 code units, which nvarchar(100) would cut short")))),
-})
+}))
 export type MemberNamesParams = v.InferOutput<typeof MemberNamesParamsSchema>
 
 /** gym.member_names: returns 2 result sets: rows; JSON, null when no rows match. */

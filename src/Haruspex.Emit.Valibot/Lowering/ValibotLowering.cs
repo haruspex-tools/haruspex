@@ -27,7 +27,7 @@ internal static class ValibotLowering
         var header = Header(plan.Document.Source, plan.Document.Version, declarations, LeavesOutNullKeys(plan.Document, placed.SelectMany(p => p.Types)));
         var jsonValue = JsonValueNameOf(plan);
         var usesJsonValue = declarations.SelectMany(d => ValibotParts.Names(d.Schema)).Contains(jsonValue);
-        return new ValibotModule([.. header], plan.Imports, UsesJsonText(declarations), [.. declarations], plan.Document.Folds, UsesMultipleOf(declarations), UsesJsonType(declarations), RefusesJsonType(declarations), EscapesJson(declarations), usesJsonValue ? jsonValue : null);
+        return new ValibotModule([.. header], plan.Imports, UsesJsonText(declarations), [.. declarations], plan.Document.Folds, UsesMultipleOf(declarations), UsesJsonType(declarations), RefusesJsonType(declarations), EscapesJson(declarations), usesJsonValue ? jsonValue : null, KeepsArraysOut(declarations), usesJsonValue || ChecksPlainObjects(declarations), HoldsRecords(declarations));
     }
 
     /// <summary>
@@ -70,6 +70,18 @@ internal static class ValibotLowering
     /// <summary>Whether a declaration sends JSON text to a <c>char</c> or <c>varchar</c> parameter, so that the module defines the helper that escapes it.</summary>
     internal static bool EscapesJson(IEnumerable<ValibotDeclaration> declarations) =>
         declarations.SelectMany(d => ValibotParts.Within(d.Schema)).Any(e => e is JsonSent { Escaped: true });
+
+    /// <summary>Whether a declaration's object is written against arrays, so that the module defines the helper it calls.</summary>
+    internal static bool KeepsArraysOut(IEnumerable<ValibotDeclaration> declarations) =>
+        declarations.SelectMany(d => ValibotParts.Within(d.Schema)).Any(e => e is ObjectSchema { RefusesArrays: true });
+
+    /// <summary>Whether a declaration holds a record, so that the module defines the helper it calls.</summary>
+    internal static bool HoldsRecords(IEnumerable<ValibotDeclaration> declarations) =>
+        declarations.SelectMany(d => ValibotParts.Within(d.Schema)).Any(e => e is PlainRecord);
+
+    /// <summary>Whether a declaration checks that a value is a plain object, so that the module, which its schema of any JSON value makes do so too, defines the check.</summary>
+    internal static bool ChecksPlainObjects(IEnumerable<ValibotDeclaration> declarations) =>
+        declarations.SelectMany(d => ValibotParts.Within(d.Schema)).Any(e => e is PlainRecord or JsonObject);
 
     /// <summary>
     /// The plan's every entry as declarations, in the module's order, each with what it rests on, which decides the file it goes
@@ -338,7 +350,7 @@ internal static class ValibotLowering
             Description = f.Field.Description,
         });
         var together = kind.Cycle.Count > 1 && kind.Cycle.Any(name => Objects(plan)(name).UnionKeys.Count > 0);
-        return new ValibotDeclaration(named.Name, null, new ObjectSchema([.. properties], kind.Strict) { Loose = kind.Loose }) { Cycle = together ? string.Join('|', kind.Cycle) : null };
+        return new ValibotDeclaration(named.Name, null, new ObjectSchema([.. properties], kind.Strict) { Loose = kind.Loose, RefusesArrays = ArrayKeys.Fit(named.Type) }) { Cycle = together ? string.Join('|', kind.Cycle) : null };
     }
 
     /// <summary>
@@ -391,7 +403,7 @@ internal static class ValibotLowering
             null => V("unknown"),
 
             // Strict whatever the objects are: the function builds it from exactly its sets, as JSON Schema's has no other keys.
-            var sets when obj.SetNames is { } names => new ObjectSchema([.. sets.Zip(names, (r, name) => new ValibotProperty(name, Result(r, types)))], Strict: true),
+            var sets when obj.SetNames is { } names => new ObjectSchema([.. sets.Zip(names, (r, name) => new ValibotProperty(name, Result(r, types)))], Strict: true) { RefusesArrays = ArrayKeys.Fit(names) },
             [var single] => Result(single, types),
             var many => V("strictTuple", new ArrayLiteral([.. many.Select(r => Result(r, types))])),
         };

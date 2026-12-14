@@ -159,7 +159,8 @@ internal static class TypeScriptPlanner
         }
 
         var defined = document.Objects.Select(o => o.Name).Concat(document.Objects.SelectMany(o => ParameterDeclarations(o).Select(d => d.Name))).Concat(document.Types.Keys)
-            .SelectMany(n => new[] { n, TypeScriptModuleNames.SchemaOf(n) }).Append(library).Append(TypeScriptModuleNames.JsonTextHelperName).Append(TypeScriptModuleNames.MultipleOfHelperName).Append(TypeScriptModuleNames.JsonTypeHelperName).Append(TypeScriptModuleNames.JsonTypeRefusalHelperName).Append(TypeScriptModuleNames.EscapedJsonHelperName).Concat(TypeScriptModuleNames.CanonicalNames).ToHashSet(StringComparer.Ordinal);
+            .SelectMany(n => new[] { n, TypeScriptModuleNames.SchemaOf(n) }).Append(library).Append(TypeScriptModuleNames.JsonTextHelperName).Append(TypeScriptModuleNames.MultipleOfHelperName).Append(TypeScriptModuleNames.JsonTypeHelperName).Append(TypeScriptModuleNames.JsonTypeRefusalHelperName).Append(TypeScriptModuleNames.EscapedJsonHelperName)
+            .Append(TypeScriptModuleNames.NoArrayHelperName).Append(TypeScriptModuleNames.PlainObjectHelperName).Append(TypeScriptModuleNames.PlainRecordHelperName).Concat(TypeScriptModuleNames.CanonicalNames).ToHashSet(StringComparer.Ordinal);
         foreach (var name in modules.Keys.Where(defined.Contains).Order(StringComparer.Ordinal))
             refusals.Add(TypeScriptCodes.ImportClashes.At(null, $"The imported name '{name}' is also a name this module defines or uses."));
 

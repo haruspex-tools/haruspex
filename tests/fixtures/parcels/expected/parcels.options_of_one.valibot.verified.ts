@@ -4,6 +4,16 @@
 // optional rather than nullable.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 /** A shape several types share, declared once; each is exported under its own name. */
 const shape61669b = v.object({
   from: v.string(),
@@ -47,7 +57,7 @@ export type OptionsOfOneCalledWindow = v.InferOutput<typeof OptionsOfOneCalledWi
 export const OptionsOfOneCalledSchema = shapeb4d0e9
 export type OptionsOfOneCalled = v.InferOutput<typeof OptionsOfOneCalledSchema>
 
-export const OptionsOfOneRowSchema = v.object({
+export const OptionsOfOneRowSchema = noArray(v.object({
   /**
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
@@ -62,7 +72,7 @@ export const OptionsOfOneRowSchema = v.object({
    * Why: haruspex explain parcels.options_of_one called
    */
   called: v.optional(OptionsOfOneCalledSchema),
-})
+}))
 export type OptionsOfOneRow = v.InferOutput<typeof OptionsOfOneRowSchema>
 
 /** parcels.options_of_one: its parameters, checked before anything is sent. */
