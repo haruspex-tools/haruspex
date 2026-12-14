@@ -147,16 +147,19 @@ public partial class MssqlFunctionTests
         }
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_string_of_ten_million_characters_in_JSON_the_function_writes_reaches_the_server(bool valibot)
+    /// <summary>
+    /// The driver sends a text of more than 65,535 bytes whole, where the longest above is some 16,000. That the generated checks pass a
+    /// string of 20 million characters is tested without a server (<c>JsonTypeNumbersTests</c>), and that the server takes one by itself
+    /// (<c>JsonTextObservationTests</c>), so this one needn't be as long: every run sends it to a server other runs may be using.
+    /// </summary>
+    [Fact]
+    public async Task A_string_of_100_000_characters_in_JSON_the_function_writes_reaches_the_server()
     {
         const string Count = "CREATE PROCEDURE outlet.count_note @j json AS SELECT CAST(DATALENGTH(note) / 2 AS int) AS units FROM OPENJSON(@j) WITH (note nvarchar(max) '$.note');";
 
-        var response = Assert.Single(await RunWithTypes(valibot, [], [Count], new GeneratedFunctions.Call("long", "countNote", Params(("j", Params(("expression", "{ note: 'x'.repeat(10e6) }")))))));
+        var response = Assert.Single(await RunWithTypes(valibot: false, [], [Count], new GeneratedFunctions.Call("long", "countNote", Params(("j", Params(("expression", "{ note: 'x'.repeat(100_000) }")))))));
 
         Assert.Null(response.Error);
-        Assert.Equal(10_000_000, response.Value!.Value[0].GetProperty("units").GetInt32());
+        Assert.Equal(100_000, response.Value!.Value[0].GetProperty("units").GetInt32());
     }
 }
