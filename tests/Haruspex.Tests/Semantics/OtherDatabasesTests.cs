@@ -44,6 +44,19 @@ public class OtherDatabasesTests
         Assert.Empty(doc.Unknowns);
     }
 
+    [Theory]
+    [InlineData("SqlServerDdlTrigger", true)]
+    [InlineData("SqlDatabaseDdlTrigger", false)]
+    public void A_trigger_on_the_server_fires_whichever_database_s_project_declares_it(string type, bool fires)
+    {
+        // Event 21 is CREATE_TABLE. A trigger ON DATABASE is its own database's, and fires for none of this one's statements (observed:
+        // A_table_of_another_database_fires_none_of_this_databases_ddl_triggers).
+        var trigger = $"""<Element Type="{type}" Name="[watch]"><Property Name="SqlTriggerType" Value="1" /><Property Name="BodyScript"><Value><![CDATA[ SELECT 1 AS seen;]]></Value></Property><Relationship Name="EventType"><Entry><Element Type="SqlTriggerEventTypeSpecifier"><Property Name="EventType" Value="21" /></Element></Entry></Relationship><Annotation Type="SysCommentsObjectAnnotation"><Property Name="HeaderContents" Value="CREATE TRIGGER watch ON {(type == "SqlServerDdlTrigger" ? "ALL SERVER" : "DATABASE")} FOR CREATE_TABLE AS" /></Annotation></Element>""";
+        var doc = Read("CREATE TABLE dbo.made (id int); SELECT 1 AS a;", Entry + trigger);
+
+        Assert.Equal(fires ? [IrUnknownReason.TriggerResults] : [], doc.Unknowns.Select(u => u.Reason));
+    }
+
     [Fact]
     public void A_column_of_another_database_is_named_with_its_database_as_the_body_writes_it() =>
         Assert.Equal(

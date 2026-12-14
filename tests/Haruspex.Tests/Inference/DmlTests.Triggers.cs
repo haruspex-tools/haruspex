@@ -447,6 +447,83 @@ public partial class DmlTests
         Assert.Equal(!held, why.Contains(IrNullRule.ReadTwice));
     }
 
+    [Theory]
+    [InlineData("PRINT N'x';", false)]
+    [InlineData("CREATE TABLE dbo.made (id int);", true)]
+    public void A_row_a_guard_found_may_be_gone_after_a_statement_that_fires_a_ddl_trigger(string between, bool gone)
+    {
+        // The trigger runs in the procedure's transaction, so the lock that holds the row doesn't keep it from this.
+        var doc = Doc(
+            ("ddl", "CREATE TRIGGER clear_items ON DATABASE FOR CREATE_TABLE AS DELETE FROM dbo.item;"),
+            ("p", $"""
+                CREATE PROCEDURE dbo.p @id int AS
+                SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+                BEGIN TRANSACTION;
+                IF NOT EXISTS (SELECT 1 FROM dbo.item AS i WITH (UPDLOCK, HOLDLOCK) WHERE i.id = @id) RETURN;
+                {between}
+                SELECT (SELECT i.qty FROM dbo.item AS i WHERE i.id = @id) AS qty;
+                COMMIT;
+                """));
+
+        Assert.Equal(gone, Field(doc, "qty").Nullable);
+    }
+
+    [Theory]
+    [InlineData("PRINT N'x';", "SELECT 1 AS id;", true)]
+    [InlineData("ROLLBACK; BEGIN TRANSACTION;", "SELECT 1 AS id;", false)]
+    [InlineData("ALTER TABLE #t ALTER COLUMN id int NULL;", "SELECT 1 AS id;", false)]
+    [InlineData("PRINT N'x';", "EXEC (N'SELECT 1');", false)]
+    [InlineData("ROLLBACK; BEGIN TRANSACTION;", "EXEC (N'SELECT 1');", false)]
+    public void What_a_trigger_does_after_the_rows_of_an_insert_exec_is_followed(string trigger, string callee, bool known)
+    {
+        // Observed: A_trigger_that_rolls_back_undoes_what_the_procedure_did_to_its_temporary_table and
+        // A_trigger_changes_the_temporary_table_of_the_procedure_whose_write_fires_it. The trigger fires once the callee has returned.
+        var doc = Doc(
+            ("trigger", $"CREATE TRIGGER dbo.item_set ON dbo.item AFTER INSERT AS {trigger}"),
+            ("give", $"CREATE PROCEDURE dbo.give AS {callee}"),
+            ("p", $"CREATE PROCEDURE dbo.p AS {Tightened}INSERT INTO dbo.item (id) EXEC dbo.give; SELECT t.id FROM #t AS t;"));
+
+        Assert.Equal(known, !doc.Unknowns.Any(u => u.Object == "dbo.p" && u.Path == "results[0][].id"));
+    }
+
+    [Theory]
+    [InlineData("PRINT N'x';", "EXEC dbo.give;", true)]
+    [InlineData("COMMIT;", "EXEC dbo.give;", false)]
+    [InlineData("PRINT N'x';", "EXEC (N'SELECT 1');", true)]
+    [InlineData("COMMIT;", "EXEC (N'SELECT 1');", false)]
+    public void A_trigger_an_insert_exec_fires_may_end_a_transaction(string trigger, string rows, bool held)
+    {
+        // Observed: A_trigger_that_commits_one_of_two_transactions_leaves_the_other_and_raises_no_error. A call whose results aren't known
+        // leaves as many transactions as there were, or fails (266), so only the trigger's COMMIT leaves one too few to hold the row.
+        var doc = Doc(
+            ("trigger", $"CREATE TRIGGER dbo.item_set ON dbo.item AFTER INSERT AS {trigger}"),
+            ("give", "CREATE PROCEDURE dbo.give AS SELECT 1 AS id;"),
+            ("p", $"""
+                CREATE PROCEDURE dbo.p @id int AS
+                SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+                BEGIN TRANSACTION; BEGIN TRANSACTION;
+                INSERT INTO dbo.item (id) {rows}
+                COMMIT;
+                IF NOT EXISTS (SELECT 1 FROM dbo.item AS i WITH (UPDLOCK, HOLDLOCK) WHERE i.id = @id) RETURN;
+                SELECT (SELECT i.qty FROM dbo.item AS i WHERE i.id = @id) AS qty;
+                WHILE @@TRANCOUNT > 0 COMMIT;
+                """));
+
+        Assert.Equal(!held, Field(doc, "qty").NullableBecause.Select(b => b.Rule).Contains(IrNullRule.ReadTwice));
+    }
+
+    [Fact]
+    public void A_triggers_drop_of_a_temporary_and_a_permanent_table_fires_a_ddl_trigger()
+    {
+        // Observed: A_statement_raises_the_ddl_event_it_is_said_to_and_one_of_a_temporary_table_raises_none, for each alone.
+        var doc = Doc(
+            ("trigger", "CREATE TRIGGER dbo.item_set ON dbo.item AFTER INSERT AS CREATE TABLE #gone (id int); DROP TABLE #gone, dbo.old_note;"),
+            ("ddl", "CREATE TRIGGER seen ON DATABASE FOR DROP_TABLE AS SELECT 1 AS fired;"),
+            ("p", "CREATE PROCEDURE dbo.p AS INSERT INTO dbo.item (id) VALUES (1); SELECT 1 AS a;"));
+
+        Assert.Equal(IrUnknownReason.TriggerResults, ResultsUnknown(doc).Reason);
+    }
+
     [Fact]
     public void A_table_outside_the_project_is_written_with_one_warning()
     {
