@@ -8,7 +8,7 @@ namespace Haruspex.Ir;
 /// a reader can tell what was declared from what was inferred, and so that a change to a schema file is a change to the document.
 /// Why: docs/decisions/0140-a-rest-response-is-typed-from-a-schema-declared-for-its-endpoint.md.
 /// </summary>
-/// <param name="Method">The HTTP method, in upper case: <c>GET</c>.</param>
+/// <param name="Method">The HTTP method, one of <see cref="Methods"/>.</param>
 /// <param name="Address">
 /// The URL as the declaration writes it (<c>url</c>), each <c>{name}</c> standing for one segment or one value of the query: a
 /// template, not a URL that can be parsed.
@@ -31,6 +31,9 @@ namespace Haruspex.Ir;
 /// </param>
 public sealed record IrEndpointDeclaration(string Method, string Address, string Schema, string? Pointer, EquatableMap<string, string> Files, IrServiceDocument? Document = null)
 {
+    /// <summary>The methods an endpoint may be declared for: those SQL Server sends that may have a body in reply.</summary>
+    public static IReadOnlyList<string> Methods { get; } = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+
     /// <summary>The endpoint as a claim names it (<see cref="IrOverride.Via"/>): its method, a space and its URL.</summary>
     public string Endpoint => $"{Method} {Address}";
 }

@@ -259,6 +259,14 @@ export const schema = /** @type {any} */ ({
   "overrides",
   "folds"
  ],
+ "dependentRequired": {
+  "clrTypes": [
+   "assemblies"
+  ],
+  "assemblies": [
+   "clrTypes"
+  ]
+ },
  "additionalProperties": false,
  "anyOf": [
   {
@@ -2338,7 +2346,47 @@ export const schema = /** @type {any} */ ({
     "kind",
     "fields"
    ],
-   "additionalProperties": false
+   "additionalProperties": false,
+   "if": {
+    "type": "object",
+    "properties": {
+     "identity": {
+      "type": "object",
+      "properties": {
+       "tableType": true
+      },
+      "required": [
+       "tableType"
+      ]
+     }
+    },
+    "required": [
+     "identity"
+    ]
+   },
+   "then": {
+    "type": "object",
+    "properties": {
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "type": {
+         "anyOf": [
+          {
+           "$ref": "#/$defs/scalar"
+          },
+          {
+           "$ref": "#/$defs/jsonText"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
   },
   "identity": {
    "type": "object",
@@ -2852,6 +2900,14 @@ export const schema = /** @type {any} */ ({
        "name"
       ]
      }
+    },
+    "mayBeRequired": {
+     "type": "object",
+     "properties": {
+      "presence": {
+       "const": "optional"
+      }
+     }
     }
    }
   },
@@ -2991,7 +3047,6 @@ export const schema = /** @type {any} */ ({
       "xml-value",
       "session-state",
       "computed-again",
-      "null-accepted",
       "key-unusable"
      ]
     },
@@ -3907,7 +3962,20 @@ export const schema = /** @type {any} */ ({
       ]
      }
     }
-   ]
+   ],
+   "dependentSchemas": {
+    "itemsMayBeNonNull": {
+     "type": "object",
+     "properties": {
+      "itemsNullable": {
+       "const": true
+      }
+     },
+     "required": [
+      "itemsNullable"
+     ]
+    }
+   }
   },
   "tuple": {
    "type": "object",

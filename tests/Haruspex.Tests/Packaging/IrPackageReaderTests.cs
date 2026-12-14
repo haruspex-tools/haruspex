@@ -42,6 +42,10 @@ public class IrPackageReaderTests
         Assert.All(Of(broken), verdict => Assert.True(verdict.Value is not null, $"{verdict.Key} is read, and haruspex's own reader refuses it."));
     }
 
+    [Fact]
+    public void Every_file_changed_and_still_right_is_read() =>
+        Assert.All(Of(IrReaderSchemaAgreementTests.SoundFiles()), verdict => Assert.True(verdict.Value is null, $"{verdict.Key} is refused at {verdict.Value}, and haruspex's own reader reads it."));
+
     /// <summary>
     /// Documents that break a rule no single edit of a sample does alone: each ties one part of the document to another, and the
     /// edits that reach it break another rule too.
@@ -52,9 +56,6 @@ public class IrPackageReaderTests
             json["types"]!["Stray"] = JsonNode.Parse("""{ "kind": "object", "identity": { "tableType": "sales.nowhere", "path": "[]" }, "fields": [] }"""),
         ["a parameter of a table type the document lacks, whose rows it doesn't give"] = json => json["objects"]![0]!["parameters"]!.AsArray().Add(
             JsonNode.Parse("""{ "name": "@stray", "type": { "kind": "unknown", "reason": "unsupported-sql-type" }, "tableType": "sales.nowhere", "hasDefault": false, "output": false }""")),
-        ["a table type's row with an array in it"] = json =>
-            json["types"]!["LineListRow"]!["fields"]![0]!["type"] = JsonNode.Parse("""{ "kind": "array", "items": { "kind": "boolean" } }"""),
-        ["a CLR type nothing is of"] = json => json["clrTypes"]!["geo.unused"] = json["clrTypes"]!["geo.point"]!.DeepClone(),
         ["a CLR type on a value of a type that is modelled"] = json => Parameter(json, p => p["clrType"] is not null)["type"] = JsonNode.Parse("""{ "kind": "boolean" }"""),
         ["a CLR type on a table-valued parameter"] = json => Parameter(json, p => p["tableType"] is not null)["clrType"] = "geo.point",
     };
@@ -80,13 +81,6 @@ public class IrPackageReaderTests
         json["objects"]!.AsArray().SelectMany(o => o!["parameters"]!.AsArray()).Select(p => p!.AsObject()).First(which);
 
     /// <summary>
-    /// The one edit the package refuses and haruspex's reader reads: an empty map of assemblies, which the format's schema refuses. No
-    /// writer writes it. An endpoint's method is another such value (<see cref="An_endpoint_s_method_the_format_lacks_is_refused_by_the_package"/>).
-    /// </summary>
-    private static bool IsRefusedByTheFormatAlone(JsonEdit edit) =>
-        edit.What == "$/assemblies: made {}";
-
-    /// <summary>
     /// Every edit of the samples gets haruspex's own verdict. Where the two refuse a document for different reasons first, they may
     /// name different places, so only whether it is read is compared.
     /// </summary>
@@ -104,7 +98,7 @@ public class IrPackageReaderTests
         {
             var bytes = Encoding.UTF8.GetBytes(text);
             var ours = edits.AsParallel().AsOrdered().Select(edit => Refusal(edit.In(bytes))).ToList();
-            var differing = edits.Select((edit, i) => (Edit: edit, Ours: ours[i], Theirs: verdicts[name][i])).Where(v => (v.Ours is null) != (v.Theirs is null) && !(v.Ours is null && IsRefusedByTheFormatAlone(v.Edit))).ToList();
+            var differing = edits.Select((edit, i) => (Edit: edit, Ours: ours[i], Theirs: verdicts[name][i])).Where(v => (v.Ours is null) != (v.Theirs is null)).ToList();
             Assert.True(
                 differing.Count == 0,
                 $"{name}: {differing.Count} of {edits.Count} edits get two verdicts (haruspex's, then the package's; null is read):\n" +
@@ -114,21 +108,6 @@ public class IrPackageReaderTests
             Assert.Contains(null, ours);
             Assert.True(ours.Count(path => path is not null) > 1000);
         }
-    }
-
-    /// <summary>
-    /// The schema lists the methods, and haruspex's reader takes any. No edit of a sample shows it, since a sample's endpoint is named
-    /// by a claim, so the document with its method changed is refused for the claim first.
-    /// </summary>
-    [Fact]
-    public void An_endpoint_s_method_the_format_lacks_is_refused_by_the_package()
-    {
-        var json = JsonNode.Parse(File.ReadAllText(Path.Combine(RepositoryPaths.Root, "tests", "ir-versions", "0.47.ir.json")))!;
-        json["declarations"]!["endpoints"]![0]!["method"] = "FETCH";
-        var text = json.ToJsonString();
-
-        Assert.Null(Refusal(text));
-        Assert.Equal("$.declarations.endpoints[0].method", Of(new Dictionary<string, string>(StringComparer.Ordinal) { ["fetch"] = text })["fetch"]);
     }
 
     /// <summary>

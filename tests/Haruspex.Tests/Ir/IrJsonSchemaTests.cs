@@ -387,10 +387,14 @@ public class IrJsonSchemaTests
     }
 
     [Fact]
-    public void Every_null_rule_is_in_the_schema_by_its_wire_name() =>
+    public void Every_null_rule_is_in_the_schema_by_its_wire_name()
+    {
+        // One is a parameter's alone, whose reasons are a definition of their own.
         Assert.Equal(
-            Enum.GetValues<IrNullRule>().Select(IrWireNames.Of),
+            Enum.GetValues<IrNullRule>().Where(r => r != IrNullRule.NullAccepted).Select(IrWireNames.Of),
             Definition("reason").GetProperty("properties").GetProperty("rule").GetProperty("enum").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal("null-accepted", Definition("acceptedNull").GetProperty("properties").GetProperty("rule").GetProperty("const").GetString());
+    }
 
     [Theory]
     [MemberData(nameof(Snapshots))]

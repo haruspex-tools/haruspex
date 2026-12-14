@@ -13,7 +13,6 @@ export function checkRules(document) {
   if (document.source.baseline !== undefined) builds(document.source.baseline, "$.source.baseline");
   namedOnce(document);
   namesResolve(document);
-  fieldsAgree(document);
   unnamedInRows(document);
   declarations(document);
   tableTypes(document);
@@ -56,31 +55,6 @@ function namedOnce(document) {
     const field = repeated(type.fields.map((f) => f.name));
     if (field >= 0) refuse(`$.types${pathKey(name)}.fields[${field}].name`, "is the name of an earlier field: a type's fields are named apart.");
   }
-}
-
-/** What a field says is of the kind of field it is, and what a null is for of a value that isn't a parameter. @param {IrDocument} document */
-function fieldsAgree(document) {
-  for (const [name, type] of Object.entries(document.types)) {
-    const at = type.fields.findIndex((field) => field.mayBeRequired === true && field.presence !== "optional");
-    if (at >= 0) refuse(`$.types${pathKey(name)}.fields[${at}].mayBeRequired`, "is given on a key that is always there: it says of an optional key that a read may require it.");
-  }
-
-  // Wherever a list of reasons is, under whatever key: only a parameter's own list, acceptedBecause, is of this one.
-  /** @param {unknown} value @param {string} path */
-  const reasons = (value, path) => {
-    if (Array.isArray(value)) for (const [i, item] of value.entries()) reasons(item, `${path}[${i}]`);
-    else if (typeof value === "object" && value !== null) {
-      for (const [key, held] of Object.entries(value)) {
-        if (key.endsWith("Because") && key !== "acceptedBecause" && Array.isArray(held)) {
-          const at = held.findIndex((reason) => reason?.rule === "null-accepted");
-          if (at >= 0) refuse(`${path}${pathKey(key)}[${at}].rule`, 'is "null-accepted", a reason only a parameter is given.');
-        }
-        reasons(held, path + pathKey(key));
-      }
-    }
-  };
-  reasons(document.objects, "$.objects");
-  reasons(document.types, "$.types");
 }
 
 /** Every reference names a type, and every fold a fold. @param {IrDocument} document */
@@ -193,8 +167,6 @@ function tableTypes(document) {
     const key = type.identity?.tableType;
     if (key === undefined) continue;
     if (!Object.hasOwn(held, key)) refuse(`$.types${pathKey(name)}.identity.tableType`, `is ${quoted(key)}, which names no table type in $.tableTypes.`);
-    const other = type.fields.findIndex((field) => !isColumnType(field.type));
-    if (other >= 0) refuse(`$.types${pathKey(name)}.fields[${other}].type`, "is neither a scalar nor JSON text, but a column of a table type's row is one of the two.");
   }
   for (const [key, type] of Object.entries(held)) {
     const at = `$.tableTypes${pathKey(key)}`;
@@ -205,9 +177,6 @@ function tableTypes(document) {
     if (unknown >= 0) refuse(`${at}.keys[${unknown}].columns`, "names a column the type doesn't have.");
   }
 }
-
-/** Whether a type is one a table type's column has: a scalar or JSON text. @param {IrType} type */
-const isColumnType = (type) => "kind" in type && !["array", "tuple", "record", "union", "any-json", "import", "unknown"].includes(type.kind);
 
 /**
  * The definitions of the users' types a parameter or a column names: each named is held, a collection as the one the type's SQL
@@ -247,14 +216,21 @@ function userTypes(document) {
   for (const key of Object.keys(collections)) if (!named.collections.has(key)) refuse(`$.xmlSchemaCollections${pathKey(key)}`, "is a collection nothing is typed by; a document defines only those its parameters take.");
   for (const key of Object.keys(clrTypes)) if (!named.clrTypes.has(key)) refuse(`$.clrTypes${pathKey(key)}`, "is a type nothing is of; a document defines only those its parameters take.");
 
+  // Each assembly named is held, so that what a CLR type's values come from is known whole.
+  /** @param {string} at @param {string} name */
+  const heldAssembly = (at, name) => {
+    if (!Object.hasOwn(assemblies, name)) refuse(at, `is ${quoted(name)}, which names no assembly in $.assemblies: a document that holds a CLR type holds every assembly its values come from.`);
+  };
+  for (const [key, type] of Object.entries(clrTypes)) heldAssembly(`$.clrTypes${pathKey(key)}.assembly`, type.assembly);
+  for (const [key, assembly] of Object.entries(assemblies)) {
+    for (const [i, name] of assembly.references.entries()) heldAssembly(`$.assemblies${pathKey(key)}.references[${i}]`, name);
+  }
   const reached = new Set();
   const pending = Object.values(clrTypes).map((type) => type.assembly);
   for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
-    // An assembly the document doesn't hold is the server's own, which it leaves out.
-    const assembly = Object.hasOwn(assemblies, name) ? assemblies[name] : undefined;
-    if (assembly === undefined || reached.has(name)) continue;
+    if (reached.has(name)) continue;
     reached.add(name);
-    pending.push(...assembly.references);
+    pending.push(...(assemblies[name]?.references ?? []));
   }
   for (const [key, assembly] of Object.entries(assemblies)) {
     if (repeated(assembly.references.map(folded)) >= 0) refuse(`$.assemblies${pathKey(key)}.references`, "names an assembly twice; its references are each listed once, ignoring case as the server compares them.");

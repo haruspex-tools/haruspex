@@ -171,9 +171,11 @@ of program handle one.
   document labelled 0.48 that holds none;
 - must refuse an `xmlSchemaCollection` that names no collection in `xmlSchemaCollections`, or that is given on a value that isn't
   `xml` typed by that collection; a `clrType` that names no type in `clrTypes`, that is given on a table-valued parameter, or
-  on a value of a type haruspex models; a collection or CLR type nothing names; an assembly no CLR type's values come from; an
-  assembly's `references` that names an assembly twice or one `assemblies` doesn't hold; and a collection with no schema
-  documents;
+  on a value of a type haruspex models; a collection or CLR type nothing names; an assembly no CLR type's values come from; a
+  CLR type's `assembly`, or a name in an assembly's `references`, that `assemblies` doesn't hold, and `references` that name an
+  assembly twice; and a collection with no schema documents;
+- must refuse `tableTypes`, `xmlSchemaCollections`, `clrTypes` or `assemblies` written empty, since a document that holds
+  none leaves it out, and either of `clrTypes` and `assemblies` without the other;
 - must refuse, in a document whose `source` names no `baseline`, a reason whose rule is `not-in-both` and a field's `sides`; and a
   document whose source names no `writtenBy` while its baseline names one;
 - must refuse a claim on a declared column, endpoint, parameter or function (`column-json`, `endpoint-json`, `parameter-json`,
@@ -184,6 +186,8 @@ of program handle one.
   table-valued parameter, and a parameter's `defaultRefused` other than `true`, without `refusesNull` or without `hasDefault` true;
 - must refuse a field with both `name` and `unnamed`, with neither, or with `unnamed` false, and a field that is `unnamed` in a
   type that is no rowset result's row;
+- must refuse a field's `mayBeRequired` other than `true`, or on a field whose `presence` isn't `optional`, and an array's
+  `itemsMayBeNonNull` other than `true`, or without `itemsNullable` true;
 - must refuse an empty `description`;
 - must refuse a source's `paths` with fewer than two folders, a folder twice or an empty one, and `paths` beside `path`;
 - must refuse `whole` on a value that isn't a number, and in a document labelled before 0.49;
@@ -205,7 +209,8 @@ of program handle one.
   `version`, and a fold's class of no characters;
 - must refuse a source's `builds` that is empty, that names a package twice, or that names a package the source didn't read:
   neither its `package` nor a reference with a `sha256`;
-- must refuse an endpoint whose `schema` isn't its document's `openapi`;
+- must refuse a declared endpoint's `method` other than `GET`, `POST`, `PUT`, `PATCH` and `DELETE`, and an endpoint whose `schema`
+  isn't its document's `openapi`;
 - must refuse a result's `absentBecause` with a rule other than `no-rows`, and its `missingBecause` with one other than `not-run`,
   `not-in-both` or `declared`;
 - must refuse a property this page doesn't list, a property given twice in one object, a name outside its vocabulary, a
@@ -239,20 +244,22 @@ in it, so it can't state:
 - **a name that names nothing**: a `ref` must name a type in `types`, a value set's `fold` a fold in `folds`, a parameter's
   `tableType` a table type in `tableTypes`, a `column-json` claim's `via` a declared column, an `endpoint-json` claim's `via` a
   declared endpoint, a `parameter-json` claim's `via` a declared parameter, a `function-json` claim's `via` a declared function's
-  value or column, a parameter's `content` a parameter `declarations.parameters` declares, and a source's `builds` its `package`
-  or a reference with a `sha256`; a declaration's `files` must hold
+  value or column, and a source's `builds` its `package` or a reference with a `sha256`; a document in which a parameter has
+  `content` must hold `declarations.parameters`; a declaration's `files` must hold
   its own `schema`; a table type must be one a parameter takes, a parameter may refer to a named type only as the rows of its table
-  type, a table type's row has fields that are scalars or JSON text, and a key's columns are the table type's; a parameter's or a column's
+  type, and a key's columns are the table type's; a parameter's or a column's
   `xmlSchemaCollection` must name a collection in `xmlSchemaCollections`, the one its `sql` names, and its `clrType` a type in
   `clrTypes`, whose `assembly`, and each name in an assembly's `references`, must name an assembly in `assemblies`;
 - **a definition nothing uses**: an `xml` schema collection or CLR type no parameter or column names, and an assembly no CLR type's
   values come from;
+- **a value that must be another's**: the `schema` of an endpoint that has a `document` is that document's `openapi`;
 - **a name given twice**: two objects of one `id`, two fields of one name in a type, two parameters of one name in an object, two
-  result sets of one name, a column, an endpoint, a parameter, or a function's value or column declared twice, and two columns of a table type whose names differ only in case;
+  result sets of one name, an assembly twice in another's `references`, a column, an endpoint, a parameter, or a function's value or column declared twice, and two columns of a table type whose names differ only in case;
 - **a column without a name outside a rowset's row**: a field that is `unnamed` (0.44) belongs only to a type that a rowset
   result's array holds, which JSON Schema can't follow from the type to where it is used.
 
-`IrReaderSchemaAgreementTests` breaks files both ways and names, for each one the schema accepts, which of these it breaks.
+`IrReaderSchemaAgreementTests` breaks files both ways and names, for each one the schema accepts, which of these it breaks. It also
+makes every single edit of the samples, and holds each that the reader alone refuses to this list.
 
 ## A document
 
@@ -524,7 +531,8 @@ prefixes included. Two collections whose `schemas` are equal, in order, take the
 A **CLR type** is its `schema` and `name`, where it is created, its `assembly`, by the name the database gives it, and its `class`,
 with its namespace. An **assembly** is where it is created, its `version` from its own metadata, the SHA-256 of its bytes, its
 `permissionSet` (`safe`, `external-access` or `unsafe`), and the names of the assemblies it refers to (`references`), leaving out the
-libraries the server loads itself. Two CLR types are the same type when their names, classes and every assembly their values come
+libraries the server loads itself. So every name is a key of `assemblies`: a type whose assemblies the source doesn't all hold, with their
+bytes, has no definition. Two CLR types are the same type when their names, classes and every assembly their values come
 from are equal, wherever each is created.
 
 ## Type nodes

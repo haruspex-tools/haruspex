@@ -28,7 +28,4 @@ public sealed record EndpointDeclaration(IrType Content, EquatableMap<string, Ir
     /// the IR records only where a call reads it; false for an endpoint the config file declares (<c>endpoints</c>).
     /// </summary>
     public bool Operation { get; init; }
-
-    /// <summary>The methods an endpoint may be declared for: those SQL Server sends that may have a body in reply.</summary>
-    public static IReadOnlyList<string> Methods { get; } = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 }

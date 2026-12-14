@@ -30,7 +30,7 @@ namespace Haruspex.Ir;
 /// <c>required</c> and <c>items</c> beside the <c>type</c> it applies to, and every property required named in
 /// <c>properties</c> too. <c>IrJsonSchemaTests</c> compiles it so, with the Ajv <c>tests/emit-check</c> pins.
 /// What JSON Schema can't say (a number's form, a key given
-/// twice, a name that names nothing or is given twice, and a column without a name outside a rowset's row) the reader checks alone: the IR
+/// twice, a name that names nothing or is given twice, one value that must be another's, and a column without a name outside a rowset's row) the reader checks alone: the IR
 /// README lists it under "Rules only the reader checks", and <c>IrReaderSchemaAgreementTests</c> holds the two to that list.
 /// </para>
 /// </remarks>
@@ -97,7 +97,7 @@ public static class IrJsonSchema
                 ("minProperties", 1),
                 ("additionalProperties", Ref("clrType")))),
             ("assemblies", Node(
-                ("description", "The assemblies the CLR types' classes are in, and those they reference, by name, where the source has their bytes (0.48)."),
+                ("description", "The assemblies the CLR types' classes are in, and every one those reference that SQL Server doesn't provide itself, by name (0.48). Given exactly when clrTypes is."),
                 ("type", "object"),
                 ("minProperties", 1),
                 ("additionalProperties", Ref("assembly")))),
@@ -109,6 +109,9 @@ public static class IrJsonSchema
                 ("type", "object"),
                 ("additionalProperties", Ref("fold")))))),
         ("required", Names("irVersion", "source", "objects", "types", "unknowns", "overrides", "folds")),
+
+        // A CLR type names its assembly, and an assembly is held only for a CLR type, so neither map is there without the other.
+        ("dependentRequired", Node(("clrTypes", Names("assemblies")), ("assemblies", Names("clrTypes")))),
         ("additionalProperties", false),
 
         // A document of one database says nothing only a combined one says; one combining two names its baseline (Shapes).
@@ -403,7 +406,7 @@ public static class IrJsonSchema
         ("declaredType", Node(
             ("description", "A type the config file declared, or arrays of one."),
             ("anyOf", new JsonArray(Ref("import"), OfKind("array", ("items", Ref("declaredType"))))))),
-        ("objectType", Closed(
+        ("objectType", ColumnsOfATableType(Closed(
             "A named object type.",
             ["kind", "fields"],
             ("kind", Node(("const", "object"))),
@@ -411,7 +414,7 @@ public static class IrJsonSchema
             ("nameDeclared", Flag("Whether the config file gave the type its name; left out when the naming rules did.")),
             ("open", Flag("Whether its values may hold keys it doesn't list, of any value (0.28): JSON a column is declared to hold; left out when they hold only its fields' keys.")),
             ("identity", Ref("identity")),
-            ("fields", ArrayOf(Ref("field"))))),
+            ("fields", ArrayOf(Ref("field")))))),
         ("identity", Identity()),
         ("tableType", Closed(
             "A table type's definition (0.26): what a table-valued parameter of it takes.",
@@ -458,17 +461,17 @@ public static class IrJsonSchema
             ("schema", Text("The schema it is defined in.")),
             ("name", Text("Its name within its schema.")),
             ("at", Text("Where it is created, as path:line:column.")),
-            ("assembly", Text("The name of the assembly its class is in, a key of assemblies where the source has its bytes.")),
+            ("assembly", Text("The name of the assembly its class is in, a key of assemblies.")),
             ("class", Text("Its class, with its namespace.")))),
         ("assembly", Closed(
-            "An assembly a CLR type's class is in, or one such an assembly references (0.48), held where the source has its bytes.",
+            "An assembly a CLR type's class is in, or one such an assembly references (0.48). A document that holds a CLR type holds every assembly its values come from.",
             ["at", "version", "sha256", "permissionSet", "references"],
             ("at", Text("Where it is created, as path:line:column.")),
             ("version", Text("Its version, as its own metadata gives it.")),
             ("sha256", Sha256("The SHA-256 of its bytes, in lower-case hexadecimal.")),
             ("permissionSet", Vocabulary<IrPermissionSet>(IrWireNames.Of)),
             ("references", Node(
-                ("description", "The assemblies it references that SQL Server doesn't provide itself, by name, sorted ignoring case: each one the database must hold, a key of assemblies where the source has its bytes."),
+                ("description", "The assemblies it references that SQL Server doesn't provide itself, by name, sorted by ordinal order: each a key of assemblies."),
                 ("type", "array"),
                 ("items", Node(("type", "string"))))))),
         ("tableKey", Closed(
@@ -520,9 +523,9 @@ public static class IrJsonSchema
             ("items", Ref("reason")),
             ("minItems", 1))),
         ("reason", Closed(
-            "One reason a value can be null.",
+            "One reason a value can be null. A parameter's reason null-accepted is an acceptedNull, and no other value's.",
             ["rule", "at"],
-            ("rule", Vocabulary<IrNullRule>(IrWireNames.Of)),
+            ("rule", Vocabulary(IrWireNames.Of, IrNullRule.NullAccepted)),
             ("at", Text("What the rule applies to: a column or a source location.")),
             ("detail", Text("What makes it so, in words, when there is more to say than the rule (0.29): for a value read from JSON at a path, the steps that may find nothing or null.")))),
         ("type", Node(
@@ -605,7 +608,7 @@ public static class IrJsonSchema
                 ("type", "object"),
                 ("additionalProperties", Node(("type", "string"), ("minLength", 1))))))),
         ("factSource", FactSource()),
-        ("array", Agreeing(
+        ("array", NonNullOnlyWhereNullable(Agreeing(
             Closed(
                 "An array of items.",
                 ["kind", "items"],
@@ -618,7 +621,7 @@ public static class IrJsonSchema
                 ("maxItems", Integer())),
             "itemsNullable",
             "itemsNullableBecause",
-            flagOptional: true)),
+            flagOptional: true))),
         ("tuple", Closed(
             "An array of a fixed length whose every position has its own type.",
             ["kind", "items"],
@@ -672,7 +675,7 @@ public static class IrJsonSchema
         ("endpointDeclaration", Closed(
             "An external REST endpoint the config file declares a response for (0.36): the type of the body a call of sp_invoke_external_rest_endpoint reads into result.",
             ["method", "url", "schema", "files"],
-            ("method", Node(("description", "The HTTP method."), ("enum", new JsonArray("GET", "POST", "PUT", "PATCH", "DELETE")))),
+            ("method", Node(("description", "The HTTP method."), ("enum", Names([.. IrEndpointDeclaration.Methods])))),
             ("url", Text("The URL as the declaration writes it, each {name} standing for one segment of its path or one value of its query.")),
             ("schema", Text("The schema file, relative to the folder of the config file, /-separated; for an operation of a service's document, the document as the config file names it, which may be a URL.")),
             ("pointer", Text("The JSON Pointer to the schema used inside the file, when not the whole file; for an operation of a service's document, its responses.")),
@@ -898,8 +901,26 @@ public static class IrJsonSchema
     private static JsonObject Named(JsonObject field)
     {
         field.Add("not", Lacking("name", "unnamed"));
-        field.Add("dependentSchemas", Node(("unnamed", Lacking("name"))));
+        field.Add("dependentSchemas", Node(
+            ("unnamed", Lacking("name")),
+            ("mayBeRequired", Node(("type", "object"), ("properties", Node(("presence", Node(("const", IrWireNames.Of(IrPresence.Optional))))))))));
         return field;
+    }
+
+    /// <summary>An array whose <c>itemsMayBeNonNull</c>, which says of a nullable item that a read may fail on it, is only where one may be null.</summary>
+    private static JsonObject NonNullOnlyWhereNullable(JsonObject array)
+    {
+        array.Add("dependentSchemas", Node(("itemsMayBeNonNull", Node(("type", "object"), ("properties", Node(("itemsNullable", Node(("const", true))))), ("required", Names("itemsNullable"))))));
+        return array;
+    }
+
+    /// <summary>A named type each of whose fields, when it is a table type's row, is one of the type's columns: a scalar or JSON text.</summary>
+    private static JsonObject ColumnsOfATableType(JsonObject type)
+    {
+        var column = Node(("type", "object"), ("properties", Node(("type", Node(("anyOf", new JsonArray(Ref("scalar"), Ref("jsonText"))))))));
+        type.Add("if", Node(("type", "object"), ("properties", Node(("identity", Having(IrWireNames.Of(IrTypeOwner.TableType))))), ("required", Names("identity"))));
+        type.Add("then", Node(("type", "object"), ("properties", Node(("fields", ArrayOf(column))))));
+        return type;
     }
 
     /// <summary>

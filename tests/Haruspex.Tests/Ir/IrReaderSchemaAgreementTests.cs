@@ -1,8 +1,10 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Haruspex.Ir;
 using Haruspex.Schemas;
+using Haruspex.Tests.Packaging;
 using Haruspex.Tests.Schemas;
 
 namespace Haruspex.Tests.Ir;
@@ -88,19 +90,19 @@ public class IrReaderSchemaAgreementTests
         // What ties a parameter or a table type's column to the definition of its xml schema collection or CLR type, and an assembly
         // to a CLR type that needs it (0.48), which the schema can't follow from one place to another: a definition something names,
         // the maps as a whole, and an xml type's own SQL type, which must name the collection its definition is of. The reader
-        // refuses each by the name that no longer resolves, or the definition no longer reached: an assembly that only another
-        // references, once that other is gone. An assembly a CLR type names may be left out, which says the source lacks its bytes.
+        // refuses each by the name that no longer resolves, an assembly's by the type or the assembly that needs it, or its map, left
+        // with none in it.
         var parent = location.Length == 0 ? null : At(JsonNode.Parse(File)!, location[..location.LastIndexOf('/')]);
-        if ((location.Length == 0 && key is "xmlSchemaCollections" or "clrTypes")
-            || (location is "/xmlSchemaCollections" or "/clrTypes")
-            || (location == "/assemblies" && refusal?.Path.StartsWith("$.assemblies", StringComparison.Ordinal) == true)
+        if ((location.Length == 0 && key is "xmlSchemaCollections" or "clrTypes" or "assemblies")
+            || (location is "/xmlSchemaCollections" or "/clrTypes" or "/assemblies")
             || (location.EndsWith("/type", StringComparison.Ordinal) && key == "sql" && parent?["xmlSchemaCollection"] is not null)
             || (location.StartsWith("/tableTypes/", StringComparison.Ordinal) && key == "type" && target["xmlSchemaCollection"] is not null))
         {
             Assert.NotNull(refusal);
             Assert.True(
                 refusal.Path.EndsWith(".xmlSchemaCollection", StringComparison.Ordinal) || refusal.Path.EndsWith(".clrType", StringComparison.Ordinal)
-                || refusal.Path.StartsWith("$.assemblies", StringComparison.Ordinal),
+                || refusal.Path.StartsWith("$.assemblies", StringComparison.Ordinal) || refusal.Path.EndsWith(".assembly", StringComparison.Ordinal)
+                || (target.Count == 0 && refusal.Path == ReaderPath(location)),
                 $"Without {location}/{key}, the reader refuses {refusal.Path}, not a name of a definition.");
             return;
         }
@@ -186,6 +188,9 @@ public class IrReaderSchemaAgreementTests
     private const string NumberForm = "a number's form";
     private const string NamesNothing = "a name that names nothing";
     private const string NamedTwice = "a name given twice";
+    private const string KeyTwice = "a key given twice";
+    private const string NothingUses = "a definition nothing uses";
+    private const string ValueOfAnother = "a value that must be another's";
     private const string RowsOnly = "a column without a name outside a rowset's row";
 
     /// <summary>
@@ -291,6 +296,9 @@ public class IrReaderSchemaAgreementTests
 
         // A declared endpoint's response (0.36): only in 0.36, where a document declares one, each once, with its file's hash.
         ["an endpoint of a method no reply has a body for"] = (Endpoints, json => json["declarations"]!["endpoints"]![0]!["method"] = "HEAD", null),
+        ["an endpoint of a method in lower case"] = (Endpoints, json => Methods(json, "get"), null),
+        ["an endpoint of a method the format lacks, named by its claims"] = (Endpoints, json => Methods(json, "FETCH"), null),
+        ["an operation whose schema isn't its document"] = (Inferred, json => Operation(json)["document"]!["openapi"] = "openapi/other.json", ValueOfAnother),
         ["an empty list of endpoints"] = (Endpoints, json => json["declarations"]!["endpoints"] = new JsonArray(), null),
         ["a declared endpoint's file hash in capitals"] = (Endpoints, json => FirstFile(json["declarations"]!["endpoints"]![0]!["files"]!).ReplaceWith(new string('C', 64)), null),
 
@@ -316,8 +324,40 @@ public class IrReaderSchemaAgreementTests
         ["a parameter's collection that names none"] = (UserTypes, json => UserTypeParameter(json, "@shape")["xmlSchemaCollection"] = "sales.nowhere", NamesNothing),
         ["a parameter's CLR type that names none"] = (UserTypes, json => UserTypeParameter(json, "@spot")["clrType"] = "geo.nowhere", NamesNothing),
         ["a collection on an xml type of another collection"] = (UserTypes, json => UserTypeParameter(json, "@shape")["type"]!["sql"] = "xml(sales.other_schema)", NamesNothing),
-        ["a collection nothing is typed by"] = (UserTypes, json => json["xmlSchemaCollections"]!["sales.unused"] = json["xmlSchemaCollections"]!["sales.spec_schema"]!.DeepClone(), NamesNothing),
-        ["an assembly no CLR type needs"] = (UserTypes, json => json["assemblies"]!["GeoClr"]!["references"] = new JsonArray(), NamesNothing),
+        ["a collection nothing is typed by"] = (UserTypes, json => json["xmlSchemaCollections"]!["sales.unused"] = json["xmlSchemaCollections"]!["sales.spec_schema"]!.DeepClone(), NothingUses),
+        ["an assembly no CLR type needs"] = (UserTypes, json => json["assemblies"]!["GeoClr"]!["references"] = new JsonArray(), NothingUses),
+        ["a CLR type nothing is of"] = (UserTypes, json => json["clrTypes"]!["geo.unused"] = json["clrTypes"]!["geo.point"]!.DeepClone(), NothingUses),
+        ["an assembly's reference to one the document lacks"] = (UserTypes, json => json["assemblies"]!["GeoCore"]!["references"]!.AsArray().Add("GeoBase"), NamesNothing),
+        ["a CLR type of an assembly the document lacks"] = (UserTypes, json => json["clrTypes"]!["geo.point"]!["assembly"] = "GeoBase", NamesNothing),
+        ["a CLR type in a document with no assemblies"] = (UserTypes, json => json.Remove("assemblies"), null),
+
+        // A map of definitions with none in it, which the format leaves out: one way to say "none".
+        ["an empty map of assemblies beside a CLR type"] = (UserTypes, json => json["assemblies"] = new JsonObject(), null),
+        ["an empty map of assemblies"] = (Everything, json => json["assemblies"] = new JsonObject(), null),
+        ["an empty map of CLR types"] = (Everything, json => json["clrTypes"] = new JsonObject(), null),
+        ["an empty map of xml schema collections"] = (Everything, json => json["xmlSchemaCollections"] = new JsonObject(), null),
+        ["an empty map of table types"] = (Everything, json => json["tableTypes"] = new JsonObject(), null),
+
+        // A reason only a parameter is given, wherever else a reason is.
+        ["null-accepted on a field"] = (Everything, json => FirstField(json)["nullableBecause"]![0]!["rule"] = "null-accepted", null),
+        ["null-accepted in a field's side"] = (Derived, json => Field(json, "FindOrdersRow", 1)["sides"]!["candidate"]!["nullableBecause"]![0]!["rule"] = "null-accepted", null),
+        ["null-accepted on an array's items"] = (Inferred, json => InferredItems(json)["itemsNullableBecause"]![0]!["rule"] = "null-accepted", null),
+        ["null-accepted on an absent result"] = (Everything, json => Result(json)["absentBecause"]![0]!["rule"] = "null-accepted", null),
+
+        // What a strict read that may not run would require (0.49): only of a key that may be left out, and of an item that may be null.
+        ["mayBeRequired on a key always there"] = (Inferred, json => Field(json, "GetOrderItemsJson", 0)["mayBeRequired"] = true, null),
+        ["mayBeRequired on a key left out when null"] = (Inferred, json => Field(json, "GetOrderItemsJson", 1)["presence"] = "omitted-when-null", null),
+        ["mayBeRequired written false"] = (Inferred, json => Field(json, "GetOrderItemsJson", 1)["mayBeRequired"] = false, null),
+        ["itemsMayBeNonNull on an array of items never null"] = (Inferred, json => ItemsNeverNull(InferredItems(json)), null),
+        ["itemsMayBeNonNull where itemsNullable is false"] = (Inferred, json =>
+        {
+            ItemsNeverNull(InferredItems(json));
+            InferredItems(json)["itemsNullable"] = false;
+        }, null),
+
+        // A table type's row has its columns' types, each a scalar or JSON text.
+        ["a table type's row with an array in it"] = (UserTypes, json => Field(json, "LineListRow", 0)["type"] = JsonNode.Parse("""{ "kind": "array", "items": { "kind": "boolean" } }"""), null),
+        ["a table type's row with an unknown in it"] = (UserTypes, json => Field(json, "LineListRow", 0)["type"] = JsonNode.Parse("""{ "kind": "unknown", "reason": "unsupported-sql-type" }"""), null),
         ["an assembly referenced twice"] = (UserTypes, json => json["assemblies"]!["GeoClr"]!["references"] = new JsonArray("GeoCore", "GeoCore".ToLowerInvariant()), NamedTwice),
 
         // A parameter's inferred content, or why it isn't inferred (0.49): only under 0.49, and 0.49 only with one; never beside a
@@ -386,6 +426,165 @@ public class IrReaderSchemaAgreementTests
 
     public static TheoryData<string> BreakageNames { get; } = [.. Breakages.Keys];
 
+    /// <summary>
+    /// The other half of the table: ways to change a file of a sample, each beside one of <see cref="Breakages"/>, that leave it right.
+    /// Without them a schema or a reader that refused too much would pass.
+    /// </summary>
+    private static readonly Dictionary<string, (Func<string> Sample, Action<JsonObject> Change)> Sound = new(StringComparer.Ordinal)
+    {
+        ["an assembly that refers to itself"] = (UserTypes, json => json["assemblies"]!["GeoCore"]!["references"]!.AsArray().Add("GeoCore")),
+        ["two assemblies that refer to each other"] = (UserTypes, json => json["assemblies"]!["GeoCore"]!["references"]!.AsArray().Add("GeoClr")),
+        ["an assembly the server's own libraries are all it needs"] = (UserTypes, json =>
+        {
+            json["assemblies"]!.AsObject().Remove("GeoCore");
+            json["assemblies"]!["GeoClr"]!["references"] = new JsonArray();
+        }
+        ),
+        ["a reason a side's key may not be usable under 0.49"] = (Inferred, json => Field(json, "FindOrdersRow", 1)["sides"]!["candidate"]!["nullableBecause"]![0]!["rule"] = "key-unusable"),
+        ["two reasons a parameter's NULL is accepted"] = (NullDefault, json =>
+        {
+            var because = AcceptingParameter(json)["acceptedBecause"]!.AsArray();
+            because.Add(because[0]!.DeepClone());
+        }
+        ),
+        ["an optional key no strict read may require"] = (Inferred, json => Field(json, "GetOrderItemsJson", 1).Remove("mayBeRequired")),
+        ["an array of nullable items no strict read may fail on"] = (Inferred, json => InferredItems(json).Remove("itemsMayBeNonNull")),
+        ["an array of items never null"] = (Inferred, json =>
+        {
+            ItemsNeverNull(InferredItems(json));
+            InferredItems(json).Remove("itemsMayBeNonNull");
+        }
+        ),
+        ["a table type's row with JSON text in it"] = (Inferred, json => Field(json, "LineListRow", 0)["type"] = JsonNode.Parse("""{ "kind": "json-text" }""")),
+        ["a row that is no table type's with an array in it"] = (UserTypes, json => Field(json, "OrderRow", 0)["type"] = JsonNode.Parse("""{ "kind": "array", "items": { "kind": "boolean" } }""")),
+        ["an endpoint declared for POST"] = (Endpoints, json => Methods(json, "POST")),
+        ["an endpoint declared for PUT"] = (Endpoints, json => Methods(json, "PUT")),
+        ["an endpoint declared for PATCH"] = (Endpoints, json => Methods(json, "PATCH")),
+        ["an endpoint declared for DELETE"] = (Endpoints, json => Methods(json, "DELETE")),
+        ["an operation whose schema is its document, renamed"] = (Inferred, json =>
+        {
+            var operation = Operation(json);
+            operation["document"]!["openapi"] = "openapi/other.json";
+            operation["schema"] = "openapi/other.json";
+            operation["files"] = new JsonObject { ["openapi/other.json"] = new string('c', 64) };
+        }
+        ),
+    };
+
+    public static TheoryData<string> SoundNames { get; } = [.. Sound.Keys];
+
+    /// <summary>Every file of <see cref="Sound"/>, by what is changed in it, for the IR package's reader to read as this one does.</summary>
+    internal static Dictionary<string, string> SoundFiles() => Sound.Keys.ToDictionary(name => name, Changed, StringComparer.Ordinal);
+
+    [Theory]
+    [MemberData(nameof(SoundNames))]
+    public void A_file_changed_and_still_right_is_read_by_the_reader_and_accepted_by_the_schema(string change)
+    {
+        var text = Changed(change);
+
+        Assert.Null(Refusal(text));
+        Assert.Empty(SchemaErrors(text));
+    }
+
+    /// <summary>
+    /// The rules only the reader checks, as a sweep meets them: what the reader says of a file that breaks each. A number's form has
+    /// a predicate on the edit instead, since the reader says the same of a count the schema refuses.
+    /// </summary>
+    private static readonly (string Rule, string Says)[] OnlyTheReaderSays =
+    [
+        (KeyTwice, "appears twice."),
+        (NamesNothing, "which names no "),
+        (NamesNothing, " claim names a"),
+        (NamesNothing, "is missing: a document that "),
+        (NamesNothing, "has no hash of "),
+        (NamesNothing, "isn't xml typed by that collection"),
+        (NamesNothing, "refers to a named type, which only a table-valued parameter does"),
+        (NamesNothing, "names no column, or a column the type doesn't have"),
+        (NothingUses, "a document defines only those its parameters take"),
+        (NothingUses, "is an assembly no CLR type's class is in or depends on"),
+        (NamedTwice, "an id an earlier object has"),
+        (NamedTwice, "the name of an earlier "),
+        (NamedTwice, "each set's name is its own"),
+        (NamedTwice, "is declared once"),
+        (NamedTwice, "names a column twice"),
+        (NamedTwice, "names an assembly twice"),
+        (ValueOfAnother, "but an operation's schema is its document"),
+        (RowsOnly, "is given in a type that is no rowset's row"),
+    ];
+
+    /// <summary>
+    /// Every single edit of the samples, and each optional key given to each object of its sort that lacks it: what the schema refuses
+    /// the reader refuses, and what the reader alone refuses breaks a rule the IR README leaves to it. The table above says what each
+    /// side does of the breakages thought of; this finds the one that wasn't.
+    /// </summary>
+    [Theory]
+    [InlineData("Inferred")]
+    [InlineData("Everything")]
+    [InlineData("Derived")]
+    public void Every_edit_gets_one_verdict_but_for_the_rules_only_the_reader_checks(string sample)
+    {
+        var text = sample switch { "Inferred" => Inferred(), "Everything" => Everything(), _ => Derived() };
+        var bytes = Encoding.UTF8.GetBytes(text);
+        var edits = JsonEdit.Of(bytes).Select(e => (e.What, Text: e.In(bytes), NotPlain: e.Text == "1e2")).Concat(KeysGiven(text).Select(g => (g.What, g.Text, NotPlain: false))).ToList();
+
+        var differing = edits.AsParallel().AsOrdered().Select(e =>
+        {
+            var refusal = Refusal(e.Text);
+            var errors = SchemaErrors(e.Text);
+            return (errors.Count > 0) == (refusal is not null) ? null
+                : refusal is null ? $"{e.What}: only the schema refuses it ({errors[0]})"
+                : e.NotPlain || OnlyTheReaderSays.Any(r => refusal.Problem.Contains(r.Says, StringComparison.Ordinal)) ? null
+                : $"{e.What}: only the reader refuses it ({refusal.Message})";
+        }).OfType<string>().ToList();
+
+        Assert.True(differing.Count == 0, $"{differing.Count} of {edits.Count} edits get two verdicts:\n{string.Join("\n", differing.Take(40))}");
+        Assert.True(edits.Count > 5000);
+    }
+
+    /// <summary>
+    /// The file with one key more, for each key an object of it lacks that another of its sort has, in any sample: with that one's value.
+    /// No edit of a single value gives such a file, since the key and what it needs beside it go together wherever a sample has it.
+    /// </summary>
+    private static IEnumerable<(string What, string Text)> KeysGiven(string text)
+    {
+        var known = ((string[])[Inferred(), Everything(), Derived(), NullDefault()])
+            .SelectMany(sample => Objects(JsonNode.Parse(sample)!, ""))
+            .Where(o => Sort(o.Location) is not null)
+            .SelectMany(o => o.Node.AsObject().Where(p => p.Value is not null).Select(p => (Sort: Sort(o.Location)!, p.Key, p.Value)))
+            .DistinctBy(k => (k.Sort, k.Key))
+            .ToLookup(k => k.Sort, StringComparer.Ordinal);
+        foreach (var (location, node) in Objects(JsonNode.Parse(text)!, ""))
+        {
+            foreach (var (_, key, value) in Sort(location) is { } sort ? known[sort] : [])
+            {
+                if (node.AsObject().ContainsKey(key))
+                    continue;
+                var json = JsonNode.Parse(text)!;
+                At(json, location).AsObject().Add(key, value!.DeepClone());
+                yield return ($"{location}: given {key}", json.ToJsonString());
+            }
+        }
+    }
+
+    /// <summary>The sort of object at a location, by the key that holds it or the list it is in; null for a map, whose keys are names.</summary>
+    private static string? Sort(string location)
+    {
+        var parts = location.Split('/');
+        var last = parts.LastOrDefault(p => p.Length > 0 && !char.IsAsciiDigit(p[0])) ?? "";
+        return parts switch
+        {
+            ["", "types" or "tableTypes" or "folds" or "clrTypes" or "assemblies" or "xmlSchemaCollections"] => null,
+            ["", var map, _] when map is "types" or "tableTypes" or "folds" or "clrTypes" or "assemblies" or "xmlSchemaCollections" => map,
+            _ when last is "files" or "classes" => null,
+            _ when last is "type" or "items" or "variants" or "content" or "inferredContent" => "type",
+            _ when last is "values" => parts[^2] == "type" && location.EndsWith("/values", StringComparison.Ordinal) ? "values" : "type",
+            _ when last.EndsWith("Because", StringComparison.Ordinal) => "reason",
+            _ when last is "baseline" or "candidate" && location.Contains("/sides/", StringComparison.Ordinal) => "side",
+            _ when last is "baseline" => "source",
+            _ => last,
+        };
+    }
+
     /// <summary>Every broken file, by what is broken in it, for the IR package's reader to refuse as this one does (<c>IrPackageReaderTests</c>).</summary>
     internal static Dictionary<string, string> BrokenFiles() => Breakages.Keys.ToDictionary(name => name, Broken, StringComparer.Ordinal);
 
@@ -412,17 +611,17 @@ public class IrReaderSchemaAgreementTests
         var specification = System.IO.File.ReadAllText(Path.Combine(RepositoryPaths.Root, "src", "Haruspex.Ir", "README.md"));
         var section = specification[specification.IndexOf("**Rules only the reader checks.**", StringComparison.Ordinal)..];
 
-        Assert.All(Breakages.Values.Select(b => b.OnlyTheReader).OfType<string>().Distinct(), rule => Assert.Contains($"- **{rule}**", section, StringComparison.Ordinal));
+        Assert.All(Breakages.Values.Select(b => b.OnlyTheReader).OfType<string>().Concat(OnlyTheReaderSays.Select(r => r.Rule)).Distinct(), rule => Assert.Contains($"- **{rule}**", section, StringComparison.Ordinal));
     }
 
     /// <summary>
-    /// Ajv, a validator a consumer would use, compiled strictly, gives every breakage the verdict the tests' own validator gives, so a
+    /// Ajv, a validator a consumer would use, compiled strictly, gives every breakage and every sound file the verdict the tests' own validator gives, so a
     /// keyword the writers' validator (<see cref="HaruspexSchema"/>) read differently from Ajv can't pass the schema and these tests both.
     /// </summary>
     [Fact]
-    public void Ajv_gives_every_broken_file_the_verdict_the_writers_validator_gives()
+    public void Ajv_gives_every_broken_and_every_sound_file_the_verdict_the_writers_validator_gives()
     {
-        var documents = Breakages.Keys.ToDictionary(name => name, Broken, StringComparer.Ordinal);
+        var documents = BrokenFiles().Concat(SoundFiles()).ToDictionary(d => d.Key, d => d.Value, StringComparer.Ordinal);
 
         var verdicts = AjvVerdicts.Of(Path.Combine(RepositoryPaths.Root, IrJsonSchema.PublishedPath), documents);
 
@@ -444,7 +643,7 @@ public class IrReaderSchemaAgreementTests
     {
         var path = Path.Combine(RepositoryPaths.Root, "schemas", "ir", IrDocument.ResetVersion + ".schema.json");
         var reset = HaruspexSchema.FromText("schemas/ir/0.46.schema.json", System.IO.File.ReadAllText(path));
-        var documents = Breakages.Keys.Select(name => (Name: name, Text: Broken(name)))
+        var documents = BrokenFiles().Concat(SoundFiles()).Select(d => (Name: d.Key, Text: d.Value))
             .Where(d => JsonNode.Parse(d.Text)!["irVersion"]!.GetValue<string>() == IrDocument.ResetVersion)
             .ToDictionary(d => d.Name, d => d.Text, StringComparer.Ordinal);
         Assert.Contains("an OUTPUT table-valued parameter", documents.Keys);
@@ -504,6 +703,14 @@ public class IrReaderSchemaAgreementTests
         var (sample, change, _) = Breakages[breakage];
         var json = JsonNode.Parse(sample())!.AsObject();
         change(json);
+        return json.ToJsonString();
+    }
+
+    private static string Changed(string change)
+    {
+        var (sample, make) = Sound[change];
+        var json = JsonNode.Parse(sample())!.AsObject();
+        make(json);
         return json.ToJsonString();
     }
 
@@ -599,6 +806,28 @@ public class IrReaderSchemaAgreementTests
 
     /// <summary>The type of the XML sample's field <c>spec</c>, an <c>xml(sales.spec_schema)</c>.</summary>
     private static JsonObject Spec(JsonObject json) => json["types"]!["FindOrdersRow"]!["fields"]!.AsArray().Single(f => (string?)f!["name"] == "spec")!["type"]!.AsObject();
+
+    /// <summary>The inferred sample's array whose items may be null, in the content of <c>@items</c>.</summary>
+    private static JsonObject InferredItems(JsonObject json) => InferredParameter(json, "@items")["inferredContent"]!["variants"]![1]!.AsObject();
+
+    private static void ItemsNeverNull(JsonObject array)
+    {
+        array.Remove("itemsNullable");
+        array.Remove("itemsNullableBecause");
+    }
+
+    /// <summary>The inferred sample's one endpoint that is an operation of a service's document.</summary>
+    private static JsonObject Operation(JsonObject json) =>
+        json["declarations"]!["endpoints"]!.AsArray().Single(e => e!["document"] is not null)!.AsObject();
+
+    /// <summary>The endpoint sample with each endpoint's method made <paramref name="method"/>, and each claim on one naming it so.</summary>
+    private static void Methods(JsonObject json, string method)
+    {
+        foreach (var endpoint in json["declarations"]!["endpoints"]!.AsArray())
+            endpoint!["method"] = method;
+        foreach (var claim in json["overrides"]!.AsArray().Where(o => (string?)o!["setting"] == "endpoint-json"))
+            claim!["via"] = method + " " + ((string)claim["via"]!).Split(' ')[1];
+    }
 
     private static JsonNode FirstFile(JsonNode files) => files.AsObject().First().Value!;
 

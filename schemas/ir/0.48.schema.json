@@ -241,7 +241,7 @@
       }
     },
     "assemblies": {
-      "description": "The assemblies the CLR types' classes are in, and those they reference, by name, where the source has their bytes (0.48).",
+      "description": "The assemblies the CLR types' classes are in, and every one those reference that SQL Server doesn't provide itself, by name (0.48). Given exactly when clrTypes is.",
       "type": "object",
       "minProperties": 1,
       "additionalProperties": {
@@ -280,6 +280,14 @@
     "overrides",
     "folds"
   ],
+  "dependentRequired": {
+    "clrTypes": [
+      "assemblies"
+    ],
+    "assemblies": [
+      "clrTypes"
+    ]
+  },
   "additionalProperties": false,
   "anyOf": [
     {
@@ -1468,7 +1476,47 @@
         "kind",
         "fields"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "if": {
+        "type": "object",
+        "properties": {
+          "identity": {
+            "type": "object",
+            "properties": {
+              "tableType": true
+            },
+            "required": [
+              "tableType"
+            ]
+          }
+        },
+        "required": [
+          "identity"
+        ]
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/scalar"
+                    },
+                    {
+                      "$ref": "#/$defs/jsonText"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "identity": {
       "description": "Where a type comes from: the database object it belongs to, keyed by the object's kind, and the path to it there.",
@@ -1783,7 +1831,7 @@
           "type": "string"
         },
         "assembly": {
-          "description": "The name of the assembly its class is in, a key of assemblies where the source has its bytes.",
+          "description": "The name of the assembly its class is in, a key of assemblies.",
           "type": "string"
         },
         "class": {
@@ -1801,7 +1849,7 @@
       "additionalProperties": false
     },
     "assembly": {
-      "description": "An assembly a CLR type's class is in, or one such an assembly references (0.48), held where the source has its bytes.",
+      "description": "An assembly a CLR type's class is in, or one such an assembly references (0.48). A document that holds a CLR type holds every assembly its values come from.",
       "type": "object",
       "properties": {
         "at": {
@@ -1825,7 +1873,7 @@
           ]
         },
         "references": {
-          "description": "The assemblies it references that SQL Server doesn't provide itself, by name, sorted ignoring case: each one the database must hold, a key of assemblies where the source has its bytes.",
+          "description": "The assemblies it references that SQL Server doesn't provide itself, by name, sorted by ordinal order: each a key of assemblies.",
           "type": "array",
           "items": {
             "type": "string"
@@ -2141,8 +2189,7 @@
             "not-in-both",
             "xml-value",
             "session-state",
-            "computed-again",
-            "null-accepted"
+            "computed-again"
           ]
         },
         "at": {
