@@ -110,6 +110,17 @@ public class NumberedProcedureTests
         Assert.Equal(["Warning HAR1025: " + NotRead + NoOne], Warnings(project));
     }
 
+    [Theory]
+    [InlineData("ALTER PROCEDURE dbo.count_kites AS SELECT 1 AS one;")]
+    [InlineData("ALTER PROCEDURE dbo.count_kites;1 AS SELECT 1 AS one;")]
+    public void Number_1_that_only_an_alter_gives_is_defined_and_the_warning_does_not_say_otherwise(string alter)
+    {
+        var project = Load(alter, Two);
+
+        Assert.Equal(["Warning HAR1025: " + NotRead], Warnings(project));
+        Assert.Equal(["one"], Columns(project, "count_kites"));
+    }
+
     [Fact]
     public void Number_1_defined_twice_is_still_an_error()
     {
@@ -128,13 +139,16 @@ public class NumberedProcedureTests
         Assert.Equal(["two"], Columns(project, "p"));
     }
 
+    /// <summary>The least value <c>dbo.p</c>'s column <c>tails</c> is said to hold.</summary>
+    private static string? Least(SqlProject project) =>
+        Assert.IsType<IrScalar>(Field(project.Infer([new ObjectName("dbo", "p")]).Expected(), "tails").Type).Facets?.Min?.Value;
+
     [Fact]
     public void What_the_body_of_another_number_does_to_a_table_still_weakens_its_claims()
     {
         // Number 2 runs whenever it is called, so a check it turns off isn't trusted, though it isn't read as a procedure.
         const string Table = "CREATE TABLE dbo.kite (tails int NOT NULL CONSTRAINT ck_tails CHECK (tails > 0));";
         const string Reads = "CREATE PROCEDURE dbo.p AS SELECT tails FROM dbo.kite;";
-        static string? Least(SqlProject project) => Assert.IsType<IrScalar>(Field(project.Infer([new ObjectName("dbo", "p")]).Expected(), "tails").Type).Facets?.Min?.Value;
 
         Assert.Equal("0", Least(Load(Go(Table, Reads, One))));
         Assert.Equal("-2147483648", Least(Load(Go(Table, Reads, One, "CREATE PROCEDURE dbo.count_kites;2 AS ALTER TABLE dbo.kite NOCHECK CONSTRAINT ck_tails;"))));
@@ -168,6 +182,17 @@ public class NumberedProcedureTests
             Assert.Equal(IrUnknownReason.MissingProcedure, unknown.Reason);
             Assert.Matches("runs number [02] of the numbered procedure (dbo\\.)?count_kites, and haruspex reads only number 1 of one", unknown.Detail);
         }
+    }
+
+    [Fact]
+    public void Sp_executesql_by_another_number_is_dynamic_sql_as_it_is_by_none()
+    {
+        // The server runs the text whatever the number (Sp_executesql_by_any_number_runs_the_text_and_another_of_the_server_s_procedures_has_no_number_2).
+        static IrUnknownReason Reason(string call) =>
+            Assert.Single(Load($"CREATE PROCEDURE dbo.p AS {call}").Infer([new ObjectName("dbo", "p")]).Expected().Unknowns).Reason;
+
+        Assert.Equal(IrUnknownReason.DynamicSql, Reason("EXEC sp_executesql N'SELECT 1 AS n;';"));
+        Assert.Equal(IrUnknownReason.DynamicSql, Reason("EXEC sp_executesql;2 N'SELECT 1 AS n;';"));
     }
 
     [Fact]
@@ -288,6 +313,17 @@ public class NumberedProcedureTests
         Assert.Contains("runs number 2 of", Assert.Single(project.Infer([new ObjectName("dbo", "p")]).Expected().Unknowns).Detail, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void What_the_body_of_a_package_s_other_number_does_to_a_table_still_weakens_its_claims()
+    {
+        var kites = TestPackage.Table("dbo", "kite", "tails int")[..^"</Element>".Length] + "<AttachedAnnotation Disambiguator=\"1\" /></Element>"
+            + TestPackage.Check("dbo", "kite", "[tails] > 0")
+            + TestPackage.Procedure("dbo", "p", "SELECT tails FROM dbo.kite;") + TestPackage.Procedure("dbo", "count_kites", "SELECT 1 AS one;");
+
+        Assert.Equal("0", Least(Package(kites)));
+        Assert.Equal("-2147483648", Least(Package(kites + Numbered(2, "ALTER TABLE dbo.kite NOCHECK CONSTRAINT ALL;"))));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData(Encrypted)]
@@ -339,6 +375,29 @@ public class NumberedProcedureTests
 
         Assert.Equal(["Warning HAR1025: " + NotRead], Warnings(project));
         Assert.Equal(["one"], Columns(project, "count_kites"));
+    }
+
+    [Fact]
+    public void A_project_says_nothing_of_the_numbers_of_another_database_it_refers_to()
+    {
+        static string Sdk(string items) => $"""
+            <Project Sdk="Microsoft.Build.Sql/2.3.0">
+              <PropertyGroup><DSP>Microsoft.Data.Tools.Schema.Sql.Sql170DatabaseSchemaProvider</DSP></PropertyGroup>
+              {items}
+            </Project>
+            """;
+        using var folder = new TempDirectory();
+        folder.File("shed/kites.sql", Go(One, Two));
+        folder.File("shed/kite.sql", "CREATE TABLE dbo.kite (tails int NOT NULL);");
+        folder.File("shed/shed.sqlproj", Sdk(""));
+        folder.File("shop/p.sql", "CREATE PROCEDURE dbo.p AS SELECT k.tails FROM shed.dbo.kite AS k;");
+        folder.File("shop/shop.sqlproj", Sdk("""<ItemGroup><ProjectReference Include="../shed/shed.sqlproj" DatabaseVariableLiteralValue="shed" /></ItemGroup>"""));
+
+        var project = SqlProject.LoadProject(Path.Combine(folder.Path, "shop/shop.sqlproj"), []);
+
+        // The other database was read, since its table types the column.
+        Assert.Empty(project.Diagnostics);
+        Assert.Equal(["tails"], Columns(project, "p"));
     }
 
     // ---- what is set on the group's name -----------------------------------------------------------------------------
