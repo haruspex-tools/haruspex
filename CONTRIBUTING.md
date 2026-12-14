@@ -98,6 +98,9 @@ one a module defines refuses a true multiple, `tests/emit-check/src/json-text-on
 helper builds its content's schema once,
 `tests/emit-check/src/schema-verdicts.mjs`, the evidence that the generated schemas refuse the forms SQL Server and the driver
 never hand over,
+`tests/emit-check/src/conformance.mjs`, which runs the IR package's conformance kit over the Zod, Valibot and JSON Schema snapshots and over
+faults planted in them, `tests/emit-check/src/conformance-view.mjs`, through which the differential tests hold what that kit hands a
+backend to what the driver does,
 `tests/emit-check/src/accept.mjs`, through which the differential tests run real output into the generated schemas,
 `tests/emit-check/src/accept-json-schema.mjs`, through which they validate the same output against the generated JSON Schema
 with Ajv, `tests/emit-check/src/meta-schema.mjs`, which checks every generated JSON Schema, the IR's and the config file's, against the draft 2020-12

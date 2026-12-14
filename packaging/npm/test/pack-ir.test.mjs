@@ -35,9 +35,31 @@ after(() => fs.rmSync(project, { recursive: true, force: true }));
 test("the tarball holds the modules, the types and the licence, and nothing of the scripts that make them", () => {
   assert.deepEqual(
     packed.files.map((file) => file.path).sort(),
-    ["LICENSE", "README.md", "api.d.mts", "index.mjs", ...["check", "error", "graph", "names", "parse", "read", "rows", "rules", "schema", "walk"].map((name) => `lib/${name}.mjs`), "package.json", "types.d.mts"].sort(),
+    [
+      ...["LICENSE", "README.md", "api.d.mts", "conformance.d.mts", "conformance.mjs", "index.mjs", "lib/cases.d.mts", "package.json", "types.d.mts"],
+      ...["cases", "check", "error", "excluded", "graph", "lost", "names", "parse", "read", "rows", "rules", "schema", "views", "walk"].map((name) => `lib/${name}.mjs`),
+    ].sort(),
   );
   assert.equal(path.basename(packed.tarball), "haruspex.tools-ir-0.0.0-preview-250ced9c.tgz");
+});
+
+test("the kit's cases are every recorded file with its IR, as they are but for their layout, and stay small", async () => {
+  const fixtures = path.join(repository, "tests", "fixtures");
+  const recorded = fs.readdirSync(fixtures, { recursive: true }).filter((file) => file.endsWith(".rows.verified.json"));
+  const { cases } = await import(pathToFileURL(path.join(project, "node_modules", ...irPackage.split("/"), "lib", "cases.mjs")).href);
+  assert.ok(recorded.length > 300);
+  const held = new Map(cases.map(({ ir, rows }) => [JSON.parse(rows).procedure, { ir, rows }]));
+  assert.equal(held.size, recorded.length);
+  for (const file of recorded) {
+    const rows = fs.readFileSync(path.join(fixtures, file), "utf8");
+    const ir = fs.readFileSync(path.join(fixtures, file.replace(".rows.", ".ir.")), "utf8");
+    const packed = held.get(JSON.parse(rows).procedure);
+    assert.deepEqual([JSON.parse(packed.rows), JSON.parse(packed.ir)], [JSON.parse(rows), JSON.parse(ir)], file);
+    // JSON.parse rounds a number, so its digits are looked for as they are written.
+    assert.deepEqual(packed.ir.match(/\d{16,}/g), ir.match(/\d{16,}/g), file);
+    assert.deepEqual(packed.rows.match(/\d{16,}/g), rows.match(/\d{16,}/g), file);
+  }
+  assert.ok(fs.statSync(packed.tarball).size < 300_000, `${fs.statSync(packed.tarball).size} bytes`);
 });
 
 test("the package depends on nothing and runs nothing when it is installed", () => {
