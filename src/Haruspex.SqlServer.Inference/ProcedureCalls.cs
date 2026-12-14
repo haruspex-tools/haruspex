@@ -29,7 +29,7 @@ namespace Haruspex.SqlServer.Inference;
 /// least. At most <see cref="FixedPoint.MostPasses"/> walks are taken (<see cref="FixedPoint.Iterate"/>), which is
 /// what makes it end; a procedure that returns more result sets at each depth never settles,
 /// and is unknown (<c>unresolved-recursion</c>). What the recursive call does to temporary tables is not iterated: every
-/// table that the procedures it can reach write is unknown after it. SQL Server stops at 32 nested calls (error 217,
+/// table that the procedures and triggers it can reach may change is unknown after it. SQL Server stops at 32 nested calls (error 217,
 /// observed), which fails the call, so it describes no result the IR has to.
 /// </para>
 /// <para>
@@ -73,7 +73,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
     /// procedure from an equal context, its temporary tables compared by value, is the same walk.
     /// </summary>
     private readonly Dictionary<(ObjectName Procedure, CallContext Context), Walked> cache = [];
-    private readonly Dictionary<ObjectName, ImmutableHashSet<LocalName>> writes = [];
+    private readonly Dictionary<ObjectName, TempChanges> changes = [];
     private readonly Dictionary<ObjectName, bool> callsRest = [];
 
     /// <summary>The declaration of a procedure's results, if there is one, with the name it is declared by.</summary>
@@ -248,13 +248,14 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
 
     /// <summary>
     /// A recursive call: the result sets assumed of the callee (none at first, so the path through the call ends), and every
-    /// temporary table that it, or a procedure it can reach, writes made unknown.
+    /// temporary table that it, or a procedure or trigger it can reach, may change made unknown.
     /// </summary>
     private Walked Assumed(Procedure callee, CallContext context, SourceLocation at)
     {
-        var written = Writes(callee.Name);
+        if (!changes.TryGetValue(callee.Name, out var changed))
+            changes[callee.Name] = changed = Changes((SqlBody)callee.Body, callee.Span, firing: true);
         var temps = context.Temps;
-        foreach (var name in temps.Keys.Where(written.Contains).ToList())
+        foreach (var name in temps.Keys.Where(changed.May).ToList())
         {
             temps = temps.SetItem(name, new UnknownTable(new UnknownShape(
                 IrUnknownReason.UnresolvedRecursion,
@@ -272,29 +273,78 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
     /// The temporary tables a procedure writes, creates, alters or drops, or any procedure it calls does, at any depth: what
     /// a call of it may change, read from the bodies alone.
     /// </summary>
-    public ImmutableHashSet<LocalName> TempWrites(ObjectName name) => Writes(name);
+    public ImmutableHashSet<LocalName> TempWrites(ObjectName name) =>
+        model.FindProcedure(name) is { Body: SqlBody body } procedure ? Changes(body, procedure.Span, firing: false).Tables : [];
 
     /// <summary>
     /// The temporary tables a body (a procedure's or a trigger's) writes, creates, alters or drops, or any procedure it calls does,
     /// at any depth.
     /// </summary>
-    /// <param name="body">The body's statements.</param>
+    /// <param name="body">The body.</param>
     /// <param name="span">Where the body is, which its calls are bound in.</param>
-    public ImmutableHashSet<LocalName> TempWrites(TSqlFragment body, SourceSpan span)
+    public ImmutableHashSet<LocalName> TempWrites(SqlBody body, SourceSpan span) => Changes(body, span, firing: false).Tables;
+
+    /// <summary>What running a body may do to its caller's temporary tables.</summary>
+    /// <param name="tables">The tables written, created, altered or dropped.</param>
+    /// <param name="any">Whether it may change any at all: it may roll back, or call what isn't read.</param>
+    private sealed class TempChanges(ImmutableHashSet<LocalName> tables, bool any)
     {
-        ArgumentNullException.ThrowIfNull(body);
+        public ImmutableHashSet<LocalName> Tables => tables;
+
+        public bool May(LocalName name) => any || tables.Contains(name);
+    }
+
+    /// <summary>
+    /// What a body may do to its caller's temporary tables, with every procedure it calls, at any depth, read from the bodies alone.
+    /// Each is read once, so procedures that call each other are read whole, whichever is asked about first.
+    /// </summary>
+    /// <param name="body">The body.</param>
+    /// <param name="span">Where the body is.</param>
+    /// <param name="firing">
+    /// Whether to count the triggers it may fire. A trigger runs in the session that fires it, so its <c>#t</c> is the caller's, and
+    /// its ROLLBACK undoes what was done to it. Which triggers fire is not followed here: a body that writes or defines anything
+    /// permanent counts as firing every one of the project's, which claims less.
+    /// </param>
+    private TempChanges Changes(SqlBody body, SourceSpan span, bool firing)
+    {
         var finder = new WriteFinder();
-        body.Accept(finder);
-        var all = finder.Tables.ToImmutableHashSet();
-        // Only its EXECs are bound, which follow the caller's rule wherever they are written.
-        var binder = new Binder(model, span, SchemaSearch.Caller);
-        foreach (var call in finder.Calls)
+        var any = false;
+        var followed = new HashSet<ObjectName>();
+        var reading = new Queue<(SqlBody Body, SourceSpan Span)>([(body, span)]);
+        while (reading.TryDequeue(out var next))
         {
-            if (binder.BindCall(call) is ProcedureCall { Procedure: var callee })
-                all = all.Union(Writes(callee.Name));
+            finder.Calls.Clear();
+            next.Body.Statements.Accept(finder);
+
+            // Only its EXECs are bound, which follow the caller's rule wherever they are written.
+            var binder = new Binder(model, next.Span, SchemaSearch.Caller);
+            foreach (var call in finder.Calls)
+            {
+                switch (binder.BindCall(call))
+                {
+                    case ProcedureCall { Procedure: { Body: SqlBody called } callee }:
+                        if (followed.Add(callee.Name))
+                            reading.Enqueue((called, callee.Span));
+                        break;
+                    case SystemProcedureCall:
+                        break;
+                    default:
+                        any = true;
+                        break;
+                }
+            }
+
+            if (!firing || !finder.Fires)
+                continue;
+            firing = false;
+            foreach (var (trigger, at) in model.Triggers.Select(t => (t.Body, t.Span)).Concat(model.DdlTriggers.Select(t => (t.Body, t.Span))))
+            {
+                if (trigger is SqlBody fired)
+                    reading.Enqueue((fired, at));
+            }
         }
 
-        return all;
+        return new TempChanges([.. finder.Tables], any || finder.RollsBack);
     }
 
     /// <summary>
@@ -325,23 +375,23 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         return calls;
     }
 
-    /// <inheritdoc cref="TempWrites(ObjectName)"/>
-    private ImmutableHashSet<LocalName> Writes(ObjectName name)
-    {
-        if (writes.TryGetValue(name, out var known))
-            return known;
-        writes[name] = [];
-        var all = model.FindProcedure(name) is { Body: SqlBody { Statements: var body } } procedure ? TempWrites(body, procedure.Span) : [];
-
-        writes[name] = all;
-        return all;
-    }
-
     private sealed class WriteFinder : TSqlFragmentVisitor
     {
         public HashSet<LocalName> Tables { get; } = [];
 
         public List<ExecuteSpecification> Calls { get; } = [];
+
+        /// <summary>Whether a statement read may roll back.</summary>
+        public bool RollsBack { get; private set; }
+
+        /// <summary>Whether a statement read may fire a trigger: it writes a permanent table, or raises a DDL event.</summary>
+        public bool Fires { get; private set; }
+
+        public override void Visit(TSqlStatement node) => Fires |= DdlStatements.Raised(node) is not { Events: DdlEvents.None };
+
+        public override void Visit(RollbackTransactionStatement node) => RollsBack = true;
+
+        public override void Visit(DeleteStatement node) => Add(DmlTarget.Of(node.DeleteSpecification.Target, node.DeleteSpecification.FromClause, node.WithCtesAndXmlNamespaces), changes: false);
 
         // A write's target as DmlTarget resolves it: directly, or through an alias, a CTE or a derived table.
         public override void Visit(InsertStatement node) => Add(DmlTarget.Of(node.InsertSpecification.Target, null, node.WithCtesAndXmlNamespaces));
@@ -381,8 +431,12 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
 
         public override void Visit(ExecuteSpecification node) => Calls.Add(node);
 
-        private void Add(DmlTarget target)
+        /// <param name="changes">Whether the write may change what is known of a temporary table: deleting rows doesn't.</param>
+        private void Add(DmlTarget target, bool changes = true)
         {
+            Fires |= target.Objects.Count > 0 || target.Unmodelled is not null;
+            if (!changes)
+                return;
             foreach (var name in target.Temps)
                 Tables.Add(name);
             if (target.Direct is { IsTemporary: true } direct)

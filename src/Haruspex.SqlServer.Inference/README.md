@@ -897,8 +897,9 @@ under `INSERT … EXEC` and outside it is `unresolved-recursion`. A walk that re
 point, which describes every call that returns, by induction on its depth, however it was reached; with monotone steps
 result sets only grow between walks, so it is also the least. The bound on walks is what makes it end
 ([the guide, chapter 7](../../docs/internals/07-summaries-and-recursion.md)). A procedure that returns more result sets at each depth never settles and is
-`unresolved-recursion`. Every temporary table that the procedures the recursive call can reach write is unknown after it:
-that part is not iterated. Calls nest at most 32 deep (error 217, `Calls_nest_at_most_32_deep`), which fails the call, so it
+`unresolved-recursion`. Every temporary table that the procedures the recursive call can reach write is unknown after it, and
+every one at all when they may roll back or call what isn't read; a procedure among them that writes or defines anything
+permanent counts as firing each of the project's triggers. That part is not iterated. Calls nest at most 32 deep (error 217, `Calls_nest_at_most_32_deep`), which fails the call, so it
 is a call the IR does not describe; the IR does not express the bound.
 
 ### Cost
