@@ -5,7 +5,7 @@ namespace Haruspex.DifferentialTests;
 
 // The security rowset functions, sys.fn_my_permissions, sys.fn_builtin_permissions and sys.fn_get_audit_file: their columns, when
 // those hold NULL, the names they are called by and the levels that have them. Every user, function and audit here is invented,
-// made by the test and gone with it. Inference's README.md, "The security rowsets", gives the rules these rest on.
+// made by the test and gone with it. Inference's README.md, "The system rowsets", gives the rules these rest on.
 public partial class FunctionObservationTests
 {
     /// <summary>The permission rowsets' columns as the server describes them: name, type, collation and whether it may be NULL.</summary>

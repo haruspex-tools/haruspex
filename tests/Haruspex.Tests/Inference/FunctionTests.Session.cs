@@ -55,9 +55,9 @@ public partial class FunctionTests
     [Fact]
     public void A_global_variable_not_in_the_catalogue_is_still_unknown()
     {
-        var doc = Procedure("SELECT @@CPU_BUSY AS a, @@PACK_RECEIVED AS b;");
+        // The catalogue has a row for each one Microsoft's reference lists, so this one is invented.
+        var doc = Procedure("SELECT @@NOTHING_OF_THE_KIND AS a;");
         Unknown(doc, "a");
-        Unknown(doc, "b");
     }
 
     [Fact]

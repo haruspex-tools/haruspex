@@ -137,7 +137,20 @@ internal static class AcceptedNodes
             Read(nameof(NextValueForExpression.OverClause), "OVER, with which it is not modelled."),
             Collate,
         ],
+        [typeof(PartitionFunctionCall)] =
+        [
+            Read(nameof(PartitionFunctionCall.DatabaseName), "The database whose partition function it is: any gives an int."),
+            Read(nameof(PartitionFunctionCall.FunctionName), "The partition function: any gives an int."),
+            Parameters,
+            Collate,
+        ],
         [typeof(AtTimeZoneCall)] = [Read(nameof(AtTimeZoneCall.DateValue), "The date."), Read(nameof(AtTimeZoneCall.TimeZone), "The time zone."), Collate],
+        [typeof(IdentityFunctionCall)] =
+        [
+            Read(nameof(IdentityFunctionCall.DataType), "The column's type (Typer.IdentityColumn)."),
+            Read(nameof(IdentityFunctionCall.Seed), "The first number: the column's range is not claimed, since an insert may store another."),
+            Read(nameof(IdentityFunctionCall.Increment), "The step, which claims nothing, as the seed doesn't."),
+        ],
         [typeof(CastCall)] = [Read(nameof(CastCall.DataType), "The target type."), Read(nameof(CastCall.Parameter), "The value converted."), Collate],
         [typeof(ConvertCall)] =
         [

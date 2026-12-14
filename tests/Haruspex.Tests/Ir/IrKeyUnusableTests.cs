@@ -74,4 +74,58 @@ public class IrKeyUnusableTests
 
         Assert.NotEmpty(SchemaErrors.Of(HaruspexSchema.Ir, json));
     }
+
+    /// <summary>A combined document in which the candidate's side alone has the reason: its key is left out when null, and the baseline lacks it.</summary>
+    private static IrDocument InASide(IrNullRule rule)
+    {
+        var document = Document();
+        var row = document.Types["PRow"];
+        return document with
+        {
+            Source = document.Source with { Baseline = new IrSource("tsql") },
+            Types = new Dictionary<string, IrObjectType>
+            {
+                ["PRow"] = row with
+                {
+                    Fields =
+                    [
+                        row.Fields[0] with
+                        {
+                            Presence = IrPresence.Optional,
+                            Sides = new IrCandidateOnly(new IrFieldSide(IrPresence.OmittedWhenNull, [new IrNullReason(rule, "p.sql:2:8")], "varbinary(8000)")),
+                        },
+                    ],
+                }
+            },
+        };
+    }
+
+    [Fact]
+    public void In_a_field_s_side_alone_it_labels_its_document_0_49_too()
+    {
+        var document = InASide(IrNullRule.KeyUnusable);
+
+        var json = IrJsonWriter.Write(document);
+
+        Assert.StartsWith("{\n  \"irVersion\": \"0.49\",\n", json, StringComparison.Ordinal);
+        Assert.Equal(document, IrJsonReader.Read(json));
+        Assert.Empty(SchemaErrors.Of(HaruspexSchema.Ir, json));
+    }
+
+    [Fact]
+    public void In_a_side_of_a_document_labelled_before_0_49_it_is_refused_by_its_path()
+    {
+        var json = IrJsonWriter.Write(InASide(IrNullRule.KeyUnusable)).Replace("\"irVersion\": \"0.49\"", "\"irVersion\": \"0.46\"", StringComparison.Ordinal);
+
+        Assert.Equal("$.types.PRow.fields[0].sides.candidate.nullableBecause[0].rule", Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json)).Path);
+    }
+
+    /// <summary>What only a parameter is given (<see cref="IrNullRule.NullAccepted"/>) is refused in a side, as it is in a field.</summary>
+    [Fact]
+    public void A_side_s_reason_that_only_a_parameter_is_given_is_refused_by_its_path()
+    {
+        var json = IrJsonWriter.Write(InASide(IrNullRule.NullAccepted));
+
+        Assert.Equal("$.types.PRow.fields[0].sides.candidate.nullableBecause[0].rule", Assert.Throws<IrFormatException>(() => IrJsonReader.Read(json)).Path);
+    }
 }

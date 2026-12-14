@@ -220,8 +220,8 @@ public sealed record IrDocument(
     public EquatableMap<string, IrClrType> ClrTypes { get; init; } = [];
 
     /// <summary>
-    /// The assemblies those CLR types' classes are in, and every assembly one of them references that the database must hold, by
-    /// name, where the source has the assembly's bytes (0.48). Empty when there are none.
+    /// The assemblies those CLR types' classes are in, and every one those reference that SQL Server doesn't provide itself, by name
+    /// (0.48). Empty when there are none.
     /// </summary>
     public EquatableMap<string, IrAssembly> Assemblies { get; init; } = [];
 

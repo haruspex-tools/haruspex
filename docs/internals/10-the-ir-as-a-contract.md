@@ -101,7 +101,8 @@ Four tests hold the three hand-written descriptions together. Every file the wri
 public corpora, passes the schema. For every property of every object in a document that holds the whole format, removing
 it is refused by the reader exactly when the schema refuses it, at that property's path, and adding a property the format
 lacks is refused by both; and every way of breaking a value or a label in the tests is refused by the reader, and by the
-schema unless the case names a rule only the reader can check (`IrReaderSchemaAgreementTests`). So the two disagree in one
+schema unless the case names a rule only the reader can check (`IrReaderSchemaAgreementTests`). The same class makes every single
+edit of the samples, thousands of them, and holds each disagreement to those rules. So the two disagree in one
 direction only, and only where the specification says they do. And every property of every IR record is either a key the
 schema lists, or named in a table, with the reason, as written another way; a property added to a record fails that test
 until it is accounted for.

@@ -33,7 +33,12 @@ against the schema of the document's own label, so a document labelled 0.46 is c
   no such document ([decision 0163](../../docs/decisions/0163-what-no-release-has-carried-changes-without-compatibility.md)).
   That was done for 0.46 and 0.47 on 4 Dec 2026: `acceptedBecause` on an `OUTPUT` or table-valued parameter, and an `OUTPUT`
   table-valued parameter ([decision 0164](../../docs/decisions/0164-every-file-haruspex-writes-is-checked-against-its-schema.md)).
-  It rests on 0163 alone, and can't be done to a released version's file.
+  It rests on 0163 alone, and can't be done to a released version's file. On 14 Dec 2026 0.46's to 0.49's readers were tightened to
+  what these files or the IR README already said (an empty map of definitions, an endpoint's method, `null-accepted` in a side, an
+  assembly the document doesn't hold), and these files to what the readers already refused (`null-accepted` anywhere but a
+  parameter, a table type's row with a field that is neither a scalar nor JSON text, and in 0.49's `mayBeRequired` and
+  `itemsMayBeNonNull` where they say nothing). The rule on assemblies is in 0.48's and 0.49's where it can be stated: `clrTypes`
+  and `assemblies` are given together. No release carried any of the four.
   `IrReaderSchemaAgreementTests` holds 0.46's file to give every broken 0.46 document the current schema's verdict.
 - **An older version's file** stays as it was when its version was current, but for such corrections. The generator writes only the current version's,
   so when the version moves on, the file of the version left is kept and a new one is written beside it, as

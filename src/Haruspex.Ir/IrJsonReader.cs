@@ -193,10 +193,10 @@ public static class IrJsonReader
 
         var source = json.Object("source");
         var baseline = source.OptionalObject("baseline");
-        var tableTypes = json.OptionalObject("tableTypes");
-        var collections = json.OptionalObject("xmlSchemaCollections");
-        var clrTypes = json.OptionalObject("clrTypes");
-        var assemblies = json.OptionalObject("assemblies");
+        var tableTypes = OptionalDefinitions(json, "tableTypes");
+        var collections = OptionalDefinitions(json, "xmlSchemaCollections");
+        var clrTypes = OptionalDefinitions(json, "clrTypes");
+        var assemblies = OptionalDefinitions(json, "assemblies");
 
         var document = new IrDocument(
             DocumentSource(source) with { Baseline = baseline is null ? null : Baseline(baseline) },
@@ -226,6 +226,16 @@ public static class IrJsonReader
             throw new IrFormatException(elsewhere + ".rule", $"is \"{IrWireNames.Of(IrNullRule.NullAccepted)}\", a reason only a parameter is given.");
         AsLabelled(document, version);
         return document;
+    }
+
+    /// <summary>
+    /// A map of definitions the format leaves out when it holds none; null when it is left out. An empty one is refused: the writer
+    /// leaves it out, so there is one way to say "none".
+    /// </summary>
+    private static IrJsonObject? OptionalDefinitions(IrJsonObject json, string map)
+    {
+        var found = json.OptionalObject(map);
+        return found is null || found.Names.Any() ? found : throw new IrFormatException(json.PathOf(map), "is empty: a document that holds no such definition leaves it out.");
     }
 
     /// <summary>
@@ -321,6 +331,15 @@ public static class IrJsonReader
         return columns.Count > 0 ? [.. columns] : throw new IrFormatException(json.PathOf("columns"), "is empty: a document that declares no column leaves it out.");
     }
 
+    /// <summary>An endpoint's HTTP method, one of those the format lists (<see cref="IrEndpointDeclaration.Methods"/>).</summary>
+    private static string Method(IrJsonObject json)
+    {
+        var method = json.String("method");
+        return IrEndpointDeclaration.Methods.Contains(method, StringComparer.Ordinal)
+            ? method
+            : throw new IrFormatException(json.PathOf("method"), $"is \"{method}\", which is not a method an endpoint is declared for: {string.Join(", ", IrEndpointDeclaration.Methods)}.");
+    }
+
     /// <summary>
     /// The external REST endpoints declared to send a response of a schema (0.36); none when the file leaves <c>endpoints</c> out. An
     /// empty array is refused: the writer leaves it out, so there is one way to say "none". Each endpoint is declared once.
@@ -334,7 +353,7 @@ public static class IrJsonReader
         {
             var entry = IrJsonObject.At(item, path);
             var files = entry.Object("files");
-            var endpoint = new IrEndpointDeclaration(entry.String("method"), entry.String("url"), entry.String("schema"), entry.OptionalString("pointer"), files.Names.ToList().ToEquatableMap(name => name, files.Sha256));
+            var endpoint = new IrEndpointDeclaration(Method(entry), entry.String("url"), entry.String("schema"), entry.OptionalString("pointer"), files.Names.ToList().ToEquatableMap(name => name, files.Sha256));
             files.End();
             if (entry.Optional("document") is not null)
             {
@@ -532,13 +551,29 @@ public static class IrJsonReader
         if (document.ClrTypes.Keys.FirstOrDefault(k => !clrTypes.Contains(k)) is { } unusedType)
             throw new IrFormatException("$.clrTypes" + IrPath.Key(unusedType), "is a type nothing is of; a document defines only those its parameters take.");
 
+        // Each assembly named is held, so that what a CLR type's values come from is known whole: inference writes the definition of no
+        // type whose assemblies the source doesn't all hold with their bytes, and lists no library the server provides itself.
+        foreach (var (key, type) in document.ClrTypes.OrderBy(t => t.Key, StringComparer.Ordinal))
+            Held($"$.clrTypes{IrPath.Key(key)}.assembly", type.Assembly);
+        foreach (var (key, assembly) in document.Assemblies.OrderBy(a => a.Key, StringComparer.Ordinal))
+        {
+            foreach (var (reference, i) in assembly.References.Select((r, i) => (r, i)))
+                Held($"$.assemblies{IrPath.Key(key)}.references[{i}]", reference);
+        }
+
+        void Held(string at, string name)
+        {
+            if (!document.Assemblies.ContainsKey(name))
+                throw new IrFormatException(at, $"is \"{name}\", which names no assembly in $.assemblies: a document that holds a CLR type holds every assembly its values come from.");
+        }
+
         var reached = new HashSet<string>(StringComparer.Ordinal);
         var queue = new Queue<string>(document.ClrTypes.Values.Select(t => t.Assembly));
         while (queue.TryDequeue(out var name))
         {
-            if (!document.Assemblies.TryGetValue(name, out var assembly) || !reached.Add(name))
+            if (!reached.Add(name))
                 continue;
-            foreach (var reference in assembly.References)
+            foreach (var reference in document.Assemblies[name].References)
                 queue.Enqueue(reference);
         }
 

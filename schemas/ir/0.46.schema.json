@@ -1156,7 +1156,47 @@
         "kind",
         "fields"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "if": {
+        "type": "object",
+        "properties": {
+          "identity": {
+            "type": "object",
+            "properties": {
+              "tableType": true
+            },
+            "required": [
+              "tableType"
+            ]
+          }
+        },
+        "required": [
+          "identity"
+        ]
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/scalar"
+                    },
+                    {
+                      "$ref": "#/$defs/jsonText"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "identity": {
       "description": "Where a type comes from: the database object it belongs to, keyed by the object's kind, and the path to it there.",
@@ -1632,8 +1672,7 @@
             "not-in-both",
             "xml-value",
             "session-state",
-            "computed-again",
-            "null-accepted"
+            "computed-again"
           ]
         },
         "at": {

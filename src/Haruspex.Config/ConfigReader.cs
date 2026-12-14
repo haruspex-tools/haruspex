@@ -1334,7 +1334,7 @@ public static class ConfigReader
         /// <summary>
         /// <c>endpoints</c>: each <c>{ "url", "method", "response" }</c>, the response the schema file <c>response</c> describes
         /// (<c>"file#pointer"</c>, relative to this file) for the endpoint the method and URL name; each method and URL once. The
-        /// method is one SQL Server sends whose reply may have a body (<see cref="EndpointDeclaration.Methods"/>). Whether the URL
+        /// method is one SQL Server sends whose reply may have a body (<see cref="IrEndpointDeclaration.Methods"/>). Whether the URL
         /// is a template the inference reads is checked where the inference is.
         /// </summary>
         private List<EndpointDeclaration> Endpoints(JsonValue value, string path)
@@ -1365,7 +1365,7 @@ public static class ConfigReader
                             urlAt = new JsonLocation(file, memberPath, member.Value.Line, member.Value.Column);
                             break;
                         case "method":
-                            method = Choice(member.Value, memberPath, [.. EndpointDeclaration.Methods]);
+                            method = Choice(member.Value, memberPath, [.. IrEndpointDeclaration.Methods]);
                             break;
                         case "response":
                             response = NonEmpty(member.Value, memberPath) is not null ? (JsonStringValue)member.Value : null;

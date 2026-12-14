@@ -1,4 +1,5 @@
 using Haruspex.Cli;
+using Haruspex.Ir;
 using Haruspex.Tests.Sources;
 
 namespace Haruspex.Tests.Cli;
@@ -198,6 +199,31 @@ public class UserTypeBaselineTests
         Assert.Contains("geo.save_point parameters[\"@p\"]: CLR type changed from [geo].[point] (Geo.Point in GeoClr 1.0.0.0 safe ", output, StringComparison.Ordinal);
         Assert.Contains(what == "class" ? "the type's values now come from another class" : "an assembly the type's values come from changed", output, StringComparison.Ordinal);
         Assert.Contains("geo.save_points parameters[\"@ps\"][].p: CLR type changed", output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// What <c>generate</c> writes of a CLR type: every assembly its values come from, or no definition of it at all. So no name in
+    /// the file names an assembly it lacks, which the reader refuses.
+    /// </summary>
+    [Theory]
+    [InlineData("an assembly the source lacks", "GeoBase", false)]
+    [InlineData("the server's own libraries alone", "System.Data", true)]
+    [InlineData("an assembly the source holds", "GeoCore", true)]
+    public void A_clr_type_is_written_with_every_assembly_it_needs_or_not_at_all(string refersTo, string assembly, bool written)
+    {
+        var types = Types(geo: TestClrAssembly.Bytes("GeoClr", "1.0.0.0", "mscorlib", assembly));
+        using var folder = new TempDirectory();
+        folder.File("haruspex.json", Only("geo"));
+        folder.File("db/types.sql", types);
+        folder.File("db/procedures.sql", "CREATE PROCEDURE geo.save_point @p geo.point AS SELECT 1 AS ok;");
+
+        var (exitCode, _, error) = Run(folder, "generate");
+
+        Assert.True(exitCode == 0, $"{refersTo}: {error}");
+        var ir = IrJsonReader.Read(File.ReadAllText(Path.Combine(folder.Path, "generated", HaruspexCli.IrFileName)));
+        Assert.Equal(written ? ["geo.point"] : [], ir.ClrTypes.Keys);
+        Assert.Equal(!written ? [] : assembly == "GeoCore" ? ["GeoClr", "GeoCore"] : ["GeoClr"], ir.Assemblies.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(assembly == "GeoCore" ? ["GeoCore"] : [], ir.Assemblies.Values.SelectMany(a => a.References));
     }
 
     [Fact]

@@ -15,7 +15,7 @@ export type IrNumber = {
  * xml schema collections, CLR types and assemblies its parameters take, and (0.49) a parameter's JSON inferred
  * from what the body reads, a whole number, a number's step and a compatibility level declared in the config
  * file. The format is described in src/Haruspex.Ir/README.md.
- * Wider than the format: the reader also checks `allOf`, `anyOf`.
+ * Wider than the format: the reader also checks `allOf`, `anyOf`, `dependentRequired`.
  */
 export type IrDocument = {
   /**
@@ -196,8 +196,8 @@ export type IrDocument = {
     readonly [key: string]: IrClrType;
   };
   /**
-   * The assemblies the CLR types' classes are in, and those they reference, by name, where the source has their
-   * bytes (0.48).
+   * The assemblies the CLR types' classes are in, and every one those reference that SQL Server doesn't provide
+   * itself, by name (0.48). Given exactly when clrTypes is.
    * Wider than the format: the reader also checks `minProperties`.
    */
   readonly "assemblies"?: {
@@ -272,7 +272,10 @@ export type IrObject = {
   | { readonly "kind": "procedure"; readonly "text"?: never }
 );
 
-/** A named object type. */
+/**
+ * A named object type.
+ * Wider than the format: the reader also checks `if`, `then`.
+ */
 export type IrObjectType = {
   readonly "kind": "object";
   /** Whether the type refers to itself; left out when it doesn't. */
@@ -330,15 +333,15 @@ export type IrClrType = {
   readonly "name": string;
   /** Where it is created, as path:line:column. */
   readonly "at": string;
-  /** The name of the assembly its class is in, a key of assemblies where the source has its bytes. */
+  /** The name of the assembly its class is in, a key of assemblies. */
   readonly "assembly": string;
   /** Its class, with its namespace. */
   readonly "class": string;
 };
 
 /**
- * An assembly a CLR type's class is in, or one such an assembly references (0.48), held where the source has its
- * bytes.
+ * An assembly a CLR type's class is in, or one such an assembly references (0.48). A document that holds a CLR
+ * type holds every assembly its values come from.
  */
 export type IrAssembly = {
   /** Where it is created, as path:line:column. */
@@ -352,8 +355,8 @@ export type IrAssembly = {
   readonly "sha256": string;
   readonly "permissionSet": "safe" | "external-access" | "unsafe";
   /**
-   * The assemblies it references that SQL Server doesn't provide itself, by name, sorted ignoring case: each one
-   * the database must hold, a key of assemblies where the source has its bytes.
+   * The assemblies it references that SQL Server doesn't provide itself, by name, sorted by ordinal order: each a
+   * key of assemblies.
    */
   readonly "references": ReadonlyArray<string>;
 };
@@ -779,9 +782,9 @@ export type IrAcceptedNull = {
   readonly "detail"?: string;
 };
 
-/** One reason a value can be null. */
+/** One reason a value can be null. A parameter's reason null-accepted is an acceptedNull, and no other value's. */
 export type IrReason = {
-  readonly "rule": "nullable-column" | "unmatched-row" | "unmatched-lateral-row" | "empty-subquery" | "all-fields-null" | "empty-aggregate" | "function-result" | "parameter" | "null-input" | "no-rows" | "not-run" | "variable" | "count-overflow" | "arithmetic-overflow" | "precision-loss" | "failed-conversion" | "subtotal-row" | "missing-for-action" | "no-branch-matched" | "null-literal" | "out-of-range" | "read-twice" | "null-when-equal" | "json-null-or-absent" | "empty-frame" | "window-edge" | "domain-error" | "too-few-values" | "unknown" | "declared" | "not-in-both" | "xml-value" | "session-state" | "computed-again" | "null-accepted" | "key-unusable";
+  readonly "rule": "nullable-column" | "unmatched-row" | "unmatched-lateral-row" | "empty-subquery" | "all-fields-null" | "empty-aggregate" | "function-result" | "parameter" | "null-input" | "no-rows" | "not-run" | "variable" | "count-overflow" | "arithmetic-overflow" | "precision-loss" | "failed-conversion" | "subtotal-row" | "missing-for-action" | "no-branch-matched" | "null-literal" | "out-of-range" | "read-twice" | "null-when-equal" | "json-null-or-absent" | "empty-frame" | "window-edge" | "domain-error" | "too-few-values" | "unknown" | "declared" | "not-in-both" | "xml-value" | "session-state" | "computed-again" | "key-unusable";
   /** What the rule applies to: a column or a source location. */
   readonly "at": string;
   /**
@@ -864,7 +867,10 @@ export type IrRef = {
   readonly "ref": string;
 };
 
-/** An array of items. */
+/**
+ * An array of items.
+ * Wider than the format: the reader also checks `dependentSchemas`.
+ */
 export type IrArray = {
   readonly "kind": "array";
   readonly "items": IrType;
