@@ -27,7 +27,8 @@ RTM-CU10, for `xml`, `json`, `sql_variant` and an alias of it, `hierarchyid`, `g
   (`A_default_that_can_t_be_used_fails_the_call_that_leaves_the_parameter_out_with_the_server_s_error`). The IR says that there is a default, not which. Any caller of the procedure
   meets the same error, and so does a function that leaves out a parameter of another type.
 
-**The schemas still describe the parameter.** They and the IR say what the procedure takes, and another driver may receive it. Only the functions are written for this one.
+**The schemas still describe the parameter.** They and the IR say what the procedure takes, and another driver may receive it. Only the functions are written for this one. The comment on such a parameter, in the
+plain types too, says that what it holds comes back only through a driver that can receive it, where any other parameter's says that it comes back.
 
 **Alternatives.**
 

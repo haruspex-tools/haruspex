@@ -17,7 +17,7 @@ export interface PrintReceiptParams {
   /** int: a whole number, -2147483648 to 2147483647. A fraction may be dropped without an error. */
   product_id: number | null
   /**
-   * An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results.
+   * An OUTPUT parameter: it may be left out. What it holds when the procedure ends comes back only through a driver that can receive a value of its type, which not every driver can.
    * XML text, which the server refuses when it isn't well formed.
    */
   receipt?: string | null | undefined

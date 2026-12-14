@@ -80,6 +80,7 @@ Each rests on an observation, in `ParameterObservationTests` unless another clas
 | Sent as text, an offset such as `+05:30` is refused by `datetime` and `smalldatetime`, though a final `Z` is dropped | `An_offset_is_refused_by_datetime_and_smalldatetime_as_text_and_moves_the_time_through_the_driver_s_own_type`; in a row, `An_offset_in_the_text_of_a_row_s_datetime_or_smalldatetime_fails_the_call` |
 | A date sent as the driver's own type may move | `Text_bound_as_the_driver_s_own_date_type_is_moved_without_an_error_and_bound_as_text_is_not`, as a parameter and in a row, in a process in New York |
 | An `OUTPUT` parameter comes back as what it is bound as | `An_output_parameter_comes_back_as_what_it_is_bound_as` |
+| Not every driver can receive an `xml` or `json` `OUTPUT` parameter, or one of a type haruspex doesn't know | `MssqlDriverObservationTests.An_xml_output_parameter_fails_the_call_whatever_it_is_bound_as`, `MssqlDriverObservationTests.A_json_output_parameter_fails_the_call_whatever_it_is_bound_as`, `MssqlDriverObservationTests.An_output_parameter_of_a_type_haruspex_types_as_unknown_fails_the_call_but_for_text` |
 | What the `json` type refuses and changes in text a caller writes | `JsonTextObservationTests` ([decision 0203](0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md)) |
 | XML that isn't well formed is refused | `XmlObservationTests` (error 9400) |
 

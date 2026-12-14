@@ -71,7 +71,7 @@ internal static class ParameterLowering
             : Value(parameter.Type, types, SentPlace.Parameter, parameter.IsJsonType);
         return new TypeProperty(
             key,
-            Unions.Nullable(value, !parameter.RefusesNull).With(parameter.IsOutput ? "An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results" + (ScalarNotes.Output(parameter.Type) is null ? "." : ", as text if it is bound as text.") : null),
+            Unions.Nullable(value, !parameter.RefusesNull).With(parameter.IsOutput ? OutputParameterNotes.Of(parameter, ScalarNotes.Output(parameter.Type) is null ? "" : ", as text if it is bound as text") : null),
             parameter.MayBeLeftOut || parameter.IsOutput)
         {
             Description = parameter.Description,

@@ -12,7 +12,7 @@ export type PrintReceiptRow = z.infer<typeof PrintReceiptRowSchema>
 export const PrintReceiptParamsSchema = z.strictObject({
   product_id: z.int32().nullable(),
   /**
-   * An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results.
+   * An OUTPUT parameter: it may be left out. What it holds when the procedure ends comes back only through a driver that can receive a value of its type, which not every driver can.
    * XML text, which the server refuses when it isn't well formed.
    */
   receipt: z.string().nullable().optional(),

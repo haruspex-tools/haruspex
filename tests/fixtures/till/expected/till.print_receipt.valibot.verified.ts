@@ -25,7 +25,7 @@ export type PrintReceiptRow = v.InferOutput<typeof PrintReceiptRowSchema>
 export const PrintReceiptParamsSchema = v.strictObject({
   product_id: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))),
   /**
-   * An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results.
+   * An OUTPUT parameter: it may be left out. What it holds when the procedure ends comes back only through a driver that can receive a value of its type, which not every driver can.
    * XML text, which the server refuses when it isn't well formed.
    */
   receipt: v.optional(v.nullable(v.string())),

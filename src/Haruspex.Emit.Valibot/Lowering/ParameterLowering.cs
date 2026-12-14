@@ -96,7 +96,7 @@ internal static class ParameterLowering
         if (parameter.MayBeLeftOut || parameter.IsOutput)
             value = value.Optional();
         return parameter.IsOutput
-            ? new Noted(value, new ValibotNote("An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results."))
+            ? new Noted(value, new ValibotNote(OutputParameterNotes.Of(parameter)))
             : value;
     }
 
