@@ -330,6 +330,50 @@ public partial class DmlTests
         Assert.Contains("other_db.dbo.made", unknown.Detail, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("ALTER TABLE other_db.dbo.far ADD more int;")]
+    [InlineData("SELECT 1 AS id INTO other_db.dbo.made;")]
+    [InlineData("DROP TABLE other_db.dbo.far;")]
+    public void Ddl_in_another_database_is_not_followed_from_a_ddl_trigger_or_a_procedure_it_calls(string statement)
+    {
+        // Observed: A_table_of_another_database_fires_none_of_this_databases_ddl_triggers. That database's fire, and aren't known.
+        const string Procedure = "CREATE PROCEDURE dbo.p AS CREATE TABLE dbo.made (id int); SELECT 1 AS a;";
+        var written = Doc(("ddl", $"CREATE TRIGGER seen ON DATABASE FOR CREATE_TABLE AS {statement}"), ("p", Procedure));
+        var called = Doc(
+            ("far", $"CREATE PROCEDURE dbo.far AS {statement}"),
+            ("ddl", "CREATE TRIGGER seen ON DATABASE FOR CREATE_TABLE AS EXEC dbo.far;"),
+            ("p", Procedure));
+
+        foreach (var doc in new[] { written, called })
+        {
+            var unknown = ResultsUnknown(doc);
+            Assert.Equal(IrUnknownReason.TriggerResults, unknown.Reason);
+            Assert.Contains("DDL triggers of another database", unknown.Detail, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData("CREATE PROCEDURE dbo.tell AS PRINT N'x';", true)]
+    [InlineData("CREATE PROCEDURE dbo.tell AS SELECT 1 AS told;", false)]
+    [InlineData("CREATE PROCEDURE dbo.tell AS PRINT N'x';\nGO\nCREATE PROCEDURE loft.tell AS SELECT 1 AS told;", false)]
+    public void A_procedure_a_ddl_trigger_calls_without_a_schema_may_be_the_callers(string tell, bool known)
+    {
+        // EXEC looks in the default schema of whoever runs the statement, then in dbo, unlike a table's name in the same trigger
+        // (observed: An_exec_or_dynamic_sql_in_a_procedure_follows_the_caller). So either of two may run.
+        // Only dbo's are inferred: the two would share a generated name.
+        var doc = InferProcedure.Inferred("dbo.*", [
+            ("tables.sql", Tables),
+            ("loft.sql", "CREATE SCHEMA loft;"),
+            ("tell.sql", tell),
+            ("ddl.sql", "CREATE TRIGGER seen ON DATABASE FOR CREATE_TABLE AS EXEC tell;"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS CREATE TABLE dbo.made (id int); SELECT 1 AS a;")]).Expected();
+
+        if (known)
+            Assert.Single(Results(doc));
+        else
+            Assert.Equal(IrUnknownReason.TriggerResults, ResultsUnknown(doc).Reason);
+    }
+
     /// <summary>A project whose write to dbo.item fires a trigger, and what else the trigger needs.</summary>
     private static IrDocument Fires(string trigger, string procedure) => Doc(
         ("trigger", $"CREATE TRIGGER dbo.item_set ON dbo.item AFTER INSERT AS {trigger}"),

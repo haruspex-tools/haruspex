@@ -20,6 +20,12 @@ internal sealed partial class Walker
     /// <summary>Whether this is a procedure's walk, which follows the calls it makes and the triggers its writes fire; a function's follows neither.</summary>
     private readonly bool followsCalls;
 
+    /// <summary>
+    /// Whether the body is a module's, one of the project's definitions, rather than a query file's. Every definition is read, before
+    /// any walk, for the statements in it that may make another untrue; a query file isn't.
+    /// </summary>
+    private readonly bool ofProject;
+
     /// <summary>What this procedure's walk starts from: its caller's temporary tables, and how it was called.</summary>
     private readonly CallContext context;
 
@@ -397,7 +403,7 @@ internal sealed partial class Walker
     }
 
     /// <summary>
-    /// The state after the triggers a write may fire (<see cref="FiredTriggers.Check"/>) have run: each temporary table one of them,
+    /// The state after the triggers a statement may fire (<see cref="FiredTriggers"/>) have run: each temporary table one of them,
     /// or a procedure it calls, may write, alter or drop is unknown, since a trigger runs in the session that fired it, so its
     /// <c>#t</c> is the procedure's (observed: A_trigger_changes_the_temporary_table_of_the_procedure_whose_write_fires_it).
     /// </summary>
@@ -416,7 +422,7 @@ internal sealed partial class Walker
             {
                 state = state.WithTemp(name, new UnknownTable(new UnknownShape(
                     IrUnknownReason.UnsupportedStatement,
-                    $"{name} may be changed by the trigger {trigger.Name}, which the write at {at} may fire.",
+                    $"{name} may be changed by the trigger {trigger.Name}, which the statement at {at} may fire.",
                     at)));
             }
         }
@@ -424,7 +430,7 @@ internal sealed partial class Walker
         if (fired.EndsTransaction)
             state = state.EndedByTrigger();
         return fired.RollsBack is { } rollback
-            ? RolledBack(state, at, $"The write at {at} may fire a trigger that runs the ROLLBACK at {rollback}, which may undo what the procedure did to it.")
+            ? RolledBack(state, at, $"The statement at {at} may fire a trigger that runs the ROLLBACK at {rollback}, which may undo what the procedure did to it.")
             : state;
     }
 

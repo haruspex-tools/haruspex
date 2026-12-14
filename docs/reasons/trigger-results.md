@@ -4,7 +4,9 @@ An unknown reason, `IrUnknownReason.TriggerResults` in the IR's model. A value o
 
 ## What it means
 
-A statement fires a trigger of the project that may return result sets of its own, which arrive among the procedure's. SQL Server allows it unless the server's `disallow results from triggers` option is on, which it is not by default.
+A statement fires a trigger that may return result sets of its own, which arrive among the procedure's: one of the project, on a table or for DDL, or one of another database a DDL statement names, which can't be seen. SQL Server allows it unless the server's `disallow results from triggers` option is on, which it is not by default.
+
+A trigger `ON ALL SERVER` that the project has always counts for the events it is for. One it doesn't have can't be seen, and is assumed not to return results ([decision 0216](../decisions/0216-a-ddl-trigger-counts-where-the-project-has-it.md)).
 
 ## What to do
 

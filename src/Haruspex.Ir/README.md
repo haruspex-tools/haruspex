@@ -707,7 +707,7 @@ source location. The same reason is the `reason` of the `unknown` node in place.
 | `system-procedure` | a call of one of the engine's own procedures |
 | `missing-procedure` | a call of a procedure that is not in the project |
 | `ambiguous-procedure` | a call whose procedure depends on the caller's default schema |
-| `trigger-results` | a statement firing a trigger of the project that may return result sets of its own |
+| `trigger-results` | a statement firing a trigger that may return result sets of its own: one of the project, or one of another database a DDL statement names |
 | `hidden-column` | a result set with a column the server marks hidden, which some drivers list and others don't |
 | `encrypted-definition` | (0.19) a module created `WITH ENCRYPTION` whose definition the source doesn't hold, such as a DACPAC extracted from a database |
 | `sqlcmd-variable` | (0.21) a literal or a name holding a SQLCMD variable, `$(Region)`, which a deployment replaces with its value, so nothing drawn from the written text holds |

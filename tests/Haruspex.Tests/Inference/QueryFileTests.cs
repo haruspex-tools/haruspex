@@ -212,4 +212,30 @@ public partial class QueryFileTests
         Assert.Equal(("sql/orders/by_customer.sql", "sql/orders/by_customer.sql", "sql/orders/by_customer.sql:1:1", text), (query.Id, query.Name, query.At, query.Text));
         Assert.Equal([new IrParameter("@customer_id", query.Parameters[0].Type, HasDefault: false, Passing: new IrPassedIn())], query.Parameters);
     }
+
+    [Theory]
+    [InlineData("ALTER FULLTEXT INDEX ON shop.customers ENABLE;", "DATABASE", "ALTER_FULLTEXT_INDEX")]
+    [InlineData("DROP LOGIN clerk;", "ALL SERVER", "DROP_LOGIN")]
+    public void A_query_s_ddl_is_gone_past_unless_a_ddl_trigger_may_return_results(string statement, string on, string events)
+    {
+        // A query runs as a procedure's body does, so the same triggers fire.
+        IrDocument Of(string trigger) => InferQuery.Infer($"{Shop}\nGO\n{trigger}\nGO\n", $"{statement} SELECT 1 AS one;");
+
+        Assert.Empty(Of("").Unknowns);
+        Assert.Equal(IrUnknownReason.TriggerResults, Assert.Single(Of($"CREATE TRIGGER seen ON {on} FOR {events} AS SELECT 1 AS fired;").Unknowns).Reason);
+    }
+
+    [Theory]
+    [InlineData("ALTER TABLE dbo.box NOCHECK CONSTRAINT ck_box; INSERT INTO dbo.box (id, qty) VALUES (1, 99); SELECT b.qty FROM dbo.box AS b;")]
+    [InlineData("ALTER TABLE dbo.box CHECK CONSTRAINT ck_box; SELECT b.qty FROM dbo.box AS b;")]
+    [InlineData("CREATE TABLE box (id int NULL, qty int NULL); INSERT INTO box (id) VALUES (NULL); SELECT b.id FROM box AS b;")]
+    public void A_query_that_makes_a_table_or_disables_a_check_ends_what_is_known(string query)
+    {
+        // Its statements aren't read for what they do to the project's definitions, as a module's are. The second table is made in the
+        // caller's default schema, where its name is looked for first (observed:
+        // A_table_a_batch_makes_without_a_schema_is_the_callers_and_is_read_in_place_of_dbos).
+        var document = InferQuery.Infer("CREATE TABLE dbo.box (id int NOT NULL, qty int NOT NULL CONSTRAINT ck_box CHECK (qty IN (1, 2)));", query);
+
+        Assert.Equal(IrUnknownReason.UnsupportedStatement, Assert.Single(document.Unknowns).Reason);
+    }
 }

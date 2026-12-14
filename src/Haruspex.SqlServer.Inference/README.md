@@ -628,15 +628,21 @@ The statements that return nothing but change which statements run, or how the o
   value as it writes any other column's. One that fails, on a second table (8107) or a table that isn't there (1088), ends
   the batch or reaches `CATCH`, as any statement may
   (`Set_identity_insert_returns_nothing_lasts_until_the_procedure_returns_and_a_failure_ends_the_batch`).
-- **A DDL statement** returns nothing itself, but fires a DDL event, and a DDL trigger for that event, in the database or on
-  the server, returns its result sets to the caller where the statement is
-  (`A_ddl_statement_of_a_body_fires_a_ddl_trigger_whose_results_reach_the_caller`). DDL triggers are not read, and those on
-  the server are in no database's project, so the results after one are unknown, with a reason naming the event:
-  `ALTER TABLE … CHECK` or `NOCHECK CONSTRAINT` on a permanent table (`ALTER_TABLE`), a permanent table's `CREATE TABLE`
-  (`CREATE_TABLE`), `ALTER FULLTEXT INDEX` (`ALTER_FULLTEXT_INDEX`) and `DROP LOGIN` (`DROP_LOGIN`, a server event). A
-  temporary table's statements fire none. What a `NOCHECK` does to a check's claims doesn't wait for the walk: one anywhere
-  in the project, in a body the walk stops in included, withdraws them (`ConstraintTrust`), and a permanent table a body
-  creates is never read from the project's definition of its name (a table change, `WeakeningStatements`).
+- **A DDL statement** returns nothing itself, but raises a DDL event, and a DDL trigger for that event returns its result sets to
+  the caller where the statement is (`A_ddl_statement_of_a_body_fires_a_ddl_trigger_whose_results_reach_the_caller`,
+  `Alter_fulltext_index_returns_nothing_and_raises_one_ddl_event_whose_triggers_results_reach_the_caller`). Four are gone past
+  (`Walker.Defines`): `ALTER TABLE … CHECK` or `NOCHECK CONSTRAINT` on a permanent table, a permanent table's `CREATE TABLE`,
+  `ALTER FULLTEXT INDEX` and `DROP LOGIN` (`Drop_login_returns_nothing_and_fires_no_trigger_of_the_database`). Where a DDL trigger the
+  project has may return results for one, the results are unknown, `trigger-results`, and what a quiet one does to a temporary table
+  is followed ("Triggers"). A trigger `ON ALL SERVER` the project doesn't have can't be seen, and is assumed not to return any
+  ([decision 0216](../../docs/decisions/0216-a-ddl-trigger-counts-where-the-project-has-it.md)). What a `NOCHECK` does to a check's
+  claims doesn't wait for the walk: one anywhere in the project withdraws them (`ConstraintTrust`), and a permanent table a body
+  creates is never read from the project's definition of its name (a table change, `WeakeningStatements`), nor is `dbo`'s table of that
+  name where the new one's schema is looked in first (`Binder.Made`,
+  `A_table_a_body_makes_in_the_procedures_schema_is_read_in_place_of_dbos`). A query file isn't read for what it does to the project's
+  definitions, so the walk of one stops at a permanent table's `CREATE TABLE` and at `CHECK` or `NOCHECK CONSTRAINT`, and passes the
+  other two. Any other DDL statement on
+  something permanent ends what can be listed.
 
 ## Result sets are positional
 
@@ -1075,8 +1081,10 @@ one that may raise any. Which triggers cover an event is read with the trigger, 
 return results by the same rule as any other, and an unqualified table in one is looked for in `dbo`, whoever runs the statement
 (`An_unqualified_table_in_a_ddl_trigger_is_looked_for_in_dbo`). One `ON ALL SERVER` always counts as one that may: it runs in
 `master`, so the names in it are not the project's. A statement on a table named in another database fires that database's
-triggers, not this one's (`A_table_of_another_database_fires_none_of_this_databases_ddl_triggers`), so it counts too. The walk
-itself still stops at a DDL statement in a procedure ("Flow statements").
+triggers, not this one's (`A_table_of_another_database_fires_none_of_this_databases_ddl_triggers`), so it counts too. One
+`ON ALL SERVER` that the project doesn't have isn't accounted for
+([decision 0216](../../docs/decisions/0216-a-ddl-trigger-counts-where-the-project-has-it.md)). Every example of a statement on the
+coverage page is held to the list: none that may raise an event is gone past where a trigger for it returns rows (`DdlStatementsTests`).
 
 ## Cursors
 
@@ -4647,7 +4655,7 @@ the IR:
 - In a `MERGE`'s `OUTPUT`, `$action` is a string whose `values` are the actions the statement has, `match` `exact`, from
   `{ "engine": "$action" }`; a column with no value for some of its actions (`deleted` for rows inserted, `inserted` for
   rows deleted, the source's for rows not matched by the source) has the null rule `missing-for-action`, at the statement.
-- A write that fires a trigger of the project that may return result sets makes the results unknown,
+- A write or a DDL statement that fires a trigger that may return result sets makes the results unknown,
   `trigger-results`, its detail naming the trigger and the statement in it.
 - `FETCH` without `INTO` makes the results unknown, `hidden-column`: its row carries `ROWSTAT`, a column the server marks
   hidden, which some drivers list and others leave out, so the row's keys depend on the client.

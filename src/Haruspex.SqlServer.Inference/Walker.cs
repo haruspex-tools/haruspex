@@ -73,6 +73,7 @@ internal sealed partial class Walker
         typer = new Typer(model, source, search, summaries, parameters, ansiNullsOff, uncommittedReads, uses);
         this.summaries = summaries;
         followsCalls = context is not null;
+        ofProject = search.Own is not null;
         this.context = context ?? CallContext.Top;
         escapes = this.context.Escapes ? [] : null;
     }
@@ -431,6 +432,11 @@ internal sealed partial class Walker
                 return Continue(MadeFrom(query, made, state, "CREATE TABLE … AS SELECT"));
             case CreateTableStatement create when Binder.Temporary(create.SchemaObjectName) is { } created:
                 return Continue(state.WithTemp(created, Created(create, created)));
+            case CreateTableStatement { SelectStatement: null } when followsCalls && ofProject:
+            case AlterTableConstraintModificationStatement alter when Binder.Temporary(alter.SchemaObjectName) is null && followsCalls && ofProject:
+            case AlterFullTextIndexStatement when followsCalls:
+            case DropLoginStatement when followsCalls:
+                return Defines(statement, state, at);
             case DropTableStatement drop when drop.Objects.Select(Binder.Temporary).ToList() is var dropped && dropped.All(n => n is not null):
                 foreach (var name in dropped.OfType<LocalName>())
                     state = state.WithTemp(name, new AbsentTable(at));
@@ -461,8 +467,9 @@ internal sealed partial class Walker
         var keyword = statement.ScriptTokenStream[statement.FirstTokenIndex].Text.ToUpperInvariant();
         var why = statement switch
         {
+            CreateTableStatement { SelectStatement: null } or AlterTableConstraintModificationStatement when followsCalls && !ofProject =>
+                $"{keyword} TABLE in a query may make the project's definitions untrue, and a query isn't read for that",
             SetStatisticsStatement => "SET STATISTICS XML or PROFILE ON adds a result set of the plan after each later statement that has one, which is not modelled",
-            _ when DdlEvent(statement) is var (named, fired, where) => $"{named} fires the DDL event {fired}, and a DDL trigger {where} may return result sets for it; haruspex doesn't read DDL triggers",
             _ => $"{keyword} is not modelled yet",
         };
         blocker ??= new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{why}, so the procedure's result sets cannot be listed.", At(statement));
@@ -470,22 +477,21 @@ internal sealed partial class Walker
     }
 
     /// <summary>
-    /// What a statement the walk stops at is, with the DDL event it fires and where a trigger for it may be, for the statements
-    /// that return nothing themselves: a DDL trigger's result sets reach the caller where the statement is (observed:
-    /// A_ddl_statement_of_a_body_fires_a_ddl_trigger_whose_results_reach_the_caller). A temporary table's statements, which the
-    /// walk models, fire none.
+    /// A statement that defines something permanent and returns nothing itself. The walk goes on unless a DDL trigger for its event
+    /// may return result sets, which would reach the caller here (observed:
+    /// A_ddl_statement_of_a_body_fires_a_ddl_trigger_whose_results_reach_the_caller). What it does to the object changes no claim
+    /// here: a table a body of the project creates or changes is read by what every one of them may do to it, before any walk. A query
+    /// file isn't one of them, so the walk of one stops at a statement that makes a table or disables a check
+    /// (<see cref="ofProject"/>).
     /// </summary>
-    private static (string Named, string Fired, string Where)? DdlEvent(TSqlStatement statement) => statement switch
+    private Outcome Defines(TSqlStatement statement, FlowState state, SourceLocation at)
     {
-        AlterTableConstraintModificationStatement => ("ALTER TABLE … CHECK or NOCHECK CONSTRAINT", "ALTER_TABLE", InDatabaseOrServer),
-        CreateTableStatement => ("CREATE TABLE of a permanent table", "CREATE_TABLE", InDatabaseOrServer),
-        AlterFullTextIndexStatement => ("ALTER FULLTEXT INDEX", "ALTER_FULLTEXT_INDEX", InDatabaseOrServer),
-        DropLoginStatement => ("DROP LOGIN", "DROP_LOGIN", "on the server"),
-        _ => null,
-    };
-
-    /// <summary>Where a trigger for a database's DDL event may be: a server's DDL trigger may cover those events too.</summary>
-    private const string InDatabaseOrServer = "in the database or on the server";
+        var fired = summaries.Triggers.Check(statement, at);
+        if (fired.Why is null)
+            return Continue(Triggered(state.Written(), fired, at));
+        blocker ??= fired.Why;
+        return Outcome.Ends;
+    }
 
     private static Outcome Join(Outcome a, Outcome b, SourceLocation at) => new(
         FlowState.Join(a.Next, b.Next, at),

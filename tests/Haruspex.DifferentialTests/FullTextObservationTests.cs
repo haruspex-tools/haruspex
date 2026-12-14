@@ -248,4 +248,32 @@ public class FullTextObservationTests
         Assert.NotEmpty(Assert.Single(results).Rows);
         Assert.True(report.Violations.Count == 0, "The output broke claims of the IR:\n" + string.Join("\n", report.Violations));
     }
+
+    [Fact]
+    public async Task Alter_fulltext_index_returns_nothing_and_raises_one_ddl_event_whose_triggers_results_reach_the_caller()
+    {
+        // Each form returns nothing itself. A DDL trigger for ALTER_FULLTEXT_INDEX returns its rows among the procedure's.
+        var token = TestContext.Current.CancellationToken;
+        await using var database = await GlossaryAsync(token);
+        await database.ExecuteAsync("""
+            CREATE PROCEDURE dbo.obs_alter AS
+            ALTER FULLTEXT INDEX ON lex.entry SET CHANGE_TRACKING MANUAL;
+            ALTER FULLTEXT INDEX ON lex.entry START UPDATE POPULATION;
+            ALTER FULLTEXT INDEX ON lex.entry SET CHANGE_TRACKING AUTO;
+            ALTER FULLTEXT INDEX ON lex.entry DISABLE;
+            ALTER FULLTEXT INDEX ON lex.entry ENABLE;
+            SELECT 1 AS a;
+            """, token);
+
+        async Task<string> Call()
+        {
+            await using var session = await database.SessionAsync(token);
+            await using var command = session.Command("EXEC dbo.obs_alter;");
+            return (await ObservedCall.Read(command, errorsAsMessages: false, token)).ToString();
+        }
+
+        Assert.Equal("a: 1", await Call());
+        await database.ExecuteAsync("CREATE TRIGGER obs_seen ON DATABASE FOR DDL_DATABASE_LEVEL_EVENTS AS SELECT EVENTDATA().value('(/EVENT_INSTANCE/EventType)[1]', 'nvarchar(100)') AS fired;", token);
+        Assert.Equal(string.Concat(Enumerable.Repeat("fired: ALTER_FULLTEXT_INDEX | ", 5)) + "a: 1", await Call());
+    }
 }

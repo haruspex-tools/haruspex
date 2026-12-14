@@ -16,7 +16,7 @@ with no config file, into IR version 0.46, and counted as
 1.0 promises that haruspex types at least 99.5% of fields and describes at least 95% of procedures across the 10 corpora written as applications' databases:
 Microsoft's two samples on [the corpus figures](corpus-figures.md) and the corpora under "Coverage" below
 ([decision 0172](decisions/0172-a-coverage-bar-that-can-t-fall-unnoticed.md)).
-Today it types 7,070 of 7,084 fields (99.8%) and describes 1,287 of 1,352 procedures (95.1%).
+Today it types 7,070 of 7,084 fields (99.8%) and describes 1,288 of 1,352 procedures (95.2%).
 
 Each corpus, the tools included, also has a floor at its pinned commit: the counts below, none of which may fall, nor
 what they leave unknown rise. So a fall in one corpus fails even when the sum keeps the promise, and so does one that
@@ -33,7 +33,7 @@ entry in the bar that says why.
 | Northwind | 25 of 25 | 7 of 7 | 7 of 7 |
 | pubs | 9 of 9 | 4 of 4 | 4 of 4 |
 | JSON demos | 3 of 3 | 7 of 7 | 3 of 3 |
-| ProfilesRNS | 1,550 of 1,561 | 424 of 460 | 173 of 177 |
+| ProfilesRNS | 1,550 of 1,561 | 425 of 460 | 173 of 177 |
 | Chinook | 47 of 47 | 80 of 80 | 47 of 47 |
 | Ed-Fi OneRoster | 0 of 0 | 7 of 9 | 0 of 0 |
 | Bitwarden | 5,205 of 5,205 | 624 of 625 | 360 of 360 |
@@ -48,13 +48,12 @@ the rows at the top are where work types the most. **Places** adds the four colu
 
 | Reason | Fields | Results of unknown shape | Procedures whose result sets can't be listed | Parameters | Places | Corpora |
 |---|---:|---:|---:|---:|---:|---:|
-| `dynamic-sql` | 5 | 0 | 107 | 0 | 112 | 7 |
+| `dynamic-sql` | 5 | 0 | 108 | 0 | 113 | 8 |
 | `external-code` | 0 | 0 | 19 | 0 | 19 | 1 |
-| `procedure-variable` | 0 | 0 | 12 | 0 | 12 | 3 |
+| `procedure-variable` | 0 | 0 | 13 | 0 | 13 | 3 |
 | `unsupported-sql-type` | 3 | 0 | 0 | 9 | 12 | 4 |
-| `unsupported-statement` | 0 | 0 | 10 | 0 | 10 | 3 |
+| `varying-results` | 0 | 0 | 11 | 0 | 11 | 1 |
 | `system-procedure` | 0 | 0 | 5 | 0 | 5 | 1 |
-| `varying-results` | 0 | 0 | 4 | 0 | 4 | 1 |
 | `unresolved-table` | 3 | 0 | 0 | 0 | 3 | 1 |
 | `unsupported-expression` | 2 | 0 | 0 | 0 | 2 | 1 |
 | `missing-procedure` | 0 | 0 | 1 | 0 | 1 | 1 |
@@ -193,7 +192,7 @@ Nothing is unknown.
 
 ### ProfilesRNS
 
-**Typed 1,550 of 1,561 fields in ProfilesRNS; the results of 36 of its 460 procedures can't be described, so they have no fields to count.** 173 of the 177 procedures that return fields are fully typed.
+**Typed 1,550 of 1,561 fields in ProfilesRNS; the results of 35 of its 460 procedures can't be described, so they have no fields to count.** 173 of the 177 procedures that return fields are fully typed.
 
 From [its repository](https://github.com/ProfilesRNS/ProfilesRNS) at commit `5f6a46e4af905ba2073d7e913ea38847a0b3ca12`, under `BSD-3-Clause` (`LICENSE.txt` and `Database/Schema/CopyrightNotice.txt`, fetched with it). ProfilesRNS, a research networking application for universities: one script per object, the largest corpus here, with `FOR JSON PATH`, XML methods, `OPENJSON`, dynamic SQL and schema names that contain dots. The upgrade scripts beside the schema are not taken.
 
@@ -206,8 +205,8 @@ From [its repository](https://github.com/ProfilesRNS/ProfilesRNS) at commit `5f6
 | Procedures | 460 |
 | Procedures that return fields | 177 |
 | Procedures whose results have no fields, because a result's shape is unknown | 0 |
-| Procedures whose result sets can't be listed | 36 |
-| Procedures that return no result set | 247 |
+| Procedures whose result sets can't be listed | 35 |
+| Procedures that return no result set | 248 |
 | Procedures whose known results have no fields | 0 |
 | Procedures that return fields, fully typed | 173 |
 | Fields | 1,561 |
@@ -227,8 +226,7 @@ From [its repository](https://github.com/ProfilesRNS/ProfilesRNS) at commit `5f6
 | `unresolved-column` | 1 | 0 | 0 | 0 |
 | `unresolved-table` | 3 | 0 | 0 | 0 |
 | `unsupported-sql-type` | 2 | 0 | 0 | 2 |
-| `unsupported-statement` | 0 | 0 | 8 | 0 |
-| `varying-results` | 0 | 0 | 4 | 0 |
+| `varying-results` | 0 | 0 | 11 | 0 |
 
 #### Scripts left out
 
@@ -327,7 +325,7 @@ From [its repository](https://github.com/bitwarden/server) at commit `341acc9d3d
 
 | Reason | Fields | Results of unknown shape | Procedures whose result sets can't be listed | Parameters |
 |---|---:|---:|---:|---:|
-| `unsupported-statement` | 0 | 0 | 1 | 0 |
+| `dynamic-sql` | 0 | 0 | 1 | 0 |
 
 ## Tools
 
@@ -356,10 +354,9 @@ From [its repository](https://github.com/tSQLt-org/tSQLt) at commit `4a921d0dacf
 |---|---:|---:|---:|---:|
 | `dynamic-sql` | 0 | 0 | 49 | 0 |
 | `external-code` | 0 | 0 | 19 | 0 |
-| `procedure-variable` | 0 | 0 | 4 | 0 |
+| `procedure-variable` | 0 | 0 | 5 | 0 |
 | `system-procedure` | 0 | 0 | 5 | 0 |
 | `unsupported-sql-type` | 0 | 0 | 0 | 5 |
-| `unsupported-statement` | 0 | 0 | 1 | 0 |
 
 #### Scripts left out
 

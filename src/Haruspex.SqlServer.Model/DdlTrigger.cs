@@ -9,7 +9,8 @@ namespace Haruspex.SqlServer.Model;
 /// </summary>
 /// <remarks>
 /// Every one a source defines is kept, a disabled one too, since what enables it again may run anywhere, and one
-/// <c>ON ALL SERVER</c>, which a project may hold and a package extracted from a database never does.
+/// <c>ON ALL SERVER</c>, which a project may hold and a package extracted from a database never does. One the source doesn't have
+/// isn't accounted for (docs/decisions/0216-a-ddl-trigger-counts-where-the-project-has-it.md).
 /// </remarks>
 /// <param name="Name">Its name.</param>
 /// <param name="Span">Where its definition is.</param>

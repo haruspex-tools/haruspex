@@ -454,6 +454,10 @@ fails loudly, with an error saying which, rather than reaching the application's
   SqlPackage does ([decision 0047](docs/decisions/0047-a-star-is-bound-against-the-tables-the-project-defines.md)).
 - **No caller reads uncommitted data.** A `NOLOCK` hint, or a level the procedure sets itself, is seen and drops the claims it
   breaks; the level a caller sets is not ([decision 0016](docs/decisions/0016-visible-read-uncommitted-drops-key-claims.md)).
+- **No DDL trigger on the server returns results for a procedure's DDL**, unless the project has the trigger. A procedure that runs
+  `ALTER TABLE … CHECK CONSTRAINT`, `CREATE TABLE`, `ALTER FULLTEXT INDEX` or `DROP LOGIN` fires the DDL triggers for it. The project's
+  are read; one `ON ALL SERVER` that isn't in the project can't be seen, and what it returns would arrive among the procedure's results
+  ([decision 0216](docs/decisions/0216-a-ddl-trigger-counts-where-the-project-has-it.md)). `SELECT name FROM sys.server_triggers` lists any.
 - **Names are matched without case**, as SQL Server matches them under a case-insensitive collation. Under a case-sensitive
   one the two agree for every project that deploys, unless two names in one namespace differ only in case (`[Code]` and `[code]`
   in one table): haruspex stops on that with an error rather than take one name for the other

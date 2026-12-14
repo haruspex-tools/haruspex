@@ -1,7 +1,7 @@
 # Summaries and recursion
 
-A procedure's results depend on code written elsewhere: the views it reads, the functions it calls, the triggers its writes
-fire, the procedures it runs with `EXEC`. This chapter is about how haruspex analyses that code once and uses what it found
+A procedure's results depend on code written elsewhere: the views it reads, the functions it calls, the triggers its
+statements fire, the procedures it runs with `EXEC`. This chapter is about how haruspex analyses that code once and uses what it found
 at each call, how it handles code that calls itself, and how it keeps track of result sets that several procedures
 contribute to.
 
@@ -28,7 +28,7 @@ The choice is made per kind of callee, by asking what a call can pass in that ch
 | View | once per document | the view, and whether it is read uncommitted | A view takes no arguments. Read uncommitted withdraws its keys' claims, so it is a second reading. |
 | Table-valued function | once per set of arguments | the function, the shape of each argument, and read uncommitted | An inline function is a view with parameters; what an argument is known to be (never null, a set of values) flows into its rows. |
 | Scalar function | once per document | the function, and read uncommitted | Its result must hold for every call, so each parameter is assumed nullable (unless `RETURNS NULL ON NULL INPUT` says the body never sees a null). |
-| Trigger | not as a shape | the write that fires it | Only whether it may return a result set matters: one that may makes the procedure's results unknown. |
+| Trigger | not as a shape | the write or the DDL statement that fires it | Two things matter: whether it may return a result set, which makes the procedure's results unknown, and whether it may change or roll back the procedure's temporary tables. |
 | Procedure | once per call context | the callee, the caller's temporary tables at the call, and flags such as read uncommitted | A callee reads and writes its caller's temporary tables, so the same procedure called from two places can return different shapes. |
 
 The last row is the expensive one, and the cache makes it affordable: a callee walked from the same temporary tables with
@@ -391,8 +391,8 @@ such prefix, which is what a `CATCH` block starts from.
   iteration in `FunctionSummaries.Solve`.
 - `ViewSummaries`: views, read once per way of reading them (`ViewSummaries.Read`), and table-valued functions, read once
   per set of arguments (`ViewSummaries.Function`).
-- `FiredTriggers`: whether the triggers a write fires may return result sets, followed through cascades and other triggers, and
-  through the DDL triggers that what they run fires.
+- `FiredTriggers`: what the triggers a statement fires may do, followed through cascades, other triggers and the procedures they call:
+  whether they may return result sets, roll back, or change a temporary table. `DdlStatements`: which DDL event a statement raises.
 - `ProcedureCalls`: following `EXEC`, the cache of walks, and the fixed point for procedures that call themselves.
 - `ResultTrack`: result sets as positions; `CallContext`: what a callee is walked from.
 - The rules each relies on are in [the Inference README](../../src/Haruspex.SqlServer.Inference/README.md), "Calls",

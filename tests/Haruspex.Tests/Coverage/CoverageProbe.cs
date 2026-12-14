@@ -36,10 +36,12 @@ internal static class CoverageProbe
     /// Infers each body as a procedure of its own, so that one unknown can't hide another, and gives the reasons of the
     /// unknowns each gives, in the order of <paramref name="bodies"/>.
     /// </summary>
-    public static IReadOnlyList<IReadOnlyList<IrUnknownReason>> Run(IReadOnlyList<string> bodies)
+    /// <param name="bodies">The bodies.</param>
+    /// <param name="beside">Other files of the project, beside <see cref="Schema"/>'s.</param>
+    public static IReadOnlyList<IReadOnlyList<IrUnknownReason>> Run(IReadOnlyList<string> bodies, params IReadOnlyList<(string File, string Sql)> beside)
     {
         using var dir = new TempDirectory();
-        foreach (var (file, sql) in Schema)
+        foreach (var (file, sql) in Schema.Concat(beside))
             dir.File(file, sql);
         for (var n = 0; n < bodies.Count; n++)
             dir.File($"{Prefix}{Number(n)}.sql", $"CREATE PROCEDURE dbo.{Prefix}{Number(n)} AS\n{bodies[n]}\n");

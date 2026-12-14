@@ -291,30 +291,103 @@ public partial class StatementFlowTests
 
     // ---- DDL statements, which fire DDL triggers -------------------------------------------------------------------
 
-    [Theory]
-    [InlineData("ALTER TABLE dbo.t NOCHECK CONSTRAINT ck_t_status;", "ALTER_TABLE")]
-    [InlineData("ALTER TABLE dbo.t CHECK CONSTRAINT ALL;", "ALTER_TABLE")]
-    [InlineData("ALTER TABLE dbo.t WITH CHECK CHECK CONSTRAINT ck_t_status;", "ALTER_TABLE")]
-    [InlineData("CREATE TABLE dbo.audit_log (id int NOT NULL, note nvarchar(20) NULL);", "CREATE_TABLE")]
-    [InlineData("ALTER FULLTEXT INDEX ON dbo.t SET CHANGE_TRACKING OFF;", "ALTER_FULLTEXT_INDEX")]
-    [InlineData("ALTER FULLTEXT INDEX ON dbo.t START FULL POPULATION;", "ALTER_FULLTEXT_INDEX")]
-    [InlineData("DROP LOGIN app_reader;", "DROP_LOGIN")]
-    public void A_ddl_statement_makes_the_results_unknown_since_a_ddl_trigger_may_return_results(string ddl, string ddlEvent)
+    /// <summary>Each DDL statement a walk goes past, with the event it raises.</summary>
+    public static TheoryData<string, string> Defining => new()
     {
-        // Observed: A_ddl_statement_of_a_body_fires_a_ddl_trigger_whose_results_reach_the_caller. The statement returns nothing
-        // itself, but a DDL trigger, in the database or on the server, may, and haruspex doesn't read DDL triggers.
-        var doc = Procedure(ddl + "\nSELECT t.id FROM dbo.t AS t;");
+        { "ALTER TABLE dbo.t NOCHECK CONSTRAINT ck_t_status;", "ALTER_TABLE" },
+        { "ALTER TABLE dbo.t CHECK CONSTRAINT ALL;", "ALTER_TABLE" },
+        { "ALTER TABLE dbo.t WITH CHECK CHECK CONSTRAINT ck_t_status;", "ALTER_TABLE" },
+        { "CREATE TABLE dbo.audit_log (id int NOT NULL, note nvarchar(20) NULL);", "CREATE_TABLE" },
+        { "ALTER FULLTEXT INDEX ON dbo.t SET CHANGE_TRACKING OFF;", "ALTER_FULLTEXT_INDEX" },
+        { "ALTER FULLTEXT INDEX ON dbo.t START FULL POPULATION;", "ALTER_FULLTEXT_INDEX" },
+        { "DROP LOGIN app_reader;", "DROP_LOGIN" },
+    };
 
-        AssertUnknown(doc, "results", IrUnknownReason.UnsupportedStatement);
-        var detail = Unknown(doc, "results").Detail;
-        Assert.Contains(ddlEvent, detail, StringComparison.Ordinal);
-        Assert.Contains("DDL trigger", detail, StringComparison.Ordinal);
+    /// <summary>dbo.p with a statement, then a temporary table and a row of the project's, and the triggers beside it.</summary>
+    private static IrDocument Defined(string ddl, params string[] triggers) => Infer(
+        [
+            ("tables.sql", Tables),
+            .. triggers.Select((t, i) => ($"trigger{i}.sql", t)),
+            ("p.sql", $"CREATE PROCEDURE dbo.p AS\nCREATE TABLE #seen (id int NOT NULL);\n{ddl}\nSELECT s.id FROM #seen AS s;\nSELECT t.id FROM dbo.t AS t;"),
+        ]);
+
+    private static string Trigger(string ddlEvent, string body) => ddlEvent == "DROP_LOGIN"
+        ? $"CREATE TRIGGER watch ON ALL SERVER FOR DROP_LOGIN AS {body}"
+        : $"CREATE TRIGGER watch ON DATABASE FOR {ddlEvent} AS {body}";
+
+    [Theory]
+    [MemberData(nameof(Defining))]
+    public void A_ddl_statement_changes_no_result_unless_a_ddl_trigger_for_it_may_return_one(string ddl, string ddlEvent)
+    {
+        // Observed: A_ddl_statement_of_a_body_fires_a_ddl_trigger_whose_results_reach_the_caller. The statement returns nothing itself,
+        // and a trigger for other events isn't fired.
+        Assert.Empty(Defined(ddl).Unknowns);
+        Assert.Empty(Defined(ddl, "CREATE TRIGGER other ON DATABASE FOR CREATE_VIEW, DROP_TABLE AS SELECT 1 AS seen;", "CREATE TRIGGER logins ON ALL SERVER FOR CREATE_LOGIN AS SELECT 1 AS seen;").Unknowns);
+
+        var doc = Defined(ddl, Trigger(ddlEvent, "SELECT 1 AS seen;"));
+        AssertUnknown(doc, "results", IrUnknownReason.TriggerResults);
+        Assert.Contains("DDL trigger watch", Unknown(doc, "results").Detail, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("DDL_TABLE_EVENTS")]
+    [InlineData("DDL_DATABASE_LEVEL_EVENTS")]
+    public void A_ddl_trigger_for_a_group_covers_the_events_in_it(string group) =>
+        AssertUnknown(Defined("ALTER TABLE dbo.t NOCHECK CONSTRAINT ALL;", Trigger(group, "SELECT 1 AS seen;")), "results", IrUnknownReason.TriggerResults);
+
+    [Theory]
+    [InlineData("PRINT N'x'; INSERT INTO dbo.u (id, t_id, name) VALUES (1, 1, N'x');", false)]
+    [InlineData("ALTER TABLE #seen ALTER COLUMN id int NULL;", true)]
+    [InlineData("ROLLBACK; BEGIN TRANSACTION;", true)]
+    public void What_a_quiet_ddl_trigger_does_to_a_temporary_table_is_followed(string body, bool unknown)
+    {
+        // Observed: A_trigger_that_rolls_back_undoes_what_the_procedure_did_to_its_temporary_table, which a DDL trigger does as any other.
+        var doc = Defined("CREATE TABLE dbo.audit_log (id int NOT NULL);", Trigger("CREATE_TABLE", body));
+
+        if (unknown)
+            AssertUnknown(doc, "results[0][].id", IrUnknownReason.UnsupportedStatement);
+        else
+            Assert.Empty(doc.Unknowns);
+        Assert.Equal(2, Results(doc).Count);
+    }
+
+    [Fact]
+    public void A_ddl_trigger_on_the_server_always_counts_for_its_events()
+    {
+        // It runs in master, where what it does is not followed, so one that returns nothing here counts too. Decision 0216.
+        const string Ddl = "CREATE TABLE dbo.audit_log (id int NOT NULL);";
+
+        AssertUnknown(Defined(Ddl, "CREATE TRIGGER watch ON ALL SERVER FOR CREATE_TABLE AS PRINT N'x';"), "results", IrUnknownReason.TriggerResults);
+        Assert.Empty(Defined(Ddl, "CREATE TRIGGER watch ON ALL SERVER FOR ALTER_TABLE AS PRINT N'x';").Unknowns);
+    }
+
+    [Theory]
+    [InlineData("CREATE TABLE depot.dbo.audit_log (id int NOT NULL);")]
+    [InlineData("ALTER TABLE depot.dbo.crate NOCHECK CONSTRAINT ALL;")]
+    [InlineData("ALTER FULLTEXT INDEX ON depot.dbo.crate DISABLE;")]
+    public void A_ddl_statement_on_another_databases_table_ends_what_can_be_listed(string ddl)
+    {
+        // That database's triggers fire (observed: A_table_of_another_database_fires_none_of_this_databases_ddl_triggers).
+        var doc = Defined(ddl);
+
+        AssertUnknown(doc, "results", IrUnknownReason.TriggerResults);
+        Assert.Contains("another database", Unknown(doc, "results").Detail, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("SELECT t.id INTO dbo.kept FROM dbo.t AS t;")]
+    [InlineData("DROP TABLE dbo.u;")]
+    [InlineData("ALTER TABLE dbo.t ADD extra int NULL;")]
+    [InlineData("CREATE INDEX ix ON dbo.t (code);")]
+    [InlineData("ALTER INDEX ALL ON dbo.t REBUILD;")]
+    [InlineData("CREATE SEQUENCE dbo.numbers;")]
+    public void Any_other_ddl_statement_still_ends_what_can_be_listed(string ddl) =>
+        AssertUnknown(Procedure(ddl + "\nSELECT n.id FROM dbo.node AS n;"), "results", IrUnknownReason.UnsupportedStatement);
 
     [Fact]
     public void A_nocheck_in_another_procedure_still_withdraws_the_checks_claims()
     {
-        // ConstraintTrust reads a NOCHECK wherever it is, a procedure that is itself unknown included, since it may run
+        // ConstraintTrust reads a NOCHECK wherever it is, in any procedure, since it may run
         // (A_constraint_disabled_by_nocheck_checks_no_row_and_is_not_trusted).
         (string, string)[] files = [
             ("tables.sql", Tables),
@@ -323,21 +396,36 @@ public partial class StatementFlowTests
         ];
 
         Assert.Null(Scalar(Field(InferProcedure.Infer("dbo.p", files), "status")).Facets?.Values);
-        AssertUnknown(InferProcedure.Infer("dbo.load", files), "results", IrUnknownReason.UnsupportedStatement);
+        Assert.Empty(InferProcedure.Infer("dbo.load", files).Unknowns);
     }
 
     [Fact]
     public void A_permanent_table_a_body_creates_is_never_read_from_the_projects_definition_of_its_name()
     {
-        // The CREATE TABLE stops the walk of its own procedure (above), and it may run before any other procedure's read of
-        // that name, so such a read is not typed from the project's definition (WeakeningStatements, a table change).
+        // The CREATE TABLE may run before any read of that name, its own procedure's or another's, so such a read is not typed from
+        // the project's definition (WeakeningStatements, a table change).
         (string, string)[] files = [
             ("tables.sql", Tables),
             ("make.sql", "CREATE PROCEDURE dbo.make AS\nCREATE TABLE dbo.t (id bigint NULL);\nSELECT t.id FROM dbo.t AS t;"),
             ("p.sql", "CREATE PROCEDURE dbo.p AS\nSELECT t.id FROM dbo.t AS t;"),
         ];
 
-        AssertUnknown(InferProcedure.Infer("dbo.make", files), "results", IrUnknownReason.UnsupportedStatement);
+        Assert.Equal(IrUnknownReason.UnsupportedSource, Assert.Single(InferProcedure.Infer("dbo.make", files).Unknowns).Reason);
         Assert.Equal(IrUnknownReason.UnsupportedSource, Assert.Single(InferProcedure.Infer("dbo.p", files).Unknowns).Reason);
+    }
+
+    [Theory]
+    [InlineData("CREATE TABLE loft.hen (id int NULL);")]
+    [InlineData("EXEC dbo.make_hen;")]
+    public void A_table_made_in_the_procedures_schema_is_not_read_as_dbos(string make)
+    {
+        // Observed: A_table_a_body_makes_in_the_procedures_schema_is_read_in_place_of_dbos.
+        var doc = InferProcedure.Infer(
+            "loft.p",
+            ("hen.sql", "CREATE TABLE dbo.hen (id int NOT NULL);"),
+            ("make.sql", "CREATE PROCEDURE dbo.make_hen AS CREATE TABLE loft.hen (id int NULL);"),
+            ("p.sql", $"CREATE PROCEDURE loft.p AS {make} INSERT INTO hen (id) VALUES (NULL); SELECT h.id FROM hen AS h;"));
+
+        Assert.Contains("loft.hen is changed by CREATE TABLE", Assert.Single(doc.Unknowns, u => u.Path == "results[0][].id").Detail, StringComparison.Ordinal);
     }
 }

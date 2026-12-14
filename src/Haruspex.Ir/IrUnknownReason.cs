@@ -79,8 +79,8 @@ public enum IrUnknownReason
     AmbiguousProcedure,
 
     /// <summary>
-    /// A statement fires a trigger of the project that may return result sets of its own, which arrive among the
-    /// procedure's. SQL Server allows it unless the server's <c>disallow results from triggers</c> option is on, which it is
+    /// A statement fires a trigger that may return result sets of its own, which arrive among the procedure's: one of the project, on
+    /// a table or for DDL, or one of another database a DDL statement names, which can't be seen. SQL Server allows it unless the server's <c>disallow results from triggers</c> option is on, which it is
     /// not by default.
     /// </summary>
     TriggerResults,

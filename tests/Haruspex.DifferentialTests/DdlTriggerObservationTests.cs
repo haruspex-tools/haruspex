@@ -90,6 +90,9 @@ public class DdlTriggerObservationTests(SqlServerFixture server)
     [InlineData("ALTER INDEX ALL ON dbo.obs_kite REBUILD;", "ALTER_INDEX")]
     [InlineData("DROP INDEX ix_obs_id ON dbo.obs_shelf;", "DROP_INDEX", "CREATE INDEX ix_obs_id ON dbo.obs_shelf (id);")]
     [InlineData("TRUNCATE TABLE dbo.obs_kite;", "")]
+    [InlineData("DECLARE @i int = 1; DECLARE @v TABLE (id int); SET @i = 2; PRINT N'x'; IF @i = 2 WHILE @i < 3 SET @i = @i + 1; EXEC (N'SET NOCOUNT ON;'); WAITFOR DELAY '00:00:00';", "")]
+    [InlineData("BEGIN TRANSACTION; SAVE TRANSACTION s; ROLLBACK TRANSACTION s; COMMIT; SET LOCK_TIMEOUT 1000; SET DATEFIRST 1; SET ROWCOUNT 0; SET TRANSACTION ISOLATION LEVEL READ COMMITTED; SET STATISTICS IO OFF; EXECUTE AS USER = 'dbo'; REVERT;", "")]
+    [InlineData("DECLARE @i int; DECLARE c CURSOR LOCAL FOR SELECT id FROM dbo.obs_kite; OPEN c; FETCH NEXT FROM c INTO @i; CLOSE c; DEALLOCATE c;", "")]
     [InlineData("INSERT INTO dbo.obs_shelf (id) VALUES (1); UPDATE dbo.obs_shelf SET id = 2; DELETE FROM dbo.obs_shelf; MERGE dbo.obs_shelf AS s USING (VALUES (1)) AS v (id) ON s.id = v.id WHEN NOT MATCHED THEN INSERT (id) VALUES (v.id);", "")]
     [InlineData("CREATE TABLE #t (id int NOT NULL); ALTER TABLE #t ADD n int; CREATE INDEX ix ON #t (n); ALTER INDEX ix ON #t REBUILD; DROP INDEX ix ON #t; ALTER TABLE #t NOCHECK CONSTRAINT ALL; DROP TABLE #t;", "")]
     [InlineData("CREATE TABLE ##obs_t (id int NOT NULL); ALTER TABLE ##obs_t ADD n int; CREATE INDEX ix ON ##obs_t (n); ALTER INDEX ix ON ##obs_t REBUILD; DROP INDEX ix ON ##obs_t; DROP TABLE ##obs_t;", "")]
@@ -110,6 +113,17 @@ public class DdlTriggerObservationTests(SqlServerFixture server)
         var raised = parsed.Batches.SelectMany(b => b.Statements).Select(DdlStatements.Raised).ToList();
         Assert.DoesNotContain(null, raised);
         return Followed.Where(f => raised.Any(r => r!.Value.Events == f.Value)).Select(f => f.Key);
+    }
+
+    [Fact]
+    public async Task Drop_login_returns_nothing_and_fires_no_trigger_of_the_database()
+    {
+        // It raises a server event, DROP_LOGIN, which only a trigger ON ALL SERVER may name, so none is made here. The login is made
+        // in the test's transaction and has no permission.
+        var login = "obs_dropped_" + Guid.NewGuid().ToString("N")[..12];
+        var password = "Aa1!" + Guid.NewGuid().ToString("N");
+
+        Assert.Equal("a: 1", await Run([$"CREATE LOGIN {login} WITH PASSWORD = N'{password}', CHECK_POLICY = OFF;", Listening], $"DROP LOGIN {login}; SELECT 1 AS a;"));
     }
 
     [Fact]

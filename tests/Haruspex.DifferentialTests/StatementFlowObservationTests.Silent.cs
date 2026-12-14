@@ -8,7 +8,7 @@ namespace Haruspex.DifferentialTests;
 /// Statements that return no result set of their own: <c>SET STATISTICS</c> and <c>SET IDENTITY_INSERT</c>, which the walk
 /// passes over, and the DDL statements a body may hold (<c>ALTER TABLE … CHECK CONSTRAINT</c>, a permanent table's
 /// <c>CREATE TABLE</c>, <c>ALTER FULLTEXT INDEX</c>, <c>DROP LOGIN</c>), which fire DDL triggers whose result sets reach the
-/// caller, so the walk stops at them (<c>Walker.Statement</c>, <c>Walker.Blocked</c>). Each runs at compatibility levels 160
+/// caller, so the walk goes past them unless one may return any (<c>Walker.Defines</c>). Each runs at compatibility levels 160
 /// and 170, with <c>NOCOUNT</c> off and on.
 /// </summary>
 public partial class StatementFlowObservationTests

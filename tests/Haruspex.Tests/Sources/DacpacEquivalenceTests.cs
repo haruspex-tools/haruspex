@@ -143,8 +143,15 @@ public class DacpacEquivalenceTests
         var ofTheDatabase = SqlScriptFolder.Read(folder, files).Model.WithSettings(extracted.Model.Settings!).WithDeclaredCollation(extracted.Model.DefaultCollation);
         AssertSame(Infer(ofTheDatabase), Infer(extracted.Model), new PackageLocationMap(ofTheDatabase, folder, extract), zod: false);
 
-        // The trigger on the server changes nothing that any procedure here is said to return.
-        Assert.Equal(IrJsonWriter.Write(Infer(ofTheDatabase)), IrJsonWriter.Write(Infer(scripts)));
+        // The trigger on the server, which an extract of a database lacks, makes one difference: the DROP LOGIN it is for may return
+        // its results, which no source without it can say (decision 0216).
+        static List<string> Unknowns(IrDocument ir) => [.. ir.Unknowns.Select(u => $"{u.Object} {u.Path}: {u.Reason}")];
+        Assert.Equal(["aviary.retire_keeper results: TriggerResults"], Unknowns(Infer(scripts)).Except(Unknowns(Infer(ofTheDatabase))));
+        Assert.Equal([], Unknowns(Infer(ofTheDatabase)).Except(Unknowns(Infer(scripts))));
+
+        // The check the CREATE_ROLE trigger disables binds nothing, and the table filled before recheck_nests is unknown, since a trigger
+        // for its ALTER TABLE rolls back; add_season's trigger that returns rows counts though it is disabled.
+        Assert.Equal(["aviary.add_season results: TriggerResults", "aviary.recheck_nests results[0][].id: UnsupportedStatement"], Unknowns(Infer(ofTheDatabase)));
     }
 
     [Fact]

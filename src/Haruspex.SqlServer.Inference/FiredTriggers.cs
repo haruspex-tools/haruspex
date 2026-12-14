@@ -58,6 +58,20 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         return Followed(visited);
     }
 
+    /// <summary>
+    /// What the DDL triggers a statement may fire can do, at any depth: one that defines a table, an index or a login and returns
+    /// nothing itself (observed: A_ddl_statement_of_a_body_fires_a_ddl_trigger_whose_results_reach_the_caller).
+    /// </summary>
+    /// <param name="statement">The statement.</param>
+    /// <param name="at">Where it is.</param>
+    public Fired Check(TSqlStatement statement, SourceLocation at)
+    {
+        var visited = new HashSet<Visit>();
+        return Fires(statement, visited) is { } why
+            ? Fired.None with { Why = new UnknownShape(IrUnknownReason.TriggerResults, $"The {statement.ScriptTokenStream[statement.FirstTokenIndex].Text.ToUpperInvariant()} at {at} {why}", at) }
+            : Followed(visited);
+    }
+
     /// <summary>What triggers that return nothing can do, from every step that followed them.</summary>
     private static Fired Followed(HashSet<Visit> visited) => new(
         null,
@@ -182,8 +196,10 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
             var at = where.At(statement);
             if (statement is RollbackTransactionStatement or CommitTransactionStatement)
                 visited.Add(new EndVisit(at, statement is RollbackTransactionStatement));
-            if ((Statement(statement, found.CursorQueries, binder, at, visited) ?? Fires(statement, at, visited)) is { } why)
+            if (Statement(statement, found.CursorQueries, binder, at, visited) is { } why)
                 return why;
+            if (Fires(statement, visited) is { } fires)
+                return $"runs {statement.ScriptTokenStream[statement.FirstTokenIndex].Text.ToUpperInvariant()} at {at}, which {fires}";
         }
 
         return null;
@@ -221,14 +237,13 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     /// How a statement fires a DDL trigger that may return results, as words; null when it fires none. A trigger of the database
     /// fires for what is done to the database's own objects, so one named in another database may fire triggers that aren't known.
     /// </summary>
-    private string? Fires(TSqlStatement statement, SourceLocation at, HashSet<Visit> visited)
+    private string? Fires(TSqlStatement statement, HashSet<Visit> visited)
     {
-        var runs = $"runs {statement.ScriptTokenStream[statement.FirstTokenIndex].Text.ToUpperInvariant()} at {at}";
         if (DdlStatements.Raised(statement) is not var (events, objects))
-            return $"{runs}, and which DDL triggers that fires is not known";
+            return "may fire any DDL trigger, since which events it raises is not known";
         if (objects.FirstOrDefault(Binder.NamesDatabase) is { } elsewhere)
-            return $"{runs} of {FragmentText.OneLine(elsewhere)}, in a database it names, whose DDL triggers are not known";
-        return Fires(events, visited) is { } why ? $"{runs}, which {why}" : null;
+            return $"fires the DDL triggers of another database, which are not known: it names {FragmentText.OneLine(elsewhere)}";
+        return Fires(events, visited);
     }
 
     /// <summary>
