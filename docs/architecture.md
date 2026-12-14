@@ -33,7 +33,7 @@ others, published alone as a NuGet package from this repository. Each project un
 | `Haruspex.Emit.Valibot` | the IR and its own target | SQL, the model, the config file, the Zod emitter | Collections, Diagnostics, Ir, Emit.TypeScript | may |
 | `Haruspex.Emit.Types` | the IR and its own target | SQL, the model, the config file, the other emitters | Collections, Diagnostics, Ir, Emit.TypeScript | may |
 | `Haruspex.Emit.JsonSchema` | the IR and its own target | SQL, the model, the config file | Collections, Diagnostics, Ir | may |
-| `Haruspex.Emit.Mssql` | the IR, its own target (functions over the mssql driver) and the names a schema module declares | SQL, the model, the config file, the other emitters | Collections, Diagnostics, Ir | may |
+| `Haruspex.Emit.Mssql` | the IR, its own target (functions over the mssql driver) and the names a schema module declares | SQL, the model, the config file, the other emitters | Collections, Diagnostics, Ir, Emit.TypeScript | may |
 | `Haruspex.Cli` | composing all of the above | inference or emission logic of its own | every layer; `System.CommandLine` | may |
 
 This table is the one copy: `ArchitectureTests` reads it (below), and every other mention of the layers points here. In

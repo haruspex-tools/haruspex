@@ -19,7 +19,7 @@ flowchart LR
     document["IrDocument"] --> plan["TypeScriptPlanner: a TypeScriptPlan"]
     options["ValibotOptions: strip or strict objects"] --> plan
     plan --> lower["ValibotLowering, TypeLowering and ParameterLowering: a ValibotModule"]
-    lower --> print["ValibotPrinter, with TypeScriptHelpers"]
+    lower --> print["ValibotPrinter, with TypeScriptHelpers and TypeScriptText"]
     print --> module["one TypeScript module"]
 ```
 

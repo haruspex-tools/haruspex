@@ -1,17 +1,16 @@
 using System.Globalization;
 using System.Text;
-using System.Text.Encodings.Web;
-using System.Text.Json;
 using Haruspex.Emit.TypeScript;
 using Haruspex.Emit.TypeScript.Printing;
 using Haruspex.Emit.Valibot.Model;
-using Haruspex.Ir;
+using static Haruspex.Emit.TypeScript.Printing.TypeScriptText;
 
 namespace Haruspex.Emit.Valibot.Printing;
 
 /// <summary>
 /// Writes a <see cref="ValibotModule"/> as TypeScript: the only stage of the emitter that knows TypeScript's syntax, its
-/// quoting, escaping and layout. It decides nothing about what the module says.
+/// quoting, escaping and layout. <see cref="TypeScriptText"/> writes its comments, keys and strings, as it does every
+/// TypeScript module's. It decides nothing about what the module says.
 /// </summary>
 /// <remarks>
 /// The layout is fixed, two spaces of indent and LF line endings, and needs no formatter, so the output is deterministic. It
@@ -321,48 +320,6 @@ internal static class ValibotPrinter
         return text.Append("})").ToString();
     }
 
-    /// <summary>A documentation comment of <paramref name="lines"/>: one line for one, a line each for more, none for none.</summary>
-    private static string Documentation(IReadOnlyList<string> lines, string indent) => lines switch
-    {
-        [] => "",
-        [var line] => indent + "/** " + Comment(line) + " */\n",
-        _ => indent + "/**\n" + string.Concat(lines.Select(line => indent + " * " + Comment(line) + "\n")) + indent + " */\n",
-    };
-
-    /// <summary>
-    /// A description from the database as lines of a documentation comment: a line each of its own, blank ones and trailing space
-    /// left out, and each <c>@</c> written <c>\@</c>, since TypeScript reads one after a space as a tag (observed: <c>@deprecated</c>
-    /// in a description would strike the field out in an editor). <see cref="Comment"/> makes the rest safe. None for none.
-    /// </summary>
-    private static IEnumerable<string> DescriptionLines(string? description) => description is null
-        ? []
-        : description.Split('\n').Select(line => line.TrimEnd().Replace("@", "\\@", StringComparison.Ordinal)).Where(line => line.Length > 0);
-
-    /// <summary>
-    /// A header line broken between words to fit 120 columns with its <c>// </c>; a list item's continuation lines are
-    /// indented under its text.
-    /// </summary>
-    private static IEnumerable<string> Wrapped(string line)
-    {
-        const int width = 120 - 3;
-        var indent = line.StartsWith("- ", StringComparison.Ordinal) ? "  " : "";
-        var current = new StringBuilder();
-        foreach (var word in line.Split(' '))
-        {
-            if (current.Length > 0 && current.Length + 1 + word.Length > width)
-            {
-                yield return current.ToString();
-                current.Clear().Append(indent);
-            }
-
-            if (current.Length > 0 && current.ToString() != indent)
-                current.Append(' ');
-            current.Append(word);
-        }
-
-        yield return current.ToString();
-    }
-
     /// <summary>
     /// Text that matches itself in a regular expression literal: anything but a letter, digit or underscore as a
     /// <c>\uXXXX</c> escape, which can't be a metacharacter, close the literal or break the line. Without the
@@ -373,11 +330,6 @@ internal static class ValibotPrinter
 
     private static string List(IEnumerable<ValibotExpression> items) => string.Join(", ", items.Select(Expression));
 
-    /// <summary>A property key: as it is when it is an identifier, otherwise a quoted string. A reserved word is a valid key.</summary>
-    private static string Key(string name) => IrIdentifiers.IsIdentifier(name) ? name : DoubleQuoted(name);
-
-    private static string DoubleQuoted(string text) => "\"" + Escaped(text) + "\"";
-
     private static string Items(IEnumerable<string> items) => "[" + string.Join(", ", items.Select(DoubleQuoted)) + "]";
 
     /// <summary>
@@ -386,20 +338,4 @@ internal static class ValibotPrinter
     /// </summary>
     private static string Units(string units) =>
         "\"" + string.Concat(units.Select(c => c is >= ' ' and <= '~' and not '"' and not '\\' ? c.ToString() : "\\u" + ((int)c).ToString("x4", CultureInfo.InvariantCulture))) + "\"";
-
-    private static string SingleQuoted(string text) => "'" + Escaped(text).Replace("'", "\\'", StringComparison.Ordinal) + "'";
-
-    /// <summary>A string's characters escaped as in JSON, which is valid inside a TypeScript string literal of either quote.</summary>
-    private static string Escaped(string text) => JsonEncodedText.Encode(text, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).ToString();
-
-    /// <summary>
-    /// Text made safe inside a comment. Names come from the IR, which comes from SQL where a bracketed identifier may hold
-    /// anything, so a <c>*/</c> or a line break must not end the comment early.
-    /// </summary>
-    private static string Comment(string text) =>
-        text.Replace("*/", "*\\/", StringComparison.Ordinal)
-            .Replace("\r", " ", StringComparison.Ordinal)
-            .Replace("\n", " ", StringComparison.Ordinal)
-            .Replace("\u2028", " ", StringComparison.Ordinal)
-            .Replace("\u2029", " ", StringComparison.Ordinal);
 }

@@ -1,9 +1,8 @@
 using System.Globalization;
 using System.Text;
-using System.Text.Encodings.Web;
-using System.Text.Json;
 using Haruspex.Emit.Mssql.Planning;
 using Haruspex.Ir;
+using static Haruspex.Emit.TypeScript.Printing.TypeScriptText;
 
 namespace Haruspex.Emit.Mssql.Printing;
 
@@ -408,11 +407,11 @@ internal static class MssqlPrinter
 
         if (values.Count == 0)
             return;
-        output.Append("import type * as types from ").Append(Quoted(module)).Append('\n')
+        output.Append("import type * as types from ").Append(SingleQuoted(module)).Append('\n')
             .Append("import {\n");
         foreach (var value in values)
             output.Append("  ").Append(value).Append(",\n");
-        output.Append("} from ").Append(Quoted(module)).Append('\n');
+        output.Append("} from ").Append(SingleQuoted(module)).Append('\n');
     }
 
     /// <summary>
@@ -427,15 +426,13 @@ internal static class MssqlPrinter
     private static void Function(StringBuilder output, MssqlFunction function, bool refusesExtraSets, IReadOnlyList<string> explanation)
     {
         var procedure = function.Procedure;
-        var id = Quoted(procedure.Id);
+        var id = SingleQuoted(procedure.Id);
         var name = procedure.Name;
         var fields = Fields(function).ToList();
 
         var what = (function.Batch is null ? "Calls " : "Runs the query file ") + procedure.Id + ".";
         string[] lines = [.. DescriptionLines(procedure.Description), what, .. Unreceived(procedure), .. explanation];
-        output.Append('\n').Append(lines is [var one]
-            ? "/** " + Comment(one) + " */\n"
-            : "/**\n" + string.Concat(lines.Select(line => " * " + Comment(line) + "\n")) + " */\n");
+        output.Append('\n').Append(Documentation(lines, ""));
         output
             .Append("export async function ").Append(function.Name).Append("(db: Queryable")
             .Append(function.Bindings.Count > 0 ? ", params: types." + SchemaModuleNames.Parameters(name) + (function.Bindings.All(b => b.OnlyWhenGiven) ? " = {}" : "") : "")
@@ -456,9 +453,9 @@ internal static class MssqlPrinter
         // two parameters, and each of the query's is passed beside them by name, converted by the server to its declared type.
         if (function.Batch is var (text, declaration))
         {
-            output.Append("  request.input('stmt', sql.NVarChar(sql.MAX), ").Append(Quoted(text)).Append(")\n");
+            output.Append("  request.input('stmt', sql.NVarChar(sql.MAX), ").Append(SingleQuoted(text)).Append(")\n");
             if (declaration.Length > 0)
-                output.Append("  request.input('params', sql.NVarChar(sql.MAX), ").Append(Quoted(declaration)).Append(")\n");
+                output.Append("  request.input('params', sql.NVarChar(sql.MAX), ").Append(SingleQuoted(declaration)).Append(")\n");
         }
 
         foreach (var binding in function.Bindings)
@@ -572,7 +569,7 @@ internal static class MssqlPrinter
     /// message names each issue's set by its place.
     /// </summary>
     private static string Fail(string id, string part, bool sets = false) =>
-        "(issues) => new ResultError(" + id + ", " + Quoted(part) + ", issues" + (sets ? ", true" : "") + ")";
+        "(issues) => new ResultError(" + id + ", " + SingleQuoted(part) + ", issues" + (sets ? ", true" : "") + ")";
 
     /// <summary>
     /// The <c>OUTPUT</c> parameters' values as their schema reads them: as the driver hands them over, but for a number bound as text
@@ -582,7 +579,7 @@ internal static class MssqlPrinter
     {
         var read = function.Bindings.Where(b => b is { IsOutput: true, Type.Conversion: Conversion.Text or Conversion.MoneyBytes }).Select(b =>
         {
-            var key = Quoted(b.Key);
+            var key = SingleQuoted(b.Key);
             var (name, value) = IrIdentifiers.IsIdentifier(b.Key) ? (b.Key, "response.output." + b.Key) : (key, $"response.output[{key}]");
             var entry = $"{name}: {(b.Type is { Conversion: Conversion.Text } ? "fromDecimalText" : "fromMoneyBytes")}({value})";
             return b.OnlyWhenGiven ? $"...({key} in response.output ? {{ {entry} }} : {{}})" : entry;
@@ -605,33 +602,14 @@ internal static class MssqlPrinter
     /// </summary>
     private static string Bind(Binding binding)
     {
-        var key = Quoted(binding.Key);
+        var key = SingleQuoted(binding.Key);
         var value = "p" + (IrIdentifiers.IsIdentifier(binding.Key) ? "." + binding.Key : "[" + key + "]");
         var call = binding.Table is { } table
-            ? $"request.input({key}, table({Quoted(table.Schema)}, {Quoted(table.Name)}, [{string.Join(", ", table.Columns.Select(c => $"[{Quoted(c.Name)}, {Type(c.Type)}{(Sending(c.Type) is { } convert ? ", " + convert : "")}]"))}], {value}))"
+            ? $"request.input({key}, table({SingleQuoted(table.Schema)}, {SingleQuoted(table.Name)}, [{string.Join(", ", table.Columns.Select(c => $"[{SingleQuoted(c.Name)}, {Type(c.Type)}{(Sending(c.Type) is { } convert ? ", " + convert : "")}]"))}], {value}))"
             : $"request.{(binding.IsOutput ? "output" : "input")}({key}, {(binding.Type is { } type ? Type(type) + ", " : "")}{(Sending(binding.Type) is { } convert ? $"{convert}({value})" : value)})";
         return binding.OnlyWhenGiven ? $"if ({value} !== undefined) {call}" : call;
     }
 
     private static string Type(DriverType type) =>
         "sql." + type.Name + (type.Arguments.Count == 0 ? "" : "(" + string.Join(", ", type.Arguments.Select(a => a == "MAX" ? "sql.MAX" : a)) + ")");
-
-    /// <summary>A string literal, in single quotes, escaped as JSON escapes it.</summary>
-    private static string Quoted(string text) =>
-        "'" + JsonEncodedText.Encode(text, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).ToString().Replace("'", "\\'", StringComparison.Ordinal) + "'";
-
-    /// <summary>Text made safe inside a comment: a procedure's id may hold anything a bracketed identifier may.</summary>
-    private static string Comment(string text) =>
-        text.Replace("*/", "*\\/", StringComparison.Ordinal).Replace("\r", " ", StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal)
-            .Replace("\u2028", " ", StringComparison.Ordinal).Replace("\u2029", " ", StringComparison.Ordinal);
-
-    /// <summary>
-    /// The database's description of a procedure (<see cref="IrObject.Description"/>) as the first lines of its function's comment: a
-    /// line each, blank ones and trailing space left out, and each <c>@</c> written <c>\@</c>, since TypeScript reads one after a
-    /// space as a tag (observed: <c>@deprecated</c> would strike the function out in an editor). <see cref="Comment"/> makes the
-    /// rest safe. Why: docs/decisions/0128-a-column-s-description-reaches-the-fields-that-are-that-column.md.
-    /// </summary>
-    private static IEnumerable<string> DescriptionLines(string? description) => description is null
-        ? []
-        : description.Split('\n').Select(line => line.TrimEnd().Replace("@", "\\@", StringComparison.Ordinal)).Where(line => line.Length > 0);
 }
