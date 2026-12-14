@@ -33,7 +33,8 @@ parameter and a column alike (a column adds 8061), sent as `nvarchar(max)`:
   is taken. Keys are compared as written: `\u0061` and `a` are two keys. A raw lone surrogate is stored as U+FFFD, so two different
   ones are one key. That discarded value has a nesting limit of its own (13606).
 - *A number in 38 digits or fewer without an exponent* is taken whatever its size. Any other is read as a double, and refused past the
-  double 1e28.
+  double 1e28. [Decision 0214](0214-a-json-number-is-judged-by-what-the-type-keeps-of-it.md) corrects this: one without an exponent is first rounded as
+  it is written, and read as a double only where that is 10^28 or more. Which texts are refused is the same.
 - *The server reads text as a double differently from JavaScript near 1e28.* The value halfway between the double 1e28 and the
   next is 10000000000000000682631364608. The server takes 10000000000000000683212699999 written with an exponent, and refuses the next
   integer; JavaScript reads both as the next double.

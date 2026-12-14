@@ -211,7 +211,7 @@
       ]
     },
     "LogTareTare": {
-      "description": "The type at parameters.@tare<json> in yard.log_tare. Sent as a json parameter's text, where a number below 1e-6 of more than 10 decimal places is rounded, and one past 1e28 refused; the generated Zod checks it.",
+      "description": "The type at parameters.@tare<json> in yard.log_tare. Sent as a json parameter's text, where a number below 1e-6 of more than 10 decimal places is rounded, one past 1e28 refused, and a few from 1e21 up, such as 3.8e+22, stored as a slightly different number; the generated Zod checks it.",
       "type": "object",
       "properties": {
         "tare": {

@@ -938,8 +938,10 @@ it doesn't infer, which use stops it. Otherwise it types the JSON only when it i
   expression haruspex doesn't run. Where the parameter is of the `json` type, the text sent is checked too: the type reads a
   number written with an exponent as a double, and keeps that double rounded to 10 decimal places, refusing one of 10^28 or more
   (error 1007), so the function refuses a number
-  below 1e-6 of more than 10 decimal places, such as `1e-11`, and one past 1e28, and lets through every number the type keeps as
-  the double passed ([decision 0195](decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md)).
+  below 1e-6 of more than 10 decimal places, such as `1e-11`, one past 1e28, and a few from 1e21 up, such as `3.8e+22`, that the type would
+  store as a slightly different number. It lets through every number the type keeps as
+  the double passed ([decision 0195](decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md),
+  [decision 0214](decisions/0214-a-json-number-is-judged-by-what-the-type-keeps-of-it.md)).
 - **Where the procedure disagrees with the declaration**, a procedure's parameter is warned of, and the declaration still types it.
   HAR2107 names a value the schema allows that a read certain to run fails on
   ([decision 0183](decisions/0183-a-declared-parameter-the-procedure-refuses-is-warned-of.md)). HAR2108 names a number the

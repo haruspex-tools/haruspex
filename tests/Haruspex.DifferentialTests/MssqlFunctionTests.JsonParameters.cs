@@ -234,8 +234,9 @@ public partial class MssqlFunctionTests
     /// <summary>
     /// A <c>json</c> parameter's text is checked before anything is sent for a number the type would change or refuse
     /// (docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md): 0.1, 1.5e-7 and 1e23 reach the server
-    /// and are kept as the same doubles, in the type's own spelling; 1e-11, which the type would keep as 0, and 1e29, which it refuses
-    /// (error 1007), are refused at the parameter with a database name that can't be reached, so with no connection touched.
+    /// and are kept as the same doubles, in the type's own spelling; 1e-11, which the type would keep as 0, 1e29, which it refuses
+    /// (error 1007), and 3.8e22 and 9.5e21, which it would keep as the doubles below them
+    /// (docs/decisions/0214-a-json-number-is-judged-by-what-the-type-keeps-of-it.md), are refused at the parameter with a database name that can't be reached, so with no connection touched.
     /// </summary>
     [Fact]
     public async Task A_json_parameter_lets_a_number_the_type_keeps_reach_the_server_and_refuses_another_before_the_connection()
@@ -259,14 +260,16 @@ public partial class MssqlFunctionTests
             module,
             [LogRate],
             new GeneratedFunctions.Call("rounded", "logRate", Params(("reading", Params(("rate", 1e-11)))), Db: "untouchable"),
-            new GeneratedFunctions.Call("past", "logRate", Params(("reading", Params(("rate", 1e29)))), Db: "untouchable"));
+            new GeneratedFunctions.Call("past", "logRate", Params(("reading", Params(("rate", 1e29)))), Db: "untouchable"),
+            new GeneratedFunctions.Call("halfway", "logRate", Params(("reading", Params(("rate", 3.8e22)))), Db: "untouchable"),
+            new GeneratedFunctions.Call("halfway", "logRate", Params(("reading", Params(("rate", 9.5e21)))), Db: "untouchable"));
 
         Assert.All(kept, k => Assert.Null(k.Error));
         Assert.Equal(
             ["{\"rate\":0.1}", "{\"rate\":0.0000001500}", "{\"rate\":99999999999999991611392.0000000000}"],
             kept.Select(k => k.Value!.Value[0].GetProperty("kept").GetString()));
         Assert.Equal(
-            [("HaruspexParameterError", "reading"), ("HaruspexParameterError", "reading")],
+            Enumerable.Repeat(("HaruspexParameterError", "reading"), 4),
             refused.Select(r => (r.Error!.Name, string.Join(".", Assert.Single(r.Error.Issues).Path))));
     }
 

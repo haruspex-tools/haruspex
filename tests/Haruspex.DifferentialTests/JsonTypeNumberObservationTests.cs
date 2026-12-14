@@ -7,17 +7,17 @@ using Microsoft.Data.SqlClient;
 namespace Haruspex.DifferentialTests;
 
 /// <summary>
-/// What SQL Server's <c>json</c> type keeps of a number, observed on SQL Server 2025 RTM-CU10: a number written without an exponent
-/// as written; one written with an exponent read as the nearest double, whose exact value is kept rounded half away from zero to 10
-/// decimal places, or refused (error 1007) where that is 10^28 or more in size. Alike at compatibility levels 160 and 170, under each
+/// What SQL Server's <c>json</c> type keeps of a number, observed on SQL Server 2025 RTM-CU10: by the rules <see cref="JsonTypeNumbers"/>
+/// states, however the number is written. Alike at compatibility levels 160 and 170, under each
 /// session option that bears on numbers, through a <c>json</c> parameter sent as <c>nvarchar(max)</c> as the generated function sends it
-/// and in the server's own conversion, in an object, an array and nested. <see cref="JsonTypeNumbers"/>, the rule the generated
-/// check is tested against, is held to each row here. An <c>nvarchar(max)</c> parameter keeps every number as written.
-/// Why: docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md.
+/// and in the server's own conversion, in an object, an array and nested. The generated check is tested against those rules, so they
+/// are held to each row here. An <c>nvarchar(max)</c> parameter keeps every number as written.
+/// Why: docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md and
+/// docs/decisions/0214-a-json-number-is-judged-by-what-the-type-keeps-of-it.md.
 /// </summary>
 public class JsonTypeNumberObservationTests(SqlServerFixture server)
 {
-    /// <summary>Each number sent and what the type keeps of it; null where it refuses it with error 1007.</summary>
+    /// <summary>Each number sent and what the type keeps of it; null where it refuses it, with error 13648 past 128 characters and 1007 otherwise.</summary>
     private static readonly (string Sent, string? Kept)[] Rows =
     [
         ("1e-11", "0.0000000000"),
@@ -49,6 +49,45 @@ public class JsonTypeNumberObservationTests(SqlServerFixture server)
         ("1e+29", null),
         ("1e+37", null),
         ("1.7976931348623157e+308", null),
+
+        // Zeros and places are no part of the value: what is kept is the double's.
+        ("1.00000000000e-1", "0.1000000000"),
+        ("1000000e-11", "0.0000100000"),
+        ("123456789012e-12", "0.1234567890"),
+        ("0.00000000001e1", "0.0000000001"),
+        ("1.23456789012e0", "1.2345678901"),
+        ("12345.6789e3", "12345678.9000000004"),
+        ("1e-400", "0.0000000000"),
+        ("0e400", "0.0000000000"),
+        ("-0.00", "0.00"),
+
+        // Without an exponent: 38 digits are kept as written, and more are rounded as written, not as a double.
+        ("0.00000000000000000000000000000000000001", "0.00000000000000000000000000000000000001"),
+        ("0.000000000000000000000000000000000000001", "0.0000000000"),
+        ("1.00000000000000000000000000000000000000", "1.0000000000"),
+        ("0.12345678915000000000000000000000000000000", "0.1234567892"),
+        ("0.12345678915e0", "0.1234567891"),
+        ("99999999999999999999999999999999999999", "99999999999999999999999999999999999999"),
+        ("100000000000000000000000000000000000000", null),
+        ("10000000000000000000000000000.0000000000", "9999999999999999583119736832.0000000000"),
+        ("4951760157141521649352310784.00000000001", "4951760157141521649352310784.0000000000"), // Now halfway between two doubles.
+        ("4951760157141522748863938559.99999999996", "4951760157141522748863938560.0000000000"),
+
+        // Halfway between two doubles: the one nearer zero, whichever is even.
+        ("3.8e+22", "37999999999999995805696.0000000000"),
+        ("9.5e+21", "9499999999999998951424.0000000000"),
+        ("-9.5e+21", "-9499999999999998951424.0000000000"),
+        ("3.80000000000000000000000000e+22", "37999999999999995805696.0000000000"), // Zeros at the end aren't counted.
+        ("95000000000000000000000000e-4", "9499999999999998951424.0000000000"),
+        ("9007199254740993e0", "9007199254740992.0000000000"),
+        ("9007199254740995e0", "9007199254740994.0000000000"),
+        ("9007199254740993001e-3", "9007199254740994.0000000000"),
+
+        // 128 characters, and 129.
+        ("1.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", "1.0000000000"),
+        ("1.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000", null),
+        ("1.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e-1", "0.1000000000"),
+        ("1.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e-1", null),
     ];
 
     /// <summary>The sessions: the default, and each option that bears on numbers set against it.</summary>
@@ -75,7 +114,7 @@ public class JsonTypeNumberObservationTests(SqlServerFixture server)
     public void The_rule_the_check_is_tested_against_gives_each_row()
     {
         foreach (var (sent, kept) in Rows)
-            Assert.Equal((sent, kept), (sent, JsonTypeNumbers.Kept(sent)));
+            Assert.Equal((sent, kept), (sent, Assert.Single(JsonTypeNumbers.MayKeep(sent))));
     }
 
     [Fact]
@@ -106,7 +145,7 @@ public class JsonTypeNumberObservationTests(SqlServerFixture server)
                     foreach (var (before, after) in Places)
                     {
                         var kept = await CallAsync(connection.CreateCommand(), "dbo.keep", before + sent + after, token);
-                        var want = expected is null ? "error 1007" : before + expected + after;
+                        var want = expected is null ? Refusal(sent) : before + expected + after;
                         if (kept != want)
                             wrong.Add($"level {level.ToString(CultureInfo.InvariantCulture)}, {(session.Length == 0 ? "default session" : session)}: {before}{sent}{after} gave {kept}, not {want}");
                     }
@@ -132,20 +171,24 @@ public class JsonTypeNumberObservationTests(SqlServerFixture server)
     /// <summary>
     /// The rule holds for the doubles each side of each boundary and of each number where the rule changes, and for random ones, which
     /// <c>HARUSPEX_JSON_NUMBER_SEED</c> sets (6195 when unset): each converted to the type by the server, written as .NET's shortest
-    /// round-trip text, which the type reads as JSON.stringify's.
+    /// round-trip text, which the type reads as JSON.stringify's; and for numbers written in every other way
+    /// (<see cref="JsonNumberTexts"/>).
     /// </summary>
-    [Fact]
-    public async Task The_type_keeps_what_the_rule_says_for_doubles_at_each_boundary_and_at_random()
+    [Theory]
+    [InlineData(160)]
+    [InlineData(170)]
+    public async Task The_type_keeps_what_the_rule_says_of_numbers_at_each_boundary_and_at_random(int level)
     {
         var token = TestContext.Current.CancellationToken;
         var seed = Environment.GetEnvironmentVariable("HARUSPEX_JSON_NUMBER_SEED") is { Length: > 0 } text ? int.Parse(text, CultureInfo.InvariantCulture) : 6195;
-        var texts = Values(new Random(seed)).Select(v => v.ToString("R", CultureInfo.InvariantCulture)).Distinct(StringComparer.Ordinal).ToList();
+        var texts = Values(new Random(seed)).Select(v => v.ToString("R", CultureInfo.InvariantCulture)).Concat(JsonNumberTexts.Of(new Random(seed), 4_000)).Distinct(StringComparer.Ordinal).ToList();
         await using var scratch = await server.ScratchAsync();
+        await scratch.ExecuteAsync($"ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = {level.ToString(CultureInfo.InvariantCulture)};", token);
         await using var connection = await scratch.OpenAsync(token);
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            DECLARE @out TABLE (i int PRIMARY KEY, kept nvarchar(200), error int);
-            DECLARE @i int, @t nvarchar(100), @j json;
+            DECLARE @out TABLE (i int PRIMARY KEY, kept nvarchar(300), error int);
+            DECLARE @i int, @t nvarchar(300), @j json;
             DECLARE texts CURSOR LOCAL FAST_FORWARD FOR SELECT CAST([key] AS int), value FROM OPENJSON(@texts);
             OPEN texts;
             FETCH NEXT FROM texts INTO @i, @t;
@@ -171,14 +214,17 @@ public class JsonTypeNumberObservationTests(SqlServerFixture server)
             {
                 var sent = texts[reader.GetInt32(0)];
                 var kept = await reader.IsDBNullAsync(1, token) ? $"error {reader.GetInt32(2).ToString(CultureInfo.InvariantCulture)}" : reader.GetString(1)[1..^1];
-                var rule = JsonTypeNumbers.Kept(sent) ?? "error 1007";
-                if (kept != rule)
-                    wrong.Add($"{sent}: the server keeps {kept}, the rule says {rule}");
+                var rule = JsonTypeNumbers.MayKeep(sent).Select(k => k ?? Refusal(sent)).ToList();
+                if (!rule.Contains(kept))
+                    wrong.Add($"{sent}: the server keeps {kept}, the rule says {string.Join(" or ", rule)}");
             }
         }
 
         Assert.True(wrong.Count == 0, $"Seed {seed.ToString(CultureInfo.InvariantCulture)}, {texts.Count.ToString(CultureInfo.InvariantCulture)} texts: {wrong.Count.ToString(CultureInfo.InvariantCulture)} differ, the first:\n{string.Join('\n', wrong.Take(20))}");
     }
+
+    /// <summary>The error the type refuses a number with, where it does.</summary>
+    private static string Refusal(string sent) => sent.Length > 128 ? "error 13648" : "error 1007";
 
     /// <summary>
     /// The kept text of a call of <paramref name="procedure"/> with <paramref name="json"/> as <c>nvarchar(max)</c>, by

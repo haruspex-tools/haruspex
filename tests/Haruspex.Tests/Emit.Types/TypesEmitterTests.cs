@@ -167,11 +167,11 @@ public class TypesEmitterTests
     [Fact]
     public void JSON_a_caller_writes_of_known_content_says_the_json_type_s_limits_only_where_it_may_pass_one()
     {
-        const string Limits = "or one past 1e28. It refuses a scalar at the top, more than 128 levels of nesting and a key of more than 7998 bytes. */";
+        const string Limits = "or one past 1e28, and stores a few from 1e21 up, such as 3.8e+22, as a slightly different number. It refuses a scalar at the top, more than 128 levels of nesting and a key of more than 7998 bytes. */";
 
         Assert.Contains(Limits, Module("", "CREATE PROCEDURE depot.p @j json AS SELECT extra FROM OPENJSON(@j) WITH (extra nvarchar(max) AS JSON);"), StringComparison.Ordinal);
         var closed = Module("", "CREATE PROCEDURE depot.p @j json AS SELECT id FROM OPENJSON(@j) WITH (id int);");
-        Assert.Contains("or one past 1e28. */", closed, StringComparison.Ordinal);
+        Assert.Contains("or one past 1e28, and stores a few from 1e21 up, such as 3.8e+22, as a slightly different number. */", closed, StringComparison.Ordinal);
         Assert.DoesNotContain("128 levels", closed, StringComparison.Ordinal);
     }
 

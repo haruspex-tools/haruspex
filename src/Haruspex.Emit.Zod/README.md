@@ -141,9 +141,12 @@ A declared `integer` is checked whole with `.refine` of `Number.isInteger`, neve
 2^53 that the declaration allows
 ([decision 0190](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0190-a-declared-integer-is-checked-whole-before-it-is-sent.md)).
 Where the parameter is of the `json` type, the text `JSON.stringify` writes is checked with `.refine` of `jsonTypeChanges`, a helper
-the module defines once, which refuses a number the type would change or refuse: written with a negative exponent and more than 10
-decimal places (the type rounds it to 10), or past 1e28 (error 1007). It reads the text, so it sees every number sent, and the issue
-is the parameter's; its verdict is the server's on every double. Where the content may pass one of the type's other limits (a scalar
+the module defines once, which refuses a number the type would change or refuse: one below 1e-6 of more than 10
+decimal places (the type rounds it to 10), one past 1e28 (error 1007), and one that lies halfway between two doubles and that the type reads as
+the other, such as `3.8e+22`. It works out what the type keeps and compares
+([decision 0214](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0214-a-json-number-is-judged-by-what-the-type-keeps-of-it.md)).
+It reads the text, so it sees every number sent, and the issue
+is the parameter's; its verdict was the server's on every double tried. Where the content may pass one of the type's other limits (a scalar
 at the top, more than 128 levels of nesting or a key of more than 7998 bytes), as an open object or a part of any JSON may, the same
 `.refine` calls `jsonTypeRefuses` too, the helper for text a caller writes
 ([decision 0210](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0210-json-a-function-writes-is-checked-for-the-json-type-s-limits.md)). A `json` parameter without content is text the caller

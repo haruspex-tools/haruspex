@@ -16,13 +16,13 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
     : units % (digits * 10n ** BigInt(exponent - power)) === 0n
 }
 
-// The first number in JSON text that SQL Server's json type would not keep as the double it was written from, or undefined. The type
-// reads a number with an exponent as a double, keeps that double rounded to 10 decimal places and refuses one of 10^28 or more
-// (error 1007); it keeps any other as written. Exact on the text JSON.stringify writes.
+// The first number in JSON text whose value SQL Server's json type would not keep, or undefined. The type reads a number with an exponent
+// as a double, rounds it to 10 decimal places and refuses one of 10^28 or more (error 1007); it keeps any other of at most 38 digits as
+// written. So what it keeps is worked out here, and compared with the number JavaScript reads.
 const jsonTypeChanges = (text: string): string | undefined => {
-  const tokens = /"|-?\d+(?:\.(\d+))?(?:[eE]([+-]?\d+))?/g // A string's opening quote, or a number.
+  const tokens = /"|-?(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?/g // A string's opening quote, or a number.
   for (let found = tokens.exec(text); found !== null; found = tokens.exec(text)) {
-    const [token, fraction, exponent] = found
+    const [token, whole = '', fraction = '', exponent] = found
     if (token === '"') {
       let end = found.index
       let slashes = 1
@@ -34,10 +34,26 @@ const jsonTypeChanges = (text: string): string | undefined => {
       if (end > 0) tokens.lastIndex = end + 1 // Always, in JSON text.
       continue
     }
-    if (exponent === undefined) continue
-    const power = Number(exponent)
-    if (power < 0 && (fraction ?? '').length - power > 10) return `The json type rounds ${token} to 10 decimal places`
-    if (power >= 0 && Math.abs(Number(token)) > 1e28) return `The json type refuses ${token}, past 1e28 (error 1007)`
+    if (token.length > 128) return `The json type refuses ${token}, a number of more than 128 characters (error 13648)`
+    if (exponent === undefined && whole.length + fraction.length - (whole === '0' ? 1 : 0) <= 38) continue // Kept as written.
+    const digits = (whole + fraction).replace(/^0+/, '')
+    if (digits === '') continue // Zero.
+    const value = Math.abs(Number(token))
+    if (value > 1e28) return `The json type refuses ${token}, past 1e28 (error 1007)`
+    let kept = value
+    if (exponent !== undefined && value > 0) {
+      // A number halfway between two that JavaScript can hold is stored as the one nearer zero, as a trace less than it would be read.
+      // Seen to hold for 19 digits or fewer, not counting zeros at either end.
+      const less = digits.replace(/[1-9]0*$/, (end) => `${Number(end.charAt(0)) - 1}${'9'.repeat(end.length + 29)}`)
+      const read = digits.replace(/0+$/, '').length > 19 ? value : Number(`${less}e${Number(exponent) - fraction.length - 30}`)
+      kept = Number(read.toFixed(10))
+      if (kept !== value && read !== value) return `The json type would store ${token} as ${Number(token) < 0 ? -kept : kept}, a slightly different number`
+    } else if (fraction.length > 10) {
+      const places = `0${whole}${fraction.slice(0, 10)}`
+      const up = places.replace(/[0-8]9*$/, (end) => `${Number(end.charAt(0)) + 1}${'0'.repeat(end.length - 1)}`)
+      kept = Number(`${fraction.charAt(10) >= '5' ? up : places}e-10`)
+    }
+    if (kept !== value || value === 0) return `The json type rounds ${token} to 10 decimal places`
   }
   return undefined
 }
@@ -258,7 +274,7 @@ export type LogTareTare = z.infer<typeof LogTareTareSchema>
 
 /** yard.log_tare: its parameters, checked before anything is sent. */
 export const LogTareParamsSchema = z.strictObject({
-  /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which is refused where it holds a number the json type would change or refuse: one below 1e-6 of more than 10 decimal places, or one past 1e28. Also refused: a scalar at the top, more than 128 levels of nesting and a key of more than 7998 bytes. */
+  /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which is refused where it holds a number the json type would change or refuse: one below 1e-6 of more than 10 decimal places, one past 1e28, and a few from 1e21 up, such as 3.8e+22, that it would store as a slightly different number. Also refused: a scalar at the top, more than 128 levels of nesting and a key of more than 7998 bytes. */
   tare: LogTareTareSchema.transform((value) => JSON.stringify(value)).pipe(z.string().refine((text) => (jsonTypeChanges(text) ?? jsonTypeRefuses(text)) === undefined, { error: (issue) => jsonTypeChanges(String(issue.input)) ?? jsonTypeRefuses(String(issue.input)) })).nullable(),
 })
 export type LogTareParams = z.input<typeof LogTareParamsSchema>

@@ -144,6 +144,10 @@ examples of what 0.1.0 does, not all of it:
 - **JSON text the application writes** for a `json` parameter, or for a `json` column of a table type, is checked before the call,
   and most of what SQL Server was seen to refuse is refused there, such as the number `1e30`
   ([decision 0203](decisions/0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md)).
+- **A few plain numbers from 1e21 up**, in the JSON of a `json` parameter, are refused where they went through before. SQL Server's `json` type stored each
+  as a slightly different number without an error: `3.8e+22` as `3.7999999999999996e+22`. The application gets an error that names the number, and nothing is sent.
+  To keep such a value exactly, send it as text in the JSON (`"38000000000000000000000"`) or in a parameter and column of its own, such as a `decimal(38,0)`. Either
+  changes the procedure that reads it ([decision 0214](decisions/0214-a-json-number-is-judged-by-what-the-type-keeps-of-it.md)).
 - **A number for a `decimal`, `money` or `smallmoney`** is refused when it has more places than the type or is outside its range, however
   small the difference. So a value read from a row at a scale of 23 or more may be refused when it is sent back
   ([decision 0202](decisions/0202-a-decimal-sent-is-held-to-its-places-exactly.md)).
