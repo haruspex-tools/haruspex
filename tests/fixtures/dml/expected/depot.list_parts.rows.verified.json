@@ -1,0 +1,42 @@
+{
+  "procedure": "depot.list_parts",
+  "runs": [
+    {
+      "run": "list_parts, every part",
+      "results": [
+        {
+          "columns": [{ "name": "part_id", "type": "int" }, { "name": "code", "type": "varchar(20)" }, { "name": "name", "type": "nvarchar(60)" }, { "name": "note", "type": "nvarchar(200)" }, { "name": "qty", "type": "int" }, { "name": "shelf", "type": "nvarchar(10)" }],
+          "rows": [
+            [1, "A-100", "Bracket", null, 3, null],
+            [2, "B-200", "Hinge", "fragile", 50, "S1"],
+            [3, "C-300", "Spring", null, null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "list_parts, by code",
+      "results": [
+        {
+          "columns": [{ "name": "part_id", "type": "int" }, { "name": "code", "type": "varchar(20)" }, { "name": "name", "type": "nvarchar(60)" }, { "name": "note", "type": "nvarchar(200)" }, { "name": "qty", "type": "int" }, { "name": "shelf", "type": "nvarchar(10)" }],
+          "rows": [
+            [2, "B-200", "Hinge", "fragile", 50, "S1"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "list_parts, a part out of stock",
+      "results": [
+        {
+          "columns": [{ "name": "part_id", "type": "int" }, { "name": "code", "type": "varchar(20)" }, { "name": "name", "type": "nvarchar(60)" }, { "name": "note", "type": "nvarchar(200)" }, { "name": "qty", "type": "int" }, { "name": "shelf", "type": "nvarchar(10)" }],
+          "rows": [
+            [1, "A-100", "Bracket", null, 0, null],
+            [2, "B-200", "Hinge", "fragile", 50, "S1"],
+            [3, "C-300", "Spring", null, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

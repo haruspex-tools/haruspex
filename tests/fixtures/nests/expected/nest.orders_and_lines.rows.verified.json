@@ -1,0 +1,17 @@
+{
+  "procedure": "nest.orders_and_lines",
+  "runs": [
+    {
+      "run": "orders_and_lines",
+      "results": [
+        { "json": "[{\"order_id\":10,\"note\":\"leave at door\",\"l\":[{\"sku\":\"A-1\",\"double_qty\":2},{\"sku\":\"C-3\",\"double_qty\":4}]},{\"order_id\":11,\"l\":[{\"sku\":\"B-2\",\"double_qty\":6}]},{\"order_id\":12,\"l\":[{}]}]" }
+      ]
+    },
+    {
+      "run": "orders_and_lines, no orders",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

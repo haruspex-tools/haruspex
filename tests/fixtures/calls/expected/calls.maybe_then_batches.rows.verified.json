@@ -1,0 +1,41 @@
+{
+  "procedure": "calls.maybe_then_batches",
+  "runs": [
+    {
+      "run": "maybe_then_batches, ovens first",
+      "results": [
+        {
+          "columns": [{ "name": "oven_id", "type": "int" }, { "name": "label", "type": "nvarchar(20)" }],
+          "rows": [
+            [1, "Deck"],
+            [2, "Rotary"],
+            [3, "Convection"]
+          ]
+        },
+        {
+          "columns": [{ "name": "batch_id", "type": "int" }, { "name": "product", "type": "nvarchar(30)" }],
+          "rows": [
+            [10, "Rye loaf"],
+            [11, "Seeded roll"],
+            [12, "Brioche"],
+            [13, "Baguette"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "maybe_then_batches, no ovens",
+      "results": [
+        {
+          "columns": [{ "name": "batch_id", "type": "int" }, { "name": "product", "type": "nvarchar(30)" }],
+          "rows": [
+            [10, "Rye loaf"],
+            [11, "Seeded roll"],
+            [12, "Brioche"],
+            [13, "Baguette"]
+          ]
+        }
+      ]
+    }
+  ]
+}

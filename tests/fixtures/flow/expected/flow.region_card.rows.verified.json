@@ -1,0 +1,36 @@
+{
+  "procedure": "flow.region_card",
+  "runs": [
+    {
+      "run": "region_card, with sales",
+      "results": [
+        {
+          "columns": [{ "name": "code", "type": "char(3)" }, { "name": "name", "type": "nvarchar(30)" }, { "name": "total", "type": "decimal(38,2)" }],
+          "rows": [
+            ["NTH", "Northmoor", 12.50]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "region_card, a region with no sales",
+      "results": [
+        {
+          "columns": [{ "name": "code", "type": "char(3)" }, { "name": "name", "type": "nvarchar(30)" }, { "name": "total", "type": "decimal(38,2)" }],
+          "rows": [
+            ["EST", "Eastwick", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "region_card, no such region",
+      "results": [
+        {
+          "columns": [{ "name": "code", "type": "char(3)" }, { "name": "name", "type": "nvarchar(30)" }, { "name": "total", "type": "decimal(38,2)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

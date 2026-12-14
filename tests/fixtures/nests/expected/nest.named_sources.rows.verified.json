@@ -1,0 +1,17 @@
+{
+  "procedure": "nest.named_sources",
+  "runs": [
+    {
+      "run": "named_sources",
+      "results": [
+        { "json": "[{\"order_id\":10,\"nest.order_dates\":[{\"placed_on\":\"2026-01-01\",\"nest.lines_of\":[{\"sku\":\"A-1\"},{\"sku\":\"C-3\"}]}]},{\"order_id\":11,\"nest.order_dates\":[{\"placed_on\":\"2026-01-02\",\"nest.lines_of\":[{\"sku\":\"B-2\"}]}]}]" }
+      ]
+    },
+    {
+      "run": "named_sources, no lines",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

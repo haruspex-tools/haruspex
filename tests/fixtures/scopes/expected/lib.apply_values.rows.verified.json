@@ -1,0 +1,25 @@
+{
+  "procedure": "lib.apply_values",
+  "runs": [
+    {
+      "run": "apply_values",
+      "results": [
+        {
+          "columns": [{ "name": "book_id", "type": "int" }, { "name": "kind", "type": "varchar(5)" }, { "name": "who", "type": "int" }],
+          "rows": [
+            [10, "donor", 1],
+            [10, "self", 10],
+            [11, "donor", null],
+            [11, "self", 11],
+            [12, "donor", 3],
+            [12, "self", 12],
+            [13, "donor", 1],
+            [13, "self", 13],
+            [14, "donor", null],
+            [14, "self", 14]
+          ]
+        }
+      ]
+    }
+  ]
+}

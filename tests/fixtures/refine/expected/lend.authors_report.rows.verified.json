@@ -1,0 +1,41 @@
+{
+  "procedure": "lend.authors_report",
+  "runs": [
+    {
+      "run": "authors_report",
+      "results": [
+        {
+          "columns": [{ "name": "author", "type": "nvarchar(60)" }, { "name": "titles", "type": "bigint" }, { "name": "genre", "type": "varchar(10)" }, { "name": "first_isbn", "type": "varchar(13)" }],
+          "rows": [
+            ["A. Writer", 2, "fiction", "9780000000011"],
+            ["B. Scholar", 1, "history", "9780000000042"],
+            ["D. Poet", 1, "fiction", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "authors_report, science",
+      "results": [
+        {
+          "columns": [{ "name": "author", "type": "nvarchar(60)" }, { "name": "titles", "type": "bigint" }, { "name": "genre", "type": "varchar(10)" }, { "name": "first_isbn", "type": "varchar(13)" }],
+          "rows": [
+            ["A. Writer", 2, "fiction", "9780000000011"],
+            ["B. Scholar", 1, "history", "9780000000042"],
+            ["D. Poet", 1, "fiction", null],
+            ["E. Astronomer", 1, "science", "9780000000035"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "authors_report, no titles",
+      "results": [
+        {
+          "columns": [{ "name": "author", "type": "nvarchar(60)" }, { "name": "titles", "type": "bigint" }, { "name": "genre", "type": "varchar(10)" }, { "name": "first_isbn", "type": "varchar(13)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "procedure": "sales.get_order",
+  "runs": [
+    {
+      "run": "get_order, with lines and a salesperson",
+      "results": [
+        { "json": "{\"id\":100,\"reference\":\"A1B2C3D4-0000-4000-8000-000000000100\",\"placedAt\":\"2026-01-05T09:30:00\",\"shippedAt\":\"2026-01-06T10:00:00Z\",\"deliveryTime\":\"14:30:00\",\"status\":\"shipped\",\"total\":41.50,\"isPriority\":true,\"customer\":{\"id\":1,\"name\":\"Ada Fenwick\",\"email\":\"ada@example.com\"},\"salesperson\":{\"id\":1,\"name\":\"Dee Holt\",\"hiredOn\":\"2019-04-01\"},\"lines\":[{\"id\":1000,\"quantity\":2,\"unitPrice\":12.50,\"note\":\"gift wrap\",\"product\":{\"sku\":\"WID-1\",\"name\":\"Widget\",\"weightKg\":1.250}},{\"id\":1001,\"quantity\":1,\"unitPrice\":16.50,\"product\":{\"sku\":\"GAD-2\",\"name\":\"Gadget\"}}]}" }
+      ]
+    },
+    {
+      "run": "get_order, no lines, no salesperson, nulls",
+      "results": [
+        { "json": "{\"id\":101,\"reference\":\"A1B2C3D4-0000-4000-8000-000000000101\",\"placedAt\":\"2026-01-07T11:00:00\",\"status\":\"open\",\"total\":0.00,\"isPriority\":false,\"customer\":{\"id\":1,\"name\":\"Ada Fenwick\",\"email\":\"ada@example.com\"}}" }
+      ]
+    },
+    {
+      "run": "get_order, a customer with no email",
+      "results": [
+        { "json": "{\"id\":102,\"reference\":\"A1B2C3D4-0000-4000-8000-000000000102\",\"placedAt\":\"2026-01-31T23:59:59\",\"shippedAt\":\"2026-02-01T08:00:00-05:00\",\"deliveryTime\":\"09:00:00\",\"status\":\"shipped\",\"total\":15.00,\"isPriority\":false,\"customer\":{\"id\":2,\"name\":\"Bram Oddie\"},\"salesperson\":{\"id\":1,\"name\":\"Dee Holt\",\"hiredOn\":\"2019-04-01\"},\"lines\":[{\"id\":1002,\"quantity\":3,\"unitPrice\":5.00,\"product\":{\"sku\":\"GAD-2\",\"name\":\"Gadget\"}}]}" }
+      ]
+    },
+    {
+      "run": "get_order, no such order",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

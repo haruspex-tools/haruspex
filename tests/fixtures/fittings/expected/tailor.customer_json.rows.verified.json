@@ -1,0 +1,11 @@
+{
+  "procedure": "tailor.customer_json",
+  "runs": [
+    {
+      "run": "customer_json, no such customer",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

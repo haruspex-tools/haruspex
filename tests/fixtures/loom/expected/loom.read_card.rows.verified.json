@@ -1,0 +1,26 @@
+{
+  "procedure": "loom.read_card",
+  "runs": [
+    {
+      "run": "read_card",
+      "results": [
+        {
+          "columns": [{ "name": "weaver", "type": "nvarchar(10)" }, { "name": "loom_width", "type": "decimal(5,1)" }, { "name": "shafts", "type": "tinyint" }, { "name": "started", "type": "date" }, { "name": "initials", "type": "char(3)" }, { "name": "detail", "type": "xml" }, { "name": "note", "type": "varchar(20)" }],
+          "rows": [
+            ["Ada Lovela", 90.3, 8, "2026-11-02", "Ada", "<detail><yarn>linen<\/yarn><\/detail>", "rigid heddle first"],
+            [null, null, null, null, null, null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "read_card, no cards",
+      "results": [
+        {
+          "columns": [{ "name": "weaver", "type": "nvarchar(10)" }, { "name": "loom_width", "type": "decimal(5,1)" }, { "name": "shafts", "type": "tinyint" }, { "name": "started", "type": "date" }, { "name": "initials", "type": "char(3)" }, { "name": "detail", "type": "xml" }, { "name": "note", "type": "varchar(20)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "procedure": "bead.order_card",
+  "runs": [
+    {
+      "run": "order_card, lines, tags and both channels",
+      "results": [
+        { "json": "{\"id\":1,\"lineIds\":[10,11,12],\"prices\":[0.50,12.00,-1.25],\"gifts\":[0,1,0],\"tags\":[\"a\\\\b\",\"glass\",\"say \\\"hi\\\"\"],\"tagNames\":[\"a\\\\b\",\"glass\",\"say \\\"hi\\\"\"],\"channels\":[\"retail\",\"trade\"],\"parts\":[{\"ref\":\"BD-0001\"},[1,\"both\"]]}" }
+      ]
+    },
+    {
+      "run": "order_card, nothing aggregated and no channel",
+      "results": [
+        { "json": "{\"id\":2,\"lineIds\":[],\"prices\":[],\"gifts\":[],\"tags\":[],\"tagNames\":[\"\"],\"parts\":[{\"ref\":\"BD-0002\"},[2,null]]}" }
+      ]
+    },
+    {
+      "run": "order_card, one of each and retail",
+      "results": [
+        { "json": "{\"id\":3,\"lineIds\":[20],\"prices\":[99999.99],\"gifts\":[1],\"tags\":[\"wooden\"],\"tagNames\":[\"wooden\"],\"channels\":[\"retail\"],\"parts\":[{\"ref\":\"BD-0003\"},[3,\"retail\"]]}" }
+      ]
+    },
+    {
+      "run": "order_card, trade",
+      "results": [
+        { "json": "{\"id\":4,\"lineIds\":[],\"prices\":[],\"gifts\":[],\"tags\":[],\"tagNames\":[\"\"],\"channels\":[\"trade\"],\"parts\":[{\"ref\":\"BD-0004\"},[4,\"trade\"]]}" }
+      ]
+    },
+    {
+      "run": "order_card, no such order",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

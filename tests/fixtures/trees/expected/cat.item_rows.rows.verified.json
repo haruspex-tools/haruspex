@@ -1,0 +1,19 @@
+{
+  "procedure": "cat.item_rows",
+  "runs": [
+    {
+      "run": "item_rows",
+      "results": [
+        {
+          "columns": [{ "name": "id", "type": "int" }, { "name": "related", "type": "nvarchar(max)" }],
+          "rows": [
+            [-2147483648, null],
+            [7, "{\"id\":2147483647,\"title\":\"Trowel\",\"note\":\"Steel\",\"category\":\"Trowels\"}"],
+            [8, "{\"id\":7,\"title\":\"Hose\",\"category\":\"Garden\"}"],
+            [2147483647, "{\"id\":-2147483648,\"title\":\"ttttttttttttttttttté\",\"note\":\"nnnnnnnnnnnnnnnnnnnn\",\"category\":\"sssssssssssssssssssé\"}"]
+          ]
+        }
+      ]
+    }
+  ]
+}

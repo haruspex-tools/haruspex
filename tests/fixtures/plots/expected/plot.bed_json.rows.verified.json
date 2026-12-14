@@ -1,0 +1,29 @@
+{
+  "procedure": "plot.bed_json",
+  "runs": [
+    {
+      "run": "bed_json, a bed with sowings",
+      "results": [
+        { "json": "{\"name\":\"North\",\"soil\":\"clay\",\"sowings\":[{\"crop\":\"Leeks\",\"sown\":\"2026-03-01\"},{\"crop\":\"Beans\",\"sown\":\"2026-04-10\",\"harvested\":\"2026-07-20\"}]}" }
+      ]
+    },
+    {
+      "run": "bed_json, a bed with none",
+      "results": [
+        { "json": "{\"name\":\"South\",\"soil\":\"loam\"}" }
+      ]
+    },
+    {
+      "run": "bed_json, sand",
+      "results": [
+        { "json": "{\"name\":\"Shed side\",\"soil\":\"sand\",\"sowings\":[{\"crop\":\"Kale\",\"sown\":\"2026-05-01\",\"harvested\":\"2026-09-30\"}]}" }
+      ]
+    },
+    {
+      "run": "bed_json, no such bed",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

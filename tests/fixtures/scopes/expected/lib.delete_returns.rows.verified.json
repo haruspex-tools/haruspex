@@ -1,0 +1,29 @@
+{
+  "procedure": "lib.delete_returns",
+  "runs": [
+    {
+      "run": "delete_returns",
+      "results": [
+        {
+          "columns": [{ "name": "loan_id", "type": "int" }, { "name": "returned_on", "type": "date" }, { "name": "pages", "type": "smallint" }],
+          "rows": [
+            [1, "2026-10-10", 90],
+            [2, null, 150]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "delete_returns, a book of no page count",
+      "results": [
+        {
+          "columns": [{ "name": "loan_id", "type": "int" }, { "name": "returned_on", "type": "date" }, { "name": "pages", "type": "smallint" }],
+          "rows": [
+            [4, "2026-10-20", null],
+            [5, "2026-10-25", 90]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "procedure": "depot.recent_note",
+  "runs": [
+    {
+      "run": "recent_note",
+      "results": [
+        {
+          "columns": [{ "name": "procedure_name", "type": "nvarchar(128)" }, { "name": "message", "type": "nvarchar(200)" }],
+          "rows": [
+            ["depot.purge", "fragile"]
+          ]
+        }
+      ]
+    }
+  ]
+}

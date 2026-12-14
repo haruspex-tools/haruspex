@@ -1,0 +1,17 @@
+{
+  "procedure": "tallies.customer_counts",
+  "runs": [
+    {
+      "run": "customer_counts",
+      "results": [
+        {
+          "columns": [{ "name": "customer_id", "type": "int" }, { "name": "code", "type": "nvarchar(20)" }, { "name": "sales", "type": "int" }, { "name": "amount", "type": "decimal(38,2)" }],
+          "rows": [
+            [100, "C100", 2, 15.50],
+            [200, "C200", 1, 99.99]
+          ]
+        }
+      ]
+    }
+  ]
+}

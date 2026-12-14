@@ -1,0 +1,17 @@
+{
+  "procedure": "kennel.merge_two_actions",
+  "runs": [
+    {
+      "run": "merge_two_actions",
+      "results": [
+        {
+          "columns": [{ "name": "did", "type": "nvarchar(10)" }, { "name": "now", "type": "int" }, { "name": "before", "type": "int" }, { "name": "booked", "type": "int" }],
+          "rows": [
+            ["UPDATE", 4, 2, 4],
+            ["INSERT", 5, null, 5]
+          ]
+        }
+      ]
+    }
+  ]
+}

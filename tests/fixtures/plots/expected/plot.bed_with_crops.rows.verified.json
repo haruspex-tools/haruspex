@@ -1,0 +1,28 @@
+{
+  "procedure": "plot.bed_with_crops",
+  "runs": [
+    {
+      "run": "bed_with_crops, a bed with sowings",
+      "results": [
+        {
+          "columns": [{ "name": "name", "type": "nvarchar(40)" }, { "name": "crop", "type": "nvarchar(30)" }, { "name": "sown", "type": "date" }, { "name": "harvested", "type": "date" }],
+          "rows": [
+            ["North", "Leeks", "2026-03-01", null],
+            ["North", "Beans", "2026-04-10", "2026-07-20"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "bed_with_crops, a bed with none",
+      "results": [
+        {
+          "columns": [{ "name": "name", "type": "nvarchar(40)" }, { "name": "crop", "type": "nvarchar(30)" }, { "name": "sown", "type": "date" }, { "name": "harvested", "type": "date" }],
+          "rows": [
+            ["South", null, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

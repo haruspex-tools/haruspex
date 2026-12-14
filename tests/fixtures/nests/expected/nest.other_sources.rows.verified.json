@@ -1,0 +1,17 @@
+{
+  "procedure": "nest.other_sources",
+  "runs": [
+    {
+      "run": "other_sources",
+      "results": [
+        { "json": "[{\"order_id\":10,\"c\":[{\"line_count\":2,\"d\":[{\"first_sku\":\"A-1\",\"tag\":\"t\",\"v\":[{\"flag\":true}]}]}]},{\"order_id\":11,\"c\":[{\"line_count\":1,\"d\":[{\"first_sku\":\"B-2\",\"tag\":\"t\",\"v\":[{\"flag\":true}]}]}]},{\"order_id\":12,\"c\":[{\"d\":[{\"tag\":\"t\",\"v\":[{\"flag\":true}]}]}]}]" }
+      ]
+    },
+    {
+      "run": "other_sources, no orders",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

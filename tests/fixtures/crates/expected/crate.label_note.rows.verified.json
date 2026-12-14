@@ -1,0 +1,39 @@
+{
+  "procedure": "crate.label_note",
+  "runs": [
+    {
+      "run": "label_note",
+      "results": [
+        {
+          "columns": [{ "name": "style", "type": "nvarchar(4000)" }],
+          "rows": [
+            ["bold"]
+          ]
+        },
+        {
+          "columns": [{ "name": "text", "type": "nvarchar(4000)" }],
+          "rows": [
+            ["fragile"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "label_note, an empty object",
+      "results": [
+        {
+          "columns": [{ "name": "style", "type": "nvarchar(4000)" }],
+          "rows": [
+            [null]
+          ]
+        },
+        {
+          "columns": [{ "name": "text", "type": "nvarchar(4000)" }],
+          "rows": [
+            [null]
+          ]
+        }
+      ]
+    }
+  ]
+}

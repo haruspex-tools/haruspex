@@ -1,0 +1,16 @@
+{
+  "procedure": "depot.purge",
+  "runs": [
+    {
+      "run": "purge",
+      "results": [
+        {
+          "columns": [{ "name": "parts", "type": "bigint" }],
+          "rows": [
+            [2]
+          ]
+        }
+      ]
+    }
+  ]
+}

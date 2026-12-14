@@ -1,0 +1,29 @@
+{
+  "procedure": "lend.catalogue_summary",
+  "runs": [
+    {
+      "run": "catalogue_summary",
+      "results": [
+        {
+          "columns": [{ "name": "titles", "type": "bigint" }, { "name": "with_author", "type": "int" }, { "name": "last_name", "type": "nvarchar(60)" }],
+          "rows": [
+            [6, 5, "Tides"]
+          ]
+        },
+        { "json": "{\"members\":4,\"first_id\":1}" }
+      ]
+    },
+    {
+      "run": "catalogue_summary, an empty library",
+      "results": [
+        {
+          "columns": [{ "name": "titles", "type": "bigint" }, { "name": "with_author", "type": "int" }, { "name": "last_name", "type": "nvarchar(60)" }],
+          "rows": [
+            [0, 0, null]
+          ]
+        },
+        { "json": "{\"members\":0}" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "procedure": "lend.search_titles",
+  "runs": [
+    {
+      "run": "search_titles, no filter",
+      "results": [
+        {
+          "columns": [{ "name": "title_id", "type": "int" }, { "name": "name", "type": "nvarchar(60)" }, { "name": "author", "type": "nvarchar(60)" }, { "name": "genre", "type": "varchar(10)" }, { "name": "isbn", "type": "varchar(13)" }],
+          "rows": [
+            [1, "The Long Road", "A. Writer", "fiction", "9780000000011"],
+            [2, "Tides", "D. Poet", "fiction", null],
+            [3, "Stars", null, "science", "9780000000035"],
+            [4, "Old Kingdoms", "B. Scholar", "history", "9780000000042"],
+            [5, "Notes", "C. Nobody", null, "9780000000059"],
+            [6, "Short Road", "A. Writer", null, "9780000000066"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "search_titles, by author",
+      "results": [
+        {
+          "columns": [{ "name": "title_id", "type": "int" }, { "name": "name", "type": "nvarchar(60)" }, { "name": "author", "type": "nvarchar(60)" }, { "name": "genre", "type": "varchar(10)" }, { "name": "isbn", "type": "varchar(13)" }],
+          "rows": [
+            [1, "The Long Road", "A. Writer", "fiction", "9780000000011"],
+            [6, "Short Road", "A. Writer", null, "9780000000066"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "search_titles, by genre and name",
+      "results": [
+        {
+          "columns": [{ "name": "title_id", "type": "int" }, { "name": "name", "type": "nvarchar(60)" }, { "name": "author", "type": "nvarchar(60)" }, { "name": "genre", "type": "varchar(10)" }, { "name": "isbn", "type": "varchar(13)" }],
+          "rows": [
+            [1, "The Long Road", "A. Writer", "fiction", "9780000000011"],
+            [2, "Tides", "D. Poet", "fiction", null]
+          ]
+        }
+      ]
+    }
+  ]
+}

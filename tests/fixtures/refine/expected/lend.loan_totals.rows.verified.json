@@ -1,0 +1,31 @@
+{
+  "procedure": "lend.loan_totals",
+  "runs": [
+    {
+      "run": "loan_totals",
+      "results": [
+        {
+          "columns": [{ "name": "branch_id", "type": "int" }, { "name": "member_id", "type": "int" }, { "name": "loans", "type": "bigint" }],
+          "rows": [
+            [1, 1, 2],
+            [1, 3, 1],
+            [1, null, 3],
+            [2, 2, 1],
+            [2, 3, 1],
+            [2, null, 2],
+            [3, 2, 1],
+            [3, null, 1],
+            [null, null, 6]
+          ]
+        },
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "members", "type": "bigint" }],
+          "rows": [
+            [1, 1],
+            [null, 1]
+          ]
+        }
+      ]
+    }
+  ]
+}

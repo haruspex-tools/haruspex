@@ -1,0 +1,23 @@
+{
+  "procedure": "mart.customer_tree",
+  "runs": [
+    {
+      "run": "customer_tree",
+      "results": [
+        { "json": "[{\"id\":1,\"name\":\"Ada\",\"purchases\":[{\"id\":10,\"placed_on\":\"2026-10-01\",\"lines\":[{\"line_no\":1,\"quantity\":2},{\"line_no\":2,\"quantity\":1}]},{\"id\":11,\"placed_on\":\"2026-10-05\"}]},{\"id\":2,\"name\":\"Bo\"},{\"id\":3,\"name\":\"Cleo\",\"purchases\":[{\"id\":12,\"placed_on\":\"2026-10-03\",\"lines\":[{\"line_no\":1,\"quantity\":4}]},{\"id\":13,\"placed_on\":\"2026-09-20\",\"lines\":[{\"line_no\":1,\"quantity\":1}]}]}]" }
+      ]
+    },
+    {
+      "run": "customer_tree, no purchases",
+      "results": [
+        { "json": "[{\"id\":1,\"name\":\"Ada\"},{\"id\":2,\"name\":\"Bo\"},{\"id\":3,\"name\":\"Cleo\"}]" }
+      ]
+    },
+    {
+      "run": "customer_tree, no customers",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

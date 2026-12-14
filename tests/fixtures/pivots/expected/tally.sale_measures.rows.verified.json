@@ -1,0 +1,64 @@
+{
+  "procedure": "tally.sale_measures",
+  "runs": [
+    {
+      "run": "sale_measures",
+      "results": [
+        {
+          "columns": [{ "name": "region", "type": "varchar(10)" }, { "name": "mean_units", "type": "int" }],
+          "rows": [
+            [null, 8],
+            ["east", null],
+            ["north", 1],
+            ["south", 5]
+          ]
+        },
+        {
+          "columns": [{ "name": "region", "type": "varchar(10)" }, { "name": "mean_amount", "type": "decimal(38,6)" }],
+          "rows": [
+            [null, 3.000000],
+            ["east", null],
+            ["north", 10.500000],
+            ["south", 5.500000]
+          ]
+        },
+        {
+          "columns": [{ "name": "region", "type": "varchar(10)" }, { "name": "first_sold", "type": "date" }],
+          "rows": [
+            [null, "2025-03-01"],
+            ["east", null],
+            ["north", "2025-01-01"],
+            ["south", "2025-06-01"]
+          ]
+        },
+        {
+          "columns": [{ "name": "region", "type": "varchar(10)" }, { "name": "top_price", "type": "money" }],
+          "rows": [
+            [null, 8.0000],
+            ["east", null],
+            ["north", 1.0000],
+            ["south", 7.0000]
+          ]
+        },
+        {
+          "columns": [{ "name": "region", "type": "varchar(10)" }, { "name": "spread", "type": "float" }],
+          "rows": [
+            [null, null],
+            ["east", null],
+            ["north", null],
+            ["south", 2.8284271247461903e+000]
+          ]
+        },
+        {
+          "columns": [{ "name": "region", "type": "varchar(10)" }, { "name": "variance", "type": "float" }],
+          "rows": [
+            [null, 0.0000000000000000e+000],
+            ["east", null],
+            ["north", 0.0000000000000000e+000],
+            ["south", 4.0000000000000000e+000]
+          ]
+        }
+      ]
+    }
+  ]
+}

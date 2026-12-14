@@ -1,0 +1,21 @@
+{
+  "procedure": "tallies.sale_codes",
+  "runs": [
+    {
+      "run": "sale_codes",
+      "results": [
+        {
+          "columns": [{ "name": "", "type": "int" }, { "name": "customer_id", "type": "int" }],
+          "rows": [
+            [1, 100],
+            [2, 100],
+            [3, 200],
+            [1, 100],
+            [2, 100],
+            [3, 200]
+          ]
+        }
+      ]
+    }
+  ]
+}

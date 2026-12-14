@@ -1,0 +1,38 @@
+{
+  "procedure": "till.next_shift",
+  "runs": [
+    {
+      "run": "next_shift, every type",
+      "results": [
+        {
+          "columns": [{ "name": "opened_at", "type": "datetime2(0)" }, { "name": "day", "type": "date" }, { "name": "logged_at", "type": "datetime" }, { "name": "rota_slot", "type": "smalldatetime" }, { "name": "till_time", "type": "time(3)" }, { "name": "stamped_at", "type": "datetimeoffset(7)" }, { "name": "clocked_at", "type": "datetime2(7)" }],
+          "rows": [
+            ["2026-11-17T08:30:00", "2026-11-17", "2026-11-17T08:30:00.997", "2026-11-17T09:00:00", "09:30:00.125", "2026-11-17T08:30:00.1234567+05:30", "2026-11-17T08:30:00.1234567"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "next_shift, nulls",
+      "results": [
+        {
+          "columns": [{ "name": "opened_at", "type": "datetime2(0)" }, { "name": "day", "type": "date" }, { "name": "logged_at", "type": "datetime" }, { "name": "rota_slot", "type": "smalldatetime" }, { "name": "till_time", "type": "time(3)" }, { "name": "stamped_at", "type": "datetimeoffset(7)" }, { "name": "clocked_at", "type": "datetime2(7)" }],
+          "rows": [
+            [null, null, null, null, null, null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "next_shift, the opening alone",
+      "results": [
+        {
+          "columns": [{ "name": "opened_at", "type": "datetime2(0)" }, { "name": "day", "type": "date" }, { "name": "logged_at", "type": "datetime" }, { "name": "rota_slot", "type": "smalldatetime" }, { "name": "till_time", "type": "time(3)" }, { "name": "stamped_at", "type": "datetimeoffset(7)" }, { "name": "clocked_at", "type": "datetime2(7)" }],
+          "rows": [
+            ["0001-01-02T00:00:00", null, null, null, null, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

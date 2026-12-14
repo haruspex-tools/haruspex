@@ -1,0 +1,29 @@
+{
+  "procedure": "flow.region_report",
+  "runs": [
+    {
+      "run": "region_report",
+      "results": [
+        { "json": "[{\"id\":10,\"amount\":12.50,\"channel\":\"web\",\"region\":{\"code\":\"NTH\",\"name\":\"Northmoor\"}},{\"id\":11,\"amount\":0.00,\"channel\":\"store\",\"note\":\"returned the same day\",\"region\":{\"code\":\"NTH\",\"name\":\"Northmoor\"}},{\"id\":12,\"amount\":99.99,\"channel\":\"phone\",\"note\":\"Southgate\",\"region\":{\"code\":\"STH\",\"name\":\"Southgate\"}},{\"id\":13,\"amount\":5.00,\"channel\":\"web\",\"note\":\"gift wrap\",\"region\":{\"code\":\"STH\",\"name\":\"Southgate\"}},{\"id\":14,\"amount\":7.25,\"channel\":\"phone\"},{\"id\":15,\"amount\":3.10,\"channel\":\"store\"}]" }
+      ]
+    },
+    {
+      "run": "region_report, web only",
+      "results": [
+        { "json": "[{\"id\":10,\"amount\":12.50,\"channel\":\"web\",\"region\":{\"code\":\"NTH\",\"name\":\"Northmoor\"}},{\"id\":13,\"amount\":5.00,\"channel\":\"web\",\"note\":\"gift wrap\",\"region\":{\"code\":\"STH\",\"name\":\"Southgate\"}}]" }
+      ]
+    },
+    {
+      "run": "region_report, a sale in every region",
+      "results": [
+        { "json": "[{\"id\":10,\"amount\":12.50,\"channel\":\"web\",\"region\":{\"code\":\"NTH\",\"name\":\"Northmoor\"}},{\"id\":11,\"amount\":0.00,\"channel\":\"store\",\"note\":\"returned the same day\",\"region\":{\"code\":\"NTH\",\"name\":\"Northmoor\"}},{\"id\":12,\"amount\":99.99,\"channel\":\"phone\",\"note\":\"Southgate\",\"region\":{\"code\":\"STH\",\"name\":\"Southgate\"}},{\"id\":13,\"amount\":5.00,\"channel\":\"web\",\"note\":\"gift wrap\",\"region\":{\"code\":\"STH\",\"name\":\"Southgate\"}},{\"id\":14,\"amount\":7.25,\"channel\":\"phone\"},{\"id\":15,\"amount\":3.10,\"channel\":\"store\"},{\"id\":16,\"amount\":1.00,\"channel\":\"web\",\"region\":{\"code\":\"EST\",\"name\":\"Eastwick\"}},{\"id\":17,\"amount\":2.00,\"channel\":\"web\",\"region\":{\"code\":\"WST\",\"name\":\"Westerby\"}}]" }
+      ]
+    },
+    {
+      "run": "region_report, a channel with no sales",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "procedure": "bead.order_ids",
+  "runs": [
+    {
+      "run": "order_ids",
+      "results": [
+        {
+          "columns": [{ "name": "order_id", "type": "int" }, { "name": "line_ids", "type": "nvarchar(max)" }],
+          "rows": [
+            [1, "[10,11,12]"],
+            [2, "[]"],
+            [3, "[20]"],
+            [4, "[]"]
+          ]
+        }
+      ]
+    }
+  ]
+}

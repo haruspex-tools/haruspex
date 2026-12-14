@@ -1,0 +1,28 @@
+{
+  "procedure": "till.find_products",
+  "runs": [
+    {
+      "run": "find_products, by name",
+      "results": [
+        {
+          "columns": [{ "name": "product_id", "type": "int" }, { "name": "sku", "type": "char(8)" }, { "name": "name", "type": "nvarchar(40)" }, { "name": "label", "type": "varchar(20)" }],
+          "rows": [
+            [1, "TEA-0001", "Tea, loose", "tea"],
+            [2, "TEA-0002", "Tea bags", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "find_products, by name, code and label",
+      "results": [
+        {
+          "columns": [{ "name": "product_id", "type": "int" }, { "name": "sku", "type": "char(8)" }, { "name": "name", "type": "nvarchar(40)" }, { "name": "label", "type": "varchar(20)" }],
+          "rows": [
+            [1, "TEA-0001", "Tea, loose", "tea"]
+          ]
+        }
+      ]
+    }
+  ]
+}

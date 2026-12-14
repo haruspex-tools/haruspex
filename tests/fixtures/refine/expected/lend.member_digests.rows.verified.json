@@ -1,0 +1,19 @@
+{
+  "procedure": "lend.member_digests",
+  "runs": [
+    {
+      "run": "member_digests",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "digest", "type": "nvarchar(max)" }, { "name": "summary", "type": "nvarchar(max)" }],
+          "rows": [
+            [1, "{\"nickname\":\"Annie\",\"loans\":2}", "{\"nickname\":\"Annie\",\"loans\":2}"],
+            [2, "{\"loans\":0}", "{\"nickname\":null,\"loans\":0}"],
+            [3, "{\"loans\":0}", "{\"nickname\":null,\"loans\":0}"],
+            [4, "{\"nickname\":\"D\",\"loans\":0}", "{\"nickname\":\"D\",\"loans\":0}"]
+          ]
+        }
+      ]
+    }
+  ]
+}

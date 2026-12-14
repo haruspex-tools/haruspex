@@ -1,0 +1,54 @@
+{
+  "procedure": "tally.sales_by_year",
+  "runs": [
+    {
+      "run": "sales_by_year",
+      "results": [
+        {
+          "columns": [{ "name": "region", "type": "varchar(10)" }, { "name": "2025", "type": "decimal(38,2)" }, { "name": "2026", "type": "decimal(38,2)" }],
+          "rows": [
+            [null, 3.00, 7.00],
+            ["east", null, null],
+            ["north", 10.50, 20.00],
+            ["south", 11.00, null]
+          ]
+        },
+        {
+          "columns": [{ "name": "region", "type": "varchar(10)" }, { "name": "sales_2025", "type": "int" }, { "name": "sales_2026", "type": "int" }],
+          "rows": [
+            [null, 1, 1],
+            ["east", 0, 0],
+            ["north", 1, 1],
+            ["south", 2, 0]
+          ]
+        },
+        {
+          "columns": [{ "name": "region", "type": "varchar(10)" }, { "name": "sales_2025", "type": "bigint" }],
+          "rows": [
+            [null, 1],
+            ["east", 0],
+            ["north", 1],
+            ["south", 2]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sales_by_year, no sales",
+      "results": [
+        {
+          "columns": [{ "name": "region", "type": "varchar(10)" }, { "name": "2025", "type": "decimal(38,2)" }, { "name": "2026", "type": "decimal(38,2)" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "region", "type": "varchar(10)" }, { "name": "sales_2025", "type": "int" }, { "name": "sales_2026", "type": "int" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "region", "type": "varchar(10)" }, { "name": "sales_2025", "type": "bigint" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

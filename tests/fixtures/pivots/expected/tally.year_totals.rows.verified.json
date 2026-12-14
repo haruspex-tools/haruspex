@@ -1,0 +1,76 @@
+{
+  "procedure": "tally.year_totals",
+  "runs": [
+    {
+      "run": "year_totals",
+      "results": [
+        {
+          "columns": [{ "name": "2025", "type": "decimal(38,2)" }, { "name": "02025", "type": "decimal(38,2)" }, { "name": "2026", "type": "decimal(38,2)" }],
+          "rows": [
+            [24.50, 24.50, 27.00]
+          ]
+        },
+        {
+          "columns": [{ "name": "region", "type": "varchar(10)" }, { "name": "2026", "type": "decimal(9,2)" }],
+          "rows": [
+            [null, 7.00],
+            ["east", null],
+            ["north", 20.00],
+            ["south", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "year_totals, only 2026",
+      "results": [
+        {
+          "columns": [{ "name": "2025", "type": "decimal(38,2)" }, { "name": "02025", "type": "decimal(38,2)" }, { "name": "2026", "type": "decimal(38,2)" }],
+          "rows": [
+            [null, null, 27.00]
+          ]
+        },
+        {
+          "columns": [{ "name": "region", "type": "varchar(10)" }, { "name": "2026", "type": "decimal(9,2)" }],
+          "rows": [
+            [null, 7.00],
+            ["north", 20.00]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "year_totals, none in 2026",
+      "results": [
+        {
+          "columns": [{ "name": "2025", "type": "decimal(38,2)" }, { "name": "02025", "type": "decimal(38,2)" }, { "name": "2026", "type": "decimal(38,2)" }],
+          "rows": [
+            [24.50, 24.50, null]
+          ]
+        },
+        {
+          "columns": [{ "name": "region", "type": "varchar(10)" }, { "name": "2026", "type": "decimal(9,2)" }],
+          "rows": [
+            [null, null],
+            ["east", null],
+            ["north", null],
+            ["south", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "year_totals, no sales",
+      "results": [
+        {
+          "columns": [{ "name": "2025", "type": "decimal(38,2)" }, { "name": "02025", "type": "decimal(38,2)" }, { "name": "2026", "type": "decimal(38,2)" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "region", "type": "varchar(10)" }, { "name": "2026", "type": "decimal(9,2)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

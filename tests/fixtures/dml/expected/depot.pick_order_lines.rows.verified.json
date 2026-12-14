@@ -1,0 +1,38 @@
+{
+  "procedure": "depot.pick_order_lines",
+  "runs": [
+    {
+      "run": "pick_order_lines, cancelled",
+      "results": [
+        {
+          "columns": [{ "name": "order_id", "type": "int" }, { "name": "was", "type": "varchar(10)" }, { "name": "note", "type": "nvarchar(200)" }, { "name": "part_id", "type": "int" }, { "name": "qty", "type": "int" }],
+          "rows": [
+            [1, "cancelled", null, 1, 2]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "pick_order_lines, no note",
+      "results": [
+        {
+          "columns": [{ "name": "order_id", "type": "int" }, { "name": "was", "type": "varchar(10)" }, { "name": "note", "type": "nvarchar(200)" }, { "name": "part_id", "type": "int" }, { "name": "qty", "type": "int" }],
+          "rows": [
+            [1, "open", null, 1, 2]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "pick_order_lines, a note",
+      "results": [
+        {
+          "columns": [{ "name": "order_id", "type": "int" }, { "name": "was", "type": "varchar(10)" }, { "name": "note", "type": "nvarchar(200)" }, { "name": "part_id", "type": "int" }, { "name": "qty", "type": "int" }],
+          "rows": [
+            [2, "picked", "rush", 2, 1]
+          ]
+        }
+      ]
+    }
+  ]
+}

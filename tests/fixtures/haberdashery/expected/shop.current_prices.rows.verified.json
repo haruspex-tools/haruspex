@@ -1,0 +1,17 @@
+{
+  "procedure": "shop.current_prices",
+  "runs": [
+    {
+      "run": "current_prices",
+      "results": [
+        {
+          "columns": [{ "name": "sku", "type": "varchar(12)" }, { "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            ["BTN-HORN-18", 0.45],
+            ["RIB-SAT-25", 1.20]
+          ]
+        }
+      ]
+    }
+  ]
+}

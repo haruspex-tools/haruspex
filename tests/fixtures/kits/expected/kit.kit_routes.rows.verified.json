@@ -1,0 +1,23 @@
+{
+  "procedure": "kit.kit_routes",
+  "runs": [
+    {
+      "run": "kit_routes, every kit",
+      "results": [
+        { "json": "[{\"kit_id\":1,\"view_parts\":[{\"sku\":\"LN-01\",\"qty\":2},{\"sku\":\"LN-02-XL\",\"qty\":1},{\"sku\":\"LN\",\"qty\":255}],\"view_summary\":{\"name\":\"Lantern\",\"price\":24.50},\"inline_parts\":[{\"sku\":\"LN-01\"},{\"sku\":\"LN-02-XL\",\"colour\":\"deep green\"},{\"sku\":\"LN\",\"colour\":\"red\"}],\"sheet_parts\":[{\"sku\":\"LN-01\",\"qty\":2},{\"sku\":\"LN-02-XL\",\"qty\":1},{\"sku\":\"LN\",\"qty\":255}],\"cte_price\":{\"price\":24.50},\"derived_card\":{\"id\":1},\"into_summary\":{\"name\":\"Lantern\"}},{\"kit_id\":2,\"view_summary\":{\"name\":\"Empty box\",\"price\":0.00},\"cte_price\":{\"price\":0.00},\"derived_card\":{\"id\":2},\"into_summary\":{\"name\":\"Empty box\"}},{\"kit_id\":3,\"view_parts\":[{\"sku\":\"K3\",\"qty\":0}],\"view_summary\":{\"name\":\"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk\",\"price\":9999999.99},\"inline_parts\":[{\"sku\":\"K3\",\"colour\":\"blue\"}],\"sheet_parts\":[{\"sku\":\"K3\",\"qty\":0}],\"cte_price\":{\"price\":9999999.99},\"derived_card\":{\"id\":3},\"into_summary\":{\"name\":\"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk\"}},{\"kit_id\":4,\"view_summary\":{\"name\":\"Spare kit\",\"price\":1.00},\"sheet_parts\":[],\"cte_price\":{\"price\":1.00},\"derived_card\":{\"id\":4},\"into_summary\":{\"name\":\"Spare kit\"}}]" }
+      ]
+    },
+    {
+      "run": "kit_routes, a kit with no parts",
+      "results": [
+        { "json": "[{\"kit_id\":2,\"view_summary\":{\"name\":\"Empty box\",\"price\":0.00},\"cte_price\":{\"price\":0.00},\"derived_card\":{\"id\":2},\"into_summary\":{\"name\":\"Empty box\"}}]" }
+      ]
+    },
+    {
+      "run": "kit_routes, no kit",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

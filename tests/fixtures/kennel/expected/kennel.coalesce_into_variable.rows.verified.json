@@ -1,0 +1,27 @@
+{
+  "procedure": "kennel.coalesce_into_variable",
+  "runs": [
+    {
+      "run": "coalesce_into_variable, an owner of dogs",
+      "results": [
+        {
+          "columns": [{ "name": "dog_ids", "type": "nvarchar(max)" }],
+          "rows": [
+            ["[1,2,5]"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "coalesce_into_variable, an owner of none",
+      "results": [
+        {
+          "columns": [{ "name": "dog_ids", "type": "nvarchar(max)" }],
+          "rows": [
+            ["[]"]
+          ]
+        }
+      ]
+    }
+  ]
+}

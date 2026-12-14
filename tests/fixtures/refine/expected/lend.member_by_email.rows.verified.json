@@ -1,0 +1,45 @@
+{
+  "procedure": "lend.member_by_email",
+  "runs": [
+    {
+      "run": "member_by_email",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "name", "type": "nvarchar(60)" }, { "name": "email", "type": "varchar(80)" }, { "name": "nickname", "type": "nvarchar(20)" }],
+          "rows": [
+            [3, "Cy", "cy@example.test", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "member_by_email, with a nickname",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "name", "type": "nvarchar(60)" }, { "name": "email", "type": "varchar(80)" }, { "name": "nickname", "type": "nvarchar(20)" }],
+          "rows": [
+            [1, "Ann", "ann@example.test", "Annie"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "member_by_email, no such email",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "name", "type": "nvarchar(60)" }, { "name": "email", "type": "varchar(80)" }, { "name": "nickname", "type": "nvarchar(20)" }],
+          "rows": []
+        }
+      ]
+    },
+    {
+      "run": "member_by_email, null",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "name", "type": "nvarchar(60)" }, { "name": "email", "type": "varchar(80)" }, { "name": "nickname", "type": "nvarchar(20)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

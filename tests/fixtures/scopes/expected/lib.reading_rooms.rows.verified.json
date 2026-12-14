@@ -1,0 +1,16 @@
+{
+  "procedure": "lib.reading_rooms",
+  "runs": [
+    {
+      "run": "reading_rooms",
+      "results": [
+        {
+          "columns": [{ "name": "room_id", "type": "int" }, { "name": "seats", "type": "tinyint" }, { "name": "note", "type": "nvarchar(40)" }],
+          "rows": [
+            [1, 12, "Quiet"]
+          ]
+        }
+      ]
+    }
+  ]
+}

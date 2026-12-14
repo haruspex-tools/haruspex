@@ -1,0 +1,72 @@
+{
+  "procedure": "calls.daily_report",
+  "runs": [
+    {
+      "run": "daily_report",
+      "results": [
+        {
+          "columns": [{ "name": "oven_id", "type": "int" }, { "name": "label", "type": "nvarchar(20)" }, { "name": "rack_count", "type": "tinyint" }],
+          "rows": [
+            [1, "Deck", 4],
+            [2, "Rotary", null],
+            [3, "Convection", 2]
+          ]
+        },
+        {
+          "columns": [{ "name": "batch_id", "type": "int" }, { "name": "product", "type": "nvarchar(30)" }, { "name": "weight_g", "type": "int" }, { "name": "round_no", "type": "int" }],
+          "rows": [
+            [10, "Rye loaf", 800, 1],
+            [11, "Seeded roll", null, 1],
+            [12, "Brioche", 450, 1],
+            [13, "Baguette", 250, 1]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "daily_report, one day",
+      "results": [
+        {
+          "columns": [{ "name": "oven_id", "type": "int" }, { "name": "label", "type": "nvarchar(20)" }, { "name": "rack_count", "type": "tinyint" }],
+          "rows": [
+            [1, "Deck", 4],
+            [2, "Rotary", null],
+            [3, "Convection", 2]
+          ]
+        },
+        {
+          "columns": [{ "name": "batch_id", "type": "int" }, { "name": "product", "type": "nvarchar(30)" }, { "name": "weight_g", "type": "int" }, { "name": "round_no", "type": "int" }],
+          "rows": [
+            [12, "Brioche", 450, 1],
+            [13, "Baguette", 250, 1]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "daily_report, with placeholders",
+      "results": [
+        {
+          "columns": [{ "name": "oven_id", "type": "int" }, { "name": "label", "type": "nvarchar(20)" }, { "name": "rack_count", "type": "tinyint" }],
+          "rows": [
+            [1, "Deck", 4],
+            [2, "Rotary", null],
+            [3, "Convection", 2]
+          ]
+        },
+        {
+          "columns": [{ "name": "batch_id", "type": "int" }, { "name": "product", "type": "nvarchar(30)" }, { "name": "weight_g", "type": "int" }, { "name": "round_no", "type": "int" }],
+          "rows": [
+            [1, "Deck", null, null],
+            [2, "Rotary", null, null],
+            [3, "Convection", null, null],
+            [10, "Rye loaf", 800, 1],
+            [11, "Seeded roll", null, 1],
+            [12, "Brioche", 450, 1],
+            [13, "Baguette", 250, 1]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "procedure": "till.ring_up",
+  "runs": [
+    {
+      "run": "ring_up, nulls",
+      "results": [
+        {
+          "columns": [{ "name": "basket_id", "type": "bigint" }, { "name": "discount", "type": "tinyint" }, { "name": "gift", "type": "bit" }, { "name": "token", "type": "uniqueidentifier" }, { "name": "weight", "type": "real" }, { "name": "ratio", "type": "float" }],
+          "rows": [
+            [null, null, null, null, null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "ring_up, the least",
+      "results": [
+        {
+          "columns": [{ "name": "basket_id", "type": "bigint" }, { "name": "discount", "type": "tinyint" }, { "name": "gift", "type": "bit" }, { "name": "token", "type": "uniqueidentifier" }, { "name": "weight", "type": "real" }, { "name": "ratio", "type": "float" }],
+          "rows": [
+            [9007199254740993, 0, false, null, null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "ring_up, everything",
+      "results": [
+        {
+          "columns": [{ "name": "basket_id", "type": "bigint" }, { "name": "discount", "type": "tinyint" }, { "name": "gift", "type": "bit" }, { "name": "token", "type": "uniqueidentifier" }, { "name": "weight", "type": "real" }, { "name": "ratio", "type": "float" }],
+          "rows": [
+            [-9223372036854775808, 255, true, "0F8FAD5B-D9CB-469F-A165-70867728950E", 5.0000000000000000e-001, 1.0000000000000001e+300]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "procedure": "lib.sibling_subqueries",
+  "runs": [
+    {
+      "run": "sibling_subqueries",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "donated", "type": "nvarchar(80)" }, { "name": "first_loan", "type": "date" }],
+          "rows": [
+            [1, "Atlas", "2026-10-01"],
+            [2, null, "2026-10-05"],
+            [3, "Codex", "2026-10-07"],
+            [4, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

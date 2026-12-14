@@ -1,0 +1,17 @@
+{
+  "procedure": "nest.nested_documents",
+  "runs": [
+    {
+      "run": "nested_documents",
+      "results": [
+        { "json": "{\"tree\":[{\"order_id\":10,\"l\":[{\"sku\":\"A-1\"},{\"sku\":\"C-3\"}]},{\"order_id\":11,\"l\":[{\"sku\":\"B-2\"}]}],\"first_line_text\":\"{\\\"order_id\\\":10,\\\"l\\\":[{\\\"sku\\\":\\\"A-1\\\"}]}\",\"rooted\":{\"orders\":[{\"order_id\":10},{\"order_id\":11},{\"order_id\":12}]},\"unrooted\":[{\"order_id\":10},{\"order_id\":11},{\"order_id\":12}]}" }
+      ]
+    },
+    {
+      "run": "nested_documents, no orders",
+      "results": [
+        { "json": "{}" }
+      ]
+    }
+  ]
+}

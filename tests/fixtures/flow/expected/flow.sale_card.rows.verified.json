@@ -1,0 +1,42 @@
+{
+  "procedure": "flow.sale_card",
+  "runs": [
+    {
+      "run": "sale_card, with a note",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }, { "name": "channel", "type": "varchar(6)" }, { "name": "note", "type": "nvarchar(40)" }, { "name": "others_on_channel", "type": "bigint" }],
+          "rows": [
+            [13, 5.00, "web", "gift wrap", 1]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sale_card, without a note",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }, { "name": "channel", "type": "varchar(6)" }, { "name": "note", "type": "nvarchar(40)" }, { "name": "others_on_channel", "type": "bigint" }],
+          "rows": [
+            [12, 99.99, "phone", null, 1]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sale_card, no such sale",
+      "results": []
+    },
+    {
+      "run": "sale_card, the only sale on its channel",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }, { "name": "channel", "type": "varchar(6)" }, { "name": "note", "type": "nvarchar(40)" }, { "name": "others_on_channel", "type": "bigint" }],
+          "rows": [
+            [12, 99.99, "phone", null, 0]
+          ]
+        }
+      ]
+    }
+  ]
+}

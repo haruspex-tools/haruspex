@@ -1,0 +1,19 @@
+{
+  "procedure": "lib.shortlist_by_callee",
+  "runs": [
+    {
+      "run": "shortlist_by_callee",
+      "results": [
+        {
+          "columns": [{ "name": "book_id", "type": "int" }, { "name": "title", "type": "nvarchar(80)" }],
+          "rows": [
+            [10, "Atlas"],
+            [12, "Codex"],
+            [13, "Diary"],
+            [14, "Ephemeris"]
+          ]
+        }
+      ]
+    }
+  ]
+}

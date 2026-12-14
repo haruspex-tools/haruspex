@@ -1,0 +1,17 @@
+{
+  "procedure": "pay.reviews_by_book",
+  "runs": [
+    {
+      "run": "reviews_by_book",
+      "results": [
+        { "json": "[{\"bookId\":-2147483648,\"reviews\":[{\"id\":-2147483648,\"stars\":1,\"comment\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\\\"\\n\"}],\"comments\":{\"-2147483648\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\\\"\\n\"},\"commentList\":[\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\\\"\\n\"]},{\"bookId\":5,\"reviews\":[{\"id\":7,\"stars\":3,\"comment\":\"Fine.\"}],\"comments\":{\"7\":\"Fine.\"},\"commentList\":[\"Fine.\"]},{\"bookId\":2147483647,\"reviews\":[{\"id\":2147483647,\"stars\":5}],\"comments\":{\"2147483647\":null},\"commentList\":[]}]" }
+      ]
+    },
+    {
+      "run": "reviews_by_book, no reviews",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

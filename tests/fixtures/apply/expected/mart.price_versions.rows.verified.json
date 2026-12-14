@@ -1,0 +1,82 @@
+{
+  "procedure": "mart.price_versions",
+  "runs": [
+    {
+      "run": "price_versions, changed once",
+      "results": [
+        {
+          "columns": [{ "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [3.75],
+            [3.25]
+          ]
+        },
+        {
+          "columns": [{ "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [3.75],
+            [3.25]
+          ]
+        },
+        {
+          "columns": [{ "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [3.75],
+            [3.25]
+          ]
+        },
+        {
+          "columns": [{ "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [3.75],
+            [3.25]
+          ]
+        },
+        {
+          "columns": [{ "name": "product_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [101, 3.75],
+            [101, 3.25]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "price_versions, never changed",
+      "results": [
+        {
+          "columns": [{ "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [9.50]
+          ]
+        },
+        {
+          "columns": [{ "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [9.50]
+          ]
+        },
+        {
+          "columns": [{ "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [9.50]
+          ]
+        },
+        {
+          "columns": [{ "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [3.75],
+            [3.25]
+          ]
+        },
+        {
+          "columns": [{ "name": "product_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [100, 3.75],
+            [100, 3.25]
+          ]
+        }
+      ]
+    }
+  ]
+}

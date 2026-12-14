@@ -1,0 +1,27 @@
+{
+  "procedure": "depot.low_floor",
+  "runs": [
+    {
+      "run": "low_floor, null when declared",
+      "results": [
+        {
+          "columns": [{ "name": "part_id", "type": "int" }, { "name": "floor", "type": "int" }],
+          "rows": [
+            [1, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "low_floor, a value when declared",
+      "results": [
+        {
+          "columns": [{ "name": "part_id", "type": "int" }, { "name": "floor", "type": "int" }],
+          "rows": [
+            [1, 3]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "procedure": "kennel.merge_joined_source",
+  "runs": [
+    {
+      "run": "merge_joined_source",
+      "results": [
+        {
+          "columns": [{ "name": "did", "type": "nvarchar(10)" }, { "name": "booked", "type": "int" }, { "name": "dog", "type": "nvarchar(20)" }],
+          "rows": [
+            ["UPDATE", 4, "Biscuit"],
+            ["DELETE", null, null],
+            ["UPDATE", 2, "Moss"]
+          ]
+        }
+      ]
+    }
+  ]
+}

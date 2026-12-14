@@ -1,0 +1,38 @@
+{
+  "procedure": "depot.restock",
+  "runs": [
+    {
+      "run": "restock, one low part",
+      "results": [
+        {
+          "columns": [{ "name": "last_part", "type": "int" }, { "name": "last_qty", "type": "int" }, { "name": "last_shelf", "type": "nvarchar(10)" }],
+          "rows": [
+            [1, 3, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "restock, nothing low",
+      "results": [
+        {
+          "columns": [{ "name": "last_part", "type": "int" }, { "name": "last_qty", "type": "int" }, { "name": "last_shelf", "type": "nvarchar(10)" }],
+          "rows": [
+            [null, null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "restock, a shelved part last",
+      "results": [
+        {
+          "columns": [{ "name": "last_part", "type": "int" }, { "name": "last_qty", "type": "int" }, { "name": "last_shelf", "type": "nvarchar(10)" }],
+          "rows": [
+            [2, 1, "S1"]
+          ]
+        }
+      ]
+    }
+  ]
+}

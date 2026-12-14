@@ -1,0 +1,17 @@
+{
+  "procedure": "nest.dotted_keys",
+  "runs": [
+    {
+      "run": "dotted_keys",
+      "results": [
+        { "json": "[{\"order.id\":10,\"l\":[{\"line.sku\":\"A-1\"},{\"line.sku\":\"C-3\"}]},{\"order.id\":11,\"l\":[{\"line.sku\":\"B-2\"}]}]" }
+      ]
+    },
+    {
+      "run": "dotted_keys, no lines",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

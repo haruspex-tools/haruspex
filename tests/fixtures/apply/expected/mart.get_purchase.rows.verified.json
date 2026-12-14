@@ -1,0 +1,47 @@
+{
+  "procedure": "mart.get_purchase",
+  "runs": [
+    {
+      "run": "get_purchase, two lines",
+      "results": [
+        {
+          "columns": [{ "name": "purchase_id", "type": "int" }, { "name": "status", "type": "varchar(4)" }, { "name": "line_count", "type": "bigint" }, { "name": "top_price", "type": "decimal(9,2)" }, { "name": "first_title", "type": "nvarchar(80)" }],
+          "rows": [
+            [10, "open", 2, 9.50, "Plain mug"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "get_purchase, no lines",
+      "results": [
+        {
+          "columns": [{ "name": "purchase_id", "type": "int" }, { "name": "status", "type": "varchar(4)" }, { "name": "line_count", "type": "bigint" }, { "name": "top_price", "type": "decimal(9,2)" }, { "name": "first_title", "type": "nvarchar(80)" }],
+          "rows": [
+            [11, "paid", 0, null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "get_purchase, sent",
+      "results": [
+        {
+          "columns": [{ "name": "purchase_id", "type": "int" }, { "name": "status", "type": "varchar(4)" }, { "name": "line_count", "type": "bigint" }, { "name": "top_price", "type": "decimal(9,2)" }, { "name": "first_title", "type": "nvarchar(80)" }],
+          "rows": [
+            [13, "sent", 1, 12.00, "Tall jug"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "get_purchase, no such purchase",
+      "results": [
+        {
+          "columns": [{ "name": "purchase_id", "type": "int" }, { "name": "status", "type": "varchar(4)" }, { "name": "line_count", "type": "bigint" }, { "name": "top_price", "type": "decimal(9,2)" }, { "name": "first_title", "type": "nvarchar(80)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

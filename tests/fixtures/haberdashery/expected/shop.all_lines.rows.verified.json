@@ -1,0 +1,18 @@
+{
+  "procedure": "shop.all_lines",
+  "runs": [
+    {
+      "run": "all_lines",
+      "results": [
+        {
+          "columns": [{ "name": "line_id", "type": "int" }, { "name": "order_id", "type": "int" }, { "name": "sku", "type": "varchar(12)" }, { "name": "qty", "type": "int" }],
+          "rows": [
+            [10, 1, "RIB-SAT-25", 3],
+            [11, 1, "BTN-HORN-18", null],
+            [12, 2, "THR-COT-40", 1]
+          ]
+        }
+      ]
+    }
+  ]
+}

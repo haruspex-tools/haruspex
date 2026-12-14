@@ -1,0 +1,29 @@
+{
+  "procedure": "lend.get_member",
+  "runs": [
+    {
+      "run": "get_member, with a home branch",
+      "results": [
+        { "json": "{\"id\":1,\"name\":\"Ann\",\"nickname\":\"Annie\",\"email\":\"ann@example.test\",\"loans\":2,\"open_loans\":1,\"last_loan\":\"2026-10-01\",\"home\":{\"name\":\"Central\",\"city\":\"Riverton\"}}" }
+      ]
+    },
+    {
+      "run": "get_member, no email or home branch",
+      "results": [
+        { "json": "{\"id\":2,\"name\":\"Bob\",\"loans\":2,\"open_loans\":2,\"last_loan\":\"2026-11-01\"}" }
+      ]
+    },
+    {
+      "run": "get_member, never borrowed",
+      "results": [
+        { "json": "{\"id\":4,\"name\":\"Di\",\"nickname\":\"D\",\"email\":\"di@example.test\",\"loans\":0,\"open_loans\":0,\"home\":{\"name\":\"Hillside\",\"city\":\"Oakfield\"}}" }
+      ]
+    },
+    {
+      "run": "get_member, no such member",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

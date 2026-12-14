@@ -1,0 +1,19 @@
+{
+  "procedure": "rink.session_board",
+  "runs": [
+    {
+      "run": "session_board",
+      "results": [
+        { "json": "[{\"id\":1,\"kind\":\"public\",\"people\":[{\"name\":\"Ada\",\"skates\":2},{\"name\":\"Hal\",\"skates\":3}]},{\"id\":2,\"kind\":\"lesson\",\"people\":[{\"name\":\"Cy\"},{\"name\":\"Gus\",\"skates\":1}]},{\"id\":3,\"kind\":\"hockey\",\"people\":[{\"name\":\"Ada\"}]},{\"id\":4,\"kind\":\"public\"}]" },
+        { "json": "[{\"id\":1,\"reach\":{\"contact\":\"0700 111\"}},{\"id\":1,\"reach\":{\"contact\":\"ada@example.org\"}},{\"id\":2},{\"id\":2},{\"id\":3,\"reach\":{\"contact\":\"cy@example.org\"}},{\"id\":4},{\"id\":5,\"reach\":{\"contact\":\"eve@example.org\"}}]" }
+      ]
+    },
+    {
+      "run": "session_board, empty rink",
+      "results": [
+        { "json": null },
+        { "json": null }
+      ]
+    }
+  ]
+}

@@ -14,6 +14,8 @@
   <ItemGroup>
     <!-- Support both test projects use: finding the fixtures and running the emit-check npm package. -->
     <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+    <!-- The snapshot helper, for the rows recorded in each fixture's expected/ (RecordedRowsTests). -->
+    <Compile Include="..\Haruspex.Tests\Snapshotting\SnapshotStore.cs;..\Haruspex.Tests\Snapshotting\SnapshotOutcome.cs" LinkBase="Snapshotting" />
   </ItemGroup>
   <ItemGroup>
     <!-- The SDK's own C# compiler, which ClrAssembly runs to build the tests' .NET Framework assembly from source: no package. -->

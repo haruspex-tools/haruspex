@@ -1,0 +1,17 @@
+{
+  "procedure": "flow.org_chart",
+  "runs": [
+    {
+      "run": "org_chart",
+      "results": [
+        { "json": "[{\"id\":1,\"name\":\"Wren Calder\",\"lead\":\"Wren Calder\"},{\"id\":2,\"managerId\":1,\"name\":\"Ossie Brandt\",\"title\":\"Head of Making\",\"lead\":\"Head of Making\"},{\"id\":3,\"managerId\":2,\"name\":\"Tamsin Rook\"},{\"id\":4,\"managerId\":2,\"name\":\"Ilse Varga\",\"title\":\"Fitter\",\"lead\":\"Fitter\"},{\"id\":5,\"managerId\":1,\"name\":\"Noor Quill\",\"title\":\"Buyer\",\"lead\":\"Buyer\"}]" }
+      ]
+    },
+    {
+      "run": "org_chart, no employees",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

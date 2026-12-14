@@ -1,0 +1,17 @@
+{
+  "procedure": "vals.list_nested_with_nulls",
+  "runs": [
+    {
+      "run": "list_nested_with_nulls",
+      "results": [
+        { "json": "[{\"id\":-2147483648,\"when\":{\"day\":null,\"time\":null},\"meta\":{\"label\":\"lowest key\",\"code\":null},\"deep\":{\"inner\":{\"whole\":null,\"flag\":null},\"guid\":null},\"tags\":[{\"id\":-2147483648,\"name\":\"low\"}]},{\"id\":1,\"when\":{\"day\":\"2026-03-04\",\"time\":\"05:06:07\"},\"meta\":{\"label\":\"typical\",\"code\":\"AB   \"},\"deep\":{\"inner\":{\"whole\":42,\"flag\":true},\"guid\":\"C0FFEE00-1234-4ABC-8DEF-0123456789AB\"},\"tags\":[{\"id\":1,\"name\":\"red\",\"note\":\"bright\"},{\"id\":2,\"name\":\"blue\"}]},{\"id\":2,\"when\":{\"day\":\"9999-12-31\",\"time\":\"23:59:59\"},\"meta\":{\"label\":\"maxima: every type at its largest values\",\"code\":\"ABCDE\"},\"deep\":{\"inner\":{\"whole\":2147483647,\"flag\":true},\"guid\":\"FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF\"},\"tags\":[{\"id\":3,\"name\":\"gggggggggggggggggggg\",\"note\":\"pppppppppppppppppppppppppppppppppppppppp\"}]},{\"id\":3,\"when\":{\"day\":\"0001-01-01\",\"time\":\"00:00:00\"},\"meta\":{\"label\":\"minima\",\"code\":\"     \"},\"deep\":{\"inner\":{\"whole\":-2147483648,\"flag\":false},\"guid\":\"00000000-0000-0000-0000-000000000000\"},\"tags\":null},{\"id\":4,\"when\":{\"day\":\"2026-03-04\",\"time\":\"05:06:07\"},\"meta\":{\"label\":\"zero fractions and offsets\",\"code\":\"A    \"},\"deep\":{\"inner\":{\"whole\":0,\"flag\":false},\"guid\":\"C0FFEE00-1234-4ABC-8DEF-0123456789AB\"},\"tags\":null},{\"id\":5,\"when\":{\"day\":null,\"time\":null},\"meta\":{\"label\":\"nulls\",\"code\":null},\"deep\":{\"inner\":{\"whole\":null,\"flag\":null},\"guid\":null},\"tags\":null},{\"id\":6,\"when\":{\"day\":null,\"time\":\"05:06:07\"},\"meta\":{\"label\":\"partial\",\"code\":null},\"deep\":{\"inner\":{\"whole\":null,\"flag\":false},\"guid\":\"C0FFEE00-1234-4ABC-8DEF-0123456789AB\"},\"tags\":null},{\"id\":7,\"when\":{\"day\":\"2026-03-04\",\"time\":null},\"meta\":{\"label\":\"partial reversed\",\"code\":null},\"deep\":{\"inner\":{\"whole\":1,\"flag\":null},\"guid\":null},\"tags\":null},{\"id\":2147483647,\"when\":{\"day\":null,\"time\":null},\"meta\":{\"label\":\"highest key\",\"code\":null},\"deep\":{\"inner\":{\"whole\":null,\"flag\":null},\"guid\":null},\"tags\":[{\"id\":2147483647,\"name\":\"high\"}]}]" }
+      ]
+    },
+    {
+      "run": "list_nested_with_nulls, no samples",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

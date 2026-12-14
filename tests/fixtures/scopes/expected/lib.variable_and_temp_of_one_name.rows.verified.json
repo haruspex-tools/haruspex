@@ -1,0 +1,19 @@
+{
+  "procedure": "lib.variable_and_temp_of_one_name",
+  "runs": [
+    {
+      "run": "variable_and_temp_of_one_name",
+      "results": [
+        {
+          "columns": [{ "name": "variable_code", "type": "char(3)" }, { "name": "temp_code", "type": "varchar(10)" }, { "name": "label", "type": "nvarchar(20)" }],
+          "rows": [
+            ["new", "new", "Newly added"],
+            ["new", null, "Unsorted"],
+            ["old", "new", "Newly added"],
+            ["old", null, "Unsorted"]
+          ]
+        }
+      ]
+    }
+  ]
+}

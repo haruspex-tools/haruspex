@@ -1,0 +1,19 @@
+{
+  "procedure": "lib.loans_through_a_view",
+  "runs": [
+    {
+      "run": "loans_through_a_view",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "loans", "type": "bigint" }],
+          "rows": [
+            [1, 2],
+            [2, 1],
+            [3, 2],
+            [4, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "procedure": "transit.reach",
+  "runs": [
+    {
+      "run": "reach",
+      "results": [
+        {
+          "columns": [{ "name": "name", "type": "nvarchar(40)" }, { "name": "crossings", "type": "int" }],
+          "rows": [
+            ["Ashmoor", 1],
+            ["Ashmoor", 1],
+            ["Ashmoor", 2],
+            ["Brackwater", 1],
+            ["Brackwater", 2],
+            ["Cobble Quay", 1],
+            ["Dunmere", null],
+            ["Eelstone", null],
+            ["Fennick", null],
+            ["(network)", null]
+          ]
+        }
+      ]
+    }
+  ]
+}

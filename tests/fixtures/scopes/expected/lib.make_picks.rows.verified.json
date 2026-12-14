@@ -1,0 +1,21 @@
+{
+  "procedure": "lib.make_picks",
+  "runs": [
+    {
+      "run": "make_picks",
+      "results": [
+        {
+          "columns": [{ "name": "book_id", "type": "int" }, { "name": "title", "type": "nvarchar(80)" }],
+          "rows": [
+            [0, null],
+            [10, "Atlas"],
+            [11, "Bestiary"],
+            [12, "Codex"],
+            [13, "Diary"],
+            [14, "Ephemeris"]
+          ]
+        }
+      ]
+    }
+  ]
+}

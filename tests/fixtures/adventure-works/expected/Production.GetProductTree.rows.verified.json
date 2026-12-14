@@ -1,0 +1,29 @@
+{
+  "procedure": "Production.GetProductTree",
+  "runs": [
+    {
+      "run": "GetProductTree, three levels",
+      "results": [
+        { "json": "{\"id\":1,\"name\":\"Invented touring bike\",\"number\":\"BK-T001\",\"components\":[{\"quantity\":1.00,\"unit\":\"EA \",\"product\":{\"id\":2,\"name\":\"Invented frame\",\"number\":\"FR-T001\",\"standardCost\":310.0000},\"components\":[{\"quantity\":3.00,\"unit\":\"EA \",\"product\":{\"id\":4,\"name\":\"Invented tube\",\"number\":\"TU-T001\",\"standardCost\":1.1000}}]},{\"quantity\":2.00,\"unit\":\"EA \",\"product\":{\"id\":3,\"name\":\"Invented wheel\",\"number\":\"WH-T001\",\"standardCost\":45.2500},\"components\":[{\"quantity\":1.00,\"unit\":\"EA \",\"product\":{\"id\":4,\"name\":\"Invented tube\",\"number\":\"TU-T001\",\"standardCost\":1.1000}},{\"quantity\":36.00,\"unit\":\"EA \",\"product\":{\"id\":5,\"name\":\"Invented spoke\",\"number\":\"SP-T001\",\"standardCost\":0.0400}}]}]}" }
+      ]
+    },
+    {
+      "run": "GetProductTree, a component that costs nothing",
+      "results": [
+        { "json": "{\"id\":1,\"name\":\"Invented touring bike\",\"number\":\"BK-T001\",\"components\":[{\"quantity\":1.00,\"unit\":\"EA \",\"product\":{\"id\":2,\"name\":\"Invented frame\",\"number\":\"FR-T001\",\"standardCost\":310.0000},\"components\":[{\"quantity\":3.00,\"unit\":\"EA \",\"product\":{\"id\":4,\"name\":\"Invented tube\",\"number\":\"TU-T001\",\"standardCost\":1.1000}}]},{\"quantity\":2.00,\"unit\":\"EA \",\"product\":{\"id\":3,\"name\":\"Invented wheel\",\"number\":\"WH-T001\",\"standardCost\":45.2500},\"components\":[{\"quantity\":1.00,\"unit\":\"EA \",\"product\":{\"id\":4,\"name\":\"Invented tube\",\"number\":\"TU-T001\",\"standardCost\":1.1000}},{\"quantity\":36.00,\"unit\":\"EA \",\"product\":{\"id\":5,\"name\":\"Invented spoke\",\"number\":\"SP-T001\",\"standardCost\":0.0000}}]}]}" }
+      ]
+    },
+    {
+      "run": "GetProductTree, no components",
+      "results": [
+        { "json": "{\"id\":5,\"name\":\"Invented spoke\",\"number\":\"SP-T001\"}" }
+      ]
+    },
+    {
+      "run": "GetProductTree, no such product",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

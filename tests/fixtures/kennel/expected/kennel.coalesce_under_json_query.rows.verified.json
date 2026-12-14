@@ -1,0 +1,23 @@
+{
+  "procedure": "kennel.coalesce_under_json_query",
+  "runs": [
+    {
+      "run": "coalesce_under_json_query, an owner of dogs",
+      "results": [
+        { "json": "{\"dogs\":[{\"dog_id\":1,\"name\":\"Biscuit\"},{\"dog_id\":2,\"name\":\"Pepper\"},{\"dog_id\":5,\"name\":\"Juno\"}],\"dogs_by_case\":[{\"dog_id\":1,\"name\":\"Biscuit\"},{\"dog_id\":2,\"name\":\"Pepper\"},{\"dog_id\":5,\"name\":\"Juno\"}]}" }
+      ]
+    },
+    {
+      "run": "coalesce_under_json_query, an owner of none",
+      "results": [
+        { "json": "{\"dogs\":[]}" }
+      ]
+    },
+    {
+      "run": "coalesce_under_json_query, no owner",
+      "results": [
+        { "json": "{\"dogs\":[],\"dogs_by_case\":[]}" }
+      ]
+    }
+  ]
+}

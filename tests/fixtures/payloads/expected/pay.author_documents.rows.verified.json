@@ -1,0 +1,19 @@
+{
+  "procedure": "pay.author_documents",
+  "runs": [
+    {
+      "run": "author_documents",
+      "results": [
+        {
+          "columns": [{ "name": "id", "type": "int" }, { "name": "document", "type": "nvarchar(max)" }, { "name": "profile", "type": "json" }],
+          "rows": [
+            [-2147483648, "{\"name\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"bio\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\\n\"}", "{\"links\":[\"https:\/\/example.invalid\/a\"],\"since\":1999}"],
+            [3, "{\"name\":\"No Books Yet\",\"bio\":\"Writes \\\"slowly\\\".\"}", "[]"],
+            [4, "{\"name\":\"Quiet Author\",\"bio\":null}", "{}"],
+            [2147483647, "{\"name\":\"Short Name\",\"bio\":null}", null]
+          ]
+        }
+      ]
+    }
+  ]
+}

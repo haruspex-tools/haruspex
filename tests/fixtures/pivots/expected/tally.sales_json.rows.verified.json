@@ -1,0 +1,17 @@
+{
+  "procedure": "tally.sales_json",
+  "runs": [
+    {
+      "run": "sales_json",
+      "results": [
+        { "json": "[{\"y2025\":3.00,\"y2026\":7.00},{\"region\":\"east\"},{\"region\":\"north\",\"y2025\":10.50,\"y2026\":20.00},{\"region\":\"south\",\"y2025\":11.00}]" }
+      ]
+    },
+    {
+      "run": "sales_json, no sales",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

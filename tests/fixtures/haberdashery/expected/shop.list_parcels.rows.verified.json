@@ -1,0 +1,27 @@
+{
+  "procedure": "shop.list_parcels",
+  "runs": [
+    {
+      "run": "list_parcels",
+      "results": [
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "label", "type": "nvarchar(20)" }, { "name": "extras", "type": "xml" }],
+          "rows": [
+            [1, "Ribbons", "<weight_g>250<\/weight_g><fragile>0<\/fragile>"],
+            [2, null, null],
+            [3, "Buttons", "<weight_g>900<\/weight_g>"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "list_parcels, none",
+      "results": [
+        {
+          "columns": [{ "name": "parcel_id", "type": "int" }, { "name": "label", "type": "nvarchar(20)" }, { "name": "extras", "type": "xml" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

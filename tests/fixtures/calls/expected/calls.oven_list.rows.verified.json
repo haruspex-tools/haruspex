@@ -1,0 +1,18 @@
+{
+  "procedure": "calls.oven_list",
+  "runs": [
+    {
+      "run": "oven_list",
+      "results": [
+        {
+          "columns": [{ "name": "oven_id", "type": "int" }, { "name": "label", "type": "nvarchar(20)" }, { "name": "rack_count", "type": "tinyint" }],
+          "rows": [
+            [1, "Deck", 4],
+            [2, "Rotary", null],
+            [3, "Convection", 2]
+          ]
+        }
+      ]
+    }
+  ]
+}

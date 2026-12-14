@@ -1,0 +1,17 @@
+{
+  "procedure": "nest.rooted_tree",
+  "runs": [
+    {
+      "run": "rooted_tree",
+      "results": [
+        { "json": "{\"orders\":[{\"order_id\":10,\"l\":[{\"sku\":\"A-1\"},{\"sku\":\"C-3\"}]},{\"order_id\":11,\"l\":[{\"sku\":\"B-2\"}]}]}" }
+      ]
+    },
+    {
+      "run": "rooted_tree, no lines",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

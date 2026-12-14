@@ -1,0 +1,38 @@
+{
+  "procedure": "loom.get_pattern",
+  "runs": [
+    {
+      "run": "get_pattern, with notes",
+      "results": [
+        {
+          "columns": [{ "name": "pattern_id", "type": "int" }, { "name": "draft", "type": "xml" }, { "name": "notes", "type": "xml" }],
+          "rows": [
+            [1, "<draft shafts=\"4\" sett=\"12.5\" title=\"Twill\"><threading><end colour=\"indigo\"\/><end colour=\"white\"\/><\/threading><treadling\/><\/draft>", "<notes by=\"Ada\"\/>"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "get_pattern, empty notes",
+      "results": [
+        {
+          "columns": [{ "name": "pattern_id", "type": "int" }, { "name": "draft", "type": "xml" }, { "name": "notes", "type": "xml" }],
+          "rows": [
+            [2, "<draft\/>", ""]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "get_pattern, no notes",
+      "results": [
+        {
+          "columns": [{ "name": "pattern_id", "type": "int" }, { "name": "draft", "type": "xml" }, { "name": "notes", "type": "xml" }],
+          "rows": [
+            [3, "<draft shafts=\"2\"><threading><end\/><\/threading><\/draft>", null]
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "procedure": "lib.full_names",
+  "runs": [
+    {
+      "run": "full_names",
+      "results": [
+        {
+          "columns": [{ "name": "title", "type": "nvarchar(80)" }, { "name": "pages", "type": "smallint" }, { "name": "donor", "type": "nvarchar(40)" }, { "name": "loans", "type": "bigint" }],
+          "rows": [
+            ["Atlas", 320, "Ada", 1],
+            ["Codex", 90, "Cy", 2],
+            ["Diary", 150, "Ada", 1],
+            ["Ephemeris", 60, null, 0]
+          ]
+        }
+      ]
+    }
+  ]
+}

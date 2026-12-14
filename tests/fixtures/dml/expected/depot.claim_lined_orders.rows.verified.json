@@ -1,0 +1,37 @@
+{
+  "procedure": "depot.claim_lined_orders",
+  "runs": [
+    {
+      "run": "claim_lined_orders, no note",
+      "results": [
+        {
+          "columns": [{ "name": "order_id", "type": "int" }, { "name": "status", "type": "varchar(10)" }, { "name": "note", "type": "nvarchar(200)" }, { "name": "qty", "type": "int" }],
+          "rows": [
+            [1, "picked", null, 2]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "claim_lined_orders, two lines and a note",
+      "results": [
+        {
+          "columns": [{ "name": "order_id", "type": "int" }, { "name": "status", "type": "varchar(10)" }, { "name": "note", "type": "nvarchar(200)" }, { "name": "qty", "type": "int" }],
+          "rows": [
+            [1, "picked", null, 2],
+            [3, "picked", "no lines yet", 4]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "claim_lined_orders, none open",
+      "results": [
+        {
+          "columns": [{ "name": "order_id", "type": "int" }, { "name": "status", "type": "varchar(10)" }, { "name": "note", "type": "nvarchar(200)" }, { "name": "qty", "type": "int" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

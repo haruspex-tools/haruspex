@@ -1,0 +1,28 @@
+{
+  "procedure": "flow.region_sales",
+  "runs": [
+    {
+      "run": "region_sales",
+      "results": [
+        {
+          "columns": [{ "name": "region_id", "type": "int" }, { "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }, { "name": "note", "type": "nvarchar(40)" }],
+          "rows": [
+            [1, 10, 12.50, null],
+            [1, 11, 0.00, "returned the same day"],
+            [2, 12, 99.99, null],
+            [2, 13, 5.00, "gift wrap"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "region_sales, no sales",
+      "results": [
+        {
+          "columns": [{ "name": "region_id", "type": "int" }, { "name": "sale_id", "type": "int" }, { "name": "amount", "type": "decimal(9,2)" }, { "name": "note", "type": "nvarchar(40)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

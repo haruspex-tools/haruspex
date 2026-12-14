@@ -1,0 +1,31 @@
+{
+  "procedure": "loom.check_drafts",
+  "runs": [
+    {
+      "run": "check_drafts",
+      "results": [
+        {
+          "columns": [{ "name": "pattern_id", "type": "int" }, { "name": "checked_draft", "type": "xml" }, { "name": "card", "type": "xml" }, { "name": "draft", "type": "xml" }, { "name": "given_card", "type": "xml" }, { "name": "shafts", "type": "int" }],
+          "rows": [
+            [1, "<draft shafts=\"4\"\/>", "<card weaver=\"Ada\"\/>", "<draft shafts=\"8\"\/>", null, 4],
+            [2, "<draft\/>", null, "<draft shafts=\"8\"\/>", null, null],
+            [3, null, null, "<draft shafts=\"8\"\/>", null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "check_drafts, a card",
+      "results": [
+        {
+          "columns": [{ "name": "pattern_id", "type": "int" }, { "name": "checked_draft", "type": "xml" }, { "name": "card", "type": "xml" }, { "name": "draft", "type": "xml" }, { "name": "given_card", "type": "xml" }, { "name": "shafts", "type": "int" }],
+          "rows": [
+            [1, "<draft shafts=\"4\"\/>", "<card weaver=\"Ada\"\/>", "<draft shafts=\"8\"\/>", "<card weaver=\"Grace\"\/>", 4],
+            [2, "<draft\/>", null, "<draft shafts=\"8\"\/>", "<card weaver=\"Grace\"\/>", null],
+            [3, null, null, "<draft shafts=\"8\"\/>", "<card weaver=\"Grace\"\/>", null]
+          ]
+        }
+      ]
+    }
+  ]
+}

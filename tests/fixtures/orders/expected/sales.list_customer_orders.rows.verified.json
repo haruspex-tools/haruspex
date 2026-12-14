@@ -1,0 +1,17 @@
+{
+  "procedure": "sales.list_customer_orders",
+  "runs": [
+    {
+      "run": "list_customer_orders",
+      "results": [
+        { "json": "[{\"customerId\":1,\"name\":\"Ada Fenwick\",\"email\":\"ada@example.com\",\"address\":{\"region\":\"NW\"},\"orders\":[{\"id\":100,\"placedAt\":\"2026-01-05T09:30:00\",\"shippedAt\":\"2026-01-06T10:00:00Z\",\"total\":41.50},{\"id\":101,\"placedAt\":\"2026-01-07T11:00:00\",\"total\":0.00}]},{\"customerId\":2,\"name\":\"Bram Oddie\",\"email\":null,\"address\":{\"region\":null},\"orders\":[{\"id\":102,\"placedAt\":\"2026-01-31T23:59:59\",\"shippedAt\":\"2026-02-01T08:00:00-05:00\",\"total\":15.00}]},{\"customerId\":3,\"name\":\"Cleo Marsh\",\"email\":\"cleo@example.org\",\"address\":{\"region\":\"S \"},\"orders\":null}]" }
+      ]
+    },
+    {
+      "run": "list_customer_orders, no customers",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

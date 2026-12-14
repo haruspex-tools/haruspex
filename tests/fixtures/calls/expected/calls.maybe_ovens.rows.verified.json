@@ -1,0 +1,22 @@
+{
+  "procedure": "calls.maybe_ovens",
+  "runs": [
+    {
+      "run": "maybe_ovens, shown",
+      "results": [
+        {
+          "columns": [{ "name": "oven_id", "type": "int" }, { "name": "label", "type": "nvarchar(20)" }],
+          "rows": [
+            [1, "Deck"],
+            [2, "Rotary"],
+            [3, "Convection"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "maybe_ovens, not shown",
+      "results": []
+    }
+  ]
+}

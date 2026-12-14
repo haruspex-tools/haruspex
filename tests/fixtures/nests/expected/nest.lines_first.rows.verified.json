@@ -1,0 +1,17 @@
+{
+  "procedure": "nest.lines_first",
+  "runs": [
+    {
+      "run": "lines_first",
+      "results": [
+        { "json": "[{\"sku\":\"A-1\",\"o\":[{\"order_id\":10,\"n\":[{\"body\":\"fragile\"},{}]}]},{\"sku\":\"C-3\",\"o\":[{\"order_id\":10,\"n\":[{\"body\":\"fragile\"},{}]}]}]" }
+      ]
+    },
+    {
+      "run": "lines_first, no lines",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

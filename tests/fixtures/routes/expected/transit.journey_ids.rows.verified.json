@@ -1,0 +1,30 @@
+{
+  "procedure": "transit.journey_ids",
+  "runs": [
+    {
+      "run": "journey_ids from Ashmoor",
+      "results": [
+        {
+          "columns": [{ "name": "reached", "type": "nvarchar(1000)" }, { "name": "last_crossing", "type": "nvarchar(1000)" }, { "name": "cheapest_fare", "type": "decimal(5,2)" }, { "name": "mean_fare", "type": "decimal(38,6)" }],
+          "rows": [
+            ["{\"type\":\"node\",\"schema\":\"transit\",\"table\":\"stop\",\"id\":1}", "{\"type\":\"edge\",\"schema\":\"transit\",\"table\":\"crossing\",\"id\":0}", null, null],
+            ["{\"type\":\"node\",\"schema\":\"transit\",\"table\":\"stop\",\"id\":4}", "{\"type\":\"edge\",\"schema\":\"transit\",\"table\":\"crossing\",\"id\":3}", null, null],
+            ["{\"type\":\"node\",\"schema\":\"transit\",\"table\":\"stop\",\"id\":2}", "{\"type\":\"edge\",\"schema\":\"transit\",\"table\":\"crossing\",\"id\":1}", 3.75, 3.750000],
+            ["{\"type\":\"node\",\"schema\":\"transit\",\"table\":\"stop\",\"id\":3}", "{\"type\":\"edge\",\"schema\":\"transit\",\"table\":\"crossing\",\"id\":2}", 1.20, 2.475000]
+          ]
+        },
+        { "json": "[{\"reached\":{\"type\":\"node\",\"schema\":\"transit\",\"table\":\"stop\",\"id\":1},\"via\":\"Brackwater\"},{\"reached\":{\"type\":\"node\",\"schema\":\"transit\",\"table\":\"stop\",\"id\":4},\"via\":\"Eelstone\"},{\"reached\":{\"type\":\"node\",\"schema\":\"transit\",\"table\":\"stop\",\"id\":2},\"via\":\"Brackwater, Cobble Quay\"},{\"reached\":{\"type\":\"node\",\"schema\":\"transit\",\"table\":\"stop\",\"id\":3},\"via\":\"Brackwater, Cobble Quay, Dunmere\"}]" }
+      ]
+    },
+    {
+      "run": "journey_ids from Dunmere, none",
+      "results": [
+        {
+          "columns": [{ "name": "reached", "type": "nvarchar(1000)" }, { "name": "last_crossing", "type": "nvarchar(1000)" }, { "name": "cheapest_fare", "type": "decimal(5,2)" }, { "name": "mean_fare", "type": "decimal(38,6)" }],
+          "rows": []
+        },
+        { "json": null }
+      ]
+    }
+  ]
+}

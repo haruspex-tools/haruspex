@@ -1,0 +1,27 @@
+{
+  "procedure": "calls.search_batches",
+  "runs": [
+    {
+      "run": "search_batches",
+      "results": [
+        {
+          "columns": [{ "name": "batch_id", "type": "int" }, { "name": "product", "type": "nvarchar(30)" }, { "name": "weight_g", "type": "int" }],
+          "rows": [
+            [10, "Rye loaf", 800],
+            [11, "Seeded roll", null],
+            [12, "Brioche", 450]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "search_batches, no match",
+      "results": [
+        {
+          "columns": [{ "name": "batch_id", "type": "int" }, { "name": "product", "type": "nvarchar(30)" }, { "name": "weight_g", "type": "int" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "procedure": "cafe.guests_with_open_tab",
+  "runs": [
+    {
+      "run": "guests_with_open_tab",
+      "results": [
+        {
+          "columns": [{ "name": "guest_id", "type": "int" }, { "name": "name", "type": "nvarchar(40)" }, { "name": "open_tab_id", "type": "int" }, { "name": "opened_at", "type": "datetime2(0)" }],
+          "rows": [
+            [1, "Ada", 11, "2026-11-02T08:00:00"],
+            [2, "Bo", 12, "2026-11-03T12:00:00"],
+            [3, "Cy", null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "guests_with_open_tab, none open",
+      "results": [
+        {
+          "columns": [{ "name": "guest_id", "type": "int" }, { "name": "name", "type": "nvarchar(40)" }, { "name": "open_tab_id", "type": "int" }, { "name": "opened_at", "type": "datetime2(0)" }],
+          "rows": [
+            [1, "Ada", null, null],
+            [2, "Bo", null, null],
+            [3, "Cy", null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

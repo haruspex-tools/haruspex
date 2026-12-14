@@ -1,0 +1,17 @@
+{
+  "procedure": "bazaar.swap_tally_json",
+  "runs": [
+    {
+      "run": "swap_tally_json",
+      "results": [
+        { "json": "[{\"tally_id\":1,\"worth\":999999999999999999,\"share\":-999999999999999999,\"grade\":\"A\",\"mark\":\"z\",\"opened\":\"23:59:59.9999999\",\"logged\":\"9999-12-31T23:59:59.9999999+14:00\",\"counted\":\"9999-12-31T23:59:59.9999999\",\"weight\":3.4000000e+038},{\"tally_id\":2,\"worth\":12,\"share\":7,\"grade\":\"B\",\"mark\":\"q\",\"opened\":\"08:30:00\",\"logged\":\"2026-05-02T09:00:00+01:00\",\"counted\":\"2026-05-02T09:00:00.1234567\",\"weight\":1.5000000e+000}]" }
+      ]
+    },
+    {
+      "run": "swap_tally_json, no tallies",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

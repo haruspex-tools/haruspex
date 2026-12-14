@@ -1,0 +1,19 @@
+{
+  "procedure": "plot.unharvested",
+  "runs": [
+    {
+      "run": "unharvested",
+      "results": [
+        {
+          "columns": [{ "name": "name", "type": "nvarchar(40)" }, { "name": "crop", "type": "nvarchar(30)" }],
+          "rows": [
+            ["North", "Leeks"],
+            ["South", null],
+            ["Shed side", null],
+            ["Pond edge", null]
+          ]
+        }
+      ]
+    }
+  ]
+}

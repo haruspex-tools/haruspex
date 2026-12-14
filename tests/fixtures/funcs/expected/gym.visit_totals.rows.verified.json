@@ -1,0 +1,74 @@
+{
+  "procedure": "gym.visit_totals",
+  "runs": [
+    {
+      "run": "visit_totals, a member with timed visits",
+      "results": [
+        {
+          "columns": [{ "name": "plan_name", "type": "varchar(10)" }, { "name": "nicknames", "type": "nvarchar(4000)" }, { "name": "names", "type": "varchar(8000)" }, { "name": "ids", "type": "nvarchar(4000)" }],
+          "rows": [
+            ["basic", "annie,  cy , Ox", "Ann, Cyx, Xavex", "1|3|5"],
+            ["plus", null, "Bax, Dee", "2|4"]
+          ]
+        },
+        {
+          "columns": [{ "name": "minutes_list", "type": "varchar(8000)" }, { "name": "all_prefs", "type": "nvarchar(max)" }, { "name": "visitor_names", "type": "varchar(8000)" }],
+          "rows": [
+            ["60,45", "{\"locker\":\"L7\"};{\"locker\":\"L7\"};{\"locker\":\"L7\"}", "Ann,Ann,Ann"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "visit_totals, a member with untimed visits only",
+      "results": [
+        {
+          "columns": [{ "name": "plan_name", "type": "varchar(10)" }, { "name": "nicknames", "type": "nvarchar(4000)" }, { "name": "names", "type": "varchar(8000)" }, { "name": "ids", "type": "nvarchar(4000)" }],
+          "rows": [
+            ["basic", "annie,  cy , Ox", "Ann, Cyx, Xavex", "1|3|5"],
+            ["plus", null, "Bax, Dee", "2|4"]
+          ]
+        },
+        {
+          "columns": [{ "name": "minutes_list", "type": "varchar(8000)" }, { "name": "all_prefs", "type": "nvarchar(max)" }, { "name": "visitor_names", "type": "varchar(8000)" }],
+          "rows": [
+            [null, "{\"locker\":null};{\"locker\":null}", "Bax,Bax"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "visit_totals, a member without visits",
+      "results": [
+        {
+          "columns": [{ "name": "plan_name", "type": "varchar(10)" }, { "name": "nicknames", "type": "nvarchar(4000)" }, { "name": "names", "type": "varchar(8000)" }, { "name": "ids", "type": "nvarchar(4000)" }],
+          "rows": [
+            ["basic", "annie,  cy , Ox", "Ann, Cyx, Xavex", "1|3|5"],
+            ["plus", null, "Bax, Dee", "2|4"]
+          ]
+        },
+        {
+          "columns": [{ "name": "minutes_list", "type": "varchar(8000)" }, { "name": "all_prefs", "type": "nvarchar(max)" }, { "name": "visitor_names", "type": "varchar(8000)" }],
+          "rows": [
+            [null, null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "visit_totals, empty gym",
+      "results": [
+        {
+          "columns": [{ "name": "plan_name", "type": "varchar(10)" }, { "name": "nicknames", "type": "nvarchar(4000)" }, { "name": "names", "type": "varchar(8000)" }, { "name": "ids", "type": "nvarchar(4000)" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "minutes_list", "type": "varchar(8000)" }, { "name": "all_prefs", "type": "nvarchar(max)" }, { "name": "visitor_names", "type": "varchar(8000)" }],
+          "rows": [
+            [null, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

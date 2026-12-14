@@ -1,0 +1,38 @@
+{
+  "procedure": "loom.save_draft",
+  "runs": [
+    {
+      "run": "save_draft, with notes",
+      "results": [
+        {
+          "columns": [{ "name": "draft", "type": "xml" }, { "name": "shafts", "type": "tinyint" }, { "name": "has_notes", "type": "bit" }],
+          "rows": [
+            ["<draft shafts=\"8\"\/>", 8, true]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "save_draft, no notes",
+      "results": [
+        {
+          "columns": [{ "name": "draft", "type": "xml" }, { "name": "shafts", "type": "tinyint" }, { "name": "has_notes", "type": "bit" }],
+          "rows": [
+            ["<draft\/>", null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "save_draft, no draft",
+      "results": [
+        {
+          "columns": [{ "name": "draft", "type": "xml" }, { "name": "shafts", "type": "tinyint" }, { "name": "has_notes", "type": "bit" }],
+          "rows": [
+            [null, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

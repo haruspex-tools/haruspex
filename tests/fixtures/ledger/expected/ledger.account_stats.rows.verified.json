@@ -1,0 +1,80 @@
+{
+  "procedure": "ledger.account_stats",
+  "runs": [
+    {
+      "run": "account_stats, ordinary lines",
+      "results": [
+        {
+          "columns": [{ "name": "account_id", "type": "int" }, { "name": "avg_qty", "type": "int" }, { "name": "avg_units", "type": "int" }, { "name": "avg_delta", "type": "int" }, { "name": "avg_price", "type": "decimal(38,6)" }, { "name": "avg_rate", "type": "decimal(38,6)" }, { "name": "avg_discount", "type": "decimal(38,6)" }, { "name": "avg_fee", "type": "money" }, { "name": "avg_score", "type": "float" }, { "name": "avg_frac", "type": "decimal(38,38)" }, { "name": "sd_price", "type": "float" }, { "name": "sdp_rate", "type": "float" }, { "name": "var_fee", "type": "float" }, { "name": "varp_score", "type": "float" }, { "name": "var_weight", "type": "float" }],
+          "rows": [
+            [1, 2, 4, 2, 1.750000, 0.875000, 0.075000, 2.3333, 5.0000000000000000e-001, 0.12500000000000000000000000000000000000, 9.9906206013440428e+000, 6.2500000000000000e-001, 4.6333333333333336e+001, 1.0000000000000000e+000, 7.0312500000000000e+000],
+            [2, 2147483647, 255, 32767, 99999999999999999.990000, 9999999999999.999999, 9.999900, 922337203685477.5807, 3.4028234663852886e+038, 0.99999999999999999999999999999999999999, null, 0.0000000000000000e+000, null, 0.0000000000000000e+000, null],
+            [3, -2147483648, 0, -32768, -99999999999999999.990000, -9999999999999.999999, -9.999900, -922337203685477.5808, -3.4028234663852886e+038, -0.99999999999999999999999999999999999999, null, 0.0000000000000000e+000, null, 0.0000000000000000e+000, null],
+            [4, 1, 1, null, 1.500000, null, null, 1.5000, null, 0.05000000000000000000000000000000000000, 7.0710678118654757e-001, null, 5.0000000000000000e-001, null, 5.0000000000000000e-001]
+          ]
+        },
+        {
+          "columns": [{ "name": "avg_price", "type": "decimal(38,6)" }, { "name": "sd_price", "type": "float" }, { "name": "varp_units", "type": "float" }],
+          "rows": [
+            [1.750000, 9.9906206013440428e+000, 1.3555555555555555e+001]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "account_stats, one line",
+      "results": [
+        {
+          "columns": [{ "name": "account_id", "type": "int" }, { "name": "avg_qty", "type": "int" }, { "name": "avg_units", "type": "int" }, { "name": "avg_delta", "type": "int" }, { "name": "avg_price", "type": "decimal(38,6)" }, { "name": "avg_rate", "type": "decimal(38,6)" }, { "name": "avg_discount", "type": "decimal(38,6)" }, { "name": "avg_fee", "type": "money" }, { "name": "avg_score", "type": "float" }, { "name": "avg_frac", "type": "decimal(38,38)" }, { "name": "sd_price", "type": "float" }, { "name": "sdp_rate", "type": "float" }, { "name": "var_fee", "type": "float" }, { "name": "varp_score", "type": "float" }, { "name": "var_weight", "type": "float" }],
+          "rows": [
+            [1, 2, 4, 2, 1.750000, 0.875000, 0.075000, 2.3333, 5.0000000000000000e-001, 0.12500000000000000000000000000000000000, 9.9906206013440428e+000, 6.2500000000000000e-001, 4.6333333333333336e+001, 1.0000000000000000e+000, 7.0312500000000000e+000],
+            [2, 2147483647, 255, 32767, 99999999999999999.990000, 9999999999999.999999, 9.999900, 922337203685477.5807, 3.4028234663852886e+038, 0.99999999999999999999999999999999999999, null, 0.0000000000000000e+000, null, 0.0000000000000000e+000, null],
+            [3, -2147483648, 0, -32768, -99999999999999999.990000, -9999999999999.999999, -9.999900, -922337203685477.5808, -3.4028234663852886e+038, -0.99999999999999999999999999999999999999, null, 0.0000000000000000e+000, null, 0.0000000000000000e+000, null],
+            [4, 1, 1, null, 1.500000, null, null, 1.5000, null, 0.05000000000000000000000000000000000000, 7.0710678118654757e-001, null, 5.0000000000000000e-001, null, 5.0000000000000000e-001]
+          ]
+        },
+        {
+          "columns": [{ "name": "avg_price", "type": "decimal(38,6)" }, { "name": "sd_price", "type": "float" }, { "name": "varp_units", "type": "float" }],
+          "rows": [
+            [99999999999999999.990000, null, 0.0000000000000000e+000]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "account_stats, no lines",
+      "results": [
+        {
+          "columns": [{ "name": "account_id", "type": "int" }, { "name": "avg_qty", "type": "int" }, { "name": "avg_units", "type": "int" }, { "name": "avg_delta", "type": "int" }, { "name": "avg_price", "type": "decimal(38,6)" }, { "name": "avg_rate", "type": "decimal(38,6)" }, { "name": "avg_discount", "type": "decimal(38,6)" }, { "name": "avg_fee", "type": "money" }, { "name": "avg_score", "type": "float" }, { "name": "avg_frac", "type": "decimal(38,38)" }, { "name": "sd_price", "type": "float" }, { "name": "sdp_rate", "type": "float" }, { "name": "var_fee", "type": "float" }, { "name": "varp_score", "type": "float" }, { "name": "var_weight", "type": "float" }],
+          "rows": [
+            [1, 2, 4, 2, 1.750000, 0.875000, 0.075000, 2.3333, 5.0000000000000000e-001, 0.12500000000000000000000000000000000000, 9.9906206013440428e+000, 6.2500000000000000e-001, 4.6333333333333336e+001, 1.0000000000000000e+000, 7.0312500000000000e+000],
+            [2, 2147483647, 255, 32767, 99999999999999999.990000, 9999999999999.999999, 9.999900, 922337203685477.5807, 3.4028234663852886e+038, 0.99999999999999999999999999999999999999, null, 0.0000000000000000e+000, null, 0.0000000000000000e+000, null],
+            [3, -2147483648, 0, -32768, -99999999999999999.990000, -9999999999999.999999, -9.999900, -922337203685477.5808, -3.4028234663852886e+038, -0.99999999999999999999999999999999999999, null, 0.0000000000000000e+000, null, 0.0000000000000000e+000, null],
+            [4, 1, 1, null, 1.500000, null, null, 1.5000, null, 0.05000000000000000000000000000000000000, 7.0710678118654757e-001, null, 5.0000000000000000e-001, null, 5.0000000000000000e-001]
+          ]
+        },
+        {
+          "columns": [{ "name": "avg_price", "type": "decimal(38,6)" }, { "name": "sd_price", "type": "float" }, { "name": "varp_units", "type": "float" }],
+          "rows": [
+            [null, null, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "account_stats, empty ledger",
+      "results": [
+        {
+          "columns": [{ "name": "account_id", "type": "int" }, { "name": "avg_qty", "type": "int" }, { "name": "avg_units", "type": "int" }, { "name": "avg_delta", "type": "int" }, { "name": "avg_price", "type": "decimal(38,6)" }, { "name": "avg_rate", "type": "decimal(38,6)" }, { "name": "avg_discount", "type": "decimal(38,6)" }, { "name": "avg_fee", "type": "money" }, { "name": "avg_score", "type": "float" }, { "name": "avg_frac", "type": "decimal(38,38)" }, { "name": "sd_price", "type": "float" }, { "name": "sdp_rate", "type": "float" }, { "name": "var_fee", "type": "float" }, { "name": "varp_score", "type": "float" }, { "name": "var_weight", "type": "float" }],
+          "rows": []
+        },
+        {
+          "columns": [{ "name": "avg_price", "type": "decimal(38,6)" }, { "name": "sd_price", "type": "float" }, { "name": "varp_units", "type": "float" }],
+          "rows": [
+            [null, null, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

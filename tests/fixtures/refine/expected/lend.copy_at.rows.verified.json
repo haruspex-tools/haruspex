@@ -1,0 +1,47 @@
+{
+  "procedure": "lend.copy_at",
+  "runs": [
+    {
+      "run": "copy_at, shelved",
+      "results": [
+        {
+          "columns": [{ "name": "branch_id", "type": "int" }, { "name": "copy_no", "type": "int" }, { "name": "shelf", "type": "varchar(8)" }, { "name": "title", "type": "nvarchar(60)" }, { "name": "author", "type": "nvarchar(60)" }],
+          "rows": [
+            [1, 1, "A1", "The Long Road", "A. Writer"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "copy_at, no author",
+      "results": [
+        {
+          "columns": [{ "name": "branch_id", "type": "int" }, { "name": "copy_no", "type": "int" }, { "name": "shelf", "type": "varchar(8)" }, { "name": "title", "type": "nvarchar(60)" }, { "name": "author", "type": "nvarchar(60)" }],
+          "rows": [
+            [2, 1, "B7", "Stars", null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "copy_at, no shelf",
+      "results": [
+        {
+          "columns": [{ "name": "branch_id", "type": "int" }, { "name": "copy_no", "type": "int" }, { "name": "shelf", "type": "varchar(8)" }, { "name": "title", "type": "nvarchar(60)" }, { "name": "author", "type": "nvarchar(60)" }],
+          "rows": [
+            [1, 2, null, "Tides", "D. Poet"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "copy_at, no such copy",
+      "results": [
+        {
+          "columns": [{ "name": "branch_id", "type": "int" }, { "name": "copy_no", "type": "int" }, { "name": "shelf", "type": "varchar(8)" }, { "name": "title", "type": "nvarchar(60)" }, { "name": "author", "type": "nvarchar(60)" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

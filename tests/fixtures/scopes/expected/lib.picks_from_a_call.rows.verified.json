@@ -1,0 +1,21 @@
+{
+  "procedure": "lib.picks_from_a_call",
+  "runs": [
+    {
+      "run": "picks_from_a_call",
+      "results": [
+        {
+          "columns": [{ "name": "book_id", "type": "int" }, { "name": "title", "type": "nvarchar(80)" }],
+          "rows": [
+            [0, null],
+            [10, "Atlas"],
+            [11, "Bestiary"],
+            [12, "Codex"],
+            [13, "Diary"],
+            [14, "Ephemeris"]
+          ]
+        }
+      ]
+    }
+  ]
+}

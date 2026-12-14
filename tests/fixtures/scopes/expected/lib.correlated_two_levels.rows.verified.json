@@ -1,0 +1,19 @@
+{
+  "procedure": "lib.correlated_two_levels",
+  "runs": [
+    {
+      "run": "correlated_two_levels",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "own_book_borrowed", "type": "nvarchar(80)" }],
+          "rows": [
+            [1, "Diary"],
+            [2, null],
+            [3, "Codex"],
+            [4, null]
+          ]
+        }
+      ]
+    }
+  ]
+}

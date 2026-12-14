@@ -1,0 +1,36 @@
+{
+  "procedure": "loom.list_ends",
+  "runs": [
+    {
+      "run": "list_ends",
+      "results": [
+        {
+          "columns": [{ "name": "colour", "type": "nvarchar(20)" }],
+          "rows": [
+            ["red"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "list_ends, no draft",
+      "results": [
+        {
+          "columns": [{ "name": "colour", "type": "nvarchar(20)" }],
+          "rows": []
+        }
+      ]
+    },
+    {
+      "run": "list_ends, an end with no colour",
+      "results": [
+        {
+          "columns": [{ "name": "colour", "type": "nvarchar(20)" }],
+          "rows": [
+            [null]
+          ]
+        }
+      ]
+    }
+  ]
+}

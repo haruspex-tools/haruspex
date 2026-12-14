@@ -1,0 +1,19 @@
+{
+  "procedure": "lib.unqualified_two_levels_out",
+  "runs": [
+    {
+      "run": "unqualified_two_levels_out",
+      "results": [
+        {
+          "columns": [{ "name": "member_id", "type": "int" }, { "name": "borrower_email", "type": "varchar(80)" }, { "name": "donated", "type": "nvarchar(80)" }, { "name": "any_title", "type": "nvarchar(80)" }],
+          "rows": [
+            [1, "ada@example.test", "Atlas", "Atlas"],
+            [2, null, null, "Atlas"],
+            [3, "cy@example.test", "Codex", "Atlas"],
+            [4, null, null, "Atlas"]
+          ]
+        }
+      ]
+    }
+  ]
+}

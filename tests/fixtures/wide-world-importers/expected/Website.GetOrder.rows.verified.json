@@ -1,0 +1,23 @@
+{
+  "procedure": "Website.GetOrder",
+  "runs": [
+    {
+      "run": "GetOrder, with lines",
+      "results": [
+        { "json": "{\"id\":1,\"orderDate\":\"2026-11-02\",\"expectedDelivery\":\"2026-11-03\",\"purchaseOrderNumber\":\"PO-1001\",\"salesperson\":{\"name\":\"Ada Fenwick\",\"email\":\"ada@example.com\"},\"lines\":[{\"description\":\"Invented mug (blue)\",\"quantity\":3,\"unitPrice\":13.00,\"stockItem\":{\"name\":\"Invented mug (blue)\",\"brand\":\"Invented Brand\",\"chilled\":false}},{\"description\":\"Invented chocolate frogs 250g\",\"quantity\":48,\"stockItem\":{\"name\":\"Invented chocolate frogs 250g\",\"chilled\":true}}]}" }
+      ]
+    },
+    {
+      "run": "GetOrder, with no lines",
+      "results": [
+        { "json": "{\"id\":2,\"orderDate\":\"2026-11-04\",\"expectedDelivery\":\"2026-11-05\",\"salesperson\":{\"name\":\"Bram Ostrander\"}}" }
+      ]
+    },
+    {
+      "run": "GetOrder, no such order",
+      "results": [
+        { "json": null }
+      ]
+    }
+  ]
+}

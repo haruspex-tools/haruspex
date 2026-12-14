@@ -1,0 +1,30 @@
+{
+  "procedure": "library.title_or_name",
+  "runs": [
+    {
+      "run": "title_or_name, readers",
+      "results": [
+        {
+          "columns": [{ "name": "label", "type": "nvarchar(60)" }],
+          "rows": [
+            ["Ada Reed"],
+            ["Tomas Field"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "title_or_name, books",
+      "results": [
+        {
+          "columns": [{ "name": "label", "type": "nvarchar(200)" }],
+          "rows": [
+            ["A Field Guide to Moths"],
+            ["Knots for Sailors"],
+            ["The Long Winter Garden"]
+          ]
+        }
+      ]
+    }
+  ]
+}

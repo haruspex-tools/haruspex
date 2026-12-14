@@ -1,0 +1,27 @@
+{
+  "procedure": "cafe.open_tabs_payload",
+  "runs": [
+    {
+      "run": "open_tabs_payload",
+      "results": [
+        {
+          "columns": [{ "name": "open_tabs", "type": "nvarchar(max)" }],
+          "rows": [
+            ["[{\"tab_id\":11,\"opened_at\":\"2026-11-02T08:00:00\"},{\"tab_id\":12,\"opened_at\":\"2026-11-03T12:00:00\"}]"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "open_tabs_payload, none open",
+      "results": [
+        {
+          "columns": [{ "name": "open_tabs", "type": "nvarchar(max)" }],
+          "rows": [
+            [null]
+          ]
+        }
+      ]
+    }
+  ]
+}

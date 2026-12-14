@@ -1,0 +1,42 @@
+{
+  "procedure": "mart.customer_activity",
+  "runs": [
+    {
+      "run": "customer_activity",
+      "results": [
+        {
+          "columns": [{ "name": "customer_id", "type": "int" }, { "name": "contact", "type": "varchar(100)" }, { "name": "purchases", "type": "bigint" }, { "name": "last_placed", "type": "date" }],
+          "rows": [
+            [1, "ada@example.test", 2, "2026-10-05"],
+            [2, null, 0, null],
+            [3, null, 0, null]
+          ]
+        },
+        {
+          "columns": [{ "name": "customer_id", "type": "int" }, { "name": "last_placed", "type": "date" }],
+          "rows": [
+            [1, "2026-10-05"],
+            [3, "2026-10-03"]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "customer_activity, no purchases",
+      "results": [
+        {
+          "columns": [{ "name": "customer_id", "type": "int" }, { "name": "contact", "type": "varchar(100)" }, { "name": "purchases", "type": "bigint" }, { "name": "last_placed", "type": "date" }],
+          "rows": [
+            [1, "ada@example.test", 0, null],
+            [2, null, 0, null],
+            [3, null, 0, null]
+          ]
+        },
+        {
+          "columns": [{ "name": "customer_id", "type": "int" }, { "name": "last_placed", "type": "date" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

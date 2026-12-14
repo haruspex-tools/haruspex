@@ -1,0 +1,18 @@
+{
+  "procedure": "library.all_books",
+  "runs": [
+    {
+      "run": "all_books",
+      "results": [
+        {
+          "columns": [{ "name": "book_id", "type": "int" }, { "name": "title", "type": "nvarchar(200)" }, { "name": "shelf_mark", "type": "nvarchar(12)" }, { "name": "pages", "type": "int" }],
+          "rows": [
+            [1, "A Field Guide to Moths", "B-12", 312],
+            [2, "Knots for Sailors", null, null],
+            [3, "The Long Winter Garden", "C-03", 188]
+          ]
+        }
+      ]
+    }
+  ]
+}

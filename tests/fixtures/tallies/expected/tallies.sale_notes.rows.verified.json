@@ -1,0 +1,18 @@
+{
+  "procedure": "tallies.sale_notes",
+  "runs": [
+    {
+      "run": "sale_notes, a note and none",
+      "results": [
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "", "type": "nvarchar(41)" }, { "name": "amount", "type": "decimal(9,2)" }],
+          "rows": [
+            [1, "gift.", 12.50],
+            [2, null, 3.00],
+            [3, "trade.", 99.99]
+          ]
+        }
+      ]
+    }
+  ]
+}
