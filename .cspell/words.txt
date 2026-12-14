@@ -15,6 +15,7 @@ asymkeyproperty
 certencoded
 certprivatekey
 certproperty
+changetable
 charindex
 checkident
 clob

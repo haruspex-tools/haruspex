@@ -72,6 +72,8 @@ public sealed class QueryScope
                     Collect(parenthesis.Join);
                     break;
                 default:
+                    foreach (var inside in DmlTarget.NamedInside(r))
+                        Collect(inside);
                     leaves.Add(r);
                     break;
             }

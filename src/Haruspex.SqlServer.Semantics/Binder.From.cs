@@ -602,7 +602,10 @@ public sealed partial class Binder
                 sources.Add(new BoundSource(named.Alias?.Value ?? named.SchemaObject.BaseIdentifier.Value, new UnresolvedTarget(why), null, named));
                 break;
             default:
-                sources.Add(new BoundSource((reference as TableReferenceWithAlias)?.Alias?.Value, new UnresolvedTarget(why), null, reference));
+                // A table inside it whose name the query can use, for the same reason, and then the source itself.
+                foreach (var inside in DmlTarget.NamedInside(reference))
+                    AddUnresolved(sources, inside, why);
+                sources.Add(new BoundSource(reference is TableReferenceWithAlias aliased ? DmlTarget.Alias(aliased) : null, new UnresolvedTarget(why), null, reference));
                 break;
         }
     }

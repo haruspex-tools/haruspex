@@ -134,10 +134,41 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
 
     /// <summary>The name a source's columns are qualified by: its alias, or its own name without one.</summary>
     public static string? Alias(TableReferenceWithAlias source) =>
-        source is null ? throw new ArgumentNullException(nameof(source)) :
-        source.Alias?.Value ?? (source as NamedTableReference)?.SchemaObject.BaseIdentifier.Value ?? (source as VariableTableReference)?.Variable.Name;
+        source is null ? throw new ArgumentNullException(nameof(source)) : source.Alias?.Value ?? source switch
+        {
+            NamedTableReference named => named.SchemaObject.BaseIdentifier.Value,
+            VariableTableReference variable => variable.Variable.Name,
 
-    /// <summary>The sources of a FROM clause, through its joins.</summary>
+            // ::fn_name(…) is known by its function's name (observed: A_source_not_modelled_has_the_names_it_puts_in_scope).
+            // A table of OPENDATASOURCE and a semantic search were not observed, since neither runs on the servers the tests use. They
+            // are named as a linked server's table and a full-text search are, which only makes unknown what would else be read beyond them.
+            BuiltInFunctionTableReference function => function.Name.Value,
+            AdHocTableReference adHoc => adHoc.Object?.SchemaObjectName?.BaseIdentifier?.Value,
+            SemanticTableReference semantic => semantic.TableName.BaseIdentifier.Value,
+            _ => null,
+        };
+
+    /// <summary>
+    /// The table references written inside a source of another kind whose names the query can use, as it can a join's sides: the
+    /// join in <c>{oj …}</c>, and the table <c>PREDICT</c> and <c>VECTOR_SEARCH</c> read. One left out would have its columns read from
+    /// an enclosing query's source of the same name (observed: A_source_not_modelled_has_the_names_it_puts_in_scope). The other
+    /// sources that hold a table hide its name: <c>PIVOT</c>, <c>UNPIVOT</c>, <c>CHANGETABLE</c> and a derived table.
+    /// </summary>
+    /// <param name="reference">The source.</param>
+    public static IReadOnlyList<TableReference> NamedInside(TableReference reference) => reference switch
+    {
+        OdbcQualifiedJoinTableReference odbc => [odbc.TableReference],
+        PredictTableReference predict => [predict.DataSource],
+        VectorSearchTableReference search => [search.Table],
+        _ => [],
+    };
+
+    /// <summary>
+    /// The sources of a FROM clause a write's target can name, through its joins and those that hold another
+    /// (<see cref="NamedInside"/>). The table <c>PREDICT</c> reads is left out: a column can be read through its name, but a write to
+    /// that name is to the CTE or the table called so, not to what <c>PREDICT</c> reads (observed:
+    /// A_write_names_a_source_inside_an_odbc_join_or_a_vector_search_and_never_the_table_predict_reads).
+    /// </summary>
     public static IEnumerable<TableReferenceWithAlias> Sources(IEnumerable<TableReference> references)
     {
         ArgumentNullException.ThrowIfNull(references);
@@ -153,8 +184,11 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
                     foreach (var source in Sources([parenthesis.Join]))
                         yield return source;
                     break;
-                case TableReferenceWithAlias aliased:
-                    yield return aliased;
+                default:
+                    foreach (var source in reference is PredictTableReference ? [] : Sources(NamedInside(reference)))
+                        yield return source;
+                    if (reference is TableReferenceWithAlias aliased)
+                        yield return aliased;
                     break;
             }
         }

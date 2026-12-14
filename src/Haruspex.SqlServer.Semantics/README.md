@@ -89,6 +89,13 @@ foreach (var column in orders.Columns)
   full name, so the name passes it by, outward; a source in a database that may or may not be the current one, and a
   four-part name, leave it unknown. `OUTPUT` can't name its target this way (4104), so such a column is
   unknown. Each rule is observed in `BindingObservationTests`, at every compatibility level from 100 to 170.
+- **A source that isn't modelled still has its names.** A column read through one is unknown, so the binder must know every name
+  the source puts in scope: one it missed would be read from an enclosing query's source of that name, or written to a table of
+  that name. `{oj …}` has those of the join inside it, and `PREDICT` and `VECTOR_SEARCH` that of the table they read, beside their own
+  alias (`DmlTarget.NamedInside`). A write's target can name a source inside the first and the last, but never the table `PREDICT`
+  reads: `UPDATE d … FROM PREDICT(… AS d)` writes the CTE or the table called `d` (`DmlTarget.Sources`; observed:
+  `A_write_names_a_source_inside_an_odbc_join_or_a_vector_search_and_never_the_table_predict_reads`). `PIVOT`, `UNPIVOT`, `CHANGETABLE` and a derived table hide the names inside them (observed:
+  `A_source_not_modelled_has_the_names_it_puts_in_scope`).
 - **A fact is never narrower than the truth.** A CHECK constraint is read only in the forms `CheckReader` understands, and
   anything else is ignored, which leaves a type wider than it could be, never narrower. A constraint that a later
   `ALTER TABLE … NOCHECK` may disable, and a key whose index may be disabled, prove nothing.
