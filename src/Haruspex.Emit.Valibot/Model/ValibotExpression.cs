@@ -215,13 +215,19 @@ internal abstract record ValibotExpression
     /// type keeps the value of every number in the text, as <c>JSON.stringify</c> writes it. Paired with <see cref="JsonTypeChange"/>,
     /// the refusal's message. Why: docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md.
     /// </summary>
-    public sealed record JsonTypeKeeps : ValibotExpression;
+    /// <param name="Limits">
+    /// Whether the text may pass a limit of the type's too (<see cref="TypeScript.JsonTypeLimits"/>): the predicate is then
+    /// <c>(text) =&gt; (jsonTypeChanges(text) ?? jsonTypeRefuses(text)) === undefined</c>, one check, so that a number both refuse is one issue. Why:
+    /// docs/decisions/0210-json-a-function-writes-is-checked-for-the-json-type-s-limits.md.
+    /// </param>
+    public sealed record JsonTypeKeeps(bool Limits) : ValibotExpression;
 
     /// <summary>
     /// The message of a refusal by <see cref="JsonTypeKeeps"/>, <c>(issue) =&gt; jsonTypeChanges(String(issue.input)) ?? ''</c>: which
     /// number the <c>json</c> type would change or refuse, and how.
     /// </summary>
-    public sealed record JsonTypeChange : ValibotExpression;
+    /// <param name="Limits">Whether the text may pass a limit of the type's too: then, of text with no such number, which limit.</param>
+    public sealed record JsonTypeChange(bool Limits) : ValibotExpression;
 
     /// <summary>
     /// A predicate on JSON text a caller writes, <c>(text) =&gt; jsonTypeRefuses(text) === undefined</c>, for <c>v.check</c>: it holds

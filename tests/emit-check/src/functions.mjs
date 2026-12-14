@@ -14,7 +14,8 @@
 // connection, or, with "untouchable", an object whose request() throws, to prove nothing touched it. A call with a "timeZone" runs
 // with the process's TZ set to it, which is where the driver would turn a date it is given as one into the server's. A parameter's value
 // written { "bigInt": "<digits>" }, at any depth, is passed as a JavaScript bigint, one written { "bytes": "<base64>" } as a
-// Buffer, one written { "js": "NaN" } (or "Infinity", "-Infinity", "-0") as that number, and one written
+// Buffer, one written { "js": "NaN" } (or "Infinity", "-Infinity", "-0") as that number, one written
+// { "expression": "<JavaScript>" } as what the expression gives, a value JSON can't hold or not briefly, and one written
 // { "parsedFrom": ["<call>", <key or index>, …] } as JSON.parse of the string an earlier call returned at that path, as an
 // application passes on JSON text a result handed it. The connection is given in HARUSPEX_DRIVER_CONFIG.
 //
@@ -57,9 +58,11 @@ const argument = (value) =>
           ? Buffer.from(value.bytes, 'base64')
           : 'js' in value
             ? numbers[value.js]
-            : 'parsedFrom' in value
-              ? parsedFrom(value.parsedFrom)
-              : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, argument(v)]))
+            : 'expression' in value
+              ? new Function(`return (${value.expression})`)()
+              : 'parsedFrom' in value
+                ? parsedFrom(value.parsedFrom)
+                : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, argument(v)]))
       : value
 
 // A value as JSON can hold it: a Date as its ISO string, a bigint as its digits, a Buffer as { "bytes": "<base64>" }.

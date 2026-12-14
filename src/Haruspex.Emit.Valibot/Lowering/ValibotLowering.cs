@@ -63,9 +63,9 @@ internal static class ValibotLowering
     internal static bool UsesJsonType(IEnumerable<ValibotDeclaration> declarations) =>
         declarations.SelectMany(d => ValibotParts.Within(d.Schema)).Any(e => e is JsonTypeKeeps or JsonTypeChange);
 
-    /// <summary>Whether a declaration checks JSON text a caller writes, so that the module defines the helper the check calls.</summary>
+    /// <summary>Whether a declaration checks JSON text for what the <c>json</c> type refuses, text a caller writes or text that may pass its limits, so that the module defines the helper the check calls.</summary>
     internal static bool RefusesJsonType(IEnumerable<ValibotDeclaration> declarations) =>
-        declarations.SelectMany(d => ValibotParts.Within(d.Schema)).Any(e => e is JsonTypeRefusesNothing or JsonTypeRefusal);
+        declarations.SelectMany(d => ValibotParts.Within(d.Schema)).Any(e => e is JsonTypeRefusesNothing or JsonTypeRefusal or JsonTypeKeeps { Limits: true } or JsonTypeChange { Limits: true });
 
     /// <summary>
     /// The plan's every entry as declarations, in the module's order, each with what it rests on, which decides the file it goes

@@ -60,7 +60,7 @@ internal static class TypesLowering
                 TypeScriptPlanEntry.TableRow row => [new PlacedDeclaration(ParameterLowering.TableRow(row.Name, row.Type, types), null, [row.Name])],
                 TypeScriptPlanEntry.Procedure procedure => new[]
                 {
-                    ParameterLowering.Declaration(procedure.Object, types),
+                    ParameterLowering.Declaration(procedure.Object, types, plan.Document.Types),
                     Procedure(procedure.Object, types),
                     ParameterLowering.OutputDeclaration(procedure.Object, types),
                 }.OfType<TypeDeclaration>().Select(d => new PlacedDeclaration(d, procedure.Object, [])),

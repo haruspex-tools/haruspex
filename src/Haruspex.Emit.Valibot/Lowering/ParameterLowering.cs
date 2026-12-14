@@ -34,7 +34,7 @@ internal static class ParameterLowering
     {
         if (obj.Parameters.Count == 0)
             return null;
-        var properties = obj.Parameters.Select(p => new ValibotProperty(Key(p), Property(p, types).Described(p.Description)) { Description = p.Description });
+        var properties = obj.Parameters.Select(p => new ValibotProperty(Key(p), Property(p, types, named).Described(p.Description)) { Description = p.Description });
         return new ValibotDeclaration(ValibotModule.ParametersOf(obj.Name), $"{obj.Id}: its parameters, checked before anything is sent.", new ObjectSchema([.. properties], Strict: true))
         {
             Description = obj.Description,
@@ -84,11 +84,11 @@ internal static class ParameterLowering
     /// (<see cref="IrParameter.MayBeLeftOut"/>, <c>docs/decisions/0161-a-parameter-whose-null-default-a-guard-refuses-is-required.md</c>).
     /// <c>v.unknown()</c> accepts NULL already.
     /// </remarks>
-    private static ValibotExpression Property(IrParameter parameter, TypeLowering types)
+    private static ValibotExpression Property(IrParameter parameter, TypeLowering types, IReadOnlyDictionary<string, IrObjectType> named)
     {
         if (parameter is { TableType: { } tableType, Type: IrArray { Items: IrRef row } })
             return TableValued(tableType, row);
-        var value = parameter.JsonContent is { } content ? Sent(content, parameter.Type, parameter.IsJsonType, types, inferred: parameter.Content is null)
+        var value = parameter.JsonContent is { } content ? Sent(content, parameter.Type, parameter.IsJsonType, types, named, inferred: parameter.Content is null)
             : Vector(parameter) is (var vector, var dimensions) ? SentVector(vector, dimensions, types)
             : Value(parameter.Type, types, jsonType: parameter.IsJsonType);
         if (parameter.Type is not IrUnknownType && !parameter.RefusesNull)
@@ -112,7 +112,7 @@ internal static class ParameterLowering
     /// reads is sent the same way, its content lowered as it is sent (<see cref="TypeLowering.Sending"/>): its objects strict, and a
     /// number only one <c>JSON.stringify</c> writes as itself (docs/decisions/0181-a-parameter-s-json-is-inferred-from-what-the-procedure-reads.md).
     /// </summary>
-    private static Noted Sent(IrType content, IrType type, bool jsonType, TypeLowering types, bool inferred)
+    private static Noted Sent(IrType content, IrType type, bool jsonType, TypeLowering types, IReadOnlyDictionary<string, IrObjectType> named, bool inferred)
     {
         var what = inferred ? "JSON inferred from what the procedure reads" : "JSON the parameter is declared to hold";
         var text = type is IrScalar { Kind: IrScalarKind.String } scalar ? Text(scalar, inTable: false) : V("string");
@@ -121,9 +121,13 @@ internal static class ParameterLowering
         {
             // The json type rewrites a number written with an exponent, so its text is checked for one it would change or refuse.
             // Why: docs/decisions/0195-a-json-parameter-s-numbers-are-checked-as-the-json-type-keeps-them.md.
+            // JSON that may pass one of the type's limits is checked for them too, and no other, whose output stays as short as it is.
+            // Why: docs/decisions/0210-json-a-function-writes-is-checked-for-the-json-type-s-limits.md.
+            var limits = JsonTypeLimits.MayPass(content, named);
             return new Noted(
-                new JsonSent((inferred ? types.Sending : types.Declaring).Type(content, IrEncoding.Json), text.Then("check", new JsonTypeKeeps(), new JsonTypeChange())),
-                new ValibotNote(what + ": the value is checked against its schema, then sent as its JSON text, which is refused where it holds a number the json type would change or refuse: one below 1e-6 of more than 10 decimal places, or one past 1e28."));
+                new JsonSent((inferred ? types.Sending : types.Declaring).Type(content, IrEncoding.Json), text.Then("check", new JsonTypeKeeps(limits), new JsonTypeChange(limits))),
+                new ValibotNote(what + ": the value is checked against its schema, then sent as its JSON text, which is refused where it holds a number the json type would change or refuse: one below 1e-6 of more than 10 decimal places, or one past 1e28."
+                    + (limits ? " Also refused: a scalar at the top, more than 128 levels of nesting and a key of more than 7998 bytes." : "")));
         }
 
         return new Noted(

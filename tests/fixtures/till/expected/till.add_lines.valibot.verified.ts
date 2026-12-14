@@ -15,7 +15,7 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
     : units % (digits * 10n ** BigInt(exponent - power)) === 0n
 }
 
-// What SQL Server's json type would refuse in JSON text a caller wrote, or undefined where nothing it is known to refuse is found.
+// What SQL Server's json type would refuse in JSON text, or undefined where nothing it is known to refuse is found.
 // The server keeps the first of two keys written alike and only checks that the other's value is JSON, so no limit is applied there.
 const jsonTypeRefuses = (text: string): string | undefined => {
   try {

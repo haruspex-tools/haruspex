@@ -120,7 +120,7 @@ internal static class TypeScriptHelpers
 
     /// <summary>
     /// The helper that says what SQL Server's <c>json</c> type would refuse in text a caller writes (a schema's <c>JsonTypeRefusesNothing</c>
-    /// expression), or <c>undefined</c> where it finds nothing it was observed to refuse (<c>JsonTextObservationTests</c>). It must never
+    /// expression), or in text the schema writes of JSON that may pass the type's limits (<see cref="JsonTypeLimits"/>), or <c>undefined</c> where it finds nothing it was observed to refuse (<c>JsonTextObservationTests</c>). It must never
     /// refuse text the server takes, and never throw:
     /// <list type="bullet">
     /// <item><c>JSON.parse</c> decides the grammar, which is the server's on every text tried, byte order marks, controls and lone surrogates
@@ -136,7 +136,7 @@ internal static class TypeScriptHelpers
     /// </summary>
     public const string JsonTypeRefusalHelper = $$"""
 
-        // What SQL Server's json type would refuse in JSON text a caller wrote, or undefined where nothing it is known to refuse is found.
+        // What SQL Server's json type would refuse in JSON text, or undefined where nothing it is known to refuse is found.
         // The server keeps the first of two keys written alike and only checks that the other's value is JSON, so no limit is applied there.
         const {{TypeScriptModuleNames.JsonTypeRefusalHelperName}} = (text: string): string | undefined => {
           try {
