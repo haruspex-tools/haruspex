@@ -178,6 +178,31 @@ public partial class GenerateBaselineTests
     }
 
     [Fact]
+    public void A_key_null_for_an_unusable_key_in_one_database_s_side_alone_labels_the_document_0_49()
+    {
+        // The new database adds a decrypted value, which FOR JSON leaves out when it is null, so the combined key is optional and
+        // never null: the reason a key may not be usable (decision 0193) is in the candidate's side alone. The document was once
+        // labelled 0.46, which lacks that reason, so the run stopped on its own schema (HAR6045).
+        const string Cards = "CREATE TABLE shop.cards (card_id int NOT NULL PRIMARY KEY, secret varbinary(200) NOT NULL);";
+        const string GetCards = "CREATE PROCEDURE shop.get_cards AS\nSELECT c.card_id FROM shop.cards AS c FOR JSON PATH;";
+        using var folder = Project(GetCards, Edit(GetCards, "c.card_id FROM", "c.card_id, CONVERT(nvarchar(40), DECRYPTBYKEY(c.secret)) AS pin FROM"));
+        folder.File("release/db/cards.sql", Cards);
+        folder.File("db/cards.sql", Cards);
+
+        var (exitCode, _, error) = Run(folder, "generate", "--baseline", "release/db");
+
+        Assert.Equal("", error);
+        Assert.Equal(0, exitCode);
+        var text = Written(folder, HaruspexCli.IrFileName);
+        Assert.Contains("\"irVersion\": \"0.49\"", text, StringComparison.Ordinal);
+        var pin = IrJsonReader.Read(text).Types["GetCardsRow"].Fields.Single(f => f.Name == "pin");
+        Assert.Equal((IrPresence.Optional, false), (pin.Presence, pin.Nullable));
+        var side = Assert.IsType<IrCandidateOnly>(pin.Sides).Candidate;
+        Assert.Contains(side.NullableBecause, r => r.Rule == IrNullRule.KeyUnusable);
+        Assert.Equal(0, Run(folder, "check", "--baseline", "release/db").ExitCode);
+    }
+
+    [Fact]
     public void Check_with_the_same_baseline_finds_the_combined_module_up_to_date_and_fails_on_what_can_t_be_bridged()
     {
         using var folder = Project(GetOrder, Edit(GetOrder, "o.status FROM", "o.status, o.channel FROM"));

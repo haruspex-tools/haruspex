@@ -80,12 +80,11 @@ public class IrPackageReaderTests
         json["objects"]!.AsArray().SelectMany(o => o!["parameters"]!.AsArray()).Select(p => p!.AsObject()).First(which);
 
     /// <summary>
-    /// The two kinds of edit the package refuses and haruspex's reader reads, each refused by the format: an empty map of assemblies,
-    /// by its schema, and <c>null-accepted</c> among a side's reasons, by the README's "anywhere but a parameter". No writer writes
-    /// either. An endpoint's method is a third such value (<see cref="An_endpoint_s_method_the_format_lacks_is_refused_by_the_package"/>).
+    /// The one edit the package refuses and haruspex's reader reads: an empty map of assemblies, which the format's schema refuses. No
+    /// writer writes it. An endpoint's method is another such value (<see cref="An_endpoint_s_method_the_format_lacks_is_refused_by_the_package"/>).
     /// </summary>
     private static bool IsRefusedByTheFormatAlone(JsonEdit edit) =>
-        edit.What == "$/assemblies: made {}" || (edit.What.Contains("/sides/", StringComparison.Ordinal) && edit.What.EndsWith("/rule: made \"null-accepted\"", StringComparison.Ordinal));
+        edit.What == "$/assemblies: made {}";
 
     /// <summary>
     /// Every edit of the samples gets haruspex's own verdict. Where the two refuse a document for different reasons first, they may

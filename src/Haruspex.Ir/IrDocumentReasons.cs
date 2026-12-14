@@ -2,8 +2,9 @@ namespace Haruspex.Ir;
 
 /// <summary>
 /// Every reason a document gives why something may be null or absent, with its JSON path in the document's file, in the order of
-/// the file: results' reasons for being absent and missing, named types' fields', then those nested in arrays, records and tuples. Where the
-/// reader finds a reason out of place, such as <see cref="IrNullRule.NullAccepted"/> anywhere but a parameter.
+/// the file: results' reasons for being absent and missing, named types' fields', each with its sides', then those nested in arrays,
+/// records and tuples. Where the reader finds a reason out of place, such as <see cref="IrNullRule.NullAccepted"/> anywhere but a
+/// parameter, and where a document's label is chosen (<see cref="IrDocument.Version"/>).
 /// </summary>
 internal static class IrDocumentReasons
 {
@@ -27,6 +28,11 @@ internal static class IrDocumentReasons
             {
                 foreach (var found in In(field.NullableBecause, $"$.types{IrPath.Key(name)}.fields[{i}].nullableBecause"))
                     yield return found;
+
+                // A side may have a reason its field hasn't: a key one database leaves out when null, and the other lacks, is
+                // optional and never null.
+                foreach (var found in InSides(field.Sides, $"$.types{IrPath.Key(name)}.fields[{i}].sides"))
+                    yield return found;
             }
         }
 
@@ -43,6 +49,16 @@ internal static class IrDocumentReasons
                 yield return found;
         }
     }
+
+    private static IEnumerable<(string Path, IrNullReason Reason)> InSides(IrFieldSides? sides, string path) => sides switch
+    {
+        IrBothSides both => InSide(both.Baseline, path + ".baseline").Concat(InSide(both.Candidate, path + ".candidate")),
+        IrBaselineOnly only => InSide(only.Baseline, path + ".baseline"),
+        IrCandidateOnly only => InSide(only.Candidate, path + ".candidate"),
+        _ => [],
+    };
+
+    private static IEnumerable<(string Path, IrNullReason Reason)> InSide(IrFieldSide side, string path) => In(side.NullableBecause, path + ".nullableBecause");
 
     private static IEnumerable<(string Path, IrNullReason Reason)> In(IEnumerable<IrNullReason> reasons, string path) =>
         reasons.Select((reason, i) => ($"{path}[{i}]", reason));

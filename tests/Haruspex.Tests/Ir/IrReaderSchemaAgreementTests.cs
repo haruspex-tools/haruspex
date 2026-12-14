@@ -230,6 +230,7 @@ public class IrReaderSchemaAgreementTests
         // whose fields' sides then say what one database can't.
         // A label held to what the document holds (0.47): a side that says optional only under 0.47, and 0.47 only with one.
         ["a side that says optional in a document labelled 0.46"] = (Derived, json => Field(json, "FindOrdersRow", 0)["sides"]!["candidate"]!["presence"] = "optional", null),
+        ["a side's reason a key may not be usable in a document labelled 0.46"] = (Derived, json => Field(json, "FindOrdersRow", 1)["sides"]!["candidate"]!["nullableBecause"]![0]!["rule"] = "key-unusable", null),
         ["a document labelled 0.47 in which no side says optional"] = (Derived, json => json["irVersion"] = "0.47", null),
         ["one database: a field's sides"] = (Everything, json => FirstField(json)["sides"] = Sides(), null),
         ["one database: a field null because not in both"] = (Everything, json => FirstField(json)["nullableBecause"]![0]!["rule"] = "not-in-both", null),
