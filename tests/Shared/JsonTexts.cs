@@ -55,6 +55,10 @@ internal static class JsonTexts
         new("a key of 7998 bytes", Key(new string('k', 7998))), new("a key of 7999 bytes", Key(new string('k', 7999)), 13646), new("a string of 7999 bytes", "[\"" + new string('k', 7999) + "\"]"),
         new("a key of 3999 é", Key(new string('é', 3999))), new("a key of 4000 é", Key(new string('é', 4000)), 13646), new("a key of 2666 lone surrogates", Key(new string(High, 2666))), new("a key of 2667 lone surrogates", Key(new string(High, 2667)), 13646),
         new("a key of 3999 \\n", Key(Times("\\n", 3999))), new("a key of 4000 \\n", Key(Times("\\n", 4000)), 13646), new("a key of 1333 \\u0041", Key(Times("\\u0041", 1333))), new("a key of 1334 \\u0041", Key(Times("\\u0041", 1334)), 13646),
+        // 2666 UTF-16 units are at most 7998 bytes, so the check counts the bytes of a longer key only.
+        new("a key of 2666 中", Key(new string('中', 2666))), new("a key of 2666 中 and an a", Key(new string('中', 2666) + "a"), 13646), new("a key of 2667 中", Key(new string('中', 2667)), 13646),
+        new("a key of 2665 中 and three a", Key(new string('中', 2665) + "aaa")), new("a key of 2665 中 and four a", Key(new string('中', 2665) + "aaaa"), 13646),
+        new("a key of 1333 \\n", Key(Times("\\n", 1333))), new("a key of 1333 \\n and an a", Key(Times("\\n", 1333) + "a")),
         new("a long key inside", "[{\"a\":{\"" + new string('k', 7999) + "\" :1}}]", 13646),
 
         // A number's characters: its sign, its point and its exponent each count.

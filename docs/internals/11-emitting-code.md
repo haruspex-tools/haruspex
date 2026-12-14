@@ -71,7 +71,7 @@ to match, and comparing descriptions by their rendered text is a trap the guide'
 are equal, which is what merging identical shapes into one declaration needs.
 
 **Syntax leaks everywhere.** When every step writes text, every step quotes and escapes, each a little differently. Here
-escaping is one function in the printer, so a key, an enum value and an import's module are quoted by the same rules, and a
+escaping is in one place, which the printer of every TypeScript module calls (`TypeScriptText`), so a key, an enum value and an import's module are quoted by the same rules, and a
 `*/` in a name from SQL can't end a comment early wherever the name appears.
 
 ## Why not a syntax tree of TypeScript

@@ -58,8 +58,8 @@ lets through only the first two kinds above.
 
 **What stays unchecked, and why.**
 
-- *JSON the function writes*, for a parameter with declared or inferred content: decision 0195's check of its numbers is unchanged, and
-  nesting or a key past the limits can still reach the server there, through a part typed `unknown` or an open key.
+- *JSON the function writes*, for a parameter with declared or inferred content: decision 0195's check of its numbers was unchanged here.
+  [Decision 0210](0210-json-a-function-writes-is-checked-for-the-json-type-s-limits.md), which amends this record, checks such JSON for these limits too, where its type may pass one.
 - *Another client*: only the generated schema checks.
 
 **Alternatives.**
@@ -67,7 +67,7 @@ lets through only the first two kinds above.
   passes numbers without an exponent, some of which the server refuses.
 - *A parser of haruspex's own.* `JSON.parse` agreed with the server on every text tried, so a second grammar would be more to trust for
   nothing gained.
-- *A regular expression over the text's tokens*, as `jsonTypeChanges` has. A repeated group over a string of 10 million characters
+- *A regular expression over the text's tokens*, as `jsonTypeChanges` had when this was decided. A repeated group over a string of 10 million characters
   overflows the JavaScript engine's stack and throws, where the server takes the text.
 - *No margin above 1e28.* It would refuse text the server takes.
 - *The check in the generated function.* The schema is where every other value a caller sends is checked, and a caller who checks rows

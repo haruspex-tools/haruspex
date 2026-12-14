@@ -21,7 +21,7 @@ flowchart LR
     typeGraph --> plan
     options["ZodOptions: strip or strict objects"] --> plan
     plan --> lower["ZodLowering, TypeLowering and ParameterLowering: a ZodModule"]
-    lower --> print["ZodPrinter"]
+    lower --> print["ZodPrinter, with TypeScriptHelpers and TypeScriptText"]
     print --> module["one TypeScript module"]
 ```
 
@@ -143,7 +143,10 @@ A declared `integer` is checked whole with `.refine` of `Number.isInteger`, neve
 Where the parameter is of the `json` type, the text `JSON.stringify` writes is checked with `.refine` of `jsonTypeChanges`, a helper
 the module defines once, which refuses a number the type would change or refuse: written with a negative exponent and more than 10
 decimal places (the type rounds it to 10), or past 1e28 (error 1007). It reads the text, so it sees every number sent, and the issue
-is the parameter's; its verdict is the server's on every double. A `json` parameter without content is text the caller
+is the parameter's; its verdict is the server's on every double. Where the content may pass one of the type's other limits (a scalar
+at the top, more than 128 levels of nesting or a key of more than 7998 bytes), as an open object or a part of any JSON may, the same
+`.refine` calls `jsonTypeRefuses` too, the helper for text a caller writes
+([decision 0210](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0210-json-a-function-writes-is-checked-for-the-json-type-s-limits.md)). A `json` parameter without content is text the caller
 writes, checked with `.refine` of another such helper, `jsonTypeRefuses`, for what SQL Server was observed to refuse: text that isn't
 JSON, a scalar at the top, more than 128 levels of nesting, a key of more than 7998 bytes, a number of more than 128 characters, and
 one past 1e28 with an exponent or in more than 38 digits. It refuses nothing the server was seen to take, and the server may refuse

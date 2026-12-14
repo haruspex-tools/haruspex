@@ -2,7 +2,7 @@
 // Rowset results follow the default type mapping of the mssql (tedious) driver.
 import { z } from 'zod'
 
-// What SQL Server's json type would refuse in JSON text a caller wrote, or undefined where nothing it is known to refuse is found.
+// What SQL Server's json type would refuse in JSON text, or undefined where nothing it is known to refuse is found.
 // The server keeps the first of two keys written alike and only checks that the other's value is JSON, so no limit is applied there.
 const jsonTypeRefuses = (text: string): string | undefined => {
   try {
@@ -25,7 +25,8 @@ const jsonTypeRefuses = (text: string): string | undefined => {
         if (repeated > 0 || text.charAt(next) !== ':') continue
         // A lone surrogate is stored as U+FFFD, and takes its 3 bytes.
         const key = text.slice(start, at).replace(/\p{Surrogate}/gu, String.fromCharCode(0xfffd))
-        if (new TextEncoder().encode(key).length > 7998) return 'A key of more than 7998 bytes of UTF-8 as written, the most the json type takes (error 13646)'
+        // Counted only where it may be past the limit: the key is as written, escapes included, and a UTF-16 unit of it is at most 3 bytes.
+        if (key.length * 3 > 7998 && new TextEncoder().encode(key).length > 7998) return 'A key of more than 7998 bytes of UTF-8 as written, the most the json type takes (error 13646)'
         const keys = open[open.length - 1]
         if (keys?.has(key)) repeated = open.length
         keys?.add(key)

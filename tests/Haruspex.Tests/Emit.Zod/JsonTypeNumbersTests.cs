@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Haruspex.Emit.TypeScript.Printing;
+using Haruspex.Ir;
 
 namespace Haruspex.Tests.Emit.Zod;
 
@@ -111,6 +112,36 @@ public class JsonTypeNumbersTests
         Assert.True(wrong.Count == 0, string.Join('\n', wrong));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void No_string_however_long_makes_the_generated_check_throw(bool valibot)
+    {
+        // The server takes such a string (JsonTextObservationTests). A regular expression over one overflows the JavaScript engine's stack.
+        var document = WrittenJsonSchemas.Document(new IrArray(new IrUnion([new IrScalar(IrScalarKind.String, null, null), new IrScalar(IrScalarKind.Number, null, null)])));
+
+        var said = WrittenJsonSchemas.Says(
+            document,
+            valibot,
+            "['x'.repeat(20e6)]", "['\"'.repeat(10e6)]", "['\\\\'.repeat(10e6)]", "['\\n'.repeat(10e6)]",
+            "['x'.repeat(20e6), 1e-11]", "['\"'.repeat(10e6), 1e-11]", "['\\\\'.repeat(10e6), 1e-11]");
+
+        Assert.All(said.Take(4), Assert.Empty);
+        Assert.All(said.Skip(4), issues => Assert.Equal(["The json type rounds 1e-11 to 10 decimal places"], issues));
+    }
+
+    [Fact]
+    public void The_helper_says_of_random_texts_what_reading_each_string_as_a_token_says()
+    {
+        var seed = Environment.GetEnvironmentVariable("HARUSPEX_JSON_NUMBER_SEED") is { Length: > 0 } text ? int.Parse(text, CultureInfo.InvariantCulture) : 6195;
+        const int Count = 200_000;
+
+        var results = RunHelper("json-type-agreement.mjs", null, seed.ToString(CultureInfo.InvariantCulture), Count.ToString(CultureInfo.InvariantCulture));
+
+        Assert.Equal([], results.GetProperty("differ").EnumerateArray().Select(d => $"Seed {seed}: {d.GetString()}"));
+        Assert.InRange(results.GetProperty("said").GetInt32(), Count / 20, Count / 2); // Enough of each answer to compare.
+    }
+
     /// <summary>
     /// The doubles asked about: the edges, the 40 doubles each side of each boundary and of each number where the rule changes, the
     /// ties at the tenth place below 1e-6 and their neighbours, multiples of <c>1e-10</c>, and random ones of every magnitude.
@@ -158,7 +189,11 @@ public class JsonTypeNumbersTests
     }
 
     /// <summary>Runs <c>json-type-numbers.mjs</c> on <paramref name="texts"/> against the helper as the printer writes it.</summary>
-    private static List<string?> Run(List<string> texts)
+    private static List<string?> Run(List<string> texts) =>
+        [.. RunHelper("json-type-numbers.mjs", new JsonObject { ["texts"] = new JsonArray([.. texts.Select(t => (JsonNode)t)]) }).EnumerateArray().Select(e => e.ValueKind == JsonValueKind.Null ? null : e.GetString())];
+
+    /// <summary>What <paramref name="script"/> writes, given a folder that holds the helper as the printer writes it, <paramref name="cases"/> where there are any, and <paramref name="arguments"/>.</summary>
+    private static JsonElement RunHelper(string script, JsonObject? cases, params string[] arguments)
     {
         EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the json type helper's verdicts were not observed");
         EmitCheckPackage.EnsureInstalled(RepositoryPaths.EmitCheck);
@@ -169,11 +204,12 @@ public class JsonTypeNumbersTests
         try
         {
             File.WriteAllText(Path.Combine(folder, "module.ts"), TypeScriptHelpers.JsonTypeHelper + "\nexport { jsonTypeChanges }\n");
-            File.WriteAllText(Path.Combine(folder, "cases.json"), new JsonObject { ["texts"] = new JsonArray([.. texts.Select(t => (JsonNode)t)]) }.ToJsonString());
+            if (cases is not null)
+                File.WriteAllText(Path.Combine(folder, "cases.json"), cases.ToJsonString());
             Assert.True(
-                EmitCheckPackage.TryRun("node", [Path.Combine("src", "json-type-numbers.mjs"), folder], RepositoryPaths.EmitCheck, out var output, out var why),
+                EmitCheckPackage.TryRun("node", [Path.Combine("src", script), folder, .. arguments], RepositoryPaths.EmitCheck, out var output, out var why),
                 $"The texts were not run ({why}):\n{output}");
-            return [.. JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "results.json"))).RootElement.EnumerateArray().Select(e => e.ValueKind == JsonValueKind.Null ? null : e.GetString())];
+            return JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "results.json"))).RootElement.Clone();
         }
         finally
         {

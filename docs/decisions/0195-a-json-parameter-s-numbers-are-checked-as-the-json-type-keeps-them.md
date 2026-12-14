@@ -83,6 +83,8 @@ model to the server on the doubles each side of each boundary and 1,200 more fro
 - *A `json` parameter without content, and a table type's `json` column*: the caller's own text, so a number the type rounds is said in
   its note and not refused. [Decision 0203](0203-a-json-value-s-text-is-checked-for-what-the-server-was-seen-to-refuse.md),
   which amends this record, refuses text the server was seen to refuse there.
+- *What else the type refuses of JSON the function writes*, its nesting, its keys and a scalar at the top: [decision 0210](0210-json-a-function-writes-is-checked-for-the-json-type-s-limits.md) checks them
+  where the content may pass a limit, and lists what still isn't checked.
 - *A `vector(n)` parameter*, whose rule is decision 0188's.
 - *Another client*: only the generated function checks.
 

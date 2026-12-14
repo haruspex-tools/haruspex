@@ -19,7 +19,8 @@ namespace Haruspex.Emit.Zod.Model;
 /// Whether the module defines the helper that <see cref="ZodExpression.JsonTypeKeeps"/> and <see cref="ZodExpression.JsonTypeChange"/> call.
 /// </param>
 /// <param name="JsonTypeRefusalHelper">
-/// Whether the module defines the helper that <see cref="ZodExpression.JsonTypeRefusesNothing"/> and <see cref="ZodExpression.JsonTypeRefusal"/> call.
+/// Whether the module defines the helper that <see cref="ZodExpression.JsonTypeRefusesNothing"/> and <see cref="ZodExpression.JsonTypeRefusal"/> call,
+/// and <see cref="ZodExpression.JsonTypeKeeps"/> and <see cref="ZodExpression.JsonTypeChange"/> of text that may pass a limit.
 /// </param>
 internal sealed record ZodModule(
     EquatableArray<string> Header,

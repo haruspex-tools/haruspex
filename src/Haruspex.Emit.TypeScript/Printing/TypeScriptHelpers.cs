@@ -78,8 +78,10 @@ internal static class TypeScriptHelpers
 
     /// <summary>
     /// The <c>json</c> type's helper (a schema's <c>JsonTypeKeeps</c> expression): the first number in JSON text whose value SQL Server's
-    /// <c>json</c> type would not keep, said, or <c>undefined</c> when it keeps every one. Each string token is matched from the left, so
-    /// each match starts at a real opening quote, and a number inside a string or a key is never read as one. The type keeps a number
+    /// <c>json</c> type would not keep, said, or <c>undefined</c> when it keeps every one. The text is read from the left and each string
+    /// skipped whole, to the first quote after it that an even number of backslashes comes before, so a number inside a string or a key is
+    /// never read as one. No regular expression reads a string: one with a repeated group overflows the JavaScript engine's stack on a string
+    /// of some 10 million characters, which the server takes. The type keeps a number
     /// written without an exponent as written; one written with an exponent it reads as a double and keeps rounded half away from zero
     /// to 10 decimal places, refusing one 10^28 or more in size (error 1007), observed: <c>JsonTypeNumberObservationTests</c>. On the
     /// text <c>JSON.stringify</c> writes, whose exponent is negative only below 1e-6 and positive only from 1e21, that keeps the
@@ -92,7 +94,20 @@ internal static class TypeScriptHelpers
         // reads a number with an exponent as a double, keeps that double rounded to 10 decimal places and refuses one of 10^28 or more
         // (error 1007); it keeps any other as written. Exact on the text JSON.stringify writes.
         const {{TypeScriptModuleNames.JsonTypeHelperName}} = (text: string): string | undefined => {
-          for (const [token, fraction, exponent] of text.matchAll(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.(\d+))?(?:[eE]([+-]?\d+))?/g)) {
+          const tokens = /"|-?\d+(?:\.(\d+))?(?:[eE]([+-]?\d+))?/g // A string's opening quote, or a number.
+          for (let found = tokens.exec(text); found !== null; found = tokens.exec(text)) {
+            const [token, fraction, exponent] = found
+            if (token === '"') {
+              let end = found.index
+              let slashes = 1
+              while (slashes % 2 === 1) {
+                end = text.indexOf('"', end + 1)
+                slashes = 0
+                while (text.charAt(end - 1 - slashes) === '\\') slashes++
+              }
+              if (end > 0) tokens.lastIndex = end + 1 // Always, in JSON text.
+              continue
+            }
             if (exponent === undefined) continue
             const power = Number(exponent)
             if (power < 0 && (fraction ?? '').length - power > 10) return `The json type rounds ${token} to 10 decimal places`
@@ -105,7 +120,7 @@ internal static class TypeScriptHelpers
 
     /// <summary>
     /// The helper that says what SQL Server's <c>json</c> type would refuse in text a caller writes (a schema's <c>JsonTypeRefusesNothing</c>
-    /// expression), or <c>undefined</c> where it finds nothing it was observed to refuse (<c>JsonTextObservationTests</c>). It must never
+    /// expression), or in text the schema writes of JSON that may pass the type's limits (<see cref="JsonTypeLimits"/>), or <c>undefined</c> where it finds nothing it was observed to refuse (<c>JsonTextObservationTests</c>). It must never
     /// refuse text the server takes, and never throw:
     /// <list type="bullet">
     /// <item><c>JSON.parse</c> decides the grammar, which is the server's on every text tried, byte order marks, controls and lone surrogates
@@ -121,7 +136,7 @@ internal static class TypeScriptHelpers
     /// </summary>
     public const string JsonTypeRefusalHelper = $$"""
 
-        // What SQL Server's json type would refuse in JSON text a caller wrote, or undefined where nothing it is known to refuse is found.
+        // What SQL Server's json type would refuse in JSON text, or undefined where nothing it is known to refuse is found.
         // The server keeps the first of two keys written alike and only checks that the other's value is JSON, so no limit is applied there.
         const {{TypeScriptModuleNames.JsonTypeRefusalHelperName}} = (text: string): string | undefined => {
           try {
@@ -144,7 +159,8 @@ internal static class TypeScriptHelpers
                 if (repeated > 0 || text.charAt(next) !== ':') continue
                 // A lone surrogate is stored as U+FFFD, and takes its 3 bytes.
                 const key = text.slice(start, at).replace(/\p{Surrogate}/gu, String.fromCharCode(0xfffd))
-                if (new TextEncoder().encode(key).length > 7998) return 'A key of more than 7998 bytes of UTF-8 as written, the most the json type takes (error 13646)'
+                // Counted only where it may be past the limit: the key is as written, escapes included, and a UTF-16 unit of it is at most 3 bytes.
+                if (key.length * 3 > 7998 && new TextEncoder().encode(key).length > 7998) return 'A key of more than 7998 bytes of UTF-8 as written, the most the json type takes (error 13646)'
                 const keys = open[open.length - 1]
                 if (keys?.has(key)) repeated = open.length
                 keys?.add(key)
