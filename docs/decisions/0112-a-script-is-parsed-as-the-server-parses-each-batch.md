@@ -36,7 +36,9 @@ whichever runs first, a reference through it reads the one target or fails becau
 **A synonym created where it may run.** A `CREATE SYNONYM` under `IF`, in a block, in a procedure's body or in a deployment
 script moves the synonym when it runs (observed), and whether it runs isn't knowable. When every such statement names the
 target the model has, or the model has none and they all name one, that target stands: if none runs, a read through the name
-fails rather than reads another object. When one names another target, which stands isn't known: it is HAR1002 at that
+with its schema fails rather than reads another object. A read of the name without a schema may read `dbo`'s object of the name
+before the synonym is made, so it is unknown instead (a name change, `SchemaNames.Resolve`; observed:
+`A_name_a_body_makes_is_read_in_place_of_dbos`). When one names another target, which stands isn't known: it is HAR1002 at that
 `CREATE`, as a `CREATE` after a drop that may not run is, and the synonym is left out of the model. The pass that finds it runs
 once every script is read, before a read gathers its diagnostics (`SchemaDeclarations.SettleSynonyms`).
 

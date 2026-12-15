@@ -1,0 +1,44 @@
+# What the project's code does counts wherever it is written
+
+**Date:** 15 Dec 2026
+
+**Decision.** A statement that may make a project's definitions untrue counts wherever the project writes it: in a body, a query file or
+a deployment script, and in dynamic SQL whose text is all literals, which is parsed and read as the statements it runs, its names the
+caller's. Such statements are those that drop, create, transfer or rename an object or a type, disable or drop a key or a check, or load
+rows past a check. Where one may change what a name means, a read of the name that it may come before or after is unknown, with the
+statement and where it is as the reason. DDL built at run time, `sp_rename` with variable arguments included, is not seen, and haruspex
+assumes it keeps the project's definitions true.
+
+**It extends [decision 0216](0216-a-ddl-trigger-counts-where-the-project-has-it.md)'s rule to what the project's code does:** what
+haruspex can see counts, and what it can't is assumed not to be there. A string built when the procedure runs has no text to read. To
+count it would be to assume it may do anything, and so doubt every name in any project that builds dynamic SQL, for a case that is rare
+in an application's database: a body that builds the name of a table it then drops or renames.
+
+**What follows from it.**
+
+- A name with its schema is doubted only where something may both take it away and make it again, since only then may it mean another
+  object rather than none. A name without one is doubted where any such statement may make it in a schema searched before the one it
+  means, or take that one away.
+- A body's target without a schema is in the executing user's default schema (the `EXECUTE AS` user's, where there is one), and a drop or
+  rename falls back to `dbo`. So it may be in any schema, and is counted in each.
+- A database script's own top-level statements are the deployment, not something that runs later: its `DROP … ; CREATE` and its stub made by
+  `EXEC` and then altered record nothing.
+- A deployment script that can't be read may hold any of these and any trigger; it counts as a trigger only where it may say `TRIGGER`,
+  for the same reason as above: only DDL built at run time could create one without the word.
+- A test framework that fakes a table at run time, as tSQLt's FakeTable does with a renamed table and a copy with nullable columns and no
+  checks, makes the claims of the procedure under test untrue for the length of the test. The claims describe the deployed database,
+  not a test's transaction.
+- In the 13 public corpora, no figure changes between this and the alternatives below, measured on the day: the projects that build
+  dynamic SQL write their tables with a schema, and those that build the most already have unknown results.
+
+**Alternatives.**
+
+- *Any dynamic SQL built at run time in a body doubts every name without a schema.* It is sound for names without one and simple. It costs
+  every such read in any project that builds dynamic SQL anywhere, and still misses the faked table, which is named with its schema.
+- *The same, only where the body holds a string literal that may say `DROP`, `CREATE`, `TRANSFER`, `sp_rename` or `RENAME`.* It costs less,
+  and misses the same case; the words may also be built from parts.
+- *Doubt every name, with or without a schema, wherever a body builds dynamic SQL.* It would catch the faked table, and leave every claim
+  that rests on a definition unknown in any project that holds a test framework or a maintenance tool.
+
+**In the code:** `WeakeningStatements`, the one walk that reads these statements; `NameChanges`; `LiteralDynamicSql`; `NameChange`;
+`ChangedName`; `UnreadTriggers`.

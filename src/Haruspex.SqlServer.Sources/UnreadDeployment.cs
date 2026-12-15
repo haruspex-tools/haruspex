@@ -11,8 +11,20 @@ namespace Haruspex.SqlServer.Sources;
 /// </summary>
 /// <param name="identifiers">The names it holds, ignoring case; null when not even those are known (an include not found), so that it names every object.</param>
 /// <param name="at">Where it is.</param>
-internal sealed class UnreadDeployment(IReadOnlySet<string>? identifiers, SourceLocation at)
+/// <param name="mayCreateTriggers">
+/// Whether it may create a trigger: its text may say <c>TRIGGER</c>, in any case, or isn't known (<see cref="UnreadTriggers"/>).
+/// </param>
+/// <param name="triggerNames">
+/// The names a trigger it may create may be on, its string literals' words included; null for every name.
+/// </param>
+internal sealed class UnreadDeployment(IReadOnlySet<string>? identifiers, SourceLocation at, bool mayCreateTriggers, IReadOnlySet<string>? triggerNames)
 {
+    /// <summary>Whether it may create a trigger.</summary>
+    public bool MayCreateTriggers { get; } = mayCreateTriggers;
+
+    /// <summary>The names a trigger it may create may be on; null for every name.</summary>
+    public IReadOnlySet<string>? TriggerNames { get; } = triggerNames;
+
     /// <summary>The names it holds, ignoring case; null for every name.</summary>
     public IReadOnlySet<string>? Identifiers { get; } = identifiers;
 

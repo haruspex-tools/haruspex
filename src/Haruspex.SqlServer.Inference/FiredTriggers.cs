@@ -134,6 +134,11 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         if (!visited.Add(new WriteVisit(name, events)))
             return null;
 
+        // A deployment script that can't be read may create a trigger on it, of any kind, which may return results: on a view, an
+        // INSTEAD OF trigger, which returns its results in place of the write.
+        if (model.UnreadTriggers.FirstOrDefault(u => u.MayBeOn(name)) is { } unread)
+            return $"may fire a trigger on {name} that the deployment script at {unread.At}, which can't be read, may create";
+
         var remaining = events;
         foreach (var trigger in model.TriggersOn(name).Where(t => (t.Events & events) != 0))
         {
@@ -260,6 +265,8 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         var onServer = model.Databases.Values.Prepend(model).SelectMany(d => d.DdlTriggers).FirstOrDefault(t => t.OnServer && (t.Events & events) != 0);
         if (onServer is not null)
             return $"fires the DDL trigger {onServer.Name} on the server ({onServer.Span}), which runs in master, where what it does is not followed";
+        if (model.UnreadTriggers.Count > 0)
+            return $"may fire a DDL trigger that the deployment script at {model.UnreadTriggers[0].At}, which can't be read, may create for any event";
         foreach (var trigger in model.DdlTriggers.Where(t => !t.OnServer && (t.Events & events) != 0))
         {
             if (visited.Add(new TriggerVisit(new FiredTrigger(trigger.Name, trigger.Span, trigger.Body)))

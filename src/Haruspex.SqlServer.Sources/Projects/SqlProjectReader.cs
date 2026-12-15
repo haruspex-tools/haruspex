@@ -41,18 +41,22 @@ public static class SqlProjectReader
     /// in the config file).
     /// </param>
     /// <param name="builds">The file names of referenced packages declared built from a project (<c>builds</c> in the config file), whose key constraints hold.</param>
-    public static SqlProjectReadResult Read(string path, IReadOnlyList<string>? searchFolders = null, IReadOnlyCollection<string>? builds = null) =>
-        Read(path, searchFolders ?? [], PackageCache.Default, builds ?? []);
+    /// <param name="queries">
+    /// The application's query files, read for what they may change before the model is settled
+    /// (<see cref="SchemaDeclarations.ReadQueries"/>); none by default.
+    /// </param>
+    public static SqlProjectReadResult Read(string path, IReadOnlyList<string>? searchFolders = null, IReadOnlyCollection<string>? builds = null, IReadOnlyList<QueryFile>? queries = null) =>
+        Read(path, searchFolders ?? [], PackageCache.Default, builds ?? [], queries: queries);
 
     /// <summary>
     /// Reads the project at <paramref name="path"/>, finding the packages it refers to in <paramref name="cache"/>, and each path on
     /// disk through <paramref name="listings"/> when given.
     /// </summary>
-    internal static SqlProjectReadResult Read(string path, IReadOnlyList<string> searchFolders, PackageCache cache, IReadOnlyCollection<string>? builds = null, FolderListings? listings = null)
+    internal static SqlProjectReadResult Read(string path, IReadOnlyList<string> searchFolders, PackageCache cache, IReadOnlyCollection<string>? builds = null, FolderListings? listings = null, IReadOnlyList<QueryFile>? queries = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(searchFolders);
         var root = Path.GetFullPath(path);
-        return new ProjectReading(Path.GetDirectoryName(root) ?? ".", [.. searchFolders.Select(Path.GetFullPath)], cache, builds ?? [], listings).Read(root);
+        return new ProjectReading(Path.GetDirectoryName(root) ?? ".", [.. searchFolders.Select(Path.GetFullPath)], cache, builds ?? [], listings).Read(root, queries);
     }
 }

@@ -325,6 +325,26 @@ public partial class SchemaFactsTests
         Assert.Equal("-2147483648", Bound(Facts(Checked + script).Min));
 
     [Theory]
+    // Dynamic SQL written as literals is read as the body is: what it runs is as visible as a statement (LiteralDynamicSql).
+    [InlineData("CREATE PROCEDURE dbo.load AS EXEC (N'ALTER TABLE dbo.t NOCHECK CONSTRAINT ck_c');")]
+    [InlineData("CREATE PROCEDURE dbo.load AS EXEC ('ALTER TABLE dbo.t ' + 'NOCHECK CONSTRAINT ALL');")]
+    [InlineData("CREATE PROCEDURE dbo.load AS EXEC sp_executesql N'ALTER TABLE t NOCHECK CONSTRAINT ck_c';")]
+    [InlineData("CREATE PROCEDURE dbo.load AS EXEC sys.sp_executesql @stmt = N'BULK INSERT dbo.t FROM ''/data/t.csv'';';")]
+    [InlineData("CREATE PROCEDURE dbo.load AS EXEC (N'EXEC (N''ALTER TABLE dbo.t NOCHECK CONSTRAINT ck_c'')');")]
+    public void A_nocheck_in_literal_dynamic_sql_of_a_body_disables_the_constraint(string script) =>
+        Assert.Equal("-2147483648", Bound(Facts(Checked + script).Min));
+
+    [Theory]
+    // SQL built at run time isn't known, and one run on a linked server runs elsewhere; a database script's own batches are
+    // played in order, and a NOCHECK one runs is undone by the WITH CHECK CHECK after it.
+    [InlineData("CREATE PROCEDURE dbo.load @sql nvarchar(max) AS EXEC (@sql);")]
+    [InlineData("CREATE PROCEDURE dbo.load AS EXEC (N'ALTER TABLE dbo.t NOCHECK CONSTRAINT ck_c') AT far;")]
+    [InlineData("CREATE PROCEDURE dbo.load @tail nvarchar(10) AS EXEC (N'ALTER TABLE dbo.t NOCHECK CONSTRAINT ck_c' + @tail);")]
+    [InlineData("EXEC (N'ALTER TABLE dbo.t NOCHECK CONSTRAINT ck_c');\nGO\nALTER TABLE dbo.t WITH CHECK CHECK CONSTRAINT ck_c;")]
+    public void Dynamic_sql_not_written_as_literals_where_statements_count_disables_nothing(string script) =>
+        Assert.Equal("exclusive 0", Bound(Facts(Checked + script).Min));
+
+    [Theory]
     // A bulk load that doesn't check constraints writes rows no check has seen, and leaves each check of its table not trusted
     // (observed: A_bulk_load_without_check_constraints_writes_rows_no_check_has_seen), wherever it is, as NOCHECK ALL does.
     [InlineData("BULK INSERT [dbo].[t] FROM '/data/t.csv';")]

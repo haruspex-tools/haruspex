@@ -321,11 +321,11 @@ public sealed partial class Binder
             return new ExposedName(schema, one);
         if (names.Find(one) is { } relation)
             return relation is TemporaryTable ? new ExposedName(null, one) : null;
-        return SchemaNames.Resolve(Readable(), one, search) switch
+        return SchemaNames.Resolve(Readable(), one, search, Model.NameChangesIn(NameSet.Objects)) switch
         {
             OneObject only => new ExposedName(only.Named.Name.Schema, only.Named.Name.Name),
             NoObject none => new ExposedName(none.InDbo.Schema, none.InDbo.Name),
-            SeveralObjects => null,
+            SeveralObjects or ChangedName => null,
         };
     }
 
@@ -346,11 +346,11 @@ public sealed partial class Binder
 
         ObjectName? objectName = name.SchemaIdentifier is not null
             ? SyntaxReader.Name(name)
-            : SchemaNames.Resolve(Readable(), name.BaseIdentifier.Value, search) switch
+            : SchemaNames.Resolve(Readable(), name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects)) switch
             {
                 OneObject one => one.Named.Name,
                 NoObject none => none.InDbo,
-                SeveralObjects => null,
+                SeveralObjects or ChangedName => null,
             };
         return objectName is { } found && Model.FindReadable(found) is Synonym;
     }
@@ -387,13 +387,14 @@ public sealed partial class Binder
             return InSchema(SyntaxReader.Name(name), at);
 
         // Views, synonyms and functions count too: a body may read one of them instead of a table.
-        return SchemaNames.Resolve(Readable(), name.BaseIdentifier.Value, search) switch
+        return SchemaNames.Resolve(Readable(), name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects)) switch
         {
-            OneObject one => Unqualified(one.Named.Name, at),
-            NoObject none => Unqualified(none.InDbo, at),
+            OneObject one => InSchema(one.Named.Name, at),
+            NoObject none => InSchema(none.InDbo, at),
             SeveralObjects several => Unresolved(
                 BindingProblemKind.UnresolvedTable,
                 $"{name.BaseIdentifier.Value} is not schema-qualified, and {string.Join(" and ", several.Candidates.Select(c => $"the {SchemaNames.Kind(c)} {c.Name}"))} have that name: which is read depends on the caller's default schema."),
+            ChangedName changed => Changed(name.BaseIdentifier.Value, changed.Changes[0]),
         };
     }
 
@@ -406,6 +407,8 @@ public sealed partial class Binder
 
         if (Model.FindTableRedefinition(objectName) is { } change)
             return new UnresolvedTarget(Problem(BindingProblemKind.TableRedefined, Redefinitions.Why(change), change.At));
+        if (Model.Replaced(NameSet.Objects, objectName) is { } replaced)
+            return Changed(objectName.ToString(), replaced);
 
         // A view is read from its definition, by whoever reads the body's values (it may say why it cannot be).
         if (Model.FindReadable(objectName) is View view)
@@ -441,7 +444,13 @@ public sealed partial class Binder
         if (target.Database is null)
         {
             // A target without a schema is the synonym's schema's, or else dbo's, whoever reads it (see SchemaSearch); a script
-            // that deploys has one object of a name in a schema.
+            // that deploys has one object of a name in a schema. A statement that may change which object that is leaves it unknown.
+            if (target.Schema is null
+                && SchemaNames.Resolve(Readable(), target.Name, SchemaSearch.Within(synonym), Model.NameChangesIn(NameSet.Objects)) is ChangedName changed)
+            {
+                return Changed($"{target.Name}, the target of the synonym {synonym.Name},", changed.Changes[0]);
+            }
+
             var name = target.Schema is { } schema ? new ObjectName(schema, target.Name) : ResolveWritten(synonym) is [var only] ? only : (ObjectName?)null;
             if (name is not { } found)
                 return Unresolved($"The synonym {synonym.Name} stands for {target}, and its schema has more than one object of that name.");
@@ -528,17 +537,21 @@ public sealed partial class Binder
         if (name.ServerIdentifier is not null || name.DatabaseIdentifier is not null)
             return new ForeignCallee();
         if (name.SchemaIdentifier is not null)
-            return Model.FindFunction(SyntaxReader.Name(name)) is { } function ? new KnownCallee(function) : new MissingCallee();
+        {
+            return Model.Replaced(NameSet.Objects, SyntaxReader.Name(name)) is { } replaced ? new ChangedCallee(replaced)
+                : Model.FindFunction(SyntaxReader.Name(name)) is { } function ? new KnownCallee(function) : new MissingCallee();
+        }
 
         // Without a schema, fn_my_permissions and the other system rowsets are the server's, whatever the project defines
         // (observed: A_bare_fn_name_is_the_system_rowset_whatever_the_project_defines).
         if (SystemRowsetCall.Called(name) is not null)
             return new MissingCallee();
-        return SchemaNames.Resolve(Model.Functions, name.BaseIdentifier.Value, search) switch
+        return SchemaNames.Resolve(Model.Functions, name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects)) switch
         {
             OneObject one => new KnownCallee((Function)one.Named),
             SeveralObjects several => new AmbiguousCallee(name.BaseIdentifier.Value, [.. several.Candidates.Cast<Function>()]),
             NoObject => new MissingCallee(),
+            ChangedName changed => new ChangedCallee(changed.Changes[0]),
         };
     }
 

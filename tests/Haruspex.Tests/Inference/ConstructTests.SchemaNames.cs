@@ -77,9 +77,14 @@ public partial class ConstructTests
             ("p.sql", $"CREATE PROCEDURE {procedure} AS SELECT n.name FROM no_sales AS n;"));
 
         if (by is null)
+        {
             Assert.Empty(doc.Unknowns);
+        }
         else
-            Assert.Contains($"sales.no_sales is changed by {by}", Unknown(doc, "results[0][].name").Detail, StringComparison.Ordinal);
+        {
+            Assert.Contains($"no_sales may mean another object: the {by} at make.sql:1:", Unknown(doc, "results[0][].name").Detail, StringComparison.Ordinal);
+            Assert.Contains("may make sales.no_sales", Unknown(doc, "results[0][].name").Detail, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -100,7 +105,8 @@ public partial class ConstructTests
         // It is the caller's where their default schema is the one it is made in.
         var doc = InferQuery.Infer("CREATE TABLE dbo.hen (id int NOT NULL);\nGO\nCREATE PROCEDURE dbo.make AS CREATE TABLE stage.hen (id int NULL);", "SELECT h.id FROM hen AS h;");
 
-        Assert.Contains("stage.hen is changed by CREATE TABLE", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
+        Assert.Contains("hen may mean another object: the CREATE TABLE at", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
+        Assert.Contains("may make stage.hen", Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
     }
 
     [Fact]

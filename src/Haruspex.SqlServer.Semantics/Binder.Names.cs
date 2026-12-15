@@ -106,32 +106,43 @@ public sealed partial class Binder
         // By the caller's rule, a function is read, never written: every table, view or synonym of the name may be what is
         // written. In a module's definition the name means its schema's object, or dbo's, whatever it is, a function included.
         var objects = searched.Own is null ? Readable().Where(o => o is not Function) : Readable();
-        return SchemaNames.Resolve(objects, name, searched) switch
+        return SchemaNames.Resolve(objects, name, searched, Model.NameChangesIn(NameSet.Objects)) switch
         {
-            OneObject one => Either(one.Named.Name),
+            OneObject one => [one.Named.Name],
             SeveralObjects several => [.. several.Candidates.Select(c => c.Name)],
-            NoObject none => Either(none.InDbo),
+            NoObject none => [none.InDbo],
+            ChangedName changed => [.. MayMean(changed, name, searched, Readable())],
         };
-
-        List<ObjectName> Either(ObjectName found) => Made(name, searched, found) is { } made ? [made.Name, found] : [found];
     }
 
     /// <summary>
-    /// The table that a body may make in a schema looked in before the one where a name without a schema was found; null when none
-    /// may. The project doesn't define it, so the search finds the other, but once it is made the name means it (observed:
-    /// A_table_a_body_makes_in_the_procedures_schema_is_read_in_place_of_dbos).
+    /// Every object a name a statement may change may then mean, for a write to follow to its triggers: what it finds now, each
+    /// object a change may make of the name, in its schema or, written without one, in the module's or <c>dbo</c>, and the object
+    /// a move or a rename brings, whose triggers come with it: written without a schema in a body, that is the caller's, so each
+    /// object of <paramref name="objects"/> of its name.
     /// </summary>
-    /// <param name="name">The name as written, without a schema.</param>
-    /// <param name="searched">Where it is looked for: where the caller decides, the table may be in any schema.</param>
-    /// <param name="found">What it was found to mean.</param>
-    private Redefinition? Made(string name, SchemaSearch searched, ObjectName found) => searched.Own is { } own
-        ? found.Schema.Equals(own, StringComparison.OrdinalIgnoreCase) ? null : Model.FindTableRedefinition(new ObjectName(own, name))
-        : Model.TableRedefinitions.FirstOrDefault(r => r.Name.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && r.Name != found);
+    private static IEnumerable<ObjectName> MayMean(ChangedName changed, string name, SchemaSearch searched, IEnumerable<SchemaObject> objects)
+    {
+        var each = changed.Found.Select(f => f.Name);
+        foreach (var change in changed.Changes.Where(c => c.Appears))
+        {
+            each = each.Concat(change.Schema is { } schema ? [new ObjectName(schema, name)] : [new ObjectName(searched.Own ?? "dbo", name), new ObjectName("dbo", name)]);
+            if (change.From is { } from)
+            {
+                each = each.Append(from);
+                if (change.FromAnySchema)
+                    each = each.Concat(objects.Where(o => o.Name.Name.Equals(from.Name, StringComparison.OrdinalIgnoreCase)).Select(o => o.Name));
+            }
+        }
 
-    /// <summary>What a name without a schema reads in FROM, found to mean <paramref name="found"/> (<see cref="Made"/>).</summary>
-    private SourceTarget Unqualified(ObjectName found, SourceLocation at) => Made(found.Name, search, found) is { } made
-        ? new UnresolvedTarget(Problem(BindingProblemKind.TableRedefined, Redefinitions.Why(made), made.At))
-        : InSchema(found, at);
+        return each.Distinct();
+    }
+
+    /// <summary>What a name means where a statement may change which object it is (<see cref="ChangedName"/>): not known.</summary>
+    /// <param name="written">The name as written.</param>
+    /// <param name="change">The first statement that may change it.</param>
+    private static UnresolvedTarget Changed(string written, NameChange change) =>
+        new(Problem(BindingProblemKind.TableRedefined, Redefinitions.Why(written, change), change.At));
 
     /// <summary>
     /// The sequence <c>NEXT VALUE FOR</c> names: by its schema when it names one, and otherwise as a table's name is found from
@@ -146,8 +157,8 @@ public sealed partial class Binder
         if (name.ServerIdentifier is not null || name.DatabaseIdentifier is not null)
             return null;
         if (name.SchemaIdentifier is not null)
-            return Model.FindSequence(SyntaxReader.Name(name));
-        return SchemaNames.Resolve(Model.Sequences, name.BaseIdentifier.Value, search) is OneObject { Named: Sequence one } ? one : null;
+            return Model.Replaced(NameSet.Objects, SyntaxReader.Name(name)) is null ? Model.FindSequence(SyntaxReader.Name(name)) : null;
+        return SchemaNames.Resolve(Model.Sequences, name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects)) is OneObject { Named: Sequence one } ? one : null;
     }
 
     /// <summary>Every object a FROM clause could read: the tables, and the views, synonyms and functions.</summary>
@@ -217,14 +228,17 @@ public sealed partial class Binder
         if (name.SchemaIdentifier is not null)
         {
             var objectName = SyntaxReader.Name(name);
+            if (Model.Replaced(NameSet.Objects, objectName) is { } replaced)
+                return new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {Redefinitions.Why(objectName.ToString(), replaced)}", at);
             return Model.FindProcedure(objectName) is { } procedure
                 ? new ProcedureCall(procedure, at)
                 : new UnknowableCall(UnknowableCallKind.MissingProcedure, objectName, Missing(objectName, text), at);
         }
 
         // Observed: An_exec_or_dynamic_sql_in_a_procedure_follows_the_caller. The module's own schema is passed over.
-        return SchemaNames.Resolve(Model.Procedures, own, SchemaSearch.Caller) switch
+        return SchemaNames.Resolve(Model.Procedures, own, SchemaSearch.Caller, Model.NameChangesIn(NameSet.Objects)) switch
         {
+            ChangedName changed => new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null, $"{text}: {Redefinitions.Why(own, changed.Changes[0])}", at),
             OneObject one => new ProcedureCall((Procedure)one.Named, at),
             SeveralObjects several => new UnknowableCall(UnknowableCallKind.AmbiguousProcedure, null,
                 $"{text} names {own} without a schema, and {string.Join(" and ", several.Candidates.Select(c => c.Name))} have that name: which runs depends on the caller's default schema.", at),

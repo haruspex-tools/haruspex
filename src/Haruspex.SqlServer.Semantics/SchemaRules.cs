@@ -115,18 +115,24 @@ public static class SchemaRules
         if (type is not { Kind: SqlTypeKind.Xml, Collection: { } named })
             return null;
         return named.Schema is { } schema
-            ? model.FindXmlSchemaCollection(new ObjectName(schema, named.Name))
-            : SchemaNames.Resolve(model.XmlSchemaCollections, named.Name, SchemaSearch.Of(type)) is OneObject { Named: XmlSchemaCollection one } ? one : null;
+            ? model.Replaced(NameSet.XmlSchemaCollections, new ObjectName(schema, named.Name)) is null ? model.FindXmlSchemaCollection(new ObjectName(schema, named.Name)) : null
+            : SchemaNames.Resolve(model.XmlSchemaCollections, named.Name, SchemaSearch.Of(type), model.NameChangesIn(NameSet.XmlSchemaCollections)) is OneObject { Named: XmlSchemaCollection one } ? one : null;
     }
 
     /// <summary>
     /// The user type a name refers to, by its schema, or as the one of that name found from where it is written (observed:
     /// An_alias_type_in_a_module_is_looked_for_in_the_modules_schema); null when there is none or several.
     /// </summary>
+    /// <remarks>
+    /// A statement that may make or take away a type of the name makes it none (<see cref="ChangedName"/>): a variable's type is found
+    /// when its statement runs (observed: A_type_a_body_makes_or_drops_changes_what_another_modules_variable_is). A column's or a
+    /// parameter's is found when its table or module is made, and can't change after; this doesn't tell them apart, which claims less
+    /// for the rare type a body makes or drops.
+    /// </remarks>
     private static UserType? FindUserType(DatabaseModel model, SqlType type) =>
         type.Schema is { } schema
-            ? model.FindUserType(new ObjectName(schema, type.Name))
-            : SchemaNames.Resolve(model.UserTypes, type.Name, SchemaSearch.Of(type)) is OneObject { Named: UserType one } ? one : null;
+            ? model.Replaced(NameSet.Types, new ObjectName(schema, type.Name)) is null ? model.FindUserType(new ObjectName(schema, type.Name)) : null
+            : SchemaNames.Resolve(model.UserTypes, type.Name, SchemaSearch.Of(type), model.NameChangesIn(NameSet.Types)) is OneObject { Named: UserType one } ? one : null;
 
     /// <summary>The bytes of a <c>rowversion</c>, which SQL Server stores as <c>binary(8)</c>.</summary>
     public static int RowVersionBytes => 8;

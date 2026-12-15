@@ -81,9 +81,10 @@ internal sealed class SqlProject
     /// <param name="collation">The config file's <c>collation</c>.</param>
     /// <param name="descriptions">The config file's <c>descriptions</c>: the extended properties read as descriptions.</param>
     /// <param name="compatibilityLevel">The config file's <c>compatibilityLevel</c>, used only when the source records none.</param>
-    public static SqlProject Load(string directory, string? collation = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null)
+    /// <param name="queries">The application's query files, read with the project for what they may change; none by default.</param>
+    public static SqlProject Load(string directory, string? collation = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null, IReadOnlyList<QueryFile>? queries = null)
     {
-        var read = SqlScriptFolder.Read(directory);
+        var read = SqlScriptFolder.Read(directory, queries);
         var (model, diagnostics) = Described(Declared(read.Model, collation, compatibilityLevel), read.Diagnostics, descriptions);
         return new SqlProject(model, diagnostics, _ => directory, source => WithDeclaredLevel(source, read.Model, compatibilityLevel));
     }
@@ -98,9 +99,10 @@ internal sealed class SqlProject
     /// <param name="named">Each folder as the user wrote it, for messages; by default as <paramref name="folders"/> gives it.</param>
     /// <param name="descriptions">The config file's <c>descriptions</c>: the extended properties read as descriptions.</param>
     /// <param name="compatibilityLevel">The config file's <c>compatibilityLevel</c>, used only when the source records none.</param>
-    public static SqlProject LoadFolders(string directory, IReadOnlyList<string> folders, string? collation = null, IReadOnlyList<string>? named = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null)
+    /// <param name="queries">The application's query files, read with the project for what they may change; none by default.</param>
+    public static SqlProject LoadFolders(string directory, IReadOnlyList<string> folders, string? collation = null, IReadOnlyList<string>? named = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null, IReadOnlyList<QueryFile>? queries = null)
     {
-        var read = SqlScriptFolder.ReadFolders(directory, folders, named);
+        var read = SqlScriptFolder.ReadFolders(directory, folders, named, queries);
         var (model, diagnostics) = Described(Declared(read.Model, collation, compatibilityLevel), read.Diagnostics, descriptions);
 
         // The folders as found on disk, as the locations name them, so that a change of case alone in the list changes nothing.
@@ -155,8 +157,9 @@ internal sealed class SqlProject
     /// <param name="builds">The config file's <c>builds</c>: referenced packages declared built from a project.</param>
     /// <param name="descriptions">The config file's <c>descriptions</c>: the extended properties read as descriptions.</param>
     /// <param name="compatibilityLevel">The config file's <c>compatibilityLevel</c>, used only when the source records none.</param>
-    public static SqlProject LoadProject(string project, IReadOnlyList<string> references, string? collation = null, IReadOnlyCollection<string>? builds = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null) =>
-        LoadProject(project, SqlProjectReader.Read(project, references, builds), collation, descriptions, compatibilityLevel);
+    /// <param name="queries">The application's query files, read with the project for what they may change; none by default.</param>
+    public static SqlProject LoadProject(string project, IReadOnlyList<string> references, string? collation = null, IReadOnlyCollection<string>? builds = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null, IReadOnlyList<QueryFile>? queries = null) =>
+        LoadProject(project, SqlProjectReader.Read(project, references, builds, queries), collation, descriptions, compatibilityLevel);
 
     /// <summary>The project at <paramref name="project"/>, from what reading it found.</summary>
     /// <param name="project">The <c>.sqlproj</c>.</param>
@@ -186,9 +189,10 @@ internal sealed class SqlProject
     /// <param name="builds">The config file's <c>builds</c>: packages declared built from a project, whose key constraints hold.</param>
     /// <param name="descriptions">The config file's <c>descriptions</c>: the extended properties read as descriptions.</param>
     /// <param name="compatibilityLevel">The config file's <c>compatibilityLevel</c>, used only when the source records none.</param>
-    public static SqlProject LoadPackage(string package, IReadOnlyList<string> references, string? collation = null, IReadOnlyCollection<string>? builds = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null)
+    /// <param name="queries">The application's query files, read with the project for what they may change; none by default.</param>
+    public static SqlProject LoadPackage(string package, IReadOnlyList<string> references, string? collation = null, IReadOnlyCollection<string>? builds = null, IReadOnlyCollection<string>? descriptions = null, int? compatibilityLevel = null, IReadOnlyList<QueryFile>? queries = null)
     {
-        var read = DacpacReader.Read(package, references, builds);
+        var read = DacpacReader.Read(package, references, builds, queries);
         var folders = Folders(read.References.Select(r => r.Found).Prepend(read.Package).OfType<LoadedPackage>());
         var beside = Path.GetDirectoryName(Path.GetFullPath(package)) ?? ".";
         var (model, diagnostics) = Described(Declared(read.Model, collation, compatibilityLevel), read.Diagnostics, descriptions);

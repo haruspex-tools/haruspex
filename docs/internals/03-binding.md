@@ -185,12 +185,20 @@ A one-part name is looked for in the names the body has defined first, and in th
    `SchemaNames.Resolve` is the one rule for every kind of name. It gives the decision itself, `OneObject`, `SeveralObjects` or
    `NoObject` (which then means `dbo`'s), and each user says only what it makes of each.
 
-   A script or a body of the project may also make a table that the project doesn't define, with `CREATE TABLE` or
-   `SELECT … INTO`, in a schema looked in before the one where the name was found. Once it is made the name means it, so a read
-   of the name is unknown, and a write may be to either (`Binder.Made`; observed:
-   `A_table_a_body_makes_in_the_procedures_schema_is_read_in_place_of_dbos`,
-   `A_table_a_batch_makes_without_a_schema_is_the_callers_and_is_read_in_place_of_dbos`). Other statements that may change what a
-   name means, such as a body's `DROP VIEW`, `ALTER SCHEMA … TRANSFER` or `sp_rename`, aren't counted.
+   A body of the project may also make or take away a name when it runs, and it may run before or after any other: a `DROP` of
+   any object, `CREATE TABLE`, `SELECT … INTO`, `CREATE SYNONYM`, `CREATE SEQUENCE`, `CREATE TYPE`, `CREATE XML SCHEMA
+   COLLECTION`, `ALTER SCHEMA … TRANSFER`, or `sp_rename` with literal arguments. Each is a `NameChange` in the model
+   (`NameChanges`, read by `WeakeningStatements` before the model is settled), in one of three sets of names: objects, types and
+   XML schema collections. Where the search for a name may look in the schema a change names, before or at the schema where the
+   name is found, `SchemaNames.Resolve` gives `ChangedName`, and a read of it is unknown with the change in words
+   (`Redefinitions.Why`); a write may be to any object it may mean, for its triggers. A name with a schema is changed only when a
+   body both takes it away and makes it again (`DatabaseModel.Replaced`): taken away alone, a read of it fails rather than reads
+   another. A body's unqualified DDL target is in the executing user's default schema, never the module's, and a drop or rename
+   falls back to `dbo`, so a change without a schema reaches every schema (observed:
+   `A_name_a_body_takes_away_is_read_from_dbo_afterwards`, `A_name_a_body_makes_is_read_in_place_of_dbos`,
+   `A_name_a_body_makes_or_drops_without_a_schema_is_the_callers`,
+   `A_table_a_batch_makes_without_a_schema_is_the_callers_and_is_read_in_place_of_dbos`). A change of a column's name, by
+   `sp_rename … 'COLUMN'`, is a change of its table, and of a check's or a key's name a change of what may be disabled.
 
 Each thing a FROM can read that is not a table of the schema is a `RelationSymbol`: a `CommonTable`, a `DerivedTable` (with its
 query, bound), a `ValuesTable`, a `ViewRelation`, a `TableFunctionCall`, an `XmlNodesCall` (XML's `nodes()`, which the

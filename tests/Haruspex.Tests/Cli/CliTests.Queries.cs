@@ -46,6 +46,20 @@ public partial class CliTests
     }
 
     [Fact]
+    public void What_a_query_file_may_change_is_read_with_the_project_before_the_procedures_are_typed()
+    {
+        // The application may run it before the procedure is called, so the procedure's definition may not be the one that runs.
+        using var folder = Shop(
+            "\"queries\": \"sql\", \"schemas\": { \"shop\": { \"include\": [\"*\"] } }",
+            ("sql/patch.sql", "CREATE OR ALTER PROCEDURE shop.get_order @order_id int AS SELECT 'x' AS order_id;"));
+
+        var (exitCode, _, error) = RunIn(folder.Path, "generate");
+
+        Assert.Equal((0, ""), (exitCode, error));
+        Assert.Contains(Written(folder).Unknowns, u => u.Object == "shop.get_order" && u.Reason == IrUnknownReason.Redefined);
+    }
+
+    [Fact]
     public void Query_files_alone_are_a_selection_and_camel_case_names_them_as_written()
     {
         using var folder = Shop("\"queries\": [\"sql/*.sql\"], \"naming\": { \"case\": \"camel\" }", ("sql/getOrderCard.sql", "SELECT o.note FROM shop.orders AS o WHERE o.order_id = @id;"));

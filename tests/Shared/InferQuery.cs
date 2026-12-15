@@ -76,7 +76,8 @@ internal static class InferQuery
         var text = "{ \"queries\": " + System.Text.Json.JsonSerializer.Serialize(queries) + " }";
         var config = ConfigReader.Read(System.Text.Encoding.UTF8.GetBytes(text), Path.Combine(folder, HaruspexConfig.FileName), folder, new ReservedWords(TypeScriptNames.Language, TypeScriptNames.IsReserved)).Expected();
         var files = QuerySelection.Select(config).Expected().Select(f => QueryFileReader.Read(f.Path, f.Relative).Expected()).ToList();
-        var project = SqlProject.Load(database);
+        // Read with the project, as a run reads them, for what they may change.
+        var project = SqlProject.Load(database, queries: files);
         var problems = project.Diagnostics.Where(d => d.IsError || !warningsAllowed).ToList();
         Assert.True(problems.Count == 0, string.Join("\n", problems));
         return project.WithQueries(folder, files).Infer(withProcedures ? project.Procedures : [], config).Expected();

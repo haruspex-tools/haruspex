@@ -84,6 +84,29 @@ public class QueryOnlyScriptsTests
     /// <summary>The records only a project's pre- or post-deployment script makes, which a folder's script never is.</summary>
     private static readonly string[] DeploymentOnly = ["Deployed", "UnreadDeployments"];
 
+    /// <summary>
+    /// The records a folder's script makes only with others, since only a module's body makes them: each script makes its record
+    /// and the procedure, and for a table written without a schema, its change under <c>dbo</c> too.
+    /// </summary>
+    public static TheoryData<string, string, string[]> WithOthers => new()
+    {
+        { "NameChanges", "CREATE PROCEDURE garden.p AS DROP VIEW garden.v;", ["NameChanges", "Procedures"] },
+        { "AnySchemaTableChanges", "CREATE PROCEDURE garden.p AS ALTER TABLE plant ADD note nvarchar(20) NULL;", ["AnySchemaTableChanges", "Procedures", "TableChanges"] },
+    };
+
+    [Theory]
+    [MemberData(nameof(WithOthers))]
+    public void A_record_only_a_body_makes_comes_with_its_procedure(string record, string sql, string[] records)
+    {
+        using var folder = new TempDirectory();
+        folder.File("s.sql", sql);
+        var declarations = new SchemaDeclarations();
+        SqlScriptFolder.ReadInto(declarations, ScriptFile.InOrder(folder.Path, ["s.sql"], listed: true));
+
+        Assert.Contains(record, records);
+        Assert.Equal(records, Records(declarations).Order(StringComparer.Ordinal));
+    }
+
     [Theory]
     [MemberData(nameof(OneRecordEach))]
     public void A_script_that_makes_one_record_alone_is_the_database_s(string record, string sql)
@@ -104,7 +127,7 @@ public class QueryOnlyScriptsTests
     [Fact]
     public void Every_record_a_folder_s_script_can_make_has_a_script_that_makes_it()
     {
-        var covered = OneRecordEach.Select(row => row.Data.Item1).Concat(DeploymentOnly).Order(StringComparer.Ordinal);
+        var covered = OneRecordEach.Select(row => row.Data.Item1).Concat(WithOthers.Select(row => row.Data.Item1)).Concat(DeploymentOnly).Order(StringComparer.Ordinal);
 
         Assert.Equal(RecordNames().Order(StringComparer.Ordinal), covered);
     }
@@ -135,8 +158,8 @@ public class QueryOnlyScriptsTests
 
         Assert.Equal(
             [
-                "AddedKeys", "AlteredAssemblies", "Assemblies", "CascadingKeys", "ConditionalSynonyms", "DdlTriggers", "Deployed", "Diagnostics", "Enforcement", "ExtendedProperties", "FullTextKeys", "FunctionChanges", "Functions",
-                "KeyDisables", "MaskChanges", "OtherNumbers", "PeriodDrops", "ProcedureChanges", "Procedures", "Sequences", "Synonyms", "TableChanges", "Tables", "Triggers",
+                "AddedKeys", "AlteredAssemblies", "AnySchemaTableChanges", "Assemblies", "CascadingKeys", "ConditionalSynonyms", "DdlTriggers", "Deployed", "Diagnostics", "Enforcement", "ExtendedProperties", "FullTextKeys", "FunctionChanges", "Functions",
+                "KeyDisables", "MaskChanges", "NameChanges", "OtherNumbers", "PeriodDrops", "ProcedureChanges", "Procedures", "Sequences", "Synonyms", "TableChanges", "Tables", "Triggers",
                 "UnreadDeployments", "UserTypes", "Views", "XmlSchemaAdditions", "XmlSchemaCollections",
             ],
             records);
