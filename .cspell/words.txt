@@ -120,6 +120,8 @@ objectagg
 objectproperty
 objectpropertyex
 objectsigned
+objname
+objtype
 opendatasource
 openjson
 openkeys
@@ -207,6 +209,7 @@ unpivot
 unpivoted
 updateextendedproperty
 updlock
+userdatatype
 varbinary
 varchar
 varp

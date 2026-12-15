@@ -1,3 +1,4 @@
+using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 using Haruspex.SqlServer.Sources;
@@ -39,7 +40,7 @@ public class SchemaNamesTests
     [Fact]
     public void A_name_one_schema_has_means_that_object()
     {
-        var one = Assert.IsType<OneObject>(SchemaNames.Resolve(Readable(Shop), "OTHER", SchemaSearch.Caller));
+        var one = Assert.IsType<OneObject>(SchemaNames.Resolve(Readable(Shop), "OTHER", SchemaSearch.Caller, []));
 
         Assert.Equal("dbo.other", one.Named.Name.ToString());
     }
@@ -47,7 +48,7 @@ public class SchemaNamesTests
     [Fact]
     public void A_name_several_schemas_have_means_each_in_the_order_of_their_names()
     {
-        var several = Assert.IsType<SeveralObjects>(SchemaNames.Resolve(Readable(Shop), "CUSTOMER", SchemaSearch.Caller));
+        var several = Assert.IsType<SeveralObjects>(SchemaNames.Resolve(Readable(Shop), "CUSTOMER", SchemaSearch.Caller, []));
 
         Assert.Equal(["archive.Customer view", "dbo.customer table", "sales.customer table"], several.Candidates.Select(o => $"{o.Name} {SchemaNames.Kind(o)}"));
     }
@@ -55,7 +56,7 @@ public class SchemaNamesTests
     [Fact]
     public void A_name_no_schema_has_means_dbo_s()
     {
-        var none = Assert.IsType<NoObject>(SchemaNames.Resolve(Readable(Shop), "missing", SchemaSearch.Caller));
+        var none = Assert.IsType<NoObject>(SchemaNames.Resolve(Readable(Shop), "missing", SchemaSearch.Caller, []));
 
         Assert.Equal(new ObjectName("dbo", "missing"), none.InDbo);
     }
@@ -64,8 +65,8 @@ public class SchemaNamesTests
     public void Only_the_kinds_asked_for_count()
     {
         // The view archive.Customer is not a table, so among tables alone customer is still two, and other is one.
-        Assert.Equal(2, Assert.IsType<SeveralObjects>(SchemaNames.Resolve(Shop.Tables, "customer", SchemaSearch.Caller)).Candidates.Count);
-        Assert.IsType<NoObject>(SchemaNames.Resolve(Shop.Procedures, "customer", SchemaSearch.Caller));
+        Assert.Equal(2, Assert.IsType<SeveralObjects>(SchemaNames.Resolve(Shop.Tables, "customer", SchemaSearch.Caller, [])).Candidates.Count);
+        Assert.IsType<NoObject>(SchemaNames.Resolve(Shop.Procedures, "customer", SchemaSearch.Caller, []));
     }
 
     [Theory]
@@ -77,13 +78,46 @@ public class SchemaNamesTests
     // Observed: A_name_in_a_procedure_is_looked_for_in_the_procedures_schema_whoever_calls, and
     // A_name_the_procedures_schema_lacks_is_dbos_and_never_another_schemas.
     public void A_name_in_a_module_means_its_own_schemas_object_and_else_dbos(string schema, string name, string means) =>
-        Assert.Equal(means, Assert.IsType<OneObject>(SchemaNames.Resolve(Readable(Shop), name, SchemaSearch.Within(schema))).Named.Name.ToString());
+        Assert.Equal(means, Assert.IsType<OneObject>(SchemaNames.Resolve(Readable(Shop), name, SchemaSearch.Within(schema), [])).Named.Name.ToString());
 
     [Fact]
     public void A_name_in_a_module_never_means_another_schemas_object()
     {
         // Only archive has archived: by the caller's rule a caller who runs it at all reads that, but a module in sales fails.
-        Assert.Equal("archive.archived", Assert.IsType<OneObject>(SchemaNames.Resolve(Readable(Shop), "archived", SchemaSearch.Caller)).Named.Name.ToString());
-        Assert.Equal(new ObjectName("dbo", "archived"), Assert.IsType<NoObject>(SchemaNames.Resolve(Readable(Shop), "archived", SchemaSearch.Within("sales"))).InDbo);
+        Assert.Equal("archive.archived", Assert.IsType<OneObject>(SchemaNames.Resolve(Readable(Shop), "archived", SchemaSearch.Caller, [])).Named.Name.ToString());
+        Assert.Equal(new ObjectName("dbo", "archived"), Assert.IsType<NoObject>(SchemaNames.Resolve(Readable(Shop), "archived", SchemaSearch.Within("sales"), [])).InDbo);
+    }
+
+    private static NameChange Change(string? schema, string name, bool appears = false) =>
+        new(NameSet.Objects, schema, name, appears, "DROP VIEW", new SourceLocation("q.sql", 1, 1));
+
+    [Theory]
+    // In a module of sales: its own schema has customer, so a change there or without a schema reaches it, and one of dbo doesn't.
+    [InlineData("sales", "customer", "sales", true)]
+    [InlineData("sales", "customer", null, true)]
+    [InlineData("sales", "customer", "dbo", false)]
+    [InlineData("sales", "customer", "archive", false)]
+    // sales has no other, so the search goes on to dbo: a change in either reaches it.
+    [InlineData("sales", "other", "sales", true)]
+    [InlineData("sales", "other", "dbo", true)]
+    [InlineData("sales", "other", "archive", false)]
+    // Where the caller decides, any schema may be searched.
+    [InlineData(null, "other", "archive", true)]
+    public void A_change_reaches_a_name_where_the_search_may_look_up_to_the_schema_it_finds(string? module, string name, string? changed, bool reaches)
+    {
+        var search = module is null ? SchemaSearch.Caller : SchemaSearch.Within(module);
+
+        var resolved = SchemaNames.Resolve(Readable(Shop), name, search, [Change(changed, name), Change("sales", "unrelated")]);
+
+        Assert.Equal(reaches, resolved is ChangedName);
+    }
+
+    [Fact]
+    public void A_changed_name_keeps_what_it_finds_until_the_change_runs()
+    {
+        var changed = Assert.IsType<ChangedName>(SchemaNames.Resolve(Readable(Shop), "other", SchemaSearch.Within("sales"), [Change("sales", "other", appears: true)]));
+
+        Assert.Equal(["dbo.other"], changed.Found.Select(f => f.Name.ToString()));
+        Assert.True(Assert.Single(changed.Changes).Appears);
     }
 }

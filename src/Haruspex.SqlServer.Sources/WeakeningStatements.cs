@@ -99,8 +99,14 @@ internal static class WeakeningStatements
             }
 
             ReadKeyDisables(statement, At(statement), into);
+            var inBody = InBody(statement, bodies);
             if (!DroppedBeforeItsCreate(statement, defined, bodies))
-                ReadTableChange(statement, At(statement), deployment || !topLevel.Contains(statement), into);
+                ReadTableChange(statement, At(statement), deployment || !topLevel.Contains(statement), inBody, into);
+
+            // What may make a name mean another object: in a body, which runs at any time, or in a deployment script, which runs after
+            // the definitions. A database script's own statements are played in its order by ScriptReader.
+            if (inBody || deployment)
+                NameChanges.Read(statement, At(statement), caller: inBody, deployment, into);
             if (deployment)
                 ReadDeployedModule(statement, file, At(statement), into);
         }
@@ -260,7 +266,15 @@ internal static class WeakeningStatements
     /// A statement that changes a table in a way the model doesn't apply, recorded as the table's first change. A
     /// <c>CREATE TABLE</c> counts only when it is not the table's definition (<paramref name="notADefinition"/>).
     /// </summary>
-    private static void ReadTableChange(TSqlStatement statement, SourceLocation at, bool notADefinition, SchemaDeclarations into)
+    /// <param name="statement">The statement.</param>
+    /// <param name="at">Where it is.</param>
+    /// <param name="notADefinition">Whether a <c>CREATE TABLE</c> here is not the table's definition.</param>
+    /// <param name="caller">
+    /// Whether it is in a body, where a table written without a schema is the executing user's default schema's, so that it may be a
+    /// table of that name in any schema (<see cref="SchemaDeclarations.AnySchemaTableChanges"/>).
+    /// </param>
+    /// <param name="into">What the source declares, which this adds to.</param>
+    private static void ReadTableChange(TSqlStatement statement, SourceLocation at, bool notADefinition, bool caller, SchemaDeclarations into)
     {
         switch (statement)
         {
@@ -287,6 +301,8 @@ internal static class WeakeningStatements
         {
             var name = SyntaxReader.Name(table);
             into.TableChanges.TryAdd(name, new Redefinition(name, kind, at));
+            if (caller && table.SchemaIdentifier is null)
+                into.AnySchemaTableChanges.Add(new Redefinition(name, kind, at));
         }
     }
 
@@ -300,6 +316,10 @@ internal static class WeakeningStatements
         statement is DropTableStatement drop
         && !bodies.Any(b => drop.StartOffset >= b.StartOffset && drop.StartOffset < b.StartOffset + b.FragmentLength)
         && drop.Objects.All(o => defined.TryGetValue(SyntaxReader.Name(o), out var created) && created > drop.StartOffset);
+
+    /// <summary>Whether <paramref name="statement"/> is inside a procedure's, function's or trigger's body.</summary>
+    private static bool InBody(TSqlStatement statement, List<TSqlStatement> bodies) =>
+        bodies.Any(b => !ReferenceEquals(b, statement) && statement.StartOffset >= b.StartOffset && statement.StartOffset < b.StartOffset + b.FragmentLength);
 
     private static bool IsTemporary(SchemaObjectName name) => name.BaseIdentifier.Value.StartsWith('#');
 

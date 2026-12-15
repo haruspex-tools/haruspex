@@ -119,6 +119,7 @@ public static class DescriptionFinder
             Sequences = model.Sequences,
             Assemblies = model.Assemblies,
             DdlTriggers = model.DdlTriggers,
+            NameChanges = model.NameChanges,
             Descriptions = descriptions,
         };
 

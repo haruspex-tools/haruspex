@@ -88,6 +88,15 @@ internal sealed class SchemaDeclarations
     /// <summary>Every <c>ALTER TABLE … ALTER COLUMN … ADD MASKED</c> and <c>… DROP MASKED</c>, wherever it is, in the order read.</summary>
     public List<MaskChange> MaskChanges { get; } = [];
 
+    /// <summary>
+    /// Every change to a table a body writes without a schema: the executing user's default schema decides which table it is, so it may
+    /// be any of that name (<see cref="ToModel"/>). Each is also in <see cref="TableChanges"/> under <c>dbo</c>.
+    /// </summary>
+    public List<Redefinition> AnySchemaTableChanges { get; } = [];
+
+    /// <summary>Every statement that may make a name appear or take one away after the definitions, in the order read (<see cref="NameChange"/>).</summary>
+    public List<NameChange> NameChanges { get; } = [];
+
     /// <summary>Every <c>ALTER INDEX … DISABLE</c>, <c>ALTER TABLE … DROP CONSTRAINT</c> and <c>DROP INDEX</c>, wherever it is.</summary>
     public List<KeyDisable> KeyDisables { get; } = [];
 
@@ -135,6 +144,7 @@ internal sealed class SchemaDeclarations
         && Procedures.Count == 0 && ProcedureChanges.Count == 0 && OtherNumbers.Count == 0 && Functions.Count == 0 && FunctionChanges.Count == 0
         && Views.Count == 0 && Synonyms.Count == 0 && ConditionalSynonyms.Count == 0 && Triggers.Count == 0 && DdlTriggers.Count == 0
         && CascadingKeys.Count == 0 && Enforcement.Count == 0 && MaskChanges.Count == 0 && KeyDisables.Count == 0
+        && AnySchemaTableChanges.Count == 0 && NameChanges.Count == 0
         && Deployed.Count == 0 && UnreadDeployments.Count == 0 && ExtendedProperties.Count == 0
         && XmlSchemaCollections.Count == 0 && XmlSchemaAdditions.Count == 0 && Sequences.Count == 0
         && Assemblies.Count == 0 && AlteredAssemblies.Count == 0;
@@ -345,8 +355,10 @@ internal sealed class SchemaDeclarations
     public DatabaseModel ToModel(DatabaseSettings? settings = null, IEnumerable<UnreadPart>? unread = null, IReadOnlyDictionary<string, DatabaseModel>? databases = null)
     {
         var deployed = DefinitionsInEffect.Deployed(Deployed, UnreadDeployments);
+        var changed = TablesChangedAnywhere();
+        var (enforcement, disables) = RenamedConstraints();
         return new(
-            [.. Tables.Values.Select(t => WithFullTextKeys(ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(t, MaskChanges), AddedKeys), Enforcement, KeyDisables)))],
+            [.. Tables.Values.Select(t => WithFullTextKeys(ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(t, MaskChanges), AddedKeys), enforcement, disables)))],
             UserTypes.Values,
             ProceduresInEffect()
                 .Select(p => p.Redefinition is null && deployed(p.Name) is { } why ? p with { Redefinition = why } : p),
@@ -356,7 +368,7 @@ internal sealed class SchemaDeclarations
             SettleSynonyms(),
             Triggers,
             CascadingKeys,
-            [.. TableChanges.Values, .. DefinitionsInEffect.TablesChangedAfter(Tables, TableChanges, PeriodDrops, UnreadDeployments)])
+            [.. changed.Values, .. DefinitionsInEffect.TablesChangedAfter(Tables, changed, PeriodDrops, UnreadDeployments)])
         {
             Settings = settings,
             DefaultCollation = settings?.Collation,
@@ -367,7 +379,50 @@ internal sealed class SchemaDeclarations
             Sequences = [.. Sequences.Values],
             Assemblies = [.. Assemblies.Values.Select(a => AlteredAssemblies.Contains(a.Name, StringComparer.OrdinalIgnoreCase) ? a with { Definition = null } : a)],
             DdlTriggers = DdlTriggers,
+            NameChanges = [.. NameChanges],
         };
+    }
+
+    /// <summary>
+    /// The first change of each table, with every table that a change a body writes without a schema may be
+    /// (<see cref="AnySchemaTableChanges"/>): one of that name in any schema.
+    /// </summary>
+    private Dictionary<ObjectName, Redefinition> TablesChangedAnywhere()
+    {
+        var changed = new Dictionary<ObjectName, Redefinition>(TableChanges);
+        foreach (var change in AnySchemaTableChanges)
+        {
+            foreach (var table in Tables.Keys.Where(t => t.Name.Equals(change.Name.Name, StringComparison.OrdinalIgnoreCase)))
+                changed.TryAdd(table, change with { Name = table });
+        }
+
+        return changed;
+    }
+
+    /// <summary>
+    /// The disables, with a check or a key that <c>sp_rename</c> may rename counted as one that may be disabled: a later
+    /// <c>NOCHECK CONSTRAINT</c> or <c>ALTER INDEX … DISABLE</c> may name it by its new name, which no table declares
+    /// (<see cref="NameChanges"/>).
+    /// </summary>
+    private (List<Enforcement> Enforcement, List<KeyDisable> Disables) RenamedConstraints()
+    {
+        var renamed = NameChanges.Where(c => c is { Space: NameSet.Objects, Appears: false, Statement: "sp_rename" }).ToList();
+        if (renamed.Count == 0)
+            return (Enforcement, KeyDisables);
+        List<Enforcement> enforcement = [.. Enforcement];
+        List<KeyDisable> disables = [.. KeyDisables];
+        foreach (var change in renamed)
+        {
+            foreach (var table in Tables.Values.Where(t => change.Schema is null || t.Name.Schema.Equals(change.Schema, StringComparison.OrdinalIgnoreCase)))
+            {
+                foreach (var check in table.Checks.Select(c => c.Name).OfType<string>().Where(n => change.Name.Equals(n, StringComparison.OrdinalIgnoreCase)))
+                    enforcement.Add(new Enforcement(table.Name, true, false, [check], change.At, enforcement.Count, false));
+                foreach (var key in table.UniqueKeys.Where(k => change.Name.Equals(k.Name, StringComparison.OrdinalIgnoreCase)))
+                    disables.Add(new KeyDisable(table.Name, true, key.Name, change.At));
+            }
+        }
+
+        return (enforcement, disables);
     }
 
     /// <summary>

@@ -637,9 +637,9 @@ The statements that return nothing but change which statements run, or how the o
   is followed ("Triggers"). A trigger `ON ALL SERVER` the project doesn't have can't be seen, and is assumed not to return any
   ([decision 0216](../../docs/decisions/0216-a-ddl-trigger-counts-where-the-project-has-it.md)). What a `NOCHECK` does to a check's
   claims doesn't wait for the walk: one anywhere in the project withdraws them (`ConstraintTrust`), and a permanent table a body
-  creates is never read from the project's definition of its name (a table change, `WeakeningStatements`), nor is `dbo`'s table of that
-  name where the new one's schema is looked in first (`Binder.Made`,
-  `A_table_a_body_makes_in_the_procedures_schema_is_read_in_place_of_dbos`). A query file isn't read for what it does to the project's
+  creates is never read from the project's definition of its name (a table change, `WeakeningStatements`), nor is any name a body may make or take away
+  where the search may look in the schema the change names (`SchemaNames.Resolve`,
+  `A_table_a_body_makes_in_the_procedures_schema_is_read_in_place_of_dbos`, `A_name_a_body_takes_away_is_read_from_dbo_afterwards`). A query file isn't read for what it does to the project's
   definitions, so the walk of one stops at a permanent table's `CREATE TABLE` and at `CHECK` or `NOCHECK CONSTRAINT`, and passes the
   other two. Any other DDL statement on
   something permanent ends what can be listed.

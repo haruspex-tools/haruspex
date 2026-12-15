@@ -426,6 +426,7 @@ public partial class StatementFlowTests
             ("make.sql", "CREATE PROCEDURE dbo.make_hen AS CREATE TABLE loft.hen (id int NULL);"),
             ("p.sql", $"CREATE PROCEDURE loft.p AS {make} INSERT INTO hen (id) VALUES (NULL); SELECT h.id FROM hen AS h;"));
 
-        Assert.Contains("loft.hen is changed by CREATE TABLE", Assert.Single(doc.Unknowns, u => u.Path == "results[0][].id").Detail, StringComparison.Ordinal);
+        Assert.Contains("hen may mean another object: the CREATE TABLE at", Assert.Single(doc.Unknowns, u => u.Path == "results[0][].id").Detail, StringComparison.Ordinal);
+        Assert.Contains("may make loft.hen", Assert.Single(doc.Unknowns, u => u.Path == "results[0][].id").Detail, StringComparison.Ordinal);
     }
 }

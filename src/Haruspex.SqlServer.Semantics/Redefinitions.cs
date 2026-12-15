@@ -15,6 +15,16 @@ public static class Redefinitions
             : $"{redefinition.Name} is changed by {Statement(redefinition.Statement)} at {redefinition.At}, and which definition applies depends on the order the scripts run.";
     }
 
+    /// <summary>Why a name may mean another object than the one the model gives it, in a sentence.</summary>
+    /// <param name="written">The name as written: without its schema, or with it.</param>
+    /// <param name="change">The statement that may make or take away an object of the name.</param>
+    public static string Why(string written, NameChange change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        var what = change.Schema is null ? $"an object named {change.Name} in the executing user's default schema" : $"{change.Schema}.{change.Name}";
+        return $"{written} may mean another object: the {change.Statement} at {change.At} may {(change.Appears ? "make" : "take away")} {what}, and it may run before or after this.";
+    }
+
     /// <summary>The statement as T-SQL writes it, in capitals: <c>ALTER TABLE</c>, <c>DROP PROCEDURE</c>.</summary>
     public static string Statement(RedefiningStatement statement) => statement switch
     {
