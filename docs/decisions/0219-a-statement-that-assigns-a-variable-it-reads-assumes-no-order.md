@@ -19,7 +19,8 @@ is not the same from one statement to another. Observed on SQL Server 2025 RTM-C
   NULL in every row, the first included, although the column comes first in the list. A variable set from a column reads
   the row's value before the update.
 - A `MERGE`'s `WHEN MATCHED THEN UPDATE SET` follows no order of its text: `SET @b = @a, @a = s.qty` gives `@b` the new `@a`. One
-  chain of three ran in the reverse order, and another case followed neither the text nor its reverse.
+  chain of three ran in the reverse order, and another case followed neither the text nor its reverse. Its `WHEN NOT MATCHED`
+  insert reads the variable as it was before the statement, though the update action changed it on earlier rows.
 - In each, a row reads what the row before assigned, so `@s = @s + …` is a running total.
 - A filter and `OUTPUT` read the variables as they were before the statement.
 
@@ -31,7 +32,7 @@ the filter and `OUTPUT` as well, since the fixed point holds the state from befo
 **What it costs.** Little. A variable read after another's assignment holds either value, where one order would give one:
 `SELECT @a = NULL, @b = @a` claims `@b` may be NULL, which it is, and `SELECT @b = @a, @a = NULL` claims the same, where the
 `SELECT` seen gives the value from before. A filter or `OUTPUT` that reads a variable the statement assigns may claim less than
-what was seen. JSON a variable builds from itself row after row is widened to unknown content, as in a loop. In the 13
+what was seen, and so may a `MERGE`'s insert. JSON a variable builds from itself row after row is widened to unknown content, as in a loop. In the 13
 public corpora, measured on the day, 111 statements are read to a fixed point, and no claim changes.
 
 **Alternatives.**

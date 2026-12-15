@@ -125,6 +125,14 @@ public partial class StatementFlowObservationTests
             SELECT @a AS a, @b AS b;
             """)).ToString());
 
+        // Nor right to left, which would give 100,100,100: here @b reads the @a that @c gave it, and @a the @c from before.
+        Assert.Equal("a,b,c: 3,3,100", (await Run([Assigned], """
+            DECLARE @a int = 1, @b int = 2, @c int = 3;
+            MERGE dbo.obs_assign AS d USING (SELECT 1 AS id, 100 AS qty) AS s ON d.id = s.id
+            WHEN MATCHED THEN UPDATE SET @b = @a, @a = @c, @c = s.qty;
+            SELECT @a AS a, @b AS b, @c AS c;
+            """)).ToString());
+
         // A column it sets from a variable reads the variable after its assignment, as an UPDATE's does.
         Assert.Equal("n: null", (await Run([Assigned], """
             DECLARE @v int = 4;
@@ -137,6 +145,17 @@ public partial class StatementFlowObservationTests
             MERGE dbo.obs_assign AS d USING dbo.obs_assign AS s ON d.id = s.id
             WHEN MATCHED THEN UPDATE SET @t = @t + s.qty;
             SELECT @t AS t;
+            """)).ToString());
+
+        // Its insert reads the variable as it was before the statement, though the update action set it NULL on earlier rows.
+        Assert.Equal("id,n: 1,0;2,9;3,0;4,9", (await Run([], """
+            CREATE TABLE #t (id int NOT NULL PRIMARY KEY, n int NULL);
+            INSERT INTO #t VALUES (1, 1), (3, 3);
+            DECLARE @v int = 9;
+            MERGE #t AS d USING (VALUES (1), (2), (3), (4)) AS s (id) ON d.id = s.id
+            WHEN MATCHED THEN UPDATE SET @v = NULL, n = 0
+            WHEN NOT MATCHED THEN INSERT (id, n) VALUES (s.id, @v);
+            SELECT id, n FROM #t ORDER BY id;
             """)).ToString());
     }
 

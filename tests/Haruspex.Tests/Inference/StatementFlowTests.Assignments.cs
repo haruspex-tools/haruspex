@@ -30,14 +30,74 @@ public partial class StatementFlowTests
         Assert.True(Field(doc, "d").Nullable);
     }
 
-    [Fact]
-    public void A_chain_of_assignments_is_followed_until_nothing_changes()
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(8)]
+    public void A_chain_of_assignments_is_followed_until_nothing_changes(int links)
     {
-        // The NULL reaches @d only in the fourth row, one link a row: a walk that stopped after two or three passes would claim
-        // @d is never NULL.
-        var doc = Procedure("DECLARE @a int = 1, @b int = 2, @c int = 3, @d int = 4;\nSELECT @d = @c, @c = @b, @b = @a, @a = NULLIF(t.code, t.code) FROM dbo.t AS t;\nSELECT @d AS d;");
+        // @v1 = @v2, @v2 = @v3, …, the last = NULLIF(t.code, t.code): the NULL reaches @v1 one link a row, so the chain
+        // needs as many passes as it has links, and one more to settle. A walk that stopped earlier would claim @v1 is never
+        // NULL; eight links catch a walk capped below seven passes, the final walk after the fixed point adding one.
+        var names = Enumerable.Range(1, links).Select(i => $"@v{i}").ToList();
+        var declared = string.Join(", ", names.Select((name, i) => $"{name} int = {i}"));
+        var list = string.Join(", ", names.Skip(1).Select((name, i) => $"{names[i]} = {name}").Append($"{names[^1]} = NULLIF(t.code, t.code)"));
+        var doc = Procedure($"DECLARE {declared};\nSELECT {list} FROM dbo.t AS t;\nSELECT @v1 AS v;");
+
+        Assert.True(Field(doc, "v").Nullable);
+    }
+
+    [Theory]
+    [InlineData("SELECT @a = NULL, @b = @a FROM dbo.t AS t WHERE t.id = 1;")]
+    [InlineData("UPDATE dbo.t SET @a = NULL, @b = @a WHERE id = 1;")]
+    [InlineData("MERGE dbo.t AS d USING (SELECT 1 AS id) AS s ON d.id = s.id WHEN MATCHED THEN UPDATE SET @a = NULL, @b = @a;")]
+    public void What_a_branch_proved_of_a_variable_is_lost_where_the_same_statement_assigns_it(string statement)
+    {
+        // The IF proves @a not NULL before the statement; inside it @b may read the NULL the statement gives @a.
+        var doc = Procedure($"DECLARE @b int = 0;\nIF @a IS NOT NULL\nBEGIN\n{statement}\nSELECT @b AS b;\nEND", "@a int");
+
+        Assert.True(Field(doc, "b").Nullable);
+    }
+
+    [Fact]
+    public void A_selects_filter_proves_nothing_of_a_variable_its_list_assigns()
+    {
+        // The filter reads @a before the statement; the list's read of @a may follow its assignment.
+        var doc = Procedure("DECLARE @a int = 1, @b int = 0;\nSELECT @a = NULL, @b = @a FROM dbo.t AS t WHERE @a IS NOT NULL AND t.id = 1;\nSELECT @b AS b;");
+
+        Assert.True(Field(doc, "b").Nullable);
+    }
+
+    [Fact]
+    public void A_variable_read_only_in_a_subquery_of_the_list_is_still_read_at_the_fixed_point()
+    {
+        var doc = Procedure("DECLARE @c int = 0, @d int = 0;\nSELECT @d = (SELECT @c), @c = NULLIF(t.code, 0) FROM dbo.t AS t;\nSELECT @d AS d;");
 
         Assert.True(Field(doc, "d").Nullable);
+    }
+
+    [Fact]
+    public void A_variable_and_column_set_together_from_the_variable_are_read_at_the_fixed_point()
+    {
+        // SET @v = n = …@v… reads @v row after row; here its JSON nests one level deeper in each row, so it is widened.
+        var doc = Procedure("""
+            CREATE TABLE #x (id int NOT NULL, n nvarchar(max) NULL);
+            INSERT INTO #x (id, n) VALUES (1, NULL), (2, NULL);
+            DECLARE @v nvarchar(max) = N'{"c":1}';
+            UPDATE #x SET @v = n = (SELECT JSON_QUERY(@v) AS c FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
+            SELECT JSON_QUERY(@v) AS v FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;
+            """);
+
+        AssertUnknown(doc, "results[0].v", IrUnknownReason.JsonShapeUnknown);
+    }
+
+    [Fact]
+    public void A_table_variables_column_an_update_sets_from_a_variable_reads_what_the_same_set_assigns_it()
+    {
+        // What the column stores is part of the state the fixed point compares.
+        var doc = Procedure("DECLARE @x TABLE (id int NOT NULL PRIMARY KEY, n int NULL);\nINSERT INTO @x (id, n) VALUES (1, 1), (2, 2);\nDECLARE @v int = 9;\nUPDATE @x SET n = @v, @v = NULL;\nSELECT x.n FROM @x AS x;");
+
+        Assert.True(Field(doc, "n").Nullable);
     }
 
     [Fact]
@@ -62,6 +122,33 @@ public partial class StatementFlowTests
 
         AllTyped(doc);
         Assert.False(Assert.Single(Fields(doc)).Nullable);
+    }
+
+    [Theory]
+    [InlineData("FROM dbo.t AS t WHERE t.id = @x")]
+    [InlineData("FROM dbo.t AS t")]
+    [InlineData("FROM (SELECT TOP (1) t.id FROM dbo.t AS t ORDER BY t.id) AS t")]
+    [InlineData("FROM dbo.t AS t GROUP BY t.id")]
+    [InlineData("FROM dbo.t AS t HAVING COUNT(*) > @x")]
+    [InlineData("WHERE @x = 1")]
+    public void A_select_that_may_return_no_rows_leaves_a_variable_that_reads_itself_as_it_was(string tail)
+    {
+        // Over no rows nothing is assigned, so @a may still be the NULL it started as (observed: a SELECT that matches
+        // nothing leaves the variable as it was).
+        var doc = Procedure($"DECLARE @a int;\nSELECT @a = ISNULL(@a, 1) {tail};\nSELECT @a AS a;", "@x int");
+
+        Assert.True(Field(doc, "a").Nullable);
+    }
+
+    [Theory]
+    [InlineData("1", "")]
+    [InlineData("ISNULL(MAX(t.id), 1)", " FROM dbo.t AS t")]
+    public void A_select_proved_to_return_one_row_assigns_a_variable_that_reads_itself(string value, string from)
+    {
+        // One row without FROM, or an aggregate without GROUP BY or HAVING, always assigns once.
+        var doc = Procedure($"DECLARE @a int;\nSELECT @a = ISNULL(@a, {value}){from};\nSELECT @a AS a;");
+
+        Assert.False(Field(doc, "a").Nullable);
     }
 
     [Fact]
