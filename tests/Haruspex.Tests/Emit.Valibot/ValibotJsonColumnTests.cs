@@ -31,7 +31,7 @@ public class ValibotJsonColumnTests
         Assert.Equal(2, vectors.Length);
         Assert.Equal(vectors[1], vectors[0]);
         Assert.StartsWith("v.nullable(v.pipe(v.pipe(v.array(v.pipe(v.number(), v.finite(), ", vectors[0], StringComparison.Ordinal);
-        Assert.EndsWith(", v.minLength(3), v.maxLength(3)), v.transform((value) => JSON.stringify(value)), v.string()))", vectors[0], StringComparison.Ordinal);
+        Assert.EndsWith(", v.minLength(3), v.maxLength(3)), v.rawTransform(({ dataset, addIssue }) => sentJson(dataset.value, (message) => { addIssue({ message }) })), v.string()))", vectors[0], StringComparison.Ordinal);
         Assert.Equal([vectors[0]["v.nullable(".Length..^1]], Schemas(ts, "w"));
 
         // A json column's text is checked as a json parameter's is.

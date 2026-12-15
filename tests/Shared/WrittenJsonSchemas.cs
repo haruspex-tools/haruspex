@@ -11,6 +11,8 @@ namespace Haruspex.TestSupport;
 /// </summary>
 internal static class WrittenJsonSchemas
 {
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
     /// <summary>A document of one procedure whose <c>json</c> parameter <c>@j</c> holds JSON of <paramref name="content"/>.</summary>
     /// <param name="content">What the parameter's JSON holds.</param>
     /// <param name="inferred">Whether it is the parameter's inferred content rather than its declared content.</param>
@@ -33,7 +35,17 @@ internal static class WrittenJsonSchemas
     /// For each of <paramref name="values"/>, a JavaScript expression passed as <c>@j</c>, the messages of the issues the schema finds:
     /// none where it accepts the value. Fails where the schema throws.
     /// </summary>
-    public static IReadOnlyList<IReadOnlyList<string>> Says(IrDocument document, bool valibot, params string[] values)
+    public static IReadOnlyList<IReadOnlyList<string>> Says(IrDocument document, bool valibot, params string[] values) =>
+        Run(document, valibot, values, "results.json", text => JsonSerializer.Deserialize<string[][]>(text)!);
+
+    /// <summary>
+    /// For each of <paramref name="values"/>, as for <see cref="Says"/>: the issues' messages and paths (keys joined by dots), and the
+    /// text the schema sends for <c>@j</c> where it accepts the value. Fails where the schema throws.
+    /// </summary>
+    public static IReadOnlyList<WrittenJsonVerdict> Verdicts(IrDocument document, bool valibot, params string[] values) =>
+        Run(document, valibot, values, "details.json", text => JsonSerializer.Deserialize<WrittenJsonVerdict[]>(text, Web)!);
+
+    private static T Run<T>(IrDocument document, bool valibot, string[] values, string results, Func<string, T> read)
     {
         EmitCheckPackage.RequireNode(RepositoryPaths.EmitCheck, "the generated check of written JSON was not run");
         EmitCheckPackage.EnsureInstalled(RepositoryPaths.EmitCheck);
@@ -48,7 +60,7 @@ internal static class WrittenJsonSchemas
             Assert.True(
                 EmitCheckPackage.TryRun("node", [Path.Combine("src", "written-json.mjs"), folder], RepositoryPaths.EmitCheck, out var output, out var why),
                 $"The values were not run ({why}):\n{output}");
-            return JsonSerializer.Deserialize<string[][]>(File.ReadAllText(Path.Combine(folder, "results.json")))!;
+            return read(File.ReadAllText(Path.Combine(folder, results)));
         }
         finally
         {

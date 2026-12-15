@@ -96,6 +96,11 @@ The schema checks:
 - **JSON a parameter is declared to hold** ([`parameters`](configuration.md#json-a-parameter-takes-parameters)), as the value
   itself, an object rather than its text: checked against the declared schema, then serialised with `JSON.stringify`, and the text
   checked as any text sent to that type is, since a text longer than `nvarchar(n)` would arrive cut short, and cut JSON is no JSON.
+  The text must be the value checked, so a value with a `toJSON` that `JSON.stringify` would call is refused, wherever in it, a `Date`
+  or a class's included, and a string or a bigint whose prototype a global gives one: an object the declaration leaves open keeps keys
+  it doesn't list, and an own `toJSON` there would replace every key checked
+  ([decision 0218](decisions/0218-json-a-parameter-sends-is-the-value-checked.md)). So is a value `JSON.stringify` can't write: a bigint, a cycle, or a function in place of the whole value. Below
+  the top, `undefined`, a function or a symbol under an unlisted key is left out, as `JSON.stringify` leaves it.
   For a `char` or `varchar` parameter every character past ASCII in a string value is written as a JSON escape (`ā` as `\u0101`,
   an emoji as its two surrogates' escapes), which the code page keeps and the server reads back as the character, and the escaped
   text is what is checked. Keys are sent as written, since a path never finds a key written as an escape ([decision 0145](decisions/0145-varchar-json-is-read-through-its-code-page.md)). The parameters' type is then what the schema takes (`z.input`), the value, while the function sends the text

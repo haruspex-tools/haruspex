@@ -68,8 +68,9 @@ public class EscapedJsonTests
         var modules = IrModules.Of(document, document.Objects.ToDictionary(o => o.Id, o => o.Id[..o.Id.IndexOf('.', StringComparison.Ordinal)], StringComparer.Ordinal));
         var files = valibot ? ValibotEmitter.Emit(document, new ValibotOptions(), modules).Expected() : ZodEmitter.Emit(document, new ZodOptions(), modules).Expected();
 
-        Assert.Equal(["depot", "outlet"], With("escapedJson(JSON.stringify(value))"));
+        Assert.Equal(["depot", "outlet"], With("escapedJson(sentJson("));
         Assert.Equal(["depot", "outlet"], With("const escapedJson = "));
+        Assert.Equal(["depot", "outlet", "outpost"], With("const sentJson = "));
 
         IEnumerable<string> With(string text) => files.Where(f => f.Value.Contains(text, StringComparison.Ordinal)).Select(f => f.Key).Order(StringComparer.Ordinal);
     }

@@ -80,7 +80,8 @@ internal abstract record ZodExpression
     /// <summary>
     /// JSON a parameter is declared to hold, as a caller sends it: the value, checked by <paramref name="Content"/>, then serialised
     /// with <c>JSON.stringify</c> and the text checked by <paramref name="Fits"/>, the parameter's own type, which is what the
-    /// driver sends: <c>Content.transform((value) =&gt; JSON.stringify(value)).pipe(Fits)</c>. Its input type is the content's,
+    /// driver sends: <c>Content.transform((value, ctx) =&gt; sentJson(value, …)).pipe(Fits)</c>, where the helper reports as an issue a
+    /// value whose text wouldn't be the value checked (<c>TypeScriptHelpers.SentJsonHelper</c>). Its input type is the content's,
     /// its output a string (docs/decisions/0143-a-parameter-s-json-may-be-declared.md).
     /// </summary>
     /// <param name="Content">The schema of the JSON the parameter is declared to hold.</param>

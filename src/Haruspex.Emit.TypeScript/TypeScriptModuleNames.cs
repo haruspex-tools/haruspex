@@ -27,6 +27,12 @@ internal static class TypeScriptModuleNames
     public const string EscapedJsonHelperName = "escapedJson";
 
     /// <summary>
+    /// The name of the helper that writes the JSON text a parameter's value is sent as, or says why it can't be sent, which no imported
+    /// name may take. It binds no type.
+    /// </summary>
+    public const string SentJsonHelperName = "sentJson";
+
+    /// <summary>
     /// The name of the Valibot module's helper that keeps an array from being taken for an object, which no imported name may take. It
     /// binds no type.
     /// </summary>

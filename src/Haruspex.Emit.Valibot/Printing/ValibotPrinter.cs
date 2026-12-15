@@ -151,6 +151,8 @@ internal static class ValibotPrinter
             output.Append(TypeScriptHelpers.JsonTypeHelper);
         if (module.JsonTypeRefusalHelper)
             output.Append(TypeScriptHelpers.JsonTypeRefusalHelper);
+        if (module.SentJsonHelper)
+            output.Append(TypeScriptHelpers.SentJsonHelper);
         if (module.EscapedJsonHelper)
             output.Append(TypeScriptHelpers.EscapedJsonHelper);
         if (module.NoArrayHelper)
@@ -345,8 +347,8 @@ internal static class ValibotPrinter
             ValibotExpression.JsonObject obj => JsonObject(obj.Values.Path),
             ValibotExpression.PlainRecord record => ValibotModule.PlainRecordHelperName + "(" + V + ".record(" + V + ".string(), " + Expression(record.Values) + "))",
             ValibotExpression.JsonText text => ValibotModule.JsonTextHelperName + "(() => " + Expression(text.Content) + ")",
-            ValibotExpression.JsonSent sent => ValibotModule.ValibotName + ".pipe(" + Expression(sent.Content) + ", " + ValibotModule.ValibotName + ".transform((value) => "
-                + (sent.Escaped ? ValibotModule.EscapedJsonHelperName + "(JSON.stringify(value))" : "JSON.stringify(value)") + "), " + Expression(sent.Fits) + ")",
+            ValibotExpression.JsonSent sent => ValibotModule.ValibotName + ".pipe(" + Expression(sent.Content) + ", " + ValibotModule.ValibotName + ".rawTransform(({ dataset, addIssue }) => "
+                + Escaped(sent.Escaped, ValibotModule.SentJsonHelperName + "(dataset.value, (message) => { addIssue({ message }) })") + "), " + Expression(sent.Fits) + ")",
             ValibotExpression.Noted noted => Expression(noted.Expression),
             ValibotExpression.Number number => JavaScriptNumbers.Literal(number.Value),
             ValibotExpression.Text text => DoubleQuoted(text.Value),
@@ -400,6 +402,9 @@ internal static class ValibotPrinter
         string.Concat(text.Select(c => char.IsAsciiLetterOrDigit(c) || c == '_' ? c.ToString() : $"\\u{(int)c:x4}"));
 
     private static string List(IEnumerable<ValibotExpression> items) => string.Join(", ", items.Select(Expression));
+
+    /// <summary>The text <paramref name="sent"/> writes, through the escape for a <c>char</c> or <c>varchar</c> parameter where <paramref name="escaped"/>.</summary>
+    private static string Escaped(bool escaped, string sent) => escaped ? ValibotModule.EscapedJsonHelperName + "(" + sent + ")" : sent;
 
     private static string Items(IEnumerable<string> items) => "[" + string.Join(", ", items.Select(DoubleQuoted)) + "]";
 
