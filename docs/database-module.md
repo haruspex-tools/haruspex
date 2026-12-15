@@ -428,6 +428,10 @@ const text: string = result.recordset?.[0]?.['JSON_F52E2B61-18A1-11d1-B105-00805
 return GetOrderSchema.parse(text === '' ? null : JSON.parse(text))
 ```
 
+Both read the text with `JSON.parse`, which in some releases of Node 24 and 26 reads a short key holding an escape
+as another key; `FOR JSON` writes `/`, `"` and `\` in a column's name as escapes. [The quick start](quick-start.md) says which
+releases were seen to.
+
 Either way, a `FOR JSON` result with no rows is `null`, a list as much as one object, and its type says so. A result set
 whose statement didn't run, in a branch or after a `RETURN`, isn't sent at all, so `result.recordset` is then `undefined`:
 that is what `?.` and `?? null` are for, and a schema whose summary says "when it does not run" needs them. Rows from a plain
