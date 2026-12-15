@@ -140,6 +140,35 @@ public class YamlDocumentReaderTests
         Assert.Equal("it is not UTF-8 text", reading.Problem);
     }
 
+    /// <summary>
+    /// YamlDotNet marks an error at the start of the text with Mark.Empty, line 1, column 1, though its scanner has gone past it
+    /// (observed, YamlDotNet 18.1.0: to index 1 for the first three, 2 for the quotes, 3 for the alias and 7 for the tag); the reader's own
+    /// errors there have the same mark.
+    /// </summary>
+    [Theory]
+    [InlineData("]")]
+    [InlineData("}")]
+    [InlineData("@x")]
+    [InlineData("\"x")]
+    [InlineData("'x")]
+    [InlineData("*a")]
+    [InlineData("!<x> 1")]
+    [InlineData("`a")]
+    [InlineData("\"\\uD800\"")]
+    [InlineData("!!int x")]
+    [InlineData("[a]: 1\n")]
+    public void An_error_at_the_very_start_names_line_1_column_1(string yaml) => Assert.StartsWith("line 1, column 1: ", Problem(yaml), StringComparison.Ordinal);
+
+    /// <summary>A caller puts the problem in a sentence of its own, so none ends in a full stop, YamlDotNet's own included.</summary>
+    [Theory]
+    [InlineData("@x")]
+    [InlineData(" @x")]
+    [InlineData("a: b\n]")]
+    [InlineData("a: [1, 2\n")]
+    [InlineData("a: 1\na: 2\n")]
+    [InlineData("")]
+    public void No_problem_ends_in_a_full_stop(string yaml) => Assert.DoesNotMatch(@"\.$", Problem(yaml));
+
     [Fact]
     public void A_problem_names_the_line_and_column() => Assert.StartsWith("line 2, column ", Problem("a: 1\na: 2\n"), StringComparison.Ordinal);
 
@@ -151,7 +180,8 @@ public class YamlDocumentReaderTests
         for (var i = 1; i <= 7; i++)
             yaml.Append(System.Globalization.CultureInfo.InvariantCulture, $"a{i}: &a{i} [{string.Join(", ", Enumerable.Repeat($"*a{i - 1}", 10))}]\n");
 
-        Assert.Contains("write out to more than", Problem(yaml.ToString()), StringComparison.Ordinal);
+        // Found once the text is parsed, at no one place, so it names none.
+        Assert.Equal("its aliases write out to more than 1000000 nodes", Problem(yaml.ToString()));
     }
 
     [Fact]
