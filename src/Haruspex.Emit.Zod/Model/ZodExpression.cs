@@ -75,7 +75,12 @@ internal abstract record ZodExpression
 
     /// <summary>A string that must parse as JSON to a value of <paramref name="Content"/>, through the module's helper.</summary>
     /// <param name="Content">The schema of what the text holds.</param>
-    public sealed record JsonText(ZodExpression Content) : ZodExpression;
+    /// <param name="Recursive">
+    /// Whether the content reaches a recursive type. Its function is then written with its return type, <c>(): z.ZodType =&gt;</c>, the
+    /// type the helper takes it as, so it changes no type: without it TypeScript infers the function's body while it infers the schema
+    /// the body names, and gives up (TS7023) on a getter whose cycle runs through the text.
+    /// </param>
+    public sealed record JsonText(ZodExpression Content, bool Recursive = false) : ZodExpression;
 
     /// <summary>
     /// JSON a parameter is declared to hold, as a caller sends it: the value, checked by <paramref name="Content"/>, then serialised

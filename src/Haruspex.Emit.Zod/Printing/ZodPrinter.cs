@@ -124,7 +124,7 @@ internal static class ZodPrinter
             ZodExpression.Branded branded => Expression(branded.Target) + ".brand<" + DoubleQuoted(branded.Brand) + ">()",
             ZodExpression.Union union => ZodModule.ZodName + ".union([" + List(union.Variants) + "])",
             ZodExpression.ObjectSchema obj => ObjectSchema(obj),
-            ZodExpression.JsonText text => ZodModule.JsonTextHelperName + "(() => " + Expression(text.Content) + ")",
+            ZodExpression.JsonText text => ZodModule.JsonTextHelperName + (text.Recursive ? "((): " + ZodModule.ZodName + ".ZodType => " : "(() => ") + Expression(text.Content) + ")",
             ZodExpression.JsonSent sent => Expression(sent.Content) + ".transform((value, ctx) => " + Escaped(sent.Escaped, ZodModule.SentJsonHelperName + "(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))") + ").pipe(" + Expression(sent.Fits) + ")",
             ZodExpression.Noted noted => Expression(noted.Expression),
             ZodExpression.Number number => JavaScriptNumbers.Literal(number.Value),

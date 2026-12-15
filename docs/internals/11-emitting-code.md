@@ -97,7 +97,10 @@ reach that no earlier procedure reached, those in an order where every type foll
 A recursive type has no such order: a category's subcategories are categories. Zod 4's answer is a getter,
 `get children() { return z.array(CategorySchema) }`, which reads the schema only when it is used, by which time the
 module has declared it, and through which TypeScript infers the type without casts. The lowering makes a getter of every
-reference back into the type's own cycle, whichever type of the cycle the plan declares first.
+reference back into the type's own cycle, whichever type of the cycle the plan declares first. Where the cycle runs through JSON
+text, the getter returns `jsonText(() => …)`, and TypeScript would have to infer the function's body to infer the getter, which
+names the schema being inferred: it gives up (TS7023). So JSON text whose content reaches a recursive type writes its function's
+type, `jsonText((): z.ZodType => …)`, the type the helper takes it as, which changes no type in the module.
 
 The plan also refuses, before anything is built, what the module can't say. The IR's names are identifiers by the format's
 own rule, but a name TypeScript reserves (`string`, `class`) can't name a binding, and an imported schema must come from one
