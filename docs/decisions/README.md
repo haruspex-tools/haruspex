@@ -185,6 +185,7 @@ no record was deleted to make them.
 | [0214](0214-a-json-number-is-judged-by-what-the-type-keeps-of-it.md) | 14 Dec 2026 | A JSON number is judged by what the `json` type keeps of it |
 | [0215](0215-a-valibot-object-refuses-an-array.md) | 14 Dec 2026 | A Valibot object refuses an array |
 | [0216](0216-a-ddl-trigger-counts-where-the-project-has-it.md) | 14 Dec 2026 | A DDL trigger counts where the project has it |
+| [0217](0217-what-the-project-s-code-does-counts-wherever-it-is-written.md) | 15 Dec 2026 | What the project's code does counts wherever it is written |
 
 ## Writing a record
 

@@ -447,9 +447,15 @@ fails loudly, with an error saying which, rather than reaching the application's
 **What it assumes.** No source can show these, so haruspex assumes them, each where it is decided:
 
 - **The database is the one the project deploys**, changed since only by the project's own code. So a `CHECK` constraint is a
-  claim only while SQL Server trusts it: a bulk load from outside the project (.NET's SqlBulkCopy, or `BULK INSERT` without
-  `CHECK_CONSTRAINTS`) skips the constraint and leaves it untrusted, as `ALTER TABLE … NOCHECK` run by hand does.
+  claim only while SQL Server trusts it: a bulk load from outside the project skips the constraint and leaves it untrusted, as
+  `ALTER TABLE … NOCHECK` run by hand does. The `bcp` utility, .NET's SqlBulkCopy and the Node driver's bulk load all do so unless
+  told to check constraints, and so does a `BULK INSERT` without `CHECK_CONSTRAINTS` run outside the project's code.
   `SELECT name FROM sys.check_constraints WHERE is_not_trusted = 1` lists any such constraint.
+- **DDL built at run time keeps the project's definitions true.** What the project's code does to its definitions counts wherever it
+  is written: a body, a query file, a deployment script, and dynamic SQL written as literals. A `DROP`, `CREATE`, `sp_rename` or
+  `NOCHECK` in a string built when the procedure runs has no text to read, so haruspex assumes it changes nothing a claim rests on
+  ([decision 0217](docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). A test framework that fakes
+  a table, as tSQLt's FakeTable does, makes claims untrue for the length of a test.
 - **Views and inline functions are refreshed when they are deployed, and columns are deployed in their declared order**, as
   SqlPackage does ([decision 0047](docs/decisions/0047-a-star-is-bound-against-the-tables-the-project-defines.md)).
 - **No caller reads uncommitted data.** A `NOLOCK` hint, or a level the procedure sets itself, is seen and drops the claims it

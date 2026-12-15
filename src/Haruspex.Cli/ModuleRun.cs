@@ -125,12 +125,14 @@ internal static class ModuleRun
         public bool FromCommandLine => Include.Count > 0;
     }
 
-    /// <summary>The plan and the project it read.</summary>
-    private sealed class Loaded(Plan plan, SqlProject project)
+    /// <summary>The plan and the project it read, with what reading the query files found, which were read with it.</summary>
+    private sealed class Loaded(Plan plan, SqlProject project, Outcome<IReadOnlyList<QueryFile>> queries)
     {
         public Plan Plan { get; } = plan;
 
         public SqlProject Project { get; } = project;
+
+        public Outcome<IReadOnlyList<QueryFile>> Queries { get; } = queries;
     }
 
     /// <summary>
@@ -253,19 +255,22 @@ internal static class ModuleRun
     /// <summary>
     /// The project, read from the source folder, project file or DACPAC; its diagnostics, with their files under the folder each was
     /// read from. The config file's <c>references</c> beside a folder of scripts is said, not ignored: a folder has no references to
-    /// find.
+    /// find. The query files are read first and with it, since what one may change (a <c>NOCHECK</c>, a name made or taken away)
+    /// is settled with the project's own scripts; their problems are reported with the procedures' (<see cref="Select"/>).
     /// </summary>
     private static Outcome<Loaded> ReadProject(Plan plan)
     {
+        var queries = Queries(plan.Config);
+        var read = queries is Succeeded<IReadOnlyList<QueryFile>> succeeded ? succeeded.Value : null;
         var package = SqlProject.IsPackage(plan.Source);
         var projectFile = SqlProject.IsProjectFile(plan.Source);
         var collation = plan.Config.Collation;
         var descriptions = plan.Config.Descriptions;
         var level = plan.Config.CompatibilityLevel;
-        var project = plan.Folders ? SqlProject.LoadFolders(plan.Config.Directory, plan.Shown, collation, plan.Named.Count == plan.Sources.Count ? plan.Named : null, descriptions, level)
-            : package ? SqlProject.LoadPackage(plan.Source, plan.Config.References, collation, plan.Config.Builds, descriptions, level)
-            : projectFile ? SqlProject.LoadProject(plan.Source, plan.Config.References, collation, plan.Config.Builds, descriptions, level)
-            : SqlProject.Load(plan.Source, collation, descriptions, level);
+        var project = plan.Folders ? SqlProject.LoadFolders(plan.Config.Directory, plan.Shown, collation, plan.Named.Count == plan.Sources.Count ? plan.Named : null, descriptions, level, read)
+            : package ? SqlProject.LoadPackage(plan.Source, plan.Config.References, collation, plan.Config.Builds, descriptions, level, read)
+            : projectFile ? SqlProject.LoadProject(plan.Source, plan.Config.References, collation, plan.Config.Builds, descriptions, level, read)
+            : SqlProject.Load(plan.Source, collation, descriptions, level, read);
         IEnumerable<Diagnostic> unused = package || projectFile || plan.Config.References.Count == 0
             ? []
             : [CliCodes.ReferencesUnused.At(plan.Config.Location, plan.Folders
@@ -277,7 +282,7 @@ internal static class ModuleRun
         IEnumerable<Diagnostic> overruledLevel = level is null || project.CompatibilityLevel == level
             ? []
             : [CliCodes.CompatibilityLevelOverruled.At(plan.Config.Location, $"\"compatibilityLevel\" is {level}, but {Path.GetFileName(plan.Source)} records {project.CompatibilityLevel}, the database's own, which is the one used.")];
-        return Outcome.Of(new Loaded(plan, project), [.. unused, .. overruled, .. overruledLevel, .. project.Diagnostics.Select(d => Rooted(d, project))]);
+        return Outcome.Of(new Loaded(plan, project, queries), [.. unused, .. overruled, .. overruledLevel, .. project.Diagnostics.Select(d => Rooted(d, project))]);
     }
 
     /// <summary>
@@ -286,8 +291,8 @@ internal static class ModuleRun
     /// problems and the procedures' together.
     /// </summary>
     private static Outcome<Selection> Select(Loaded loaded) =>
-        Outcome.Combine(SelectProcedures(loaded), Queries(loaded.Plan.Config))
-            .Select(both => new Selection(new Loaded(loaded.Plan, loaded.Project.WithQueries(loaded.Plan.Config.Directory, both.Second)), both.First.Procedures, both.First.ByFile));
+        Outcome.Combine(SelectProcedures(loaded), loaded.Queries)
+            .Select(both => new Selection(new Loaded(loaded.Plan, loaded.Project.WithQueries(loaded.Plan.Config.Directory, both.Second), loaded.Queries), both.First.Procedures, both.First.ByFile));
 
     /// <summary>
     /// The application's query files the config file names, each read; a file that doesn't read is reported where it is, under the

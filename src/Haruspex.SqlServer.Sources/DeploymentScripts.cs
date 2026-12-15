@@ -175,17 +175,20 @@ internal static class DeploymentScripts
             var before = Counts.Of(into);
             WeakeningStatements.Read(script, file, into, deployment: true);
             if (ThroughVariable(into, before) is { } at)
-                NotRead(at, $"{file} changes an object it names through a SQLCMD variable it doesn't set, whose value is the deployment's", null, into);
+                NotRead(at, $"{file} changes an object it names through a SQLCMD variable it doesn't set, whose value is the deployment's", null, sent, into);
             return;
         }
 
         var first = errors[0];
-        var identifiers = Identifiers(parser, sent);
+        var identifiers = Identifiers(parser, sent, inStrings: false);
+        var all = identifiers.Any(Unnamed);
         NotRead(
             new SourceLocation(file, first.Line, first.Column),
             $"{file} doesn't parse ({first.Message})",
-            identifiers.Any(Unnamed) ? null : identifiers,
-            into);
+            all ? null : identifiers,
+            sent,
+            into,
+            all ? null : Identifiers(parser, sent, inStrings: true));
     }
 
     private static bool Unnamed(string name) => name.Contains(Unset, StringComparison.OrdinalIgnoreCase);
@@ -235,18 +238,40 @@ internal static class DeploymentScripts
     public static void Unreadable(SourceLocation at, string why, SchemaDeclarations into)
     {
         ArgumentNullException.ThrowIfNull(into);
-        NotRead(at, why, null, into);
+        NotRead(at, why, null, null, into);
     }
 
-    private static void NotRead(SourceLocation at, string why, IReadOnlySet<string>? identifiers, SchemaDeclarations into)
+    /// <param name="at">Where it is.</param>
+    /// <param name="why">Why it can't be read.</param>
+    /// <param name="identifiers">The names it holds; null for every name.</param>
+    /// <param name="text">Its text, sent as the server would receive it; null when not known, so that it may create a trigger.</param>
+    /// <param name="into">What the source declares, which this adds to.</param>
+    /// <param name="triggerNames">
+    /// The names a trigger it may create may be on: its identifiers and the words of its string literals, which dynamic SQL may
+    /// run as a <c>CREATE TRIGGER</c>; null for every name.
+    /// </param>
+    private static void NotRead(SourceLocation at, string why, IReadOnlySet<string>? identifiers, string? text, SchemaDeclarations into, IReadOnlySet<string>? triggerNames = null)
     {
         var doubted = identifiers is null ? "every table, procedure, function and view is" : "every table, procedure, function and view it names is";
         into.Diagnostics.Add(SourceCodes.DeploymentScriptNotRead.At(at, $"A deployment script can't be read: {why}. What it does isn't known, so {doubted} doubted."));
-        into.UnreadDeployments.Add(new UnreadDeployment(identifiers, at));
+        into.UnreadDeployments.Add(new UnreadDeployment(identifiers, at, MayCreateTriggers(text), triggerNames));
     }
 
+    /// <summary>
+    /// Whether a script may create a trigger: its text isn't known, may say <c>TRIGGER</c> in any case (a string literal's included,
+    /// which dynamic SQL may run), or holds a variable it doesn't set, whose value may be the word (<see cref="UnreadTriggers"/>).
+    /// </summary>
+    private static bool MayCreateTriggers(string? text) =>
+        text is null || text.Contains("TRIGGER", StringComparison.OrdinalIgnoreCase) || text.Contains(Unset, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Every name in the script's tokens, without its brackets or quotation marks.</summary>
-    private static HashSet<string> Identifiers(TSql170Parser parser, string text)
+    /// <param name="parser">The parser, for its tokens.</param>
+    /// <param name="text">The script.</param>
+    /// <param name="inStrings">
+    /// Whether the words of its string literals count too, each run of letters, digits and <c>_ @ # $</c>, and what brackets in one
+    /// hold: a string may be run as dynamic SQL.
+    /// </param>
+    private static HashSet<string> Identifiers(TSql170Parser parser, string text, bool inStrings)
     {
         using var reader = new StringReader(text);
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -256,8 +281,33 @@ internal static class DeploymentScripts
                 names.Add(token.Text);
             else if (token.TokenType == TSqlTokenType.QuotedIdentifier && token.Text.Length >= 2)
                 names.Add(token.Text[0] == '[' ? token.Text[1..^1].Replace("]]", "]", StringComparison.Ordinal) : token.Text[1..^1].Replace("\"\"", "\"", StringComparison.Ordinal));
+            else if (inStrings && token.TokenType is TSqlTokenType.AsciiStringLiteral or TSqlTokenType.UnicodeStringLiteral)
+                names.UnionWith(Words(token.Text));
         }
 
         return names;
+    }
+
+    /// <summary>The words of a string literal's text, and what each pair of brackets in it holds.</summary>
+    private static IEnumerable<string> Words(string literal)
+    {
+        static bool Part(char c) => char.IsLetterOrDigit(c) || c is '_' or '@' or '#' or '$';
+        var start = -1;
+        for (var i = 0; i <= literal.Length; i++)
+        {
+            if (i < literal.Length && Part(literal[i]))
+            {
+                if (start < 0)
+                    start = i;
+            }
+            else if (start >= 0)
+            {
+                yield return literal[start..i];
+                start = -1;
+            }
+
+            if (i < literal.Length && literal[i] == '[' && literal.IndexOf(']', i) is var close and > 0)
+                yield return literal[(i + 1)..close];
+        }
     }
 }

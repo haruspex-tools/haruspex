@@ -1,3 +1,4 @@
+using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
@@ -25,10 +26,11 @@ public sealed partial class Binder
             return Unresolved(BindingProblemKind.UnsupportedSource, $"The reference {FragmentText.OneLine(name)} to another database is not modelled yet.");
         if (name.SchemaIdentifier is not null)
             return InSchema(SyntaxReader.Name(name), at);
-        return SchemaNames.Resolve(Readable(), name.BaseIdentifier.Value, search) switch
+        return SchemaNames.Resolve(Readable(), name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects)) switch
         {
-            OneObject one => Unqualified(one.Named.Name, at),
-            NoObject none => Unqualified(none.InDbo, at),
+            OneObject one => InSchema(one.Named.Name, at),
+            NoObject none => InSchema(none.InDbo, at),
+            ChangedName changed => Changed(name.BaseIdentifier.Value, changed.Changes[0]),
             SeveralObjects several => Unresolved(
                 BindingProblemKind.UnresolvedTable,
                 $"{name.BaseIdentifier.Value} is not schema-qualified, and {string.Join(" and ", several.Candidates.Select(c => $"the {SchemaNames.Kind(c)} {c.Name}"))} have that name: which is searched depends on the caller's default schema."),

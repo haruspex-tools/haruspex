@@ -151,6 +151,8 @@ public sealed class DatabaseModel
             Sequences = Sequences,
             Assemblies = Assemblies,
             DdlTriggers = DdlTriggers,
+            NameChanges = NameChanges,
+            UnreadTriggers = UnreadTriggers,
         };
 
     /// <summary>The XML schema collections, in source order: what a typed <c>xml</c> column, variable or parameter is bound to.</summary>
@@ -232,6 +234,32 @@ public sealed class DatabaseModel
     /// source is whole as far as it knows.
     /// </summary>
     public EquatableArray<UnreadPart> Unread { get; init; } = [];
+
+    /// <summary>
+    /// Each statement that may make an object of a name appear in a schema, or take one away, after the definitions the model
+    /// holds (<see cref="NameChange"/>), in the order they were read.
+    /// </summary>
+    public EquatableArray<NameChange> NameChanges { get; init; } = [];
+
+    /// <summary>The deployment scripts that can't be read and may create triggers (<see cref="Model.UnreadTriggers"/>).</summary>
+    public EquatableArray<UnreadTriggers> UnreadTriggers { get; init; } = [];
+
+    /// <summary>The statements of <see cref="NameChanges"/> in one set of names.</summary>
+    /// <param name="set">The set.</param>
+    public IEnumerable<NameChange> NameChangesIn(NameSet set) => NameChanges.Where(c => c.Space == set);
+
+    /// <summary>
+    /// The statement that may put another object in the place of <paramref name="name"/>, which a name written with its schema then
+    /// reads: one that may make an object of the name appear, where another may take one away. Either alone can't: an object
+    /// taken away makes the read fail, and one made where the name is taken fails itself. Null when none may.
+    /// </summary>
+    /// <param name="space">The set of names it is in.</param>
+    /// <param name="name">The name, with its schema.</param>
+    public NameChange? Replaced(NameSet space, ObjectName name)
+    {
+        var named = NameChanges.Where(c => c.Space == space && c.Names(name.Schema, name.Name)).ToList();
+        return named.Any(c => !c.Appears) ? named.FirstOrDefault(c => c.Appears) : null;
+    }
 
     /// <summary>
     /// The other databases the source refers to and holds the schema of, by the name a three-part name in a body writes the

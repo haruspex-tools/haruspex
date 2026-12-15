@@ -187,6 +187,16 @@ such as a subquery under `EXISTS`. Uses that decide one type decide it even wher
 parameter used twice (error 11508): each alone has the server's answer, and the type is what the call declares, so the walk of
 what runs is true of every call. Uses that decide two types leave the parameter unknown, naming each.
 
+The application may run a query file at any time, before or after any procedure, so what it may change counts for all of
+them, as what a deployment script may change does (`WeakeningStatements.ReadQuery`): a `NOCHECK`, a bulk load that doesn't check
+constraints (`BULK INSERT`, `OPENROWSET(BULK …)` with `IGNORE_CONSTRAINTS`), a key it disables or drops, a table it changes, a
+name it may make or take away, and a procedure, function, view or trigger it creates, alters or drops. It runs as the
+application's user, whose default schema the source doesn't give, so an object it names without a schema may be one of that
+name in any schema. The query files are read with the project, before its model is settled (`SchemaDeclarations.ReadQueries`),
+so a run reads them first (`ModuleRun.ReadProject`). A `WITH CHECK CHECK CONSTRAINT` after a `NOCHECK` in the same file
+restores the check, as in a script of the database. Rows a client loads in bulk (`bcp`, or an application's bulk copy)
+without its check-constraints option are in no source, and aren't seen.
+
 ## The callers' session
 
 Some values are NULL or an error depending on `SET` options of the session that calls the procedure, which it runs under
@@ -637,11 +647,11 @@ The statements that return nothing but change which statements run, or how the o
   is followed ("Triggers"). A trigger `ON ALL SERVER` the project doesn't have can't be seen, and is assumed not to return any
   ([decision 0216](../../docs/decisions/0216-a-ddl-trigger-counts-where-the-project-has-it.md)). What a `NOCHECK` does to a check's
   claims doesn't wait for the walk: one anywhere in the project withdraws them (`ConstraintTrust`), and a permanent table a body
-  creates is never read from the project's definition of its name (a table change, `WeakeningStatements`), nor is `dbo`'s table of that
-  name where the new one's schema is looked in first (`Binder.Made`,
-  `A_table_a_body_makes_in_the_procedures_schema_is_read_in_place_of_dbos`). A query file isn't read for what it does to the project's
-  definitions, so the walk of one stops at a permanent table's `CREATE TABLE` and at `CHECK` or `NOCHECK CONSTRAINT`, and passes the
-  other two. Any other DDL statement on
+  creates is never read from the project's definition of its name (a table change, `WeakeningStatements`), nor is any name a body may make or take away
+  where the search may look in the schema the change names (`SchemaNames.Resolve`,
+  `A_table_a_body_makes_in_the_procedures_schema_is_read_in_place_of_dbos`, `A_name_a_body_takes_away_is_read_from_dbo_afterwards`). A query file is read for what it may change before any
+  procedure is typed, as a deployment script is ("Query files"), and its own walk stops at a permanent table's `CREATE TABLE` and
+  at `CHECK` or `NOCHECK CONSTRAINT`, and passes the other two. Any other DDL statement on
   something permanent ends what can be listed.
 
 ## Result sets are positional
@@ -1085,6 +1095,14 @@ triggers, not this one's (`A_table_of_another_database_fires_none_of_this_databa
 `ON ALL SERVER` that the project doesn't have isn't accounted for
 ([decision 0216](../../docs/decisions/0216-a-ddl-trigger-counts-where-the-project-has-it.md)). Every example of a statement on the
 coverage page is held to the list: none that may raise an event is gone past where a trigger for it returns rows (`DdlStatementsTests`).
+
+**A deployment script that can't be read** may create triggers of either kind, which the project then has without showing them. It
+counts as a DDL trigger for every event, on the database or the server, and as a DML trigger on each table whose name it may hold,
+each of which may return results (`UnreadTriggers`, `FiredTriggers`). Only a script that may say `TRIGGER`, in any case and anywhere
+in its text, or holds a variable no one sets, or whose text isn't known (an include not found), is one: no trigger can be created
+without the word but by dynamic SQL built at run time, which no other claim assumes runs either
+([decision 0217](../../docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). Its names are its identifiers and
+the words of its string literals, since a string may be run as a `CREATE TRIGGER`.
 
 ## Cursors
 
@@ -4437,7 +4455,10 @@ a body it may not run).
 **The facts are about the project, not about a live database.** They hold for a database deployed from the project
 and not changed since. A database can drift from its project, for example through a constraint disabled by hand on
 the server, a column altered outside a deployment, rows written while a constraint was off, or a NOCHECK run from
-dynamic SQL (`EXEC` of a string), whose text isn't visible. Static analysis can't see any of that. Comparing a deployed database with its project is a job for a schema-compare or a later haruspex check,
+dynamic SQL built at run time (`EXEC` of a variable), whose text isn't visible. Static analysis can't see any of that. Dynamic SQL
+written as literals in a body, a query file or a deployment script is read as the statements it runs, its names the caller's
+(`LiteralDynamicSql`; observed: `An_exec_or_dynamic_sql_in_a_procedure_follows_the_caller`), and DDL built at run time is assumed
+to keep the definitions true ([decision 0217](../../docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). Comparing a deployed database with its project is a job for a schema-compare or a later haruspex check,
 not for these facts.
 
 - **Where facts come from** (`from`): `{ "engine": "$action" }` for a `MERGE`'s `$action` (0.9) and `{ "engine": "OPENJSON type" }`

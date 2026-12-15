@@ -50,8 +50,13 @@ public static class SqlScriptFolder
     /// Files are read in order of their relative path, so the outcome does not depend on the file system. Each is
     /// UTF-8 unless a byte order mark says otherwise, and is parsed with the SQL Server 2025 grammar.
     /// </remarks>
+    /// <param name="directory">The folder.</param>
+    /// <param name="queries">
+    /// The application's query files, read for what they may change before the model is settled
+    /// (<see cref="SchemaDeclarations.ReadQueries"/>); none by default.
+    /// </param>
     /// <exception cref="DirectoryNotFoundException">The directory does not exist.</exception>
-    public static SchemaReadResult Read(string directory)
+    public static SchemaReadResult Read(string directory, IReadOnlyList<QueryFile>? queries = null)
     {
         ArgumentNullException.ThrowIfNull(directory);
         if (!Directory.Exists(directory))
@@ -66,6 +71,7 @@ public static class SqlScriptFolder
             declarations.Diagnostics.Add(SourceCodes.UnreadableScript.At(new FileLocation(directory), $"The folder can't be listed, so no script in it is read: {unexpanded}."));
 
         ReadInto(declarations, ScriptFile.InOrder(root, (listed ?? []).Select(path => Path.GetRelativePath(root, path)), listed: true));
+        declarations.ReadQueries(queries);
         // The model first: settling it reports what only every script together shows (SchemaDeclarations.SettleSynonyms).
         var model = declarations.ToModel();
         declarations.SettleNumbers();
@@ -75,7 +81,7 @@ public static class SqlScriptFolder
     /// <summary>
     /// Reads every <c>*.sql</c> file under each of <paramref name="folders"/> as one database: a database kept as folders side by
     /// side (<c>tables/</c>, <c>procedures/</c>), beside folders that aren't the database's. Each folder is listed as
-    /// <see cref="Read(string)"/> lists one, and positions in the model are relative to <paramref name="directory"/>, so that each
+    /// <see cref="Read(string, IReadOnlyList{QueryFile})"/> lists one, and positions in the model are relative to <paramref name="directory"/>, so that each
     /// says which folder its script is in (<c>tables/orders.sql</c>).
     /// </summary>
     /// <remarks>
@@ -101,8 +107,12 @@ public static class SqlScriptFolder
     /// <param name="directory">The folder the list is written in (the config file's), which positions are relative to.</param>
     /// <param name="folders">The folders, full or relative to <paramref name="directory"/>.</param>
     /// <param name="named">How each folder is named in a message, as the user wrote it; by default as <paramref name="folders"/> gives it.</param>
+    /// <param name="queries">
+    /// The application's query files, read for what they may change before the model is settled
+    /// (<see cref="SchemaDeclarations.ReadQueries"/>); none by default.
+    /// </param>
     /// <exception cref="DirectoryNotFoundException">A folder listed does not exist.</exception>
-    public static SchemaReadResult ReadFolders(string directory, IReadOnlyList<string> folders, IReadOnlyList<string>? named = null)
+    public static SchemaReadResult ReadFolders(string directory, IReadOnlyList<string> folders, IReadOnlyList<string>? named = null, IReadOnlyList<QueryFile>? queries = null)
     {
         ArgumentNullException.ThrowIfNull(directory);
         ArgumentNullException.ThrowIfNull(folders);
@@ -148,6 +158,7 @@ public static class SqlScriptFolder
             return new SchemaReadResult(new SchemaDeclarations().ToModel(), [.. declarations.Diagnostics.DistinctBy(d => d.Message)]);
 
         ReadInto(declarations, ScriptFile.InOrder(directory, files.Select(file => Path.GetRelativePath(directory, file)), listed: true));
+        declarations.ReadQueries(queries);
         var model = declarations.ToModel();
         declarations.SettleNumbers();
         return new SchemaReadResult(model, [.. declarations.Diagnostics, .. CaseVariants.In(model)])
@@ -186,7 +197,7 @@ public static class SqlScriptFolder
     /// Reads the <c>.sql</c> files named, relative to <paramref name="directory"/>: a chosen set of a folder's scripts, such as
     /// the ones a project file builds.
     /// </summary>
-    /// <remarks>As <see cref="Read(string)"/> does, it reads them in order of their relative path.</remarks>
+    /// <remarks>As <see cref="Read(string, IReadOnlyList{QueryFile})"/> does, it reads them in order of their relative path.</remarks>
     /// <param name="directory">The project's folder, which positions in the model are relative to.</param>
     /// <param name="files">The scripts, relative to <paramref name="directory"/>, with either kind of slash.</param>
     /// <exception cref="DirectoryNotFoundException">The directory does not exist.</exception>
