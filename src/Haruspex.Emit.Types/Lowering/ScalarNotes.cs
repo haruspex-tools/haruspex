@@ -59,7 +59,7 @@ internal static class ScalarNotes
     };
 
     /// <summary>A set of values true only as the database compares strings, or but for trailing spaces; null for an exact one or none.</summary>
-    private static string? Values(IrScalar scalar, string what) => scalar.Facets?.Values is { Match: not IrValueMatch.Exact } set && set.Items.All(i => i.IsString)
+    private static string? Values(IrScalar scalar, string what) => scalar.Facets?.Values is { Match: not IrExactMatch } set && set.Items.All(i => i.IsString)
         ? $"{what} one of {string.Join(", ", set.Items.Select(i => TypeScriptText.DoubleQuoted(i.Text)))}" + (set.Match == IrValueMatch.Padded
             ? ", followed by any number of spaces."
             : ", as the database compares strings: its case, accents or trailing spaces may differ.")

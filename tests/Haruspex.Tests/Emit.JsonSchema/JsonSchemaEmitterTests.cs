@@ -187,7 +187,7 @@ public partial class JsonSchemaEmitterTests
     }
 
     private static IrValueSet Set(IrValueMatch match, params string[] items) =>
-        new([.. items.Select(i => new IrValue(i, IsString: true))], match, [new IrFactSource(IrFactSourceKind.Check, "shop.ck_status")], match == IrValueMatch.Canonical ? "Latin1_General_CI_AS" : null);
+        new([.. items.Select(i => new IrValue(i, IsString: true))], match, [new IrFactSource(IrFactSourceKind.Check, "shop.ck_status")]);
 
     private static IrScalar Text(IrValueSet? values = null, IrLength? length = null, IrMinLength? minLength = null) =>
         new(IrScalarKind.String, null, "varchar(10)", new IrFacets(Length: length, MinLength: minLength, Values: values));
@@ -208,10 +208,11 @@ public partial class JsonSchemaEmitterTests
     }
 
     [Theory]
-    [InlineData(IrValueMatch.Collation)]
-    [InlineData(IrValueMatch.Canonical)]
-    public void A_set_that_holds_as_the_database_compares_is_a_string_with_a_note(IrValueMatch match)
+    [InlineData(IrValueMatchName.Collation)]
+    [InlineData(IrValueMatchName.Canonical)]
+    public void A_set_that_holds_as_the_database_compares_is_a_string_with_a_note(IrValueMatchName name)
     {
+        IrValueMatch match = name == IrValueMatchName.Collation ? IrValueMatch.Collation : new IrCanonicalMatch("Latin1_General_CI_AS.codepage", new IrFold("", [new("O", "Oo")]));
         var value = Value(Text(Set(match, "open", "held")));
 
         AssertSchema("""{ "type": "string" }""", value);

@@ -432,8 +432,11 @@ public partial class IrComparisonTests
     {
         var document = IrJsonReader.Read(File.ReadAllText(Path.Combine(RepositoryPaths.Fixtures, snapshot)));
         var empty = document with { Objects = [], Types = new Dictionary<string, IrObjectType>(), Unknowns = [] };
+        var changes = IrComparison.Compare(document, empty);
 
-        Assert.Equal(document.Objects.Select(o => $"{o.Id}: removed").Order(StringComparer.Ordinal), Changes(document, empty));
+        // A fold goes with the last set that carries it, as it would from the file haruspex writes without the procedures.
+        Assert.Equal(document.Objects.Select(o => $"{o.Id}: removed").Order(StringComparer.Ordinal), changes.Where(c => c.Kind != IrChangeKind.FoldChanged).Select(c => c.ToString()));
+        Assert.Equal(IrDocumentFolds.Of(document).Keys.Order(StringComparer.Ordinal).Select(f => "folds" + IrPath.Key(f)), changes.Where(c => c.Kind == IrChangeKind.FoldChanged).Select(c => c.Path));
     }
 
     private static readonly IrScalar Int = new(IrScalarKind.Number, IrFormat.Int32, "int");

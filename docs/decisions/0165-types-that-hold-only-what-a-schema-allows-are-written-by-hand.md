@@ -18,7 +18,7 @@ stays as the backstop for whatever a type misses. Six choices make this up:
    case to it (HX0004, in place: [decision 0031](0031-the-model-is-closed-hierarchies-of-records.md)); a parameter's NULL argument
    as one of three cases (untested, accepted with why, refused with what refuses it; in place, below); a combined field's sides
    as one of three cases (the baseline's alone, the candidate's alone, both; in place: `IrFieldSides`, `IrFieldSidesTypeTests`);
-   how a parameter is passed, so that only an input one holds a NULL argument (in place: `IrPassing`, below); a value set's match carrying its own fold; the JSON report's three `oneOf`. None changes a file's text. The config file's
+   how a parameter is passed, so that only an input one holds a NULL argument (in place: `IrPassing`, below); a value set's match carrying its own fold (in place: `IrValueMatch`, `IrValueMatchTypeTests`); the JSON report's three `oneOf`. None changes a file's text. The config file's
    types are never reshaped so: `init` writes it from a template with comments, which no JSON builder writes, and its reader
    must hold whatever the user wrote, wrong values included, to report them.
 4. **A refused default on a parameter with no default stays a write-time check.** Holding it by type would make `IrParameter` a
@@ -128,4 +128,6 @@ and its cases, `IrParameter`, `IrJsonWriter`, `IrJsonReader` and `IrCombination`
 cases, `Walker.NullArguments` and `IrBuilder` in `src/Haruspex.SqlServer.Inference`; `NullArgumentTypeTests` and
 `IrRecordRulesTests`. `IrPassing` and its three cases, `IrPassedIn`, `IrPassedOut` and `IrPassedTable`, in `src/Haruspex.Ir`.
 `IrFieldSides` and its three cases, `IrBaselineOnly`, `IrCandidateOnly` and `IrBothSides`, in
-`src/Haruspex.Ir`; `IrFieldSidesTypeTests`.
+`src/Haruspex.Ir`; `IrFieldSidesTypeTests`. `IrValueMatch` and its four cases, `IrExactMatch`, `IrCollationMatch`,
+`IrPaddedMatch` and `IrCanonicalMatch` (which carries its `IrFold`), and `IrDocumentFolds`, which gathers a document's folds
+from them, in `src/Haruspex.Ir`; `IrValueMatchTypeTests` and `IrDocumentFoldsTests`.

@@ -3,8 +3,7 @@ using Haruspex.Collections;
 namespace Haruspex.Ir;
 
 /// <summary>
-/// How a collation compares the strings of a column (0.20), as the value sets whose match is <see cref="IrValueMatch.Canonical"/>
-/// need it. The canonical form of a string drops each character in <paramref name="Ignored"/>, puts a class's name in place of
+/// How a collation compares the strings of a column (0.20), as a canonical match needs it (<see cref="IrCanonicalMatch"/>). The canonical form of a string drops each character in <paramref name="Ignored"/>, puts a class's name in place of
 /// each character of that class, keeps every other character, and then drops trailing spaces (U+0020), in that order. Two
 /// strings the column can hold are equal under its collation exactly when their canonical forms are.
 /// </summary>

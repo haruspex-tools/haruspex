@@ -72,7 +72,7 @@ public partial class IrCombinationTests
 
         var combined = Combine(document, document).Document;
 
-        Assert.Equal(["Latin1_General_100_CI_AS.codepage"], combined.Folds.Keys);
+        Assert.Equal(["Latin1_General_100_CI_AS.codepage"], IrDocumentFolds.Of(combined).Keys);
         Assert.Equal(combined, IrJsonReader.Read(IrJsonWriter.Write(combined)));
     }
 }

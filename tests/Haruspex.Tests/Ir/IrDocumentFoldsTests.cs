@@ -1,20 +1,23 @@
+using System.Text.Json.Nodes;
 using Haruspex.Collections;
 using Haruspex.Ir;
 
 namespace Haruspex.Tests.Ir;
 
 /// <summary>
-/// The folds a document names (<see cref="IrDocumentFolds"/>): a canonical value set names its fold wherever its type stands, so the
-/// table of folds holds each, or the reader refuses the file the tool wrote. A table type with an identity, computed or rowversion
-/// column has no row type, so there its column's type is the only place the set stands.
+/// The folds a document's canonical value sets carry (<see cref="IrDocumentFolds"/>): each set holds its own fold, wherever its type
+/// stands, so the table the writer writes holds exactly them. A table type with an identity, computed or rowversion column has no
+/// row type, so there its column's type is the only place the set stands. Two different folds under one name can still be built,
+/// and are refused when the folds are gathered.
 /// </summary>
 public class IrDocumentFoldsTests
 {
-    private const string Fold = "Latin1_General_100_CI_AS.codepage";
+    private const string Name = "Latin1_General_100_CI_AS.codepage";
+
+    private static readonly IrFold Fold = new("\u0000", new Dictionary<string, string> { ["O"] = "Oo" }.ToEquatableMap(c => c.Key, c => c.Value));
 
     private static readonly IrScalar State = new(IrScalarKind.String, null, "varchar(10)", new IrFacets(
-        Values: new IrValueSet([new IrValue("OPEN", IsString: true), new IrValue("HELD", IsString: true)], IrValueMatch.Canonical, [new IrFactSource(IrFactSourceKind.Check, "ck_state")], Fold)));
-
+        Values: new IrValueSet([new IrValue("HELD", IsString: true), new IrValue("OPEN", IsString: true)], new IrCanonicalMatch(Name, Fold), [new IrFactSource(IrFactSourceKind.Check, "ck_state")])));
     private static readonly IrDocument Empty = new(new IrSource("tsql"), [], new Dictionary<string, IrObjectType>(), []);
 
     private static IrObject Procedure(EquatableArray<IrParameter> parameters, EquatableArray<IrResult>? results) =>
@@ -51,21 +54,59 @@ public class IrDocumentFoldsTests
     [InlineData("result")]
     [InlineData("named type's field")]
     [InlineData("table type's column")]
-    public void A_canonical_set_names_its_fold_wherever_its_type_stands(string place) =>
-        Assert.Equal([Fold], IrDocumentFolds.Named(WithSetIn(place)));
+    public void A_canonical_set_s_fold_is_gathered_wherever_its_type_stands(string place)
+    {
+        var folds = IrDocumentFolds.Of(WithSetIn(place));
+
+        Assert.Equal(Name, Assert.Single(folds).Key);
+        Assert.Equal(Fold, folds[Name]);
+    }
 
     [Theory]
     [InlineData("parameter")]
     [InlineData("result")]
     [InlineData("named type's field")]
     [InlineData("table type's column")]
-    public void A_settled_document_keeps_the_fold_and_reads_back_equal(string place)
+    public void The_written_folds_hold_the_set_s_fold_and_read_back_equal(string place)
     {
-        var fold = new IrFold("\u0000", new Dictionary<string, string> { ["O"] = "Oo" }.ToEquatableMap(c => c.Key, c => c.Value));
+        var document = WithSetIn(place);
+        var text = IrJsonWriter.Write(document);
 
-        var settled = IrDocumentFolds.Settled(WithSetIn(place), [new Dictionary<string, IrFold> { [Fold] = fold }.ToEquatableMap(f => f.Key, f => f.Value)]);
+        Assert.Equal([Name], JsonNode.Parse(text)!["folds"]!.AsObject().Select(f => f.Key));
+        Assert.Equal(document, IrJsonReader.Read(text));
+    }
 
-        Assert.Equal([Fold], settled.Folds.Keys);
-        Assert.Equal(settled, IrJsonReader.Read(IrJsonWriter.Write(settled)));
+    [Fact]
+    public void A_document_with_no_canonical_set_writes_no_folds() =>
+        Assert.Empty(JsonNode.Parse(IrJsonWriter.Write(Empty))!["folds"]!.AsObject());
+
+    [Fact]
+    public void Two_different_folds_under_one_name_are_refused_when_gathered_and_when_written()
+    {
+        // A document combining two databases can hold the same collation's fold as two versions of haruspex observed it: the name
+        // is the collation's and the kind of string's, not the fold's content.
+        var other = State with { Facets = State.Facets! with { Values = State.Facets.Values! with { Match = new IrCanonicalMatch(Name, Fold with { Ignored = "-" }) } } };
+        var document = WithSetIn("named type's field") with
+        {
+            Types = new Dictionary<string, IrObjectType> { ["Row"] = new([new IrField("state", State, IrPresence.Always, []), new IrField("was", other, IrPresence.Always, [])]) },
+        };
+
+        var gathered = Assert.Throws<InvalidOperationException>(() => IrDocumentFolds.Of(document));
+        var written = Assert.Throws<ArgumentException>(() => IrJsonWriter.Write(document));
+
+        Assert.Contains(Name, gathered.Message, StringComparison.Ordinal);
+        Assert.Contains($"Two value sets carry different folds named {Name}", written.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void One_fold_carried_by_several_sets_is_written_once()
+    {
+        var document = WithSetIn("named type's field") with
+        {
+            Types = new Dictionary<string, IrObjectType> { ["Row"] = new([new IrField("state", State, IrPresence.Always, []), new IrField("was", State, IrPresence.Always, [])]) },
+        };
+
+        Assert.Single(IrDocumentFolds.Of(document));
+        Assert.Equal(document, IrJsonReader.Read(IrJsonWriter.Write(document)));
     }
 }

@@ -93,7 +93,7 @@ internal static class ScalarFacets
     {
         if (a is null || b is null)
             return a ?? b;
-        if (a.Match == b.Match && a.Match is IrValueMatch.Exact or IrValueMatch.Padded && a.Items.All(i => i.IsString) == b.Items.All(i => i.IsString))
+        if (a.Match == b.Match && a.Match is IrExactMatch or IrPaddedMatch && a.Items.All(i => i.IsString) == b.Items.All(i => i.IsString))
         {
             static bool Same(IrValue x, IrValue y) => x.IsString ? string.Equals(x.Text, y.Text, StringComparison.Ordinal) : ExactDecimal.TryParse(x.Text, out var p) && ExactDecimal.TryParse(y.Text, out var q) && p.CompareTo(q) == 0;
             var common = a.Items.Where(i => b.Items.Any(j => Same(i, j))).ToList();
@@ -102,9 +102,9 @@ internal static class ScalarFacets
 
         static int Rank(IrValueMatch match) => match switch
         {
-            IrValueMatch.Exact or IrValueMatch.Padded => 2,
-            IrValueMatch.Canonical => 1,
-            _ => 0,
+            IrExactMatch or IrPaddedMatch => 2,
+            IrCanonicalMatch => 1,
+            IrCollationMatch => 0,
         };
         return Rank(b.Match) > Rank(a.Match) ? b : a;
     }
@@ -129,7 +129,7 @@ internal static class ScalarFacets
             && Holds(a.Digits, b.Digits, (x, y) => x.Precision == y.Precision && x.Scale == y.Scale)
             && Holds(a.Min, b.Min, (x, y) => BoundBelow(x, y, BoundSide.Lower))
             && Holds(a.Max, b.Max, (x, y) => BoundBelow(x, y, BoundSide.Upper))
-            && Holds(a.Values, b.Values, (x, y) => x.Match == y.Match && x.Fold == y.Fold && x.Items.All(y.Items.Contains));
+            && Holds(a.Values, b.Values, (x, y) => x.Match == y.Match && x.Items.All(y.Items.Contains));
 
         static bool Holds<T>(T? x, T? y, Func<T, T, bool> tighter) where T : class => y is null || (x is not null && tighter(x, y));
 
@@ -150,7 +150,7 @@ internal static class ScalarFacets
             && Same(a.Digits, b.Digits, (x, y) => x with { From = y.From } == y)
             && Same(a.Min, b.Min, (x, y) => x with { From = y.From } == y)
             && Same(a.Max, b.Max, (x, y) => x with { From = y.From } == y)
-            && Same(a.Values, b.Values, (x, y) => x.Match == y.Match && x.Fold == y.Fold && x.Items.ToHashSet().SetEquals(y.Items) && x.From.ToHashSet().SetEquals(y.From));
+            && Same(a.Values, b.Values, (x, y) => x.Match == y.Match && x.Items.ToHashSet().SetEquals(y.Items) && x.From.ToHashSet().SetEquals(y.From));
 
         static bool Same<T>(T? x, T? y, Func<T, T, bool> same) where T : class =>
             x is null || y is null ? x is null && y is null : same(x, y);
@@ -221,11 +221,11 @@ internal static class ScalarFacets
 
     private static IrValueSet? Union(IrValueSet? a, IrValueSet? b)
     {
-        if (a is null || b is null || a.Match != b.Match || a.Fold != b.Fold || a.Items.Any(i => i.IsString) != b.Items.Any(i => i.IsString))
+        if (a is null || b is null || a.Match != b.Match || a.Items.Any(i => i.IsString) != b.Items.Any(i => i.IsString))
             return null;
 
         // A canonical set's items are in ordinal order, as the IR README says; two may fold alike now, which the README allows.
         var items = a.Items.Concat(b.Items).Distinct();
-        return new IrValueSet([.. a.Match == IrValueMatch.Canonical ? items.OrderBy(i => i.Text, StringComparer.Ordinal) : items], a.Match, [.. a.From.Concat(b.From).Distinct()], a.Fold);
+        return new IrValueSet([.. a.Match is IrCanonicalMatch ? items.OrderBy(i => i.Text, StringComparer.Ordinal) : items], a.Match, [.. a.From.Concat(b.From).Distinct()]);
     }
 }

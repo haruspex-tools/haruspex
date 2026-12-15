@@ -178,7 +178,7 @@ public static class Coverage
     {
         if (scalar.Facets is not { } facets)
             yield break;
-        var exactSet = facets.Values is { Match: IrValueMatch.Exact };
+        var exactSet = facets.Values is { Match: IrExactMatch };
         var stepKnown = facets.Digits is not null || scalar.Format is IrFormat.Uint8 or IrFormat.Int16 or IrFormat.Int32 or IrFormat.Int64;
         bool Held(IrFactSource from) => scope == EdgeScope.Every || from.Kind != IrFactSourceKind.Type;
         if (!exactSet && facets.Min is { } min && (min.Inclusive || stepKnown) && Held(min.From))

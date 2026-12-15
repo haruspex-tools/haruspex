@@ -42,6 +42,7 @@ public static class IrJsonWriter
             RequireFolders(other, nameof(document));
         }
 
+        var folds = Folds(document);
         using var buffer = new MemoryStream();
         using (var json = new Utf8JsonWriter(buffer, Options))
         {
@@ -253,7 +254,7 @@ public static class IrJsonWriter
             json.WriteEndArray();
 
             json.WriteStartObject("folds");
-            foreach (var (name, fold) in document.Folds.OrderBy(f => f.Key, StringComparer.Ordinal))
+            foreach (var (name, fold) in folds.OrderBy(f => f.Key, StringComparer.Ordinal))
             {
                 json.WriteStartObject(name);
                 json.WriteString("ignored", fold.Ignored);
@@ -389,6 +390,22 @@ public static class IrJsonWriter
     /// Refuses a source whose folders the reader refuses: one folder, which <see cref="IrSource.Path"/> says alone, a folder named
     /// twice, or folders beside a path.
     /// </summary>
+    /// <summary>
+    /// The folds the document's canonical matches carry, which the file's <c>folds</c> holds exactly. Refuses two different folds
+    /// under one name: the file names a set's fold by its name alone.
+    /// </summary>
+    private static EquatableMap<string, IrFold> Folds(IrDocument document)
+    {
+        try
+        {
+            return IrDocumentFolds.Of(document);
+        }
+        catch (InvalidOperationException e)
+        {
+            throw new ArgumentException($"The document can't be written. {e.Message}", nameof(document), e);
+        }
+    }
+
     private static void RequireFolders(IrSource source, string parameter)
     {
         if (source.Paths.Count == 0)
@@ -896,8 +913,8 @@ public static class IrJsonWriter
             foreach (var from in values.From)
                 WriteSourceObject(json, from);
             json.WriteEndArray();
-            if (values.Fold is not null)
-                json.WriteString("fold", values.Fold);
+            if (values.Match is IrCanonicalMatch canonical)
+                json.WriteString("fold", canonical.FoldName);
             json.WriteEndObject();
         }
 

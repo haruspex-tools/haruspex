@@ -69,13 +69,6 @@ public sealed record CollationFold(string Collation, StringKind Kind, string Ign
         return Loaded.TryGetValue((collation.ToUpperInvariant(), kind), out var fold) ? fold.Value : null;
     }
 
-    /// <summary>The proven fold of a <see cref="Name"/>.</summary>
-    /// <exception cref="ArgumentException">No proven fold has the name.</exception>
-    public static CollationFold Named(string name) =>
-        Proven.FirstOrDefault(p => FileName(p.Collation, p.Kind) == name) is ({ } collation, var kind) && For(collation, kind) is { } fold
-            ? fold
-            : throw new ArgumentException($"No proven fold is named {name}.", nameof(name));
-
     /// <summary>The name of its data file and of the fold in the IR: <c>Latin1_General_100_CI_AS.codepage</c>.</summary>
     public string Name => FileName(Collation, Kind);
 

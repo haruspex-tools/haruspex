@@ -226,11 +226,11 @@ public static partial class IrFit
                     return;
                 }
 
-                var sameFold = was.Fold == now.Fold && (was.Fold is not { } fold || Accepting.Folds.GetValueOrDefault(fold) == Given.Folds.GetValueOrDefault(fold));
-                if (now.Match != IrValueMatch.Exact && (now.Match != was.Match || !sameFold))
+                // A canonical match carries its fold, so two are equal only where the fold means the same in both documents.
+                if (now.Match is not IrExactMatch && now.Match != was.Match)
                     Refuse(IrChangeKind.ValueMatchChanged, path, Refusal, Match(was), Match(now));
 
-                static string Match(IrValueSet set) => IrWireNames.Of(set.Match) + (set.Fold is { } fold ? $" ({fold})" : "");
+                static string Match(IrValueSet set) => IrWireNames.Of(set.Match) + (set.Match is IrCanonicalMatch canonical ? $" ({canonical.FoldName})" : "");
             }
 
             private void Array(IrPathSegment[] path, IrArray accepting, IrArray given)
@@ -387,7 +387,7 @@ public static partial class IrFit
 
             /// <summary>The numbers of an exact set of numbers, or null.</summary>
             private static List<string>? Numbers(IrValueSet? values) =>
-                values is { Match: IrValueMatch.Exact } set && set.Items.All(i => !i.IsString) ? [.. set.Items.Select(i => i.Text)] : null;
+                values is { Match: IrExactMatch } set && set.Items.All(i => !i.IsString) ? [.. set.Items.Select(i => i.Text)] : null;
         }
     }
 }

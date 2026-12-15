@@ -376,7 +376,9 @@ database's package being what is deployed there, which it may not be, since anot
 regenerate the document when a referenced package's hash changes.
 
 `folds` (0.20) holds, by name, each fold a `canonical` value set names (`values.fold`), and no others; it is `{}` when none
-does. A fold says how a column's collation compares strings: `ignored`, the characters it ignores, and `classes`, the characters
+does. In the model a canonical match carries its fold (`IrCanonicalMatch`), and the writer writes `folds` from the folds the
+matches carry (`IrDocumentFolds`), so a set naming a fold the table lacks can't be built; two different folds under one name can,
+and the writer refuses them. A fold says how a column's collation compares strings: `ignored`, the characters it ignores, and `classes`, the characters
 it holds equal to each class, by the class's name, each as a string of UTF-16 code units in ordinal order. The **canonical form**
 of a string, under a fold, is made in this order: drop each code unit in `ignored`; put a class's name in place of each code unit
 of that class; keep every other code unit; then drop trailing spaces (U+0020). The order matters: a value ending with a space and

@@ -1,5 +1,4 @@
 using System.Data.SqlTypes;
-using Haruspex.Collections;
 using Haruspex.Ir;
 
 namespace Haruspex.DifferentialTests.Validation;
@@ -13,25 +12,23 @@ public class FacetValidationTests
     private const string JsonColumn = "JSON_F52E2B61-18A1-11d1-B105-00805F49916B";
     private static readonly IrFactSource From = new(IrFactSourceKind.Check, "dbo.ck");
 
-    private static ValidationReport Json(IrScalar scalar, string valueJson, EquatableMap<string, IrFold>? folds = null)
+    private static ValidationReport Json(IrScalar scalar, string valueJson)
     {
         var doc = new IrDocument(
             new IrSource("tsql"),
             [new IrObject("dbo.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [], [new IrResult(IrEncoding.Json, new IrArray(new IrRef("Row")), [])])],
             new Dictionary<string, IrObjectType> { ["Row"] = new([new IrField("v", scalar, IrPresence.Always, [])]) },
-            [])
-        { Folds = folds ?? [] };
+            []);
         return IrValidator.Validate(doc, "dbo.p", [new ObservedResultSet([JsonColumn], [[$$"""[{"v":{{valueJson}}}]"""]])]);
     }
 
-    private static ValidationReport Row(IrScalar scalar, object value, EquatableMap<string, IrFold>? folds = null)
+    private static ValidationReport Row(IrScalar scalar, object value)
     {
         var doc = new IrDocument(
             new IrSource("tsql"),
             [new IrObject("dbo.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [], [new IrResult(IrEncoding.Rowset, new IrArray(new IrRef("Row")), [])])],
             new Dictionary<string, IrObjectType> { ["Row"] = new([new IrField("v", scalar, IrPresence.Always, [])]) },
-            [])
-        { Folds = folds ?? [] };
+            []);
         return IrValidator.Validate(doc, "dbo.p", [new ObservedResultSet(["v"], [[value]])]);
     }
 
@@ -151,17 +148,15 @@ public class FacetValidationTests
     public void A_canonical_set_is_matched_through_its_fold()
     {
         // The fold ignores hyphens and holds each letter equal to its capital, so "a-b " is "AB"; "ac" is "AC", outside the set.
-        var folds = Folds();
-        var facets = new IrFacets(Values: new IrValueSet([new IrValue("AB", true)], IrValueMatch.Canonical, [From], "ci"));
+        var facets = new IrFacets(Values: new IrValueSet([new IrValue("AB", true)], new IrCanonicalMatch("ci", Fold), [From]));
 
-        Assert.Equal(["value AB"], Edges(Json(Text("varchar(9)", facets), "\"a-b \"", folds)));
-        Assert.Empty(Row(Text("varchar(9)", facets), "Ab", folds).Violations);
-        Assert.Single(Json(Text("varchar(9)", facets), "\"ac\"", folds).Violations);
-        Assert.Single(Row(Text("varchar(9)", facets), "abc", folds).Violations);
+        Assert.Equal(["value AB"], Edges(Json(Text("varchar(9)", facets), "\"a-b \"")));
+        Assert.Empty(Row(Text("varchar(9)", facets), "Ab").Violations);
+        Assert.Single(Json(Text("varchar(9)", facets), "\"ac\"").Violations);
+        Assert.Single(Row(Text("varchar(9)", facets), "abc").Violations);
     }
 
-    private static EquatableMap<string, IrFold> Folds() =>
-        [new("ci", new IrFold("-", [new("A", "Aa"), new("B", "Bb"), new("C", "Cc")]))];
+    private static readonly IrFold Fold = new("-", [new("A", "Aa"), new("B", "Bb"), new("C", "Cc")]);
 
     // ---- binary -------------------------------------------------------------------------------------
 

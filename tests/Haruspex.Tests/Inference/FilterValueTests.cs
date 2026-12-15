@@ -73,7 +73,7 @@ public class FilterValueTests
     {
         var set = Set(Procedure("SELECT o.state FROM shop.orders AS o WHERE o.state IN ('open', 'shut');"), "state");
 
-        Assert.Equal(IrValueMatch.Canonical, set.Match);
+        Assert.IsType<IrCanonicalMatch>(set.Match);
         Assert.Equal(["open", "shut"], set.Items.Select(i => i.Text));
     }
 

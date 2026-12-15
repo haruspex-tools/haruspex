@@ -27,7 +27,7 @@ internal static class Strings
     public static Schema Of(IrScalar scalar)
     {
         var facets = scalar.Facets;
-        if (facets?.Values is { Match: IrValueMatch.Exact } exact && exact.Items.All(i => i.IsString))
+        if (facets?.Values is { Match: IrExactMatch } exact && exact.Items.All(i => i.IsString))
         {
             return exact.Items.Count == 0
                 ? Schema.Never
@@ -36,13 +36,13 @@ internal static class Strings
 
         var schema = Schema.OfType("string");
         var notes = new List<SchemaNote>();
-        if (facets?.Values is { Match: IrValueMatch.Collation or IrValueMatch.Canonical } compared)
+        if (facets?.Values is { Match: IrCollationMatch or IrCanonicalMatch } compared)
         {
-            var fold = compared.Fold is { } name ? $" (canonical under {name}, a fold JSON Schema can't apply)" : "";
+            var fold = compared.Match is IrCanonicalMatch { FoldName: var name } ? $" (canonical under {name}, a fold JSON Schema can't apply)" : "";
             notes.Add(new SchemaNote($"One of {string.Join(", ", compared.Items.Select(i => Quoted(i.Text)))}, as the database compares strings{fold}.", JsonSchemaCaveat.CollationValueSets));
         }
 
-        if (facets?.Values is { Match: IrValueMatch.Padded } padded && padded.Items.All(i => i.IsString))
+        if (facets?.Values is { Match: IrPaddedMatch } padded && padded.Items.All(i => i.IsString))
         {
             // Trimmed again, although the IR stores them trimmed: an item's own trailing spaces would make the pattern require
             // them, and a value without them is in the set ('a' = 'a ').

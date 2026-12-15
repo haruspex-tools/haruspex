@@ -131,10 +131,11 @@ public static class IrComparison
 
     private static void Folds(IrDocument before, IrDocument after, List<IrChange> changes)
     {
-        foreach (var name in before.Folds.Keys.Union(after.Folds.Keys).Order(StringComparer.Ordinal))
+        var (beforeFolds, afterFolds) = (IrDocumentFolds.Of(before), IrDocumentFolds.Of(after));
+        foreach (var name in beforeFolds.Keys.Union(afterFolds.Keys).Order(StringComparer.Ordinal))
         {
-            var was = before.Folds.GetValueOrDefault(name);
-            var now = after.Folds.GetValueOrDefault(name);
+            var was = beforeFolds.GetValueOrDefault(name);
+            var now = afterFolds.GetValueOrDefault(name);
             if (was != now)
                 changes.Add(new IrChange(IrChangeKind.FoldChanged, "", "folds" + IrPath.Key(name), IrClaimText.Fold(was), IrClaimText.Fold(now)));
         }
@@ -475,7 +476,9 @@ public static class IrComparison
                     Add(IrChangeKind.ValueSetRemoved, path, IrClaimText.Items(set.Items));
                     return;
                 case ({ } before, { } after):
-                    if (before.Match != after.Match || before.Fold != after.Fold)
+                    // The match and the fold's name, not the fold's content: a fold changed under one name is a change to the
+                    // document's folds, said once (FoldChanged), not again at each set that carries it.
+                    if (Match(before) != Match(after))
                         Add(IrChangeKind.ValueMatchChanged, path, Match(before), Match(after));
                     var removed = before.Items.Except(after.Items).ToList();
                     var added = after.Items.Except(before.Items).ToList();
@@ -486,7 +489,7 @@ public static class IrComparison
                     return;
             }
 
-            static string Match(IrValueSet set) => IrWireNames.Of(set.Match) + (set.Fold is { } fold ? $" ({fold})" : "");
+            static string Match(IrValueSet set) => IrWireNames.Of(set.Match) + (set.Match is IrCanonicalMatch canonical ? $" ({canonical.FoldName})" : "");
         }
 
         private void Array(IrPathSegment[] path, IrArray was, IrArray now)
