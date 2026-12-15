@@ -36,8 +36,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    # Includes pulling the SQL Server image (about 1.5 GB) on Linux; Windows builds slowest.
-    timeout-minutes: 30
+    # Includes pulling the SQL Server image (about 1.5 GB) on Linux. Linux takes longest, as it alone runs the differential
+    # tests: 22 to 28 minutes in December 2026, when a limit of 30 cut it off twice in the middle of its tests. The other two
+    # take under 15.
+    timeout-minutes: 45
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
