@@ -33,6 +33,8 @@ internal sealed partial class Typer
             ForeignCallee => Fails(IrUnknownReason.UnsupportedSource, "a function of another database is not modelled yet."),
             AmbiguousCallee ambiguous => Fails(IrUnknownReason.UnresolvedTable, $"{ambiguous.Name} is not schema-qualified, and {string.Join(" and ", ambiguous.Candidates.Select(c => c.Name))} have that name."),
             MissingCallee => Fails(IrUnknownReason.UnresolvedTable, $"there is no such function in the project.{SchemaGaps.MayBeIn(model)}"),
+            NotAFunctionCallee { Through: { } synonym } other => Fails(IrUnknownReason.UnresolvedTable, $"it names the synonym {synonym.Name}, which stands for the {SchemaNames.Kind(other.Named)} {other.Named.Name}, not a function."),
+            NotAFunctionCallee other => Fails(IrUnknownReason.UnresolvedTable, $"it names the {SchemaNames.Kind(other.Named)} {other.Named.Name}, which is not a function."),
             ChangedCallee changed => LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Redefined, Redefinitions.Why(Text(call), changed.Change), changed.Change.At)),
         };
 

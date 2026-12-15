@@ -546,13 +546,43 @@ public sealed partial class Binder
         // (observed: A_bare_fn_name_is_the_system_rowset_whatever_the_project_defines).
         if (SystemRowsetCall.Called(name) is not null)
             return new MissingCallee();
-        return SchemaNames.Resolve(Model.Functions, name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects)) switch
+        // An object of any kind takes the name, not only a function, and a synonym is read through (observed:
+        // A_call_in_from_without_a_schema_reads_whatever_object_takes_the_name).
+        return SchemaNames.Resolve(Readable().Concat(Model.Procedures), name.BaseIdentifier.Value, search, Model.NameChangesIn(NameSet.Objects)) switch
         {
-            OneObject one => new KnownCallee((Function)one.Named),
-            SeveralObjects several => new AmbiguousCallee(name.BaseIdentifier.Value, [.. several.Candidates.Cast<Function>()]),
+            OneObject { Named: Function function } => new KnownCallee(function),
+            OneObject { Named: Synonym synonym } => CalleeThrough(synonym),
+            OneObject { Named: var other } => new NotAFunctionCallee(other, null),
+            SeveralObjects several => new AmbiguousCallee(name.BaseIdentifier.Value, [.. several.Candidates]),
             NoObject => new MissingCallee(),
             ChangedName changed => new ChangedCallee(changed.Changes[0]),
         };
+    }
+
+    /// <summary>
+    /// The function a synonym a call names stands for, by the rule <see cref="Through"/> reads a synonym in FROM by: its target's
+    /// schema, or else the synonym's own and then <c>dbo</c>.
+    /// </summary>
+    private Callee CalleeThrough(Synonym synonym)
+    {
+        var target = synonym.For;
+        if (target.Server is not null || target.Database is not null)
+            return new ForeignCallee();
+        if (target.Schema is null
+            && SchemaNames.Resolve(Readable(), target.Name, SchemaSearch.Within(synonym), Model.NameChangesIn(NameSet.Objects)) is ChangedName changed)
+        {
+            return new ChangedCallee(changed.Changes[0]);
+        }
+
+        var name = target.Schema is { } schema ? new ObjectName(schema, target.Name) : ResolveWritten(synonym) is [var only] ? only : (ObjectName?)null;
+        if (name is not { } found)
+            return new MissingCallee();
+        if (Model.Replaced(NameSet.Objects, found) is { } replaced)
+            return new ChangedCallee(replaced);
+        if (Model.FindFunction(found) is { } function)
+            return new KnownCallee(function);
+        var other = Model.FindReadable(found) ?? (SchemaObject?)Model.FindTable(found) ?? Model.FindProcedure(found);
+        return other is null ? new MissingCallee() : new NotAFunctionCallee(other, synonym);
     }
 
     /// <summary>

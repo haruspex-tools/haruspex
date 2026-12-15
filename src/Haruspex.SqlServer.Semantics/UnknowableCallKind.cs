@@ -15,9 +15,12 @@ public enum UnknowableCallKind
     /// </summary>
     SystemProcedure,
 
-    /// <summary>No procedure of the project has the name: another database, a linked server, a synonym, or none at all.</summary>
+    /// <summary>
+    /// No procedure of the project has the name: another database, a linked server, a synonym, a function, a table or a view, or
+    /// nothing at all.
+    /// </summary>
     MissingProcedure,
 
-    /// <summary>An unqualified name that more than one schema of the project has a procedure of.</summary>
+    /// <summary>An unqualified name that more than one schema of the project has an object of, of any kind.</summary>
     AmbiguousProcedure,
 }

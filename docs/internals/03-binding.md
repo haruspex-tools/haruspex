@@ -181,6 +181,12 @@ A one-part name is looked for in the names the body has defined first, and in th
      schema has it, and is ambiguous if more do. A table's or table type's column type follows whoever creates it, which the
      source can't tell either.
 
+   Either way the name is looked for among objects of every kind, since a schema has one namespace for its tables, views,
+   synonyms, functions and procedures: the first schema searched that has an object of the name decides, and an object of
+   another kind there is never passed over for one of the kind wanted further along. So an `EXEC` that finds a synonym runs
+   what it stands for, one that finds a scalar function runs it and gets no result set, and one that finds a table is refused
+   (2809); a call in FROM that finds a synonym reads its target, and one that finds a table or a procedure fails.
+
    Each was observed as dbo and as a user whose default schema is another (`BindingObservationTests.ModuleSchema.cs`).
    `SchemaNames.Resolve` is the one rule for every kind of name. It gives the decision itself, `OneObject`, `SeveralObjects` or
    `NoObject` (which then means `dbo`'s), and each user says only what it makes of each.

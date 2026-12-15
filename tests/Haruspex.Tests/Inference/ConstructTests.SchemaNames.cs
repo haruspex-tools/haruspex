@@ -198,6 +198,42 @@ public partial class ConstructTests
         Assert.Equal(7, Length(doc));
     }
 
+    /// <summary>A table-valued function dbo.items and dbo.other_items, of a column each, which a synonym may stand for.</summary>
+    private const string Items = """
+        CREATE FUNCTION dbo.items() RETURNS TABLE AS RETURN SELECT CAST(1 AS int) AS a;
+        GO
+        CREATE FUNCTION dbo.other_items() RETURNS TABLE AS RETURN SELECT CAST('x' AS varchar(5)) AS b;
+        GO
+        """;
+
+    [Fact]
+    public void A_function_call_without_a_schema_reads_through_a_synonym_of_the_modules_schema()
+    {
+        // Observed: A_call_in_from_without_a_schema_reads_whatever_object_takes_the_name. sales.items comes before dbo.items.
+        var doc = InferProcedure.Infer(
+            "sales.p",
+            ("f.sql", Items + "\nCREATE SYNONYM sales.items FOR dbo.other_items;\nGO\n"),
+            ("p.sql", "CREATE PROCEDURE sales.p AS SELECT i.* FROM items() AS i;"));
+
+        Assert.Empty(doc.Unknowns);
+        Assert.Equal(5, Length(doc, "b"));
+    }
+
+    [Theory]
+    [InlineData("CREATE TABLE sales.items (a int NOT NULL);", "the table sales.items")]
+    [InlineData("CREATE SYNONYM sales.items FOR dbo.t;", "the table dbo.t")]
+    [InlineData("CREATE PROCEDURE sales.items AS SELECT 1 AS a;", "the procedure sales.items")]
+    public void A_function_call_without_a_schema_is_unknown_where_an_object_that_is_no_function_takes_the_name(string rival, string named)
+    {
+        // A table, or a synonym for one, is refused when the procedure is created (215); a procedure, when it runs (208).
+        var doc = InferProcedure.Infer(
+            "sales.p",
+            ("f.sql", Items + "\nCREATE TABLE dbo.t (a int NOT NULL);\nGO\n" + rival + "\nGO\n"),
+            ("p.sql", "CREATE PROCEDURE sales.p AS SELECT i.* FROM items() AS i;"));
+
+        Assert.Contains(doc.Unknowns, u => u.Reason == IrUnknownReason.UnresolvedTable && u.Detail.Contains(named, StringComparison.Ordinal) && u.Detail.Contains("not a function", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void A_table_named_in_a_query_file_still_depends_on_the_callers_default_schema()
     {
