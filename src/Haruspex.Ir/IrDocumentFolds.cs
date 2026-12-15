@@ -8,7 +8,8 @@ public static class IrDocumentFolds
     /// <summary>
     /// The folds the document's canonical matches carry, by name, wherever a type stands: the parameters, the results, the type
     /// table and the table types' columns. A table type with an identity, computed or rowversion column has no row type, so its
-    /// column is the only place its set stands. The writer writes exactly these as <c>folds</c>.
+    /// column is the only place its set stands. The writer writes exactly these as <c>folds</c>, and the reader refuses a file whose
+    /// table holds any other.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// Two sets carry different folds under one name. A fold's name is its collation's and its kind of string's, not its content, so

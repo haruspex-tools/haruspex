@@ -43,11 +43,20 @@ public class IrReaderSchemaAgreementTests
     {
         var json = JsonNode.Parse(File)!;
         var target = At(json, location).AsObject();
+        var removed = target[key];
         target.Remove(key);
         var text = json.ToJsonString();
 
         var schemaErrors = SchemaErrors(text);
         var refusal = Refusal(text);
+
+        // A value set removed that named a fold no other set names: the table then holds a fold nothing uses, which the schema can't see.
+        if (key == "values" && removed is JsonObject { } set && set["fold"]?.GetValue<string>() is { } fold && File.Split($"\"fold\": \"{fold}\"").Length == 2)
+        {
+            Assert.Empty(schemaErrors);
+            Assert.EndsWith("is named by no canonical value set: folds holds exactly the folds the sets name.", refusal?.Problem, StringComparison.Ordinal);
+            return;
+        }
 
         // The things the reader refuses that the schema can't see: a type or a fold removed while something still names it.
         if (location == "/types" && File.Contains($"\"ref\": \"{key}\"", StringComparison.Ordinal))
@@ -230,6 +239,7 @@ public class IrReaderSchemaAgreementTests
         ["a source file's hash that is not one"] = (Derived, json => FirstFile(json["source"]!["files"]!).ReplaceWith("zzz"), null),
         ["a declared column's file hash in capitals"] = (Declared, json => FirstFile(json["declarations"]!["columns"]![0]!["files"]!).ReplaceWith(new string('E', 64)), null),
         ["a fold's class of no characters"] = (Everything, json => json["folds"]!.AsObject().Single().Value!["classes"]!["A"] = "", null),
+        ["a fold no value set names"] = (Everything, json => json["folds"]!["Aaa_unused.codepage"] = json["folds"]!.AsObject().Single().Value!.DeepClone(), NothingUses),
 
         // What only a document combining two databases says, in a document of one database; and a combined one without its baseline,
         // whose fields' sides then say what one database can't.
@@ -517,6 +527,7 @@ public class IrReaderSchemaAgreementTests
         (NamesNothing, "names no column, or a column the type doesn't have"),
         (NothingUses, "a document defines only those its parameters take"),
         (NothingUses, "is an assembly no CLR type's class is in or depends on"),
+        (NothingUses, "is named by no canonical value set"),
         (NamedTwice, "an id an earlier object has"),
         (NamedTwice, "the name of an earlier "),
         (NamedTwice, "each set's name is its own"),

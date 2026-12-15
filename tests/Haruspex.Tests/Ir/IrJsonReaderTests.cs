@@ -484,6 +484,27 @@ public partial class IrJsonReaderTests
         Assert.EndsWith(".values.fold", Refused(json => StateValues(json)["fold"] = 7).Path, StringComparison.Ordinal);
 
     [Fact]
+    public void A_fold_no_set_names_is_refused_since_it_would_not_be_written_back()
+    {
+        var e = Refused(json => json["folds"]!["Aaa_unused.codepage"] = JsonNode.Parse("""{ "ignored": "", "classes": {} }"""));
+
+        Assert.Equal("$.folds[\"Aaa_unused.codepage\"]", e.Path);
+        Assert.EndsWith("is named by no canonical value set: folds holds exactly the folds the sets name.", e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_fold_left_behind_when_its_set_is_made_exact_is_refused()
+    {
+        var e = Refused(json =>
+        {
+            StateValues(json)["match"] = "exact";
+            StateValues(json).Remove("fold");
+        });
+
+        Assert.Equal("$.folds[\"Latin1_General_100_CI_AS.codepage\"]", e.Path);
+    }
+
+    [Fact]
     public void A_set_read_back_carries_the_fold_the_folds_hold_under_its_name()
     {
         var read = IrJsonReader.Read(IrJsonWriter.Write(IrSamples.Everything));

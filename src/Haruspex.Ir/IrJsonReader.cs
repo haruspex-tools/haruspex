@@ -54,12 +54,13 @@ public static class IrJsonReader
 
         using (parsed)
         {
-            var document = Document(IrJsonObject.At(parsed.RootElement, "$"));
+            var document = Document(IrJsonObject.At(parsed.RootElement, "$"), out var folds);
             RequireNamedOnce(document);
             RequireReferencesResolve(document);
             RequireUnnamedInRows(document);
             RequireTableTypesResolve(document);
             RequireUserTypesResolve(document);
+            RequireFoldsNamed(document, folds);
             return document;
         }
     }
@@ -167,7 +168,7 @@ public static class IrJsonReader
         }
     }
 
-    private static IrDocument Document(IrJsonObject json)
+    private static IrDocument Document(IrJsonObject json, out EquatableMap<string, IrFold> folds)
     {
         // The version first: a file of another version may differ anywhere, so nothing else in it is read.
         var version = json.Optional("irVersion") is { } found
@@ -188,15 +189,18 @@ public static class IrJsonReader
         var assemblies = OptionalDefinitions(json, "assemblies");
 
         // The folds before the types, since a canonical value set holds its fold, found by the name the set gives.
-        var folds = Folds(json.Object("folds"));
+        folds = Folds(json.Object("folds"));
+
+        // A copy, since a lambda can't use an out parameter.
+        var table = folds;
         var document = new IrDocument(
             DocumentSource(source) with { Baseline = baseline is null ? null : Baseline(baseline) },
-            [.. json.Array("objects").Select(o => Object(IrJsonObject.At(o.Item, o.Path), folds))],
-            Types(json.Object("types"), folds),
+            [.. json.Array("objects").Select(o => Object(IrJsonObject.At(o.Item, o.Path), table))],
+            Types(json.Object("types"), table),
             [.. json.Array("unknowns").Select(u => Unknown(IrJsonObject.At(u.Item, u.Path)))])
         {
             Overrides = [.. json.Array("overrides").Select(o => Override(IrJsonObject.At(o.Item, o.Path)))],
-            TableTypes = tableTypes is null ? [] : TableTypes(tableTypes, folds),
+            TableTypes = tableTypes is null ? [] : TableTypes(tableTypes, table),
             XmlSchemaCollections = collections is null ? [] : Definitions(collections, XmlSchemaCollection),
             ClrTypes = clrTypes is null ? [] : Definitions(clrTypes, ClrType),
             Assemblies = assemblies is null ? [] : Definitions(assemblies, Assembly),
@@ -216,6 +220,17 @@ public static class IrJsonReader
             throw new IrFormatException(elsewhere + ".rule", $"is \"{IrWireNames.Of(IrNullRule.NullAccepted)}\", a reason only a parameter is given.");
         AsLabelled(document, version);
         return document;
+    }
+
+    /// <summary>
+    /// Every fold in the file's table is one a canonical value set names: the writer writes exactly those
+    /// (<see cref="IrDocumentFolds"/>), so a file with another wouldn't be written back as it was read.
+    /// </summary>
+    private static void RequireFoldsNamed(IrDocument document, EquatableMap<string, IrFold> folds)
+    {
+        var named = IrDocumentFolds.Of(document);
+        foreach (var name in folds.Keys.Order(StringComparer.Ordinal).Where(n => !named.ContainsKey(n)))
+            throw new IrFormatException("$.folds" + IrPath.Key(name), "is named by no canonical value set: folds holds exactly the folds the sets name.");
     }
 
     /// <summary>
