@@ -38,7 +38,8 @@ namespace Haruspex.SqlServer.Sources;
 /// <para>
 /// <b>Dynamic SQL written as literals.</b> An <c>EXEC (…)</c> or <c>sp_executesql</c> whose SQL is all literals, in a body, a query
 /// file or a deployment script, runs a batch as visible as its own statements, which is read as one more script that runs at any
-/// time, its names the caller's (<see cref="LiteralDynamicSql"/>). SQL built at run time isn't known, and isn't read.
+/// time, its names the caller's (<see cref="LiteralDynamicSql"/>). SQL built at run time isn't known, and is
+/// assumed to keep the project's definitions true (docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md).
 /// </para>
 /// <para>
 /// <b>What disables a check.</b> <c>ALTER TABLE … NOCHECK CONSTRAINT</c>, and a bulk load that doesn't check them: <c>BULK

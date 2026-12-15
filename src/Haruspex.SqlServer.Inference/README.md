@@ -1100,7 +1100,8 @@ coverage page is held to the list: none that may raise an event is gone past whe
 counts as a DDL trigger for every event, on the database or the server, and as a DML trigger on each table whose name it may hold,
 each of which may return results (`UnreadTriggers`, `FiredTriggers`). Only a script that may say `TRIGGER`, in any case and anywhere
 in its text, or holds a variable no one sets, or whose text isn't known (an include not found), is one: no trigger can be created
-without the word but by dynamic SQL built at run time, which no other claim assumes runs either. Its names are its identifiers and
+without the word but by dynamic SQL built at run time, which no other claim assumes runs either
+([decision 0217](../../docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). Its names are its identifiers and
 the words of its string literals, since a string may be run as a `CREATE TRIGGER`.
 
 ## Cursors
@@ -4456,7 +4457,8 @@ and not changed since. A database can drift from its project, for example throug
 the server, a column altered outside a deployment, rows written while a constraint was off, or a NOCHECK run from
 dynamic SQL built at run time (`EXEC` of a variable), whose text isn't visible. Static analysis can't see any of that. Dynamic SQL
 written as literals in a body, a query file or a deployment script is read as the statements it runs, its names the caller's
-(`LiteralDynamicSql`; observed: `An_exec_or_dynamic_sql_in_a_procedure_follows_the_caller`). Comparing a deployed database with its project is a job for a schema-compare or a later haruspex check,
+(`LiteralDynamicSql`; observed: `An_exec_or_dynamic_sql_in_a_procedure_follows_the_caller`), and DDL built at run time is assumed
+to keep the definitions true ([decision 0217](../../docs/decisions/0217-what-the-project-s-code-does-counts-wherever-it-is-written.md)). Comparing a deployed database with its project is a job for a schema-compare or a later haruspex check,
 not for these facts.
 
 - **Where facts come from** (`from`): `{ "engine": "$action" }` for a `MERGE`'s `$action` (0.9) and `{ "engine": "OPENJSON type" }`
