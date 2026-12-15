@@ -1096,6 +1096,13 @@ triggers, not this one's (`A_table_of_another_database_fires_none_of_this_databa
 ([decision 0216](../../docs/decisions/0216-a-ddl-trigger-counts-where-the-project-has-it.md)). Every example of a statement on the
 coverage page is held to the list: none that may raise an event is gone past where a trigger for it returns rows (`DdlStatementsTests`).
 
+**A deployment script that can't be read** may create triggers of either kind, which the project then has without showing them. It
+counts as a DDL trigger for every event, on the database or the server, and as a DML trigger on each table whose name it may hold,
+each of which may return results (`UnreadTriggers`, `FiredTriggers`). Only a script that may say `TRIGGER`, in any case and anywhere
+in its text, or holds a variable no one sets, or whose text isn't known (an include not found), is one: no trigger can be created
+without the word but by dynamic SQL built at run time, which no other claim assumes runs either. Its names are its identifiers and
+the words of its string literals, since a string may be run as a `CREATE TRIGGER`.
+
 ## Cursors
 
 - `DECLARE … CURSOR` (local or global, with any options), `SET @c = CURSOR …`, `OPEN`, `CLOSE`, `DEALLOCATE` and `FETCH …

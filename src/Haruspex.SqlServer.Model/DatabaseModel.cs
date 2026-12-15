@@ -152,6 +152,7 @@ public sealed class DatabaseModel
             Assemblies = Assemblies,
             DdlTriggers = DdlTriggers,
             NameChanges = NameChanges,
+            UnreadTriggers = UnreadTriggers,
         };
 
     /// <summary>The XML schema collections, in source order: what a typed <c>xml</c> column, variable or parameter is bound to.</summary>
@@ -239,6 +240,9 @@ public sealed class DatabaseModel
     /// holds (<see cref="NameChange"/>), in the order they were read.
     /// </summary>
     public EquatableArray<NameChange> NameChanges { get; init; } = [];
+
+    /// <summary>The deployment scripts that can't be read and may create triggers (<see cref="Model.UnreadTriggers"/>).</summary>
+    public EquatableArray<UnreadTriggers> UnreadTriggers { get; init; } = [];
 
     /// <summary>The statements of <see cref="NameChanges"/> in one set of names.</summary>
     /// <param name="set">The set.</param>

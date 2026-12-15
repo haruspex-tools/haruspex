@@ -393,6 +393,7 @@ internal sealed class SchemaDeclarations
             Assemblies = [.. Assemblies.Values.Select(a => AlteredAssemblies.Contains(a.Name, StringComparer.OrdinalIgnoreCase) ? a with { Definition = null } : a)],
             DdlTriggers = DdlTriggers,
             NameChanges = [.. NameChanges],
+            UnreadTriggers = [.. UnreadDeployments.Where(u => u.MayCreateTriggers).Select(u => new UnreadTriggers(u.TriggerNames is { } names ? [.. names.Order(StringComparer.OrdinalIgnoreCase)] : null, u.At))],
         };
     }
 

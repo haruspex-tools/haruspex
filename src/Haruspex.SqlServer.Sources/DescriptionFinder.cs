@@ -120,6 +120,7 @@ public static class DescriptionFinder
             Assemblies = model.Assemblies,
             DdlTriggers = model.DdlTriggers,
             NameChanges = model.NameChanges,
+            UnreadTriggers = model.UnreadTriggers,
             Descriptions = descriptions,
         };
 
