@@ -4,6 +4,17 @@
 // optional rather than nullable.
 import * as v from 'valibot'
 
+// Whether a value is a plain object, as JSON.parse makes one: no array, Date or Map, which v.record takes as an object.
+const isPlainObject = (value: unknown): boolean => {
+  if (typeof value !== 'object' || value === null) return false
+  const made: unknown = value.constructor
+  return typeof made !== 'function' || Object.prototype.hasOwnProperty.call(Object(made.prototype), 'isPrototypeOf')
+}
+
+// A record schema that takes a plain object only.
+const plainRecord = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema>(schema: T): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> =>
+  v.pipe(v.custom<v.InferInput<T>>(isPlainObject, (issue) => `Invalid type: Expected Object but received ${issue.received}`), schema)
+
 export const ReviewsByBookReviewSchema = v.object({
   id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   stars: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(5)),
@@ -14,7 +25,7 @@ export type ReviewsByBookReview = v.InferOutput<typeof ReviewsByBookReviewSchema
 export const ReviewsByBookRowSchema = v.object({
   bookId: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   reviews: v.pipe(v.array(ReviewsByBookReviewSchema), v.minLength(1)),
-  comments: v.record(v.string(), v.nullable(v.pipe(v.string(), v.maxLength(100)))),
+  comments: plainRecord(v.record(v.string(), v.nullable(v.pipe(v.string(), v.maxLength(100))))),
   commentList: v.array(v.pipe(v.string(), v.maxLength(100))),
 })
 export type ReviewsByBookRow = v.InferOutput<typeof ReviewsByBookRowSchema>

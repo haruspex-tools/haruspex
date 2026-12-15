@@ -66,6 +66,16 @@ const jsonTypeRefuses = (text: string): string | undefined => {
   }
 }
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 /** A row of the table type till.line_list, as a table-valued parameter sends it. */
 export const LineListRowSchema = v.strictObject({
   product_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
@@ -83,12 +93,12 @@ export const AddLinesRowSchema = v.object({
 export type AddLinesRow = v.InferOutput<typeof AddLinesRowSchema>
 
 /** till.add_lines: its parameters, checked before anything is sent. */
-export const AddLinesParamsSchema = v.strictObject({
+export const AddLinesParamsSchema = noArray(v.strictObject({
   /** Rows of the table type till.line_list, sent as a table-valued parameter: left out, it is no rows; it can't be null. */
   lines: v.optional(v.array(LineListRowSchema)),
   /** JSON text, sent as it is: what it should hold isn't typed yet. Refused before it is sent: text that isn't JSON, a scalar at the top, more than 128 levels of nesting, a key of more than 7998 bytes, a number of more than 128 characters, and one past 1e28 with an exponent or in more than 38 digits. The server may refuse text this lets through. The json type rounds a number written with an exponent, or in more than 38 digits, to 10 decimal places, and keeps only the first of two keys written alike. */
   extras: v.optional(v.nullable(v.pipe(v.string(), v.check((text) => jsonTypeRefuses(text) === undefined, (issue) => jsonTypeRefuses(issue.input) ?? '')))),
-})
+}))
 export type AddLinesParams = v.InferOutput<typeof AddLinesParamsSchema>
 
 /** till.add_lines: returns rows. */

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Unicode;
 using Haruspex.Diagnostics;
 
 namespace Haruspex.Config;
@@ -124,7 +125,8 @@ internal static class ConfigJson
                 while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
                 {
                     var (keyLine, keyColumn) = positions.Of(reader.TokenStartIndex);
-                    var name = reader.GetString()!; // Never null: a property name always has its text; GetString is null only for a JSON null.
+                    if (Text(ref reader) is not { } name)
+                        return NotText(ref reader, "This key", file, keyLine, keyColumn);
                     var memberPath = ConfigPath.Child(path, name);
                     if (!seen.Add(name))
                         return new Failed<JsonValue>([ConfigCodes.KeyTwice.At(new JsonLocation(file, memberPath, keyLine, keyColumn), $"The key \"{name}\" is written twice in one object.")]);
@@ -148,11 +150,35 @@ internal static class ConfigJson
 
                 return new Succeeded<JsonValue>(new JsonArrayValue([.. items], line, column));
             case JsonTokenType.String:
-                return new Succeeded<JsonValue>(new JsonStringValue(reader.GetString()!, line, column)); // Never null: the token is a string, not a JSON null.
+                return Text(ref reader) is { } text ? new Succeeded<JsonValue>(new JsonStringValue(text, line, column)) : NotText(ref reader, "This string", file, line, column);
             default:
                 return new Succeeded<JsonValue>(new JsonOtherValue(reader.TokenType, Encoding.UTF8.GetString(reader.ValueSpan), line, column));
         }
     }
+
+    /// <summary>
+    /// The text of the string or key the reader is at; null when it isn't text. The reader takes a string as JSON by its quotes and
+    /// escapes alone, and finds only on reading it out that it escapes half of a UTF-16 surrogate pair alone (<c>"\ud83d"</c>), or
+    /// that its bytes aren't UTF-8, as those of a file saved in Windows's code page aren't: it throws for either, and for nothing
+    /// else here, since the token is a string.
+    /// </summary>
+    private static string? Text(ref Utf8JsonReader reader)
+    {
+        try
+        {
+            return reader.GetString();
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>That a string is not text (<see cref="Text"/>), which of the two ways, and what to do about it.</summary>
+    private static Failed<JsonValue> NotText(ref Utf8JsonReader reader, string what, string file, int line, int column) =>
+        NotJson(file, what + (Utf8.IsValid(reader.ValueSpan)
+            ? " escapes half of a UTF-16 surrogate pair alone, so it is not text: write both halves, or the character itself."
+            : " has bytes that are not UTF-8: save the file as UTF-8."), line, column);
 
     /// <summary>The reader's message without the position it appends, which is given separately and counted from 1.</summary>
     private static string Plain(string message)

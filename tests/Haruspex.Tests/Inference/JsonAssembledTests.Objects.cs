@@ -75,6 +75,14 @@ public partial class JsonAssembledTests
     }
 
     [Fact]
+    public void A_key_that_escapes_half_a_surrogate_pair_is_unknown()
+    {
+        var doc = Procedure(Read($"N'{{\"\\ud83d\":' + {Id} + N'}}'"));
+
+        Assert.Contains("escapes half of a UTF-16 surrogate pair alone", Unknown(doc, "v").Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void An_unescaped_value_in_an_objects_quotes_is_unknown()
     {
         var doc = Procedure(Read($"N'{{\"id\":' + {Id} + N',\"ref\":\"' + o.ref + N'\"}}'"));

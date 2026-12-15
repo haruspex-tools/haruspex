@@ -129,6 +129,7 @@ public class ZodUnionDepthTests
 
         var ts = Emit(new IrUnion([new IrRef("Tree"), new IrRef("Tree2")]), types);
 
-        Assert.Contains("v: z.union([Tree2Schema, TreeSchema.extend({ extra: z.never().optional() })]),", ts, StringComparison.Ordinal);
+        // Met again inside its own array, a tree refuses the other's key there too, and is followed no further.
+        Assert.Contains("v: z.union([Tree2Schema, TreeSchema.extend({ kids: z.array(TreeSchema.extend({ extra: z.never().optional() })), extra: z.never().optional() })]),", ts, StringComparison.Ordinal);
     }
 }

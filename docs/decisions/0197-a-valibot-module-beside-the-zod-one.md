@@ -2,6 +2,8 @@
 
 **Date:** 11 Dec 2026
 
+**Amended by** [decision 0215](0215-a-valibot-object-refuses-an-array.md): an object and a record refuse an array, which were two of the limits here.
+
 **Decision.** When `"emit"` names `"valibot"`, haruspex writes a module of [Valibot](https://valibot.dev) schemas and types,
 `haruspex.valibot.ts`. It checks what the Zod module checks, from the same IR, under the same names (a procedure's schema, its
 parameters' and its output parameters', each with its type), so the generated functions take either: they check through Standard Schema's `validate`,
@@ -22,6 +24,7 @@ decides as Zod's does. It needs Valibot 1.6.0 or a later 1.x, the release every 
 |---|---|---|
 | A number | `v.number()` takes an infinity | `v.pipe(v.number(), v.finite())` |
 | A decimal's step | `v.multipleOf(0.01)` refuses 0.29 and 1.1, by `%` | the shared exact helper, `v.check((value) => isMultipleOf(value, 1n, -2))` |
+| An object, a record | `v.object` takes an array that has every key it requires, and `v.record` any object | `noArray` and `plainRecord`, which the module defines ([decision 0215](0215-a-valibot-object-refuses-an-array.md)) |
 | A tuple | `v.tuple` drops an item past its own | `v.strictTuple` |
 | A GUID | `v.uuid()` refuses one that isn't an RFC 4122 UUID, which a `uniqueidentifier` may be | Zod 4.6.7's `z.guid()` pattern, as it is |
 | A date, a time | `v.isoTime()` refuses seconds, `v.isoDateTime()` a date-time with them, and `v.isoDate()` takes 30 February | Zod 4.6.7's own date and time patterns, as they are, then the type's own form as before |
@@ -56,14 +59,6 @@ so a written type wider than its schema fails there (`EmitCheckTests.A_recursive
   double nearest the decimal, so the exact helper would refuse values the server returns. The step is a note there, not a check;
   `ValibotVerdictTests` shows a `decimal(38, 23)` value as the driver gives it accepted. Zod's tolerance takes these values, and
   its module checks the step.
-- *An object whose every key is optional takes an array*, and *a record takes an array*: Valibot reads an array as an object of its
-  indexes, where Zod refuses one: a plain object takes any array and gives `{}`, a strict one takes only `[]` and gives `{}`, and a
-  loose object and a record give an object of the indexes, `[{}]` as `{"0":{}}`. An object with a required key refuses one, unless
-  the key is `length`, which an array has: `v.object({ length: v.number() })` takes `[1, 2]`. A union tries its array variants
-  first, so an array a union can hold is taken as an array: `[]` is sent as `"[]"`, as the Zod module sends it
-  (`ValibotSentTextTests`). Where no array variant takes it, in a parameter, the array is sent as the object it was read as, where
-  the Zod module refuses the value. The parameter's TypeScript type refuses an array there, so only an untyped caller can pass one.
-  `ValibotObservationTests` pins each of these, and `ValibotVerdictTests` the all-optional object and the record.
 - *A recursive type's keys back into its cycle come last* in the object, after the others, as the `…Fields` spread puts them.
 - *A recursive type's input type is `unknown`*: its schema is annotated `v.GenericSchema<unknown, X>`, the type it parses to written
   out and the type it takes not, so a parameter's JSON of a recursive type is typed `unknown` before it is checked.

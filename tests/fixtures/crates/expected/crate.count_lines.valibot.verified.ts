@@ -2,6 +2,16 @@
 // Rowset results follow the default type mapping of the mssql (tedious) driver.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const CountLinesRowSchema = v.object({
   /**
    * May be null: it is a function's result, typed from its declared return type, which may be null (function-result).
@@ -20,8 +30,8 @@ const shapead22df = v.strictObject({
 export const CountLinesLinesSchema = shapead22df
 export type CountLinesLines = v.InferOutput<typeof CountLinesLinesSchema>
 
-export const CountLinesLines2Schema = v.strictObject({
-})
+export const CountLinesLines2Schema = noArray(v.strictObject({
+}))
 export type CountLinesLines2 = v.InferOutput<typeof CountLinesLines2Schema>
 
 export const CountLinesLines3Schema = shapead22df
@@ -30,10 +40,10 @@ export type CountLinesLines3 = v.InferOutput<typeof CountLinesLines3Schema>
 /** crate.count_lines: its parameters, checked before anything is sent. */
 export const CountLinesParamsSchema = v.strictObject({
   /** JSON inferred from what the procedure reads: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: v.nullable(v.pipe(v.union([v.array(CountLinesLines3Schema), CountLinesLinesSchema, v.strictObject({
+  lines: v.nullable(v.pipe(v.union([v.array(CountLinesLines3Schema), CountLinesLinesSchema, noArray(v.strictObject({
   ...CountLinesLines2Schema.entries,
   sku: v.optional(v.never()),
-})]), v.transform((value) => JSON.stringify(value)), v.string())),
+}))]), v.transform((value) => JSON.stringify(value)), v.string())),
 })
 export type CountLinesParams = v.InferInput<typeof CountLinesParamsSchema>
 

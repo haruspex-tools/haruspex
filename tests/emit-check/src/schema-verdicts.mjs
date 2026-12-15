@@ -5,10 +5,12 @@
 // what the cases name: module.ts, a generated Zod or Valibot module, for a "schema" (an export of it, run through Standard
 // Schema's validate, which both implement and the generated functions call); document.json, a generated JSON Schema document, for a "definition" (one of its
 // $defs), validated by Ajv as accept-json-schema.mjs validates one (strict, draft 2020-12, formats asserted). Each value is as a
-// caller would hand it over. Exit code 1 when anything decides other than expected.
+// caller would hand it over. A case with "kept" is also given back unchanged, so that a union's variant that drops a key the value has
+// is seen. Exit code 1 when anything decides other than expected.
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { pathToFileURL } from 'node:url'
 import Ajv2020 from 'ajv/dist/2020.js'
 import addFormats from 'ajv-formats'
@@ -31,8 +33,13 @@ if (existsSync(documentFile)) ajv.addSchema(JSON.parse(await readFile(documentFi
 const decides = ({ schema, definition, value }) =>
   schema !== undefined ? schemas[schema]['~standard'].validate(value).issues === undefined : ajv.getSchema(`document.json#/$defs/${definition}`)(value)
 
+const keeps = ({ schema, value, kept }) => !kept || isDeepStrictEqual(schemas[schema]['~standard'].validate(value).value, value)
+
+const changed = cases.filter((c) => c.accepted && decides(c) && !keeps(c))
+for (const { schema, value } of changed)
+  console.log(`${schema}: ${JSON.stringify(value)} was given back as ${JSON.stringify(schemas[schema]['~standard'].validate(value).value)}`)
 const wrong = cases.filter((c) => decides(c) !== c.accepted)
 for (const { schema, definition, value, accepted } of wrong)
   console.log(`${schema ?? definition}: ${JSON.stringify(value)} was ${accepted ? 'refused' : 'accepted'}`)
-console.log(`${cases.length} values checked, ${wrong.length} decided wrongly`)
-process.exit(wrong.length === 0 ? 0 : 1)
+console.log(`${cases.length} values checked, ${wrong.length} decided wrongly, ${changed.length} changed`)
+process.exit(wrong.length + changed.length === 0 ? 0 : 1)

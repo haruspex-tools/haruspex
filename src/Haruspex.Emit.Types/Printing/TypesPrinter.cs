@@ -44,9 +44,9 @@ internal static class TypesPrinter
                     .. declaration.Summary is { } summary ? [summary] : Array.Empty<string>(),
                     .. declaration.Type.Notes(),
                     .. declaration.Explanation,
-                    .. declaration.Internal ? ["@internal"] : Array.Empty<string>(),
                 ],
-                ""));
+                "",
+                declaration.Internal ? TypeScriptText.InternalTag : null));
             output.Append(declaration.Exported || declaration.Internal ? "export " : "");
             if (declaration.Type.Bare is TypeExpression.ObjectOf { Properties.Count: > 0 } obj)
                 Interface(output, declaration.Name, obj, types);
@@ -92,6 +92,7 @@ internal static class TypesPrinter
         {
             TypeExpression.Keyword keyword => keyword.Name,
             TypeExpression.Reference reference => reference.Name,
+            TypeExpression.Member member => Type(member.Object) + "[" + TypeScriptText.DoubleQuoted(member.Key) + "]",
             TypeExpression.JsonValue => jsonValue,
             TypeExpression.Text text => TypeScriptText.DoubleQuoted(text.Value),
             TypeExpression.Number number => JavaScriptNumbers.Literal(number.Value),

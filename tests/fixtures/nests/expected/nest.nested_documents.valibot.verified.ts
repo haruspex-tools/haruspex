@@ -25,6 +25,16 @@ const jsonText = (content: () => v.GenericSchema): v.GenericSchema<string> => {
   )
 }
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 /** A shape several types share, declared once; each is exported under its own name. */
 const shapebe4de8 = v.object({
   /** varchar(8) counts bytes and its collation isn't declared, so the length is at most 8 UTF-16 code units. */
@@ -65,7 +75,7 @@ export type NestedDocumentsRooted = v.InferOutput<typeof NestedDocumentsRootedSc
 export const NestedDocumentsUnrootedItemSchema = shape4e5773
 export type NestedDocumentsUnrootedItem = v.InferOutput<typeof NestedDocumentsUnrootedItemSchema>
 
-export const NestedDocumentsRowSchema = v.object({
+export const NestedDocumentsRowSchema = noArray(v.object({
   /**
    * May be null: it is a subquery, which is null when it returns no rows (empty-subquery).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
@@ -95,7 +105,7 @@ export const NestedDocumentsRowSchema = v.object({
    * Why: haruspex explain nest.nested_documents unrooted
    */
   unrooted: v.optional(v.pipe(v.array(NestedDocumentsUnrootedItemSchema), v.minLength(1))),
-})
+}))
 export type NestedDocumentsRow = v.InferOutput<typeof NestedDocumentsRowSchema>
 
 /** nest.nested_documents: returns JSON. */

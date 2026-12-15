@@ -135,6 +135,29 @@ public partial class RestEndpointTests
         Assert.Contains("@response holds the response of", unknown.Detail, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("{\"Accept\":\"\\ud83d\"}", "its @headers give Accept a value that escapes half of a UTF-16 surrogate pair alone")]
+    [InlineData("{\"\\ud83d\":\"1\"}", "its @headers have a key that escapes half of a UTF-16 surrogate pair alone")]
+    public void Headers_that_escape_half_a_surrogate_pair_leave_the_response_unknown(string headers, string why)
+    {
+        var doc = Call(Plans + $", @headers = N'{headers}'", "SELECT JSON_QUERY(@response, '$.response') AS response;");
+
+        Assert.Contains(why, Assert.Single(doc.Unknowns).Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Headers_cut_between_the_halves_of_a_pair_are_not_json()
+    {
+        // The parameter holds 4,000 characters, so the text ends with the first half of the character: the JSON never closes, and the
+        // call returns 1 and leaves @response as it was, here NULL.
+        var headers = "{\"X-Trace\":\"" + new string('x', 3987) + "\ud83d\ude00\"}";
+        Assert.Equal('\ud83d', headers[3999]);
+
+        var doc = Call(Plans + $", @headers = N'{headers}'", "SELECT JSON_QUERY(@response, '$.response') AS response;");
+
+        Assert.True(Field(doc, "response").Nullable);
+    }
+
     [Fact]
     public void Arguments_by_position_are_read_in_the_catalogue_s_order()
     {

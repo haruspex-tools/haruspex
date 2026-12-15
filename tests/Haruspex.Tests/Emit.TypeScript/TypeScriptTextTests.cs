@@ -69,11 +69,11 @@ public class TypeScriptTextTests
     }
 
     [Theory]
-    [InlineData("it's \"it\"", "\"it's \\\"it\\\"\"", "'it\\'s \\\"it\\\"'")]
+    [InlineData("it's \"it\"", "\"it's \\\"it\\\"\"", "'it\\'s \"it\"'")]
     [InlineData("a\\b\nc", "\"a\\\\b\\nc\"", "'a\\\\b\\nc'")]
     [InlineData("\u2028\u2029", "\"\\u2028\\u2029\"", "'\\u2028\\u2029'")]
     [InlineData("é", "\"é\"", "'é'")]
-    public void A_string_is_escaped_as_in_json_and_a_single_quote_only_between_single_quotes(string text, string inDoubleQuotes, string inSingleQuotes)
+    public void A_string_is_escaped_as_in_json_and_each_quote_only_between_its_own(string text, string inDoubleQuotes, string inSingleQuotes)
     {
         Assert.Equal(inDoubleQuotes, TypeScriptText.DoubleQuoted(text));
         Assert.Equal(inSingleQuotes, TypeScriptText.SingleQuoted(text));
@@ -116,6 +116,7 @@ public class TypeScriptTextTests
         Assert.Equal("", TypeScriptText.Documentation([], "  "));
         Assert.Equal("  /** One. */\n", TypeScriptText.Documentation(["One."], "  "));
         Assert.Equal("  /**\n   * One.\n   * Two *\\/.\n   */\n", TypeScriptText.Documentation(["One.", "Two */."], "  "));
+        Assert.Equal("/**\n * \\@a b@c \\@d '@e' \\@f \u200b\\@g\n * @internal\n */\n", TypeScriptText.Documentation(["@a b@c @d '@e'\n@f \u200b@g"], "", TypeScriptText.InternalTag));
     }
 
     [Fact]

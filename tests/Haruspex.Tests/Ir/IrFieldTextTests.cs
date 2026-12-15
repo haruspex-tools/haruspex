@@ -138,6 +138,9 @@ public partial class IrFieldTextTests
         // To a shell, 'shop.we*'"/"'ird' is the one word shop.we*/ird.
         Assert.Equal("'shop.we*'\"/\"'ird'", IrFieldPlaces.ShellWord("shop.we*/ird"));
         Assert.Equal("'#2.it'\\''s'", IrFieldPlaces.ShellWord("#2.it's"));
+        Assert.Equal("'@type'", IrFieldPlaces.ShellWord("@type"));
+        Assert.Equal("a@b", IrFieldPlaces.ShellWord("a@b"));
+        Assert.Equal("'note '\"@\"'deprecated'", IrFieldPlaces.ShellWord("note @deprecated"));
         Assert.Equal("shop.order_summary", IrFieldPlaces.ShellWord("shop.order_summary"));
         Assert.DoesNotContain("*/", IrFieldPlaces.ShellWord("a*/b*/c"), StringComparison.Ordinal);
     }

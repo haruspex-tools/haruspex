@@ -22,13 +22,14 @@ internal static class ValibotNotes
         ValibotExpression.Call call => [.. call.Arguments],
         ValibotExpression.Pipe pipe => [pipe.Schema, .. pipe.Steps],
         ValibotExpression.Union union => union.Variants,
+        ValibotExpression.PlainRecord record => [record.Values],
         ValibotExpression.JsonText text => [text.Content],
         ValibotExpression.JsonSent sent => [sent.Content, sent.Fits],
         ValibotExpression.ArrayLiteral array => array.Items,
 
         // An object schema's properties each carry their own notes, written above the property.
         ValibotExpression.ObjectSchema => [],
-        ValibotExpression.Name or ValibotExpression.Lazy or ValibotExpression.JsonObject or ValibotExpression.Number or ValibotExpression.Text or ValibotExpression.PaddedValues
+        ValibotExpression.Name or ValibotExpression.Lazy or ValibotExpression.LazyEntry or ValibotExpression.JsonObject or ValibotExpression.Number or ValibotExpression.Text or ValibotExpression.PaddedValues
             or ValibotExpression.Canonical or ValibotExpression.BigIntLiteral or ValibotExpression.Pattern or ValibotExpression.TextRange
             or ValibotExpression.CodePoints or ValibotExpression.IntegerTextRange or ValibotExpression.MultipleOfStep or ValibotExpression.JsonTypeKeeps
             or ValibotExpression.JsonTypeChange or ValibotExpression.JsonTypeRefusesNothing or ValibotExpression.JsonTypeRefusal => [],

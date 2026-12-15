@@ -4,8 +4,14 @@
 // optional rather than nullable.
 import * as v from 'valibot'
 
-// Any JSON value, as JSON.parse gives it: Valibot has no schema of its own for one. An array is tried before an object, whose
-// record takes an array too; an object is a plain one, as JSON.parse makes, since a record takes any object.
+// Whether a value is a plain object, as JSON.parse makes one: no array, Date or Map, which v.record takes as an object.
+const isPlainObject = (value: unknown): boolean => {
+  if (typeof value !== 'object' || value === null) return false
+  const made: unknown = value.constructor
+  return typeof made !== 'function' || Object.prototype.hasOwnProperty.call(Object(made.prototype), 'isPrototypeOf')
+}
+
+// Any JSON value, as JSON.parse gives it: Valibot has no schema of its own for one.
 type jsonValue = string | number | boolean | null | jsonValue[] | { [key: string]: jsonValue }
 const jsonValue: v.GenericSchema<jsonValue> = v.lazy(() =>
   v.union([
@@ -14,7 +20,7 @@ const jsonValue: v.GenericSchema<jsonValue> = v.lazy(() =>
     v.boolean(),
     v.null(),
     v.array(jsonValue),
-    v.pipe(v.custom<jsonValue & object>((value) => typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype), v.record(v.string(), jsonValue)),
+    v.pipe(v.custom<jsonValue & object>(isPlainObject), v.record(v.string(), jsonValue)),
   ]),
 )
 
@@ -67,7 +73,7 @@ export const ParcelFeedRowSchema = v.object({
   options: v.optional(ParcelFeedOptionsSchema),
   route: v.pipe(v.array(v.union([ParcelFeedRouteItem2Schema, ParcelFeedRouteItemSchema])), v.minLength(1)),
   /** Any JSON object or array. */
-  extra: v.optional(v.union([v.array(jsonValue), v.pipe(v.custom<jsonValue & object>((value) => typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype), v.record(v.string(), jsonValue))])),
+  extra: v.optional(v.union([v.array(jsonValue), v.pipe(v.custom<jsonValue & object>(isPlainObject), v.record(v.string(), jsonValue))])),
 })
 export type ParcelFeedRow = v.InferOutput<typeof ParcelFeedRowSchema>
 

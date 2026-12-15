@@ -506,15 +506,18 @@ internal static partial class JsonAssembly
             try
             {
                 using var document = JsonDocument.Parse(quoted);
-                name = document.RootElement.GetString();
+                if (document.RootElement.ValueKind != JsonValueKind.String)
+                    return NotJson();
+                name = JsonLiterals.TextOf(document.RootElement);
             }
             catch (JsonException)
             {
                 return NotJson();
             }
 
+            // The server keeps such a key as it is written, but no name in the IR is it.
             if (name is null)
-                return NotJson();
+                return Stop("a key escapes half of a UTF-16 surrogate pair alone, so it is not text", literal.At);
 
             if (!literal.National && name.Any(c => c > '\u007f'))
                 return Stop("a key in a literal without N is not ASCII, which the database's code page may change", literal.At);

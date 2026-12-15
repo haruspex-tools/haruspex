@@ -6,6 +6,16 @@
 //   elsewhere n bounds the length from above.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const FirstLineRowSchema = v.object({
   /**
    * varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units.
@@ -17,22 +27,22 @@ export const FirstLineRowSchema = v.object({
 export type FirstLineRow = v.InferOutput<typeof FirstLineRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapee483f1 = v.strictObject({
+const shapec82567 = noArray(v.strictObject({
   sku: v.optional(v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite()), v.boolean()]))),
-})
+}))
 
 /**
  * sku: May be left out: no read of a parameter's JSON certain to run requires the key.
  * sku: Why: haruspex explain FirstLineLines sku
  */
-export const FirstLineLinesSchema = shapee483f1
+export const FirstLineLinesSchema = shapec82567
 export type FirstLineLines = v.InferOutput<typeof FirstLineLinesSchema>
 
 /**
  * sku: May be left out: no read of a parameter's JSON certain to run requires the key.
  * sku: Why: haruspex explain FirstLineLines2 sku
  */
-export const FirstLineLines2Schema = shapee483f1
+export const FirstLineLines2Schema = shapec82567
 export type FirstLineLines2 = v.InferOutput<typeof FirstLineLines2Schema>
 
 /** crate.first_line: its parameters, checked before anything is sent. */

@@ -2,6 +2,16 @@
 // Rowset results follow the default type mapping of the mssql (tedious) driver.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const RingUpRowSchema = v.object({
   basket_id: v.nullable(v.pipe(v.string(), v.regex(/^(0|-?[1-9]\d{0,18})$/), v.check((value) => /^-?\d+$/.test(value) && BigInt(value) >= -9223372036854775808n && BigInt(value) <= 9223372036854775807n, "Outside the range of bigint"))),
   discount: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(255))),
@@ -34,7 +44,7 @@ export const RingUpSchema = v.pipe(v.array(RingUpRowSchema), v.length(1, "Expect
 export type RingUp = v.InferOutput<typeof RingUpSchema>
 
 /** till.ring_up: what its OUTPUT parameters hold when it ends. */
-export const RingUpOutputSchema = v.object({
+export const RingUpOutputSchema = noArray(v.object({
   sale_id: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)))),
-})
+}))
 export type RingUpOutput = v.InferOutput<typeof RingUpOutputSchema>

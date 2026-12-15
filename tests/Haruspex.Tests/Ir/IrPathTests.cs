@@ -32,6 +32,7 @@ public class IrPathTests
     [InlineData("a..b", "'a..b' is not a path: at 1, a '.' must be followed by a key; write a key that is not an identifier as [\"key\"].")]
     [InlineData("a[x]", "'a[x]' is not a path: at 1, [ must be followed by ], a position such as 0, or a quoted key.")]
     [InlineData("a[\"x]", "'a[\"x]' is not a path: at 1, [\" must be followed by a JSON string and ].")]
+    [InlineData("a[\"\\ud83d\"]", "'a[\"\\ud83d\"]' is not a path: at 1, the quoted key escapes half of a UTF-16 surrogate pair alone, so it is not text.")]
     [InlineData("a<>", "'a<>' is not a path: at 1, < must be followed by json or an object's name, and >.")]
     [InlineData("a b", "'a b' is not a path: at 1, unexpected ' '.")]
     [InlineData("a{", "'a{' is not a path: at 1, unexpected '{'.")]

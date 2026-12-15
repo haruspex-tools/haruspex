@@ -87,6 +87,12 @@ internal abstract record ValibotExpression
         public bool Loose { get; init; }
 
         /// <summary>
+        /// Whether it is written against arrays, through the module's helper: <c>noArray(v.object({…}))</c>. Valibot's check of an
+        /// object takes an array that has every key it requires, as an object of the array's indexes, and Zod's takes none.
+        /// </summary>
+        public bool RefusesArrays { get; init; }
+
+        /// <summary>
         /// The binding of an object whose keys this one starts with, written <c>...Target.entries</c> before the properties: a
         /// variant of a union refusing its siblings' keys is its own type's object with those keys added, as
         /// <c>v.optional(v.never())</c>. Null for an object of its properties alone.
@@ -102,11 +108,27 @@ internal abstract record ValibotExpression
     public sealed record Lazy(Name Target) : ValibotExpression;
 
     /// <summary>
-    /// A JSON object of <paramref name="Values"/>, the module's schema of any JSON value: a plain object, as <c>JSON.parse</c> makes, whose
+    /// A recursive property's schema as its own type's object has it, <c>v.lazy(() =&gt; NodeSchema.entries.next)</c>: what a copy of that
+    /// object puts at the key (<see cref="ValibotProperty.Entry"/>).
+    /// </summary>
+    /// <param name="Schema">The type's schema.</param>
+    /// <param name="Type">The type, whose property's type this is.</param>
+    /// <param name="Key">The property's key.</param>
+    public sealed record LazyEntry(Name Schema, string Type, string Key) : ValibotExpression;
+
+    /// <summary>
+    /// A JSON object of <paramref name="Values"/>, the module's schema of any JSON value: a plain object, whose
     /// every key's value is one. <c>v.record</c> alone takes any object, a <c>Date</c> among them, where Zod's <c>z.record</c> and
-    /// <c>z.json()</c> take only a plain one (observed: <c>ValibotObservationTests</c>), so a check of the object's prototype comes first.
+    /// <c>z.json()</c> take only a plain one (observed: <c>ValibotObservationTests</c>), so a check that it is plain comes first.
     /// </summary>
     public sealed record JsonObject(Name Values) : ValibotExpression;
+
+    /// <summary>
+    /// An object of any keys, every value of <paramref name="Values"/>, through the module's helper: <c>plainRecord(v.record(v.string(),
+    /// Values))</c>. Plain for the reason <see cref="JsonObject"/> is.
+    /// </summary>
+    /// <param name="Values">The schema of each value.</param>
+    public sealed record PlainRecord(ValibotExpression Values) : ValibotExpression;
 
     /// <summary>A string that must parse as JSON to a value of <paramref name="Content"/>, through the module's helper.</summary>
     /// <param name="Content">The schema of what the text holds.</param>

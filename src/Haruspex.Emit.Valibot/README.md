@@ -53,6 +53,9 @@ own check differs from Zod's, the module writes another, each observed in `Valib
 - **A tuple** is `v.strictTuple`, since `v.tuple` drops an item past its own.
 - **A string's length** is counted as the IR states it: `v.length` and `v.maxLength` count UTF-16 code units, `v.bytes` and
   `v.maxBytes` bytes of UTF-8, and a length in code points is a check of its own.
+- **An object and a record** refuse an array, which Valibot's own may take: through `noArray`, where no required key refuses one already, and
+  `plainRecord`, two helpers the module defines
+  ([decision 0215](../../docs/decisions/0215-a-valibot-object-refuses-an-array.md)).
 - **A recursive type** is written in three parts, since TypeScript can't infer a recursive schema's type: an object of its
   non-recursive keys, a type of those and its recursive keys written out, and the schema annotated with that type. The emit check
   compares every type with the Zod module's of the same name, so a written type wider than its schema fails there.
@@ -64,8 +67,7 @@ through the generated functions over it (`GeneratedFunctionTests`).
 
 - **No config file and no naming**, as the Zod emitter: it takes `ValibotOptions`, and names come from the IR.
 - **No check Valibot would make on its own where it decides otherwise than Zod.** The limits it states, in decision 0197, are
-  where Valibot can't be made to: an object whose every key is optional, one keyed `length`, and a record, take an array; a rowset's decimal of
-  scale 23 or more has its step as a note; and a recursive type's input type is `unknown`.
+  where Valibot can't be made to: a rowset's decimal of scale 23 or more has its step as a note; and a recursive type's input type is `unknown`.
 
 It is part of [haruspex](https://github.com/haruspex-tools/haruspex), and pre-release: its API and its output will change. Its
 chapter of [the guide](https://github.com/haruspex-tools/haruspex/blob/main/docs/internals/README.md) is

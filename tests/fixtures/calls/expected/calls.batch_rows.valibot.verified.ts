@@ -2,6 +2,16 @@
 // Rowset results follow the default type mapping of the mssql (tedious) driver.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const BatchRowsResult1RowSchema = v.object({
   batch_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   product: v.pipe(v.string(), v.maxLength(30)),
@@ -17,9 +27,9 @@ export const BatchRowsResult2RowSchema = v.object({
 export type BatchRowsResult2Row = v.InferOutput<typeof BatchRowsResult2RowSchema>
 
 /** calls.batch_rows: its parameters, checked before anything is sent. */
-export const BatchRowsParamsSchema = v.strictObject({
+export const BatchRowsParamsSchema = noArray(v.strictObject({
   oven: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)))),
-})
+}))
 export type BatchRowsParams = v.InferOutput<typeof BatchRowsParamsSchema>
 
 /** calls.batch_rows: returns 2 result sets: rows; rows. */

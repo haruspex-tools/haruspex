@@ -6,8 +6,24 @@
 //   elsewhere n bounds the length from above.
 import * as v from 'valibot'
 
-// Any JSON value, as JSON.parse gives it: Valibot has no schema of its own for one. An array is tried before an object, whose
-// record takes an array too; an object is a plain one, as JSON.parse makes, since a record takes any object.
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
+// Whether a value is a plain object, as JSON.parse makes one: no array, Date or Map, which v.record takes as an object.
+const isPlainObject = (value: unknown): boolean => {
+  if (typeof value !== 'object' || value === null) return false
+  const made: unknown = value.constructor
+  return typeof made !== 'function' || Object.prototype.hasOwnProperty.call(Object(made.prototype), 'isPrototypeOf')
+}
+
+// Any JSON value, as JSON.parse gives it: Valibot has no schema of its own for one.
 type jsonValue = string | number | boolean | null | jsonValue[] | { [key: string]: jsonValue }
 const jsonValue: v.GenericSchema<jsonValue> = v.lazy(() =>
   v.union([
@@ -16,7 +32,7 @@ const jsonValue: v.GenericSchema<jsonValue> = v.lazy(() =>
     v.boolean(),
     v.null(),
     v.array(jsonValue),
-    v.pipe(v.custom<jsonValue & object>((value) => typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype), v.record(v.string(), jsonValue)),
+    v.pipe(v.custom<jsonValue & object>(isPlainObject), v.record(v.string(), jsonValue)),
   ]),
 )
 
@@ -39,11 +55,11 @@ export const PlaceOrderRowSchema = v.object({
 export type PlaceOrderRow = v.InferOutput<typeof PlaceOrderRowSchema>
 
 /** A shape several types share, declared once; each is exported under its own name. */
-const shapec55b46 = v.strictObject({
+const shape3e6d7e = v.strictObject({
   sku: v.nullable(v.union([v.pipe(v.string(), v.maxLength(20)), v.pipe(v.number(), v.finite()), v.boolean()])),
   qty: v.optional(v.nullable(v.union([v.string(), v.pipe(v.number(), v.integer(), v.minValue(-32768), v.maxValue(32767))]))),
   /** Any JSON object or array. */
-  packing: v.optional(v.nullable(v.union([v.array(jsonValue), v.pipe(v.custom<jsonValue & object>((value) => typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype), v.record(v.string(), jsonValue))]))),
+  packing: v.optional(v.nullable(v.union([v.array(jsonValue), v.pipe(v.custom<jsonValue & object>(isPlainObject), v.record(v.string(), jsonValue))]))),
 })
 
 /**
@@ -52,11 +68,11 @@ const shapec55b46 = v.strictObject({
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain PlaceOrderOrder packing
  */
-export const PlaceOrderOrderSchema = shapec55b46
+export const PlaceOrderOrderSchema = shape3e6d7e
 export type PlaceOrderOrder = v.InferOutput<typeof PlaceOrderOrderSchema>
 
-export const PlaceOrderOrder2Schema = v.strictObject({
-})
+export const PlaceOrderOrder2Schema = noArray(v.strictObject({
+}))
 export type PlaceOrderOrder2 = v.InferOutput<typeof PlaceOrderOrder2Schema>
 
 /**
@@ -65,18 +81,18 @@ export type PlaceOrderOrder2 = v.InferOutput<typeof PlaceOrderOrder2Schema>
  * packing: May be left out: no read of a parameter's JSON certain to run requires the key.
  * packing: Why: haruspex explain PlaceOrderOrder3 packing
  */
-export const PlaceOrderOrder3Schema = shapec55b46
+export const PlaceOrderOrder3Schema = shape3e6d7e
 export type PlaceOrderOrder3 = v.InferOutput<typeof PlaceOrderOrder3Schema>
 
 /** crate.place_order: its parameters, checked before anything is sent. */
 export const PlaceOrderParamsSchema = v.strictObject({
   /** JSON inferred from what the procedure reads: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  order: v.nullable(v.pipe(v.union([v.array(PlaceOrderOrder3Schema), PlaceOrderOrderSchema, v.strictObject({
+  order: v.nullable(v.pipe(v.union([v.array(PlaceOrderOrder3Schema), PlaceOrderOrderSchema, noArray(v.strictObject({
   ...PlaceOrderOrder2Schema.entries,
   sku: v.optional(v.never()),
   qty: v.optional(v.never()),
   packing: v.optional(v.never()),
-})]), v.transform((value) => JSON.stringify(value)), v.string())),
+}))]), v.transform((value) => JSON.stringify(value)), v.string())),
 })
 export type PlaceOrderParams = v.InferInput<typeof PlaceOrderParamsSchema>
 

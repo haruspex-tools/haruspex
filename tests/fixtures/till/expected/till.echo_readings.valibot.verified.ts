@@ -19,6 +19,16 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
     : units % (digits * 10n ** BigInt(exponent - power)) === 0n
 }
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 /** A row of the table type till.reading_list, as a table-valued parameter sends it. */
 export const ReadingListRowSchema = v.strictObject({
   taken_on: v.pipe(v.string(), v.regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/)),
@@ -45,10 +55,10 @@ export const EchoReadingsRowSchema = v.object({
 export type EchoReadingsRow = v.InferOutput<typeof EchoReadingsRowSchema>
 
 /** till.echo_readings: its parameters, checked before anything is sent. */
-export const EchoReadingsParamsSchema = v.strictObject({
+export const EchoReadingsParamsSchema = noArray(v.strictObject({
   /** Rows of the table type till.reading_list, sent as a table-valued parameter: left out, it is no rows; it can't be null. */
   readings: v.optional(v.array(ReadingListRowSchema)),
-})
+}))
 export type EchoReadingsParams = v.InferOutput<typeof EchoReadingsParamsSchema>
 
 /** till.echo_readings: returns rows. */

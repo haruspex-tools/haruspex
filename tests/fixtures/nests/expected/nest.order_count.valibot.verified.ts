@@ -4,7 +4,17 @@
 // optional rather than nullable.
 import * as v from 'valibot'
 
-export const OrderCountSummaryItemSchema = v.object({
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
+export const OrderCountSummaryItemSchema = noArray(v.object({
   /**
    * May be null: COUNT is an int, which past 2,147,483,647 rows the engine or the caller's session may make null (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off) (count-overflow).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
@@ -12,7 +22,7 @@ export const OrderCountSummaryItemSchema = v.object({
    * Why: haruspex explain nest.order_count 'summary[].orders'
    */
   orders: v.optional(v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647))),
-})
+}))
 export type OrderCountSummaryItem = v.InferOutput<typeof OrderCountSummaryItemSchema>
 
 export const OrderCountRowSchema = v.object({

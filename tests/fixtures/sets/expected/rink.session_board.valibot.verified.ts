@@ -10,6 +10,16 @@
 //   may differ, so it is a note rather than v.picklist.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const SessionBoardResult1PeopleItemSchema = v.object({
   /** varchar(40) counts bytes and its collation isn't declared, so the length is at most 40 UTF-16 code units. */
   name: v.pipe(v.string(), v.maxLength(40)),
@@ -34,10 +44,10 @@ export const SessionBoardResult1RowSchema = v.object({
 })
 export type SessionBoardResult1Row = v.InferOutput<typeof SessionBoardResult1RowSchema>
 
-export const SessionBoardResult2ReachSchema = v.object({
+export const SessionBoardResult2ReachSchema = noArray(v.object({
   /** varchar(80) counts bytes and its collation isn't declared, so the length is at most 80 UTF-16 code units. */
   contact: v.optional(v.pipe(v.string(), v.maxLength(80))),
-})
+}))
 export type SessionBoardResult2Reach = v.InferOutput<typeof SessionBoardResult2ReachSchema>
 
 export const SessionBoardResult2RowSchema = v.object({

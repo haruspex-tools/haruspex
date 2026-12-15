@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Haruspex.Ir;
 
 namespace Haruspex.Emit.TypeScript.Printing;
@@ -9,15 +10,35 @@ namespace Haruspex.Emit.TypeScript.Printing;
 /// Comments, keys and strings as TypeScript writes them, whatever the module around them holds. Names and descriptions come from
 /// the database, where a bracketed identifier or an extended property may hold anything, so each is made safe for its place here.
 /// </summary>
-internal static class TypeScriptText
+internal static partial class TypeScriptText
 {
-    /// <summary>A documentation comment of <paramref name="lines"/>: one line for one, a line each for more, none for none.</summary>
-    public static string Documentation(IReadOnlyList<string> lines, string indent) => lines switch
+    /// <summary>
+    /// The TSDoc tag on a binding exported only for the modules beside it: TypeScript's <c>stripInternal</c> and API tools
+    /// leave such a name out of what a package offers.
+    /// </summary>
+    public const string InternalTag = "@internal";
+
+    /// <summary>
+    /// A documentation comment of <paramref name="lines"/>: one line for one, a line each for more, none for none. A name in a line may
+    /// hold an <c>@</c> where TypeScript reads a tag, at the start or after a space, so it is written <c>\@</c> there: the only tag is
+    /// <paramref name="tag"/>, last on a line of its own.
+    /// </summary>
+    public static string Documentation(IReadOnlyList<string> lines, string indent, string? tag = null)
     {
-        [] => "",
-        [var line] => indent + "/** " + Comment(line) + " */\n",
-        _ => indent + "/**\n" + string.Concat(lines.Select(line => indent + " * " + Comment(line) + "\n")) + indent + " */\n",
-    };
+        List<string> written = [.. lines.Select(line => Tag.Replace(Comment(line), "\\@"))];
+        if (tag is not null)
+            written.Add(tag);
+        return written switch
+        {
+            [] => "",
+            [var line] => indent + "/** " + line + " */\n",
+            _ => indent + "/**\n" + string.Concat(written.Select(line => indent + " * " + line + "\n")) + indent + " */\n",
+        };
+    }
+
+    /// <summary>An <c>@</c> that TypeScript would read as a tag's: the first character, or one after what it counts as a space.</summary>
+    [GeneratedRegex(@"(?<![^\s\p{Cf}])@", RegexOptions.CultureInvariant)]
+    private static partial Regex Tag { get; }
 
     /// <summary>
     /// A description from the database as lines of a documentation comment: a line each of its own, blank ones and trailing space
@@ -71,8 +92,11 @@ internal static class TypeScriptText
     /// <summary>A string literal in double quotes.</summary>
     public static string DoubleQuoted(string text) => "\"" + Escaped(text) + "\"";
 
-    /// <summary>A string literal in single quotes.</summary>
-    public static string SingleQuoted(string text) => "'" + Escaped(text).Replace("'", "\\'", StringComparison.Ordinal) + "'";
+    /// <summary>
+    /// A string literal in single quotes. A double quote is as it is there, where a linter finds its escape needless; each one in the
+    /// escaped text is after its own backslash, so no other is taken away.
+    /// </summary>
+    public static string SingleQuoted(string text) => "'" + Escaped(text).Replace("\\\"", "\"", StringComparison.Ordinal).Replace("'", "\\'", StringComparison.Ordinal) + "'";
 
     /// <summary>A string's characters escaped as in JSON, which is valid inside a TypeScript string literal of either quote.</summary>
     private static string Escaped(string text) => JsonEncodedText.Encode(text, JavaScriptEncoder.UnsafeRelaxedJsonEscaping).ToString();

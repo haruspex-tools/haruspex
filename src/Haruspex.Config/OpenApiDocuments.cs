@@ -69,14 +69,19 @@ internal sealed class OpenApiDocuments(string directory, List<Diagnostic> proble
             if (parsed is Succeeded<JsonValue> { Value: var value })
                 root = value;
             else if (mayBeYaml)
-                problems.Add(ConfigCodes.NotJson.At(at, $"the OpenAPI document {Shown(key)} is not JSON ({string.Join("; ", parsed.Diagnostics.Select(d => d.Message))}). A document written in YAML is read as YAML when its name ends in .yaml or .yml, or it is served as YAML."));
+                problems.Add(ConfigCodes.NotJson.At(at, $"the OpenAPI document {Shown(key)} is not JSON ({Why(parsed)}). A document written in YAML is read as YAML when its name ends in .yaml or .yml, or it is served as YAML."));
             else
-                problems.Add(ConfigCodes.NotJson.At(at, $"the schema {Shown(key)} is not JSON ({string.Join("; ", parsed.Diagnostics.Select(d => d.Message))})."));
+                problems.Add(ConfigCodes.NotJson.At(at, $"the schema {Shown(key)} is not JSON ({Why(parsed)})."));
         }
 
         read[key] = (root, root is null ? null : Convert.ToHexStringLower(SHA256.HashData(SchemaFiles.Text(bytes))));
         return root;
     }
+
+    /// <summary>Why a document isn't JSON and where in it, since the problem is placed in the config file, at the document's name.</summary>
+    private static string Why(Outcome<JsonValue> parsed) => string.Join("; ", parsed.Diagnostics.Select(d => d.At is JsonLocation { Line: var line, Column: var column }
+        ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"line {line}, column {column}: {d.Message}")
+        : d.Message));
 
     /// <summary>
     /// Whether a document is YAML: its name, or its URL's path, ends in <c>.yaml</c> or <c>.yml</c>, or it was fetched as

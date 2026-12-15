@@ -23,6 +23,16 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
     : units % (digits * 10n ** BigInt(exponent - power)) === 0n
 }
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 // A value set's canonical form, by a fold the IR gives for a column's collation: drop the characters it ignores, put each
 // class's name for its characters, keep the rest, then drop trailing spaces. A value maps to the first item whose canonical
 // form it has; any other value is left as it is, for the enum to refuse.
@@ -49,7 +59,7 @@ const folds = {
   },
 } as const
 
-export const ListTicketsOwnerSchema = v.object({
+export const ListTicketsOwnerSchema = noArray(v.object({
   /**
    * May be null: it comes from the optional side of an outer join, which has no row when nothing matches (unmatched-row).
    * Left out when null, as FOR JSON, and JSON_OBJECT with ABSENT ON NULL, leave out a key whose value is null.
@@ -65,7 +75,7 @@ export const ListTicketsOwnerSchema = v.object({
    * Why: haruspex explain chk.list_tickets owner.grade
    */
   grade: v.optional(v.pipe(v.string(), v.length(1))),
-})
+}))
 export type ListTicketsOwner = v.InferOutput<typeof ListTicketsOwnerSchema>
 
 export const ListTicketsEventSchema = v.object({

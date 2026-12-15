@@ -14,6 +14,13 @@ namespace Haruspex.Emit.Valibot.Model;
 internal sealed record ValibotProperty(string Key, ValibotExpression Value, bool Recursive = false)
 {
     /// <summary>
+    /// Whether a copy of the object reads this property's schema from the object's own entries
+    /// (<see cref="ValibotExpression.LazyEntry"/>), so that the schema's annotation must name it: a recursive property that holds a
+    /// union of objects, which are told apart by such copies.
+    /// </summary>
+    public bool Entry { get; init; }
+
+    /// <summary>
     /// Why the field is what it is, a sentence a line (<see cref="IrFieldText"/>), written after the value's notes in
     /// the comment above the property; none when the setting asks for none.
     /// </summary>

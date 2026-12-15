@@ -6,6 +6,16 @@
 //   elsewhere n bounds the length from above.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const ListLinesRowSchema = v.object({
   /**
    * varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units.
@@ -34,8 +44,8 @@ const shapea10f40 = v.strictObject({
 export const ListLinesLinesSchema = shapea10f40
 export type ListLinesLines = v.InferOutput<typeof ListLinesLinesSchema>
 
-export const ListLinesLines2Schema = v.strictObject({
-})
+export const ListLinesLines2Schema = noArray(v.strictObject({
+}))
 export type ListLinesLines2 = v.InferOutput<typeof ListLinesLines2Schema>
 
 /**
@@ -48,11 +58,11 @@ export type ListLinesLines3 = v.InferOutput<typeof ListLinesLines3Schema>
 /** crate.list_lines: its parameters, checked before anything is sent. */
 export const ListLinesParamsSchema = v.strictObject({
   /** JSON inferred from what the procedure reads: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: v.nullable(v.pipe(v.union([v.array(ListLinesLines3Schema), ListLinesLinesSchema, v.strictObject({
+  lines: v.nullable(v.pipe(v.union([v.array(ListLinesLines3Schema), ListLinesLinesSchema, noArray(v.strictObject({
   ...ListLinesLines2Schema.entries,
   sku: v.optional(v.never()),
   qty: v.optional(v.never()),
-})]), v.transform((value) => JSON.stringify(value)), v.string())),
+}))]), v.transform((value) => JSON.stringify(value)), v.string())),
 })
 export type ListLinesParams = v.InferInput<typeof ListLinesParamsSchema>
 

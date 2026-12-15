@@ -2,6 +2,16 @@
 // Rowset results follow the default type mapping of the mssql (tedious) driver.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const DailyReportResult1RowSchema = v.object({
   oven_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   label: v.pipe(v.string(), v.maxLength(20)),
@@ -18,10 +28,10 @@ export const DailyReportResult2RowSchema = v.object({
 export type DailyReportResult2Row = v.InferOutput<typeof DailyReportResult2RowSchema>
 
 /** calls.daily_report: its parameters, checked before anything is sent. */
-export const DailyReportParamsSchema = v.strictObject({
+export const DailyReportParamsSchema = noArray(v.strictObject({
   day: v.optional(v.nullable(v.pipe(v.string(), v.regex(/^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$/)))),
   placeholder: v.optional(v.nullable(v.boolean())),
-})
+}))
 export type DailyReportParams = v.InferOutput<typeof DailyReportParamsSchema>
 
 /** calls.daily_report: returns 2 result sets: rows; rows. */

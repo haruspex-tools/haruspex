@@ -8,9 +8,19 @@
 //   elsewhere n bounds the length from above.
 import * as v from 'valibot'
 
-export const LinesFirstOItemNItemSchema = v.object({
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
+export const LinesFirstOItemNItemSchema = noArray(v.object({
   body: v.optional(v.pipe(v.string(), v.maxLength(20))),
-})
+}))
 export type LinesFirstOItemNItem = v.InferOutput<typeof LinesFirstOItemNItemSchema>
 
 export const LinesFirstOItemSchema = v.object({

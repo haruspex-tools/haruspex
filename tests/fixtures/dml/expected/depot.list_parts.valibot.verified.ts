@@ -6,6 +6,16 @@
 //   elsewhere n bounds the length from above.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const ListPartsRowSchema = v.object({
   part_id: v.pipe(v.number(), v.integer(), v.minValue(-2147483648), v.maxValue(2147483647)),
   /** varchar(20) counts bytes and its collation isn't declared, so the length is at most 20 UTF-16 code units. */
@@ -28,10 +38,10 @@ export const ListPartsRowSchema = v.object({
 export type ListPartsRow = v.InferOutput<typeof ListPartsRowSchema>
 
 /** depot.list_parts: its parameters, checked before anything is sent. */
-export const ListPartsParamsSchema = v.strictObject({
+export const ListPartsParamsSchema = noArray(v.strictObject({
   /** varchar(20) counts bytes and its collation isn't declared, so a value of 20 characters or fewer may take more; its function sends it as varchar(20), and the server refuses it (error 8016), where sent otherwise it is cut short. A character its code page lacks is replaced. */
   code: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(20, "More than 20 UTF-16 code units, which varchar(20) would cut short")))),
-})
+}))
 export type ListPartsParams = v.InferOutput<typeof ListPartsParamsSchema>
 
 /** depot.list_parts: returns rows. */

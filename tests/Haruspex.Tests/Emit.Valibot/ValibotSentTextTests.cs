@@ -5,9 +5,8 @@ namespace Haruspex.Tests.Emit.Valibot;
 
 /// <summary>
 /// The text a Valibot module's parameter schema sends for a value of a JSON parameter, run with
-/// <c>tests/emit-check/src/sent-text.mjs</c> on a fixture's module. An object whose keys are all optional takes an array as an
-/// object of its indexes, so a union that tried it before its array variant would send <c>[]</c> as <c>"{}"</c>, where the
-/// Zod module sends <c>"[]"</c> (docs/decisions/0197-a-valibot-module-beside-the-zod-one.md).
+/// <c>tests/emit-check/src/sent-text.mjs</c> on a fixture's module: what the Zod module sends. Valibot's own object takes an array where its
+/// keys are all optional, and would send <c>[]</c> as <c>"{}"</c> (docs/decisions/0215-a-valibot-object-refuses-an-array.md).
 /// </summary>
 public class ValibotSentTextTests
 {

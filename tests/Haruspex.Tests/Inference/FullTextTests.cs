@@ -152,6 +152,22 @@ public class FullTextTests
         Assert.Equal("char(8)", Typed(doc, "k"));
     }
 
+    [Theory]
+    [InlineData("CREATE TABLE other.note (id int NOT NULL);", "unknown: ")]
+    [InlineData("CREATE TABLE #note (id int NOT NULL);", "varchar(10)")]
+    public void A_search_of_a_name_a_body_may_make_a_table_of_in_the_procedure_s_schema_is_not_read_as_dbos(string make, string key)
+    {
+        // Once other.make has run, note in a procedure of other is other.note (observed for a FROM:
+        // A_table_a_body_makes_in_the_procedures_schema_is_read_in_place_of_dbos).
+        var doc = InferProcedure.Infer(
+            "other.p",
+            ("schema.sql", Schema),
+            ("make.sql", $"CREATE PROCEDURE other.make AS {make}"),
+            ("p.sql", "CREATE PROCEDURE other.p @q nvarchar(400) AS SELECT ft.[KEY] AS k FROM CONTAINSTABLE(note, body, @q) AS ft;"));
+
+        Assert.StartsWith(key, Typed(doc, "k"), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Key_keeps_its_column_s_own_collation_not_the_database_s()
     {

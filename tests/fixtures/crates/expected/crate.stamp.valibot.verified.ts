@@ -2,11 +2,21 @@
 // Rowset results follow the default type mapping of the mssql (tedious) driver.
 import * as v from 'valibot'
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 /** crate.stamp: its parameters, checked before anything is sent. */
-export const StampParamsSchema = v.strictObject({
+export const StampParamsSchema = noArray(v.strictObject({
   /** An OUTPUT parameter: it may be left out, and what it holds when the procedure ends comes back with the results. */
   doc: v.optional(v.nullable(v.string())),
-})
+}))
 export type StampParams = v.InferOutput<typeof StampParamsSchema>
 
 /** crate.stamp: returns no result sets. */

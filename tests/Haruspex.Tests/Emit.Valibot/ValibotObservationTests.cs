@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Haruspex.Emit.Valibot;
+using Haruspex.Emit.Valibot.Lowering;
 using Haruspex.Ir;
 
 namespace Haruspex.Tests.Emit.Valibot;
@@ -60,7 +61,7 @@ public class ValibotObservationTests
 
     /// <summary>
     /// <c>v.object</c>, <c>v.looseObject</c>, <c>v.strictObject</c> and <c>v.record</c> take an array where every key is optional,
-    /// reading it as an object of its indexes (the stated limits of decision 0197; a union tries an array first); <c>v.object</c> drops
+    /// reading it as an object of its indexes, so the module writes such an object through a helper (decision 0215); <c>v.object</c> drops
     /// an unknown key and <c>v.strictObject</c> refuses one; <c>v.tuple</c> drops an extra item, so the emitter writes
     /// <c>v.strictTuple</c>, which refuses one; and a key whose schema pipes <c>v.optional</c> into a description stays optional.
     /// </summary>
@@ -73,6 +74,14 @@ public class ValibotObservationTests
                 "strictObject refuses an unknown key", "strictObject takes []", "strictTuple refuses an extra item", "tuple drops an extra item",
             ],
             Holding("objects"));
+
+    /// <summary>
+    /// The keys an array has beside its indexes, each one a required key of a schema that takes <c>[]</c>: the list that decides which
+    /// objects are written against arrays. A Node that gives arrays another member fails here.
+    /// </summary>
+    [Fact]
+    public void An_empty_array_has_the_required_keys_its_prototypes_name_and_no_other() =>
+        Assert.Equal(ArrayKeys.Members.Order(StringComparer.Ordinal), Holding("members"));
 
     /// <summary>
     /// <c>v.number()</c> takes an infinity, which JSON can't hold, so every number is piped through <c>v.finite()</c>;

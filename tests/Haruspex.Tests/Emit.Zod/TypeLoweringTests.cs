@@ -12,11 +12,13 @@ public class TypeLoweringTests
     private static readonly IrNullReason Because = new(IrNullRule.NullableColumn, "s.t.c");
     private static readonly ZodExpression String10 = Z("string").Then("max", new Number("10"));
 
-    private static readonly TypeLowering Lowering = new(new Dictionary<string, IrObjectType>
+    private static readonly Dictionary<string, IrObjectType> Types = new()
     {
         ["Small"] = new([new IrField("a", Text10, IrPresence.Always, [])]),
         ["Large"] = new([new IrField("a", Text10, IrPresence.Always, []), new IrField("b", Text10, IrPresence.OmittedWhenNull, [Because])]),
-    }, ZodModule.SchemaOf);
+    };
+
+    private static readonly TypeLowering Lowering = new(Types, IrTypeGraph.Of(new IrDocument(new IrSource("tsql"), [], Types, [])), ZodModule.SchemaOf);
 
     [Fact]
     public void A_reference_is_the_named_schema() => Assert.Equal(new Name("OrderSchema"), Lowering.Type(new IrRef("Order"), IrEncoding.Json));

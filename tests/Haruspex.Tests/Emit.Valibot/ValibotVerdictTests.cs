@@ -92,10 +92,9 @@ public class ValibotVerdictTests
         ("IntRow", 2147483648, false),
         ("NullIntRow", null, true),
 
-        // An object whose keys are all optional takes an array, which Valibot reads as an object of its indexes (a stated limit,
-        // decision 0197); a key of the wrong type is still refused.
+        // No array is an object, though Valibot's own object takes one that has every key it requires (decision 0215).
         ("OuterRow", new JsonObject(), true),
-        ("OuterRow", new JsonArray(), true),
+        ("OuterRow", new JsonArray(), false),
         ("OuterRow", new JsonObject { ["a"] = 1 }, true),
         ("OuterRow", new JsonObject { ["a"] = "x" }, false),
 
@@ -110,9 +109,10 @@ public class ValibotVerdictTests
         ("PairRow", new JsonArray(1, 2, 3), false),
         ("PairRow", new JsonArray(1), false),
 
-        // A record takes an array as an object of its indexes too (a stated limit), each item checked as a value.
+        // Nor is one a record.
         ("MapRow", new JsonObject { ["x"] = 1 }, true),
-        ("MapRow", new JsonArray(1, 2), true),
+        ("MapRow", new JsonArray(), false),
+        ("MapRow", new JsonArray(1, 2), false),
         ("MapRow", new JsonArray("a"), false),
         ("MapRow", new JsonObject { ["x"] = "a" }, false),
     ];

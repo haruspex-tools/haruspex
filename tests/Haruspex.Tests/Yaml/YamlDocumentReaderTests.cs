@@ -112,6 +112,34 @@ public class YamlDocumentReaderTests
     [InlineData("a: [1, 2\n", "line")]
     public void What_json_can_t_say_or_would_read_two_ways_is_refused(string yaml, string why) => Assert.Contains(why, Problem(yaml), StringComparison.Ordinal);
 
+    /// <summary>
+    /// A double-quoted scalar may escape half of a UTF-16 surrogate pair alone, which no text holds. YamlDotNet refuses a half with no
+    /// other after it, and fails outside its own exceptions on a half followed by another that doesn't complete it.
+    /// </summary>
+    [Theory]
+    [InlineData("\\ud83d")]
+    [InlineData("\\ude00")]
+    [InlineData("\\ude00\\ud83d")]
+    [InlineData("\\ud83d\\ud83d")]
+    [InlineData("\\ud83d\\ud83d\\ude00")]
+    [InlineData("\\ud83d\\u0041")]
+    [InlineData("\\ud83d\ud83d\ude00")]
+    public void Half_a_surrogate_pair_is_refused_naming_its_line(string written)
+    {
+        Assert.Matches("^line 2, column [0-9]+: ", Problem($"a: 1\nb: \"{written}\"\n"));
+        Assert.Matches("^line 2, column [0-9]+: ", Problem($"a: 1\n\"{written}\": 2\n"));
+    }
+
+    [Fact]
+    public void Bytes_that_are_not_utf8_are_refused()
+    {
+        // é in Latin-1.
+        var reading = YamlDocumentReader.Read(Encoding.Latin1.GetBytes("name: caf\u00e9\n"));
+
+        Assert.Null(reading.Json);
+        Assert.Equal("it is not UTF-8 text", reading.Problem);
+    }
+
     [Fact]
     public void A_problem_names_the_line_and_column() => Assert.StartsWith("line 2, column ", Problem("a: 1\na: 2\n"), StringComparison.Ordinal);
 

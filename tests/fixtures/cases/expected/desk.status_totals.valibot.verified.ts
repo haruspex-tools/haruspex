@@ -21,6 +21,16 @@ const isMultipleOf = (value: number, digits: bigint, exponent: number): boolean 
     : units % (digits * 10n ** BigInt(exponent - power)) === 0n
 }
 
+// An object schema that takes no array: Valibot's own takes one that has every key it requires, and drops or keeps its items
+// as an object's. It has the object's entries, and isn't one that v.pick, v.omit and v.partial take.
+const noArray = /* @__NO_SIDE_EFFECTS__ */ <T extends v.GenericSchema & { readonly entries: v.ObjectEntries }>(
+  schema: T,
+): v.GenericSchema<v.InferInput<T>, v.InferOutput<T>> & { readonly entries: T['entries'] } =>
+  Object.assign(
+    v.pipe(v.custom<v.InferInput<T>>((value) => !Array.isArray(value), 'Invalid type: Expected Object but received Array'), schema),
+    { entries: schema.entries },
+  )
+
 export const StatusTotalsRowSchema = v.object({
   /**
    * varchar(3) counts bytes and its collation isn't declared, so the length is at most 3 UTF-16 code units.
@@ -47,10 +57,10 @@ export const StatusTotalsRowSchema = v.object({
 export type StatusTotalsRow = v.InferOutput<typeof StatusTotalsRowSchema>
 
 /** desk.status_totals: its parameters, checked before anything is sent. */
-export const StatusTotalsParamsSchema = v.strictObject({
+export const StatusTotalsParamsSchema = noArray(v.strictObject({
   /** char(1) counts bytes and its collation isn't declared, so a value of 1 characters or fewer may take more; its function sends it as char(1), and the server refuses it (error 8016), where sent otherwise it is cut short. A character its code page lacks is replaced. */
   status: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(1, "More than 1 UTF-16 code units, which char(1) would cut short")))),
-})
+}))
 export type StatusTotalsParams = v.InferOutput<typeof StatusTotalsParamsSchema>
 
 /** desk.status_totals: returns rows. */

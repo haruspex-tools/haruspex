@@ -38,6 +38,13 @@ internal sealed record ValibotDeclaration(string Name, string? Summary, ValibotE
     public bool Input { get; init; }
 
     /// <summary>
+    /// The cycle of two types or more it is on, named by its types, where the schema of one may spread the other properties of another
+    /// (<see cref="ValibotExpression.ObjectSchema.Spread"/>) as the module loads: the declarations of one cycle are then written
+    /// together, every type's other properties before the first schema. Null for any other declaration.
+    /// </summary>
+    public string? Cycle { get; init; }
+
+    /// <summary>
     /// Whether it is an object with a property that refers back into its own cycle (<see cref="ValibotProperty.Recursive"/>). Its
     /// other properties are then an unexported object of their own, <c>NameFields</c> (<see cref="ValibotModule.FieldsOf"/>), its type
     /// is the type Valibot infers for that object with the recursive properties' types written out, and its schema is annotated
