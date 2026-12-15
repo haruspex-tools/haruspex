@@ -348,6 +348,19 @@ internal sealed class SchemaDeclarations
     private string? ParameterOwner(ObjectName owner) =>
         Procedures.ContainsKey(owner) ? "PROCEDURE" : Functions.ContainsKey(owner) ? "FUNCTION" : null;
 
+    /// <summary>
+    /// Reads the application's query files for what they may change, as deployment scripts are: each may run at any time, so a
+    /// <c>NOCHECK</c>, a bulk load, a name made or taken away, or a module or trigger created in one counts
+    /// (<see cref="WeakeningStatements.ReadQuery"/>). Called once every script of the project is read, before its synonyms or its
+    /// model are settled.
+    /// </summary>
+    /// <param name="queries">The query files; none when null.</param>
+    public void ReadQueries(IEnumerable<QueryFile>? queries)
+    {
+        foreach (var query in queries ?? [])
+            WeakeningStatements.ReadQuery(query, this);
+    }
+
     /// <summary>The model: each object's definition in effect, as the passes settle it, in the model's own order.</summary>
     /// <param name="settings">The database's settings, when the source records them (<see cref="DatabaseModel.Settings"/>).</param>
     /// <param name="unread">What the source refers to but couldn't read (<see cref="DatabaseModel.Unread"/>).</param>

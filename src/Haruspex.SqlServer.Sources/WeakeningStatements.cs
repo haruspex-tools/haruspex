@@ -56,9 +56,40 @@ internal static class WeakeningStatements
     {
         ArgumentNullException.ThrowIfNull(script);
         ArgumentNullException.ThrowIfNull(into);
-        var topLevel = script.Batches.SelectMany(b => b.Statements).ToHashSet(ReferenceEqualityComparer.Instance);
+        Read(script, script.Batches.SelectMany(b => b.Statements), file, into, deployment, caller: false);
+    }
+
+    /// <summary>
+    /// Records each statement of the application's query file <paramref name="query"/> that weakens a claim, as a deployment
+    /// script's are: none of its statements defines the project, and the application may run it at any time, before or after any
+    /// other code, so what it does lasts for every other (observed of a batch:
+    /// A_bulk_load_without_check_constraints_writes_rows_no_check_has_seen). It runs as the application's
+    /// user, whose default schema the source doesn't give, so an object it names without a schema may be one of that name in
+    /// any schema. Read once every script of the project is, before the model is settled, so that the objects of a name are known.
+    /// </summary>
+    /// <param name="query">The query file.</param>
+    /// <param name="into">What the source declares, which this adds to.</param>
+    public static void ReadQuery(QueryFile query, SchemaDeclarations into)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(into);
+        Read(query.Statements, query.Statements.Statements, query.Path, into, deployment: true, caller: true);
+    }
+
+    /// <param name="root">The script, or a query file's statements, walked at any depth.</param>
+    /// <param name="statements">Its batches' own statements.</param>
+    /// <param name="file">Its file, which every location names.</param>
+    /// <param name="into">What the source declares, which this adds to.</param>
+    /// <param name="deployment">Whether its own <c>CREATE TABLE</c> statements define nothing the model takes.</param>
+    /// <param name="caller">
+    /// Whether it runs as a user the source doesn't give, so that an object its own statements name without a schema may be one
+    /// of that name in any schema, as one in a body may.
+    /// </param>
+    private static void Read(TSqlFragment root, IEnumerable<TSqlStatement> statements, string file, SchemaDeclarations into, bool deployment, bool caller)
+    {
+        var topLevel = statements.ToHashSet(ReferenceEqualityComparer.Instance);
         var found = new Found();
-        script.Accept(found);
+        root.Accept(found);
         SourceLocation At(TSqlFragment fragment) => SyntaxReader.Span(file, fragment).Start;
 
         // The tables this script defines, each with where its CREATE TABLE ends; and the module bodies, which may run at any time.
@@ -101,14 +132,14 @@ internal static class WeakeningStatements
             ReadKeyDisables(statement, At(statement), into);
             var inBody = InBody(statement, bodies);
             if (!DroppedBeforeItsCreate(statement, defined, bodies))
-                ReadTableChange(statement, At(statement), deployment || !topLevel.Contains(statement), inBody, into);
+                ReadTableChange(statement, At(statement), deployment || !topLevel.Contains(statement), inBody || caller, into);
 
-            // What may make a name mean another object: in a body, which runs at any time, or in a deployment script, which runs after
-            // the definitions. A database script's own statements are played in its order by ScriptReader.
+            // What may make a name mean another object: in a body or a query file, which run at any time, or in a deployment script,
+            // which runs after the definitions. A database script's own statements are played in its order by ScriptReader.
             if (inBody || deployment)
-                NameChanges.Read(statement, At(statement), caller: inBody, deployment, into);
+                NameChanges.Read(statement, At(statement), caller: inBody || caller, deployment, into);
             if (deployment)
-                ReadDeployedModule(statement, file, At(statement), into);
+                ReadDeployedModule(statement, file, At(statement), caller && !inBody, into);
         }
     }
 
@@ -118,7 +149,15 @@ internal static class WeakeningStatements
     /// A trigger it creates or alters is one more definition of it, as every definition a folder holds is. A number other than 1
     /// of a numbered procedure is passed over, as in a folder (<see cref="OtherNumber"/>).
     /// </summary>
-    private static void ReadDeployedModule(TSqlStatement statement, string file, SourceLocation at, SchemaDeclarations into)
+    /// <param name="statement">The statement.</param>
+    /// <param name="file">Its file.</param>
+    /// <param name="at">Where it is.</param>
+    /// <param name="caller">
+    /// Whether a module or a table it names without a schema may be one of that name in any schema (<see cref="ReadQuery"/>):
+    /// each of the project's is then counted.
+    /// </param>
+    /// <param name="into">What the source declares, which this adds to.</param>
+    private static void ReadDeployedModule(TSqlStatement statement, string file, SourceLocation at, bool caller, SchemaDeclarations into)
     {
         switch (statement)
         {
@@ -160,7 +199,10 @@ internal static class WeakeningStatements
                     Deployed(dropped, kind);
                 break;
             case TriggerStatementBody trigger when ModuleReader.Trigger(trigger, file) is { } dml:
-                into.Triggers.Add(dml);
+                // On a table without a schema, the trigger is in the table's schema, which is the caller's.
+                into.Triggers.AddRange(caller && trigger.TriggerObject.Name.SchemaIdentifier is null
+                    ? Named(into.Tables.Keys, dml.Parent.Name).Select(t => new Trigger(new ObjectName(t.Schema, dml.Name.Name), dml.Span, t, dml.InsteadOf, dml.Events, dml.Body))
+                    : [dml]);
                 break;
             case TriggerStatementBody trigger when ModuleReader.DdlTrigger(trigger, file) is { } ddl:
                 into.DdlTriggers.Add(ddl);
@@ -170,7 +212,11 @@ internal static class WeakeningStatements
         void Deployed(SchemaObjectName module, RedefiningStatement kind)
         {
             var name = SyntaxReader.Name(module);
-            into.Deployed.TryAdd(name, new Redefinition(name, kind, at));
+            var names = caller && module.SchemaIdentifier is null
+                ? Named([.. into.Procedures.Keys, .. into.Functions.Keys, .. into.Views.Keys], name.Name)
+                : [name];
+            foreach (var each in names)
+                into.Deployed.TryAdd(each, new Redefinition(each, kind, at));
         }
     }
 
@@ -316,6 +362,13 @@ internal static class WeakeningStatements
         statement is DropTableStatement drop
         && !bodies.Any(b => drop.StartOffset >= b.StartOffset && drop.StartOffset < b.StartOffset + b.FragmentLength)
         && drop.Objects.All(o => defined.TryGetValue(SyntaxReader.Name(o), out var created) && created > drop.StartOffset);
+
+    /// <summary>The objects of <paramref name="objects"/> named <paramref name="name"/>, in any schema; <c>dbo</c>'s when none is.</summary>
+    private static List<ObjectName> Named(IEnumerable<ObjectName> objects, string name)
+    {
+        var named = objects.Where(o => o.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Distinct().ToList();
+        return named.Count > 0 ? named : [new ObjectName("dbo", name)];
+    }
 
     /// <summary>Whether <paramref name="statement"/> is inside a procedure's, function's or trigger's body.</summary>
     private static bool InBody(TSqlStatement statement, List<TSqlStatement> bodies) =>

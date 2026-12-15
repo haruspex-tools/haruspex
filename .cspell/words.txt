@@ -66,6 +66,7 @@ fileproperty
 filetable
 fixeddrives
 fmtonly
+formatfile
 formatmessage
 formsof
 freetexttable

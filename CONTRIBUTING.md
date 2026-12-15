@@ -307,7 +307,7 @@ split into parts along the constructs it covers. The families today:
 | Parameters | `ParameterTests` | `ParameterObservationTests` | `tests/fixtures/till` | "Parameters" |
 | Descriptions | `DescriptionTests`, with `DescriptionFinderTests` and `ExtendedPropertyCallsTests` in `tests/Haruspex.Tests/Sources` | `DescriptionObservationTests` | `tests/fixtures/lectern` | "Descriptions", [decision 0128](docs/decisions/0128-a-column-s-description-reaches-the-fields-that-are-that-column.md) |
 | Binding | `BinderTests`, in `tests/Haruspex.Tests/Semantics` | `BindingObservationTests` | `tests/fixtures/scopes` | the Semantics README's "How data flows through it" |
-| Names a body may change | `NameChangeTests` | `BindingObservationTests` (`BindingObservationTests.NameChanges.cs`) | none | "Flow statements", [binding](docs/internals/03-binding.md) |
+| Names a body may change | `NameChangeTests`, `QueryFileChangeTests` | `BindingObservationTests` (`BindingObservationTests.NameChanges.cs`) | none | "Flow statements", [binding](docs/internals/03-binding.md) |
 | Query files | `QueryFileTests` | `QueryParameterObservationTests`, `QueryTextObservationTests` | the invented shop in `InferQuery.Shop` (`tests/Shared`) | "Query files", [decision 0059](docs/decisions/0059-a-query-file-s-parameters-are-typed-from-their-uses.md) |
 
 Eleven classes are named otherwise, for what they cover across families: `ConstructTests` (queries, results and sources

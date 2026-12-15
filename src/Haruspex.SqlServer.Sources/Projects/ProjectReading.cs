@@ -50,10 +50,12 @@ internal sealed class ProjectReading
     }
 
     /// <summary>Reads the project at <paramref name="root"/>, the database it is part of and the databases it refers to.</summary>
-    public SqlProjectReadResult Read(string root)
+    /// <param name="root">The project.</param>
+    /// <param name="queries">The application's query files, read with the root database's scripts (<see cref="SchemaDeclarations.ReadQueries"/>).</param>
+    public SqlProjectReadResult Read(string root, IReadOnlyList<QueryFile>? queries = null)
     {
         var others = new Dictionary<string, Other>(StringComparer.OrdinalIgnoreCase);
-        var own = Database(root, null, null, others);
+        var own = Database(root, null, null, others, queries);
         // A database whose project wasn't read is left out, as a package not found is: a name in it is unknown as without the reference.
         var databases = new Dictionary<string, DatabaseModel>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, other) in others)
@@ -74,7 +76,7 @@ internal sealed class ProjectReading
     /// by, the first for a name winning; with no <paramref name="others"/>, as for a database read one level down, it is passed
     /// over, and a package of it only found and recorded.
     /// </summary>
-    private DatabaseRead Database(string root, string? rootReferrer, DatabaseReference? rootReference, Dictionary<string, Other>? others)
+    private DatabaseRead Database(string root, string? rootReferrer, DatabaseReference? rootReference, Dictionary<string, Other>? others, IReadOnlyList<QueryFile>? queries = null)
     {
         var queue = new List<(string Path, string? Referrer, DatabaseReference? Reference)> { (root, rootReferrer, rootReference) };
         var scripts = new List<ScriptFile>();
@@ -141,6 +143,7 @@ internal sealed class ProjectReading
         // Each project's deployment scripts, for what they change once the model is deployed, as a package's are.
         foreach (var script in deployment)
             DeploymentScripts.ReadFile(script, folder, listings, declarations);
+        declarations.ReadQueries(queries);
         declarations.SettleSynonyms();
         if (others is not null)
             declarations.SettleNumbers();

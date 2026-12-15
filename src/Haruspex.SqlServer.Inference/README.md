@@ -187,6 +187,16 @@ such as a subquery under `EXISTS`. Uses that decide one type decide it even wher
 parameter used twice (error 11508): each alone has the server's answer, and the type is what the call declares, so the walk of
 what runs is true of every call. Uses that decide two types leave the parameter unknown, naming each.
 
+The application may run a query file at any time, before or after any procedure, so what it may change counts for all of
+them, as what a deployment script may change does (`WeakeningStatements.ReadQuery`): a `NOCHECK`, a bulk load that doesn't check
+constraints (`BULK INSERT`, `OPENROWSET(BULK …)` with `IGNORE_CONSTRAINTS`), a key it disables or drops, a table it changes, a
+name it may make or take away, and a procedure, function, view or trigger it creates, alters or drops. It runs as the
+application's user, whose default schema the source doesn't give, so an object it names without a schema may be one of that
+name in any schema. The query files are read with the project, before its model is settled (`SchemaDeclarations.ReadQueries`),
+so a run reads them first (`ModuleRun.ReadProject`). A `WITH CHECK CHECK CONSTRAINT` after a `NOCHECK` in the same file
+restores the check, as in a script of the database. Rows a client loads in bulk (`bcp`, or an application's bulk copy)
+without its check-constraints option are in no source, and aren't seen.
+
 ## The callers' session
 
 Some values are NULL or an error depending on `SET` options of the session that calls the procedure, which it runs under
@@ -639,9 +649,9 @@ The statements that return nothing but change which statements run, or how the o
   claims doesn't wait for the walk: one anywhere in the project withdraws them (`ConstraintTrust`), and a permanent table a body
   creates is never read from the project's definition of its name (a table change, `WeakeningStatements`), nor is any name a body may make or take away
   where the search may look in the schema the change names (`SchemaNames.Resolve`,
-  `A_table_a_body_makes_in_the_procedures_schema_is_read_in_place_of_dbos`, `A_name_a_body_takes_away_is_read_from_dbo_afterwards`). A query file isn't read for what it does to the project's
-  definitions, so the walk of one stops at a permanent table's `CREATE TABLE` and at `CHECK` or `NOCHECK CONSTRAINT`, and passes the
-  other two. Any other DDL statement on
+  `A_table_a_body_makes_in_the_procedures_schema_is_read_in_place_of_dbos`, `A_name_a_body_takes_away_is_read_from_dbo_afterwards`). A query file is read for what it may change before any
+  procedure is typed, as a deployment script is ("Query files"), and its own walk stops at a permanent table's `CREATE TABLE` and
+  at `CHECK` or `NOCHECK CONSTRAINT`, and passes the other two. Any other DDL statement on
   something permanent ends what can be listed.
 
 ## Result sets are positional

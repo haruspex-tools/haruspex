@@ -31,7 +31,11 @@ public static class DacpacReader
     /// <param name="path">The DACPAC.</param>
     /// <param name="searchFolders">More folders to look for referenced packages in, after the referring package's own (<c>references</c> in the config file).</param>
     /// <param name="builds">The file names of packages declared built from a project (<c>builds</c> in the config file), whose key constraints hold.</param>
-    public static DacpacReadResult Read(string path, IReadOnlyList<string>? searchFolders = null, IReadOnlyCollection<string>? builds = null)
+    /// <param name="queries">
+    /// The application's query files, read for what they may change before the model is settled
+    /// (<see cref="SchemaDeclarations.ReadQueries"/>); none by default.
+    /// </param>
+    public static DacpacReadResult Read(string path, IReadOnlyList<string>? searchFolders = null, IReadOnlyCollection<string>? builds = null, IReadOnlyList<QueryFile>? queries = null)
     {
         ArgumentNullException.ThrowIfNull(path);
         var diagnostics = new List<Diagnostic>();
@@ -42,6 +46,7 @@ public static class DacpacReader
         var own = new SchemaDeclarations();
         var others = new Dictionary<string, DacPackage>(StringComparer.OrdinalIgnoreCase);
         var unread = packages.ReadInto(own, [root], others);
+        own.ReadQueries(queries);
         own.SettleSynonyms();
         own.SettleNumbers();
         diagnostics.AddRange(own.Diagnostics);
