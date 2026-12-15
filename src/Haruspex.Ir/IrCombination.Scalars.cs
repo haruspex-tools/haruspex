@@ -184,6 +184,10 @@ public static partial class IrCombination
             if (min is not null && max is not null && IrNumbers.Compare(min.Value, max.Value) is var order && (order > 0 || (order == 0 && !(min.Inclusive && max.Inclusive))))
                 return (null, "whose ranges don't meet");
 
+            // Two canonical sets meet by the fold's name, keeping the candidate's fold. A fold's name is its collation's and its kind of
+            // string's, not its content, so the two documents may hold different folds under it (as two versions of haruspex may
+            // observe one collation); the combined document is then fitted against each side, and the fit refuses the set there
+            // (IrFit.Values), saying the fold differs. Refusing here instead would give the finding at the parameter, not the column.
             var values = (old.Values, facets.Values) switch
             {
                 ({ } x, { } y) when IrWireNames.Of(x.Match) == IrWireNames.Of(y.Match) && (x.Match as IrCanonicalMatch)?.FoldName == (y.Match as IrCanonicalMatch)?.FoldName => y with { Items = [.. y.Items.Intersect(x.Items)] },

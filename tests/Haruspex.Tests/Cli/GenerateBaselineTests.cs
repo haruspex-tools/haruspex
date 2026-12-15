@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Haruspex.Cli;
 using Haruspex.Ir;
 
@@ -233,6 +234,30 @@ public partial class GenerateBaselineTests
         Assert.Equal("", error);
         Assert.Equal(0, exitCode);
         Assert.Contains("\"Latin1_General_100_CI_AS.codepage\": {", Written(folder, HaruspexCli.IrFileName), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_result_under_a_fold_the_baseline_ir_holds_otherwise_is_written_without_its_set_and_the_run_succeeds()
+    {
+        // The baseline's IR holds the fold with one class taken out, under the same name, as another version of haruspex may
+        // observe the collation. The result accepts what either database returns, so it drops the set rather than failing the run.
+        var collated = Edit(Tables, "status varchar(10) NOT NULL", "status varchar(10) COLLATE Latin1_General_100_CI_AS NOT NULL");
+        using var folder = Project(GetOrder, GetOrder, tablesNow: collated);
+        folder.File("release/db/tables.sql", collated);
+        Assert.Equal(0, Run(folder, "generate", "release/db", "--out", "release").ExitCode);
+        var released = JsonNode.Parse(File.ReadAllText(Path.Combine(folder.Path, "release", HaruspexCli.IrFileName)))!;
+        foreach (var (_, fold) in released["folds"]!.AsObject())
+            Assert.True(fold!["classes"]!.AsObject().Remove("R"));
+        folder.File("release/haruspex.ir.json", released.ToJsonString());
+
+        var (exitCode, _, error) = Run(folder, "generate", "--baseline", "release/haruspex.ir.json");
+
+        Assert.Equal("", error);
+        Assert.Equal(0, exitCode);
+        var document = IrJsonReader.Read(Written(folder, HaruspexCli.IrFileName));
+        var order = document.Objects.Single(o => o.Id == "shop.get_order");
+        var row = (IrRef)((IrArray)order.Results![0].Type).Items;
+        Assert.Null(((IrScalar)document.Types[row.Name].Fields.Single(f => f.Name == "status").Type).Facets?.Values);
     }
 
     [Fact]

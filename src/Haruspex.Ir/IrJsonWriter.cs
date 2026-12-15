@@ -387,10 +387,6 @@ public static class IrJsonWriter
     }
 
     /// <summary>
-    /// Refuses a source whose folders the reader refuses: one folder, which <see cref="IrSource.Path"/> says alone, a folder named
-    /// twice, or folders beside a path.
-    /// </summary>
-    /// <summary>
     /// The folds the document's canonical matches carry, which the file's <c>folds</c> holds exactly. Refuses two different folds
     /// under one name: the file names a set's fold by its name alone.
     /// </summary>
@@ -406,6 +402,10 @@ public static class IrJsonWriter
         }
     }
 
+    /// <summary>
+    /// Refuses a source whose folders the reader refuses: one folder, which <see cref="IrSource.Path"/> says alone, a folder named
+    /// twice, or folders beside a path.
+    /// </summary>
     private static void RequireFolders(IrSource source, string parameter)
     {
         if (source.Paths.Count == 0)

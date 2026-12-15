@@ -226,8 +226,11 @@ public static partial class IrFit
                     return;
                 }
 
-                // A canonical match carries its fold, so two are equal only where the fold means the same in both documents.
-                if (now.Match is not IrExactMatch && now.Match != was.Match)
+                // A canonical match carries its fold, so two are equal only where the fold means the same in both documents. Two folds
+                // of one name that differ are said as that, by the name alone on both sides (IrChange), not as a match that changed.
+                if (was.Match is IrCanonicalMatch { FoldName: var before } wasCanonical && now.Match is IrCanonicalMatch { FoldName: var after } nowCanonical && before == after && wasCanonical.Fold != nowCanonical.Fold)
+                    Refuse(IrChangeKind.ValueMatchChanged, path, Refusal, before, after);
+                else if (now.Match is not IrExactMatch && now.Match != was.Match)
                     Refuse(IrChangeKind.ValueMatchChanged, path, Refusal, Match(was), Match(now));
 
                 static string Match(IrValueSet set) => IrWireNames.Of(set.Match) + (set.Match is IrCanonicalMatch canonical ? $" ({canonical.FoldName})" : "");
