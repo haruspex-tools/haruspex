@@ -80,6 +80,14 @@ public class QueryFileChangeTests
         Assert.Contains($"the {statement} at sql/load.sql:1:", unknown.Detail, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Literal_dynamic_sql_in_a_query_file_counts()
+    {
+        var doc = Infer("EXEC sp_executesql N'ALTER TABLE box NOCHECK CONSTRAINT ALL';");
+
+        Assert.NotEqual(IrFactSourceKind.Check, Field(doc, "loft.box_n", "n").Facets?.Max?.From.Kind);
+    }
+
     [Theory]
     [InlineData("CREATE TRIGGER loft.box_says ON loft.box AFTER INSERT AS SELECT 1 AS said;")]
     [InlineData("CREATE TRIGGER box_says ON box AFTER INSERT AS SELECT 1 AS said;")]

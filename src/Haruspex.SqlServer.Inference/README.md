@@ -4454,7 +4454,9 @@ a body it may not run).
 **The facts are about the project, not about a live database.** They hold for a database deployed from the project
 and not changed since. A database can drift from its project, for example through a constraint disabled by hand on
 the server, a column altered outside a deployment, rows written while a constraint was off, or a NOCHECK run from
-dynamic SQL (`EXEC` of a string), whose text isn't visible. Static analysis can't see any of that. Comparing a deployed database with its project is a job for a schema-compare or a later haruspex check,
+dynamic SQL built at run time (`EXEC` of a variable), whose text isn't visible. Static analysis can't see any of that. Dynamic SQL
+written as literals in a body, a query file or a deployment script is read as the statements it runs, its names the caller's
+(`LiteralDynamicSql`; observed: `An_exec_or_dynamic_sql_in_a_procedure_follows_the_caller`). Comparing a deployed database with its project is a job for a schema-compare or a later haruspex check,
 not for these facts.
 
 - **Where facts come from** (`from`): `{ "engine": "$action" }` for a `MERGE`'s `$action` (0.9) and `{ "engine": "OPENJSON type" }`

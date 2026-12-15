@@ -36,6 +36,11 @@ namespace Haruspex.SqlServer.Sources;
 /// definition doesn't follow (<see cref="SchemaDeclarations.ConditionalSynonyms"/>).
 /// </para>
 /// <para>
+/// <b>Dynamic SQL written as literals.</b> An <c>EXEC (…)</c> or <c>sp_executesql</c> whose SQL is all literals, in a body, a query
+/// file or a deployment script, runs a batch as visible as its own statements, which is read as one more script that runs at any
+/// time, its names the caller's (<see cref="LiteralDynamicSql"/>). SQL built at run time isn't known, and isn't read.
+/// </para>
+/// <para>
 /// <b>What disables a check.</b> <c>ALTER TABLE … NOCHECK CONSTRAINT</c>, and a bulk load that doesn't check them: <c>BULK
 /// INSERT</c> and <c>INSERT BULK</c> without <c>CHECK_CONSTRAINTS</c>, and <c>INSERT … WITH (IGNORE_CONSTRAINTS)</c>, which only
 /// an <c>OPENROWSET(BULK …)</c> source allows. Each writes rows no check has seen and leaves every check of the table not trusted
@@ -140,6 +145,12 @@ internal static class WeakeningStatements
                 NameChanges.Read(statement, At(statement), caller: inBody || caller, deployment, into);
             if (deployment)
                 ReadDeployedModule(statement, file, At(statement), caller && !inBody, into);
+
+            // Dynamic SQL written as literals, where the statements around it count: a batch of its own that runs at any time, whose
+            // names are the caller's. A database script's own batches aren't, so neither is one they run: the stub that an install
+            // script creates and then alters (IF OBJECT_ID(…) IS NULL EXEC ('CREATE PROCEDURE … AS RETURN')) stays its definition.
+            if ((inBody || deployment) && LiteralDynamicSql.Batch(statement) is { } dynamic)
+                Read(dynamic, dynamic.Batches.SelectMany(b => b.Statements), file, into, deployment: true, caller: inBody || caller);
         }
     }
 

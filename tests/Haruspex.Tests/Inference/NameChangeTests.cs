@@ -217,6 +217,44 @@ public class NameChangeTests
         Assert.NotEqual(IrFactSourceKind.Check, ((IrScalar)Row(doc).Fields.Single().Type).Facets?.Max?.From.Kind);
     }
 
+    // ---- Literal dynamic SQL ---------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("EXEC (N'DROP VIEW loft.ant')", "DROP VIEW")]
+    [InlineData("EXEC sp_executesql N'CREATE SYNONYM ant FOR loft.bee'", "CREATE SYNONYM")]
+    [InlineData("EXEC (N'EXEC sp_rename ''loft.ant'', ''ant_old''')", "sp_rename")]
+    public void A_name_literal_dynamic_sql_of_a_body_may_change_is_unknown(string q, string statement)
+    {
+        // Its names are the caller's, so the synonym without a schema may be in any schema.
+        var doc = Infer("CREATE VIEW loft.ant AS SELECT CAST(1 AS int) AS v;", q, "SELECT v FROM ant");
+
+        Assert.Contains($"the {statement} at q.sql:1:", Unknown(doc, "results[0][].v"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void What_literal_dynamic_sql_changes_is_located_in_the_file()
+    {
+        var doc = InferProcedure.Infer(
+            "loft.r",
+            ("objects.sql", Objects + "\nCREATE VIEW loft.ant AS SELECT CAST(1 AS int) AS v;\nGO\n"),
+            ("q.sql", "CREATE PROCEDURE loft.q AS\nBEGIN\n    EXEC (N'\n        SELECT 1 AS one;\n        DROP VIEW loft.ant;');\nEND;"),
+            ("r.sql", "CREATE PROCEDURE loft.r AS SELECT v FROM ant;"));
+
+        Assert.Contains("the DROP VIEW at q.sql:5:9", Unknown(doc, "results[0][].v"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_database_script_s_stub_made_by_dynamic_sql_and_then_altered_keeps_its_definition()
+    {
+        // The install idiom: the script's own batches run in order, so the ALTER after the stub is the procedure that stands.
+        var doc = InferProcedure.Infer(
+            "loft.r",
+            ("objects.sql", Objects),
+            ("r.sql", "IF OBJECT_ID(N'loft.r') IS NULL EXEC (N'CREATE PROCEDURE loft.r AS RETURN');\nGO\nALTER PROCEDURE loft.r AS SELECT v FROM loft.bee;"));
+
+        Assert.Empty(doc.Unknowns);
+    }
+
     // ---- The walk of a NULL's paths ----------------------------------------------------------------------------------------
 
     [Theory]

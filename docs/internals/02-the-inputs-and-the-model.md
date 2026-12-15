@@ -414,9 +414,10 @@ lists procedures by name, and when an unqualified name could mean either of two 
 
 - **No order of scripts.** Nothing in a folder says which script runs first, so no change after a definition is applied.
   That is the price of reading a project as it is kept rather than a deployment as it ran.
-- **No running anything.** A change made by code that would have to run, such as dynamic SQL, isn't seen, in a project's
-  scripts or its deployment scripts. `EXEC sp_rename` with literal arguments in a body or a deployment script is read as the
-  statement it runs (`NameChanges`); one in a batch of the database's own scripts isn't. Rows loaded in bulk from outside the project, by `bcp` or an
+- **No running anything.** A change made by code that would have to run, such as dynamic SQL built at run time, isn't seen,
+  in a project's scripts or its deployment scripts. Dynamic SQL written as literals (`LiteralDynamicSql`) and `EXEC sp_rename`
+  with literal arguments (`NameChanges`), in a body, a query file or a deployment script, are read as the statements they run;
+  in a batch of the database's own scripts they aren't. Rows loaded in bulk from outside the project, by `bcp` or an
   application's bulk copy, aren't seen either.
 - **One database.** `USE` isn't followed, and every object the scripts define is read into one model. A DACPAC's packages of
   the same database, and a project's projects and packages of the same database, are composed into that one model. Another
