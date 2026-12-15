@@ -134,8 +134,9 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
         if (!visited.Add(new WriteVisit(name, events)))
             return null;
 
-        // A deployment script that can't be read may create a trigger on it, of any kind, which may return results.
-        if (table && model.UnreadTriggers.FirstOrDefault(u => u.MayBeOn(name)) is { } unread)
+        // A deployment script that can't be read may create a trigger on it, of any kind, which may return results: on a view, an
+        // INSTEAD OF trigger, which returns its results in place of the write.
+        if (model.UnreadTriggers.FirstOrDefault(u => u.MayBeOn(name)) is { } unread)
             return $"may fire a trigger on {name} that the deployment script at {unread.At}, which can't be read, may create";
 
         var remaining = events;

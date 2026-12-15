@@ -447,8 +447,9 @@ fails loudly, with an error saying which, rather than reaching the application's
 **What it assumes.** No source can show these, so haruspex assumes them, each where it is decided:
 
 - **The database is the one the project deploys**, changed since only by the project's own code. So a `CHECK` constraint is a
-  claim only while SQL Server trusts it: a bulk load from outside the project (.NET's SqlBulkCopy, or `BULK INSERT` without
-  `CHECK_CONSTRAINTS`) skips the constraint and leaves it untrusted, as `ALTER TABLE … NOCHECK` run by hand does.
+  claim only while SQL Server trusts it: a bulk load from outside the project skips the constraint and leaves it untrusted, as
+  `ALTER TABLE … NOCHECK` run by hand does. The `bcp` utility, .NET's SqlBulkCopy and the Node driver's bulk load all do so unless
+  told to check constraints, and so does a `BULK INSERT` without `CHECK_CONSTRAINTS` run outside the project's code.
   `SELECT name FROM sys.check_constraints WHERE is_not_trusted = 1` lists any such constraint.
 - **DDL built at run time keeps the project's definitions true.** What the project's code does to its definitions counts wherever it
   is written: a body, a query file, a deployment script, and dynamic SQL written as literals. A `DROP`, `CREATE`, `sp_rename` or

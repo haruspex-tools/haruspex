@@ -154,6 +154,25 @@ public class NameChangeTests
         Assert.Contains("go1 may mean another object", unknown.Detail, StringComparison.Ordinal);
     }
 
+    // ---- What a move or a rename brings --------------------------------------------------------------------------------------
+
+    [Theory]
+    // A body's target without a schema is the caller's, so the object moved or renamed, and the triggers that come with it, may be
+    // of any schema (observed: A_name_a_body_makes_or_drops_without_a_schema_is_the_callers).
+    [InlineData("ALTER SCHEMA other TRANSFER hen", "hen")]
+    [InlineData("EXEC sp_rename 'hen', 'hen2'", "hen2")]
+    public void A_write_to_what_a_body_moves_or_renames_without_a_schema_fires_the_triggers_of_every_table_of_the_name(string q, string written)
+    {
+        var doc = InferProcedure.Infer(
+            "other.w",
+            ("objects.sql", "CREATE SCHEMA loft;\nGO\nCREATE SCHEMA other;\nGO\nCREATE TABLE dbo.hen (i int NULL);\nCREATE TABLE loft.hen (i int NULL);\nGO\nCREATE TRIGGER loft.hen_said ON loft.hen AFTER INSERT AS SELECT N'said' AS what;\nGO\n"),
+            ("q.sql", $"CREATE PROCEDURE other.q AS {q};"),
+            ("w.sql", $"CREATE PROCEDURE other.w AS BEGIN INSERT {written} (i) VALUES (1); SELECT 1 AS done; END;"));
+
+        var unknown = Assert.Single(doc.Unknowns, u => u.Object == "other.w" && u.Reason == IrUnknownReason.TriggerResults);
+        Assert.Contains("loft.hen_said", unknown.Detail, StringComparison.Ordinal);
+    }
+
     // ---- A name with its schema --------------------------------------------------------------------------------------------
 
     [Fact]

@@ -94,7 +94,8 @@ internal static class NameChanges
                 if (Permanent(transfer.ObjectName))
                 {
                     into.NameChanges.Add(new NameChange(
-                        space, transfer.Name.Value, transfer.ObjectName.BaseIdentifier.Value, Appears: true, "ALTER SCHEMA … TRANSFER", at, From(transfer.ObjectName, caller)));
+                        space, transfer.Name.Value, transfer.ObjectName.BaseIdentifier.Value, Appears: true, "ALTER SCHEMA … TRANSFER", at, From(transfer.ObjectName, caller),
+                        FromAnySchema: caller && transfer.ObjectName.SchemaIdentifier is null));
                 }
 
                 break;
@@ -130,7 +131,7 @@ internal static class NameChanges
                 var space = kind == "USERDATATYPE" ? NameSet.Types : NameSet.Objects;
                 var schema = parts.Count == 2 ? parts[0] : caller ? null : "dbo";
                 into.NameChanges.Add(new NameChange(space, schema, parts[^1], Appears: false, "sp_rename", at));
-                into.NameChanges.Add(new NameChange(space, schema, renamed, Appears: true, "sp_rename", at, new ObjectName(schema ?? "dbo", parts[^1])));
+                into.NameChanges.Add(new NameChange(space, schema, renamed, Appears: true, "sp_rename", at, new ObjectName(schema ?? "dbo", parts[^1]), FromAnySchema: schema is null));
                 break;
             case "COLUMN" when parts.Count is 2 or 3:
                 var table = new ObjectName(parts.Count == 3 ? parts[0] : "dbo", parts[^2]);

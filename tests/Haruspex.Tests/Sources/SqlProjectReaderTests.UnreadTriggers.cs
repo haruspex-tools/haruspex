@@ -73,6 +73,24 @@ public partial class SqlProjectReaderTests
     }
 
     [Fact]
+    public void A_procedure_that_writes_a_view_an_unread_script_may_give_an_instead_of_trigger_has_unknown_results()
+    {
+        // An INSTEAD OF trigger on a view returns its results in place of the write; the view is named only in a string here, so
+        // it isn't redefined by the script.
+        using var folder = new TempDirectory();
+        var read = WithPost(
+            folder,
+            ":on error exit\nGO\nEXEC (N'CREATE TRIGGER dbo.v_ins ON dbo.ingot_view INSTEAD OF INSERT AS SELECT N''x'' AS what');\n",
+            ("p/ingot_view.sql", "CREATE VIEW dbo.ingot_view AS SELECT id, grade FROM dbo.ingot;"),
+            ("p/p.sql", Proc("p", "INSERT INTO dbo.ingot_view (id, grade) VALUES (1, 2); SELECT 1 AS one;")));
+        var document = SqlProject.LoadProject(Path.Combine(folder.Path, "p", "p.sqlproj"), read).Infer([new ObjectName("dbo", "p")]).Expected();
+
+        var unknown = Assert.Single(document.Unknowns, u => u.Object == "dbo.p");
+        Assert.Equal(IrUnknownReason.TriggerResults, unknown.Reason);
+        Assert.Contains("may fire a trigger on dbo.ingot_view that the deployment script at deploy/post.sql:1:1", unknown.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_procedure_whose_writes_reach_no_table_an_unread_script_names_keeps_its_results()
     {
         using var folder = new TempDirectory();

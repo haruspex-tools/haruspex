@@ -27,8 +27,14 @@ namespace Haruspex.SqlServer.Model;
 /// <param name="Appears">Whether it may make an object of the name; otherwise it may take one away.</param>
 /// <param name="Statement">The statement as T-SQL writes it, in capitals: <c>DROP VIEW</c>, <c>ALTER SCHEMA … TRANSFER</c>.</param>
 /// <param name="At">Where the statement is.</param>
-/// <param name="From">For a name that appears by a move or a rename, the object it was: its triggers and its rows come with it.</param>
-public sealed record NameChange(NameSet Space, string? Schema, string Name, bool Appears, string Statement, SourceLocation At, ObjectName? From = null)
+/// <param name="From">
+/// For a name that appears by a move or a rename, the object it was: its triggers and its rows come with it. Written without a
+/// schema in a body, it is the caller's, and <paramref name="FromAnySchema"/> is set: the object may be that of any schema, and
+/// <c>dbo</c>'s is given here.
+/// </param>
+/// <param name="FromAnySchema">Whether <paramref name="From"/> was written without a schema in a body, so may be of any schema.</param>
+public sealed record NameChange(
+    NameSet Space, string? Schema, string Name, bool Appears, string Statement, SourceLocation At, ObjectName? From = null, bool FromAnySchema = false)
 {
     /// <summary>Whether it may be of <paramref name="name"/> in <paramref name="schema"/>: its name, in that schema or written without one.</summary>
     public bool Names(string schema, string name) =>

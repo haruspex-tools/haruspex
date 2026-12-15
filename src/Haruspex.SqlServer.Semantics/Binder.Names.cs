@@ -111,23 +111,28 @@ public sealed partial class Binder
             OneObject one => [one.Named.Name],
             SeveralObjects several => [.. several.Candidates.Select(c => c.Name)],
             NoObject none => [none.InDbo],
-            ChangedName changed => [.. MayMean(changed, name, searched)],
+            ChangedName changed => [.. MayMean(changed, name, searched, Readable())],
         };
     }
 
     /// <summary>
     /// Every object a name a statement may change may then mean, for a write to follow to its triggers: what it finds now, each
     /// object a change may make of the name, in its schema or, written without one, in the module's or <c>dbo</c>, and the object
-    /// a move or a rename brings, whose triggers come with it.
+    /// a move or a rename brings, whose triggers come with it: written without a schema in a body, that is the caller's, so each
+    /// object of <paramref name="objects"/> of its name.
     /// </summary>
-    private static IEnumerable<ObjectName> MayMean(ChangedName changed, string name, SchemaSearch searched)
+    private static IEnumerable<ObjectName> MayMean(ChangedName changed, string name, SchemaSearch searched, IEnumerable<SchemaObject> objects)
     {
         var each = changed.Found.Select(f => f.Name);
         foreach (var change in changed.Changes.Where(c => c.Appears))
         {
             each = each.Concat(change.Schema is { } schema ? [new ObjectName(schema, name)] : [new ObjectName(searched.Own ?? "dbo", name), new ObjectName("dbo", name)]);
             if (change.From is { } from)
+            {
                 each = each.Append(from);
+                if (change.FromAnySchema)
+                    each = each.Concat(objects.Where(o => o.Name.Name.Equals(from.Name, StringComparison.OrdinalIgnoreCase)).Select(o => o.Name));
+            }
         }
 
         return each.Distinct();
