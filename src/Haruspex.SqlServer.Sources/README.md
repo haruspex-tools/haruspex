@@ -154,9 +154,10 @@ var query = QueryFileReader.Read("app/sql/get_order.sql", "sql/get_order.sql"); 
   QUOTED_IDENTIFIER OFF` is a string.
 - **Problems have a place.** Parse errors and objects defined twice are reported as diagnostics, with their file, line and
   column.
-- **Two names in one namespace never differ only in case.** Every layer above matches names ignoring case, which agrees with
-  SQL Server for every project that deploys unless one namespace has two such names (`[Code]` and `[code]`), possible only under a
-  case-sensitive collation. Once a model is read, `CaseVariants` looks for them in a table's and a table type's columns, a
+- **Two names in one namespace never differ only in case.** The layers above look up a table's columns, a schema's objects and a
+  body's local names ignoring case, which finds what the collation finds unless one namespace has two such names (`[Code]` and
+  `[code]`), possible only under a collation that compares by case. Other names are compared as the collation compares them
+  ([decision 0220](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0220-names-are-compared-as-the-collation-compares-them.md)). Once a model is read, `CaseVariants` looks for them in a table's and a table type's columns, a
   schema's objects, and each body's variables, temporary tables and declared tables' columns, a query file's included; each
   pair is an error naming both and where each is (HAR1022, or HAR1002 for two objects of one kind)
   ([decision 0119](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0119-names-that-differ-only-in-case-are-an-error.md)).

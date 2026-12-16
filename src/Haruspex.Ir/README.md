@@ -783,8 +783,8 @@ Some rules about names are the format's own, and some are the dialect's, carried
   leading `@` if there is one, and a dialect whose parameters have no such mark writes them without it.
 - **Comparing names ignoring case is the dialect's.** A reader refuses two columns of a table type whose names differ only in
   case, and matches a key's columns to them ignoring case ("Conformance", above). That is T-SQL's rule under a case-insensitive
-  collation, which haruspex assumes of every name: under a case-sensitive one SQL Server holds two such names apart, and haruspex
-  refuses a source that has two in one namespace rather than model them
+  collation, and finds what any collation finds in a namespace without two such names: under a case-sensitive one SQL Server
+  holds two such names apart, and haruspex refuses a source that has two in one namespace rather than model them
   ([decision 0119](../../docs/decisions/0119-names-that-differ-only-in-case-are-an-error.md)), so no document it writes holds a
   pair. `IrJsonReader` applies the rule to every document whatever its `source.dialect`. A front end for a dialect, or a
   collation, in which two such names are two columns would need the rule made the dialect's.

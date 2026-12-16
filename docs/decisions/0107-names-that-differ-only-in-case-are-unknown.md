@@ -2,6 +2,10 @@
 
 **Date:** 22 Nov 2026
 
+**Superseded in part** by [decision 0220](0220-names-are-compared-as-the-collation-compares-them.md) (15 Dec 2026): names are
+compared as the collation compares them, so a reference in one's own case is read as that one where the collation compares by
+case or is not known, and the pair is refused where it ignores case.
+
 **Superseded in part** by [decision 0119](0119-names-that-differ-only-in-case-are-an-error.md) (24 Nov 2026): a pair in a table, a
 table type, a schema's objects, or a body's variables, temporary tables and declared tables is now an error found where each is
 read. What this record decides still holds for a pair reading doesn't see (the columns of a derived table, a CTE, a view or a
