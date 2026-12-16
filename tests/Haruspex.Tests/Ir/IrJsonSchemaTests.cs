@@ -27,7 +27,6 @@ public class IrJsonSchemaTests
         (typeof(IrDocument), nameof(IrDocument.Source), "", "source"),
         (typeof(IrDocument), nameof(IrDocument.Objects), "", "objects"),
         (typeof(IrDocument), nameof(IrDocument.Types), "", "types"),
-        (typeof(IrDocument), nameof(IrDocument.Folds), "", "folds"),
         (typeof(IrDocument), nameof(IrDocument.TableTypes), "", "tableTypes"),
         (typeof(IrDocument), nameof(IrDocument.XmlSchemaCollections), "", "xmlSchemaCollections"),
         (typeof(IrDocument), nameof(IrDocument.ClrTypes), "", "clrTypes"),
@@ -240,7 +239,8 @@ public class IrJsonSchemaTests
         (typeof(IrValueSet), nameof(IrValueSet.Items), "values", "items"),
         (typeof(IrValueSet), nameof(IrValueSet.Match), "values", "match"),
         (typeof(IrValueSet), nameof(IrValueSet.From), "values", "from"),
-        (typeof(IrValueSet), nameof(IrValueSet.Fold), "values", "fold"),
+        (typeof(IrCanonicalMatch), nameof(IrCanonicalMatch.FoldName), "values", "fold"),
+        (typeof(IrCanonicalMatch), nameof(IrCanonicalMatch.Fold), "", "folds"), // the document's entry under the fold's name
         (typeof(IrValue), nameof(IrValue.Text), "values", null), // an item is the value itself
         (typeof(IrValue), nameof(IrValue.IsString), "values", null), // a JSON string or a JSON number
         (typeof(IrFactSource), nameof(IrFactSource.Kind), "factSource", null), // the kind is the key

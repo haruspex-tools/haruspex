@@ -29,24 +29,24 @@ public class AwkwardNamesTests
     private static IrField Field(string name, IrType type, IrPresence presence = IrPresence.Always) =>
         new(name, type, presence, presence == IrPresence.Always ? [] : [NoRows]) { Description = Hazards };
 
-    private static IrScalar Text(IrValueMatch match, IrFold? fold) => new(IrScalarKind.String, null, "varchar(9)")
+    private static IrScalar Text(IrValueMatch match) => new(IrScalarKind.String, null, "varchar(9)")
     {
-        Facets = new IrFacets(Values: new IrValueSet([new IrValue("5\" it's \\", IsString: true)], match, [Check], fold is null ? null : "it's \"folded\"")),
+        Facets = new IrFacets(Values: new IrValueSet([new IrValue("5\" it's \\", IsString: true)], match, [Check])),
     };
 
     /// <summary>A procedure with a field of <paramref name="imported"/>, its recursive JSON, its table type and its query file, with awkward text in each place a name or a description goes. A parameter's name can't hold a quote in T-SQL, and nothing in the IR says so.</summary>
     internal static IrDocument Document(IrType imported)
     {
-        var fold = new IrFold("\"", new Dictionary<string, string> { ["it's \"a\""] = "\"'" }.ToEquatableMap(f => f.Key, f => f.Value));
+        var fold = new IrCanonicalMatch("it's \"folded\"", new IrFold("\"", new Dictionary<string, string> { ["it's \"a\""] = "\"'" }.ToEquatableMap(f => f.Key, f => f.Value)));
         var tree = new IrObjectType(
         [
             Field("its \"own\" key", Int),
             Field("its \"kids\"", new IrArray(new IrRef("Tree")), IrPresence.OmittedWhenNull),
             Field("it's \"either\"", new IrUnion([new IrArray(new IrRef("Tree")), new IrRef("Leaf"), new IrRef("Bud")]), IrPresence.OmittedWhenNull),
-            Field("mixed", new IrUnion([new IrArray(new IrRef("Tree")), Text(IrValueMatch.Canonical, fold)]), IrPresence.OmittedWhenNull),
-            Field("exact", Text(IrValueMatch.Exact, null)),
-            Field("folded", Text(IrValueMatch.Canonical, fold)),
-            Field("padded", Text(IrValueMatch.Padded, null)),
+            Field("mixed", new IrUnion([new IrArray(new IrRef("Tree")), Text(fold)]), IrPresence.OmittedWhenNull),
+            Field("exact", Text(IrValueMatch.Exact)),
+            Field("folded", Text(fold)),
+            Field("padded", Text(IrValueMatch.Padded)),
             Field("imported", imported),
         ])
         {
@@ -77,7 +77,6 @@ public class AwkwardNamesTests
         };
         return new IrDocument(new IrSource("tsql"), [get, query], new Dictionary<string, IrObjectType> { ["Tree"] = tree, ["Leaf"] = leaf, ["Bud"] = bud, ["CardRow"] = card, ["ListRow"] = row }, [])
         {
-            Folds = new Dictionary<string, IrFold> { ["it's \"folded\""] = fold }.ToEquatableMap(f => f.Key, f => f.Value),
             TableTypes = new Dictionary<string, IrTableType>
             {
                 ["o'shop.it's a \"list\""] = new("o'shop", "it's a \"list\"", [new IrTableColumn("it's a \"column\"", "int", false) { Type = Int }], "t.sql:1:1"),

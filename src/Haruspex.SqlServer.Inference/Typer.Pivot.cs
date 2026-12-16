@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
@@ -172,7 +173,7 @@ internal sealed partial class Typer
         var collations = columns
             .Select(c => c.Column is TableColumn { Table: var table, Column: var column } ? SchemaRules.EffectiveCollation(model, table, column) : null)
             .OfType<string>()
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Distinct(NameComparison.Folded)
             .ToList();
         return (first.Value.Shape as ScalarShape)?.BuiltIn?.IsString == true && collations.Count > 1
             ? $"its IN list's columns are of the collations {string.Join(" and ", collations)}, which conflict (8167)."

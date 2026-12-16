@@ -1,8 +1,6 @@
-using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Model;
-using Haruspex.SqlServer.Semantics.Collations;
 
 namespace Haruspex.SqlServer.Inference;
 
@@ -106,7 +104,6 @@ public static class IrInference
             .Where(a => a.Analysis.Results is not null)
             .SelectMany(a => ((IrOverrideSetting[])[IrOverrideSetting.ColumnJson, IrOverrideSetting.EndpointJson, IrOverrideSetting.ParameterJson, IrOverrideSetting.FunctionJson]).SelectMany(setting =>
                 summaries.Reads.ReadFrom(a.Span, setting).Select(name => new IrOverride(a.Object, "results", setting, null) { Via = name }))));
-        var folds = IrDocumentFolds.Named(document).ToEquatableMap(name => name, name => SqlTypes.Fold(CollationFold.Named(name)));
 
         // JSON built as text, wherever the project writes it, whether or not anything reads it as JSON
         // (docs/decisions/0085-json-built-as-text-is-a-note-wherever-it-is-written.md).
@@ -132,7 +129,7 @@ public static class IrInference
         // (docs/decisions/0156-a-rest-response-may-be-typed-from-the-service-s-openapi-document.md).
         var called = endpoints.Where(e => !e.Operation || claims.Any(c => c.Setting == IrOverrideSetting.EndpointJson && c.Via == e.Record.Endpoint)).Select(e => e.Record);
         var declared = new IrDeclarations { Columns = [.. columns.Select(c => c.Record)], Endpoints = [.. called], Parameters = [.. recorded], Functions = [.. read] };
-        return new Succeeded<IrDocument>(document with { Overrides = [.. claims], Folds = folds, Declarations = declared }, [.. warnings]);
+        return new Succeeded<IrDocument>(document with { Overrides = [.. claims], Declarations = declared }, [.. warnings]);
     }
 
     /// <summary>

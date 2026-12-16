@@ -3,6 +3,7 @@ using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference.Lattice;
 using Haruspex.SqlServer.Inference.Typing;
+using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -315,7 +316,7 @@ internal sealed partial class Typer
             sets.Add(set);
         }
 
-        if (sets.Select(s => (s.Match, s.Fold)).Distinct().Count() > 1 || sets.Select(s => s.Items.Any(i => i.IsString)).Distinct().Count() > 1)
+        if (sets.Select(s => s.Match).Distinct().Count() > 1 || sets.Select(s => s.Items.Any(i => i.IsString)).Distinct().Count() > 1)
             return null;
 
         // Strings ordinally, numbers in their numeric order, each once, as a CASE's literals are.
@@ -339,7 +340,7 @@ internal sealed partial class Typer
             merged = [.. numbers.OrderBy(n => n.Number).Select(n => n.Item)];
         }
 
-        return new IrValueSet([.. merged], sets[0].Match, [.. sets.SelectMany(s => s.From).Distinct()], sets[0].Fold);
+        return new IrValueSet([.. merged], sets[0].Match, [.. sets.SelectMany(s => s.From).Distinct()]);
     }
 
     /// <summary>
@@ -382,7 +383,7 @@ internal sealed partial class Typer
         if (TracedOpenJson(reference, scope, at) is { } traced)
         {
             List<string> columns = reference.SchemaDeclarationItems.Count == 0 ? ["key", "value", "type"] : [.. reference.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)];
-            return columns.Distinct(StringComparer.OrdinalIgnoreCase).Count() != columns.Count
+            return columns.Distinct(NameComparison.Folded).Count() != columns.Count
                 ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{name}: its column names are not distinct.", at))
                 : new LocalRelationValues([.. columns], [.. traced], null);
         }
@@ -423,7 +424,7 @@ internal sealed partial class Typer
             values.Add(OpenJsonColumn(SyntaxReader.Type(column.DataType, search.Own), where));
         }
 
-        if (names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Count)
+        if (names.Distinct(NameComparison.Folded).Count() != names.Count)
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{name}: its column names are not distinct.", at));
         return new LocalRelationValues([.. names], [.. values], null);
     }

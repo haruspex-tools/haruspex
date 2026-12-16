@@ -592,7 +592,7 @@ public static class IrJsonSchema
         ("values", FoldAgreeing(Closed(
             "A set the value is drawn from.",
             ["match", "items", "from"],
-            ("match", Vocabulary<IrValueMatch>(IrWireNames.Of)),
+            ("match", Vocabulary<IrValueMatchName>(IrWireNames.Of)),
             ("items", Node(
                 ("description", "The values: strings, or numbers in plain decimal form (no exponent), which JSON Schema can't check and the reader does."),
                 ("type", "array"),
@@ -845,7 +845,7 @@ public static class IrJsonSchema
     private static JsonObject FoldAgreeing(JsonObject schema)
     {
         // Each property named as well as required, as Having does, for a validator's strict mode.
-        var canonicalMatch = Node(("const", IrWireNames.Of(IrValueMatch.Canonical)));
+        var canonicalMatch = Node(("const", IrWireNames.Of(IrValueMatchName.Canonical)));
         var canonical = Node(("type", "object"), ("properties", Node(("match", canonicalMatch), ("fold", true))), ("required", Names("match", "fold")));
         var other = Node(("type", "object"), ("properties", Node(("match", Node(("not", canonicalMatch.DeepClone()))))), ("required", Names("match")), ("not", Having("fold")));
         schema.Add("anyOf", new JsonArray(canonical, other));

@@ -100,7 +100,7 @@ and missing.
 
 A map a record holds is an `EquatableMap`, equal to another with the same keys holding equal values, in whatever order they
 were added: the state (`FlowState`) and a call's context (`CallContext`) hold their tables, variables and traced JSON so.
-The keys are names that compare ignoring case (`LocalName`, `ObjectName`), so `#Lines` and `#lines` are one key, and the
+The keys are names that compare ignoring case and trailing spaces (`LocalName`, `ObjectName`), so `#Lines` and `#lines` are one key, and the
 comparison is the key's own rather than a comparer each map must be given. Ignoring case is an assumption: under a
 case-sensitive collation SQL Server tells the two apart. It holds for every project that deploys unless one namespace has two
 names that differ only in case, and reading refuses those

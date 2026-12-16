@@ -147,13 +147,13 @@ internal sealed class OverrideApplier(
                     + "canonical value sets for other cases are planned, not done.", found);
             }
 
-            if (set.Match == IrValueMatch.Exact)
+            if (set.Match is IrExactMatch)
             {
                 found.Add(ConfigCodes.ExactAgrees.At(at, $"\"values\": \"exact\" agrees with the inference, which already proves the set at {path} exact. Remove it."));
             }
             else
             {
-                slot = slot with { Type = scalar with { Facets = facets with { Values = set with { Match = IrValueMatch.Exact, Fold = null } } } };
+                slot = slot with { Type = scalar with { Facets = facets with { Values = set with { Match = IrValueMatch.Exact } } } };
                 claims.Add(new IrOverride(objectId, path, IrOverrideSetting.ExactValues, entry.Why));
             }
         }

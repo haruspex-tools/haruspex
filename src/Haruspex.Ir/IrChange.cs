@@ -81,6 +81,7 @@ public readonly record struct IrChange(IrChangeKind Kind, string Object, string 
         IrChangeKind.ValueSetAdded => $"now drawn from a value set ({After})",
         IrChangeKind.ValueSetRemoved => $"no longer drawn from a value set (was {Before})",
         IrChangeKind.ContentUndecided => "can't be shown either way to take what was sent",
+        IrChangeKind.ValueMatchChanged when Before == After => $"value set's fold {Before} holds different content in the two documents under one name (as two versions of haruspex may observe it)",
         IrChangeKind.ValueMatchChanged => $"value set's match changed from {Before} to {After}",
         IrChangeKind.BuildsChanged => After == "true" ? "now declared a build" : "no longer declared a build",
         IrChangeKind.FoldersChanged => After == "true" ? "now read" : "no longer read",

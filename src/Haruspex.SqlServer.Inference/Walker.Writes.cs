@@ -41,7 +41,7 @@ internal sealed partial class Walker
         Func<DmlTarget, FlowState, FlowState> write)
     {
         var at = At(statement);
-        var target = DmlTarget.Of(spec.Target, from, with);
+        var target = DmlTarget.Of(spec.Target, from, with, collation);
         if (target.Unmodelled is not null)
             return Blocked(statement);
         var fired = followsCalls ? summaries.Triggers.Check(target, binder, events, at) : Fired.None;

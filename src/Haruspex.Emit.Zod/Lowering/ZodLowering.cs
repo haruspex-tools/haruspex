@@ -25,7 +25,7 @@ internal static class ZodLowering
         var placed = Placed(plan);
         List<ZodDeclaration> declarations = [.. placed.Select(p => p.Declaration)];
         var header = Header(plan.Document.Source, plan.Document.Version, declarations, LeavesOutNullKeys(plan.Document, placed.SelectMany(p => p.Types)));
-        return new ZodModule([.. header], plan.Imports, UsesJsonText(declarations), [.. declarations], plan.Document.Folds, UsesMultipleOf(declarations), UsesJsonType(declarations), RefusesJsonType(declarations), EscapesJson(declarations), SendsJson(declarations));
+        return new ZodModule([.. header], plan.Imports, UsesJsonText(declarations), [.. declarations], IrDocumentFolds.Of(plan.Document), UsesMultipleOf(declarations), UsesJsonType(declarations), RefusesJsonType(declarations), EscapesJson(declarations), SendsJson(declarations));
     }
 
     /// <summary>

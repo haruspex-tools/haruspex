@@ -5,8 +5,9 @@ namespace Haruspex.Tests.Inference;
 
 // Names that differ only in case: two columns of a table, or two variables or temporary tables of a body, stop the run (HAR1022,
 // decision 0119), so inference meets such names only where no reader sees them: the columns of a derived table, a CTE or a view,
-// and of a temporary table SELECT … INTO makes from them. A database that compares names by case takes those, and there a
-// reference to either is unknown, naming both (decision 0107), rather than read as the other.
+// and of a temporary table SELECT … INTO makes from them. Only a database that compares names by case takes those (one that
+// ignores case refuses them, 8156 and 4506), so a reference in one's own case is read as that one where the collation is not
+// known (decision 0220), and the relation is unknown where it ignores case.
 public partial class ConstructTests
 {
     /// <summary>
@@ -19,10 +20,38 @@ public partial class ConstructTests
     [InlineData($"SELECT d.code, d.Qty FROM ({CaseVariantRow}) AS d;")]
     [InlineData($"WITH d AS ({CaseVariantRow}) SELECT code, Qty FROM d;")]
     [InlineData($"SELECT x.code, x.Qty FROM (SELECT * FROM ({CaseVariantRow}) AS d) AS x;")]
-    [InlineData($"SELECT * INTO #i FROM ({CaseVariantRow}) AS d; SELECT code, Qty FROM #i;")]
-    public void A_column_whose_name_another_differs_from_only_in_case_is_unknown(string query)
+    public void A_column_whose_name_another_differs_from_only_in_case_is_read_in_its_own_case(string query)
     {
-        var doc = Infer(("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE dbo.p AS\n{query}"));
+        // A database that compares by case reads code as the int that may be null, and Qty so too; one whose collation is not
+        // known is assumed to settle ASCII names one way or the other, and only one that compares by case takes the relation.
+        foreach (var collation in (string?[])["Latin1_General_100_CS_AS", null])
+        {
+            var doc = InferProcedure.InferUnder(collation, "*.*", ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE dbo.p AS\n{query}"));
+            foreach (var name in new[] { "code", "Qty" })
+            {
+                var field = Fields(doc).Single(f => f.Name == name);
+                Assert.True(IsInt(field), $"{collation}: {name} is {field.Type}");
+                Assert.True(field.Nullable);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData($"SELECT d.code, d.Qty FROM ({CaseVariantRow}) AS d;")]
+    [InlineData($"WITH d AS ({CaseVariantRow}) SELECT code, Qty FROM d;")]
+    [InlineData($"SELECT x.code, x.Qty FROM (SELECT * FROM ({CaseVariantRow}) AS d) AS x;")]
+    public void A_relation_whose_columns_differ_only_in_case_is_unknown_where_case_is_ignored(string query)
+    {
+        var doc = InferProcedure.InferUnder("Latin1_General_100_CI_AS", "*.*", ("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE dbo.p AS\n{query}"));
+
+        foreach (var name in new[] { "code", "Qty" })
+            Assert.IsType<IrUnknownType>(Fields(doc).Single(f => f.Name == name).Type);
+    }
+
+    [Fact]
+    public void A_temporary_table_made_from_columns_that_differ_only_in_case_is_unknown()
+    {
+        var doc = Infer(("tables.sql", Tables), ("p.sql", $"CREATE PROCEDURE dbo.p AS\nSELECT * INTO #i FROM ({CaseVariantRow}) AS d; SELECT code, Qty FROM #i;"));
 
         foreach (var name in new[] { "code", "Qty" })
             Assert.IsType<IrUnknownType>(Fields(doc).Single(f => f.Name == name).Type);
@@ -40,12 +69,18 @@ public partial class ConstructTests
     }
 
     [Fact]
-    public void A_view_whose_columns_differ_only_in_case_is_unknown()
+    public void A_view_whose_columns_differ_only_in_case_is_read_by_case_and_unknown_where_case_is_ignored()
     {
-        // A view's columns are listed by name, and two that differ only in case can't be, so every column read from it is unknown.
-        var doc = Infer(("tables.sql", $"CREATE VIEW dbo.v AS {CaseVariantRow};"), ("p.sql", "CREATE PROCEDURE dbo.p AS\nSELECT code, Qty, qty FROM dbo.v;"));
+        // A view's columns are listed by name: two that differ only in case are listed where the database tells them apart, and
+        // a database that ignores case refuses the view (4506), so every column read from it is unknown there.
+        foreach (var collation in (string?[])["Latin1_General_100_CS_AS", null])
+        {
+            var doc = InferProcedure.InferUnder(collation, "*.*", ("tables.sql", $"CREATE VIEW dbo.v AS {CaseVariantRow};"), ("p.sql", "CREATE PROCEDURE dbo.p AS\nSELECT code, Qty, qty FROM dbo.v;"));
+            Assert.All(Fields(doc), f => Assert.IsType<IrScalar>(f.Type));
+        }
 
-        Assert.All(Fields(doc), f => Assert.IsType<IrUnknownType>(f.Type));
+        var ignoring = InferProcedure.InferUnder("Latin1_General_100_CI_AS", "*.*", ("tables.sql", $"CREATE VIEW dbo.v AS {CaseVariantRow};"), ("p.sql", "CREATE PROCEDURE dbo.p AS\nSELECT code, Qty, qty FROM dbo.v;"));
+        Assert.All(Fields(ignoring), f => Assert.IsType<IrUnknownType>(f.Type));
     }
 
     [Theory]

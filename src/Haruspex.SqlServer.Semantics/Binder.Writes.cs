@@ -108,21 +108,21 @@ public sealed partial class Binder
             // Output_cannot_name_the_target_by_its_table_name), so a column read through it is unknown too.
             bool Written(BoundSource source) => from is not null && spec.Target switch
             {
-                NamedTableReference { SchemaObject: { SchemaIdentifier: null } one } => one.BaseIdentifier.Value.Equals(source.Alias, StringComparison.OrdinalIgnoreCase),
+                NamedTableReference { SchemaObject: { SchemaIdentifier: null } one } => source.Alias is { } alias && Model.Names.Compare(alias, one.BaseIdentifier.Value) != NameMatch.Different,
                 NamedTableReference { SchemaObject: { DatabaseIdentifier: null, SchemaIdentifier.Value: var schema, BaseIdentifier.Value: var name } } =>
-                    source.Exposed?.IsNamed(schema, name) == true,
+                    source.Exposed?.Named(schema, name, Model.Names) is NameMatch.Same or NameMatch.Unsure,
                 _ => false,
             };
 
             // A MERGE's source has no row for the rows its WHEN NOT MATCHED BY SOURCE clauses change.
             var unmatched = spec is MergeSpecification { TableReference: { } usingSource } merge
                 && merge.ActionClauses.Any(c => c.Condition == MergeCondition.NotMatchedBySource)
-                ? DmlTarget.Sources([usingSource]).Select(DmlTarget.Alias).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase)
+                ? DmlTarget.Sources([usingSource]).Select(DmlTarget.Alias).OfType<string>().ToList()
                 : [];
             return new BoundOutput(
                 bound,
                 [.. bound.Scope.Sources.Where(Written)],
-                [.. bound.Scope.Sources.Where(s => s.Alias is { } alias && unmatched.Contains(alias) && s.Target is not RelationTarget { Relation: PseudoTable })],
+                [.. bound.Scope.Sources.Where(s => s.Alias is { } alias && unmatched.Any(u => Model.Names.Compare(u, alias) != NameMatch.Different) && s.Target is not RelationTarget { Relation: PseudoTable })],
                 [.. pseudo]);
         });
     }

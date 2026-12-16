@@ -38,5 +38,5 @@ public interface ITable
 
     /// <summary>Whether the column is part of the primary key, ignoring case.</summary>
     /// <param name="column">The column's name.</param>
-    bool IsInPrimaryKey(string column) => PrimaryKey.Contains(column, StringComparer.OrdinalIgnoreCase);
+    bool IsInPrimaryKey(string column) => PrimaryKey.Contains(column, NameComparison.Folded);
 }

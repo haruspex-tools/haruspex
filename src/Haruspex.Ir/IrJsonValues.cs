@@ -188,7 +188,7 @@ public static partial class IrJsonValues
         if (values is null)
             return IrJsonAnswer.Yes;
         var listed = values.Items.Any(i => i.IsString == isString && (isString ? i.Text == text : IrNumbers.Compare(i.Text, text) == 0));
-        return listed ? IrJsonAnswer.Yes : values.Match == IrValueMatch.Exact ? IrJsonAnswer.No : IrJsonAnswer.CantSay;
+        return listed ? IrJsonAnswer.Yes : values.Match is IrExactMatch ? IrJsonAnswer.No : IrJsonAnswer.CantSay;
     }
 
     private static IrJsonAnswer Answer(bool admitted) => admitted ? IrJsonAnswer.Yes : IrJsonAnswer.No;

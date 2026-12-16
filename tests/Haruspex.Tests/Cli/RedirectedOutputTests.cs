@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using Haruspex.Cli;
 
 namespace Haruspex.Tests.Cli;
 
@@ -43,6 +44,25 @@ public class RedirectedOutputTests
         Assert.Contains("The table dock.причал has no column нет.", Utf8(error), StringComparison.Ordinal);
         Assert.False(report.AsSpan().StartsWith(Encoding.UTF8.Preamble), "the report begins with a byte order mark");
         Assert.Equal("437", File.ReadAllText(Path.Combine(folder.Path, "codepage.txt")).Trim());
+    }
+
+    /// <summary>
+    /// The project of the test above, run in this process on every platform: the column it reads is in another script than any
+    /// column of its table, so no collation takes it for one of them, and it is reported missing (decision 0220).
+    /// </summary>
+    [Fact]
+    public void A_column_in_another_script_than_its_tables_columns_is_reported_missing()
+    {
+        using var folder = new TempDirectory();
+        folder.File("db/tables.sql", "CREATE TABLE dock.причал (id int NOT NULL PRIMARY KEY);");
+        folder.File("db/procedures.sql", "CREATE PROCEDURE dock.list AS SELECT p.id, p.нет FROM dock.причал AS p;");
+        folder.File("haruspex.json", """{ "source": "db", "out": "generated", "schemas": { "dock": { "include": ["*"] } } }""");
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        HaruspexCli.Run(["generate", "--format", "json"], output, error, folder.Path);
+
+        Assert.Contains("The table dock.причал has no column нет.", output.ToString(), StringComparison.Ordinal);
     }
 
     /// <summary>The bytes as UTF-8, failing on any that aren't.</summary>

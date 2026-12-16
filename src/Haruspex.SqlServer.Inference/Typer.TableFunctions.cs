@@ -31,8 +31,11 @@ internal sealed partial class Typer
         {
             KnownCallee known => Rows(known.Function),
             ForeignCallee => Fails(IrUnknownReason.UnsupportedSource, "a function of another database is not modelled yet."),
+            AmbiguousCallee { Why: { } why } => Fails(IrUnknownReason.UnresolvedTable, why),
             AmbiguousCallee ambiguous => Fails(IrUnknownReason.UnresolvedTable, $"{ambiguous.Name} is not schema-qualified, and {string.Join(" and ", ambiguous.Candidates.Select(c => c.Name))} have that name."),
             MissingCallee => Fails(IrUnknownReason.UnresolvedTable, $"there is no such function in the project.{SchemaGaps.MayBeIn(model)}"),
+            NotAFunctionCallee { Through: { } synonym } other => Fails(IrUnknownReason.UnresolvedTable, $"it names the synonym {synonym.Name}, which stands for the {SchemaNames.Kind(other.Named)} {other.Named.Name}, not a function."),
+            NotAFunctionCallee other => Fails(IrUnknownReason.UnresolvedTable, $"it names the {SchemaNames.Kind(other.Named)} {other.Named.Name}, which is not a function."),
             ChangedCallee changed => LocalRelationValues.Unknown(new UnknownShape(IrUnknownReason.Redefined, Redefinitions.Why(Text(call), changed.Change), changed.Change.At)),
         };
 
@@ -169,7 +172,7 @@ internal sealed partial class Typer
                     return Fails("a function whose query is FOR XML or FOR JSON is not modelled yet.");
                 var bound = binder.Bind(query, null, scope.Names);
                 var row = Query(bound, scope);
-                return Holds(bound.Listed([]), row) is { } relation
+                return Holds(bound.Listed([], model.Names), row) is { } relation
                     ? relation with { Rows = row.Rows, AtLeastOne = row.Rows == IrCardinality.One, Keys = Keys(query, row, scope) }
                     : Unlisted(function.Name.ToString(), row, at);
             },

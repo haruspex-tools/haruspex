@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.Ir;
+using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
@@ -285,7 +286,7 @@ internal sealed record FlowState
             (UnknownTable, _) => a,
             (_, UnknownTable) => b,
             (AbsentTable, AbsentTable) => a,
-            (KnownTable x, KnownTable y) when x.Columns.Select(c => c.Name).SequenceEqual(y.Columns.Select(c => c.Name), StringComparer.OrdinalIgnoreCase)
+            (KnownTable x, KnownTable y) when x.Columns.Select(c => c.Name).SequenceEqual(y.Columns.Select(c => c.Name), NameComparison.Folded)
                 => new KnownTable(x.Name, [.. x.Columns.Zip(y.Columns, (c, d) => TempColumn.Join(c, d, at, $"{name}.{c.Name}"))]) { Keys = KnownTable.JoinKeys(x, y) },
             (KnownTable, KnownTable) => new UnknownTable(new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{name} has different columns on different paths before {at}.", at)),
             _ => new UnknownTable(new UnknownShape(IrUnknownReason.UnresolvedTable, $"{name} is dropped on some paths before {at}, so it may not exist there.", at)),

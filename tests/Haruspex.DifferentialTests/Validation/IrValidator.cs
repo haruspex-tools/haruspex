@@ -76,7 +76,7 @@ public static partial class IrValidator
         /// <summary>Checks a non-null scalar's facets, recording a violation and the edges it reaches.</summary>
         private void Facets(IrScalar scalar, ScalarValue value, string path, string general)
         {
-            if (FacetProblem(scalar, value, e => edges.Add((general, e)), document.Folds) is { } claim)
+            if (FacetProblem(scalar, value, e => edges.Add((general, e))) is { } claim)
                 Violation(path, claim, value.Describe());
         }
 
@@ -506,7 +506,7 @@ public static partial class IrValidator
     /// a collation ignoring case and trailing spaces, which is what the fixtures' collations ignore. It also reports, through
     /// <paramref name="edge"/>, each edge the value reaches (<see cref="ValidationReport.Edges"/>).
     /// </summary>
-    internal static string? FacetProblem(IrScalar scalar, ScalarValue value, Action<string> edge, IReadOnlyDictionary<string, IrFold>? folds = null)
+    internal static string? FacetProblem(IrScalar scalar, ScalarValue value, Action<string> edge)
     {
         if (scalar.Facets is not { } facets)
             return null;
@@ -563,15 +563,13 @@ public static partial class IrValidator
             {
                 var match = strings.Items.FirstOrDefault(i => i.IsString && strings.Match switch
                 {
-                    IrValueMatch.Exact => i.Text.Equals(text, StringComparison.Ordinal),
-                    IrValueMatch.Padded => text.TrimEnd(' ').Equals(i.Text.TrimEnd(' '), StringComparison.Ordinal),
-                    IrValueMatch.Canonical => Canonical(folds, strings.Fold, i.Text) == Canonical(folds, strings.Fold, text),
-                    _ => Loosely(i.Text, text),
+                    IrExactMatch => i.Text.Equals(text, StringComparison.Ordinal),
+                    IrPaddedMatch => text.TrimEnd(' ').Equals(i.Text.TrimEnd(' '), StringComparison.Ordinal),
+                    IrCanonicalMatch { Fold: var fold } => Canonical(fold, i.Text) == Canonical(fold, text),
+                    IrCollationMatch => Loosely(i.Text, text),
                 });
                 if (match is null)
-#pragma warning disable CA1308 // Lower case to write the match in a message, not to compare it.
-                    return $"one of {string.Join(", ", strings.Items.Select(i => JsonSerializer.Serialize(i.Text)))} ({strings.Match.ToString().ToLowerInvariant()})";
-#pragma warning restore CA1308
+                    return $"one of {string.Join(", ", strings.Items.Select(i => JsonSerializer.Serialize(i.Text)))} ({IrWireNames.Of(strings.Match)})";
                 edge("value " + match.Text);
             }
 
@@ -630,12 +628,11 @@ public static partial class IrValidator
     private static string Bare(string text) => text.Replace("\0", "", StringComparison.Ordinal).TrimEnd(' ');
 
     /// <summary>
-    /// A string's canonical form under the document's fold <paramref name="name"/>, as the IR README defines it: drop the ignored
-    /// code units, put each class's name for its units, keep the rest, then drop trailing spaces.
+    /// A string's canonical form under the set's <paramref name="fold"/>, as the IR README defines it: drop the ignored code units, put
+    /// each class's name for its units, keep the rest, then drop trailing spaces.
     /// </summary>
-    private static string Canonical(IReadOnlyDictionary<string, IrFold>? folds, string? name, string text)
+    private static string Canonical(IrFold fold, string text)
     {
-        var fold = name is not null && folds?.GetValueOrDefault(name) is { } found ? found : throw new InvalidOperationException($"No fold {name} in the document.");
         var form = new StringBuilder();
         foreach (var unit in text.Where(u => !fold.Ignored.Contains(u, StringComparison.Ordinal)))
             form.Append(fold.Classes.FirstOrDefault(c => c.Value.Contains(unit, StringComparison.Ordinal)).Key ?? unit.ToString());

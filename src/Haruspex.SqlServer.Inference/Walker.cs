@@ -24,6 +24,9 @@ namespace Haruspex.SqlServer.Inference;
 /// </remarks>
 internal sealed partial class Walker
 {
+    // How the database compares names, for the targets of writes.
+    private readonly NameComparison collation;
+
     private readonly Binder binder;
     private readonly SourceSpan source;
 
@@ -67,6 +70,7 @@ internal sealed partial class Walker
         bool keepsText = false)
     {
         this.keepsText = keepsText;
+        collation = model.Names;
         binder = summaries.Bindings.For(source, search);
         this.source = source;
         this.uses = uses;

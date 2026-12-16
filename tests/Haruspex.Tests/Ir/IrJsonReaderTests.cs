@@ -452,6 +452,68 @@ public partial class IrJsonReaderTests
     public void A_set_that_is_not_canonical_with_a_fold_is_refused() =>
         Assert.EndsWith(".values.fold", Refused(json => StateValues(json)["match"] = "collation").Path, StringComparison.Ordinal);
 
+    [Theory]
+    [InlineData("exact")]
+    [InlineData("collation")]
+    [InlineData("padded")]
+    public void A_fold_beside_each_match_that_is_not_canonical_is_refused_with_the_rule(string match)
+    {
+        var e = Refused(json => StateValues(json)["match"] = match);
+
+        Assert.EndsWith(".values.fold", e.Path, StringComparison.Ordinal);
+        Assert.EndsWith("names the fold of a canonical value set, and is there exactly when the match is canonical.", e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_canonical_set_without_its_fold_is_refused_with_the_rule() =>
+        Assert.EndsWith("names the fold of a canonical value set, and is there exactly when the match is canonical.", Refused(json => StateValues(json).Remove("fold")).Message, StringComparison.Ordinal);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Latin1_General_100_CS_AS.codepage")]
+    public void A_fold_name_that_names_nothing_is_refused_by_its_name(string name)
+    {
+        var e = Refused(json => StateValues(json)["fold"] = name);
+
+        Assert.EndsWith(".values.fold", e.Path, StringComparison.Ordinal);
+        Assert.EndsWith($"is \"{name}\", which names no fold in $.folds.", e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_fold_that_is_not_text_is_refused_before_the_match_is_checked() =>
+        Assert.EndsWith(".values.fold", Refused(json => StateValues(json)["fold"] = 7).Path, StringComparison.Ordinal);
+
+    [Fact]
+    public void A_fold_no_set_names_is_refused_since_it_would_not_be_written_back()
+    {
+        var e = Refused(json => json["folds"]!["Aaa_unused.codepage"] = JsonNode.Parse("""{ "ignored": "", "classes": {} }"""));
+
+        Assert.Equal("$.folds[\"Aaa_unused.codepage\"]", e.Path);
+        Assert.EndsWith("is named by no canonical value set: folds holds exactly the folds the sets name.", e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_fold_left_behind_when_its_set_is_made_exact_is_refused()
+    {
+        var e = Refused(json =>
+        {
+            StateValues(json)["match"] = "exact";
+            StateValues(json).Remove("fold");
+        });
+
+        Assert.Equal("$.folds[\"Latin1_General_100_CI_AS.codepage\"]", e.Path);
+    }
+
+    [Fact]
+    public void A_set_read_back_carries_the_fold_the_folds_hold_under_its_name()
+    {
+        var read = IrJsonReader.Read(IrJsonWriter.Write(IrSamples.Everything));
+        var state = read.Types["OrderRow"].Fields.Single(f => f.Name == "state").Type;
+
+        var match = Assert.IsType<IrCanonicalMatch>(Assert.IsType<IrScalar>(state).Facets!.Values!.Match);
+        Assert.Equal(IrDocumentFolds.Of(IrSamples.Everything)[match.FoldName], match.Fold);
+    }
+
     [Fact]
     public void A_fold_the_folds_lack_is_refused()
     {

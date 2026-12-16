@@ -22,7 +22,7 @@ internal sealed partial class Typer
             return pieces;
         if (value.IsLiveJson && value.Shape is not UnknownShape)
             return [new JsonPiece(value.Shape)];
-        if (!value.IsLiveJson && value.Shape is ScalarShape { Type.Facets.Values: { Match: IrValueMatch.Exact } set } && set.Items.All(v => v.IsString && v.Text.All(NeedsNoEscape)))
+        if (!value.IsLiveJson && value.Shape is ScalarShape { Type.Facets.Values: { Match: IrExactMatch } set } && set.Items.All(v => v.IsString && v.Text.All(NeedsNoEscape)))
             return [new SafeTextPiece(value.Shape, $"{Text(expression)} is written into the brackets as text, outside quotes", At(expression))];
         return [new OpaquePiece(Text(expression), At(expression))];
     }

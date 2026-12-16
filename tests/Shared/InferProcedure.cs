@@ -38,6 +38,21 @@ internal static class InferProcedure
     }
 
     /// <summary>
+    /// As <c>Infer</c>, of a folder whose config file declares the database's collation <paramref name="collation"/>, as a project
+    /// that names it does; null for none.
+    /// </summary>
+    public static IrDocument InferUnder(string? collation, string include, params (string File, string Sql)[] files)
+    {
+        using var dir = new TempDirectory();
+        foreach (var (file, sql) in files)
+            dir.File(file, sql);
+
+        var project = SqlProject.Load(dir.Path, collation);
+        Assert.True(project.Diagnostics.Count == 0, string.Join("\n", project.Diagnostics));
+        return project.Infer(project.Select([ObjectPattern.Parse(include)]).Procedures, HaruspexConfig.None(".")).Expected();
+    }
+
+    /// <summary>
     /// As <c>Infer</c>, of every procedure in a <c>.sqlproj</c> whose <c>CompatibilityMode</c> is <paramref name="level"/>: a
     /// folder of scripts gives no level.
     /// </summary>
