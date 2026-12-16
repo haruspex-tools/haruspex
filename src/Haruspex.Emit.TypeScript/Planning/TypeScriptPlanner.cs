@@ -56,6 +56,8 @@ internal static class TypeScriptPlanner
                 refusals.Add(TypeScriptCodes.SetNameUnusable.At(null, $"A result set of {obj.Id} is named {set}, which as a key of an object sets its prototype rather than adding a key; rename the set."));
             foreach (var parameter in obj.Parameters.Where(p => TypeScriptNames.IsUnusableKey(TypeScriptModuleNames.Key(p))))
                 refusals.Add(TypeScriptCodes.KeyUnusable.At(null, $"{obj.Id} has a parameter named {parameter.Name}, which as a key of its parameters' object the schema never checks and an object literal can't hold; rename the parameter."));
+            foreach (var parameter in obj.Parameters.Where(p => MayBeAbsent(p) && TypeScriptNames.IsInheritedMember(TypeScriptModuleNames.Key(p)) && !TypeScriptNames.IsUnusableKey(TypeScriptModuleNames.Key(p))))
+                refusals.Add(TypeScriptCodes.LeftOutKeyInherited.At(null, $"{obj.Id} has a parameter named {parameter.Name}, which may be left out, and every object inherits a member of that name, so a call that leaves it out is checked as if it gave that member; rename the parameter."));
             // A table type's row is sent, and is only scalars (the reader holds a document to both), so it is declared as it is,
             // once, before the first procedure that takes it.
             foreach (var row in obj.Parameters.SelectMany(p => IrTypeTree.References(p.Type)).Where(n => !declared.Contains(n)).Distinct())
@@ -195,6 +197,19 @@ internal static class TypeScriptPlanner
         if (type.Fields.FirstOrDefault(f => f.Name is { } key && TypeScriptNames.IsUnusableKey(key)) is { } field)
             refusals.Add(TypeScriptCodes.KeyUnusable.At(null, $"The type {name}, {reachedBy}, has a key named {field.Name}, which the schema never checks and an object literal can't hold; name it otherwise in the SQL."));
     }
+
+    /// <summary>
+    /// Whether a parameter's key may be absent from the parameters' object: one with a default, an <c>OUTPUT</c> one and a
+    /// table-valued one are optional keys of its schema.
+    /// </summary>
+    /// <remarks>
+    /// An absent key named as a member of <c>Object.prototype</c> reads that member, and Zod and Valibot each check it as the value
+    /// given, so leaving the parameter out is refused ("expected number, received function"), even from a copy with no prototype,
+    /// since what either returns has one again. The function's guards read the key the same way. A parameter that must be given is
+    /// an own key of every object the schema accepts, so its name is ordinary
+    /// (docs/decisions/0092-a-key-named-proto-is-refused-by-the-typescript-emitters.md).
+    /// </remarks>
+    private static bool MayBeAbsent(IrParameter parameter) => parameter.MayBeLeftOut || parameter.IsOutput || parameter.TableType is not null;
 
     /// <summary>
     /// A row's schema checks the row the mssql driver builds, which reads each column's name on the row before writing it, to
