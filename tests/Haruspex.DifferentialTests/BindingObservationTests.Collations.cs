@@ -99,6 +99,10 @@ public partial class BindingObservationTests
     // It repeats whatever comes before it, a character that stands for an ASCII one included (r2-review's cases).
     [InlineData("Latin1_General_100_CI_AS", "SELECT d.aa FROM (SELECT 1 AS [ａー]) AS d;", "1")]
     [InlineData("Latin1_General_100_CI_AI", "SELECT d.ee FROM (SELECT 1 AS [éー]) AS d;", "1")]
+    // Each of two marks in a row repeats the character before it (r2-review's cases).
+    [InlineData("Latin1_General_100_CI_AS", "SELECT d.aaa FROM (SELECT 1 AS [aーー]) AS d;", "1")]
+    [InlineData("Latin1_General_100_CI_AS", "SELECT d.aa FROM (SELECT 1 AS [aーー]) AS d;", "! 207")]
+    [InlineData("Latin1_General_100_CI_AI", "SELECT d.aaa FROM (SELECT 1 AS [a々ー]) AS d;", "1")]
     [InlineData("Latin1_General_CI_AS", "SELECT d.ab FROM (SELECT 1 AS [a\U0001F600b]) AS d;", "1")]
     public async Task A_name_the_database_decides_is_compared_by_its_collations_rules(string collation, string query, string outcome) =>
         Assert.Equal(outcome, await OnCollation(collation, query, Spellings));

@@ -233,19 +233,27 @@ public sealed partial class NameComparison
     /// any characters; each other one a character outside ASCII followed by a run of them. But a character of
     /// <see cref="MayCombineWithAscii"/> next to an ASCII one, or to one that may stand for ASCII, may make one letter with it (a
     /// contraction: <c>k°</c> is <c>k</c> under <c>Tamazight_100_CI_AI</c>) or repeat it (<c>ａー</c> is <c>aa</c> under
-    /// <c>Latin1_General_100_CI_AS</c>, the full-width <c>ａ</c> being <c>a</c>), so both are then a run of any characters.
+    /// <c>Latin1_General_100_CI_AS</c>, the full-width <c>ａ</c> being <c>a</c>), so both are then a run of any characters, and one
+    /// so loosened loosens such a character next to it in turn.
     /// </summary>
     private static List<Step> Pattern(ReadOnlySpan<char> name)
     {
+        // A character loosened may stand for ASCII in turn, so a run of such characters loosens one after another (aーー is aaa):
+        // repeated until nothing changes.
         var loose = new bool[name.Length];
-        for (var i = 0; i < name.Length; i++)
+        for (var changed = true; changed;)
         {
-            if (Settled(name[i]) || !Combines(name[i]))
-                continue;
-            if (i > 0 && MayBeAscii(name[i - 1]))
-                loose[i] = loose[i - 1] = true;
-            if (i + 1 < name.Length && MayBeAscii(name[i + 1]))
-                loose[i] = loose[i + 1] = true;
+            changed = false;
+            for (var i = 0; i < name.Length; i++)
+            {
+                if (loose[i] || Settled(name[i]) || !Combines(name[i]))
+                    continue;
+                foreach (var j in (int[])[i - 1, i + 1])
+                {
+                    if (j >= 0 && j < name.Length && (loose[j] || MayBeAscii(name[j])))
+                        loose[i] = loose[j] = changed = true;
+                }
+            }
         }
 
         var steps = new List<Step>(name.Length);

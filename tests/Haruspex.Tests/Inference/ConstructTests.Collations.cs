@@ -159,6 +159,20 @@ public partial class ConstructTests
         Assert.IsType<IrUnknownType>(Assert.Single(Fields(doc)).Type);
     }
 
+    [Fact]
+    public void Two_long_vowel_marks_in_a_row_may_each_repeat_the_letter_before_them()
+    {
+        // Under Latin1_General_100_CI_AS each ー repeats the character before it, so [aーー] is aaa and the inner aaa is read
+        // (observed, r2-review's case).
+        var doc = InferProcedure.InferUnder(
+            "Latin1_General_100_CI_AS",
+            "*.*",
+            ("tables.sql", "CREATE TABLE dbo.lo ([aーー] int NOT NULL);\nGO\nCREATE TABLE dbo.li (aaa varchar(11) NOT NULL);"),
+            ("p.sql", "CREATE PROCEDURE dbo.p3 AS SELECT (SELECT TOP (1) [aーー] FROM dbo.li) AS v FROM dbo.lo;"));
+
+        Assert.IsType<IrUnknownType>(Assert.Single(Fields(doc)).Type);
+    }
+
     private const string InSchemaOrDbo = "CREATE PROCEDURE sales.p AS SELECT total FROM Orders;";
 
     [Fact]
