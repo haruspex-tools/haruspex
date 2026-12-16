@@ -195,7 +195,7 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
     /// <param name="text">Whether a number arrives as its text.</param>
     private static TypeExpression? Exact(IrScalar scalar, bool strings, bool text = false)
     {
-        if (scalar.Facets?.Values is not { Match: IrValueMatch.Exact } set || !set.Items.All(i => i.IsString == strings))
+        if (scalar.Facets?.Values is not { Match: IrExactMatch } set || !set.Items.All(i => i.IsString == strings))
             return null;
         return set.Items.Count == 0
             ? new Keyword("never")

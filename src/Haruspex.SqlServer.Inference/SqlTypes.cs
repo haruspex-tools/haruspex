@@ -226,11 +226,13 @@ internal static class SqlTypes
         {
             ValueComparison.Exact => IrValueMatch.Exact,
             ValueComparison.Padded => IrValueMatch.Padded,
-            ValueComparison.Canonical => IrValueMatch.Canonical,
+            // A canonical set's fold is observed from the server (ValueComparison.Canonical), and the match carries it.
+            ValueComparison.Canonical => values.Fold is { } fold
+                ? new IrCanonicalMatch(fold.Name, Fold(fold))
+                : throw new InvalidOperationException("A value set compared by canonical form has no fold."),
             _ => IrValueMatch.Collation,
         },
-        [.. values.From.Select(Source)],
-        values.Fold?.Name);
+        [.. values.From.Select(Source)]);
 
     /// <summary>A fold as the IR holds it.</summary>
     public static IrFold Fold(CollationFold fold) => new(fold.Ignored, fold.Classes);

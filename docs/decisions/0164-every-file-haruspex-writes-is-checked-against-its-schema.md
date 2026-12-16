@@ -94,8 +94,9 @@ refused, the nearer the message is to the code that made it. The IR's records go
   (`IrReasonRules`, `IrRecordRulesTests`).
 - **A rule across two properties isn't checked as a record is built.** A `with` sets properties one at a time, and the code that
   combines two databases or applies an override sets two that must agree in one `with` (`IrParameter.HasDefault` and its NULL argument's
-  `IrNullRefused.DefaultRefused`, a value set's `IrValueSet.Match` and `IrValueSet.Fold`), so a check in either setter would refuse a
-  state on its way to a correct one. These are left to the check when the file is written, which the table below says covers each.
+  `IrNullRefused.DefaultRefused`), so a check in either setter would refuse a state on its way to a correct one. These are left
+  to the check when the file is written, which the table below says covers each. A value set's match and fold were another such
+  pair, until the match carried its fold.
   Two of them the file had no place for, since the other field made one moot, and the IR's writer refused those itself; a
   parameter's NULL argument is now one value of three cases, which can't hold either, so the writer's own check is gone. A
   record that can't hold the rest is a matter for types written to hold only what the schema allows, below.
@@ -105,9 +106,9 @@ refused, the nearer the message is to the code that made it. The IR's records go
 | a parameter's `acceptedBecause` beside `refusedBy` | refuses it (`not` both `refusesNull` and `acceptedBecause`) | can't be built: a parameter's NULL argument is one of `IrNullUntested`, `IrNullAccepted` and `IrNullRefused`, and only an acceptance holds reasons |
 | `defaultRefused` without `refusedBy` | refuses it (`dependentRequired`) | can't be built: only a refusal holds `IrNullRefused.DefaultRefused` |
 | `defaultRefused` without `hasDefault` | refuses it (`dependentSchemas`: `hasDefault` true) | refused when written (HAR6045) |
-| a value set's `fold` with a match that isn't `canonical` | refuses it (the match's branches) | refused when written |
-| a `canonical` match without a `fold` | refuses it | refused when written |
-| a fold that names no fold in `folds` | can't say it | refused by the reader only: one of the IR README's rules only the reader checks (a gap) |
+| a value set's `fold` with a match that isn't `canonical` | refuses it (the match's branches) | can't be built: only `IrCanonicalMatch` holds a fold ([decision 0165](0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md)) |
+| a `canonical` match without a `fold` | refuses it | can't be built: `IrCanonicalMatch` requires its fold |
+| a fold that names no fold in `folds` | can't say it | can't be built: the match carries the fold itself, and the writer writes `folds` from the matches (`IrDocumentFolds`); two different folds under one name are refused when written |
 | a combined field with neither side | refuses it (`sides`: at least one property) | can't be built: `IrFieldSides` is the baseline's side alone, the candidate's alone or both ([decision 0165](0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md)) |
 | an object that names some of its result sets and not others | refuses it (named all or none) | refused when written |
 | a field that is `unnamed` outside a rowset's row | can't say it | refused by the reader only (a gap) |

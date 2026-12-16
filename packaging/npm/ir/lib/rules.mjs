@@ -57,8 +57,10 @@ function namedOnce(document) {
   }
 }
 
-/** Every reference names a type, and every fold a fold. @param {IrDocument} document */
+/** Every reference names a type, every fold a fold, and every fold is named by a set. @param {IrDocument} document */
 function namesResolve(document) {
+  /** @type {Set<string>} */
+  const named = new Set();
   /** @param {IrType} type @param {string} path */
   const check = (type, path) => {
     if ("ref" in type) {
@@ -68,6 +70,7 @@ function namesResolve(document) {
     if ("values" in type && type.kind !== "record" && type.values?.fold !== undefined && !Object.hasOwn(document.folds, type.values.fold)) {
       refuse(`${path}.values.fold`, `is ${quoted(type.values.fold)}, which names no fold in $.folds.`);
     }
+    if ("values" in type && type.kind !== "record" && type.values?.fold !== undefined) named.add(type.values.fold);
     for (const child of children(type)) check(child.type, path + stepTo(child));
   };
   for (const [i, object] of document.objects.entries()) {
@@ -84,6 +87,10 @@ function namesResolve(document) {
   }
   for (const [key, type] of Object.entries(document.tableTypes ?? {})) {
     for (const [i, column] of type.columns.entries()) if (column.type !== undefined) check(column.type, `$.tableTypes${pathKey(key)}.columns[${i}].type`);
+  }
+  // The table holds exactly the folds the sets name, as haruspex writes it: one no set names wouldn't be written back.
+  for (const name of Object.keys(document.folds).sort()) {
+    if (!named.has(name)) refuse(`$.folds${pathKey(name)}`, "is named by no canonical value set: folds holds exactly the folds the sets name.");
   }
 }
 

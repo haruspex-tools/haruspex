@@ -96,17 +96,19 @@ public sealed partial class Binder
                 var columnList = cte.Columns.Select(c => c.Value).ToList();
                 CommonTable symbol;
                 BoundQuery query;
-                if (DmlTarget.NamesRead(cte.QueryExpression).Any(n => IsOnePart(n) && n.BaseIdentifier.Value.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                // A name the collation only may take for the CTE's own counts: it is then in scope, and the reference is read as
+                // one that may be the CTE (NameEnvironment.MayBeCtes).
+                if (DmlTarget.NamesRead(cte.QueryExpression).Any(n => IsOnePart(n) && Model.Names.Compare(n.BaseIdentifier.Value, name) != NameMatch.Different))
                 {
                     // Its columns are its anchor's, the first query of its UNION ALL, read before the CTE is in scope.
                     var anchor = Bind(FirstQuery(cte.QueryExpression), null, inForce);
-                    symbol = new CommonTable(cte, anchor.Listed(columnList), IsRecursive: true);
+                    symbol = new CommonTable(cte, anchor.Listed(columnList, Model.Names), IsRecursive: true);
                     query = Bind(cte.QueryExpression, null, inForce.WithCte(symbol));
                 }
                 else
                 {
                     query = Bind(cte.QueryExpression, null, inForce);
-                    symbol = new CommonTable(cte, query.Listed(columnList), IsRecursive: false);
+                    symbol = new CommonTable(cte, query.Listed(columnList, Model.Names), IsRecursive: false);
                 }
 
                 ctes.Add(new BoundCommonTable(symbol, query));
@@ -159,7 +161,7 @@ public sealed partial class Binder
     /// </remarks>
     /// <param name="column">The column.</param>
     /// <param name="scope">The scope of the query whose select list it is in.</param>
-    public static string? ColumnName(SelectScalarExpression column, QueryScope scope)
+    public string? ColumnName(SelectScalarExpression column, QueryScope scope)
     {
         ArgumentNullException.ThrowIfNull(column);
         ArgumentNullException.ThrowIfNull(scope);
@@ -220,7 +222,7 @@ public sealed partial class Binder
     /// sources could mean (209), and one of a table without an identity column (207) (observed:
     /// Identity_of_two_tables_or_of_none_is_refused).
     /// </summary>
-    private static Column? IdentityOf(ColumnReferenceExpression identity, QueryScope scope)
+    private Column? IdentityOf(ColumnReferenceExpression identity, QueryScope scope)
     {
         static Column? Of(BoundSource source) =>
             source.Target is TableTarget { Table: var table } && table.Columns.Where(c => c.IsIdentity).ToList() is [var only] ? only : null;
@@ -229,9 +231,10 @@ public sealed partial class Binder
         {
             for (var s = scope; s is not null; s = s.Parent)
             {
+                // A source the collation only may take for the qualifier gives no claim: another further out may be the one.
                 var named = SourcesNamedBy([.. qualifier], s.Sources);
                 if (named.Count > 0)
-                    return named is [var one] ? Of(one) : null;
+                    return named is [{ Match: NameMatch.Same } one] ? Of(one.Source) : null;
             }
 
             return null;
@@ -293,10 +296,13 @@ public sealed partial class Binder
                 return Unexpanded(BindingProblemKind.UnsupportedStar, $"{text}.* names its database, which is not modelled yet.", star);
 
             // By alias, table name or full name, as a column's qualifier (observed: An_alias_hides_a_tables_full_name, Msg 107).
+            // One the collation takes for the qualifier, or else the one it may take for it: if that one isn't, the star fails.
             var named = SourcesNamedBy([.. qualifier.Identifiers], scope.Sources);
-            if (named.Count != 1)
+            var surely = named.Where(n => n.Match == NameMatch.Same).ToList();
+            var chosen = surely.Count > 0 ? surely : named;
+            if (chosen.Count != 1)
                 return Unexpanded(BindingProblemKind.UnresolvedColumn, $"{text}.* names no one source of this query.", star);
-            sources = named;
+            sources = [chosen[0].Source];
         }
 
         return Columns(sources, star);
@@ -342,7 +348,7 @@ public sealed partial class Binder
 
         // A star reads every column, so one whose name another's differs from only in case is unknown, as a reference to it is.
         StarColumn Column(string name, IEnumerable<string> all, string relation, Func<Resolution> bound) =>
-            new(name, CaseVariants(all, name) is { } variants ? InCase(relation, variants, At(star)) : bound());
+            new(name, all.Where(c => Model.Names.Compare(c, name) == NameMatch.Same).ToList() is { Count: > 1 } variants ? InCase(relation, variants, At(star), Model.Names) : bound());
     }
 
     /// <summary>

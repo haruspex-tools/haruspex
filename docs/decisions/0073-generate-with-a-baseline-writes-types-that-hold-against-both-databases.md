@@ -10,9 +10,11 @@ Values flow two ways, and each is combined in its own direction, as
 
 - **Results widen.** Each takes the widest type both databases allow, merged into one object type rather than given as
   alternatives: a key only one returns may be left out; a value is nullable if either's is; a length, a range, digits and a value
-  set are the larger; integers of two sizes the wider; a trailing result set only one returns may be missing (`not-in-both`, so its
-  function doesn't count on it); a value of another kind is a union of both; a fact only one side has is dropped. A key that went
-  with another that appeared in the same type is a warning, a possible rename (HAR6034): the combined type has both.
+  set are the larger; integers of two sizes the wider; a trailing result set only one returns may be missing (`not-in-both`, so
+  its function doesn't count on it); a value of another kind is a union of both; a fact only one side has is dropped. A value set
+  compared under a fold the two documents hold differently behind one name, as two versions of haruspex may observe one
+  collation, is dropped too, and the procedure kept: without it the result claims nothing of its values. A key that went with
+  another that appeared in the same type is a warning, a possible rename (HAR6034): the combined type has both.
 - **Parameters narrow.** The function sends only what both procedures take: a parameter only one has is left out while it has a
   default there; a type is the narrower of the two (a shorter length, a smaller integer, a tighter range, the common values, and
   for two decimals neither of which holds the other, the fewer places on each side of the point: `decimal(9,3)` and

@@ -154,7 +154,7 @@ public static partial class IrCombination
                 // Both documents are read with one config file, so the candidate's declarations are the application's.
                 Declarations = candidate.Declarations,
             };
-            document = UserTypes(document) with { Folds = Folds(document) };
+            document = UserTypes(document);
             return new IrCombined(document, [.. findings.Distinct().OrderBy(f => f.Object, StringComparer.Ordinal)]);
         }
 

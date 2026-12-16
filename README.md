@@ -464,9 +464,12 @@ fails loudly, with an error saying which, rather than reaching the application's
   `ALTER TABLE … CHECK CONSTRAINT`, `CREATE TABLE`, `ALTER FULLTEXT INDEX` or `DROP LOGIN` fires the DDL triggers for it. The project's
   are read; one `ON ALL SERVER` that isn't in the project can't be seen, and what it returns would arrive among the procedure's results
   ([decision 0216](docs/decisions/0216-a-ddl-trigger-counts-where-the-project-has-it.md)). `SELECT name FROM sys.server_triggers` lists any.
-- **Names are matched without case**, as SQL Server matches them under a case-insensitive collation. Under a case-sensitive
-  one the two agree for every project that deploys, unless two names in one namespace differ only in case (`[Code]` and `[code]`
-  in one table): haruspex stops on that with an error rather than take one name for the other
+- **Where the project records no collation, it is one that settles ASCII names one way or the other**, ignoring case or by it,
+  and so is the server's, which no project records. A name is otherwise compared as its collation compares it: the database's
+  for columns and objects, the server's for variables and temporary tables, and only a space at a name's end counts for nothing.
+  A reference the collation may take for more than one name is unknown, naming the collation
+  ([decision 0220](docs/decisions/0220-names-are-compared-as-the-collation-compares-them.md)). Two names in one namespace that
+  differ only in case (`[Code]` and `[code]` in one table) stop the run with an error
   ([decision 0119](docs/decisions/0119-names-that-differ-only-in-case-are-an-error.md)).
 - **In a folder of scripts, a definition is created with `ANSI_NULLS` on**, unless its own script sets it off before it (a
   DACPAC records the setting for each definition, and it is read)

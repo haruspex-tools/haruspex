@@ -57,7 +57,7 @@ public class IrJsonValuesTests
     public void A_value_set_matched_exactly_refuses_any_other_value_and_one_matched_otherwise_can_t_say()
     {
         var exact = new IrValueSet([new IrValue("open", true)], IrValueMatch.Exact, []);
-        var folded = exact with { Match = IrValueMatch.Collation, Fold = "ci" };
+        var folded = exact with { Match = IrValueMatch.Collation };
 
         Assert.Equal(IrJsonAnswer.Yes, Admits("\"open\"", Text(values: exact)));
         Assert.Equal(IrJsonAnswer.No, Admits("\"OPEN\"", Text(values: exact)));

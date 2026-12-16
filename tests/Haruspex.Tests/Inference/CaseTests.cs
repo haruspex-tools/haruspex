@@ -50,7 +50,7 @@ public class CaseTests
 
     /// <summary>The field's exact value set, as <c>a|b</c>, or null when it has none.</summary>
     private static string? Values(IrDocument doc, string name) =>
-        Field(doc, name).Type is IrScalar { Facets.Values: { Match: IrValueMatch.Exact } set }
+        Field(doc, name).Type is IrScalar { Facets.Values: { Match: IrExactMatch } set }
             ? string.Join("|", set.Items.Select(i => i.Text))
             : null;
 

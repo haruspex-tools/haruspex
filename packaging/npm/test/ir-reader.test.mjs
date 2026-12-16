@@ -48,7 +48,8 @@ test("a bound keeps its sign and its last zeros, and a count is a number", () =>
 });
 
 test("a key named __proto__ is a key", () => {
-  const document = ir.readIr(documentOf(field("id", '{"kind":"boolean"}')).replace('"folds":{}', '"folds":{"__proto__":{"ignored":"","classes":{"__proto__":"a"}}}'));
+  const folded = '{"kind":"string","values":{"match":"canonical","items":["a"],"from":[{"check":"a.sql:1:1"}],"fold":"__proto__"}}';
+  const document = ir.readIr(documentOf(field("id", folded)).replace('"folds":{}', '"folds":{"__proto__":{"ignored":"","classes":{"__proto__":"a"}}}'));
   assert.deepEqual(Object.keys(document.folds), ["__proto__"]);
   assert.equal(Object.getPrototypeOf(document.folds), Object.prototype);
 });

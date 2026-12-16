@@ -102,7 +102,7 @@ public class IrWireNamesTests
     [Fact]
     public void Value_matches_keep_their_names() => Assert.Equal(
         ["exact", "collation", "padded", "canonical"],
-        Names<IrValueMatch>(IrWireNames.Of));
+        Names<IrValueMatchName>(IrWireNames.Of));
 
     [Fact]
     public void An_unknown_byte_encoding_has_no_name_since_the_writer_leaves_it_out() =>

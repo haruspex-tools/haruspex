@@ -136,7 +136,7 @@ public class OtherDatabasesTests
         Assert.Equal("decimal(9,2)", Scalar(doc, "fee").Sql);
         var state = Scalar(doc, "state").Facets!.Values!;
         Assert.Equal(["due", "paid"], state.Items.Select(v => v.Text));
-        Assert.Equal((IrValueMatch.Canonical, "SQL_Latin1_General_CP1_CI_AS.codepage"), (state.Match, state.Fold));
+        Assert.Equal("SQL_Latin1_General_CP1_CI_AS.codepage", Assert.IsType<IrCanonicalMatch>(state.Match).FoldName);
     }
 
     [Fact]

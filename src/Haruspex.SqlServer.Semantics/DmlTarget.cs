@@ -1,4 +1,5 @@
 using Haruspex.Collections;
+using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
@@ -25,26 +26,47 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
     /// The target of a write: <paramref name="target"/> as written, an alias of a source in <paramref name="from"/>
     /// (<c>UPDATE x … FROM t AS x</c>), or a CTE of <paramref name="with"/>.
     /// </summary>
-    public static DmlTarget Of(TableReference target, FromClause? from, WithCtesAndXmlNamespaces? with)
+    /// <remarks>
+    /// An alias or a CTE is the target where the collation surely takes the name for it. Where it only may, the target is each
+    /// it may be and the name itself, which is more than the write changes and so claims less.
+    /// </remarks>
+    /// <param name="target">The target as written.</param>
+    /// <param name="from">The write's FROM, if it has one.</param>
+    /// <param name="with">The write's CTEs, if it has any.</param>
+    /// <param name="names">How the database compares names.</param>
+    public static DmlTarget Of(TableReference target, FromClause? from, WithCtesAndXmlNamespaces? with, NameComparison names)
     {
         ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(names);
         var objects = new List<SchemaObjectName>();
         var temps = new List<LocalName>();
         LocalName? direct = null;
         string? unmodelled = null;
         SchemaObjectName? namedObject = null;
-        // A WITH that names a CTE twice is refused by the server, so nothing such a write aims at is modelled; the lookup keeps the
-        // first, so that building it can't fail. With no collation here, a pair that differs only in case is taken as one that may
-        // be the same, and its readers, which have the collation, say which it is.
-        var ctes = new Dictionary<string, CommonTableExpression>(StringComparer.OrdinalIgnoreCase);
-        foreach (var cte in with?.CommonTableExpressions ?? [])
-            ctes.TryAdd(cte.ExpressionName.Value, cte);
+        // A WITH that names a CTE twice is refused by the server, so nothing such a write aims at is modelled.
         if (CommonTables.Repeated(with, collation: null) is var (repeated, _))
             unmodelled = $"A write whose WITH names the CTE {repeated.ExpressionName.Value} after one whose name it may share is not modelled.";
-        Resolve(target, aliases: true, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        var ctes = with?.CommonTableExpressions.ToList() ?? [];
+        Resolve(target, aliases: true, []);
         return new DmlTarget([.. objects], [.. temps], direct, unmodelled) { Named = objects.Count == 1 && temps.Count == 0 && direct is null ? namedObject : null };
 
-        void Resolve(TableReference reference, bool aliases, HashSet<string> seen)
+        // The CTEs a name surely means, or else every one it may mean, and whether it may mean none of them.
+        (List<CommonTableExpression> Ctes, bool OrNone) CtesNamed(string one)
+        {
+            var same = ctes.Where(c => names.Compare(c.ExpressionName.Value, one) == NameMatch.Same).ToList();
+            return same.Count > 0 ? (same, false) : ([.. ctes.Where(c => names.Compare(c.ExpressionName.Value, one) == NameMatch.Unsure)], true);
+        }
+
+        void ReadCtes(List<CommonTableExpression> named, HashSet<CommonTableExpression> seen)
+        {
+            foreach (var cte in named)
+            {
+                if (seen.Add(cte))
+                    Read(cte.QueryExpression, seen);
+            }
+        }
+
+        void Resolve(TableReference reference, bool aliases, HashSet<CommonTableExpression> seen)
         {
             switch (reference)
             {
@@ -61,19 +83,23 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
                     var one = name.BaseIdentifier.Value;
 
                     // UPDATE x … FROM t AS x: the target is the source of that alias. A source without an alias is its own name.
-                    if (aliases && from is not null && Sources(from.TableReferences).FirstOrDefault(s => one.Equals(Alias(s), StringComparison.OrdinalIgnoreCase)) is { } aliased
-                        && !ReferenceEquals(aliased, named))
+                    if (aliases && from is not null)
                     {
-                        Resolve(aliased, aliases: false, seen);
-                        break;
+                        var sources = Sources(from.TableReferences).Where(s => !ReferenceEquals(s, named)).ToList();
+                        if (sources.FirstOrDefault(s => Alias(s) is { } alias && names.Compare(alias, one) == NameMatch.Same) is { } aliased)
+                        {
+                            Resolve(aliased, aliases: false, seen);
+                            break;
+                        }
+
+                        foreach (var mayBe in sources.Where(s => Alias(s) is { } alias && names.Compare(alias, one) == NameMatch.Unsure))
+                            Resolve(mayBe, aliases: false, seen);
                     }
 
-                    if (ctes.TryGetValue(one, out var cte))
-                    {
-                        if (seen.Add(one))
-                            Read(cte.QueryExpression, seen);
+                    var (mayMean, orNone) = CtesNamed(one);
+                    ReadCtes(mayMean, seen);
+                    if (!orNone)
                         break;
-                    }
 
                     if (Binder.Temporary(name) is { } temporary)
                     {
@@ -100,17 +126,19 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
         }
 
         // Every table a CTE's or derived table's query names: one of them is the table the write changes underneath.
-        void Read(QueryExpression query, HashSet<string> seen)
+        void Read(QueryExpression query, HashSet<CommonTableExpression> seen)
         {
             foreach (var name in NamesRead(query))
             {
-                var one = name.BaseIdentifier.Value;
-                if (name is { SchemaIdentifier: null, DatabaseIdentifier: null, ServerIdentifier: null } && ctes.TryGetValue(one, out var cte))
+                if (name is { SchemaIdentifier: null, DatabaseIdentifier: null, ServerIdentifier: null })
                 {
-                    if (seen.Add(one))
-                        Read(cte.QueryExpression, seen);
+                    var (mayMean, orNone) = CtesNamed(name.BaseIdentifier.Value);
+                    ReadCtes(mayMean, seen);
+                    if (!orNone)
+                        continue;
                 }
-                else if (Binder.Temporary(name) is { } temporary)
+
+                if (Binder.Temporary(name) is { } temporary)
                 {
                     temps.Add(temporary);
                 }
@@ -205,11 +233,13 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
     /// view may change underneath, more than it does (which only claims less).
     /// </summary>
     /// <param name="query">The view's definition.</param>
-    public static IReadOnlyList<SchemaObjectName> Underneath(SelectStatement query)
+    /// <param name="names">How the database compares names: a name the collation only may take for a CTE counts too.</param>
+    public static IReadOnlyList<SchemaObjectName> Underneath(SelectStatement query, NameComparison names)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var own = query.WithCtesAndXmlNamespaces?.CommonTableExpressions.Select(c => c.ExpressionName.Value).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
-        return [.. NamesRead(query).Where(n => n.SchemaIdentifier is not null || !own.Contains(n.BaseIdentifier.Value))];
+        ArgumentNullException.ThrowIfNull(names);
+        var own = query.WithCtesAndXmlNamespaces?.CommonTableExpressions.Select(c => c.ExpressionName.Value).ToList() ?? [];
+        return [.. NamesRead(query).Where(n => n.SchemaIdentifier is not null || !own.Any(c => names.Compare(c, n.BaseIdentifier.Value) == NameMatch.Same))];
     }
 
     /// <summary>Every table name a fragment reads, at any depth, in the order they are written.</summary>

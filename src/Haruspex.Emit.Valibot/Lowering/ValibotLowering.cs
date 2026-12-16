@@ -27,7 +27,7 @@ internal static class ValibotLowering
         var header = Header(plan.Document.Source, plan.Document.Version, plan.Document.Objects, declarations, LeavesOutNullKeys(plan.Document, placed.SelectMany(p => p.Types)));
         var jsonValue = JsonValueNameOf(plan);
         var usesJsonValue = declarations.SelectMany(d => ValibotParts.Names(d.Schema)).Contains(jsonValue);
-        return new ValibotModule([.. header], plan.Imports, UsesJsonText(declarations), [.. declarations], plan.Document.Folds, UsesMultipleOf(declarations), UsesJsonType(declarations), RefusesJsonType(declarations), EscapesJson(declarations), usesJsonValue ? jsonValue : null, KeepsArraysOut(declarations), usesJsonValue || ChecksPlainObjects(declarations), HoldsRecords(declarations), SendsJson(declarations));
+        return new ValibotModule([.. header], plan.Imports, UsesJsonText(declarations), [.. declarations], IrDocumentFolds.Of(plan.Document), UsesMultipleOf(declarations), UsesJsonType(declarations), RefusesJsonType(declarations), EscapesJson(declarations), usesJsonValue ? jsonValue : null, KeepsArraysOut(declarations), usesJsonValue || ChecksPlainObjects(declarations), HoldsRecords(declarations), SendsJson(declarations));
     }
 
     /// <summary>

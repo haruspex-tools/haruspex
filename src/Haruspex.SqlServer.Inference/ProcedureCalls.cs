@@ -307,7 +307,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
     /// </param>
     private TempChanges Changes(SqlBody body, SourceSpan span, bool firing)
     {
-        var finder = new WriteFinder();
+        var finder = new WriteFinder(model.Names);
         var any = false;
         var followed = new HashSet<ObjectName>();
         var reading = new Queue<(SqlBody Body, SourceSpan Span)>([(body, span)]);
@@ -360,7 +360,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         var calls = false;
         if (model.FindProcedure(name) is { Body: SqlBody { Statements: var body } } procedure)
         {
-            var finder = new WriteFinder();
+            var finder = new WriteFinder(model.Names);
             body.Accept(finder);
             var binder = new Binder(model, procedure.Span, SchemaSearch.Within(procedure));
             calls = finder.Calls.Any(call => binder.BindCall(call) switch
@@ -375,7 +375,7 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
         return calls;
     }
 
-    private sealed class WriteFinder : TSqlFragmentVisitor
+    private sealed class WriteFinder(NameComparison names) : TSqlFragmentVisitor
     {
         public HashSet<LocalName> Tables { get; } = [];
 
@@ -391,14 +391,14 @@ internal sealed class ProcedureCalls(DatabaseModel model, IReadOnlyDictionary<Ob
 
         public override void Visit(RollbackTransactionStatement node) => RollsBack = true;
 
-        public override void Visit(DeleteStatement node) => Add(DmlTarget.Of(node.DeleteSpecification.Target, node.DeleteSpecification.FromClause, node.WithCtesAndXmlNamespaces), changes: false);
+        public override void Visit(DeleteStatement node) => Add(DmlTarget.Of(node.DeleteSpecification.Target, node.DeleteSpecification.FromClause, node.WithCtesAndXmlNamespaces, names), changes: false);
 
         // A write's target as DmlTarget resolves it: directly, or through an alias, a CTE or a derived table.
-        public override void Visit(InsertStatement node) => Add(DmlTarget.Of(node.InsertSpecification.Target, null, node.WithCtesAndXmlNamespaces));
+        public override void Visit(InsertStatement node) => Add(DmlTarget.Of(node.InsertSpecification.Target, null, node.WithCtesAndXmlNamespaces, names));
 
-        public override void Visit(UpdateStatement node) => Add(DmlTarget.Of(node.UpdateSpecification.Target, node.UpdateSpecification.FromClause, node.WithCtesAndXmlNamespaces));
+        public override void Visit(UpdateStatement node) => Add(DmlTarget.Of(node.UpdateSpecification.Target, node.UpdateSpecification.FromClause, node.WithCtesAndXmlNamespaces, names));
 
-        public override void Visit(MergeStatement node) => Add(DmlTarget.Of(node.MergeSpecification.Target, null, node.WithCtesAndXmlNamespaces));
+        public override void Visit(MergeStatement node) => Add(DmlTarget.Of(node.MergeSpecification.Target, null, node.WithCtesAndXmlNamespaces, names));
 
         public override void Visit(OutputIntoClause node) => Add(node.IntoTable);
 

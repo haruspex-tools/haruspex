@@ -1,4 +1,5 @@
 using Haruspex.Collections;
+using Haruspex.SqlServer.Model;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace Haruspex.SqlServer.Semantics;
@@ -42,16 +43,20 @@ public abstract record BoundQuery
     /// <summary>
     /// The names of a relation over this query: <paramref name="columnList"/> when there is one, else <see cref="Names"/>; null
     /// when they can't be listed, as SQL Server refuses a relation whose columns are not each named once (8155, 4506) or a
-    /// column list of another length (8158).
+    /// column list of another length (8158). Two names count as one where the collation surely takes one for the other; where it
+    /// only may, the relation exists only in a database that tells them apart, and is listed as that one reads it.
     /// </summary>
     /// <param name="columnList">The relation's own column list, empty when it has none.</param>
-    public EquatableArray<string>? Listed(IReadOnlyList<string> columnList)
+    /// <param name="compared">How the database compares names.</param>
+    public EquatableArray<string>? Listed(IReadOnlyList<string> columnList, NameComparison compared)
     {
         ArgumentNullException.ThrowIfNull(columnList);
+        ArgumentNullException.ThrowIfNull(compared);
         if (Names is not { } names)
             return null;
         var listed = columnList.Count > 0 ? [.. columnList] : names;
-        if (listed.Count != names.Count || listed.Any(string.IsNullOrEmpty) || listed.Distinct(StringComparer.OrdinalIgnoreCase).Count() != listed.Count)
+        var twice = listed.Select((a, i) => a is not null && listed.Skip(i + 1).Any(b => b is not null && compared.Compare(a, b) == NameMatch.Same));
+        if (listed.Count != names.Count || listed.Any(string.IsNullOrEmpty) || twice.Any(t => t))
             return null;
         return [.. listed.OfType<string>()];
     }

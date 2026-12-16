@@ -202,13 +202,22 @@ public static class IrWireNames
     };
 
     /// <summary>How a value set's items are compared (<c>match</c>).</summary>
-    public static string Of(IrValueMatch value) => value switch
+    public static string Of(IrValueMatchName value) => value switch
     {
-        IrValueMatch.Exact => "exact",
-        IrValueMatch.Collation => "collation",
-        IrValueMatch.Padded => "padded",
-        IrValueMatch.Canonical => "canonical",
+        IrValueMatchName.Exact => "exact",
+        IrValueMatchName.Collation => "collation",
+        IrValueMatchName.Padded => "padded",
+        IrValueMatchName.Canonical => "canonical",
     };
+
+    /// <summary>The name of a value set's match (<c>match</c>); a canonical match's fold is named apart, by <c>fold</c>.</summary>
+    public static string Of(IrValueMatch value) => Of(value switch
+    {
+        IrExactMatch => IrValueMatchName.Exact,
+        IrCollationMatch => IrValueMatchName.Collation,
+        IrPaddedMatch => IrValueMatchName.Padded,
+        IrCanonicalMatch => IrValueMatchName.Canonical,
+    });
 
     /// <summary>How the server fills a table type's column (<c>generated</c>, 0.26).</summary>
     public static string Of(IrColumnGeneration value) => value switch
@@ -261,7 +270,7 @@ public static class IrWireNames
     public static bool TryParse(string name, out IrByteEncoding value) => ByteEncodings.TryGetValue(name, out value);
 
     /// <summary>The member of how a value set's items are compared that <paramref name="name"/> names, or false when it names none.</summary>
-    public static bool TryParse(string name, out IrValueMatch value) => ValueMatches.TryGetValue(name, out value);
+    public static bool TryParse(string name, out IrValueMatchName value) => ValueMatches.TryGetValue(name, out value);
 
     /// <summary>The member of how a table type's column is filled that <paramref name="name"/> names, or false when it names none.</summary>
     public static bool TryParse(string name, out IrColumnGeneration value) => ColumnGenerations.TryGetValue(name, out value);
@@ -309,7 +318,7 @@ public static class IrWireNames
 
     private static readonly FrozenDictionary<string, IrByteEncoding> ByteEncodings = Inverse(Of, IrByteEncoding.Unknown);
 
-    private static readonly FrozenDictionary<string, IrValueMatch> ValueMatches = Inverse<IrValueMatch>(Of);
+    private static readonly FrozenDictionary<string, IrValueMatchName> ValueMatches = Inverse<IrValueMatchName>(Of);
 
     /// <summary>
     /// A vocabulary's table read backwards, built from <c>Of</c> so that the two directions can't disagree. A member left out

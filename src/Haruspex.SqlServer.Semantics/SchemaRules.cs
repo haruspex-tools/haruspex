@@ -116,7 +116,7 @@ public static class SchemaRules
             return null;
         return named.Schema is { } schema
             ? model.Replaced(NameSet.XmlSchemaCollections, new ObjectName(schema, named.Name)) is null ? model.FindXmlSchemaCollection(new ObjectName(schema, named.Name)) : null
-            : SchemaNames.Resolve(model.XmlSchemaCollections, named.Name, SchemaSearch.Of(type), model.NameChangesIn(NameSet.XmlSchemaCollections)) is OneObject { Named: XmlSchemaCollection one } ? one : null;
+            : SchemaNames.Resolve(model.XmlSchemaCollections, named.Name, SchemaSearch.Of(type), model.NameChangesIn(NameSet.XmlSchemaCollections), model.Names) is OneObject { Named: XmlSchemaCollection one } ? one : null;
     }
 
     /// <summary>
@@ -132,7 +132,7 @@ public static class SchemaRules
     private static UserType? FindUserType(DatabaseModel model, SqlType type) =>
         type.Schema is { } schema
             ? model.Replaced(NameSet.Types, new ObjectName(schema, type.Name)) is null ? model.FindUserType(new ObjectName(schema, type.Name)) : null
-            : SchemaNames.Resolve(model.UserTypes, type.Name, SchemaSearch.Of(type), model.NameChangesIn(NameSet.Types)) is OneObject { Named: UserType one } ? one : null;
+            : SchemaNames.Resolve(model.UserTypes, type.Name, SchemaSearch.Of(type), model.NameChangesIn(NameSet.Types), model.Names) is OneObject { Named: UserType one } ? one : null;
 
     /// <summary>The bytes of a <c>rowversion</c>, which SQL Server stores as <c>binary(8)</c>.</summary>
     public static int RowVersionBytes => 8;

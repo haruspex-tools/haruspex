@@ -89,7 +89,7 @@ internal sealed partial class Walker
         var spec = insert.InsertSpecification;
         var execute = ((ExecuteInsertSource)spec.InsertSource).Execute;
         var at = At(insert);
-        var written = DmlTarget.Of(spec.Target, null, insert.WithCtesAndXmlNamespaces);
+        var written = DmlTarget.Of(spec.Target, null, insert.WithCtesAndXmlNamespaces, collation);
         if (written.Unmodelled is not null || (written.Direct is not null && (spec.OutputClause is not null || spec.OutputIntoClause is not null)))
             return Blocked(insert);
 

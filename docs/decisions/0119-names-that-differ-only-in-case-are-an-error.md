@@ -2,6 +2,11 @@
 
 **Date:** 24 Nov 2026
 
+**Superseded in part** by [decision 0220](0220-names-are-compared-as-the-collation-compares-them.md) (15 Dec 2026): outside the
+namespaces this record guards, names are compared as the collation compares them. Matching without case finds what matching by
+case finds only for ASCII names under a collation that doesn't compare them by more than case, and only once a name's trailing
+spaces are dropped.
+
 **Decision.** Two names in one namespace that differ only in case are an error (HAR1022), which stops the run. The namespaces
 are a table's and a table type's columns, a schema's objects, and in each procedure, function, trigger and query file its
 parameters and variables, its temporary tables, and the columns of each table it declares or creates. Two objects of one kind

@@ -40,7 +40,7 @@ public partial class IrCombinationTests
         };
 
         static IrScalar Exact(IrScalar scalar) =>
-            scalar.Facets is { Values: { } values } facets ? scalar with { Facets = facets with { Values = values with { Match = IrValueMatch.Exact, Fold = null } } } : throw new InvalidOperationException("status has a value set");
+            scalar.Facets is { Values: { } values } facets ? scalar with { Facets = facets with { Values = values with { Match = IrValueMatch.Exact } } } : throw new InvalidOperationException("status has a value set");
     }
 
     [Fact]

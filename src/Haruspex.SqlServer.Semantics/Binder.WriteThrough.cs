@@ -59,9 +59,13 @@ public sealed partial class Binder
 
                     // UPDATE p … FROM (SELECT …) AS p, or UPDATE c … FROM c JOIN …: the target is the source of that alias. On an
                     // APPLY's right side it is read again for each row of the left, so its TOP limits each, not the write.
-                    if (aliases && from is not null
-                        && DmlTarget.Sources(from.TableReferences).FirstOrDefault(s => one.Equals(DmlTarget.Alias(s), StringComparison.OrdinalIgnoreCase)) is { } aliased
-                        && !ReferenceEquals(aliased, named))
+                    // A name the collation only may take for an alias or a CTE is not followed: it may be either.
+                    var aliasing = aliases && from is not null
+                        ? [.. DmlTarget.Sources(from.TableReferences).Where(s => !ReferenceEquals(s, named) && May(DmlTarget.Alias(s), one))]
+                        : new List<TableReferenceWithAlias>();
+                    if (aliasing.Any(s => !Surely(DmlTarget.Alias(s), one)) || ctes.Take(visible).Any(c => May(c.ExpressionName.Value, one) && !Surely(c.ExpressionName.Value, one)))
+                        return Level.Not($"{one} may name an alias or a CTE or the object of that name, depending on how {Model.Names.Describe} compares names, which haruspex doesn't model");
+                    if (from is not null && aliasing is [var aliased])
                     {
                         var level = Reference(aliased, aliases: false, visible);
                         return Joined(from.TableReferences, applied: false).Any(s => s.Applied && ReferenceEquals(s.Source, aliased))
@@ -69,7 +73,7 @@ public sealed partial class Binder
                             : level;
                     }
 
-                    var index = ctes.FindIndex(0, visible, c => c.ExpressionName.Value.Equals(one, StringComparison.OrdinalIgnoreCase));
+                    var index = ctes.FindIndex(0, visible, c => Surely(c.ExpressionName.Value, one));
                     return index >= 0 ? Query(ctes[index].QueryExpression, ctes[index].Columns, index, $"the CTE {one}") : Bottom(named);
                 case NamedTableReference named:
                     return Bottom(named);
@@ -158,7 +162,7 @@ public sealed partial class Binder
                         var last = parts[parts.Count - 1].Value;
                         if (Qualified([.. parts.Take(parts.Count - 1)]) is not { } owner)
                             return Level.Not($"{what} names {last} without its source over several, which is not followed");
-                        if (owner.Columns.Where(c => c.Name.Equals(last, StringComparison.OrdinalIgnoreCase)).ToList() is not [var column])
+                        if (owner.Columns.Where(c => May(c.Name, last)).ToList() is not [var column])
                             return Level.Not($"{what} names {last}, which is not one column of its source");
                         columns.Add(column with { Name = alias?.Value ?? last });
                         break;
@@ -175,7 +179,7 @@ public sealed partial class Binder
                 columns = [.. columns.Select((c, i) => c with { Name = renamed[i].Value })];
             }
 
-            if (columns.GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
+            if (columns.Select((c, i) => columns.Skip(i + 1).Any(d => May(c.Name, d.Name))).Any(two => two))
                 return Level.Not($"{what} gives two columns one name");
             return new Level([.. columns.Select(c => c with { Queries = [query, .. c.Queries] })], sources.Count > 1 || sources.Any(s => s.Below.Joins), null);
 
@@ -192,7 +196,7 @@ public sealed partial class Binder
     /// without a column list and a DELETE (4405), and a MERGE's DELETE removes the row of the join's first table whatever the
     /// columns name (observed: A_delete_through_a_join_is_refused_and_a_merge_delete_through_one_removes_the_first_tables_row).
     /// </summary>
-    private static (Underneath? Written, string? Why) Chosen(DataModificationSpecification spec, EquatableArray<Reached> columns)
+    private (Underneath? Written, string? Why) Chosen(DataModificationSpecification spec, EquatableArray<Reached> columns)
     {
         var named = new List<Identifier>();
         switch (spec)
@@ -235,7 +239,7 @@ public sealed partial class Binder
         var sources = new List<Underneath>();
         foreach (var name in named)
         {
-            if (columns.Where(c => c.Name.Equals(name.Value, StringComparison.OrdinalIgnoreCase)).ToList() is not [var column])
+            if (columns.Where(c => May(c.Name, name.Value)).ToList() is not [var column])
                 return (null, $"it names {name.Value}, which is not one column of its source");
             if (!sources.Contains(column.From))
                 sources.Add(column.From);
@@ -288,19 +292,25 @@ public sealed partial class Binder
     }
 
     /// <summary>
-    /// Whether a column's or a star's qualifier names a source: none, its alias, or, for a table without one, its name or its
-    /// schema and name.
+    /// Whether a column's or a star's qualifier may name a source: none, its alias, or, for a table without one, its name or its
+    /// schema and name. The caller follows a qualifier only to one source it may name.
     /// </summary>
-    private static bool QualifiesTheSource(IReadOnlyList<Identifier> qualifier, TableReference source) => (qualifier, source) switch
+    private bool QualifiesTheSource(IReadOnlyList<Identifier> qualifier, TableReference source) => (qualifier, source) switch
     {
         ([], _) => true,
-        ([var one], TableReferenceWithAlias { Alias: { } alias }) => one.Value.Equals(alias.Value, StringComparison.OrdinalIgnoreCase),
+        ([var one], TableReferenceWithAlias { Alias: { } alias }) => May(one.Value, alias.Value),
         (_, TableReferenceWithAlias { Alias: not null }) => false,
-        ([var one], NamedTableReference { SchemaObject.BaseIdentifier.Value: var name }) => one.Value.Equals(name, StringComparison.OrdinalIgnoreCase),
+        ([var one], NamedTableReference { SchemaObject.BaseIdentifier.Value: var name }) => May(one.Value, name),
         ([var schema, var one], NamedTableReference { SchemaObject: { DatabaseIdentifier: null, SchemaIdentifier.Value: var owner, BaseIdentifier.Value: var name } }) =>
-            schema.Value.Equals(owner, StringComparison.OrdinalIgnoreCase) && one.Value.Equals(name, StringComparison.OrdinalIgnoreCase),
+            May(schema.Value, owner) && May(one.Value, name),
         _ => false,
     };
+
+    // Whether the collation may take one name for the other, or surely does. A write is followed through a name only where it
+    // surely means one thing; where it may mean several, the write is not followed.
+    private bool May(string? a, string b) => a is not null && Model.Names.Compare(a, b) != NameMatch.Different;
+
+    private bool Surely(string? a, string b) => a is not null && Model.Names.Compare(a, b) == NameMatch.Same;
 
     // One reading of a table at the bottom of a source: the table, and the references on the way down to it, outermost first.
     // A table read twice, or a CTE read under two aliases, is two readings.

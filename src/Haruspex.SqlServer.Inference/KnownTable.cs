@@ -48,14 +48,14 @@ internal sealed record KnownTable(LocalName Name, EquatableArray<TempColumn> Col
     /// disabled, since the index rebuilt may be another.
     /// </summary>
     public KnownTable Rebuilt(string? name) =>
-        this with { Keys = [.. Keys.Select(k => name is null || (k.Name is { } own && own.Equals(name, StringComparison.OrdinalIgnoreCase)) ? k with { DisabledAt = null } : k)] };
+        this with { Keys = [.. Keys.Select(k => name is null || (k.Name is { } own && NameComparison.Folds(own, name)) ? k with { DisabledAt = null } : k)] };
 
     /// <summary>The table without the keys over <paramref name="column"/>, whose type or existence a statement changed.</summary>
     public KnownTable WithoutKeysOver(string column) =>
-        this with { Keys = [.. Keys.Where(k => !k.Columns.Contains(column, StringComparer.OrdinalIgnoreCase))] };
+        this with { Keys = [.. Keys.Where(k => !k.Columns.Contains(column, NameComparison.Folded))] };
 
     /// <summary>The position of the column named <paramref name="column"/>, ignoring case as SQL Server does; -1 when there is none.</summary>
-    public int IndexOf(string column) => Columns.ToList().FindIndex(c => c.Name.Equals(column, StringComparison.OrdinalIgnoreCase));
+    public int IndexOf(string column) => Columns.ToList().FindIndex(c => NameComparison.Folds(c.Name, column));
 
     /// <summary>
     /// The keys that hold of the table on two paths that meet: those both have, over the same columns, each disabled if either
@@ -65,13 +65,13 @@ internal sealed record KnownTable(LocalName Name, EquatableArray<TempColumn> Col
     [
         .. a.Keys.SelectMany(k => b.Keys.Where(l => Same(k, l)).Take(1).Select(l => k with
         {
-            Name = k.Name is { } x && l.Name is { } y && x.Equals(y, StringComparison.OrdinalIgnoreCase) ? k.Name : null,
+            Name = k.Name is { } x && l.Name is { } y && NameComparison.Folds(x, y) ? k.Name : null,
             DisabledAt = k.DisabledAt ?? l.DisabledAt,
         })),
     ];
 
     private static bool Same(UniqueKey k, UniqueKey l) =>
-        k.Columns.Count == l.Columns.Count && k.Columns.All(c => l.Columns.Contains(c, StringComparer.OrdinalIgnoreCase));
+        k.Columns.Count == l.Columns.Count && k.Columns.All(c => l.Columns.Contains(c, NameComparison.Folded));
 
-    private static bool MayBe(UniqueKey key, string name) => key.Name is not { } own || own.Equals(name, StringComparison.OrdinalIgnoreCase);
+    private static bool MayBe(UniqueKey key, string name) => key.Name is not { } own || NameComparison.Folds(own, name);
 }

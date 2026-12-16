@@ -62,7 +62,7 @@ internal static class Numbers
                 break;
             }
 
-            case IrFormat.Float when facets?.Values is { Match: IrValueMatch.Exact } floats:
+            case IrFormat.Float when facets?.Values is { Match: IrExactMatch } floats:
                 // FOR JSON writes a float with 16 significant digits, and a double may need 17 to read back as itself, so the value
                 // that arrives may not be the literal's double: a set of them is a note, and the bounds still hold.
                 schema = Bound(Bound(Schema.OfType("number"), facets.Min, null, lower: true, notes), facets.Max, null, lower: false, notes);
@@ -89,7 +89,7 @@ internal static class Numbers
 
     /// <summary><c>enum</c> for an exact set of numbers, written as their exact text; null when there is none.</summary>
     private static Schema? Exact(IrFacets? facets) =>
-        facets?.Values is { Match: IrValueMatch.Exact } set && set.Items.All(i => !i.IsString)
+        facets?.Values is { Match: IrExactMatch } set && set.Items.All(i => !i.IsString)
             ? set.Items.Count == 0 ? Schema.Never : Schema.Any.With(Keyword.Enum, new SchemaValue.List([.. set.Items.Select(i => new SchemaValue.Number(i.Text))]))
             : null;
 

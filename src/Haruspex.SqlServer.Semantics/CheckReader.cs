@@ -219,7 +219,7 @@ public static class CheckReader
             ? fold
             : null;
 
-    private static bool Same(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
+    private static bool Same(string a, string b) => NameComparison.Folds(a, b);
 
     /// <summary>How the column's values compare: as exact numbers of a precision and scale, or as strings. Null for any other type.</summary>
     private static Family? FamilyOf(ScalarType? type) => type switch

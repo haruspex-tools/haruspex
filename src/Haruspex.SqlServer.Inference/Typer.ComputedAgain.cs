@@ -125,11 +125,15 @@ internal sealed partial class Typer
             subqueries--;
         }
 
+        // A CTE the name surely means, or else one it may mean: either may compute the value again.
+        private CommonTable? Cte(NameEnvironment names, string name) =>
+            names.Find(name, typer.model.Names) as CommonTable ?? (names.MayBeCtes(name, typer.model.Names) is [var mayBe, ..] ? mayBe : null);
+
         public override void Visit(Identifier node)
         {
             if (Again is not null || subqueries == 0)
                 return;
-            if (scope?.Names.Find(node.Value) is CommonTable cte && scope.Named.TryGetValue(cte, out var held))
+            if (scope is not null && Cte(scope.Names, node.Value) is { } cte && scope.Named.TryGetValue(cte, out var held))
                 Again = held.Values?.Select(v => v.ComputedAgain).FirstOrDefault(c => c is not null);
             else if (typer.summaries.ClrCallers.Named(node.Value) is { } reaches)
                 Again = new ComputedAgain(node.Value, typer.At(node), reaches);

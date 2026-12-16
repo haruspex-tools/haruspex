@@ -26,6 +26,9 @@ internal static class IrSamples
     /// <summary>A parameter's text a body may read as JSON (0.49).</summary>
     private static readonly IrScalar Text = new(IrScalarKind.String, null, "nvarchar(max)");
 
+    /// <summary>A case-insensitive fold that ignores two characters, which <see cref="Everything"/>'s canonical set carries.</summary>
+    private static readonly IrFold Latin1Fold = new("\u0000\u00ad", new Dictionary<string, string> { ["A"] = "Aa", ["AE"] = "\u00c6\u00e6", [" "] = " " }.ToEquatableMap(c => c.Key, c => c.Value));
+
     /// <summary>The document.</summary>
     public static IrDocument Everything { get; } = new(
         new IrSource("tsql")
@@ -99,9 +102,8 @@ internal static class IrSamples
                     "state",
                     new IrScalar(IrScalarKind.String, null, "varchar(8)", new IrFacets(Values: new IrValueSet(
                         [new IrValue("due", IsString: true), new IrValue("paid", IsString: true)],
-                        IrValueMatch.Canonical,
-                        [new IrFactSource(IrFactSourceKind.Check, "ck_orders_state")],
-                        "Latin1_General_100_CI_AS.codepage"))),
+                        new IrCanonicalMatch("Latin1_General_100_CI_AS.codepage", Latin1Fold),
+                        [new IrFactSource(IrFactSourceKind.Check, "ck_orders_state")]))),
                     IrPresence.Always,
                     []),
                 new IrField(
@@ -145,10 +147,6 @@ internal static class IrSamples
             new IrUnknown("sql/find_orders.sql", "parameters.@since", IrUnknownReason.UndecidedParameter, "Its uses don't decide its type.", "sql/find_orders.sql:2:42"),
         ])
     {
-        Folds = new Dictionary<string, IrFold>
-        {
-            ["Latin1_General_100_CI_AS.codepage"] = new("\u0000\u00ad", new Dictionary<string, string> { ["A"] = "Aa", ["AE"] = "\u00c6\u00e6", [" "] = " " }.ToEquatableMap(c => c.Key, c => c.Value)),
-        }.ToEquatableMap(f => f.Key, f => f.Value),
         Overrides =
         [
             new IrOverride("sales.get_order", "results[0].settings", IrOverrideSetting.Type, "Settings are checked by the application."),

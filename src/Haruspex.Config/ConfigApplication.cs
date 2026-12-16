@@ -39,9 +39,8 @@ public static class ConfigApplication
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(config);
         ArgumentNullException.ThrowIfNull(procedures);
-        // An override that makes a set exact leaves its fold unnamed, and declared results may name one only their document holds.
-        return new ConfigApplying(document, config, procedures, selectedByFile, from => Import(from, config.Directory, outputDirectory), declaredDocument, queries ?? []).Apply()
-            .Select(applied => IrDocumentFolds.Settled(applied, declaredDocument is null ? [] : [declaredDocument.Folds]));
+        // A canonical set carries its fold, so an override that makes a set exact drops it, and declared results bring theirs.
+        return new ConfigApplying(document, config, procedures, selectedByFile, from => Import(from, config.Directory, outputDirectory), declaredDocument, queries ?? []).Apply();
     }
 
     /// <summary>

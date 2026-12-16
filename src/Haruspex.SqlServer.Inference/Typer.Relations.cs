@@ -59,7 +59,7 @@ internal sealed partial class Typer
     {
         foreach (var key in SchemaRules.EnforcedKeys(table))
         {
-            var ordinals = key.Columns.Select(c => table.Columns.ToList().FindIndex(d => d.Name.Equals(c, StringComparison.OrdinalIgnoreCase))).ToList();
+            var ordinals = key.Columns.Select(c => table.Columns.ToList().FindIndex(d => NameComparison.Folds(d.Name, c))).ToList();
             var types = key.Columns.Select(c => SchemaRules.ResolveType(model, table.Column(c)?.Type)?.Type).ToList();
             if (ordinals.All(o => o >= 0) && types.All(t => t is not null))
                 yield return new RelationKey([.. ordinals], [.. types.OfType<BuiltInType>()]);

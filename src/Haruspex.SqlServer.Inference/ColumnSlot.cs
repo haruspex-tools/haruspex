@@ -1,3 +1,4 @@
+using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 
 namespace Haruspex.SqlServer.Inference;
@@ -13,10 +14,10 @@ internal sealed record ColumnSlot(LocalName Table, string Column) : JsonSlotKey
 {
     /// <summary>Whether both are one column of one table variable, ignoring case.</summary>
     public bool Equals(ColumnSlot? other) =>
-        other is not null && Table == other.Table && StringComparer.OrdinalIgnoreCase.Equals(Column, other.Column);
+        other is not null && Table == other.Table && NameComparison.Folded.Equals(Column, other.Column);
 
     /// <summary>A hash consistent with the case-insensitive <see cref="Equals(ColumnSlot)"/>.</summary>
-    public override int GetHashCode() => HashCode.Combine(Table, StringComparer.OrdinalIgnoreCase.GetHashCode(Column));
+    public override int GetHashCode() => HashCode.Combine(Table, NameComparison.Folded.GetHashCode(Column));
 
     /// <summary>The column as messages give it: <c>@orders.body</c>.</summary>
     public override string ToString() => $"{Table}.{Column}";

@@ -193,7 +193,7 @@ internal sealed partial class Typer(
             {
                 case SelectScalarExpression scalar:
                     var value = Projected(Expression(scalar.Expression, row), scalar.Expression, row);
-                    var name = Binder.ColumnName(scalar, row.Bound);
+                    var name = binder.ColumnName(scalar, row.Bound);
                     var pseudo = Binder.NamedAfterAnUnrecordedColumn(Binder.Reference(scalar.Expression));
                     columns.Add(new RowColumn(name, value, At(scalar), Origin(scalar.Expression, scope), scalar.Expression)
                     {
