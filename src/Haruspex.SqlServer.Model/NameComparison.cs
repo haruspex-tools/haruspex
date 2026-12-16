@@ -193,9 +193,9 @@ public sealed partial class NameComparison
     /// <summary>
     /// Whether the two could be one if every character of <see cref="MayStandForAscii"/> (or a control character, or half of a
     /// surrogate pair, which weren't observed) stood for any run of characters, empty included, every other character outside ASCII
-    /// for any run of one or more characters outside ASCII unless it may combine with an ASCII one next to it (<see cref="Pattern"/>),
-    /// and ASCII
-    /// letters matched ignoring case: a pattern on each side, which match when some string matches both.
+    /// for any run of one or more characters outside ASCII unless it may combine with a character next to it that is or may stand for
+    /// ASCII (<see cref="Pattern"/>), and ASCII letters matched ignoring case: a pattern on each side, which match when some string
+    /// matches both.
     /// </summary>
     private static bool MayMatch(ReadOnlySpan<char> x, ReadOnlySpan<char> y)
     {
@@ -231,8 +231,9 @@ public sealed partial class NameComparison
     /// <summary>
     /// A name as a pattern: each ASCII character one that matches it ignoring case; each character that may stand for ASCII a run of
     /// any characters; each other one a character outside ASCII followed by a run of them. But a character of
-    /// <see cref="MayCombineWithAscii"/> next to an ASCII one may make one letter with it (a contraction: <c>k°</c> is <c>k</c> under
-    /// <c>Tamazight_100_CI_AI</c>), so both are then a run of any characters.
+    /// <see cref="MayCombineWithAscii"/> next to an ASCII one, or to one that may stand for ASCII, may make one letter with it (a
+    /// contraction: <c>k°</c> is <c>k</c> under <c>Tamazight_100_CI_AI</c>) or repeat it (<c>ａー</c> is <c>aa</c> under
+    /// <c>Latin1_General_100_CI_AS</c>, the full-width <c>ａ</c> being <c>a</c>), so both are then a run of any characters.
     /// </summary>
     private static List<Step> Pattern(ReadOnlySpan<char> name)
     {
@@ -241,9 +242,9 @@ public sealed partial class NameComparison
         {
             if (Settled(name[i]) || !Combines(name[i]))
                 continue;
-            if (i > 0 && Settled(name[i - 1]))
+            if (i > 0 && MayBeAscii(name[i - 1]))
                 loose[i] = loose[i - 1] = true;
-            if (i + 1 < name.Length && Settled(name[i + 1]))
+            if (i + 1 < name.Length && MayBeAscii(name[i + 1]))
                 loose[i] = loose[i + 1] = true;
         }
 
@@ -268,6 +269,9 @@ public sealed partial class NameComparison
 
         return steps;
     }
+
+    /// <summary>Whether a character is printable ASCII or may stand for ASCII (<see cref="StandsForAny"/>).</summary>
+    private static bool MayBeAscii(char c) => Settled(c) || StandsForAny(c);
 
     /// <summary>Whether a character outside printable ASCII may stand for any run: one of <see cref="MayStandForAscii"/>, a control
     /// character or half of a surrogate pair, which weren't observed.</summary>
