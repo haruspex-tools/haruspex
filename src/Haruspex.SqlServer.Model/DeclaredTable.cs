@@ -46,7 +46,7 @@ public sealed record DeclaredTable(
     /// </summary>
     /// <param name="name">The column's name.</param>
     public Column? Column(string name) =>
-        Columns.FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        Columns.FirstOrDefault(c => NameComparison.Folds(c.Name, name));
 
     /// <summary>The table's name.</summary>
     public override string ToString() => Name;

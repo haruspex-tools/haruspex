@@ -1,0 +1,109 @@
+using Haruspex.SqlServer.Model;
+
+namespace Haruspex.Tests.Model;
+
+/// <summary>
+/// Two names compare as the collation compares them, or are unsure where its rules aren't modelled; each rule observed in the
+/// differential tests' <c>BindingObservationTests.Collations.cs</c>.
+/// </summary>
+public class NameComparisonTests
+{
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AS", "Code", "code", NameMatch.Same)]
+    [InlineData("SQL_Latin1_General_CP1_CI_AS", "ORDERS", "orders", NameMatch.Same)]
+    [InlineData("Latin1_General_100_CI_AS", "code", "cod", NameMatch.Different)]
+    [InlineData("Latin1_General_100_CS_AS", "Code", "code", NameMatch.Different)]
+    [InlineData("Latin1_General_100_CS_AS", "code", "code", NameMatch.Same)]
+    [InlineData("Latin1_General_100_BIN2", "Code", "code", NameMatch.Different)]
+    [InlineData("Latin1_General_100_BIN", "code", "code", NameMatch.Same)]
+    [InlineData("Japanese_XJIS_140_CI_AS", "ID", "id", NameMatch.Same)]
+    public void Ascii_names_compare_by_case_exactly_as_the_collation_says(string collation, string a, string b, NameMatch match) =>
+        Assert.Equal(match, NameComparison.For(collation).Compare(a, b));
+
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AS")]
+    [InlineData("Latin1_General_100_CS_AS")]
+    [InlineData("Latin1_General_100_BIN2")]
+    [InlineData("Turkish_100_CI_AS")]
+    [InlineData(null)]
+    public void Trailing_spaces_count_for_nothing_under_every_collation(string? collation)
+    {
+        var names = NameComparison.For(collation);
+
+        Assert.Equal(NameMatch.Same, names.Compare("x ", "x"));
+        Assert.Equal(NameMatch.Same, names.Compare("x", "x   "));
+        Assert.NotEqual(NameMatch.Same, names.Compare(" x", "x"));
+        Assert.NotEqual(NameMatch.Same, names.Compare("x\t", "x"));
+    }
+
+    [Theory]
+    [InlineData("Turkish_100_CI_AS", "ID", "id")]
+    [InlineData("Czech_100_CI_AS", "cH", "ch")]
+    [InlineData("Finnish_Swedish_100_CI_AS", "v", "w")]
+    [InlineData("Hungarian_100_CS_AS", "ccs", "cscs")]
+    [InlineData("Welsh_100_CS_AS", "f", "g")]
+    public void Under_a_collation_that_compares_ascii_by_more_than_case_every_other_spelling_is_unsure(string collation, string a, string b)
+    {
+        var names = NameComparison.For(collation);
+
+        Assert.False(names.SettlesAsciiNames);
+        Assert.Equal(NameMatch.Unsure, names.Compare(a, b));
+        Assert.Equal(NameMatch.Same, names.Compare(a, a + " "));
+    }
+
+    [Theory]
+    [InlineData("Latin1_General_100_CI_AS", "straße", "strasse", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_CI_AS", "æ", "ae", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_CI_AI", "résumé", "resume", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_CS_AS", "Größe", "id", NameMatch.Different)]
+    [InlineData("Latin1_General_100_CI_AS", "Größe", "groesse", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_CI_AS", "a​b", "ab", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_CI_AS", "naïve", "naïve", NameMatch.Same)]
+    public void A_name_with_a_character_outside_ascii_is_unsure_only_where_it_could_match(string collation, string a, string b, NameMatch match)
+    {
+        var names = NameComparison.For(collation);
+
+        Assert.Equal(match, names.Compare(a, b));
+        Assert.Equal(match, names.Compare(b, a));
+    }
+
+    [Fact]
+    public void Where_the_collation_is_not_known_a_name_in_another_case_is_unsure()
+    {
+        // Decision 0220's assumption: the rules outside the collations that compare ASCII names by more than case.
+        foreach (var names in (NameComparison[])[NameComparison.For(null), NameComparison.Server])
+        {
+            Assert.False(names.SettlesAsciiNames);
+            Assert.Equal(NameMatch.Unsure, names.Compare("Code", "code"));
+            Assert.Equal(NameMatch.Same, names.Compare("code", "code "));
+            Assert.Equal(NameMatch.Different, names.Compare("code", "id"));
+        }
+    }
+
+    [Fact]
+    public void A_collation_haruspex_does_not_know_settles_nothing_but_the_same_spelling()
+    {
+        var names = NameComparison.For("Klingon_100_CI_AS");
+
+        Assert.Equal(NameMatch.Unsure, names.Compare("code", "id"));
+        Assert.Equal(NameMatch.Same, names.Compare("code", "code"));
+    }
+
+    [Fact]
+    public void Folding_ignores_case_and_trailing_spaces_and_keeps_the_laws()
+    {
+        Assert.True(NameComparison.Folds("Code ", "code"));
+        Assert.False(NameComparison.Folds(" code", "code"));
+        Assert.Equal(NameComparison.Folded.GetHashCode("Code  "), NameComparison.Folded.GetHashCode("CODE"));
+        string[] sample = ["a", "A", "a ", "b", " a"];
+        foreach (var x in sample)
+        {
+            foreach (var y in sample)
+            {
+                Assert.Equal(NameComparison.Folded.Equals(x, y), NameComparison.Folded.Equals(y, x));
+                if (NameComparison.Folded.Equals(x, y))
+                    Assert.Equal(NameComparison.Folded.GetHashCode(x), NameComparison.Folded.GetHashCode(y));
+            }
+        }
+    }
+}

@@ -3,6 +3,7 @@ using Haruspex.Diagnostics;
 using Haruspex.Ir;
 using Haruspex.SqlServer.Inference.Lattice;
 using Haruspex.SqlServer.Inference.Typing;
+using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Semantics;
 using Haruspex.SqlServer.Syntax;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -382,7 +383,7 @@ internal sealed partial class Typer
         if (TracedOpenJson(reference, scope, at) is { } traced)
         {
             List<string> columns = reference.SchemaDeclarationItems.Count == 0 ? ["key", "value", "type"] : [.. reference.SchemaDeclarationItems.Select(i => i.ColumnDefinition.ColumnIdentifier.Value)];
-            return columns.Distinct(StringComparer.OrdinalIgnoreCase).Count() != columns.Count
+            return columns.Distinct(NameComparison.Folded).Count() != columns.Count
                 ? LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{name}: its column names are not distinct.", at))
                 : new LocalRelationValues([.. columns], [.. traced], null);
         }
@@ -423,7 +424,7 @@ internal sealed partial class Typer
             values.Add(OpenJsonColumn(SyntaxReader.Type(column.DataType, search.Own), where));
         }
 
-        if (names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Count)
+        if (names.Distinct(NameComparison.Folded).Count() != names.Count)
             return LocalRelationValues.Unknown(Unsupported(IrUnknownReason.UnsupportedQuery, $"{name}: its column names are not distinct.", at));
         return new LocalRelationValues([.. names], [.. values], null);
     }

@@ -348,7 +348,7 @@ internal sealed partial class Cardinality(DatabaseModel model, Binder binder)
             Typer.Strip(e) is ColumnReferenceExpression { Collation: null } reference
             && binder.Resolve(reference, scope.Bound) switch
             {
-                TableColumn bound => ReferenceEquals(bound.Source, source) && column.Name is { } name && bound.Column.Name.Equals(name, StringComparison.OrdinalIgnoreCase),
+                TableColumn bound => ReferenceEquals(bound.Source, source) && column.Name is { } name && NameComparison.Folds(bound.Column.Name, name),
                 RelationColumn local => ReferenceEquals(local.Source, source) && column.Name is null && local.Ordinal == column.Ordinal,
                 _ => false,
             };

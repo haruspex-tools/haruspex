@@ -1,3 +1,4 @@
+using Haruspex.Collections;
 using Haruspex.Diagnostics;
 using Haruspex.SqlServer.Model;
 using Haruspex.SqlServer.Syntax;
@@ -37,27 +38,40 @@ public sealed partial class Binder
         var name = parts[^1].Value;
         var qualifier = parts.Take(parts.Count - 1).ToList();
 
-        // Innermost scope first: a correlated subquery sees its own sources before the outer query's.
+        // Innermost scope first: a correlated subquery sees its own sources before the outer query's. A source the collation may or
+        // may not take for the qualifier, or whose column it may or may not take for the name, is the one read only where nothing
+        // further out may be: otherwise SQL Server reads either (NameComparison; observed:
+        // A_name_the_database_decides_is_compared_by_its_collations_rules).
         for (var s = scope; s is not null; s = s.Parent)
         {
             if (qualifier.Count > 0)
             {
                 var named = SourcesNamedBy(qualifier, s.Sources);
-                if (named.Count > 1)
+                var surely = named.Where(n => n.Match == NameMatch.Same).ToList();
+                if (surely.Count > 1)
                     return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, Repeated(qualifier), at));
-                if (named.Count == 1)
-                    return FromSource(named[0], name, at);
+                if (surely.Count == 1)
+                    return FromSource(surely[0].Source, name, at);
+                if (named.Count == 1 && !Further(s.Parent, x => SourcesNamedBy(qualifier, x.Sources).Any(n => QualifierOutranks(qualifier, named[0], n))))
+                    return FromSource(named[0].Source, name, at);
+                if (named.Count > 0)
+                    return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, Unsettled(string.Join('.', qualifier.Select(i => i.Value)), named.Select(n => n.Source.Alias ?? "a source")), at));
                 continue;
             }
 
-            var matches = s.Sources.Where(x => Has(x, name)).ToList();
-            if (matches.Count > 1)
+            var matches = s.Sources.Select(x => (Source: x, Match: Match(x, name))).Where(m => m.Match != NameMatch.Different).ToList();
+            var sure = matches.Where(m => m.Match == NameMatch.Same).ToList();
+            if (sure.Count > 1)
                 return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, $"The column {name} is ambiguous: more than one table in scope has it.", at));
-            if (matches.Count == 1)
-                return FromSource(matches[0], name, at);
+            if (sure.Count == 1)
+                return FromSource(sure[0].Source, name, at);
+            if (matches.Count == 1 && !Further(s.Parent, x => x.Sources.Any(y => IsUnlisted(y) || Outranks(matches[0].Source, y, name))))
+                return FromSource(matches[0].Source, name, at);
+            if (matches.Count > 0)
+                return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, Unsettled(name, matches.Select(m => Spelling(m.Source, name))), at));
 
             // A source that cannot be bound, or whose columns are not known, may be the one that has this column.
-            if (s.Sources.FirstOrDefault(x => x.Target is UnresolvedTarget or RelationTarget { Relation.Columns: null }) is { } unknown)
+            if (s.Sources.FirstOrDefault(IsUnlisted) is { } unknown)
                 return FromSource(unknown, name, at);
         }
 
@@ -76,7 +90,7 @@ public sealed partial class Binder
     /// it (observed). A <c>FOR PATH</c> table's, qualified, binds as any table's; the server reads it only in an aggregate over a
     /// path's steps, which inference checks (<c>Typer.ShortestPath.cs</c>).
     /// </summary>
-    private static Resolution Graph(ColumnReferenceExpression column, GraphPseudoColumn pseudo, QueryScope scope, SourceLocation at)
+    private Resolution Graph(ColumnReferenceExpression column, GraphPseudoColumn pseudo, QueryScope scope, SourceLocation at)
     {
         var kind = pseudo == GraphPseudoColumn.NodeId ? GraphKind.Node : GraphKind.Edge;
         var text = FragmentText.OneLine(column);
@@ -89,10 +103,15 @@ public sealed partial class Binder
             if (qualifier.Count > 0)
             {
                 var named = SourcesNamedBy(qualifier, s.Sources);
-                if (named.Count > 1)
+                var surely = named.Where(n => n.Match == NameMatch.Same).ToList();
+                if (surely.Count > 1)
                     return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, Repeated(qualifier), at));
-                if (named.Count == 1)
-                    return Of(named[0]);
+                if (surely.Count == 1)
+                    return Of(surely[0].Source);
+                if (named.Count == 1 && !Further(s.Parent, x => SourcesNamedBy(qualifier, x.Sources).Any(n => QualifierOutranks(qualifier, named[0], n))))
+                    return Of(named[0].Source);
+                if (named.Count > 0)
+                    return new AmbiguousColumn(Problem(BindingProblemKind.UnresolvedColumn, Unsettled(string.Join('.', qualifier.Select(i => i.Value)), named.Select(n => n.Source.Alias ?? "a source")), at));
                 continue;
             }
 
@@ -131,12 +150,12 @@ public sealed partial class Binder
     /// Why no source is named by a full name: SQL Server refuses the column (4104). An alias hides a table's own name (observed:
     /// An_alias_hides_a_tables_full_name), which is said only when a source in scope reads a table of that name through one.
     /// </summary>
-    private static string Unnamed(List<Identifier> qualifier, QueryScope scope)
+    private string Unnamed(List<Identifier> qualifier, QueryScope scope)
     {
         var table = qualifier[1].Value;
         for (var s = scope; s is not null; s = s.Parent)
         {
-            if (s.Sources.Any(x => x.Syntax is NamedTableReference { Alias: not null, SchemaObject.BaseIdentifier.Value: var own } && own.Equals(table, StringComparison.OrdinalIgnoreCase)))
+            if (s.Sources.Any(x => x.Syntax is NamedTableReference { Alias: not null, SchemaObject.BaseIdentifier.Value: var own } && Model.Names.Compare(own, table) != NameMatch.Different))
                 return $"No source in scope is named {FullName(qualifier)}: the table of that name has an alias, which hides its own name.";
         }
 
@@ -152,13 +171,14 @@ public sealed partial class Binder
     /// another database, whose tables a full name never names (observed:
     /// A_full_name_binds_a_source_named_with_this_databases_name), so a full name passes it by, outward, as SQL Server does.
     /// </summary>
-    private static List<BoundSource> SourcesNamedBy(List<Identifier> qualifier, IEnumerable<BoundSource> sources) => qualifier switch
+    private List<(BoundSource Source, NameMatch Match)> SourcesNamedBy(List<Identifier> qualifier, IEnumerable<BoundSource> sources) => qualifier switch
     {
-        [var alias] => [.. sources.Where(s => alias.Value.Equals(s.Alias, StringComparison.OrdinalIgnoreCase))],
-        [var schema, var table] => [.. sources.Where(s => s.Exposed is { } exposed
-            ? exposed.IsNamed(schema.Value, table.Value)
+        [var alias] => [.. sources.Select(s => (Source: s, Match: s.Alias is null ? NameMatch.Different : Model.Names.Compare(s.Alias, alias.Value))).Where(s => s.Match != NameMatch.Different)],
+        [var schema, var table] => [.. sources.Select(s => (Source: s, Match: s.Exposed is { } exposed
+            ? exposed.Named(schema.Value, table.Value, Model.Names)
             : s is { Target: UnresolvedTarget, Syntax: NamedTableReference { Alias: null, SchemaObject.BaseIdentifier.Value: var own } }
-              && own.Equals(table.Value, StringComparison.OrdinalIgnoreCase))],
+              ? Model.Names.Compare(own, table.Value)
+              : NameMatch.Different)).Where(s => s.Match != NameMatch.Different)],
         _ => throw new ArgumentException($"A qualifier of {qualifier.Count} parts names no source of this database.", nameof(qualifier)),
     };
 
@@ -173,47 +193,121 @@ public sealed partial class Binder
     /// <summary>A qualifier of two parts as T-SQL writes it, with a part bracketed where it must be.</summary>
     private static string FullName(List<Identifier> qualifier) => new ObjectName(qualifier[0].Value, qualifier[1].Value).ToString();
 
-    /// <summary>Whether a source is known to have a column of this name.</summary>
-    private static bool Has(BoundSource source, string name) => source.Target switch
-    {
-        TableTarget { Table: var table } => table.Column(name) is not null,
-        RelationTarget { Relation: var relation } => relation.IndexOf(name) >= 0,
-        UnresolvedTarget => false,
-    };
-
-    private static Resolution FromSource(BoundSource source, string name, SourceLocation at) => source.Target switch
-    {
-        RelationTarget { Relation: { Columns: null } relation } => new UnlistedColumn(source, relation),
-        RelationTarget { Relation: { Columns: { } columns } relation } when CaseVariants(columns, name) is { } variants => InCase(relation.Name, variants, at),
-        TableTarget { Table: var table } when CaseVariants(table.Columns.Select(c => c.Name), name) is { } variants => InCase(table.Name.ToString(), variants, at),
-        RelationTarget { Relation: var relation } => relation.IndexOf(name) is >= 0 and var ordinal
-            ? new RelationColumn(source, relation, ordinal)
-            : new MissingColumn(Problem(BindingProblemKind.UnresolvedColumn, $"{relation.Name} has no column {name}.", at)),
-
-        // The source's own problem, moved to the column, so that each reference is reported where it is.
-        UnresolvedTarget { Problem: var problem } => new UnboundSource(source, problem with { At = at }),
-        TableTarget { Table: var table } => table.Column(name) is { } column
-            ? new TableColumn(source, table, column)
-            : new MissingColumn(Problem(BindingProblemKind.UnresolvedColumn, $"The table {table.Name} has no column {name}.", at)),
-    };
+    /// <summary>Whether a source can't be bound or its columns aren't known, so that it may be the one that has any column.</summary>
+    private static bool IsUnlisted(BoundSource source) => source.Target is UnresolvedTarget or RelationTarget { Relation.Columns: null };
 
     /// <summary>
-    /// The columns whose names are <paramref name="name"/> but for case, when there are two or more; null otherwise. Names are
-    /// matched ignoring case, as a database of a case-insensitive collation matches them, but two columns whose names differ
-    /// only in case can be made only where names are compared by case. Their presence proves that, and haruspex doesn't model
-    /// it: matched ignoring case, one would be read for the other, with its type, nullability and CHECK constraints (decision
-    /// 0107).
+    /// Whether a source further out may have the column a name means where the nearest source's column only may be it: any
+    /// column the collation may take for the name, except where both differ from it only in case under the one collation not known,
+    /// which takes both or neither (<see cref="NameComparison.DiffersOnlyInCase"/>): there the nearest is read, or the statement is
+    /// refused (207).
     /// </summary>
-    private static List<string>? CaseVariants(IEnumerable<string> columns, string name)
+    private bool Outranks(BoundSource nearest, BoundSource further, string name) => Match(further, name) switch
     {
-        var variants = columns.Where(c => c.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
-        return variants.Count > 1 ? variants : null;
+        NameMatch.Different => false,
+        NameMatch.Same => true,
+        _ => !(ReferenceEquals(NamesOf(nearest), NamesOf(further)) && OnlyInCase(nearest, name) && OnlyInCase(further, name)),
+    };
+
+    /// <summary>Whether every column of a source the collation may take for the name differs from it only in case.</summary>
+    private bool OnlyInCase(BoundSource source, string name)
+    {
+        var names = NamesOf(source);
+        return ColumnsOf(source)?.Where(c => names.Compare(c, name) == NameMatch.Unsure).All(c => names.DiffersOnlyInCase(c, name)) ?? false;
     }
 
-    /// <summary>Why a column of <paramref name="relation"/> with a name that differs from another's only in case is unknown.</summary>
-    private static AmbiguousColumn InCase(string relation, List<string> variants, SourceLocation at) => new(Problem(
+    /// <summary>
+    /// Whether a source further out may be the one a qualifier names where the nearest only may be: as for a column
+    /// (<see cref="Outranks"/>), a one-part qualifier that differs only in case from both names neither or the nearest.
+    /// </summary>
+    private bool QualifierOutranks(List<Identifier> qualifier, (BoundSource Source, NameMatch Match) nearest, (BoundSource Source, NameMatch Match) further) =>
+        further.Match == NameMatch.Same
+        || !(qualifier is [var one]
+            && nearest.Source.Alias is { } near && Model.Names.DiffersOnlyInCase(near, one.Value)
+            && further.Source.Alias is { } far && Model.Names.DiffersOnlyInCase(far, one.Value));
+
+    /// <summary>Whether any scope from <paramref name="scope"/> outward passes <paramref name="test"/>.</summary>
+    private static bool Further(QueryScope? scope, Func<QueryScope, bool> test)
+    {
+        for (var s = scope; s is not null; s = s.Parent)
+        {
+            if (test(s))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// How a source's column names are compared: by the server's collation for a temporary table's or a table variable's, which
+    /// are tempdb's, and by the database's for every other (observed: A_name_the_database_decides_is_compared_by_its_collations_rules).
+    /// </summary>
+    private NameComparison NamesOf(BoundSource source) =>
+        source.Target is RelationTarget { Relation: TemporaryTable or TableVariable } ? NameComparison.Server : Model.Names;
+
+    /// <summary>The names of a source's columns, in order; null when they aren't known.</summary>
+    private static EquatableArray<string>? ColumnsOf(BoundSource source) => source.Target switch
+    {
+        TableTarget { Table: var table } => [.. table.Columns.Select(c => c.Name)],
+        RelationTarget { Relation.Columns: { } columns } => columns,
+        RelationTarget or UnresolvedTarget => null,
+    };
+
+    /// <summary>Whether a source has a column the collation takes for this name, may take for it, or none.</summary>
+    private NameMatch Match(BoundSource source, string name)
+    {
+        var names = NamesOf(source);
+        return ColumnsOf(source)?.Select(c => names.Compare(c, name)).DefaultIfEmpty(NameMatch.Different).Max() ?? NameMatch.Different;
+    }
+
+    /// <summary>The column of a source the collation may take for the name, as messages give it: <c>dbo.t's code</c>.</summary>
+    private string Spelling(BoundSource source, string name)
+    {
+        var names = NamesOf(source);
+        var spelt = ColumnsOf(source)?.FirstOrDefault(c => names.Compare(c, name) != NameMatch.Different) ?? name;
+        return $"{(source.Target is TableTarget { Table.Name: var table } ? table.ToString() : source.Alias ?? "a source")}'s {spelt}";
+    }
+
+    /// <summary>Why a name is unknown that the collation may or may not take for each of <paramref name="candidates"/>.</summary>
+    private string Unsettled(string name, IEnumerable<string> candidates) =>
+        $"{name} may be {string.Join(" or ", candidates)}, or a name further out: which depends on how {Model.Names.Describe} compares names, which haruspex doesn't model.";
+
+    private Resolution FromSource(BoundSource source, string name, SourceLocation at)
+    {
+        var names = NamesOf(source);
+        if (source.Target is UnresolvedTarget { Problem: var problem })
+        {
+            // The source's own problem, moved to the column, so that each reference is reported where it is.
+            return new UnboundSource(source, problem with { At = at });
+        }
+
+        if (source.Target is RelationTarget { Relation: { Columns: null } unlisted })
+            return new UnlistedColumn(source, unlisted);
+
+        // One column the collation takes for the name, or else one it may take for it: if that one isn't, the reference fails.
+        // Two it takes for it (Code and code where case is ignored) can be made only where it doesn't, or not at all, and two it
+        // may take for it can't be told apart (decision 0107).
+        var columns = ColumnsOf(source) ?? [];
+        var matched = columns.Select((c, i) => (Name: c, Index: i, Match: names.Compare(c, name))).Where(c => c.Match != NameMatch.Different).ToList();
+        var sure = matched.Where(c => c.Match == NameMatch.Same).ToList();
+        var chosen = sure.Count > 0 ? sure : matched;
+        var owner = source.Target is TableTarget { Table.Name: var tableName } ? tableName.ToString() : ((RelationTarget)source.Target).Relation.Name;
+        if (chosen.Count > 1)
+            return InCase(owner, [.. chosen.Select(c => c.Name)], at, names);
+        if (chosen is [var one])
+        {
+            return source.Target is TableTarget { Table: var table }
+                ? new TableColumn(source, table, table.Columns[one.Index])
+                : new RelationColumn(source, ((RelationTarget)source.Target).Relation, one.Index);
+        }
+
+        return new MissingColumn(Problem(BindingProblemKind.UnresolvedColumn, source.Target is TableTarget ? $"The table {owner} has no column {name}." : $"{owner} has no column {name}.", at));
+    }
+
+    /// <summary>Why a column of <paramref name="relation"/> that more than one column may be is unknown.</summary>
+    private static AmbiguousColumn InCase(string relation, List<string> variants, SourceLocation at, NameComparison names) => new(Problem(
         BindingProblemKind.UnresolvedColumn,
-        $"{relation} has the columns {string.Join(" and ", variants)}, whose names differ only in case: names are compared by case there, which haruspex doesn't model, so which one is read is not known.",
+        $"{relation} has the columns {string.Join(" and ", variants)}, whose names {names.Describe} may take for one another, which haruspex doesn't model, so which one is read is not known.",
         at));
 
     /// <summary>
@@ -231,7 +325,10 @@ public sealed partial class Binder
 
     /// <summary>
     /// The position, among a write's target's columns, of each column its column list names (<c>INSERT … (a, b)</c>,
-    /// <c>OUTPUT … INTO t (a, b)</c>), by its last part, ignoring case as SQL Server does; -1 for one the target doesn't have.
+    /// <c>OUTPUT … INTO t (a, b)</c>), by its last part, ignoring case and trailing spaces; -1 for one the target doesn't have. A table's columns
+    /// differ by more than case (reading refuses a pair that differs only in case, HAR1022, decision 0119), so this finds the one
+    /// the collation can take the name for; under a collation that compares by case a list that names it in another case is
+    /// refused at CREATE (207), and claims nothing.
     /// </summary>
     /// <param name="listed">The column list.</param>
     /// <param name="columns">The target's columns, in order.</param>
@@ -239,7 +336,7 @@ public sealed partial class Binder
     {
         ArgumentNullException.ThrowIfNull(listed);
         ArgumentNullException.ThrowIfNull(columns);
-        return [.. listed.Select(c => columns.ToList().FindIndex(n => n.Equals(WrittenColumn(c), StringComparison.OrdinalIgnoreCase)))];
+        return [.. listed.Select(c => columns.ToList().FindIndex(n => NameComparison.Folds(n, WrittenColumn(c))))];
     }
 
     /// <summary>

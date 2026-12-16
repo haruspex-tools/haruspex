@@ -15,18 +15,18 @@ namespace Haruspex.SqlServer.Model;
 /// </param>
 public readonly record struct ObjectName(string Schema, string Name, string? Database = null)
 {
-    private static readonly StringComparer Comparer = StringComparer.OrdinalIgnoreCase;
+    private static readonly StringComparer Comparer = NameComparison.Folded;
 
-    /// <summary>Whether every part is equal, ignoring case.</summary>
+    /// <summary>Whether every part is equal, ignoring case and trailing spaces (<see cref="NameComparison.Folded"/>).</summary>
     public bool Equals(ObjectName other) =>
         Comparer.Equals(Schema, other.Schema) && Comparer.Equals(Name, other.Name) && Comparer.Equals(Database, other.Database);
 
-    /// <summary>A hash code consistent with the case-insensitive <see cref="Equals(ObjectName)"/>.</summary>
+    /// <summary>A hash code consistent with <see cref="Equals(ObjectName)"/>.</summary>
     public override int GetHashCode() =>
         HashCode.Combine(Comparer.GetHashCode(Schema ?? ""), Comparer.GetHashCode(Name ?? ""), Comparer.GetHashCode(Database ?? ""));
 
     /// <summary>
-    /// The name as written in T-SQL, bracketing a part only where it must be (a dot or bracket in it), and a database's where it
+    /// The name as written in T-SQL, bracketing a part only where it must be (a dot or bracket in it, or a space at its end), and a database's where it
     /// is a SQLCMD variable too, as a body must write one.
     /// </summary>
     public override string ToString() => DatabasePrefix + Quote(Schema) + "." + Quote(Name);
@@ -35,7 +35,7 @@ public readonly record struct ObjectName(string Schema, string Name, string? Dat
     public string DatabasePrefix => Database is null ? "" : QuoteDatabase(Database) + ".";
 
     private static string Quote(string part) =>
-        part.Length == 0 || part.Contains('.', StringComparison.Ordinal) || part.Contains('[', StringComparison.Ordinal) || part.Contains(']', StringComparison.Ordinal)
+        part.Length == 0 || part.EndsWith(' ') || part.Contains('.', StringComparison.Ordinal) || part.Contains('[', StringComparison.Ordinal) || part.Contains(']', StringComparison.Ordinal)
             ? Bracketed(part)
             : part;
 

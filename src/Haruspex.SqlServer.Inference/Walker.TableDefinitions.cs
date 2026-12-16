@@ -86,7 +86,7 @@ internal sealed partial class Walker
                 var widened = table with
                 {
                     Columns = [.. table.Columns, .. definition.Columns.Select(c => Filled(Fresh(definition, c, name, c.IsIdentity, add.Definition.ColumnDefinitions
-                        .Any(d => d.ColumnIdentifier.Value.Equals(c.Name, StringComparison.OrdinalIgnoreCase) && d.DefaultConstraint is not null) ? at : null)))],
+                        .Any(d => NameComparison.Folds(d.ColumnIdentifier.Value, c.Name) && d.DefaultConstraint is not null) ? at : null)))],
                 };
                 return state.WithTemp(name, keys.Aggregate(widened, Added));
             }
@@ -121,7 +121,7 @@ internal sealed partial class Walker
                     switch (element.TableElementType)
                     {
                         case TableElementType.Column:
-                            columns.RemoveAll(c => c.Name.Equals(element.Name.Value, StringComparison.OrdinalIgnoreCase));
+                            columns.RemoveAll(c => NameComparison.Folds(c.Name, element.Name.Value));
                             table = table.WithoutKeysOver(element.Name.Value);
                             break;
                         case TableElementType.Constraint or TableElementType.NotSpecified:
@@ -171,7 +171,7 @@ internal sealed partial class Walker
     {
         if (!key.IsPrimaryKey)
             return table.WithKey(key);
-        var columns = table.Columns.Select(c => key.Columns.Contains(c.Name, StringComparer.OrdinalIgnoreCase) ? c with { RefusesNull = true } : c);
+        var columns = table.Columns.Select(c => key.Columns.Contains(c.Name, NameComparison.Folded) ? c with { RefusesNull = true } : c);
         return (table with { Columns = [.. columns] }).WithKey(key);
     }
 
@@ -214,7 +214,7 @@ internal sealed partial class Walker
     /// </summary>
     private List<TempColumn> Rechecked(List<TempColumn> columns, string? constraint, LocalName name, SourceLocation at, bool drop)
     {
-        var named = constraint is not null && columns.Any(c => c.Declaration?.Checks.Any(k => constraint.Equals(k.Name, StringComparison.OrdinalIgnoreCase)) == true);
+        var named = constraint is not null && columns.Any(c => c.Declaration?.Checks.Any(k => NameComparison.Folds(constraint, k.Name)) == true);
         return [.. columns.Select(c =>
         {
             if (c.Declaration is not { } declaration)
@@ -226,7 +226,7 @@ internal sealed partial class Walker
             return c with { Value = typer.DeclaredValue(changed, changed.Column(c.Name)!, name.Text, temporary: true), Declaration = changed };
         })];
 
-        bool Matches(CheckConstraint check) => !named || (constraint is not null && constraint.Equals(check.Name, StringComparison.OrdinalIgnoreCase));
+        bool Matches(CheckConstraint check) => !named || (constraint is not null && NameComparison.Folds(constraint, check.Name));
     }
 
     /// <summary>

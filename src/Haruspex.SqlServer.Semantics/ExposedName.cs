@@ -1,3 +1,5 @@
+using Haruspex.SqlServer.Model;
+
 namespace Haruspex.SqlServer.Semantics;
 
 /// <summary>
@@ -11,9 +13,17 @@ namespace Haruspex.SqlServer.Semantics;
 /// <param name="Name">The table's, view's, synonym's or function's name.</param>
 public sealed record ExposedName(string? Schema, string Name)
 {
-    /// <summary>Whether the full name <paramref name="schema"/>.<paramref name="name"/> names it, ignoring case.</summary>
+    /// <summary>
+    /// Whether the full name <paramref name="schema"/>.<paramref name="name"/> names it as <paramref name="names"/> compares names:
+    /// the lesser of its two parts' matches.
+    /// </summary>
     /// <param name="schema">The schema part as written.</param>
     /// <param name="name">The name part as written.</param>
-    public bool IsNamed(string schema, string name) =>
-        (Schema is null || Schema.Equals(schema, StringComparison.OrdinalIgnoreCase)) && Name.Equals(name, StringComparison.OrdinalIgnoreCase);
+    /// <param name="names">How the database's collation compares names.</param>
+    public NameMatch Named(string schema, string name, NameComparison names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        var own = names.Compare(Name, name);
+        return Schema is null ? own : (NameMatch)Math.Min((int)own, (int)names.Compare(Schema, schema));
+    }
 }

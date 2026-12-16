@@ -1,0 +1,153 @@
+using Haruspex.Ir;
+using static Haruspex.TestSupport.IrNavigation;
+
+namespace Haruspex.Tests.Inference;
+
+// A name is taken for another only as the database's collation compares them (NameComparison, decision 0220): through scopes, in
+// the module's schema before dbo, a CTE before a table, an alias among a FROM's. Where the collation can't settle the two and
+// something further along may be meant instead, the reference is unknown. Each rule observed in
+// BindingObservationTests.Collations.cs.
+public partial class ConstructTests
+{
+    /// <summary>An inner and an outer table whose columns differ only in case and type, and a table of one name in two schemas.</summary>
+    private const string Spellings = """
+        CREATE TABLE dbo.inner_t (code int NOT NULL, id int NOT NULL PRIMARY KEY);
+        GO
+        CREATE TABLE dbo.outer_t (Code varchar(20) NULL, ID varchar(30) NOT NULL);
+        GO
+        CREATE TABLE sales.orders (total int NOT NULL);
+        GO
+        CREATE TABLE dbo.Orders (total varchar(50) NULL);
+        GO
+        """;
+
+    /// <summary>The first result's field <paramref name="name"/>, inferred from <paramref name="procedure"/> over <see cref="Spellings"/>.</summary>
+    private static IrField Spelt(string? collation, string procedure, string name)
+    {
+        var doc = InferProcedure.InferUnder(collation, "*.*", ("tables.sql", Spellings), ("p.sql", procedure));
+        return Assert.Single(Fields(doc), f => f.Name == name);
+    }
+
+    private static bool IsInt(IrField field) => field.Type is IrScalar { Kind: IrScalarKind.Number, Format: IrFormat.Int32 };
+
+    private static bool IsString(IrField field) => field.Type is IrScalar { Kind: IrScalarKind.String };
+
+    private const string ThroughScopes = "CREATE PROCEDURE dbo.p AS SELECT (SELECT TOP (1) Code FROM dbo.inner_t) AS v FROM dbo.outer_t;";
+
+    [Fact]
+    public void A_column_through_scopes_is_the_inner_ones_where_case_is_ignored_and_the_outer_ones_where_it_counts()
+    {
+        Assert.True(IsInt(Spelt("Latin1_General_100_CI_AS", ThroughScopes, "v")));
+        Assert.True(IsString(Spelt("Latin1_General_100_CS_AS", ThroughScopes, "v")));
+        Assert.True(IsString(Spelt("Latin1_General_100_BIN2", ThroughScopes, "v")));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Turkish_100_CI_AS")]
+    // Where the collation is not known, or doesn't settle the two, the inner code may or may not be Code, and the outer Code is.
+    public void A_column_through_scopes_is_unknown_where_the_collation_does_not_settle_the_inner_one(string? collation)
+    {
+        var doc = InferProcedure.InferUnder(collation, "*.*", ("tables.sql", Spellings), ("p.sql", ThroughScopes));
+
+        Assert.IsType<IrUnknownType>(Assert.Single(Fields(doc)).Type);
+        Assert.Contains(doc.Unknowns, u => u.Detail.Contains("Code", StringComparison.Ordinal) && u.Detail.Contains("code", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("CREATE PROCEDURE dbo.p AS SELECT (SELECT TOP (1) CODE FROM dbo.inner_t) AS v FROM dbo.outer_t;", "Code")]
+    [InlineData("CREATE PROCEDURE dbo.p AS SELECT (SELECT TOP (1) Ab.code FROM dbo.inner_t AS ab) AS v FROM dbo.outer_t AS AB;", "AB")]
+    // Where the collation is not known, it is assumed to ignore case or to count it for every ASCII name alike: CODE is then the
+    // inner code where case is ignored, and no column where it counts, as the outer one differs only in case too (the server
+    // refuses the procedure, 207). The same holds of a qualifier that differs only in case from an alias further out.
+    public void A_name_that_differs_only_in_case_from_one_inner_and_one_outer_is_the_inner_one_where_the_collation_is_not_known(string procedure, string outer)
+    {
+        var field = Spelt(null, procedure, "v");
+
+        Assert.True(IsInt(field), $"{outer}: {field.Type}");
+    }
+
+    [Fact]
+    public void A_column_that_differs_only_in_case_from_a_temporary_tables_and_an_outer_tables_is_unknown_where_neither_collation_is_known()
+    {
+        // The temporary table's column is compared by the server's collation and the outer table's by the database's, which
+        // need not agree: where the server ignores case and the database counts it, CODE is the temporary table's; where the
+        // database ignores case and the server counts it, the outer table's.
+        var field = Spelt(null, "CREATE PROCEDURE dbo.p AS CREATE TABLE #t (code int NOT NULL); SELECT (SELECT TOP (1) CODE FROM #t) AS v FROM dbo.outer_t;", "v");
+
+        Assert.IsType<IrUnknownType>(field.Type);
+    }
+
+    private const string InSchemaOrDbo = "CREATE PROCEDURE sales.p AS SELECT total FROM Orders;";
+
+    [Fact]
+    public void A_name_in_a_procedure_is_dbos_where_its_schemas_object_differs_in_case_and_case_counts()
+    {
+        Assert.True(IsInt(Spelt("Latin1_General_100_CI_AS", InSchemaOrDbo, "total")));
+        Assert.True(IsString(Spelt("Latin1_General_100_CS_AS", InSchemaOrDbo, "total")));
+        Assert.IsType<IrUnknownType>(Spelt(null, InSchemaOrDbo, "total").Type);
+    }
+
+    private const string CteOrTable = "CREATE PROCEDURE sales.p AS WITH Orders AS (SELECT o.total FROM dbo.Orders AS o) SELECT total FROM orders;";
+
+    [Fact]
+    public void A_cte_hides_a_table_only_where_the_collation_takes_its_name_for_the_one_written()
+    {
+        Assert.True(IsString(Spelt("Latin1_General_100_CI_AS", CteOrTable, "total")));
+        Assert.True(IsInt(Spelt("Latin1_General_100_CS_AS", CteOrTable, "total")));
+        Assert.IsType<IrUnknownType>(Spelt(null, CteOrTable, "total").Type);
+    }
+
+    [Fact]
+    public void Two_aliases_that_differ_only_in_case_are_two_where_case_counts()
+    {
+        // A case-insensitive database refuses the FROM (1011).
+        var field = Spelt("Latin1_General_100_CS_AS", "CREATE PROCEDURE dbo.p AS SELECT o.total FROM dbo.Orders AS O CROSS JOIN sales.orders AS o;", "total");
+
+        Assert.True(IsInt(field));
+        Assert.False(field.Nullable);
+    }
+
+    [Fact]
+    public void A_column_is_read_in_its_own_case_where_case_counts_or_is_not_known()
+    {
+        // Matched by case, code is the derived table's int that may be null; a case-insensitive database refuses the derived table
+        // (8156), so nothing is claimed of it there.
+        foreach (var collation in (string?[])["Latin1_General_100_CS_AS", null])
+        {
+            var field = Spelt(collation, "CREATE PROCEDURE dbo.p AS SELECT d.code FROM (SELECT CAST('x' AS varchar(10)) AS Code, CAST(NULL AS int) AS code) AS d;", "code");
+            Assert.True(IsInt(field));
+            Assert.True(field.Nullable);
+        }
+    }
+
+    [Theory]
+    [InlineData("SELECT (SELECT TOP (1) [code ] FROM dbo.inner_t) AS v FROM (SELECT o.Code AS [code ] FROM dbo.outer_t AS o) AS d;")]
+    [InlineData("SELECT (SELECT TOP (1) code.id FROM dbo.inner_t AS [code ]) AS v FROM dbo.outer_t AS code;")]
+    [InlineData("WITH [inner_t ] AS (SELECT t.id AS v FROM dbo.inner_t AS t) SELECT v FROM inner_t;")]
+    [InlineData("WITH inner_t AS (SELECT t.id AS v FROM dbo.inner_t AS t) SELECT v FROM [inner_t ];")]
+    [InlineData("SELECT d.v FROM (SELECT t.id AS [v ] FROM dbo.inner_t AS t) AS d;")]
+    [InlineData("SELECT t.[id  ] AS v FROM dbo.inner_t AS t;")]
+    // A name declared or written with trailing spaces is the one without them, under any collation: the inner column, the inner
+    // alias, the CTE, each an int never null.
+    public void A_name_declared_or_written_with_trailing_spaces_is_the_one_without(string query)
+    {
+        foreach (var collation in (string?[])["Latin1_General_100_CI_AS", "Latin1_General_100_CS_AS", null])
+        {
+            var field = Spelt(collation, $"CREATE PROCEDURE dbo.p AS {query}", "v");
+            Assert.True(IsInt(field), $"{collation}: {field.Type}");
+        }
+    }
+
+    [Fact]
+    public void A_name_outside_ascii_is_unknown_where_it_may_be_an_inner_name_and_an_outer_one_is_it()
+    {
+        // Under a collation that ignores accents [códe] is the inner code, and the outer [códe] is it too.
+        var field = Spelt(
+            "Latin1_General_100_CI_AI",
+            "CREATE PROCEDURE dbo.p AS SELECT (SELECT TOP (1) [códe] FROM dbo.inner_t) AS v FROM (SELECT o.Code AS [códe] FROM dbo.outer_t AS o) AS d;",
+            "v");
+
+        Assert.IsType<IrUnknownType>(field.Type);
+    }
+}

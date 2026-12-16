@@ -39,7 +39,7 @@ public sealed record TableType(
     /// </summary>
     /// <param name="name">The column's name.</param>
     public Column? Column(string name) =>
-        Columns.FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        Columns.FirstOrDefault(c => NameComparison.Folds(c.Name, name));
 
     /// <summary>
     /// The table a parameter or variable of this type is, under the name the body gives it (<c>@lines</c>), so that it is read as

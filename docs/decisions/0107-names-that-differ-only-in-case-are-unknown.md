@@ -38,5 +38,5 @@ name is looked up in a body (`Binder.Resolve`, `Binder.Star`, `BodyDeclarations`
 `KnownTable.IndexOf`) still take the first of a pair. None was found to give a wrong type, since every read of such a column
 is unknown, but they are not guarded.
 
-**In the code:** `Binder.CaseVariants`, `CaseVariantVariable`, `CheckReader.Read`; tests in `BinderTests.CaseVariants.cs`,
+**In the code:** `Binder.InCase`, `CaseVariantVariable`, `CheckReader.Read`; tests in `BinderTests.CaseVariants.cs`,
 `ConstructTests.CaseVariants.cs`, `ParameterTests.CaseVariants.cs` and `SchemaFactsTests.CheckConstraints.cs`.

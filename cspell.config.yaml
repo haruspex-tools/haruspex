@@ -309,6 +309,18 @@ overrides:
   # Inside tests, SQL in strings names columns and parameters that are abbreviations made up for one query
   # (cnull, a CHOOSE with a NULL index), and some strings are deliberately wrong, to test what is said about
   # them. Each file's words are listed with it, so a word is excused only where it is meant.
+  # Names compared by collations: German and accented spellings that linguistic rules equate (straße and strasse), a
+  # Hungarian contraction (ccs and cscs), and collations' designators as SQL Server spells them (Mapudungan, Uighur).
+  - filename: "**/docs/decisions/0220-names-are-compared-as-the-collation-compares-them.md"
+    ignoreWords: [straße, strasse]
+  - filename: "**/src/Haruspex.SqlServer.Model/NameComparison.cs"
+    ignoreWords: [straße, strasse, Mapudungan, Uighur]
+  - filename: "**/tests/Haruspex.DifferentialTests/BindingObservationTests.Collations.cs"
+    ignoreWords: [códe, strasse, straße, cscs]
+  - filename: "**/tests/Haruspex.Tests/Inference/ConstructTests.Collations.cs"
+    ignoreWords: [códe]
+  - filename: "**/tests/Haruspex.Tests/Model/NameComparisonTests.cs"
+    ignoreWords: [cscs, straße, strasse, Größe, groesse]
   - filename: "**/tests/Haruspex.DifferentialTests/CaseObservationTests.cs"
     ignoreWords: [cneg, cnull, cdec]
   # The base64 text FOR JSON writes for the bytes it is given.

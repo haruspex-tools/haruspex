@@ -1,4 +1,5 @@
 using Haruspex.Collections;
+using Haruspex.SqlServer.Model;
 
 namespace Haruspex.SqlServer.Semantics;
 
@@ -32,7 +33,7 @@ public abstract record RelationSymbol
     /// </summary>
     public EquatableArray<string>? Columns { get; }
 
-    /// <summary>The position of the column with this name, ignoring case as SQL Server does; -1 when there is none or the columns are not known.</summary>
+    /// <summary>The position of the column with this name, ignoring case and trailing spaces (<see cref="NameComparison.Folded"/>); -1 when there is none or the columns are not known.</summary>
     /// <param name="column">The column's name.</param>
     public int IndexOf(string column)
     {
@@ -40,7 +41,7 @@ public abstract record RelationSymbol
             return -1;
         for (var i = 0; i < Columns.Count; i++)
         {
-            if (Columns[i].Equals(column, StringComparison.OrdinalIgnoreCase))
+            if (NameComparison.Folds(Columns[i], column))
                 return i;
         }
 

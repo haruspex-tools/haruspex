@@ -1,8 +1,10 @@
+using Haruspex.SqlServer.Model;
+
 namespace Haruspex.SqlServer.Semantics;
 
 /// <summary>
 /// A name a body declares or creates for itself, with its sigil: a parameter, variable or table variable (<c>@total</c>), or a
-/// local temporary table (<c>#lines</c>). It compares ignoring case, so that <c>@Total</c> and <c>@TOTAL</c> are one variable
+/// local temporary table (<c>#lines</c>). It compares ignoring case and trailing spaces, so that <c>@Total</c> and <c>@TOTAL</c> are one variable
 /// wherever the walk keys what it holds by name (the state, a call's temporary tables).
 /// </summary>
 /// <remarks>
@@ -14,7 +16,7 @@ namespace Haruspex.SqlServer.Semantics;
 /// <param name="Text">The name as declared or written, with its sigil.</param>
 public readonly record struct LocalName(string Text)
 {
-    private static readonly StringComparer Comparer = StringComparer.OrdinalIgnoreCase;
+    private static readonly StringComparer Comparer = NameComparison.Folded;
 
     /// <summary>Whether it names a local temporary table (<c>#t</c>).</summary>
     public bool IsTemporary => Text.StartsWith('#');
@@ -22,10 +24,10 @@ public readonly record struct LocalName(string Text)
     /// <summary>Whether it names a parameter, a variable or a table variable (<c>@v</c>).</summary>
     public bool IsVariable => Text.StartsWith('@');
 
-    /// <summary>Whether both are one name, ignoring case.</summary>
+    /// <summary>Whether both are one name, ignoring case and trailing spaces.</summary>
     public bool Equals(LocalName other) => Comparer.Equals(Text, other.Text);
 
-    /// <summary>A hash consistent with the case-insensitive <see cref="Equals(LocalName)"/>.</summary>
+    /// <summary>A hash consistent with <see cref="Equals(LocalName)"/>.</summary>
     public override int GetHashCode() => Comparer.GetHashCode(Text ?? "");
 
     /// <summary>The name as declared or written.</summary>

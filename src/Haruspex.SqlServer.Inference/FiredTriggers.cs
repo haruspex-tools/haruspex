@@ -158,7 +158,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
                 return $"writes the view {name}, which is defined more than once, so the tables it writes underneath are not known";
             if (view.Query is null)
                 return $"writes the view {name}, which is encrypted, so the tables it writes underneath are not known";
-            foreach (var read in DmlTarget.Underneath(view.Query))
+            foreach (var read in DmlTarget.Underneath(view.Query, model.Names))
             {
                 if (binder.ResolveWritten(read).Count == 0)
                     Warn(read, at);
@@ -283,7 +283,7 @@ internal sealed class FiredTriggers(DatabaseModel model, List<Diagnostic> warnin
     {
         if (spec.OutputClause is not null)
             return $"returns the rows of its OUTPUT at {at}";
-        var target = DmlTarget.Of(spec.Target, from, with);
+        var target = DmlTarget.Of(spec.Target, from, with, model.Names);
         if (target.Unmodelled is { } unmodelled)
             return $"writes at {at} what is not followed: {unmodelled}";
         foreach (var written in target.Objects)
