@@ -8,8 +8,9 @@ namespace Haruspex.Emit.Mssql.Planning;
 /// </summary>
 /// <remarks>
 /// The id is split by the IR's own rule (src/Haruspex.Ir/README.md, "The brackets are the IR's"): parts joined by dots, a part
-/// that holds a dot or a bracket written in brackets with each <c>]</c> doubled. That rule brackets less than T-SQL needs: a space,
-/// a quote, a hyphen or a semicolon in a part leaves it bare in the id, and the pinned mssql driver refuses such a name with
+/// that holds a dot or a bracket written in brackets with each <c>]</c> doubled, and in an object's id a part that is empty or ends
+/// with a space bracketed too. That rule brackets less than T-SQL needs: a space inside a part, a quote, a hyphen or a semicolon
+/// leaves it bare in the id, and the pinned mssql driver refuses such a name with
 /// <c>EINJECT</c> before anything is sent, while a bracketed one reaches its own procedure (observed:
 /// <c>A_procedure_whose_names_hold_awkward_characters_is_called_through_its_function</c>).
 /// </remarks>

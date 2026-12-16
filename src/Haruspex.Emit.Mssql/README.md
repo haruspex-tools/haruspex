@@ -50,7 +50,7 @@ files of several config files are ([decision 0074](https://github.com/haruspex-t
   `ConnectionPool`, a `Transaction`, or a test double (`Queryable`). Pooling, retries and transactions stay the application's.
 - **A procedure is executed by its name with every part bracketed** (`[sales].[get_order]`, `ProcedureNames`), each `]` doubled,
   since the driver refuses a bare part that holds a space, a quote, a hyphen or a semicolon before it sends anything, and the IR's id
-  brackets a part only for a dot or a bracket. An id that doesn't split into parts is refused (HAR5207)
+  brackets a part only for a dot or a bracket, or a space at its end. An id that doesn't split into parts is refused (HAR5207)
   ([decision 0222](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md)).
 - **Parameters are checked before the connection is touched**, and a failure is thrown as a `ParameterError` naming the
   procedure and each parameter. A parameter left out is not bound, so its default applies: bound as `undefined`, the driver

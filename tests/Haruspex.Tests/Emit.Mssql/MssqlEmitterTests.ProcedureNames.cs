@@ -21,6 +21,7 @@ public partial class MssqlEmitterTests
     [InlineData("[l[ab].[a[b]", "[l[ab].[a[b]")]
     [InlineData("lab. lead", "[lab].[ lead]")]
     [InlineData("trail .plain", "[trail ].[plain]")]
+    [InlineData("[trail ].plain", "[trail ].[plain]")]
     [InlineData("get_order", "[get_order]")]
     [InlineData("db.shop.get_order", "[db].[shop].[get_order]")]
     [InlineData("[a]]].[]]b]", "[a]]].[]]b]")]
@@ -61,7 +62,8 @@ public partial class MssqlEmitterTests
     [InlineData("lab.[x]y")]
     public void A_procedure_whose_id_does_not_split_into_bracketed_parts_is_refused(string id)
     {
-        // Only a hand-written IR holds one: haruspex writes a part with a dot or a bracket in brackets, each ] doubled.
+        // Only a hand-written IR holds one: haruspex writes a part with a dot or a bracket in it, or a space at its end, in brackets,
+        // each ] doubled.
         var diagnostics = MssqlEmitter.Emit(Document(new IrObject(id, "GetOrder", IrObjectKind.Procedure, "p.sql:1:1", [], [Rows]))).Diagnostics;
 
         Assert.Equal(
