@@ -39,7 +39,11 @@ SQL Server's rule only for a case-insensitive collation and names without traili
   or for nothing (observed over the Basic Multilingual Plane, `NameComparison.MayStandForAscii`: `ß`, `æ`, accented letters,
   ligatures, a soft hyphen, and every character added to Unicode after a version 80 collation) stands for any run of characters;
   every other one stands for one or more characters outside ASCII and never for ASCII ones. So `нет` is never `id`, and a column
-  written in another script than any of its table's is reported missing.
+  written in another script than any of its table's is reported missing. A character that some such collation joins with an ASCII
+  character before or after it into one letter, or that repeats the character before it (observed: the pairs a combining
+  grapheme joiner between them changes, and those that sort among the ASCII strings of their first character,
+  `NameComparison.MayCombineWithAscii`: `k°` is `k` under `Tamazight_100_CI_AI`, `idー` is `idd` under
+  `Latin1_General_100_CI_AS`) makes both a run of any characters where they are next to each other.
 - The assumption is one switch, `NameComparison.AssumePlainWhereNotKnown`. Off, a name in a project with no collation is settled
   only where it is spelt exactly as the one it matches.
 - A namespace that reading keeps free of names that differ only in case (a table's columns, a schema's objects, a body's local

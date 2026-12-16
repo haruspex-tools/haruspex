@@ -6,9 +6,18 @@ public sealed partial class NameComparison
     /// Whether some collation outside <see cref="NotPlain"/>'s designators may take <paramref name="c"/>, a character outside ASCII,
     /// for ASCII characters or for nothing (observed: The_characters_outside_ascii_that_may_stand_for_ascii_are_exactly_these).
     /// </summary>
-    internal static bool MayStandForAscii(char c)
+    internal static bool MayStandForAscii(char c) => In(StandingForAscii, c);
+
+    /// <summary>
+    /// Whether some collation outside <see cref="NotPlain"/>'s designators may take <paramref name="c"/>, a character outside ASCII,
+    /// and a printable ASCII character before or after it for something other than the two one after the other: a contraction, or a
+    /// mark that repeats the character before it (observed: The_characters_outside_ascii_that_may_combine_with_an_ascii_one_are_exactly_these).
+    /// </summary>
+    internal static bool MayCombineWithAscii(char c) => In(CombiningWithAscii, c);
+
+    /// <summary>Whether <paramref name="c"/> is in one of <paramref name="ranges"/>, inclusive ranges in order.</summary>
+    private static bool In(ReadOnlySpan<ushort> ranges, char c)
     {
-        var ranges = StandingForAscii;
         int low = 0, high = (ranges.Length / 2) - 1;
         while (low <= high)
         {
@@ -23,6 +32,24 @@ public sealed partial class NameComparison
 
         return false;
     }
+
+    /// <summary>The characters of <see cref="MayCombineWithAscii"/>, as inclusive ranges in order: first, last, first, last.</summary>
+    private static ReadOnlySpan<ushort> CombiningWithAscii =>
+    [
+        0x00B0, 0x00B0, 0x0126, 0x0127, 0x02B9, 0x02C5, 0x02C8, 0x02C8, 0x02CC, 0x02CF, 0x02D1, 0x02D7,
+        0x02DE, 0x02DE, 0x02E4, 0x02E9, 0x0300, 0x0348, 0x0370, 0x0372, 0x0483, 0x0486, 0x0559, 0x055A,
+        0x0591, 0x05BD, 0x05BF, 0x05C2, 0x0901, 0x0902, 0x093C, 0x093C, 0x0941, 0x0948, 0x094D, 0x094D,
+        0x0951, 0x0954, 0x0962, 0x0964, 0x0981, 0x0981, 0x09BC, 0x09BC, 0x09C1, 0x09C4, 0x09CD, 0x09CD,
+        0x09E2, 0x09E3, 0x0A02, 0x0A02, 0x0A3C, 0x0A3C, 0x0A41, 0x0A42, 0x0A47, 0x0A48, 0x0A4B, 0x0A4C,
+        0x0A70, 0x0A71, 0x0A81, 0x0A82, 0x0ABC, 0x0ABC, 0x0AC1, 0x0AC5, 0x0AC7, 0x0AC8, 0x0ACD, 0x0ACD,
+        0x0B01, 0x0B01, 0x0B3C, 0x0B3C, 0x0B3F, 0x0B3F, 0x0B41, 0x0B43, 0x0B4D, 0x0B4D, 0x0BC0, 0x0BC0,
+        0x0BCD, 0x0BCD, 0x0C3E, 0x0C40, 0x0C46, 0x0C48, 0x0C4A, 0x0C4D, 0x0C55, 0x0C56, 0x0CBF, 0x0CBF,
+        0x0CC6, 0x0CC6, 0x0CCD, 0x0CCD, 0x0D41, 0x0D43, 0x0D4D, 0x0D4D, 0x0E47, 0x0E4D, 0x0EB1, 0x0EB1,
+        0x0EB4, 0x0EB9, 0x0EBB, 0x0EBC, 0x0EC8, 0x0ECD, 0x1026, 0x102A, 0x102E, 0x102E, 0x1030, 0x1030,
+        0x1036, 0x1037, 0x103B, 0x103B, 0x103D, 0x103E, 0x104B, 0x104C, 0x2015, 0x2015, 0x20D0, 0x20E1,
+        0x3005, 0x3005, 0x302A, 0x302F, 0x3031, 0x3032, 0x3099, 0x309E, 0x30FC, 0x30FE, 0xFB1E, 0xFB1E,
+        0xFF70, 0xFF70, 0xFF9E, 0xFF9F,
+    ];
 
     /// <summary>The characters of <see cref="MayStandForAscii"/>, as inclusive ranges in order: first, last, first, last.</summary>
     private static ReadOnlySpan<ushort> StandingForAscii =>

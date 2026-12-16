@@ -115,6 +115,36 @@ public partial class ConstructTests
         Assert.IsType<IrUnknownType>(Assert.Single(Fields(doc)).Type);
     }
 
+    [Theory]
+    [InlineData("Tamazight_100_CI_AI")]
+    [InlineData(null)]
+    public void A_column_whose_name_is_a_letter_and_a_character_outside_ascii_may_be_the_letter_alone(string? collation)
+    {
+        // Under Tamazight_100_CI_AI, k° is one letter that the collation takes for k (observed: the inner k is read), so the outer
+        // [k°] may not be the one read. A character outside ASCII next to an ASCII one may combine with it.
+        var doc = InferProcedure.InferUnder(
+            collation,
+            "*.*",
+            ("tables.sql", "CREATE TABLE dbo.i (k varchar(11) NOT NULL);\nGO\nCREATE TABLE dbo.o ([k°] int NOT NULL);"),
+            ("p.sql", "CREATE PROCEDURE dbo.p AS SELECT (SELECT TOP (1) [k°] FROM dbo.i) AS v FROM dbo.o;"));
+
+        Assert.IsType<IrUnknownType>(Assert.Single(Fields(doc)).Type);
+    }
+
+    [Fact]
+    public void A_column_whose_name_ends_in_a_long_vowel_mark_may_be_the_one_that_repeats_the_letter_before_it()
+    {
+        // Under Latin1_General_100_CI_AS the long-vowel mark ー repeats the letter before it, so [idー] is idd and the inner idd is
+        // read (observed, r2-review's case): the outer [idー] may not be the one read.
+        var doc = InferProcedure.InferUnder(
+            "Latin1_General_100_CI_AS",
+            "*.*",
+            ("tables.sql", "CREATE TABLE dbo.o ([idー] int NOT NULL);\nGO\nCREATE TABLE dbo.i (idd varchar(11) NOT NULL);"),
+            ("p.sql", "CREATE PROCEDURE dbo.p1 AS SELECT (SELECT TOP (1) [idー] FROM dbo.i) AS v FROM dbo.o;"));
+
+        Assert.IsType<IrUnknownType>(Assert.Single(Fields(doc)).Type);
+    }
+
     private const string InSchemaOrDbo = "CREATE PROCEDURE sales.p AS SELECT total FROM Orders;";
 
     [Fact]

@@ -20,8 +20,9 @@ namespace Haruspex.SqlServer.Model;
 /// ASCII letters (<c>_CI</c>) or as they are (<c>_CS</c>, <c>_BIN</c>, <c>_BIN2</c>).</item>
 /// <item>A character outside ASCII may stand for none or several others: <c>straße</c> is <c>strasse</c> and <c>æ</c> is
 /// <c>ae</c> under <c>_CI_AS</c>, <c>é</c> is <c>e</c> under <c>_AI</c>, and some characters are ignored. Only the characters of
-/// <see cref="MayStandForAscii"/> ever stand for ASCII ones, or for nothing; every other one stands only for characters outside
-/// ASCII, at least one (Cyrillic <c>н</c> is never <c>i</c>).</item>
+/// <see cref="MayStandForAscii"/> ever stand for ASCII ones, or for nothing, on their own; every other one stands only for
+/// characters outside ASCII, at least one (Cyrillic <c>н</c> is never <c>i</c>). Those of <see cref="MayCombineWithAscii"/> may also
+/// make one letter with an ASCII character next to them (<c>k°</c> is <c>k</c> under <c>Tamazight_100_CI_AI</c>).</item>
 /// </list>
 /// <para>
 /// So two names are <see cref="NameMatch.Unsure"/> when the rules above don't settle them: a pair with a character outside ASCII
@@ -192,8 +193,9 @@ public sealed partial class NameComparison
     /// <summary>
     /// Whether the two could be one if every character of <see cref="MayStandForAscii"/> (or a control character, or half of a
     /// surrogate pair, which weren't observed) stood for any run of characters, empty included, every other character outside ASCII
-    /// for any run of one or more characters outside ASCII, and ASCII letters matched ignoring case: a pattern on each side, which
-    /// match when some string matches both.
+    /// for any run of one or more characters outside ASCII unless it may combine with an ASCII one next to it (<see cref="Pattern"/>),
+    /// and ASCII
+    /// letters matched ignoring case: a pattern on each side, which match when some string matches both.
     /// </summary>
     private static bool MayMatch(ReadOnlySpan<char> x, ReadOnlySpan<char> y)
     {
@@ -228,20 +230,34 @@ public sealed partial class NameComparison
 
     /// <summary>
     /// A name as a pattern: each ASCII character one that matches it ignoring case; each character that may stand for ASCII a run of
-    /// any characters; each other one a character outside ASCII followed by a run of them.
+    /// any characters; each other one a character outside ASCII followed by a run of them. But a character of
+    /// <see cref="MayCombineWithAscii"/> next to an ASCII one may make one letter with it (a contraction: <c>k°</c> is <c>k</c> under
+    /// <c>Tamazight_100_CI_AI</c>), so both are then a run of any characters.
     /// </summary>
     private static List<Step> Pattern(ReadOnlySpan<char> name)
     {
-        var steps = new List<Step>(name.Length);
-        foreach (var c in name)
+        var loose = new bool[name.Length];
+        for (var i = 0; i < name.Length; i++)
         {
-            if (Settled(c))
-            {
-                steps.Add(new Step(Fold(c), Run: false));
-            }
-            else if (c < 128 || char.IsSurrogate(c) || MayStandForAscii(c))
+            if (Settled(name[i]) || !Combines(name[i]))
+                continue;
+            if (i > 0 && Settled(name[i - 1]))
+                loose[i] = loose[i - 1] = true;
+            if (i + 1 < name.Length && Settled(name[i + 1]))
+                loose[i] = loose[i + 1] = true;
+        }
+
+        var steps = new List<Step>(name.Length);
+        for (var i = 0; i < name.Length; i++)
+        {
+            var c = name[i];
+            if (loose[i] || StandsForAny(c))
             {
                 steps.Add(new Step(Any, Run: true));
+            }
+            else if (Settled(c))
+            {
+                steps.Add(new Step(Fold(c), Run: false));
             }
             else
             {
@@ -252,6 +268,14 @@ public sealed partial class NameComparison
 
         return steps;
     }
+
+    /// <summary>Whether a character outside printable ASCII may stand for any run: one of <see cref="MayStandForAscii"/>, a control
+    /// character or half of a surrogate pair, which weren't observed.</summary>
+    private static bool StandsForAny(char c) => !Settled(c) && (c < 128 || char.IsSurrogate(c) || MayStandForAscii(c));
+
+    /// <summary>Whether a character outside printable ASCII may make one letter with an ASCII one next to it: one of
+    /// <see cref="MayCombineWithAscii"/>, a control character or half of a surrogate pair, which weren't observed.</summary>
+    private static bool Combines(char c) => c < 128 || char.IsSurrogate(c) || MayCombineWithAscii(c);
 
     /// <summary>Whether some character is of both steps' classes.</summary>
     private static bool Meet(Step a, Step b) => a.Class == Any || b.Class == Any || a.Class == b.Class;
