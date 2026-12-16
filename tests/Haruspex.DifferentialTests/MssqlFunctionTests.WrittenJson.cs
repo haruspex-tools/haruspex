@@ -44,8 +44,6 @@ public partial class MssqlFunctionTests
         ("open", $"{{ z: {Deep(127)} }}", null), ("open", $"{{ z: {Deep(128)} }}", 13645),
         ("open", "{ z: JSON.rawJSON('1.00000000000e-1') }", null), ("open", "{ z: JSON.rawJSON('1.' + '0'.repeat(126)) }", null), ("open", "{ z: JSON.rawJSON('1.' + '0'.repeat(127)) }", 13648),
         ("open", LongKey("k", 7998), null), ("open", LongKey("k", 7999), 13646), ("open", "{ ['k'.repeat(7999)]: undefined }", null),
-        ("open", $"{{ z: {{ toJSON: () => {Deep(127)} }} }}", null), ("open", $"{{ z: {{ toJSON: () => {Deep(128)} }} }}", 13645),
-        ("open", $"{{ z: {{ deep: {Deep(200)}, toJSON: () => 1 }} }}", null), ("open", "{ toJSON: () => 5 }", 13609), ("open", "{ toJSON: () => null }", 13609),
         ("map", LongKey("k", 7998), null), ("map", LongKey("k", 7999), 13646),
         ("word", "'text'", 13609),
         ("lines", $"{{ lines: [{{ extra: {Deep(125)} }}] }}", null), ("lines", $"{{ lines: [{{ extra: {Deep(126)} }}] }}", 13645),

@@ -37,6 +37,7 @@ parameter flow.sale_card @sale_id at procedures/sale_card.sql:5:5
 parameter flow.sale_digest @brief at procedures/sale_digest.sql:5:5
 parameter flow.sale_line @sale_id at procedures/sale_line.sql:5:5
 parameter flow.sale_receipt @sale_id at procedures/sale_receipt.sql:6:5
+parameter flow.sale_trail @upto at procedures/sale_trail.sql:6:5
 parameter flow.sales_by_mode @mode at procedures/sales_by_mode.sql:5:5
 parameter flow.sales_by_mode @region at procedures/sales_by_mode.sql:6:5
 parameter flow.staff_moves @assign at procedures/staff_moves.sql:5:5
@@ -54,6 +55,7 @@ procedure flow.sale_card at procedures/sale_card.sql:4:1
 procedure flow.sale_digest at procedures/sale_digest.sql:4:1
 procedure flow.sale_line at procedures/sale_line.sql:4:1
 procedure flow.sale_receipt at procedures/sale_receipt.sql:5:1
+procedure flow.sale_trail at procedures/sale_trail.sql:5:1
 procedure flow.sales_by_mode at procedures/sales_by_mode.sql:4:1
 procedure flow.staff_moves at procedures/staff_moves.sql:4:1
 table flow.component at tables/part.sql:8:1

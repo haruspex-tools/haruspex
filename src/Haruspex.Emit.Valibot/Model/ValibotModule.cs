@@ -31,6 +31,7 @@ namespace Haruspex.Emit.Valibot.Model;
 /// <param name="NoArrayHelper">Whether the module defines the helper that <see cref="ValibotExpression.ObjectSchema.RefusesArrays"/> calls.</param>
 /// <param name="PlainObjectHelper">Whether the module defines the check that a value is a plain object, which the helper below and the schemas of any JSON value and object call.</param>
 /// <param name="PlainRecordHelper">Whether the module defines the helper that <see cref="ValibotExpression.PlainRecord"/> calls.</param>
+/// <param name="SentJsonHelper">Whether the module defines the helper that every <see cref="ValibotExpression.JsonSent"/> calls.</param>
 internal sealed record ValibotModule(
     EquatableArray<string> Header,
     EquatableArray<TypeScriptImport> Imports,
@@ -44,7 +45,8 @@ internal sealed record ValibotModule(
     string? JsonValue = null,
     bool NoArrayHelper = false,
     bool PlainObjectHelper = false,
-    bool PlainRecordHelper = false)
+    bool PlainRecordHelper = false,
+    bool SentJsonHelper = false)
 {
     /// <summary>
     /// The name of the schema of any JSON value and its type, where a module needs one and nothing else in it has the name. A type
@@ -66,6 +68,9 @@ internal sealed record ValibotModule(
 
     /// <inheritdoc cref="TypeScriptModuleNames.EscapedJsonHelperName"/>
     public const string EscapedJsonHelperName = TypeScriptModuleNames.EscapedJsonHelperName;
+
+    /// <inheritdoc cref="TypeScriptModuleNames.SentJsonHelperName"/>
+    public const string SentJsonHelperName = TypeScriptModuleNames.SentJsonHelperName;
 
     /// <inheritdoc cref="TypeScriptModuleNames.NoArrayHelperName"/>
     public const string NoArrayHelperName = TypeScriptModuleNames.NoArrayHelperName;

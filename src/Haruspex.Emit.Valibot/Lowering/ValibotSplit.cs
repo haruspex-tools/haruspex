@@ -66,7 +66,7 @@ internal static class ValibotSplit
                 [.. imports],
                 expressions.Any(e => e is ValibotExpression.JsonText),
                 [.. declarations],
-                folds.Count == 0 ? null : plan.Document.Folds.Where(f => folds.Contains(f.Key)).ToEquatableMap(f => f.Key, f => f.Value),
+                folds.Count == 0 ? null : IrDocumentFolds.Of(plan.Document).Where(f => folds.Contains(f.Key)).ToEquatableMap(f => f.Key, f => f.Value),
                 expressions.Any(e => e is ValibotExpression.MultipleOfStep),
                 ValibotLowering.UsesJsonType(declarations),
                 ValibotLowering.RefusesJsonType(declarations),
@@ -74,7 +74,8 @@ internal static class ValibotSplit
                 names.Contains(jsonValue) ? jsonValue : null,
                 ValibotLowering.KeepsArraysOut(declarations),
                 names.Contains(jsonValue) || ValibotLowering.ChecksPlainObjects(declarations),
-                ValibotLowering.HoldsRecords(declarations));
+                ValibotLowering.HoldsRecords(declarations),
+                ValibotLowering.SendsJson(declarations));
         });
     }
 }

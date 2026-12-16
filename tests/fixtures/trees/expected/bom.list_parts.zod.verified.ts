@@ -66,7 +66,7 @@ export const ListPartsRowSchema = z.object({
    * To change it: if the data rules it out, declare it in the config file with "nullable": false and why.
    * Why: haruspex explain bom.list_parts componentsText
    */
-  componentsText: jsonText(() => z.array(ComponentsNodeSchema).min(1)).optional(),
+  componentsText: jsonText((): z.ZodType => z.array(ComponentsNodeSchema).min(1)).optional(),
 })
 export type ListPartsRow = z.infer<typeof ListPartsRowSchema>
 

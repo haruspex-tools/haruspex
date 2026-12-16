@@ -25,7 +25,7 @@ internal static class ZodLowering
         var placed = Placed(plan);
         List<ZodDeclaration> declarations = [.. placed.Select(p => p.Declaration)];
         var header = Header(plan.Document.Source, plan.Document.Version, declarations, LeavesOutNullKeys(plan.Document, placed.SelectMany(p => p.Types)));
-        return new ZodModule([.. header], plan.Imports, UsesJsonText(declarations), [.. declarations], plan.Document.Folds, UsesMultipleOf(declarations), UsesJsonType(declarations), RefusesJsonType(declarations), EscapesJson(declarations));
+        return new ZodModule([.. header], plan.Imports, UsesJsonText(declarations), [.. declarations], IrDocumentFolds.Of(plan.Document), UsesMultipleOf(declarations), UsesJsonType(declarations), RefusesJsonType(declarations), EscapesJson(declarations), SendsJson(declarations));
     }
 
     /// <summary>
@@ -50,6 +50,10 @@ internal static class ZodLowering
     /// <summary>Whether a declaration sends JSON text to a <c>char</c> or <c>varchar</c> parameter, so that the module defines the helper that escapes it.</summary>
     internal static bool EscapesJson(IEnumerable<ZodDeclaration> declarations) =>
         declarations.SelectMany(d => ZodParts.Within(d.Schema)).Any(e => e is JsonSent { Escaped: true });
+
+    /// <summary>Whether a declaration sends a value as JSON text, so that the module defines the helper that writes it.</summary>
+    internal static bool SendsJson(IEnumerable<ZodDeclaration> declarations) =>
+        declarations.SelectMany(d => ZodParts.Within(d.Schema)).Any(e => e is JsonSent);
 
     /// <summary>
     /// The plan's every entry as declarations, in the module's order, each with what it rests on, which decides the file it goes

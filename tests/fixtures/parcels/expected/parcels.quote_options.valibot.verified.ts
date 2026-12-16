@@ -19,6 +19,72 @@ const jsonText = (content: () => v.GenericSchema): v.GenericSchema<string> => {
   )
 }
 
+// The JSON text a parameter's value is sent as, which must be the value checked. The schema copies each object and array it
+// knows, so only a value under an open key or of unknown content reaches JSON.stringify as the caller gave it. Any value with
+// a toJSON (its own, a Date's, a class's, one given to a primitive's prototype) would send JSON nothing checked, so it is
+// refused, as is a value JSON.stringify can't write: a bigint, a cycle, or nothing at all. fail says why and where; the text
+// is then empty.
+const sentJson = (value: unknown, fail: (message: string) => void): string => {
+  const shown = (path: readonly (string | number)[]): string =>
+    path.length === 0 ? 'the value' : `the value at ${path.map((key) => (typeof key === 'number' ? `[${String(key)}]` : `[${JSON.stringify(key)}]`)).join('')}`
+  // The path to the first value with a toJSON, looking only where JSON.stringify looks. A primitive counts too: JSON.stringify
+  // calls a toJSON its prototype is given, as a global BigInt.prototype.toJSON often is. Once JSON.stringify has written the
+  // value, no path it looks along has a cycle, and the walk stops at a toJSON, so it ends.
+  const toJsonAt = (item: unknown): (string | number)[] | undefined => {
+    if (item === null || item === undefined) return undefined
+    if (typeof (item as { toJSON?: unknown }).toJSON === 'function') return []
+    if (typeof item !== 'object') return undefined
+    if (Array.isArray(item)) {
+      for (let i = 0; i < item.length; i++) {
+        const path = toJsonAt(item[i])
+        if (path !== undefined) return [i, ...path]
+      }
+      return undefined
+    }
+    for (const key of Object.keys(item)) {
+      const path = toJsonAt((item as Record<string, unknown>)[key])
+      if (path !== undefined) return [key, ...path]
+    }
+    return undefined
+  }
+  let text: string | undefined
+  try {
+    text = JSON.stringify(value)
+  } catch (error) {
+    // JSON.stringify again, only on failure, to find a bigint's path; a cycle's message names its property.
+    const parents = new WeakMap<object, readonly [object, string]>()
+    let at: (string | number)[] | undefined
+    try {
+      JSON.stringify(value, function (this: Record<string, unknown>, key: string, item: unknown): unknown {
+        if (typeof item === 'object' && item !== null) parents.set(item, [this, key])
+        else if (typeof item === 'bigint' && at === undefined) {
+          at = []
+          for (let step: readonly [object, string] | undefined = [this, key]; step !== undefined && parents.has(step[0]); step = parents.get(step[0]))
+            at.unshift(Array.isArray(step[0]) ? Number(step[1]) : step[1])
+        }
+        return item
+      })
+    } catch {
+      // The same failure again.
+    }
+    fail(`Expected a value that can be sent as JSON: ${at === undefined ? (error instanceof Error ? error.message : 'JSON.stringify threw') : `${shown(at)} is a bigint, which JSON can't hold`}`)
+    return ''
+  }
+  let at: (string | number)[] | undefined
+  try {
+    at = toJsonAt(value)
+  } catch (error) {
+    // The walk reads again what JSON.stringify read, and a getter under an open key may throw only the second time.
+    fail(`Expected a value that can be sent as JSON: ${error instanceof Error ? error.message : 'reading it threw'}`)
+    return ''
+  }
+  if (text === undefined || at !== undefined) {
+    fail(`Expected a value that can be sent as JSON: ${at === undefined ? 'JSON.stringify writes nothing for it' : `${shown(at)} has a toJSON, which would send other JSON than the value checked`}`)
+    return ''
+  }
+  return text
+}
+
 /** A shape several types share, declared once; each is exported under its own name. */
 const shape61669b = v.object({
   from: v.string(),
@@ -71,7 +137,7 @@ export type QuoteOptionsOptions = v.InferOutput<typeof QuoteOptionsOptionsSchema
 /** parcels.quote_options: its parameters, checked before anything is sent. */
 export const QuoteOptionsParamsSchema = v.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  options: v.nullable(v.pipe(QuoteOptionsOptionsSchema, v.transform((value) => JSON.stringify(value)), v.string())),
+  options: v.nullable(v.pipe(QuoteOptionsOptionsSchema, v.rawTransform(({ dataset, addIssue }) => sentJson(dataset.value, (message) => { addIssue({ message }) })), v.string())),
 })
 export type QuoteOptionsParams = v.InferInput<typeof QuoteOptionsParamsSchema>
 

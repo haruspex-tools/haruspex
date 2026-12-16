@@ -218,7 +218,7 @@ public class ZodParametersTests
     {
         var ts = Emitted(Parameter(new IrJsonText(null)) with { Content = new IrArray(new IrScalar(IrScalarKind.Number, null, null)) });
 
-        Assert.Contains("  v: z.array(z.number()).transform((value) => JSON.stringify(value))" + JsonTypeCheck + ".nullable(),", ts, StringComparison.Ordinal);
+        Assert.Contains("  v: z.array(z.number()).transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value })))" + JsonTypeCheck + ".nullable(),", ts, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(ts, @"\nconst jsonTypeChanges = "));
         Assert.Matches(@"/\*\* JSON the parameter is declared to hold: [^\n]*a number the json type would change or refuse[^\n]*\*/\n  v: ", ts);
     }
@@ -228,7 +228,7 @@ public class ZodParametersTests
     {
         var ts = Emitted(Parameter(new IrJsonText(null)) with { InferredContent = new IrArray(new IrScalar(IrScalarKind.Number, null, null)) });
 
-        Assert.Contains("JSON.stringify(value))" + JsonTypeCheck + ".nullable(),", ts, StringComparison.Ordinal);
+        Assert.Contains("input: value })))" + JsonTypeCheck + ".nullable(),", ts, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -307,7 +307,7 @@ public class ZodParametersTests
         var ts = Emitted(Parameter(Vector(3)));
 
         Assert.Contains(
-            "  v: z.array(z.number().min(-3.4028235677973362e+38).max(3.4028235677973362e+38)).min(3).max(3).transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),",
+            "  v: z.array(z.number().min(-3.4028235677973362e+38).max(3.4028235677973362e+38)).min(3).max(3).transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),",
             ts,
             StringComparison.Ordinal);
         Assert.Matches(@"/\*\* A vector of 3 reals: [^\n]*rounded to the nearest real[^\n]*JSON\.parse[^\n]*\*/\n  v: ", ts);
@@ -328,7 +328,7 @@ public class ZodParametersTests
     private static string Serialised(string sql)
     {
         var parameter = Parameter(new IrScalar(IrScalarKind.String, null, sql)) with { Content = new IrScalar(IrScalarKind.String, null, null) };
-        var match = Regex.Match(Emitted(parameter), @"\.transform\(\(value\) => (.*)\)\.pipe\(");
+        var match = Regex.Match(Emitted(parameter), @"\.transform\(\(value, ctx\) => (.*)\)\.pipe\(");
         Assert.True(match.Success);
         return match.Groups[1].Value;
     }
@@ -342,7 +342,7 @@ public class ZodParametersTests
         // reads it back as the character. Keys are left as written, since a path never finds an escaped key (CodePageObservationTests;
         // through the driver, MssqlFunctionTests).
         Assert.Equal(
-            "escapedJson(JSON.stringify(value))",
+            "escapedJson(sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value })))",
             Serialised(sql));
 
     [Theory]
@@ -350,5 +350,5 @@ public class ZodParametersTests
     [InlineData("nchar(10)")]
     [InlineData("json")]
     public void An_nvarchar_or_json_parameter_s_json_is_sent_as_json_stringify_writes_it(string sql) =>
-        Assert.Equal("JSON.stringify(value)", Serialised(sql));
+        Assert.Equal("sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))", Serialised(sql));
 }

@@ -172,13 +172,14 @@ internal sealed partial class Walker
 
     /// <summary>
     /// <paramref name="next"/>, with the JSON that changed since <paramref name="head"/> widened to unknown content naming the
-    /// loop at <paramref name="at"/>: a traced place's slot, and a temporary table column's JSON text. Unknown content joins to
-    /// itself, so a loop whose only change is JSON that grows reaches a fixed point.
+    /// loop or the statement at <paramref name="at"/>: a traced place's slot, and a temporary table column's JSON text. Unknown
+    /// content joins to itself, so a loop whose only change is JSON that grows reaches a fixed point.
     /// </summary>
-    private static FlowState Widened(FlowState head, FlowState next, SourceLocation at)
+    /// <param name="changes">How often it changes, before <paramref name="at"/>: "at every pass of the loop".</param>
+    private static FlowState Widened(FlowState head, FlowState next, SourceLocation at, string changes)
     {
         UnknownShape Why(string where) =>
-            new(IrUnknownReason.JsonShapeUnknown, $"{where} holds JSON that changes at every pass of the loop {Text(at)}, so its shape is not followed.", at);
+            new(IrUnknownReason.JsonShapeUnknown, $"{where} holds JSON that changes {changes} {Text(at)}, so its shape is not followed.", at);
 
         foreach (var (place, slot) in next.Json)
         {

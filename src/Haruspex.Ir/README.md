@@ -217,8 +217,8 @@ of program handle one.
   missing required property, an object of kind `query` without `text` or of another kind with it, a value of the wrong JSON
   type, a count that is negative or past 2,147,483,647, a number in a
   facet that is not plain decimal text, a union of fewer than two variants, a flag that disagrees with its reasons, a
-  `ref` that names no type, a value set's `fold` that names no fold, and a `fold` on a set whose match isn't `canonical` or none
-  on one whose match is;
+  `ref` that names no type, a value set's `fold` that names no fold, a fold in `folds` that no value set names, and a `fold` on a
+  set whose match isn't `canonical` or none on one whose match is;
 - must not supply a default for a required property;
 - should read numbers in facets as exact decimals, not as binary floating point;
 - must follow the reader conventions for results that are absent or missing, which are the `mssql` driver's ("Results", below);
@@ -250,8 +250,8 @@ in it, so it can't state:
   type, and a key's columns are the table type's; a parameter's or a column's
   `xmlSchemaCollection` must name a collection in `xmlSchemaCollections`, the one its `sql` names, and its `clrType` a type in
   `clrTypes`, whose `assembly`, and each name in an assembly's `references`, must name an assembly in `assemblies`;
-- **a definition nothing uses**: an `xml` schema collection or CLR type no parameter or column names, and an assembly no CLR type's
-  values come from;
+- **a definition nothing uses**: an `xml` schema collection or CLR type no parameter or column names, an assembly no CLR type's
+  values come from, and a fold in `folds` no value set names;
 - **a value that must be another's**: the `schema` of an endpoint that has a `document` is that document's `openapi`;
 - **a name given twice**: two objects of one `id`, two fields of one name in a type, two parameters of one name in an object, two
   result sets of one name, an assembly twice in another's `references`, a column, an endpoint, a parameter, or a function's value or column declared twice, and two columns of a table type whose names differ only in case;
@@ -375,13 +375,16 @@ claims reproducible: the same packages give the same document. A claim about a t
 database's package being what is deployed there, which it may not be, since another database is deployed on its own schedule:
 regenerate the document when a referenced package's hash changes.
 
-`folds` (0.20) holds, by name, each fold a `canonical` value set names (`values.fold`), and no others; it is `{}` when none
-does. A fold says how a column's collation compares strings: `ignored`, the characters it ignores, and `classes`, the characters
-it holds equal to each class, by the class's name, each as a string of UTF-16 code units in ordinal order. The **canonical form**
-of a string, under a fold, is made in this order: drop each code unit in `ignored`; put a class's name in place of each code unit
-of that class; keep every other code unit; then drop trailing spaces (U+0020). The order matters: a value ending with a space and
-an ignored character is padded, as the database compares it. Two strings a column can hold are equal under its collation exactly
-when their canonical forms are equal. A front end gives a fold only where it has shown that, for every string the column can hold
+`folds` (0.20) holds, by name, each fold a `canonical` value set names (`values.fold`), and no others; it is `{}` when none does.
+A reader must refuse a fold that no set names, which a document read and written again would not keep. In the model a canonical
+match carries its fold (`IrCanonicalMatch`), and the writer writes `folds` from the folds the matches carry (`IrDocumentFolds`),
+so a set naming a fold the table lacks can't be built; two different folds under one name can, and the writer refuses them. A fold
+says how a column's collation compares strings: `ignored`, the characters it ignores, and `classes`, the characters it holds equal
+to each class, by the class's name, each as a string of UTF-16 code units in ordinal order. The **canonical form** of a string,
+under a fold, is made in this order: drop each code unit in `ignored`; put a class's name in place of each code unit of that
+class; keep every other code unit; then drop trailing spaces (U+0020). The order matters: a value ending with a space and an
+ignored character is padded, as the database compares it. Two strings a column can hold are equal under its collation exactly when
+their canonical forms are equal. A front end gives a fold only where it has shown that, for every string the column can hold
 ([decision 0043](../../docs/decisions/0043-a-value-set-is-canonical-by-a-fold-observed-from-the-server.md)).
 
 `source.baseline` (0.24) is there exactly when the document combines two databases: the types `haruspex generate` writes

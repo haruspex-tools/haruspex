@@ -104,7 +104,7 @@ internal sealed partial class Typer
         {
             if (!from.IsString || !to.IsString)
                 return null;
-            if (set.Match is IrValueMatch.Canonical or IrValueMatch.Collation)
+            if (set.Match is IrCanonicalMatch or IrCollationMatch)
                 return to.IsNational && to.IsVarying && (to.IsMax || (!from.IsMax && from.Length <= to.Length)) ? set : null;
             if (set.Items.Any(i => !Storable(i.Text, to)))
                 return null;

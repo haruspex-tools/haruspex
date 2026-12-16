@@ -109,6 +109,72 @@ const jsonTypeRefuses = (text: string): string | undefined => {
   }
 }
 
+// The JSON text a parameter's value is sent as, which must be the value checked. The schema copies each object and array it
+// knows, so only a value under an open key or of unknown content reaches JSON.stringify as the caller gave it. Any value with
+// a toJSON (its own, a Date's, a class's, one given to a primitive's prototype) would send JSON nothing checked, so it is
+// refused, as is a value JSON.stringify can't write: a bigint, a cycle, or nothing at all. fail says why and where; the text
+// is then empty.
+const sentJson = (value: unknown, fail: (message: string) => void): string => {
+  const shown = (path: readonly (string | number)[]): string =>
+    path.length === 0 ? 'the value' : `the value at ${path.map((key) => (typeof key === 'number' ? `[${String(key)}]` : `[${JSON.stringify(key)}]`)).join('')}`
+  // The path to the first value with a toJSON, looking only where JSON.stringify looks. A primitive counts too: JSON.stringify
+  // calls a toJSON its prototype is given, as a global BigInt.prototype.toJSON often is. Once JSON.stringify has written the
+  // value, no path it looks along has a cycle, and the walk stops at a toJSON, so it ends.
+  const toJsonAt = (item: unknown): (string | number)[] | undefined => {
+    if (item === null || item === undefined) return undefined
+    if (typeof (item as { toJSON?: unknown }).toJSON === 'function') return []
+    if (typeof item !== 'object') return undefined
+    if (Array.isArray(item)) {
+      for (let i = 0; i < item.length; i++) {
+        const path = toJsonAt(item[i])
+        if (path !== undefined) return [i, ...path]
+      }
+      return undefined
+    }
+    for (const key of Object.keys(item)) {
+      const path = toJsonAt((item as Record<string, unknown>)[key])
+      if (path !== undefined) return [key, ...path]
+    }
+    return undefined
+  }
+  let text: string | undefined
+  try {
+    text = JSON.stringify(value)
+  } catch (error) {
+    // JSON.stringify again, only on failure, to find a bigint's path; a cycle's message names its property.
+    const parents = new WeakMap<object, readonly [object, string]>()
+    let at: (string | number)[] | undefined
+    try {
+      JSON.stringify(value, function (this: Record<string, unknown>, key: string, item: unknown): unknown {
+        if (typeof item === 'object' && item !== null) parents.set(item, [this, key])
+        else if (typeof item === 'bigint' && at === undefined) {
+          at = []
+          for (let step: readonly [object, string] | undefined = [this, key]; step !== undefined && parents.has(step[0]); step = parents.get(step[0]))
+            at.unshift(Array.isArray(step[0]) ? Number(step[1]) : step[1])
+        }
+        return item
+      })
+    } catch {
+      // The same failure again.
+    }
+    fail(`Expected a value that can be sent as JSON: ${at === undefined ? (error instanceof Error ? error.message : 'JSON.stringify threw') : `${shown(at)} is a bigint, which JSON can't hold`}`)
+    return ''
+  }
+  let at: (string | number)[] | undefined
+  try {
+    at = toJsonAt(value)
+  } catch (error) {
+    // The walk reads again what JSON.stringify read, and a getter under an open key may throw only the second time.
+    fail(`Expected a value that can be sent as JSON: ${error instanceof Error ? error.message : 'reading it threw'}`)
+    return ''
+  }
+  if (text === undefined || at !== undefined) {
+    fail(`Expected a value that can be sent as JSON: ${at === undefined ? 'JSON.stringify writes nothing for it' : `${shown(at)} has a toJSON, which would send other JSON than the value checked`}`)
+    return ''
+  }
+  return text
+}
+
 export const ChargeFeeRowSchema = z.object({
   /**
    * May be null: it is read from JSON, which may hold null or nothing there (json-null-or-absent): `$.fee` may be left out, as the schema doesn't require it.
@@ -130,7 +196,7 @@ export type ChargeFeeCharge = z.infer<typeof ChargeFeeChargeSchema>
 /** yard.charge_fee: its parameters, checked before anything is sent. */
 export const ChargeFeeParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  charge: ChargeFeeChargeSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  charge: ChargeFeeChargeSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type ChargeFeeParams = z.input<typeof ChargeFeeParamsSchema>
 
@@ -159,7 +225,7 @@ export type CountAxlesLoad = z.infer<typeof CountAxlesLoadSchema>
 /** yard.count_axles: its parameters, checked before anything is sent. */
 export const CountAxlesParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  load: CountAxlesLoadSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  load: CountAxlesLoadSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type CountAxlesParams = z.input<typeof CountAxlesParamsSchema>
 
@@ -188,7 +254,7 @@ export type CountBaysLoad = z.infer<typeof CountBaysLoadSchema>
 /** yard.count_bays: its parameters, checked before anything is sent. */
 export const CountBaysParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  load: CountBaysLoadSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  load: CountBaysLoadSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type CountBaysParams = z.input<typeof CountBaysParamsSchema>
 
@@ -217,7 +283,7 @@ export type CountPalletsLoad = z.infer<typeof CountPalletsLoadSchema>
 /** yard.count_pallets: its parameters, checked before anything is sent. */
 export const CountPalletsParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  load: CountPalletsLoadSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  load: CountPalletsLoadSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type CountPalletsParams = z.input<typeof CountPalletsParamsSchema>
 
@@ -246,7 +312,7 @@ export type LogDriftGauge = z.infer<typeof LogDriftGaugeSchema>
 /** yard.log_drift: its parameters, checked before anything is sent. */
 export const LogDriftParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  gauge: LogDriftGaugeSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  gauge: LogDriftGaugeSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type LogDriftParams = z.input<typeof LogDriftParamsSchema>
 
@@ -275,7 +341,7 @@ export type LogTareTare = z.infer<typeof LogTareTareSchema>
 /** yard.log_tare: its parameters, checked before anything is sent. */
 export const LogTareParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which is refused where it holds a number the json type would change or refuse: one below 1e-6 of more than 10 decimal places, one past 1e28, and a few from 1e21 up, such as 3.8e+22, that it would store as a slightly different number. Also refused: a scalar at the top, more than 128 levels of nesting and a key of more than 7998 bytes. */
-  tare: LogTareTareSchema.transform((value) => JSON.stringify(value)).pipe(z.string().refine((text) => (jsonTypeChanges(text) ?? jsonTypeRefuses(text)) === undefined, { error: (issue) => jsonTypeChanges(String(issue.input)) ?? jsonTypeRefuses(String(issue.input)) })).nullable(),
+  tare: LogTareTareSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string().refine((text) => (jsonTypeChanges(text) ?? jsonTypeRefuses(text)) === undefined, { error: (issue) => jsonTypeChanges(String(issue.input)) ?? jsonTypeRefuses(String(issue.input)) })).nullable(),
 })
 export type LogTareParams = z.input<typeof LogTareParamsSchema>
 
@@ -304,7 +370,7 @@ export type PriceTicketTicket = z.infer<typeof PriceTicketTicketSchema>
 /** yard.price_ticket: its parameters, checked before anything is sent. */
 export const PriceTicketParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  ticket: PriceTicketTicketSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  ticket: PriceTicketTicketSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type PriceTicketParams = z.input<typeof PriceTicketParamsSchema>
 
@@ -333,7 +399,7 @@ export type ReadGaugeGauge = z.infer<typeof ReadGaugeGaugeSchema>
 /** yard.read_gauge: its parameters, checked before anything is sent. */
 export const ReadGaugeParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  gauge: ReadGaugeGaugeSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  gauge: ReadGaugeGaugeSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type ReadGaugeParams = z.input<typeof ReadGaugeParamsSchema>
 
@@ -362,7 +428,7 @@ export type WeighLoadLoad = z.infer<typeof WeighLoadLoadSchema>
 /** yard.weigh_load: its parameters, checked before anything is sent. */
 export const WeighLoadParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  load: WeighLoadLoadSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  load: WeighLoadLoadSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type WeighLoadParams = z.input<typeof WeighLoadParamsSchema>
 

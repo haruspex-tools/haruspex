@@ -68,7 +68,7 @@ public class CanonicalValueSetTests
     {
         var values = Values(Infer(Status, "Latin1_General_100_CI_AS"))!;
 
-        Assert.Equal((IrValueMatch.Canonical, "Latin1_General_100_CI_AS.codepage"), (values.Match, values.Fold));
+        Assert.Equal("Latin1_General_100_CI_AS.codepage", Assert.IsType<IrCanonicalMatch>(values.Match).FoldName);
         Assert.Equal(["closed", "open"], values.Items.Select(i => i.Text));
     }
 
@@ -88,7 +88,7 @@ public class CanonicalValueSetTests
             """,
             "Latin1_General_100_CI_AS");
 
-        Assert.NotEqual(IrValueMatch.Canonical, Values(doc)?.Match);
+        Assert.IsNotType<IrCanonicalMatch>(Values(doc)?.Match);
     }
 
     [Fact]
@@ -106,8 +106,8 @@ public class CanonicalValueSetTests
         var doc = Infer(Status, "Latin1_General_100_CI_AS");
         var fold = CollationFold.For("Latin1_General_100_CI_AS", StringKind.CodePage)!;
 
-        Assert.Equal(new IrFold(fold.Ignored, fold.Classes), Assert.Single(doc.Folds).Value);
-        Assert.Empty(Infer(Status, null).Folds);
+        Assert.Equal(new IrFold(fold.Ignored, fold.Classes), Assert.Single(IrDocumentFolds.Of(doc)).Value);
+        Assert.Empty(IrDocumentFolds.Of(Infer(Status, null)));
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public class CanonicalValueSetTests
 
         var doc = project.Infer(project.Procedures, config).Expected();
 
-        Assert.Equal((IrValueMatch.Exact, null), (Values(doc)!.Match, Values(doc)!.Fold));
-        Assert.Empty(doc.Folds);
+        Assert.Equal(IrValueMatch.Exact, Values(doc)!.Match);
+        Assert.Empty(IrDocumentFolds.Of(doc));
     }
 }

@@ -919,7 +919,10 @@ it doesn't infer, which use stops it. Otherwise it types the JSON only when it i
 - **The generated function takes the value**, an object of the schema's type rather than its text: it checks it against the
   schema, serialises it with `JSON.stringify` (for `char` and `varchar`, every character past ASCII in a string value escaped, so
   that the code page keeps it; keys as written) and checks the text against the parameter's type before it sends anything
-  ([the database module](database-module.md#how-the-parameters-are-checked)).
+  ([the database module](database-module.md#how-the-parameters-are-checked)). A value it can't send as the JSON it checked is
+  refused: anything with a `toJSON` that `JSON.stringify` would call, a `Date` included, even under a key an open object doesn't
+  list, since what a `toJSON` gives is never checked; a bigint, with or without a global `BigInt.prototype.toJSON`; a cycle
+  ([decision 0218](decisions/0218-json-a-parameter-sends-is-the-value-checked.md)).
 - **What the generated function checks** of the value: every keyword [the JSON Schemas a declaration
   reads](#the-json-schemas-a-declaration-reads) lists, a number's `minimum`, `maximum`, `exclusiveMinimum` and `exclusiveMaximum`
   among them. A bound is checked exactly on the number a caller passes: it refuses a number exactly when the declaration refuses

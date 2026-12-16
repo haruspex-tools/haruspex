@@ -141,12 +141,21 @@ public static class IrPath
             }
             else
             {
-                return Fail(text, i, $"unexpected '{c}'", out error);
+                return Fail(text, i, $"unexpected {Shown(text, i)}", out error);
             }
         }
 
         return true;
     }
+
+    /// <summary>
+    /// The character at <paramref name="at"/> as a message shows it: quoted, a surrogate pair whole, so that an emoji is itself, and half a
+    /// pair alone as its code, which no text can show.
+    /// </summary>
+    private static string Shown(string text, int at) =>
+        char.IsSurrogatePair(text, at) ? $"'{text.Substring(at, 2)}'"
+        : char.IsSurrogate(text[at]) ? $"U+{((int)text[at]).ToString("X4", CultureInfo.InvariantCulture)}"
+        : $"'{text[at]}'";
 
     private static bool IsIdentifierStart(char c) => char.IsAsciiLetter(c) || c is '_' or '$';
 

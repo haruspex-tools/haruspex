@@ -56,6 +56,9 @@ internal static class TypesEquality
     {
         var json = JsonNode.Parse(IrJsonWriter.Write(document))!;
         Visit(json);
+
+        // No set names a fold now, so the table holds none, as the format requires.
+        json["folds"] = new JsonObject();
         return IrJsonReader.Read(json.ToJsonString());
 
         static void Visit(JsonNode? node)

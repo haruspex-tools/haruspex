@@ -1,29 +1,26 @@
 namespace Haruspex.Ir;
 
-/// <summary>How a value relates to the items of its set.</summary>
-public enum IrValueMatch
+/// <summary>
+/// How a value of a set relates to its items: exactly (<see cref="IrExactMatch"/>), under the database's string comparison
+/// (<see cref="IrCollationMatch"/>), but for trailing spaces (<see cref="IrPaddedMatch"/>), or by the canonical form of a fold the
+/// match carries (<see cref="IrCanonicalMatch"/>). Only a canonical match holds a fold, and it holds the fold itself, so a fold beside
+/// another match, a canonical match without one and a fold the document lacks can't be built; the writer gathers the document's
+/// <c>folds</c> from the matches (<see cref="IrDocumentFolds"/>)
+/// (docs/decisions/0165-types-that-hold-only-what-a-schema-allows-are-written-by-hand.md).
+/// </summary>
+public abstract record IrValueMatch
 {
+    /// <summary>Only this assembly derives a case, so the set is closed (docs/decisions/0031-the-model-is-closed-hierarchies-of-records.md).</summary>
+    private protected IrValueMatch()
+    {
+    }
+
     /// <summary>Every value is one of the items, exactly.</summary>
-    Exact,
+    public static IrExactMatch Exact { get; } = new();
 
-    /// <summary>
-    /// Every value equals one of the items under the database's string comparison, which may ignore case, accents
-    /// and trailing spaces: <c>'Open '</c> can pass a check for <c>'open'</c>. True of the database, but not an
-    /// exact set, so an emitter must not treat it as one.
-    /// </summary>
-    Collation,
+    /// <summary>Every value equals one of the items under the database's string comparison (<see cref="IrCollationMatch"/>).</summary>
+    public static IrCollationMatch Collation { get; } = new();
 
-    /// <summary>
-    /// Every value is one of the items followed by any number of spaces (U+0020): exact but for the trailing spaces
-    /// SQL Server ignores in comparisons, as under a binary collation.
-    /// </summary>
-    Padded,
-
-    /// <summary>
-    /// Every value has the canonical form of one of the items (0.20): the database's comparison may let case, accents, width,
-    /// ignorable characters and trailing spaces differ, and every value it lets through folds, by the canonical form the IR
-    /// README defines, to the same string as an item does. So an emitter may map a value to the item of its canonical form and
-    /// then treat the set as exact. A front end gives it only where it has shown its comparison is no finer than the fold.
-    /// </summary>
-    Canonical,
+    /// <summary>Every value is one of the items followed by any number of spaces (<see cref="IrPaddedMatch"/>).</summary>
+    public static IrPaddedMatch Padded { get; } = new();
 }

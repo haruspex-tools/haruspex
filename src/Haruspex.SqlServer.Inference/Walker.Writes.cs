@@ -25,7 +25,11 @@ internal sealed partial class Walker
     /// <param name="with">Its WITH.</param>
     /// <param name="events">The statements it is, for triggers.</param>
     /// <param name="state">The state before it.</param>
-    /// <param name="write">What it does to the temporary table or table variable it writes directly, given its target.</param>
+    /// <param name="write">
+    /// What it does to the temporary table or table variable it writes directly and to the variables it sets, given its target
+    /// and the state it reads: for one that assigns a variable it reads, the fixed point <see cref="Settled"/> reaches, which its
+    /// filter and OUTPUT read as well.
+    /// </param>
     private Outcome Modify(
         TSqlStatement statement,
         DataModificationSpecification spec,
@@ -34,7 +38,7 @@ internal sealed partial class Walker
         WithCtesAndXmlNamespaces? with,
         DmlEvents events,
         FlowState state,
-        Func<DmlTarget, FlowState> write)
+        Func<DmlTarget, FlowState, FlowState> write)
     {
         var at = At(statement);
         var target = DmlTarget.Of(spec.Target, from, with, collation);
@@ -49,7 +53,8 @@ internal sealed partial class Walker
 
         // A write that may reach a permanent table may remove a row an existence guard found (FoundRow); one to a temporary
         // table or table variable fires no trigger.
-        var after = Triggered(target.Objects.Count > 0 ? write(target).Written() : write(target), fired, at);
+        state = Settled(statement, state, head => write(target, head), ReadsWhatItAssigns(statement));
+        var after = Triggered(target.Objects.Count > 0 ? write(target, state).Written() : write(target, state), fired, at);
 
         // A temporary table changed underneath a CTE is not followed, so what it holds is not known.
         foreach (var name in target.Temps.Where(t => after.Temp(t) is KnownTable))

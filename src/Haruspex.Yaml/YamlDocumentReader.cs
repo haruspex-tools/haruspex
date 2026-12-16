@@ -70,14 +70,19 @@ public static partial class YamlDocumentReader
             using (var json = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = false, SkipValidation = false }))
             {
                 var written = 0;
-                Write(json, root, ref written);
+                // Found once the text is parsed, at no one place, so the problem names none.
+                if (!Write(json, root, ref written))
+                    return new YamlReading(null, $"its aliases write out to more than {MostNodes.ToString(CultureInfo.InvariantCulture)} nodes");
             }
 
             return new YamlReading(Encoding.UTF8.GetString(buffer.ToArray()), null);
         }
         catch (YamlException e)
         {
-            return new YamlReading(null, e.Start.Equals(Mark.Empty) ? e.Message : $"{Place(e.Start)}: {e.Message}");
+            // YamlDotNet marks an error at the start of the text with Mark.Empty, which is line 1, column 1, so it is named as that
+            // (observed, YamlDotNet 18.1.0: each one seen starts there; YamlDocumentReaderTests). YamlDotNet's messages end in a full
+            // stop, which a caller's sentence would double, so it is left off.
+            return new YamlReading(null, $"{Place(e.Start)}: {e.Message.TrimEnd('.')}");
         }
         catch (ArgumentException e) when (e.ParamName is "highSurrogate" or "lowSurrogate")
         {
@@ -89,10 +94,11 @@ public static partial class YamlDocumentReader
 
     private static string Place(Mark at) => $"line {at.Line.ToString(CultureInfo.InvariantCulture)}, column {at.Column.ToString(CultureInfo.InvariantCulture)}";
 
-    private static void Write(Utf8JsonWriter json, Node node, ref int written)
+    /// <summary>Writes the node as JSON, or returns false, having stopped, once more than <see cref="MostNodes"/> are written.</summary>
+    private static bool Write(Utf8JsonWriter json, Node node, ref int written)
     {
         if (++written > MostNodes)
-            throw new YamlException(Mark.Empty, Mark.Empty, $"its aliases write out to more than {MostNodes.ToString(CultureInfo.InvariantCulture)} nodes");
+            return false;
         switch (node)
         {
             case Scalar { Kind: ScalarKind.Null }:
@@ -110,7 +116,11 @@ public static partial class YamlDocumentReader
             case Sequence sequence:
                 json.WriteStartArray();
                 foreach (var item in sequence.Items)
-                    Write(json, item, ref written);
+                {
+                    if (!Write(json, item, ref written))
+                        return false;
+                }
+
                 json.WriteEndArray();
                 break;
             case Mapping mapping:
@@ -118,12 +128,15 @@ public static partial class YamlDocumentReader
                 foreach (var (key, value) in mapping.Entries)
                 {
                     json.WritePropertyName(key);
-                    Write(json, value, ref written);
+                    if (!Write(json, value, ref written))
+                        return false;
                 }
 
                 json.WriteEndObject();
                 break;
         }
+
+        return true;
     }
 
     /// <summary>A plain scalar's kind and its JSON (a number's text, a boolean's <c>true</c> or <c>false</c>), by the core schema.</summary>

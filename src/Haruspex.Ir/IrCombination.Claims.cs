@@ -83,7 +83,7 @@ public static partial class IrCombination
         private static bool Shows(IrOverrideSetting setting, Claimed value, Claimed claimed) => setting switch
         {
             IrOverrideSetting.NotNull => value.Reasons.Count == 0,
-            IrOverrideSetting.ExactValues => value.Type is IrScalar { Facets.Values.Match: IrValueMatch.Exact },
+            IrOverrideSetting.ExactValues => value.Type is IrScalar { Facets.Values.Match: IrExactMatch },
             _ => Declared(claimed.Type) && value.Type == claimed.Type,
         };
 

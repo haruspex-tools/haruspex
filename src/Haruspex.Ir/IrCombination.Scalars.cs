@@ -115,7 +115,7 @@ public static partial class IrCombination
         /// </summary>
         private IrValueSet? Values(IrValueSet? was, IrValueSet? now)
         {
-            if (was is null || now is null || was.Match != now.Match || was.Fold != now.Fold || (was.Fold is { } fold && !SameFold(fold))
+            if (was is null || now is null || was.Match != now.Match || (was.Match is IrCanonicalMatch { FoldName: var fold } && !SameFold(fold))
                 || was.Items.Any(i => i.IsString) != now.Items.Any(i => i.IsString))
             {
                 return null;
@@ -124,7 +124,7 @@ public static partial class IrCombination
             var items = now.Items.Concat(was.Items).Distinct();
             return now with
             {
-                Items = [.. now.Match == IrValueMatch.Canonical ? items.OrderBy(i => i.Text, StringComparer.Ordinal) : items],
+                Items = [.. now.Match is IrCanonicalMatch ? items.OrderBy(i => i.Text, StringComparer.Ordinal) : items],
                 From = [.. now.From.Concat(was.From).Distinct()],
             };
         }
@@ -184,9 +184,13 @@ public static partial class IrCombination
             if (min is not null && max is not null && IrNumbers.Compare(min.Value, max.Value) is var order && (order > 0 || (order == 0 && !(min.Inclusive && max.Inclusive))))
                 return (null, "whose ranges don't meet");
 
+            // Two canonical sets meet by the fold's name, keeping the candidate's fold. A fold's name is its collation's and its kind of
+            // string's, not its content, so the two documents may hold different folds under it (as two versions of haruspex may
+            // observe one collation); the combined document is then fitted against each side, and the fit refuses the set there
+            // (IrFit.Values), saying the fold differs. Refusing here instead would give the finding at the parameter, not the column.
             var values = (old.Values, facets.Values) switch
             {
-                ({ } x, { } y) when x.Match == y.Match && x.Fold == y.Fold => y with { Items = [.. y.Items.Intersect(x.Items)] },
+                ({ } x, { } y) when IrWireNames.Of(x.Match) == IrWireNames.Of(y.Match) && (x.Match as IrCanonicalMatch)?.FoldName == (y.Match as IrCanonicalMatch)?.FoldName => y with { Items = [.. y.Items.Intersect(x.Items)] },
                 ({ }, { }) => null,
                 (var x, var y) => x ?? y,
             };
