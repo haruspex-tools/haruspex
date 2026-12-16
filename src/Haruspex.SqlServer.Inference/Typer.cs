@@ -345,7 +345,8 @@ internal sealed partial class Typer(
     private Shape ForJson(Row row, JsonForClause clause, bool subquery)
     {
         // ROOT and WITHOUT_ARRAY_WRAPPER together are a syntax error to the parser, as to SQL Server (13620, observed:
-        // Root_with_without_array_wrapper_is_refused), so a clause here has at most one of them.
+        // Root_with_without_array_wrapper_is_refused), so a clause here has at most one of them. An option given twice is one too
+        // (both refuse it, Msg 102), so no kind is here twice.
         var options = clause.Options.ToDictionary(o => o.OptionKind);
         var unwrapped = options.ContainsKey(JsonForClauseOptions.WithoutArrayWrapper);
         var root = options.GetValueOrDefault(JsonForClauseOptions.Root);

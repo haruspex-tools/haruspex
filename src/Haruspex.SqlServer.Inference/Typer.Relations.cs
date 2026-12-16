@@ -159,6 +159,8 @@ internal sealed partial class Typer
             return body(at);
         if (with.XmlNamespaces is not null)
             return failed(Unsupported(IrUnknownReason.UnsupportedQuery, "WITH XMLNAMESPACES is not modelled yet.", At(with)));
+        if (CommonTables.Repeated(with) is { } repeated)
+            return failed(Unsupported(IrUnknownReason.UnsupportedQuery, $"This query is not typed: {CommonTables.Refused(repeated)}.", At(repeated)));
 
         var bound = binder.BindWith(with, at.Names);
         var scope = at.In(QueryScope.Empty(null, bound.Names));

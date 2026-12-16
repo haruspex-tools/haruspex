@@ -85,6 +85,7 @@ public sealed partial class Binder
         ArgumentNullException.ThrowIfNull(names);
         if (with is null)
             return new BoundWith(names, []);
+        // One that names a CTE twice binds with the later in force, but no reader types such a statement (CommonTables.Repeated).
         return bindings.Once(with, null, names, () =>
         {
             var inForce = names;

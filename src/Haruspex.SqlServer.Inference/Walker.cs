@@ -470,6 +470,8 @@ internal sealed partial class Walker
             CreateTableStatement { SelectStatement: null } or AlterTableConstraintModificationStatement when followsCalls && !ofProject =>
                 $"{keyword} TABLE in a query may make the project's definitions untrue, and a query isn't read for that",
             SetStatisticsStatement => "SET STATISTICS XML or PROFILE ON adds a result set of the plan after each later statement that has one, which is not modelled",
+            StatementWithCtesAndXmlNamespaces { WithCtesAndXmlNamespaces: var with } when CommonTables.Repeated(with) is { } repeated =>
+                $"{statement switch { UpdateStatement => "UPDATE", DeleteStatement => "DELETE", InsertStatement => "INSERT", MergeStatement => "MERGE", _ => "The statement" }} is not typed: {CommonTables.Refused(repeated)}",
             _ => $"{keyword} is not modelled yet",
         };
         blocker ??= new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{why}, so the procedure's result sets cannot be listed.", At(statement));

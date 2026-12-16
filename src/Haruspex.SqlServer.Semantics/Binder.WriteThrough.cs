@@ -30,6 +30,8 @@ public sealed partial class Binder
     public WrittenThrough WriteThrough(DataModificationSpecification spec, FromClause? from, WithCtesAndXmlNamespaces? with)
     {
         ArgumentNullException.ThrowIfNull(spec);
+        if (CommonTables.Repeated(with) is { } repeated)
+            return WrittenThrough.Not(CommonTables.Refused(repeated));
         var ctes = with?.CommonTableExpressions.ToList() ?? [];
         var level = Reference(spec.Target, aliases: true, ctes.Count);
         if (level.Why is { } why)

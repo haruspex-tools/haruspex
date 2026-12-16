@@ -33,8 +33,13 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
         LocalName? direct = null;
         string? unmodelled = null;
         SchemaObjectName? namedObject = null;
-        var ctes = with?.CommonTableExpressions.ToDictionary(c => c.ExpressionName.Value, StringComparer.OrdinalIgnoreCase)
-            ?? new Dictionary<string, CommonTableExpression>(StringComparer.OrdinalIgnoreCase);
+        // A WITH that names a CTE twice is refused by the server, so nothing such a write aims at is modelled; the lookup keeps the
+        // first, so that building it can't fail.
+        var ctes = new Dictionary<string, CommonTableExpression>(StringComparer.OrdinalIgnoreCase);
+        foreach (var cte in with?.CommonTableExpressions ?? [])
+            ctes.TryAdd(cte.ExpressionName.Value, cte);
+        if (CommonTables.Repeated(with) is { } repeated)
+            unmodelled = "A write whose " + CommonTables.Refused(repeated) + ", is not modelled.";
         Resolve(target, aliases: true, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         return new DmlTarget([.. objects], [.. temps], direct, unmodelled) { Named = objects.Count == 1 && temps.Count == 0 && direct is null ? namedObject : null };
 
