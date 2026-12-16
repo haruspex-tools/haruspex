@@ -8,7 +8,8 @@ namespace Haruspex.Tests.Emit.Zod;
 /// JSON a schema writes for a <c>json</c> parameter is refused where SQL Server's <c>json</c> type was observed to refuse it
 /// (<c>MssqlFunctionTests</c> sends the same values through the generated functions): past 128 levels, past a key of 7998 bytes and for
 /// a scalar at the top, in the Zod and the Valibot module alike. The text sent is what is checked, so what <c>JSON.stringify</c> leaves
-/// out or asks a <c>toJSON</c> for counts as it is written; and only where its type may pass a limit (<c>JsonTypeLimitsTests</c>).
+/// out counts as it is written; a value with a <c>toJSON</c> is refused before that (<c>SentJsonTests</c>). Only where its type may pass a
+/// limit (<c>JsonTypeLimitsTests</c>).
 /// Why: docs/decisions/0210-json-a-function-writes-is-checked-for-the-json-type-s-limits.md.
 /// </summary>
 public class WrittenJsonTests
@@ -16,6 +17,8 @@ public class WrittenJsonTests
     private const string Levels = "Nested more than 128 levels deep, the most the json type takes (error 13645)";
     private const string Key = "A key of more than 7998 bytes of UTF-8 as written, the most the json type takes (error 13646)";
     private const string Scalar = "A scalar at the top, where the json type takes an object or an array (error 13609)";
+
+    private static string ToJson(string where) => $"Expected a value that can be sent as JSON: {where} has a toJSON, which would send other JSON than the value checked";
 
     private static readonly IrScalar Text = new(IrScalarKind.String, null, null);
     private static readonly IrScalar Number = new(IrScalarKind.Number, null, null);
@@ -70,10 +73,9 @@ public class WrittenJsonTests
         ("{ z: nested(127) }", null), ("{ z: nested(128) }", Levels),
         ("{ ['k'.repeat(7998)]: 1 }", null), ("{ ['k'.repeat(7999)]: 1 }", Key), ("{ ['k'.repeat(7999)]: undefined }", null),
         ("{ z: nested(126, { gone: undefined }) }", null), ("{ z: nested(127, { gone: undefined }) }", Levels),
-        ("{ z: { toJSON: () => nested(127) } }", null), ("{ z: { toJSON: () => nested(128) } }", Levels),
-        ("{ z: { deep: nested(200), toJSON: () => 1 } }", null), ("{ z: { toJSON: () => ({ ['k'.repeat(7999)]: 1 }) } }", Key),
-        ("{ z: new Map([['k'.repeat(7999), 1]]) }", null), ("{ z: new Date(0) }", null),
-        ("{ toJSON: () => 5 }", Scalar), ("{ toJSON: () => null }", Scalar), ("{ toJSON: () => [5] }", null));
+        ("{ z: { toJSON: () => nested(127) } }", ToJson("the value at [\"z\"]")), ("{ z: { deep: nested(200), toJSON: () => 1 } }", ToJson("the value at [\"z\"]")),
+        ("{ z: new Map([['k'.repeat(7999), 1]]) }", null), ("{ z: new Date(0) }", ToJson("the value at [\"z\"]")),
+        ("{ toJSON: () => 5 }", ToJson("the value")), ("{ toJSON: () => [5] }", ToJson("the value")));
 
     [Theory]
     [InlineData(false, false)]

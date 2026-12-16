@@ -565,6 +565,7 @@ public class OpenApiServiceTests
     [Theory]
     [InlineData("a: 1\na: 2\n", "the key \"a\" is given twice")]
     [InlineData("openapi: 3.0.3\n---\nopenapi: 3.1.0\n", "more than one document")]
+    [InlineData("@openapi: 3.1.0\n", "line 1, column 1: While scanning for the next token, found character that cannot start any token.")]
     public void Yaml_that_can_t_be_read_is_refused_naming_the_document(string yaml, string why)
     {
         using var dir = new TempDirectory();
@@ -575,6 +576,7 @@ public class OpenApiServiceTests
         Assert.Equal("HAR3117", problem.Code.ToString());
         Assert.Contains("the OpenAPI document openapi/billing.yaml is YAML haruspex can't read", problem.Message, StringComparison.Ordinal);
         Assert.Contains(why, problem.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("..", problem.Message, StringComparison.Ordinal);
     }
 
     [Theory]

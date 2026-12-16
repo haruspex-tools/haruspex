@@ -9,6 +9,13 @@ written, so what this page shows is what haruspex does today.
 You need git, the [.NET 10 SDK](https://dotnet.microsoft.com/download) and, for the last step, Node.js 22.18 or later, which
 runs TypeScript without a build step.
 
+Some releases of Node 24 and 26 misread a short JSON key that holds an escape: `JSON.parse` returns a key of one to three
+characters as another, such as `"\n"` as `\`. It was seen on 24.15.0, 24.18.0, 26.7.0, 26.8.1 and 26.8.2, and not on 20.20.2,
+22.23.4, 22.23.5, 24.22.1 to 24.22.3 or 26.12.1 to 26.15.0; releases between those weren't tried. `FOR JSON` writes `/`, `"` and
+`\` in a column's name as escapes, and the generated code reads JSON with `JSON.parse`, so on those releases a result whose
+column names hold one may be refused, or, where a record's keys are data, a value may come back under the wrong key. Use 24.22.1
+or later, or 26.12.1 or later.
+
 ## Generate the module
 
 ```sh

@@ -23,6 +23,7 @@ namespace Haruspex.Emit.Zod.Model;
 /// and <see cref="ZodExpression.JsonTypeKeeps"/> and <see cref="ZodExpression.JsonTypeChange"/> of text that may pass a limit.
 /// </param>
 /// <param name="EscapedJsonHelper">Whether the module defines the helper that an escaped <see cref="ZodExpression.JsonSent"/> calls.</param>
+/// <param name="SentJsonHelper">Whether the module defines the helper that every <see cref="ZodExpression.JsonSent"/> calls.</param>
 internal sealed record ZodModule(
     EquatableArray<string> Header,
     EquatableArray<TypeScriptImport> Imports,
@@ -32,7 +33,8 @@ internal sealed record ZodModule(
     bool MultipleOfHelper = false,
     bool JsonTypeHelper = false,
     bool JsonTypeRefusalHelper = false,
-    bool EscapedJsonHelper = false)
+    bool EscapedJsonHelper = false,
+    bool SentJsonHelper = false)
 {
     /// <inheritdoc cref="TypeScriptModuleNames.JsonTypeHelperName"/>
     public const string JsonTypeHelperName = TypeScriptModuleNames.JsonTypeHelperName;
@@ -42,6 +44,9 @@ internal sealed record ZodModule(
 
     /// <inheritdoc cref="TypeScriptModuleNames.EscapedJsonHelperName"/>
     public const string EscapedJsonHelperName = TypeScriptModuleNames.EscapedJsonHelperName;
+
+    /// <inheritdoc cref="TypeScriptModuleNames.SentJsonHelperName"/>
+    public const string SentJsonHelperName = TypeScriptModuleNames.SentJsonHelperName;
 
     /// <inheritdoc cref="TypeScriptModuleNames.MultipleOfHelperName"/>
     public const string MultipleOfHelperName = TypeScriptModuleNames.MultipleOfHelperName;

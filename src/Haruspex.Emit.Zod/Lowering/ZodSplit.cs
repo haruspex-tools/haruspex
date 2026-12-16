@@ -69,7 +69,8 @@ internal static class ZodSplit
                 expressions.Any(e => e is ZodExpression.MultipleOfStep),
                 ZodLowering.UsesJsonType(declarations),
                 ZodLowering.RefusesJsonType(declarations),
-                ZodLowering.EscapesJson(declarations));
+                ZodLowering.EscapesJson(declarations),
+                ZodLowering.SendsJson(declarations));
         });
     }
 }

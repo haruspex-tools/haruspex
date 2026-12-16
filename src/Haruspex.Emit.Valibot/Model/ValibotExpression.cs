@@ -137,8 +137,9 @@ internal abstract record ValibotExpression
     /// <summary>
     /// JSON a parameter is declared to hold, as a caller sends it: the value, checked by <paramref name="Content"/>, then serialised
     /// with <c>JSON.stringify</c> and the text checked by <paramref name="Fits"/>, the parameter's own type, which is what the
-    /// driver sends: <c>v.pipe(Content, v.transform((value) =&gt; JSON.stringify(value)), Fits)</c>. Its input type is the content's,
-    /// its output a string (docs/decisions/0143-a-parameter-s-json-may-be-declared.md).
+    /// driver sends: <c>v.pipe(Content, v.rawTransform(({ dataset, addIssue }) =&gt; sentJson(dataset.value, …)), Fits)</c>, where the
+    /// helper reports as an issue a value whose text wouldn't be the value checked (<c>TypeScriptHelpers.SentJsonHelper</c>). Its input
+    /// type is the content's, its output a string (docs/decisions/0143-a-parameter-s-json-may-be-declared.md).
     /// </summary>
     /// <param name="Content">The schema of the JSON the parameter is declared to hold.</param>
     /// <param name="Fits">The schema of the parameter's own type, which the serialised text must fit.</param>

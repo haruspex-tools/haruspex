@@ -44,6 +44,108 @@ internal static class TypeScriptHelpers
         """;
 
     /// <summary>
+    /// The helper that writes the JSON text a parameter's value is sent as (a schema's <c>JsonSent</c> expression), or says why it can't be
+    /// sent, so that the text sent is the value checked and the check reports an issue rather than throwing.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Refusing a value with a <c>toJSON</c> is enough. The schema copies every object and array whose shape it knows into a new plain one,
+    /// reading each property once, so a getter or a proxy at a known key is read into the copy and a prototype's <c>toJSON</c> is left
+    /// behind. The copy of an open object (<c>looseObject</c>) also keeps each key it doesn't know, as a plain data property: so an own
+    /// <c>toJSON</c> there is kept, and <c>JSON.stringify</c> would send what it gives in place of every key checked: through the driver,
+    /// <c>{}</c> in place of a key the procedure requires, so a column claimed never null came back null. That property is data, so the
+    /// walk that refuses it reads what <c>JSON.stringify</c> read. A value under an open key, or of unknown content, is the caller's own
+    /// and may answer differently each time it is read, but nothing is claimed of it; a <c>toJSON</c> there (its own, a <c>Date</c>'s, a
+    /// class's) is refused all the same, so that one rule covers every place. A primitive counts too: <c>JSON.stringify</c> calls a
+    /// <c>toJSON</c> given to its prototype, as a global <c>BigInt.prototype.toJSON</c> often is, and a bigint then is sent as whatever
+    /// that gives rather than refused.
+    /// </para>
+    /// <para>
+    /// The walk reads again what <c>JSON.stringify</c> read. Only a value under an open key or of unknown content can answer otherwise the
+    /// second time, since the schema's copy holds data elsewhere. A getter there that throws on the second read is an issue, as a
+    /// <c>JSON.stringify</c> that throws is. A proxy there that gives a <c>toJSON</c> only on the first read has it called and is not
+    /// refused; that is sound, since what it changes is content nothing is claimed of, but it is the one way a <c>toJSON</c> gets through.
+    /// </para>
+    /// <para>
+    /// A bigint or a cycle makes <c>JSON.stringify</c> throw, and undefined, a function or a symbol in place of the whole value gives no
+    /// text: each is an issue. Below the top, those three are left out of an object and written <c>null</c> in an array, as
+    /// <c>JSON.stringify</c> does; that happens only under an open key or in unknown content, which promise nothing of them. The common case
+    /// costs one <c>JSON.stringify</c> and a walk, about half as much again; a replacer, about ten times slower than the plain call, runs
+    /// only to find where a failure is. Observed: <c>SentJsonTests</c>. The decision and its alternatives:
+    /// <c>docs/decisions/0218-json-a-parameter-sends-is-the-value-checked.md</c>.
+    /// </para>
+    /// </remarks>
+    public const string SentJsonHelper = $$"""
+
+        // The JSON text a parameter's value is sent as, which must be the value checked. The schema copies each object and array it
+        // knows, so only a value under an open key or of unknown content reaches JSON.stringify as the caller gave it. Any value with
+        // a toJSON (its own, a Date's, a class's, one given to a primitive's prototype) would send JSON nothing checked, so it is
+        // refused, as is a value JSON.stringify can't write: a bigint, a cycle, or nothing at all. fail says why and where; the text
+        // is then empty.
+        const {{TypeScriptModuleNames.SentJsonHelperName}} = (value: unknown, fail: (message: string) => void): string => {
+          const shown = (path: readonly (string | number)[]): string =>
+            path.length === 0 ? 'the value' : `the value at ${path.map((key) => (typeof key === 'number' ? `[${String(key)}]` : `[${JSON.stringify(key)}]`)).join('')}`
+          // The path to the first value with a toJSON, looking only where JSON.stringify looks. A primitive counts too: JSON.stringify
+          // calls a toJSON its prototype is given, as a global BigInt.prototype.toJSON often is. Once JSON.stringify has written the
+          // value, no path it looks along has a cycle, and the walk stops at a toJSON, so it ends.
+          const toJsonAt = (item: unknown): (string | number)[] | undefined => {
+            if (item === null || item === undefined) return undefined
+            if (typeof (item as { toJSON?: unknown }).toJSON === 'function') return []
+            if (typeof item !== 'object') return undefined
+            if (Array.isArray(item)) {
+              for (let i = 0; i < item.length; i++) {
+                const path = toJsonAt(item[i])
+                if (path !== undefined) return [i, ...path]
+              }
+              return undefined
+            }
+            for (const key of Object.keys(item)) {
+              const path = toJsonAt((item as Record<string, unknown>)[key])
+              if (path !== undefined) return [key, ...path]
+            }
+            return undefined
+          }
+          let text: string | undefined
+          try {
+            text = JSON.stringify(value)
+          } catch (error) {
+            // JSON.stringify again, only on failure, to find a bigint's path; a cycle's message names its property.
+            const parents = new WeakMap<object, readonly [object, string]>()
+            let at: (string | number)[] | undefined
+            try {
+              JSON.stringify(value, function (this: Record<string, unknown>, key: string, item: unknown): unknown {
+                if (typeof item === 'object' && item !== null) parents.set(item, [this, key])
+                else if (typeof item === 'bigint' && at === undefined) {
+                  at = []
+                  for (let step: readonly [object, string] | undefined = [this, key]; step !== undefined && parents.has(step[0]); step = parents.get(step[0]))
+                    at.unshift(Array.isArray(step[0]) ? Number(step[1]) : step[1])
+                }
+                return item
+              })
+            } catch {
+              // The same failure again.
+            }
+            fail(`Expected a value that can be sent as JSON: ${at === undefined ? (error instanceof Error ? error.message : 'JSON.stringify threw') : `${shown(at)} is a bigint, which JSON can't hold`}`)
+            return ''
+          }
+          let at: (string | number)[] | undefined
+          try {
+            at = toJsonAt(value)
+          } catch (error) {
+            // The walk reads again what JSON.stringify read, and a getter under an open key may throw only the second time.
+            fail(`Expected a value that can be sent as JSON: ${error instanceof Error ? error.message : 'reading it threw'}`)
+            return ''
+          }
+          if (text === undefined || at !== undefined) {
+            fail(`Expected a value that can be sent as JSON: ${at === undefined ? 'JSON.stringify writes nothing for it' : `${shown(at)} has a toJSON, which would send other JSON than the value checked`}`)
+            return ''
+          }
+          return text
+        }
+
+        """;
+
+    /// <summary>
     /// A canonical value set's mapping (a schema's <c>Canonical</c> expression), by a fold as the IR README defines its canonical
     /// form: a value becomes the item whose canonical form it has, the first (the ordinally least, as the items are written) where
     /// two share one; any other is left as it is, for the enum to refuse. Each UTF-16 code unit is looked at alone, as the IR's fold
