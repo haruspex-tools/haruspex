@@ -5,15 +5,13 @@
 **Decision.** A generated function executes its procedure by a name with every part in brackets, each `]` in a part doubled:
 `request.execute('[sales].[get_order]')`, `request.execute('[my lab].[two words]')`. The parts are the IR's id split by the IR's own
 bracket rule (a part that holds a dot or a bracket, and in an id one that is empty or ends with a space, is written in brackets,
-each `]` doubled), so the IR keeps one `id` string. An id
-that doesn't split into one to four parts, which only a hand-written IR holds, is refused ([HAR5207](../diagnostics/HAR5207.md)).
-The id itself stays as it is in the function's comment and in its errors. A table type is still sent by its schema and name apart,
-without brackets, and a query file still runs through `sys.sp_executesql`.
+each `]` doubled), so the IR keeps one `id` string. An id that doesn't split into one to four parts, which only a hand-written IR
+holds, is refused ([HAR5207](../diagnostics/HAR5207.md)). The id itself stays as it is in the function's comment and in its errors.
+A table type is still sent by its schema and name apart, without brackets, and a query file still runs through `sys.sp_executesql`.
 
 **Context.** The IR's rule brackets a part only for a dot or a bracket, or a space at its end, which is less than T-SQL needs, so
-the module sent
-`'lab.two words'`. mssql 12.7.14 checks a procedure's name before it sends anything, and takes a bare part only of letters, digits,
-marks, connector punctuation, `@`, `#` and `$`. Observed against SQL Server with the pinned driver, over 56 names:
+the module sent `'lab.two words'`. mssql 12.7.14 checks a procedure's name before it sends anything, and takes a bare part only of
+letters, digits, marks, connector punctuation, `@`, `#` and `$`. Observed against SQL Server with the pinned driver, over 56 names:
 
 - **Bracketed**, every name reached its own procedure: a space, a quote, a hyphen, a semicolon, a dot, `[`, `]`, `"`, a tab, a new
   line, a leading and a trailing space and an emoji, in the schema and in the name. `[lab].[p;2]` reached the procedure named
