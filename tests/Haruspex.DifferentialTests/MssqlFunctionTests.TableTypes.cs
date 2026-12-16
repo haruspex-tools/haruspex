@@ -288,6 +288,39 @@ public partial class MssqlFunctionTests
         Assert.Equal("""[{"total":"9223372036854775807"}]""", JsonSerializer.Serialize(response.Value));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_binary_column_is_sent_as_varbinary_of_its_length_padded_to_a_fixed_one_and_a_longer_value_fails_the_call(bool valibot)
+    {
+        // As decision 0082 says: a row's Buffer goes through the generated table helper as VarBinary(n), whose value the server pads
+        // to binary(n), no bytes too, and refuses (8037, then 8061) when it is longer than the column, which the schema refuses first.
+        static MssqlDriver.BytesValue Bytes(params byte[] value) => new(Convert.ToBase64String(value));
+        static Dictionary<string, object?> Blob(int k, object? fixedBytes, object? someBytes) =>
+            new() { ["k"] = k, ["fixed_bytes"] = fixedBytes, ["some_bytes"] = someBytes };
+        const string Blobs = "CREATE TYPE outlet.blobs AS TABLE (k int NOT NULL, fixed_bytes binary(4) NULL, some_bytes varbinary(10) NULL);";
+        const string Read = """
+            CREATE PROCEDURE outlet.read_blobs @t outlet.blobs READONLY AS
+            SELECT k, CONVERT(varchar(30), fixed_bytes, 1) AS f, CONVERT(varchar(30), some_bytes, 1) AS v FROM @t ORDER BY k;
+            """;
+
+        var responses = await RunWithTypes(
+            valibot,
+            [Blobs],
+            [Read],
+            new GeneratedFunctions.Call("fits", "readBlobs", Params(("t", new[] { Blob(1, Bytes(1, 2), Bytes(1, 2, 3)), Blob(2, Bytes(), null), Blob(3, null, Bytes()) }))),
+            new GeneratedFunctions.Call("fixed too long", "readBlobs", Params(("t", new[] { Blob(1, Bytes(1, 2, 3, 4, 5), null) })), Db: "untouchable"),
+            new GeneratedFunctions.Call("varying too long", "readBlobs", Params(("t", new[] { Blob(1, null, Bytes(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)) })), Db: "untouchable"));
+
+        Assert.Null(responses[0].Error);
+        Assert.Equal(
+            """[{"k":1,"f":"0x01020000","v":"0x010203"},{"k":2,"f":"0x00000000","v":null},{"k":3,"f":null,"v":"0x"}]""",
+            JsonSerializer.Serialize(responses[0].Value));
+        Assert.Equal(
+            ["t.0.fixed_bytes", "t.0.some_bytes"],
+            responses.Skip(1).Select(r => string.Join(".", Assert.Single(r.Error!.Issues).Path)));
+    }
+
     [Fact]
     public async Task A_table_type_no_row_can_be_sent_in_is_a_parameter_only_left_out()
     {

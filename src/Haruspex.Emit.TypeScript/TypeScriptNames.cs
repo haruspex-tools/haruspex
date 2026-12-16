@@ -42,7 +42,8 @@ public static class TypeScriptNames
     /// <summary>
     /// Whether <paramref name="name"/> is a member every plain object inherits: a name of <c>Object.prototype</c>, so that
     /// <c>{}[name]</c> is defined before anything is assigned to it. In an object literal or from <c>JSON.parse</c> each is an
-    /// ordinary own key; it matters where code reads a key before writing it, as the mssql driver does building a row.
+    /// ordinary own key; it matters where code reads a key before writing it, as the mssql driver does building a row, or reads one
+    /// that may be absent, as a schema does a parameter left out.
     /// </summary>
     public static bool IsInheritedMember(string name) => InheritedMembers.Contains(name);
 

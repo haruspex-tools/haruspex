@@ -89,8 +89,16 @@ internal static class FunctionPlanner
 
             refusals.AddRange(obj.Parameters.Where(IsNotReceived).Select(p => NotReceived(document, obj, p)));
 
+            // A procedure is executed by its name, every part bracketed, which needs the id's parts.
+            string? executed = null;
+            if (obj.Kind != IrObjectKind.Query && (executed = ProcedureNames.Bracketed(obj.Id)) is null)
+            {
+                refusals.Add(MssqlCodes.ProcedureNameUnsplit.At(null, $"{obj.Id} can't be split into the parts of a procedure's name, so its function can't execute it: write a part that holds a dot or a bracket in brackets, each ] in it doubled, as in shop.[order.v2]."));
+                continue;
+            }
+
             (string Text, string Declaration)? batch = obj.Kind == IrObjectKind.Query ? Batch(obj, refusals) : null;
-            functions.Add(Function(name, obj, document, refusals) with { Batch = batch });
+            functions.Add(Function(name, obj, document, refusals) with { Batch = batch, Executed = executed });
         }
 
         return Outcome.Of<IReadOnlyList<MssqlFunction>>(functions, refusals);

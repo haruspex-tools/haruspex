@@ -230,6 +230,52 @@ public class TypeScriptPlannerTests
             Refused(document));
     }
 
+    [Theory]
+    [InlineData("@constructor", "default")]
+    [InlineData("@valueOf", "default")]
+    [InlineData("@toString", "output")]
+    [InlineData("@hasOwnProperty", "output with a default")]
+    [InlineData("@__lookupSetter__", "table")]
+    public void A_parameter_that_may_be_left_out_named_as_a_member_every_object_inherits_is_refused(string name, string kind)
+    {
+        // Left out, its key reads the inherited member, which Zod and Valibot alike check as the value given (observed with the
+        // pinned versions: "expected number, received function"), and the function binds; so the parameter can't be left out.
+        IrParameter parameter = kind switch
+        {
+            "default" => new(name, Number, true, new IrPassedIn()),
+            "output" => new(name, Number, false, new IrPassedOut()),
+            "output with a default" => new(name, Number, true, new IrPassedOut()),
+            // A table-valued parameter may always be left out, default or not: the server reads no rows.
+            _ => new(name, new IrArray(new IrRef("LinesRow")), false, new IrPassedTable("s.lines")),
+        };
+        var row = new IrObjectType([new IrField("n", Number, IrPresence.Always, [])]) { Identity = new IrTypeIdentity(IrTypeOwner.TableType, "s.lines", "<s.lines>") };
+        var document = Document(new() { ["LinesRow"] = row }, new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [parameter], []));
+
+        Assert.Equal(
+            $"haruspex: error HAR5010: s.p has a parameter named {name}, which may be left out, and every object inherits a member of that name, so a call that leaves it out is checked as if it gave that member; rename the parameter.",
+            Refused(document));
+    }
+
+    [Theory]
+    [InlineData("@constructor", "no default")]
+    [InlineData("@toString", "no default")]
+    [InlineData("@constructor", "a NULL default the procedure refuses")]
+    [InlineData("@prototype", "a default")]
+    public void A_parameter_that_must_be_given_named_as_a_member_every_object_inherits_is_an_ordinary_key(string name, string kind)
+    {
+        // Given, the key is an own key of the parameters' object. A NULL default the procedure refuses must be given too (decision
+        // 0161), so its key is required; prototype is no inherited member, so it may be left out.
+        IrParameter parameter = kind switch
+        {
+            "no default" => new(name, Number, false, new IrPassedIn()),
+            "a NULL default the procedure refuses" => new(name, Number, true, new IrPassedIn(new IrNullRefused([new IrRefusal("p.sql:2:1", "50001")], defaultRefused: true))),
+            _ => new(name, Number, true, new IrPassedIn()),
+        };
+        var document = Document([], new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [parameter], []));
+
+        Assert.Equal(["s.p"], Order(Plan(document)));
+    }
+
     [Fact]
     public void A_column_named_prototype_is_an_ordinary_column_in_rows() =>
         Assert.Equal(["Row", "s.p"], Order(Plan(Document(new() { ["Row"] = new([new IrField("prototype", Number, IrPresence.Always, [])]) }, Procedure("s.p", Rows("Row"))))));

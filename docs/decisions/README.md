@@ -190,6 +190,7 @@ no record was deleted to make them.
 | [0219](0219-a-statement-that-assigns-a-variable-it-reads-assumes-no-order.md) | 15 Dec 2026 | A statement that assigns a variable it reads assumes no order |
 | [0220](0220-names-are-compared-as-the-collation-compares-them.md) | 15 Dec 2026 | Names are compared as the collation compares them |
 | [0221](0221-a-query-file-s-function-sets-ansi-nulls-and-quoted-identifier.md) | 16 Dec 2026 | A query file's function sets `ANSI_NULLS` and `QUOTED_IDENTIFIER` on |
+| [0222](0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md) | 16 Dec 2026 | A procedure is executed by its name with every part bracketed |
 
 ## Writing a record
 

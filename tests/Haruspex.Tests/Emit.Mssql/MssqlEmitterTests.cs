@@ -237,7 +237,7 @@ public partial class MssqlEmitterTests
               const request = db.request()
               request.input('id', sql.Int, p.id)
               request.output('n', sql.Int, p.n)
-              const response = await request.execute('shop.Describe')
+              const response = await request.execute('[shop].[Describe]')
 
             """,
             module.Value[..module.Value.IndexOf("  const sets", StringComparison.Ordinal)],
@@ -409,7 +409,7 @@ public partial class MssqlEmitterTests
         var ts = Emitted(Procedure("P", []));
 
         Assert.Contains(
-            "export async function p(db: Queryable): Promise<void> {\n  const request = db.request()\n  await request.execute('shop.P')\n}\n",
+            "export async function p(db: Queryable): Promise<void> {\n  const request = db.request()\n  await request.execute('[shop].[P]')\n}\n",
             ts,
             StringComparison.Ordinal);
         Assert.DoesNotContain("PSchema", ts, StringComparison.Ordinal);
@@ -473,7 +473,7 @@ public partial class MssqlEmitterTests
     public void Under_strict_objects_a_procedure_of_no_result_sets_still_reads_the_response()
     {
         Assert.Contains(
-            "  const response = await request.execute('shop.P')\n  const sets = response.recordsets as unknown as readonly unknown[]\n  if (sets.length > 0) ",
+            "  const response = await request.execute('[shop].[P]')\n  const sets = response.recordsets as unknown as readonly unknown[]\n  if (sets.length > 0) ",
             Strict(Procedure("P", [])),
             StringComparison.Ordinal);
     }

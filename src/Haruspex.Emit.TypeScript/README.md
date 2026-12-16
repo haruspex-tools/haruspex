@@ -35,7 +35,7 @@ if (TypeScriptNames.IsReserved("class"))
 ## What it guarantees
 
 - **The plan** (`TypeScriptPlanner`, `TypeScriptPlan`): what a module declares, in what order and under what names, and what it
-  refuses before anything is built, with the codes HAR5001 to HAR5009 (`TypeScriptCodes`). The plan carries the emitter's own
+  refuses before anything is built, with the codes HAR5001 to HAR5010 (`TypeScriptCodes`). The plan carries the emitter's own
   settings to its later stages and never reads them; the one thing it asks of the emitter is the name its validator is imported
   under (`z`), which no imported schema may take.
 - **The names a schema module binds** (`TypeScriptModuleNames`): `GetOrderSchema`, `GetOrderParams` and

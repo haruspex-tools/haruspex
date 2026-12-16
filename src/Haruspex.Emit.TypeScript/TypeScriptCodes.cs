@@ -41,4 +41,10 @@ public static class TypeScriptCodes
     /// mssql driver hands over as an array rather than the column's value.
     /// </summary>
     public static DiagnosticCode ColumnUnusable { get; } = new(5009, DiagnosticSeverity.Error, "A column the driver can't hand over");
+
+    /// <summary>
+    /// A parameter that may be left out, named as a member every object inherits (<see cref="TypeScriptNames.IsInheritedMember"/>), so
+    /// that its absent key reads that member and a call that leaves it out is refused.
+    /// </summary>
+    public static DiagnosticCode LeftOutKeyInherited { get; } = new(5010, DiagnosticSeverity.Error, "A parameter that can't be left out");
 }

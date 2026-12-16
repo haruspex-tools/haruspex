@@ -115,7 +115,7 @@ export async function getProduct(db: Queryable, params: types.GetProductParams):
   const p = await checked(GetProductParamsSchema, params, (issues) => new ParameterError('shop.get_product', issues))
   const request = db.request()
   request.input('product_id', sql.Int, p.product_id)
-  const response = await request.execute('shop.get_product')
+  const response = await request.execute('[shop].[get_product]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 2) throw new ResultError('shop.get_product', 'the results', [{ message: `Expected at least 2 result sets, received ${String(sets.length)}` }])
   const result = await checked(GetProductSchema, { product: readRows(sets[0]), orders: readRows(sets[1]) }, (issues) => new ResultError('shop.get_product', 'the results', issues))
@@ -125,7 +125,7 @@ export async function getProduct(db: Queryable, params: types.GetProductParams):
 /** Calls shop.list_products. */
 export async function listProducts(db: Queryable): Promise<types.ListProducts> {
   const request = db.request()
-  const response = await request.execute('shop.list_products')
+  const response = await request.execute('[shop].[list_products]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('shop.list_products', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
   const result = await checked(ListProductsSchema, readRows(sets[0]), (issues) => new ResultError('shop.list_products', 'the results', issues))
@@ -135,7 +135,7 @@ export async function listProducts(db: Queryable): Promise<types.ListProducts> {
 /** Calls shop.list_staff. */
 export async function listStaff(db: Queryable): Promise<types.ListStaff> {
   const request = db.request()
-  const response = await request.execute('shop.list_staff')
+  const response = await request.execute('[shop].[list_staff]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('shop.list_staff', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
   const result = await checked(ListStaffSchema, readRows(sets[0]), (issues) => new ResultError('shop.list_staff', 'the results', issues))
