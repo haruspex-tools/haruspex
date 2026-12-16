@@ -1,0 +1,60 @@
+{
+  "procedure": "flow.sale_trail",
+  "runs": [
+    {
+      "run": "sale_trail, the note before the last is null",
+      "results": [
+        {
+          "columns": [{ "name": "note_before", "type": "nvarchar(40)" }, { "name": "last_note", "type": "nvarchar(40)" }],
+          "rows": [
+            [null, "returned the same day"]
+          ]
+        },
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "carried", "type": "int" }],
+          "rows": [
+            [10, 10],
+            [11, null]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sale_trail, every sale",
+      "results": [
+        {
+          "columns": [{ "name": "note_before", "type": "nvarchar(40)" }, { "name": "last_note", "type": "nvarchar(40)" }],
+          "rows": [
+            ["region since closed", null]
+          ]
+        },
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "carried", "type": "int" }],
+          "rows": [
+            [10, 10],
+            [11, null],
+            [12, 12],
+            [13, 13],
+            [14, 14],
+            [15, 15]
+          ]
+        }
+      ]
+    },
+    {
+      "run": "sale_trail, no sale",
+      "results": [
+        {
+          "columns": [{ "name": "note_before", "type": "nvarchar(40)" }, { "name": "last_note", "type": "nvarchar(40)" }],
+          "rows": [
+            ["none", "none"]
+          ]
+        },
+        {
+          "columns": [{ "name": "sale_id", "type": "int" }, { "name": "carried", "type": "int" }],
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

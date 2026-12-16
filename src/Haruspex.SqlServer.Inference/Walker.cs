@@ -403,15 +403,15 @@ internal sealed partial class Walker
             case InsertStatement { InsertSpecification.InsertSource: ExecuteInsertSource } insert:
                 return InsertExecute(insert, state);
             case InsertStatement insert:
-                return Modify(insert, insert.InsertSpecification, null, null, insert.WithCtesAndXmlNamespaces, DmlEvents.Insert, state, target => Insert(insert, target, state));
+                return Modify(insert, insert.InsertSpecification, null, null, insert.WithCtesAndXmlNamespaces, DmlEvents.Insert, state, (target, head) => Insert(insert, target, head));
             case ExecuteStatement execute:
                 return Execute(execute, state);
             case UpdateStatement update:
-                return Modify(update, update.UpdateSpecification, update.UpdateSpecification.FromClause, update.UpdateSpecification.WhereClause?.SearchCondition, update.WithCtesAndXmlNamespaces, DmlEvents.Update, state, target => Update(update, target, state));
+                return Modify(update, update.UpdateSpecification, update.UpdateSpecification.FromClause, update.UpdateSpecification.WhereClause?.SearchCondition, update.WithCtesAndXmlNamespaces, DmlEvents.Update, state, (target, head) => Update(update, target, head));
             case DeleteStatement delete:
-                return Modify(delete, delete.DeleteSpecification, delete.DeleteSpecification.FromClause, delete.DeleteSpecification.WhereClause?.SearchCondition, delete.WithCtesAndXmlNamespaces, DmlEvents.Delete, state, _ => state);
+                return Modify(delete, delete.DeleteSpecification, delete.DeleteSpecification.FromClause, delete.DeleteSpecification.WhereClause?.SearchCondition, delete.WithCtesAndXmlNamespaces, DmlEvents.Delete, state, (_, head) => head);
             case MergeStatement merge:
-                return Modify(merge, merge.MergeSpecification, null, null, merge.WithCtesAndXmlNamespaces, FiredTriggers.MergeEvents(merge.MergeSpecification), state, target => Merge(merge, target, state));
+                return Modify(merge, merge.MergeSpecification, null, null, merge.WithCtesAndXmlNamespaces, FiredTriggers.MergeEvents(merge.MergeSpecification), state, (target, head) => Merge(merge, target, head));
 
             // TRUNCATE fires no trigger (observed: Truncate_does_not_fire_a_delete_trigger) and returns nothing, and removing
             // rows changes nothing a column may hold.
@@ -527,7 +527,7 @@ internal sealed partial class Walker
 
             // JSON built from itself grows at every pass (SET @x = (SELECT json_query(@x) AS c FOR JSON PATH)), so after a few its
             // content is widened to unknown, naming the loop, and the loop settles.
-            widen: (head, next) => Widened(head, next, at));
+            widen: (head, next) => Widened(head, next, at, "at every pass of the loop"));
 
         switch (iteration.End)
         {
@@ -638,11 +638,15 @@ internal sealed partial class Walker
 
         if (select.QueryExpression is QuerySpecification { SelectElements: var elements } query && elements.All(e => e is SelectSetVariable))
         {
-            return typer.WithCtes(
+            FlowState Assigning(FlowState head) => typer.WithCtes(
                 select.WithCtesAndXmlNamespaces,
-                Reading(state),
-                scope => SetVariables(query, state, scope, typer.GroupedByAll(query)?.Detail),
-                _ => SetVariables(query, state, Reading(state), "WITH XMLNAMESPACES is not modelled yet."));
+                Reading(head),
+                scope => SetVariables(query, head, scope, typer.GroupedByAll(query)?.Detail),
+                _ => SetVariables(query, head, Reading(head), "WITH XMLNAMESPACES is not modelled yet."));
+
+            // One row reads another row's assignments in none: only another assignment of its list may run first.
+            var oneRow = typer.WithCtes(select.WithCtesAndXmlNamespaces, Reading(state), scope => OneRow(query, scope), _ => false);
+            return Assigning(Settled(select, state, Assigning, oneRow ? ReadsAnotherAssignment(query) : ReadsWhatItAssigns(select)));
         }
 
         var result = typer.Result(select, Reading(state))!; // Never null: a SELECT that returns none (INTO, assignments) is read above.
@@ -686,6 +690,7 @@ internal sealed partial class Walker
         var scope = entered.Assigning(query);
         var before = state;
         var read = new List<KeyValuePair<LocalName, Value>>();
+        var assigned = new HashSet<LocalName>();
         foreach (var assignment in query.SelectElements.Cast<SelectSetVariable>())
         {
             var value = unknown is not null
@@ -694,14 +699,25 @@ internal sealed partial class Walker
             var name = Resolved(assignment.Variable).Name;
             var expression = unknown is not null ? null : assignment.Expression;
 
+            // A variable the list assigns twice holds either value: no order of the list is assumed (decision 0219).
+            var first = assigned.Add(name);
+
             // What the variable holds if the SELECT reads a row, kept for a guard that proves it did.
-            if (!once && Assign(state, name, value, definitely: true, At(assignment), expression).Variables.TryGetValue(name, out var assigned))
-                read.Add(new(name, assigned));
-            state = Assign(state, name, value, once, At(assignment), expression);
+            if (!once && Assign(state, name, value, definitely: first, At(assignment), expression).Variables.TryGetValue(name, out var held))
+            {
+                read.RemoveAll(r => r.Key == name);
+                read.Add(new(name, held));
+            }
+
+            state = Assign(state, name, value, once && first, At(assignment), expression);
         }
 
         return once ? state : Remembered(before, state, read);
     }
+
+    /// <summary>Whether a SELECT that assigns always returns exactly one row, and so assigns exactly once (<see cref="SetVariables"/>).</summary>
+    private bool OneRow(QuerySpecification query, ReadScope at) =>
+        typer.GroupedByAll(query) is null && typer.Rows(query, typer.Enter(query, at)) == IrCardinality.One;
 
     // ---- the results ----------------------------------------------------------------------------------------------
 

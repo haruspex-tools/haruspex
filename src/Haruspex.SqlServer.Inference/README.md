@@ -282,6 +282,30 @@ declaration's: nothing a statement does changes them. One declared with a table 
 a table-valued parameter among them, has the type's keys ("Table-valued parameters"); one declared with its own columns has the
 primary key, unique constraints and unfiltered unique indexes it declares (`A_table_variable_enforces_the_keys_it_declares`).
 
+### A statement that assigns a variable it reads
+
+`SELECT @prev = @cur, @cur = c.amount FROM …`, a running total in `UPDATE … SET @t = @t + amount`, and a column an UPDATE or a
+MERGE sets from such a variable each run their assignments once per row, and a row may read what an earlier assignment gave,
+in the same row or in an earlier one. The order within a row is the statement's own, and Microsoft guarantees none: a SELECT
+and an UPDATE's variables run left to right (`A_select_assigns_its_variables_left_to_right_within_a_row`,
+`An_update_assigns_its_variables_left_to_right_and_carries_them_from_row_to_row`), an UPDATE writes its columns after all its
+variables, wherever they stand in the list (`An_update_writes_its_columns_after_all_its_variables`), and a MERGE follows no
+order of its text (`A_merge_assigns_its_variables_in_no_order_of_the_text`). Only the carry from row to row is the same in
+each (`A_select_carries_each_rows_assignments_to_the_next_row`).
+
+So such a statement is read to a least fixed point, as a loop is, with the statement as its body (`Walker.Settled`): the state
+its expressions read joins the state before it with what one pass of its assignments leaves, until a pass changes nothing.
+Each variable is then read as anything it may hold at any point in the statement, whichever order the server takes, and its
+filter, its `FROM` and its `OUTPUT` read the same state, although they were seen to read the variables as they were before the
+statement (`A_statements_filter_and_output_read_its_variables_as_they_were_before_it`). JSON a variable builds from itself row
+after row is widened to unknown content, as in a loop ("JSON built here, traced"). A statement that reads none of the
+variables it assigns is read once, as before: there one pass is exact, and a guard after it keeps what it proves. So is a
+`SELECT` of exactly one row whose assignments each read only the variables no other assignment of its list sets: on one row an
+assignment's own expression and the filter are read before it assigns, so `SELECT @j = (SELECT JSON_QUERY(@j) AS c FOR JSON
+PATH)` nests `@j` once (`Walker.ReadsAnotherAssignment`). A variable the list assigns twice holds either value, since the
+list's order isn't assumed for what is left at the end either
+([decision 0219](../../docs/decisions/0219-a-statement-that-assigns-a-variable-it-reads-assumes-no-order.md)).
+
 ### A temporary table's columns
 
 - **Declared** (`CREATE TABLE #t`, `ALTER TABLE #t ADD`): the declaration bounds it. `NOT NULL`, the primary key and
@@ -471,7 +495,9 @@ proves it read one puts those values back ([decision 0053](../../docs/decisions/
   since), proved not NULL: only the SELECT can have put a value there. A variable that may have held a value proves nothing
   (`A_variable_null_before_a_select_and_not_after_it_proves_the_select_assigned_them_all`).
 
-Each value put back is the SELECT's, so a column that may be NULL still may be. What the SELECT may have assigned ends when any
+Each value put back is the SELECT's, so a column that may be NULL still may be. Where the SELECT reads a variable it assigns,
+each is what it assigns when read at its fixed point ("A statement that assigns a variable it reads"), so a variable read
+after another's assignment keeps what that may have given it. What the SELECT may have assigned ends when any
 of its variables is assigned again, and where paths meet unless every path keeps it, so a loop's later passes never use what an
 earlier pass knew.
 
@@ -1958,7 +1984,8 @@ inline function's `SELECT @n AS n WHERE @n IS NOT NULL` returns `n` never null.
   there is apart from what it holds: `select @open = count_big(*) from shop.orders where status = 'open'` assigns `@open`
   never null, while `SUM` over no rows assigns NULL, for its own reason (`empty-aggregate`), not for one that the
   assignment may not happen. Any other query may assign once per row or not at all, and the variable is joined with what it
-  held. A select list of assignments is an aggregate query as one of columns is.
+  held. A select list of assignments is an aggregate query as one of columns is. Where the list reads a variable it assigns,
+  each value is read at the statement's fixed point ("A statement that assigns a variable it reads"), whichever of these it is.
 - `GROUP BY ALL` (deprecated, but still run) returns a group for each value of the grouped columns in every row read, whatever
   `WHERE` keeps: `WHERE` only chooses the rows the aggregates read. So a group `WHERE` rejected has `MAX` NULL and `COUNT` 0,
   `WHERE` proves nothing of a grouped column, and a filter fixing a key still gives a row per group
