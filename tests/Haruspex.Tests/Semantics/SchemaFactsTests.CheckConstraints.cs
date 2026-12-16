@@ -244,6 +244,9 @@ public partial class SchemaFactsTests
     [InlineData("varchar(10) NULL CHECK (c >= 'a')", null, null)]
     [InlineData("varchar(10) NULL CHECK (c <> 'x')", null, null)]
     [InlineData("varchar(10) NULL CHECK (len(c) < 5)", null, null)]
+    // Only len(c) <> 0 proves a minimum length: any other length refused leaves '' allowed.
+    [InlineData("nvarchar(20) NULL CHECK (len(c) <> 5)", null, null)]
+    [InlineData("nvarchar(20) NULL CHECK (len(c) != 1)", null, null)]
     [InlineData("varchar(10) NULL CHECK (c LIKE '[a-z]%')", null, null)]
     // Other types.
     [InlineData("date NULL CHECK (c > '2000-01-01')", null, null)]

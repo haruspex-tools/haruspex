@@ -87,6 +87,9 @@ public sealed partial class Binder
         Level Bottom(NamedTableReference named)
         {
             var text = FragmentText.OneLine(named.SchemaObject);
+
+            // FOR SYSTEM_TIME is refused as a caution, not observed: a history table's columns have the table's types, so where
+            // the server takes such a write the type would hold, and where it refuses it nothing is returned.
             if (named.TemporalClause is not null || named.TableSampleClause is not null)
                 return Level.Not($"its source reads {text} FOR SYSTEM_TIME or TABLESAMPLE, which is not followed");
             if (Temporary(named.SchemaObject) is { } temporary)

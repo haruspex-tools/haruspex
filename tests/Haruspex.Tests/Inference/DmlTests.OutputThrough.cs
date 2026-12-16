@@ -112,6 +112,45 @@ public partial class DmlTests
         Assert.Contains(doc.Unknowns, u => u.Object == "dbo.p" && u.Detail.Contains(why, StringComparison.Ordinal));
     }
 
+    private const string Unseen = """
+        CREATE TABLE dbo.timed (
+            id int NOT NULL PRIMARY KEY, label nvarchar(10) NULL,
+            vf datetime2 GENERATED ALWAYS AS ROW START HIDDEN NOT NULL, vt datetime2 GENERATED ALWAYS AS ROW END HIDDEN NOT NULL,
+            PERIOD FOR SYSTEM_TIME (vf, vt));
+        GO
+        CREATE TABLE dbo.sparse (id int NOT NULL PRIMARY KEY, label nvarchar(10) SPARSE NULL, every xml COLUMN_SET FOR ALL_SPARSE_COLUMNS);
+        """;
+
+    [Theory]
+    [InlineData("WITH c AS (SELECT * FROM dbo.timed) UPDATE c SET label = N'x' OUTPUT inserted.*;", "dbo.timed has columns a star leaves out or adds")]
+    [InlineData("WITH c AS (SELECT * FROM dbo.timed) UPDATE c SET label = N'x' OUTPUT inserted.vf;", "dbo.timed has columns a star leaves out or adds")]
+    [InlineData("WITH c AS (SELECT * FROM dbo.sparse) UPDATE c SET label = N'x' OUTPUT inserted.*;", "dbo.sparse has columns a star leaves out or adds")]
+    [InlineData("WITH c AS (SELECT id, label FROM dbo.timed FOR SYSTEM_TIME ALL) UPDATE c SET label = N'x' OUTPUT inserted.label;", "dbo.timed FOR SYSTEM_TIME or TABLESAMPLE")]
+    [InlineData("WITH c AS (SELECT id, label FROM dbo.item) UPDATE c SET id = id OUTPUT inserted.label;", "dbo.item, which is not one table of the project")]
+    public void Output_through_a_table_whose_columns_a_star_or_a_script_may_change_is_unknown_with_why(string write, string why)
+    {
+        // A star leaves a HIDDEN period column out and lists a column set in place of its sparse columns, so neither table's
+        // declared columns are the CTE's; a history table read FOR SYSTEM_TIME is not followed (a caution, unobserved, since a
+        // history table's columns have the table's types); and a loose ALTER TABLE makes dbo.item's columns other than declared.
+        var doc = Doc(
+            ("unseen", Unseen),
+            ("alter", "ALTER TABLE dbo.item ALTER COLUMN label int NULL;"),
+            ("p", $"CREATE PROCEDURE dbo.p AS {write}"));
+
+        Assert.Contains(doc.Unknowns, u => u.Object == "dbo.p" && u.Detail.Contains(why, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Output_in_a_query_file_through_a_name_two_schemas_have_is_unknown_with_why()
+    {
+        // The caller's default schema decides which thing a query file's unqualified name is, and it isn't known.
+        var doc = InferQuery.Infer(
+            "CREATE TABLE dbo.thing (id int NOT NULL PRIMARY KEY, label nvarchar(10) NULL);\nGO\nCREATE TABLE sales.thing (id int NOT NULL PRIMARY KEY, label int NULL);",
+            "WITH c AS (SELECT id, label FROM thing) UPDATE c SET label = NULL OUTPUT inserted.label;");
+
+        Assert.Contains(doc.Unknowns, u => u.Path == "results[0][].label" && u.Detail.Contains("reads thing, which is not one table of the project", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("WITH c AS (SELECT TOP (1) * FROM dbo.item ORDER BY id) UPDATE c SET qty = 0 OUTPUT inserted.id;", IrCardinality.AtMostOne)]
     [InlineData("WITH c AS (SELECT TOP 1 * FROM dbo.item ORDER BY id) DELETE c OUTPUT deleted.id;", IrCardinality.AtMostOne)]
