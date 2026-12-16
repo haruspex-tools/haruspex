@@ -31,6 +31,9 @@ internal sealed class AssignedUnknowns
                     byPlace[key] = found = new(Order);
                 found.Add((unknown.Reason, unknown.Detail));
                 break;
+            // Defensive: no case is known that needs it. An unknown in the content reaches a result inside the JSON's shape, as an
+            // unknown type IrBuilder lists already, and JSON_VALUE and OPENJSON WITH are nullable by their own rules, never for it.
+            // Recording it costs nothing, and a null reason that names it, if one ever reaches a known type, is still counted.
             case JsonTextShape { Content: { } content }:
                 Record(content);
                 break;
