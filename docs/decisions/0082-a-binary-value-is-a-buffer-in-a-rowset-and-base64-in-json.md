@@ -12,8 +12,9 @@
 
 A parameter longer than its type is refused before anything is sent, as a string is (decision 0054): sent as `VarBinary(n)` the
 server would fail the call with error 8016 (observed). A table-valued parameter's binary column is declared as `VarBinary(n)`
-with the table, and the server pads a shorter value to a fixed length and refuses a longer one (8037; observed:
-`A_binary_column_is_sent_as_varbinary_of_its_length_padded_to_a_fixed_one_and_a_longer_value_fails_the_call`). The driver's `sql.Binary(n)` would pad and cut a value itself, without an
+with the table, and the server pads a shorter value to a fixed length (observed through a generated function:
+`A_binary_column_is_sent_as_varbinary_of_its_length_padded_to_a_fixed_one_and_a_longer_value_fails_the_call`) and refuses a
+longer one (8037; observed: `A_binary_value_longer_than_its_column_fails_the_call_on_the_server`). The driver's `sql.Binary(n)` would pad and cut a value itself, without an
 error, but its type declarations (`@types/mssql` 12.3.0) give `sql.Binary` no length, so the functions couldn't be compiled with it.
 
 **Context.** The driver hands over every binary type as a `Buffer`, and refuses a plain `Uint8Array` as a parameter ("Invalid

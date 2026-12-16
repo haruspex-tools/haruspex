@@ -162,11 +162,15 @@ internal static class MssqlPrinter
           return value
         }
 
-        /** A column's value as the driver takes it: a bigint as the string of its digits, which the server converts exactly. */
-        function cell(value: unknown): string | number | boolean | null {
+        /**
+         * A column's value as the driver takes it: a bigint as the string of its digits, which the server converts exactly, and a
+         * binary value as the Buffer it is. The row's schema has already accepted the value, so any other is a fault of this module.
+         */
+        function cell(value: unknown): string | number | boolean | Buffer | null {
           if (typeof value === 'bigint') return value.toString()
           if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || value === null) return value
-          throw new TypeError(`A table-valued parameter's column can't hold ${typeof value}.`)
+          if (Buffer.isBuffer(value)) return value
+          throw new TypeError(`A table-valued parameter's column can't hold ${typeof value}: the generated module doesn't send it.`)
         }
 
         """;
