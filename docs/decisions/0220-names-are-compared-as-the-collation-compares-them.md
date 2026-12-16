@@ -43,8 +43,9 @@ SQL Server's rule only for a case-insensitive collation and names without traili
   character before or after it into one letter, or that repeats the character before it (observed: the pairs a combining
   grapheme joiner between them changes, and those that sort among the ASCII strings of their first character,
   `NameComparison.MayCombineWithAscii`: `k°` is `k` under `Tamazight_100_CI_AI`, `idー` is `idd` under
-  `Latin1_General_100_CI_AS`) makes both a run of any characters where they are next to each other, and so does such a
-  character next to one that may stand for ASCII (`ａー` is `aa`).
+  `Latin1_General_100_CI_AS`, and `aーー` is `aaa`) leaves a name that has it settled only against itself. A rule for what each
+  such character does to its neighbours was tried and was wrong three times over (a mark after a character that stands for
+  ASCII, two marks in a row); no sweep reaches every sequence of them, so none claims less than this.
 - The assumption is one switch, `NameComparison.AssumePlainWhereNotKnown`. Off, a name in a project with no collation is settled
   only where it is spelt exactly as the one it matches.
 - A namespace that reading keeps free of names that differ only in case (a table's columns, a schema's objects, a body's local

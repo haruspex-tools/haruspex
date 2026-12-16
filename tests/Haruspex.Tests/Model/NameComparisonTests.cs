@@ -76,6 +76,8 @@ public class NameComparisonTests
     [InlineData("Latin1_General_100_CI_AI", "éー", "ee", NameMatch.Unsure)]
     [InlineData("Latin1_General_100_CI_AS", "aーー", "aaa", NameMatch.Unsure)]
     [InlineData("Latin1_General_100_CI_AI", "a々ー", "aaa", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_CI_AS", "кー", "кk", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_CI_AS", "кー", "кー", NameMatch.Same)]
     [InlineData("Latin1_General_CI_AS", "a\uD83D\uDE00b", "ab", NameMatch.Unsure)]
     public void A_name_with_a_character_outside_ascii_is_unsure_only_where_it_could_match(string? collation, string a, string b, NameMatch match)
     {

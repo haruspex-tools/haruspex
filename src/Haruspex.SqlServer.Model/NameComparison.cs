@@ -21,12 +21,14 @@ namespace Haruspex.SqlServer.Model;
 /// <item>A character outside ASCII may stand for none or several others: <c>straße</c> is <c>strasse</c> and <c>æ</c> is
 /// <c>ae</c> under <c>_CI_AS</c>, <c>é</c> is <c>e</c> under <c>_AI</c>, and some characters are ignored. Only the characters of
 /// <see cref="MayStandForAscii"/> ever stand for ASCII ones, or for nothing, on their own; every other one stands only for
-/// characters outside ASCII, at least one (Cyrillic <c>н</c> is never <c>i</c>). Those of <see cref="MayCombineWithAscii"/> may also
-/// make one letter with an ASCII character next to them (<c>k°</c> is <c>k</c> under <c>Tamazight_100_CI_AI</c>).</item>
+/// characters outside ASCII, at least one (Cyrillic <c>н</c> is never <c>i</c>). Those of <see cref="MayCombineWithAscii"/> act on
+/// the characters next to them: they make one letter with one (<c>k°</c> is <c>k</c> under <c>Tamazight_100_CI_AI</c>) or repeat the
+/// one before (<c>aーー</c> is <c>aaa</c> under <c>Latin1_General_100_CI_AS</c>).</item>
 /// </list>
 /// <para>
 /// So two names are <see cref="NameMatch.Unsure"/> when the rules above don't settle them: a pair with a character outside ASCII
-/// that could match if each such character stood for what it may (<see cref="MayMatch"/>); under a collation of those
+/// that could match if each such character stood for what it may (<see cref="MayMatch"/>); a pair either of which has a character
+/// of <see cref="MayCombineWithAscii"/> and isn't the other as written (<see cref="Joins"/>); under a collation of those
 /// designators, every pair that isn't the same as written; and where the collation isn't known, a pair that differs only in case.
 /// </para>
 /// </remarks>
@@ -151,7 +153,7 @@ public sealed partial class NameComparison
         var y = b.AsSpan().TrimEnd(' ');
         if (x.SequenceEqual(y))
             return NameMatch.Same;
-        if (rule == Rule.NotModelled)
+        if (rule == Rule.NotModelled || Joins(x) || Joins(y))
             return NameMatch.Unsure;
         if (AsciiFolded(x, y))
             return rule == Rule.IgnoringCase ? NameMatch.Same : rule == Rule.ByCase && IsAscii(x) && IsAscii(y) ? NameMatch.Different : NameMatch.Unsure;
@@ -191,11 +193,10 @@ public sealed partial class NameComparison
     private static char Fold(char c) => c is >= 'a' and <= 'z' ? (char)(c - 32) : c;
 
     /// <summary>
-    /// Whether the two could be one if every character of <see cref="MayStandForAscii"/> (or a control character, or half of a
+    /// Whether the two could be one if every character of <see cref="MayStandForAscii"/> (or NUL, or half of a
     /// surrogate pair, which weren't observed) stood for any run of characters, empty included, every other character outside ASCII
-    /// for any run of one or more characters outside ASCII unless it may combine with a character next to it that is or may stand for
-    /// ASCII (<see cref="Pattern"/>), and ASCII letters matched ignoring case: a pattern on each side, which match when some string
-    /// matches both.
+    /// for any run of one or more characters outside ASCII, and ASCII letters matched ignoring case: a pattern on each side, which
+    /// match when some string matches both. Neither name has a character that joins its neighbours (<see cref="Joins"/>).
     /// </summary>
     private static bool MayMatch(ReadOnlySpan<char> x, ReadOnlySpan<char> y)
     {
@@ -230,37 +231,16 @@ public sealed partial class NameComparison
 
     /// <summary>
     /// A name as a pattern: each ASCII character one that matches it ignoring case; each character that may stand for ASCII a run of
-    /// any characters; each other one a character outside ASCII followed by a run of them. But a character of
-    /// <see cref="MayCombineWithAscii"/> next to an ASCII one, or to one that may stand for ASCII, may make one letter with it (a
-    /// contraction: <c>k°</c> is <c>k</c> under <c>Tamazight_100_CI_AI</c>) or repeat it (<c>ａー</c> is <c>aa</c> under
-    /// <c>Latin1_General_100_CI_AS</c>, the full-width <c>ａ</c> being <c>a</c>), so both are then a run of any characters, and one
-    /// so loosened loosens such a character next to it in turn.
+    /// any characters; each other one a character outside ASCII followed by a run of them. A name with a character that joins its
+    /// neighbours never gets here (<see cref="Joins"/>).
     /// </summary>
     private static List<Step> Pattern(ReadOnlySpan<char> name)
     {
-        // A character loosened may stand for ASCII in turn, so a run of such characters loosens one after another (aーー is aaa):
-        // repeated until nothing changes.
-        var loose = new bool[name.Length];
-        for (var changed = true; changed;)
-        {
-            changed = false;
-            for (var i = 0; i < name.Length; i++)
-            {
-                if (loose[i] || Settled(name[i]) || !Combines(name[i]))
-                    continue;
-                foreach (var j in (int[])[i - 1, i + 1])
-                {
-                    if (j >= 0 && j < name.Length && (loose[j] || MayBeAscii(name[j])))
-                        loose[i] = loose[j] = changed = true;
-                }
-            }
-        }
-
         var steps = new List<Step>(name.Length);
         for (var i = 0; i < name.Length; i++)
         {
             var c = name[i];
-            if (loose[i] || StandsForAny(c))
+            if (StandsForAny(c))
             {
                 steps.Add(new Step(Any, Run: true));
             }
@@ -278,16 +258,31 @@ public sealed partial class NameComparison
         return steps;
     }
 
-    /// <summary>Whether a character is printable ASCII or may stand for ASCII (<see cref="StandsForAny"/>).</summary>
-    private static bool MayBeAscii(char c) => Settled(c) || StandsForAny(c);
+    /// <summary>
+    /// Whether a name has a character that may act on the characters next to it (<see cref="Combines"/>): such a name is settled only
+    /// against itself. Some collations make one letter of such a character and its neighbour (<c>k°</c> is <c>k</c> under
+    /// <c>Tamazight_100_CI_AI</c>), and some repeat the character before it, whatever that is (<c>aーー</c> is <c>aaa</c> and
+    /// <c>ａー</c> is <c>aa</c> under <c>Latin1_General_100_CI_AS</c>); a rule for what each does would have to be right for every
+    /// sequence of them, and no sweep reaches every sequence.
+    /// </summary>
+    private static bool Joins(ReadOnlySpan<char> name)
+    {
+        foreach (var c in name)
+        {
+            if (!Settled(c) && Combines(c))
+                return true;
+        }
 
-    /// <summary>Whether a character outside printable ASCII may stand for any run: one of <see cref="MayStandForAscii"/>, a control
-    /// character or half of a surrogate pair, which weren't observed.</summary>
-    private static bool StandsForAny(char c) => !Settled(c) && (c < 128 || char.IsSurrogate(c) || MayStandForAscii(c));
+        return false;
+    }
 
-    /// <summary>Whether a character outside printable ASCII may make one letter with an ASCII one next to it: one of
-    /// <see cref="MayCombineWithAscii"/>, a control character or half of a surrogate pair, which weren't observed.</summary>
-    private static bool Combines(char c) => c < 128 || char.IsSurrogate(c) || MayCombineWithAscii(c);
+    /// <summary>Whether a character outside printable ASCII may stand for any run: one of <see cref="MayStandForAscii"/>, NUL or half
+    /// of a surrogate pair, which weren't observed.</summary>
+    private static bool StandsForAny(char c) => !Settled(c) && (c == '\0' || char.IsSurrogate(c) || MayStandForAscii(c));
+
+    /// <summary>Whether a character outside printable ASCII may act on a character next to it: one of
+    /// <see cref="MayCombineWithAscii"/>, NUL or half of a surrogate pair, which weren't observed.</summary>
+    private static bool Combines(char c) => c == '\0' || char.IsSurrogate(c) || MayCombineWithAscii(c);
 
     /// <summary>Whether some character is of both steps' classes.</summary>
     private static bool Meet(Step a, Step b) => a.Class == Any || b.Class == Any || a.Class == b.Class;

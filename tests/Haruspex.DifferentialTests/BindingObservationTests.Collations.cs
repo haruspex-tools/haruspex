@@ -87,6 +87,7 @@ public partial class BindingObservationTests
     // ASCII letters (NameComparison.MayStandForAscii).
     [InlineData("Latin1_General_100_CS_AS", "SELECT d.ab FROM (SELECT 1 AS [a\u00ADb]) AS d;", "1")]
     [InlineData("Latin1_General_100_CI_AS", "SELECT d.ab FROM (SELECT 1 AS [a\u200Bb]) AS d;", "! 207")]
+    [InlineData("Latin1_General_CI_AS", "SELECT d.ab FROM (SELECT 1 AS [a\nb]) AS d;", "! 207")]
     [InlineData("Latin1_General_100_CI_AI", "SELECT d.нет FROM (SELECT 1 AS id) AS d;", "! 207")]
     [InlineData("Latin1_General_100_CI_AI", "SELECT d.cafe FROM (SELECT 1 AS [сafe]) AS d;", "! 207")]
     [InlineData("Latin1_General_100_CI_AS", "SELECT d.FFIX FROM (SELECT 1 AS [ﬃx]) AS d;", "1")]
@@ -205,7 +206,7 @@ public partial class BindingObservationTests
     [Fact]
     public async Task The_characters_outside_ascii_that_may_stand_for_ascii_are_exactly_these()
     {
-        // Every character of the Basic Multilingual Plane outside ASCII (surrogates aside), under the coarsest collation of each
+        // Every character of the Basic Multilingual Plane outside printable ASCII (surrogates and NUL aside), under the coarsest collation of each
         // designator outside NotPlain: which it takes for the empty string, for one or two printable ASCII
         // characters or for three letters, and which sort among the strings that begin with an ASCII letter or digit, as one that
         // stood for such a string would. NameComparison lets only these stand for ASCII; every other character outside ASCII may
@@ -220,7 +221,7 @@ public partial class BindingObservationTests
             SET NOCOUNT ON;
             CREATE TABLE #c (cp int PRIMARY KEY, ch nchar(1) NOT NULL);
             WITH n AS (SELECT TOP (65536) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) - 1 AS i FROM sys.all_columns AS a CROSS JOIN sys.all_columns AS b)
-            INSERT INTO #c SELECT i, NCHAR(i) FROM n WHERE i >= 128 AND (i < 55296 OR i > 57343);
+            INSERT INTO #c SELECT i, NCHAR(i) FROM n WHERE (i BETWEEN 1 AND 31 OR i >= 127) AND (i < 55296 OR i > 57343);
             CREATE TABLE #a (cp int PRIMARY KEY, ch nchar(1) NOT NULL);
             WITH n AS (SELECT TOP (95) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) + 31 AS i FROM sys.all_columns)
             INSERT INTO #a SELECT i, NCHAR(i) FROM n;
@@ -269,7 +270,7 @@ public partial class BindingObservationTests
                 observed.Add(reader.GetInt32(0));
         }
 
-        var modelled = Enumerable.Range(128, 65536 - 128).Where(cp => !char.IsSurrogate((char)cp) && NameComparison.MayStandForAscii((char)cp)).ToList();
+        var modelled = Enumerable.Range(1, 65535).Where(cp => cp is < 32 or > 126 && !char.IsSurrogate((char)cp) && NameComparison.MayStandForAscii((char)cp)).ToList();
         Assert.NotEmpty(observed);
         Assert.True(observed.SequenceEqual(modelled), $"observed, as ranges: {Ranges(observed)}");
     }
@@ -277,7 +278,7 @@ public partial class BindingObservationTests
     [Fact]
     public async Task The_characters_outside_ascii_that_may_combine_with_an_ascii_one_are_exactly_these()
     {
-        // Every character of the Basic Multilingual Plane outside ASCII, after and before each printable ASCII character, under the
+        // Every character of the Basic Multilingual Plane outside printable ASCII (surrogates and NUL aside), after and before each printable ASCII character, under the
         // coarsest collation of each designator outside NotPlain: the pairs it takes for something other than the two characters one
         // after the other, which a combining grapheme joiner between them gives. The joiner counts for nothing under each of them
         // (checked below; a soft hyphen counts under the version 80 and 90 collations), and no contraction spans it (checked with
@@ -295,7 +296,7 @@ public partial class BindingObservationTests
             SET NOCOUNT ON;
             CREATE TABLE #c (cp int PRIMARY KEY, ch nchar(1) NOT NULL);
             WITH n AS (SELECT TOP (65536) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) - 1 AS i FROM sys.all_columns AS a CROSS JOIN sys.all_columns AS b)
-            INSERT INTO #c SELECT i, NCHAR(i) FROM n WHERE i >= 128 AND (i < 55296 OR i > 57343);
+            INSERT INTO #c SELECT i, NCHAR(i) FROM n WHERE (i BETWEEN 1 AND 31 OR i >= 127) AND (i < 55296 OR i > 57343);
             CREATE TABLE #a (cp int PRIMARY KEY, ch nchar(1) NOT NULL);
             WITH n AS (SELECT TOP (95) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) + 31 AS i FROM sys.all_columns)
             INSERT INTO #a SELECT i, NCHAR(i) FROM n;
@@ -309,7 +310,7 @@ public partial class BindingObservationTests
         await using var names = new SqlCommand(CollationNames, connection);
         foreach (var chunk in (await CoarsestPlainCollationsAsync(names, token)).Chunk(500))
             batch.Append("INSERT INTO #chosen VALUES ").AppendJoin(",", chunk.Select(name => $"(N'{name}')")).Append(';');
-        var others = Enumerable.Range(128, 65536 - 128).Where(cp => !char.IsSurrogate((char)cp) && !NameComparison.MayStandForAscii((char)cp));
+        var others = Enumerable.Range(1, 65535).Where(cp => cp is < 32 or > 126 && !char.IsSurrogate((char)cp) && !NameComparison.MayStandForAscii((char)cp));
         foreach (var chunk in others.Chunk(900))
             batch.Append("INSERT INTO #n SELECT cp, NCHAR(cp) FROM (VALUES ").AppendJoin(",", chunk.Select(cp => $"({cp})")).Append(") AS v (cp);");
         batch.Append("""
@@ -364,7 +365,7 @@ public partial class BindingObservationTests
 
         Assert.Empty(counted);
         Assert.Equal("", spanned);
-        var modelled = Enumerable.Range(128, 65536 - 128).Where(cp => !char.IsSurrogate((char)cp) && NameComparison.MayCombineWithAscii((char)cp)).ToList();
+        var modelled = Enumerable.Range(1, 65535).Where(cp => cp is < 32 or > 126 && !char.IsSurrogate((char)cp) && NameComparison.MayCombineWithAscii((char)cp)).ToList();
         Assert.NotEmpty(observed);
         Assert.True(observed.SequenceEqual(modelled), $"observed, as ranges: {Ranges(observed)}");
     }
