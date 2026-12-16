@@ -15,13 +15,15 @@ public partial class DmlTests
     [InlineData(Twice + " SELECT * FROM a;")]
     [InlineData(Twice + " SELECT qty FROM a;")]
     [InlineData("WITH a AS (SELECT id FROM dbo.item), [a ] AS (SELECT qty FROM dbo.item) SELECT * FROM a;")]
-    public void A_select_after_a_with_that_names_a_cte_twice_is_unknown_with_why(string query)
+    [InlineData("DECLARE @x int; " + Twice + " SELECT @x = qty FROM a; SELECT @x AS x;")]
+    [InlineData("DECLARE @x int = 1; IF @x = 1 BEGIN; " + Twice + " SELECT @x = qty FROM a; END; SELECT @x AS x;")]
+    public void A_select_after_a_with_that_names_a_cte_twice_leaves_the_results_unknown_with_why(string query)
     {
-        // The later CTE of the name used to win without a word, typing a procedure no server holds.
+        // The later CTE of the name used to win without a word, typing a procedure no server holds; one that only assigned a
+        // variable left it its declared type, claimed of a procedure the server refuses.
         var doc = Doc(("p", $"CREATE PROCEDURE dbo.p AS {query}"));
 
-        Assert.Contains(doc.Unknowns, u => u.Object == "dbo.p" && u.Detail.Contains("names the CTE a twice, which SQL Server refuses (error 239)", StringComparison.OrdinalIgnoreCase));
-        Assert.IsType<IrUnknownType>(Assert.Single(Results(doc)).Type);
+        Assert.Equal("SELECT is not typed: its WITH names the CTE a twice, which SQL Server refuses (error 239), so the procedure's result sets cannot be listed.", ResultsUnknown(doc).Detail);
     }
 
     [Theory]
@@ -52,8 +54,7 @@ public partial class DmlTests
         // case, so the reader is unknown rather than bound to the wrong one; where the collation isn't known, so is whether they are one.
         var doc = Under(collation, "WITH a AS (SELECT id FROM dbo.item), A AS (SELECT qty FROM dbo.item) SELECT * FROM a;");
 
-        Assert.Contains(doc.Unknowns, u => u.Object == "dbo.p" && u.Detail == $"This query is not typed: its WITH {why}.");
-        Assert.IsType<IrUnknownType>(Assert.Single(Results(doc)).Type);
+        Assert.Equal($"SELECT is not typed: its WITH {why}, so the procedure's result sets cannot be listed.", ResultsUnknown(doc).Detail);
     }
 
     [Theory]
@@ -68,8 +69,9 @@ public partial class DmlTests
         // collation whose ASCII names compare by more than case, or one not known, even two ASCII names may be one.
         var doc = Under(collation, $"WITH {first} AS (SELECT id FROM dbo.item), {second} AS (SELECT qty FROM dbo.item) SELECT * FROM {first};");
 
-        Assert.Contains(doc.Unknowns, u => u.Object == "dbo.p" && u.Detail.StartsWith($"This query is not typed: its WITH names the CTEs {first} and {second}, which the collation {collation}", StringComparison.Ordinal) && u.Detail.EndsWith("may take for one name, which SQL Server refuses (error 239), or for two, which is not modelled.", StringComparison.Ordinal));
-        Assert.IsType<IrUnknownType>(Assert.Single(Results(doc)).Type);
+        var detail = ResultsUnknown(doc).Detail;
+        Assert.StartsWith($"SELECT is not typed: its WITH names the CTEs {first} and {second}, which the collation {collation}", detail, StringComparison.Ordinal);
+        Assert.EndsWith("may take for one name, which SQL Server refuses (error 239), or for two, which is not modelled, so the procedure's result sets cannot be listed.", detail, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -290,6 +290,11 @@ internal sealed partial class Walker
         var at = At(statement);
         switch (statement)
         {
+            // A WITH whose CTEs have, or may have, one name: the server refuses such a statement, and the procedure with it, so
+            // nothing after it is claimed, a SELECT that only assigns variables included.
+            case StatementWithCtesAndXmlNamespaces { WithCtesAndXmlNamespaces: var with } when CommonTables.Repeated(with, collation) is not null:
+                return Blocked(statement);
+
             case PredicateSetStatement harmless when IsHarmless(harmless):
                 return Continue(state);
 
@@ -475,7 +480,7 @@ internal sealed partial class Walker
                 $"{keyword} TABLE in a query may make the project's definitions untrue, and a query isn't read for that",
             SetStatisticsStatement => "SET STATISTICS XML or PROFILE ON adds a result set of the plan after each later statement that has one, which is not modelled",
             StatementWithCtesAndXmlNamespaces { WithCtesAndXmlNamespaces: var with } when CommonTables.Repeated(with, collation) is var (_, repeated) =>
-                $"{statement switch { UpdateStatement => "UPDATE", DeleteStatement => "DELETE", InsertStatement => "INSERT", MergeStatement => "MERGE", _ => "The statement" }} is not typed: {repeated}",
+                $"{statement switch { SelectStatement => "SELECT", UpdateStatement => "UPDATE", DeleteStatement => "DELETE", InsertStatement => "INSERT", MergeStatement => "MERGE", _ => "The statement" }} is not typed: {repeated}",
             _ => $"{keyword} is not modelled yet",
         };
         blocker ??= new UnknownShape(IrUnknownReason.UnsupportedStatement, $"{why}, so the procedure's result sets cannot be listed.", At(statement));
