@@ -56,7 +56,7 @@ public static class IrReasons
         IrNullRule.WindowEdge => "LAG or LEAD without a default is null past the partition's edge",
         IrNullRule.DomainError => "a math function outside its domain may be made null by the engine or the caller's session (in SQL Server, a session with ANSI_WARNINGS and ARITHABORT off)",
         IrNullRule.TooFewValues => "STDEV and VAR are null over fewer than two values",
-        IrNullRule.Unknown => "its type is unknown, so nothing is proved of it",
+        IrNullRule.Unknown => "it rests on a value whose type is unknown, so nothing is proved of it",
         IrNullRule.Declared => "its declaration says it may be",
         IrNullRule.NotInBoth => "only one of the two databases returns it",
         IrNullRule.XmlValue => "XML's value(), or an OPENXML column, is null where its path finds no node, or the XML is null",

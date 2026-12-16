@@ -602,6 +602,10 @@ internal sealed partial class Walker
         if (!variableShapes.TryGetValue(name, out var shape) || !state.Variables.TryGetValue(name, out var old))
             return state;
         state = state.Assigned(name);
+
+        // The variable keeps its declared type, so an unknown it is assigned reaches a result only as a reason it may be null,
+        // which names the unknown's place: the IR lists the unknown where it reaches (decision 0223).
+        summaries.Assigned.Record(value.Shape);
         var because = shape is UnknownShape unknown ? NullReasons.Join(value.NullableBecause, [new IrNullReason(IrNullRule.Unknown, unknown.At.ToString())]) : Converting(value, shape, at, summaries.Session, expression);
         var assigned = Value.Computed(shape, because, old.IsLiveJson) with { Pieces = keepsText ? Kept(value, shape) : null };
         state = state.WithVariable(name, definitely ? assigned : Value.Join(old, assigned, at, name.Text));

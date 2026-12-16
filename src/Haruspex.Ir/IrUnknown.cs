@@ -1,6 +1,10 @@
 namespace Haruspex.Ir;
 
-/// <summary>Something that could not be typed.</summary>
+/// <summary>
+/// A place whose claim rests on something that could not be typed: its type is unknown, or its type is known and it may be null
+/// because of the unknown, assigned to a variable it reads (docs/decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md).
+/// <see cref="IrUnknownPlaces.TypeIsKnown(IrDocument, IrUnknown)"/> tells which.
+/// </summary>
 /// <param name="Object">The id of the object it belongs to.</param>
 /// <param name="Path">Where in the object, such as <c>results[0].lines[].name</c>.</param>
 /// <param name="Reason">One of <see cref="IrUnknownReason"/>.</param>

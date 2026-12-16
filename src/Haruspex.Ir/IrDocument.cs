@@ -11,7 +11,7 @@ namespace Haruspex.Ir;
 /// <param name="Source">Where the shapes were inferred from.</param>
 /// <param name="Objects">The objects typed: procedures and query files.</param>
 /// <param name="Types">The named object types, referenced from <see cref="IrRef"/>.</param>
-/// <param name="Unknowns">Everything that could not be typed, with the reason.</param>
+/// <param name="Unknowns">Each place whose claim rests on something that could not be typed, with the reason (<see cref="IrUnknown"/>).</param>
 public sealed record IrDocument(
     IrSource Source,
     EquatableArray<IrObject> Objects,

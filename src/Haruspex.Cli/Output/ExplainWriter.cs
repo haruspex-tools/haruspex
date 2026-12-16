@@ -69,6 +69,16 @@ internal sealed class ExplainWriter(IrDocument document, ExplainSources sources,
                 Shown(output, found.At, baseline: false, "    ");
             }
         }
+        else
+        {
+            // A known type whose nullability rests on an unknown assigned to a variable it reads (decision 0223).
+            foreach (var found in Unknowns(place))
+            {
+                Say(output, $"  may be null for an unknown ({IrWireNames.Of(found.Reason)}): {IrReasons.Text(found.Reason)}");
+                Say(output, $"    at {found.At}: {found.Detail}");
+                Shown(output, found.At, baseline: false, "    ");
+            }
+        }
 
         if (field.Presence == IrPresence.Optional)
             Say(output, "  absent: " + IrFieldText.LeftOutWhateverItsValue(document, field));

@@ -4586,7 +4586,7 @@
       "additionalProperties": false
     },
     "unknown": {
-      "description": "Something that could not be typed.",
+      "description": "A place whose claim rests on something that could not be typed: its type is unknown, or its type is known and it may be null because of the unknown.",
       "type": "object",
       "properties": {
         "object": {

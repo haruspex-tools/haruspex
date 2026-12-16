@@ -725,7 +725,7 @@ public static class IrJsonSchema
             ("kind", Node(("const", "unknown"))),
             ("reason", Vocabulary<IrUnknownReason>(IrWireNames.Of)))),
         ("unknown", Closed(
-            "Something that could not be typed.",
+            "A place whose claim rests on something that could not be typed: its type is unknown, or its type is known and it may be null because of the unknown.",
             ["object", "path", "reason", "detail", "at"],
             ("object", Text("The id of the object it belongs to.")),
             ("path", Text("Where in the object, in the IR's path syntax.")),

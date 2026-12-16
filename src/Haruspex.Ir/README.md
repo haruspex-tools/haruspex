@@ -66,7 +66,8 @@ shows one whole, with an unknown.
   the code can produce; a result with neither `mayBeAbsent` nor `mayBeMissing` always arrives with a value. The differential tests check each against SQL
   Server's real output.
 - **Nothing is left out silently.** Whatever could not be typed is an `unknown` node in place and an entry in `unknowns`,
-  with a reason from a closed list, a sentence and a location.
+  with a reason from a closed list, a sentence and a location. So is a place of known type whose nullability rests on an
+  unknown ("Unknowns and overrides", below).
 - **The format is closed.** An emitter that handles the nodes listed here handles every document of this version.
 - **The same input gives the same bytes**, on every machine ("Writing a document", below).
 - **Reading a file gives back the document written**, and writing it again the same bytes. `IrJsonReader` refuses, naming
@@ -670,7 +671,7 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 | `window-edge` | it reads a row before or after the current one, which may be past the edge of its partition |
 | `domain-error` | it is a math function that may be given a value outside its domain, and the engine or the caller's session may make that null |
 | `too-few-values` | it is a sample statistic, null over fewer than two values |
-| `unknown` | its type is unknown, so nothing is proved about it |
+| `unknown` | it rests on a value whose type is unknown, so nothing is proved about it: its own, or one assigned to a variable it reads, which keeps its declared type ("Unknowns and overrides", below) |
 | `declared` | its declaration says it may be null, or absent (in declared results, in the config file or the SQL), which for a result doesn't say how, so it is among its `missingBecause`; `at` is the procedure declared |
 | `not-in-both` | (0.24, of a result in a combined document, its `missingBecause`) only one of the two databases returns it, so against the other it is missing; `at` is the object |
 | `xml-value` | (0.34) it is read from XML by `.value()`, or as an `OPENXML` column, which is null where its path finds no node, or the XML is null; `at` is the `.value()` or `OPENXML` call |
@@ -684,6 +685,19 @@ not a claim: a reader must not read meaning from its words. A reader must refuse
 An unknown is `{ "object", "path", "reason", "detail", "at" }`: the object it belongs to, where in it ("Paths", below), a reason,
 a sentence for people (which one reader also reads, failing safe when it can't: "The SQL type a scalar keeps", below), and the
 source location. The same reason is the `reason` of the `unknown` node in place. A reader must refuse a `reason` not in this list.
+
+An entry is for a place whose claim rests on an unknown, in one of two ways
+([decision 0223](../../docs/decisions/0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md)):
+
+- **Its type is unknown:** the node at `path` is `unknown`, with the same `reason`.
+- **Its type is known, and an unknown is among its reasons to be null:** a reason whose rule is `unknown`, whose `at` is the
+  entry's `at`. A variable of a declared type keeps its type whatever it is assigned, so an unknown assigned to it reaches each
+  place the variable's value goes as that reason alone. The entry gives the reason, the detail and the place of the unknown
+  assigned. A reader must not take an entry at a path to mean that the type there is unknown: the type node says that.
+
+Each place an unknown reaches is an entry, so one unknown read into two columns is two, and a count of `unknowns` counts the places
+in the output that claim less than a known value would let them. An unknown that changes no claim, as a column that can't be found
+in a `WHERE`, has no entry.
 
 | `reason` | What could not be typed |
 |---|---|
