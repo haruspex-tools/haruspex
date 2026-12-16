@@ -28,6 +28,19 @@ public partial class DmlTests
     }
 
     [Theory]
+    [InlineData("CREATE VIEW dbo.dup_view AS " + Twice + " SELECT * FROM a;", "SELECT * FROM dbo.dup_view;")]
+    [InlineData("CREATE FUNCTION dbo.dup_fn() RETURNS TABLE AS RETURN " + Twice + " SELECT * FROM a;", "SELECT * FROM dbo.dup_fn();")]
+    public void A_procedure_reading_a_view_or_inline_function_whose_with_names_a_cte_twice_leaves_its_column_unknown_with_why(string definition, string read)
+    {
+        // The server refuses to create either (239), and the procedure's own statement is not blocked, so only the reading of the
+        // view or function (Typer.WithCtes) keeps the later CTE's column from being typed. Which column is listed is not settled.
+        var doc = Doc(("defined", definition), ("p", $"CREATE PROCEDURE dbo.p AS {read}"));
+
+        Assert.IsType<IrUnknownType>(Assert.Single(Fields(doc, Assert.Single(Results(doc)).Type)).Type);
+        Assert.Contains(doc.Unknowns, u => u.Object == "dbo.p" && u.Detail.Contains("names the CTE a twice, which SQL Server refuses (error 239)", StringComparison.Ordinal));
+    }
+
+    [Theory]
     [InlineData(Twice + " UPDATE a SET id = id;", "UPDATE")]
     [InlineData(Twice + " UPDATE a SET id = id OUTPUT inserted.id;", "UPDATE")]
     [InlineData(Twice + " DELETE a;", "DELETE")]
