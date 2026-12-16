@@ -794,7 +794,9 @@ Some rules about names are the format's own, and some are the dialect's, carried
   declared function's `function`, and the `via` that names either, a table function's column included), a part that holds a dot or
   a bracket is written in brackets, each `]` in it doubled: `shop.[order.v2].@id`. The brackets look like T-SQL's quoting, but
   they are the IR's own rule, whatever the dialect quotes a name with: a front end for a dialect that quotes with double quotes
-  still writes brackets, so that every document's names are split one way.
+  still writes brackets, so that every document's names are split one way. An object's `id` is written by the same rule, and
+  haruspex also brackets a part of one that is empty or ends with a space (U+0020): `[trail ].plain`. A part that ends with a
+  space splits the same way bare or bracketed; an empty one splits only in brackets (`lab.` doesn't split).
 - **A parameter's `@` is the dialect's.** A parameter's `name`, and the last part of `schema.object.@name`, are spelt as the
   dialect spells them, `@order_id` in T-SQL. The format gives the `@` no meaning: an emitter that makes a key of the name drops a
   leading `@` if there is one, and a dialect whose parameters have no such mark writes them without it.

@@ -182,7 +182,7 @@ export async function basketLineRow(db: Queryable, params: types.BasketLineRowPa
   const request = db.request()
   request.input('basket_id', sql.Int, p.basket_id)
   request.input('line_no', sql.Int, p.line_no)
-  const response = await request.execute('shop.basket_line#')
+  const response = await request.execute('[shop].[basket_line#]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length !== 1) throw new ResultError('shop.basket_line#', 'the results', [{ message: `Expected exactly one result set, received ${String(sets.length)}` }])
   const result = await checked(BasketLineRowSchema, readJson(sets[0]), (issues) => new ResultError('shop.basket_line#', 'the results', issues))
@@ -198,7 +198,7 @@ export async function basket(db: Queryable, params: types.BasketParams): Promise
   const p = await checked(BasketParamsSchema, params, (issues) => new ParameterError('shop.get_basket', issues))
   const request = db.request()
   request.input('basket_id', sql.Int, p.basket_id)
-  const response = await request.execute('shop.get_basket')
+  const response = await request.execute('[shop].[get_basket]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length !== 1) throw new ResultError('shop.get_basket', 'the results', [{ message: `Expected exactly one result set, received ${String(sets.length)}` }])
   const result = await checked(BasketSchema, readJson(sets[0]), (issues) => new ResultError('shop.get_basket', 'the results', issues))
@@ -208,7 +208,7 @@ export async function basket(db: Queryable, params: types.BasketParams): Promise
 /** Calls shop.list_products. */
 export async function listProducts(db: Queryable): Promise<types.ListProducts> {
   const request = db.request()
-  const response = await request.execute('shop.list_products')
+  const response = await request.execute('[shop].[list_products]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length !== 1) throw new ResultError('shop.list_products', 'the results', [{ message: `Expected exactly one result set, received ${String(sets.length)}` }])
   const result = await checked(ListProductsSchema, readRows(sets[0]), (issues) => new ResultError('shop.list_products', 'the results', issues))
@@ -220,7 +220,7 @@ export async function orderSummary(db: Queryable, params: types.OrderSummaryPara
   const p = await checked(OrderSummaryParamsSchema, params, (issues) => new ParameterError('shop.order_summary', issues))
   const request = db.request()
   request.input('order_id', sql.Int, p.order_id)
-  const response = await request.execute('shop.order_summary')
+  const response = await request.execute('[shop].[order_summary]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length !== 1) throw new ResultError('shop.order_summary', 'the results', [{ message: `Expected exactly one result set, received ${String(sets.length)}` }])
   const result = await checked(OrderSummarySchema, readRows(sets[0]), (issues) => new ResultError('shop.order_summary', 'the results', issues))
@@ -234,7 +234,7 @@ export async function orderSummary(db: Queryable, params: types.OrderSummaryPara
  */
 export async function adminSales(db: Queryable): Promise<types.AdminSales> {
   const request = db.request()
-  const response = await request.execute('shop_admin.report_sales')
+  const response = await request.execute('[shop_admin].[report_sales]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length !== 1) throw new ResultError('shop_admin.report_sales', 'the results', [{ message: `Expected exactly one result set, received ${String(sets.length)}` }])
   const result = await checked(AdminSalesSchema, readJson(sets[0]), (issues) => new ResultError('shop_admin.report_sales', 'the results', issues))
@@ -248,7 +248,7 @@ export async function adminSales(db: Queryable): Promise<types.AdminSales> {
  */
 export async function adminStock(db: Queryable): Promise<{ products: types.AdminStock['products']; count: types.AdminStock['count'] }> {
   const request = db.request()
-  const response = await request.execute('shop_admin.report_stock')
+  const response = await request.execute('[shop_admin].[report_stock]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length !== 2) throw new ResultError('shop_admin.report_stock', 'the results', [{ message: `Expected exactly 2 result sets, received ${String(sets.length)}` }])
   const result = await checked(AdminStockSchema, { products: readJson(sets[0]), count: readRows(sets[1]) }, (issues) => new ResultError('shop_admin.report_stock', 'the results', issues))

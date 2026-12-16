@@ -189,6 +189,7 @@ no record was deleted to make them.
 | [0218](0218-json-a-parameter-sends-is-the-value-checked.md) | 15 Dec 2026 | JSON a parameter sends is the value checked: a `toJSON` is refused |
 | [0219](0219-a-statement-that-assigns-a-variable-it-reads-assumes-no-order.md) | 15 Dec 2026 | A statement that assigns a variable it reads assumes no order |
 | [0220](0220-names-are-compared-as-the-collation-compares-them.md) | 15 Dec 2026 | Names are compared as the collation compares them |
+| [0222](0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md) | 16 Dec 2026 | A procedure is executed by its name with every part bracketed |
 | [0223](0223-an-unknown-is-counted-where-a-claim-in-the-output-rests-on-it.md) | 16 Dec 2026 | An unknown is counted where a claim in the output rests on it, through its type or only through its nullability |
 
 ## Writing a record

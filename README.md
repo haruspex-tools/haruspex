@@ -203,7 +203,7 @@ export async function getOrder(db: Queryable, params: types.GetOrderParams): Pro
   const p = await checked(GetOrderParamsSchema, params, (issues) => new ParameterError('Website.GetOrder', issues))
   const request = db.request()
   request.input('OrderID', sql.Int, p.OrderID)
-  const response = await request.execute('Website.GetOrder')
+  const response = await request.execute('[Website].[GetOrder]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('Website.GetOrder', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
   const result = await checked(GetOrderSchema, readJson(sets[0]), (issues) => new ResultError('Website.GetOrder', 'the results', issues))

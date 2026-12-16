@@ -11,6 +11,12 @@ which the mssql driver hands over as an array. The IR keeps each name: it is a c
 Schema emitter writes it, since in JSON Schema a key of `properties` is only data. As keys of JSON, and as parameters, those
 other names are ordinary, and so is `prototype` everywhere. The maintainer accepted this on 28 Nov 2026.
 
+**Amended** (16 Dec 2026). A parameter of one of those other names is ordinary only where it must be given. One the caller may
+leave out, with a default, `OUTPUT` or table-valued, is refused ([HAR5010](../diagnostics/HAR5010.md)): its absent key reads the
+inherited member, which Zod 4.6.7 and Valibot 1.6.0 each check as the value given, so every call that leaves it out was refused
+with "expected number, received function" (observed). A copy of the parameters with no prototype passes either, but what either
+returns has a prototype again, so the function's guards would bind the member; a refusal costs a rename, as for a column.
+
 **Context.** The Zod emitter printed such a key bare, `z.object({ __proto__: z.string() })`, which in JavaScript sets the shape
 object's prototype rather than adding a key, so the schema had no such key. Observed with the versions `tests/emit-check` pins
 (Zod 4.6.7, TypeScript 7.0.2, mssql 12.7.14, Ajv 8.20.0):
@@ -51,4 +57,4 @@ array the driver hands over for the other names, so writing either would be conf
 the fix, an alias, which costs one word of SQL. None of these names is one a real column is likely to have.
 
 **In the code:** `TypeScriptNames.IsUnusableKey`, `TypeScriptNames.IsInheritedMember`, `TypeScriptPlanner.RequireUsableKeys`,
-`TypeScriptPlanner.RequireDriverColumns`, and the parameter check in `FunctionPlanner.Plan`.
+`TypeScriptPlanner.RequireDriverColumns`, `TypeScriptPlanner.MayBeAbsent`, and the parameter check in `FunctionPlanner.Plan`.

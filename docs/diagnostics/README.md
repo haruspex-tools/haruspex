@@ -204,6 +204,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR5007](HAR5007.md) | error | A result set's name can't be a key |
 | [HAR5008](HAR5008.md) | error | A key a schema can't check |
 | [HAR5009](HAR5009.md) | error | A column the driver can't hand over |
+| [HAR5010](HAR5010.md) | error | A parameter that can't be left out |
 | [HAR5101](HAR5101.md) | error | One name for two definitions |
 | [HAR5201](HAR5201.md) | error | A procedure's function can't take its name |
 | [HAR5202](HAR5202.md) | error | A query file's parameter can't be declared |
@@ -211,6 +212,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR5204](HAR5204.md) | error | A table type's column can't be declared to the driver |
 | [HAR5205](HAR5205.md) | error | A parameter the driver can't send |
 | [HAR5206](HAR5206.md) | warning | An OUTPUT parameter no driver type receives |
+| [HAR5207](HAR5207.md) | error | A procedure's name can't be sent |
 
 ## The command line and files
 

@@ -175,6 +175,11 @@ examples of what 0.1.0 does, not all of it:
   - **A source that creates both numbers** is read, where it stopped the run.
 - **A procedure whose function would be named `clockTime`**, such as `clock_time`, is refused, since the module now uses that name itself,
   and nothing is written. Give the function another name in the config file ([HAR5201](diagnostics/HAR5201.md)).
+- **A parameter the caller may leave out, named as a member every object inherits**, such as `@constructor = 1` or `@toString OUTPUT`,
+  is refused, and nothing is written. Every call that left it out was refused before. Rename the parameter ([HAR5010](diagnostics/HAR5010.md)).
+- **A procedure is executed by its name with every part bracketed**, `request.execute('[sales].[get_order]')`, so a procedure whose name
+  holds a space, a quote, a hyphen or a semicolon can be called, where the driver refused every call. A test double that matches the name
+  it is given sees the brackets ([decision 0222](decisions/0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md)).
 
 A change to haruspex that asks something of you adds it to the row of the release that will carry it, so this table is
 written with the code and not after it ([contributing](../CONTRIBUTING.md#writing)).

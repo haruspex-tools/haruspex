@@ -16,6 +16,12 @@ internal sealed record MssqlFunction(string Name, IrObject Procedure, EquatableA
     /// </summary>
     public (string Text, string Declaration)? Batch { get; init; }
 
+    /// <summary>
+    /// For a procedure, the name it is executed by, every part of its id bracketed (<see cref="ProcedureNames"/>); null for a query file,
+    /// which runs through <c>sp_executesql</c>.
+    /// </summary>
+    public string? Executed { get; init; }
+
     /// <summary>Whether a call may end with a return code other than 0, which then comes back as <c>returnValue</c>.</summary>
     public bool ReturnsCode => Procedure.ReturnsCode;
 
