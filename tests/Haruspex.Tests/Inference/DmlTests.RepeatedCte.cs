@@ -6,7 +6,8 @@ namespace Haruspex.Tests.Inference;
 
 // A WITH that names a CTE twice, which SQL Server refuses (observed: A_with_that_names_a_cte_twice_is_refused, error 239): no
 // statement with one is typed, and none stops the run. Two names are one as the database's collation compares them, so a pair
-// that differs in case or holds a character outside ASCII is refused, typed or left unknown by the collation (CommonTables).
+// that differs in case or holds a character outside ASCII is refused, typed or left unknown by the collation (CommonTables,
+// NameComparison).
 public partial class DmlTests
 {
     private const string Twice = "WITH a AS (SELECT id FROM dbo.item), a AS (SELECT qty FROM dbo.item)";
@@ -44,17 +45,30 @@ public partial class DmlTests
     [Theory]
     [InlineData("SQL_Latin1_General_CP1_CI_AS", "names the CTE A twice, which SQL Server refuses (error 239)")]
     [InlineData("Latin1_General_100_CI_AI", "names the CTE A twice, which SQL Server refuses (error 239)")]
-    [InlineData("Latin1_General_100_CS_AS", "names the CTEs a and A, which the collation Latin1_General_100_CS_AS takes for two, and CTEs whose names differ only in case are not modelled")]
-    [InlineData("Latin1_General_100_BIN2", "names the CTEs a and A, which the collation Latin1_General_100_BIN2 takes for two, and CTEs whose names differ only in case are not modelled")]
-    [InlineData(null, "names the CTEs a and A, which a database collation that neither the project nor the config file names may take for one name, which SQL Server refuses (error 239), or for two, which is not modelled")]
-    [InlineData("Turkish_100_CI_AS", "names the CTEs a and A, which the collation Turkish_100_CI_AS may take for one name, which SQL Server refuses (error 239), or for two, which is not modelled")]
+    [InlineData(null, "names the CTEs a and A, which may be one name under a database collation that neither the project nor the config file names, which SQL Server refuses (error 239), or two, which is not modelled")]
+    [InlineData("Turkish_100_CI_AS", "names the CTEs a and A, which may be one name under the collation Turkish_100_CI_AS, which SQL Server refuses (error 239), or two, which is not modelled")]
     public void A_with_whose_ctes_differ_only_in_case_is_refused_or_unknown_by_the_collation(string? collation, string why)
     {
-        // Under a collation that counts case the server takes them for two (observed by hand), but every lookup of a CTE ignores
-        // case, so the reader is unknown rather than bound to the wrong one; where the collation isn't known, so is whether they are one.
+        // Observed: A_with_whose_ctes_differ_only_in_case_or_accent_is_refused_or_two_by_the_collation. Where the collation isn't
+        // known, or compares ASCII names by more than case, whether they are one isn't known either.
         var doc = Under(collation, "WITH a AS (SELECT id FROM dbo.item), A AS (SELECT qty FROM dbo.item) SELECT * FROM a;");
 
         Assert.Equal($"SELECT is not typed: its WITH {why}, so the procedure's result sets cannot be listed.", ResultsUnknown(doc).Detail);
+    }
+
+    [Theory]
+    [InlineData("Latin1_General_100_CS_AS", "a", "id")]
+    [InlineData("Latin1_General_100_CS_AS", "A", "qty")]
+    [InlineData("Latin1_General_100_BIN2", "a", "id")]
+    [InlineData("Latin1_General_100_BIN2", "A", "qty")]
+    public void A_with_whose_ctes_differ_only_in_case_is_two_ctes_bound_apart_where_the_collation_counts_case(string collation, string read, string column)
+    {
+        // The server takes them for two and reads each by its own name (observed:
+        // A_with_whose_ctes_differ_only_in_case_or_accent_is_refused_or_two_by_the_collation).
+        var doc = Under(collation, $"WITH a AS (SELECT id FROM dbo.item), A AS (SELECT qty FROM dbo.item) SELECT * FROM {read};");
+
+        Assert.DoesNotContain(doc.Unknowns, u => u.Object == "dbo.p");
+        Assert.Equal(column, Assert.Single(Fields(doc, Assert.Single(Results(doc)).Type)).Name);
     }
 
     [Theory]
@@ -65,13 +79,15 @@ public partial class DmlTests
     [InlineData("Not_A_Collation", "a", "b")]
     public void A_with_whose_ctes_may_be_one_name_under_the_collation_is_unknown_with_why(string collation, string first, string second)
     {
-        // á is a under a collation that ignores accents (observed by hand), and straße is strasse under one that doesn't. Under a
-        // collation whose ASCII names compare by more than case, or one not known, even two ASCII names may be one.
+        // á is a under a collation that ignores accents (observed: A_with_whose_ctes_differ_only_in_case_or_accent_is_refused_or_two_by_the_collation),
+        // so refusing that pair under _AI would be true, but which characters such a collation takes for which isn't modelled; and
+        // straße is strasse under one that doesn't. Under a collation whose ASCII names compare by more than case, or one not known,
+        // even two ASCII names may be one.
         var doc = Under(collation, $"WITH {first} AS (SELECT id FROM dbo.item), {second} AS (SELECT qty FROM dbo.item) SELECT * FROM {first};");
 
         var detail = ResultsUnknown(doc).Detail;
-        Assert.StartsWith($"SELECT is not typed: its WITH names the CTEs {first} and {second}, which the collation {collation}", detail, StringComparison.Ordinal);
-        Assert.EndsWith("may take for one name, which SQL Server refuses (error 239), or for two, which is not modelled, so the procedure's result sets cannot be listed.", detail, StringComparison.Ordinal);
+        Assert.StartsWith($"SELECT is not typed: its WITH names the CTEs {first} and {second}, which may be one name under the collation {collation}", detail, StringComparison.Ordinal);
+        Assert.EndsWith(", which SQL Server refuses (error 239), or two, which is not modelled, so the procedure's result sets cannot be listed.", detail, StringComparison.Ordinal);
     }
 
     [Theory]

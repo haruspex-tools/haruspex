@@ -404,10 +404,7 @@ overrides:
   - filename: "**/src/Haruspex.SqlServer.Model/CollationCatalogue.cs"
     # SQL Server's collation designators, spelt as sys.fn_helpcollations() spells them.
     ignoreWords: [bopomofo, bushu, dari, divehi, fyrom, kakusu, mapudungan, tamazight, uighur]
-  # The designators, as above, of the collations whose ASCII names compare by more than case, and a German spelling a collation
-  # takes for another (straße and strasse), in the CTE names they compare.
-  - filename: "**/src/Haruspex.SqlServer.Semantics/CommonTables.cs"
-    ignoreWords: [mapudungan, uighur]
+  # A German spelling a collation takes for another (straße and strasse), in the CTE names they compare.
   - filename: "**/tests/Haruspex.Tests/Inference/DmlTests.RepeatedCte.cs"
     ignoreWords: [straße, strasse]
   # Collation names misspelt on purpose (Japanes_XJIS_140_CI_AS), to test that a name SQL Server lacks is unknown or refused.

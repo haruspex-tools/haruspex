@@ -70,7 +70,6 @@ internal sealed partial class Walker
         bool keepsText = false)
     {
         this.keepsText = keepsText;
-        defaultCollation = model.DefaultCollation;
         collation = model.Names;
         binder = summaries.Bindings.For(source, search);
         this.source = source;
@@ -133,9 +132,6 @@ internal sealed partial class Walker
 
     /// <summary>Whether a variable shorter than <c>max</c> keeps the text it is assigned (<see cref="Kept"/>).</summary>
     private readonly bool keepsText;
-
-    // The database's collation, which decides whether two CTEs of one WITH have one name (CommonTables.Repeated).
-    private readonly string? defaultCollation;
 
     /// <summary>Each scalar variable's declared type, from every DECLARE in the body.</summary>
     private readonly Dictionary<LocalName, Shape> variableShapes = [];
@@ -296,7 +292,7 @@ internal sealed partial class Walker
         {
             // A WITH whose CTEs have, or may have, one name: the server refuses such a statement, and the procedure with it, so
             // nothing after it is claimed, a SELECT that only assigns variables included.
-            case StatementWithCtesAndXmlNamespaces { WithCtesAndXmlNamespaces: var with } when CommonTables.Repeated(with, defaultCollation) is not null:
+            case StatementWithCtesAndXmlNamespaces { WithCtesAndXmlNamespaces: var with } when CommonTables.Repeated(with, collation) is not null:
                 return Blocked(statement);
 
             case PredicateSetStatement harmless when IsHarmless(harmless):
@@ -483,7 +479,7 @@ internal sealed partial class Walker
             CreateTableStatement { SelectStatement: null } or AlterTableConstraintModificationStatement when followsCalls && !ofProject =>
                 $"{keyword} TABLE in a query may make the project's definitions untrue, and a query isn't read for that",
             SetStatisticsStatement => "SET STATISTICS XML or PROFILE ON adds a result set of the plan after each later statement that has one, which is not modelled",
-            StatementWithCtesAndXmlNamespaces { WithCtesAndXmlNamespaces: var with } when CommonTables.Repeated(with, defaultCollation) is var (_, repeated) =>
+            StatementWithCtesAndXmlNamespaces { WithCtesAndXmlNamespaces: var with } when CommonTables.Repeated(with, collation) is var (_, repeated) =>
                 $"{statement switch { SelectStatement => "SELECT", UpdateStatement => "UPDATE", DeleteStatement => "DELETE", InsertStatement => "INSERT", MergeStatement => "MERGE", _ => "The statement" }} is not typed: {repeated}",
             _ => $"{keyword} is not modelled yet",
         };

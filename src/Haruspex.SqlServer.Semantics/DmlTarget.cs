@@ -44,7 +44,7 @@ public sealed record DmlTarget(EquatableArray<SchemaObjectName> Objects, Equatab
         string? unmodelled = null;
         SchemaObjectName? namedObject = null;
         // A WITH that names a CTE twice is refused by the server, so nothing such a write aims at is modelled.
-        if (CommonTables.Repeated(with, collation: null) is var (repeated, _))
+        if (CommonTables.Repeated(with, names) is var (repeated, _))
             unmodelled = $"A write whose WITH names the CTE {repeated.ExpressionName.Value} after one whose name it may share is not modelled.";
         var ctes = with?.CommonTableExpressions.ToList() ?? [];
         Resolve(target, aliases: true, []);
