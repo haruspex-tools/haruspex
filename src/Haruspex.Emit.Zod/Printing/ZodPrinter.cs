@@ -67,6 +67,8 @@ internal static class ZodPrinter
             output.Append(TypeScriptHelpers.JsonTypeHelper);
         if (module.JsonTypeRefusalHelper)
             output.Append(TypeScriptHelpers.JsonTypeRefusalHelper);
+        if (module.SentJsonHelper)
+            output.Append(TypeScriptHelpers.SentJsonHelper);
         if (module.EscapedJsonHelper)
             output.Append(TypeScriptHelpers.EscapedJsonHelper);
         if (module.Folds is { Count: > 0 } folds)
@@ -122,8 +124,8 @@ internal static class ZodPrinter
             ZodExpression.Branded branded => Expression(branded.Target) + ".brand<" + DoubleQuoted(branded.Brand) + ">()",
             ZodExpression.Union union => ZodModule.ZodName + ".union([" + List(union.Variants) + "])",
             ZodExpression.ObjectSchema obj => ObjectSchema(obj),
-            ZodExpression.JsonText text => ZodModule.JsonTextHelperName + "(() => " + Expression(text.Content) + ")",
-            ZodExpression.JsonSent sent => Expression(sent.Content) + ".transform((value) => " + (sent.Escaped ? ZodModule.EscapedJsonHelperName + "(JSON.stringify(value))" : "JSON.stringify(value)") + ").pipe(" + Expression(sent.Fits) + ")",
+            ZodExpression.JsonText text => ZodModule.JsonTextHelperName + (text.Recursive ? "((): " + ZodModule.ZodName + ".ZodType => " : "(() => ") + Expression(text.Content) + ")",
+            ZodExpression.JsonSent sent => Expression(sent.Content) + ".transform((value, ctx) => " + Escaped(sent.Escaped, ZodModule.SentJsonHelperName + "(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))") + ").pipe(" + Expression(sent.Fits) + ")",
             ZodExpression.Noted noted => Expression(noted.Expression),
             ZodExpression.Number number => JavaScriptNumbers.Literal(number.Value),
             ZodExpression.Text text => DoubleQuoted(text.Value),
@@ -184,6 +186,9 @@ internal static class ZodPrinter
         string.Concat(text.Select(c => char.IsAsciiLetterOrDigit(c) || c == '_' ? c.ToString() : $"\\u{(int)c:x4}"));
 
     private static string List(IEnumerable<ZodExpression> items) => string.Join(", ", items.Select(Expression));
+
+    /// <summary>The text <paramref name="sent"/> writes, through the escape for a <c>char</c> or <c>varchar</c> parameter where <paramref name="escaped"/>.</summary>
+    private static string Escaped(bool escaped, string sent) => escaped ? ZodModule.EscapedJsonHelperName + "(" + sent + ")" : sent;
 
     private static string Items(IEnumerable<string> items) => "[" + string.Join(", ", items.Select(DoubleQuoted)) + "]";
 

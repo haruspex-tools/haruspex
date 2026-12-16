@@ -107,6 +107,49 @@ public partial class MssqlFunctionTests
         Assert.Equal(new string('ā', 5), fits.Value!.Value[0].GetProperty("label").GetString());
     }
 
+    /// <summary>
+    /// An open object's own <c>toJSON</c> is kept by the schema's copy, and <c>JSON.stringify</c> would send what it gives in place of every key
+    /// checked: <c>{}</c>, so that <c>json_value(@order, '$.mode')</c>, which the IR says is never null, read null. The value is refused before
+    /// the connection, in both libraries, for an <c>nvarchar</c> and a <c>varchar</c> parameter, and the same object without it is sent
+    /// as itself (<c>TypeScriptHelpers.SentJsonHelper</c>).
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_object_whose_toJSON_would_send_other_JSON_than_was_checked_is_refused_before_the_connection(bool valibot)
+    {
+        Dictionary<string, object?> Expression(string value) => Params(("expression", value));
+        GeneratedFunctions.Call Refused(string name, string parameter, string value) =>
+            new(name, "readOrder", parameter == "order" ? Params(("order", Expression(value))) : Params(("order", null), ("label", Expression(value))), Db: "untouchable");
+
+        var responses = await GeneratedFunctions.RunAsync(
+            server,
+            Declared(),
+            [Schema, ReadOrder],
+            [
+                Refused("empty", "order", "{ mode: 'fast', toJSON: () => ({}) }"),
+                Refused("other", "order", "{ mode: 'fast', toJSON: () => ({ mode: 'slow' }) }"),
+                Refused("date", "order", "{ mode: 'fast', note: 'x', when: new Date(0) }"),
+                Refused("bigint", "order", "{ mode: 'fast', count: { of: 1n } }"),
+                Refused("empty, varchar", "label", "{ mode: 'fast', toJSON: () => ({}) }"),
+                new("plain", "readOrder", Params(("order", Expression("{ mode: 'fast', note: 'x' }")))),
+            ],
+            TestContext.Current.CancellationToken,
+            valibot: valibot);
+
+        Assert.Equal(
+            [
+                "empty: order: Expected a value that can be sent as JSON: the value has a toJSON, which would send other JSON than the value checked",
+                "other: order: Expected a value that can be sent as JSON: the value has a toJSON, which would send other JSON than the value checked",
+                "date: order: Expected a value that can be sent as JSON: the value at [\"when\"] has a toJSON, which would send other JSON than the value checked",
+                "bigint: order: Expected a value that can be sent as JSON: the value at [\"count\"][\"of\"] is a bigint, which JSON can't hold",
+                "empty, varchar: label: Expected a value that can be sent as JSON: the value has a toJSON, which would send other JSON than the value checked",
+            ],
+            responses.Take(5).Select(r => $"{r.Name}: {(r.Error is { Name: "HaruspexParameterError" } error ? string.Join(" | ", error.Issues.Select(i => string.Join(".", i.Path) + ": " + i.Message)) : r.Error?.Message ?? "sent")}"));
+        Assert.Null(responses[5].Error);
+        Assert.Equal("""{"mode":"fast","note":"x"}""", responses[5].Value!.Value[0].GetProperty("sent").GetString());
+    }
+
     private const string CountBays = """
         CREATE PROCEDURE outlet.count_bays @load nvarchar(200)
         AS SELECT bays, tonnes FROM OPENJSON(@load) WITH (bays tinyint '$.bays', tonnes decimal(38,0) '$.tonnes');

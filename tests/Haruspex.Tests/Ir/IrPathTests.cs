@@ -36,10 +36,24 @@ public class IrPathTests
     [InlineData("a<>", "'a<>' is not a path: at 1, < must be followed by json or an object's name, and >.")]
     [InlineData("a b", "'a b' is not a path: at 1, unexpected ' '.")]
     [InlineData("a{", "'a{' is not a path: at 1, unexpected '{'.")]
+    [InlineData("😀", "'😀' is not a path: at 0, unexpected '😀'.")]
+    [InlineData(".a😀", "'.a😀' is not a path: at 2, unexpected '😀'.")]
+    [InlineData("[\"😀\"]x", "'[\"😀\"]x' is not a path: at 6, unexpected 'x'.")]
     public void A_malformed_path_says_where(string text, string expected)
     {
         Assert.False(IrPath.TryParse(text, out _, out var error));
         Assert.Equal(expected, error);
+    }
+
+    /// <summary>Half a surrogate pair outside quotes is no character a message can show, so it is named by its code.</summary>
+    [Fact]
+    public void Half_a_surrogate_pair_outside_quotes_is_named_by_its_code()
+    {
+        Assert.False(IrPath.TryParse("a\ud83d", out _, out var high));
+        Assert.False(IrPath.TryParse("\ude00b", out _, out var low));
+
+        Assert.EndsWith("at 1, unexpected U+D83D.", high, StringComparison.Ordinal);
+        Assert.EndsWith("at 0, unexpected U+DE00.", low, StringComparison.Ordinal);
     }
 
     [Theory]

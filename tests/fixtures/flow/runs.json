@@ -63,6 +63,10 @@
     { "name": "sale_digest, no sales", "procedure": "flow.sale_digest", "setup": "no sales" },
     // The latest sale paid nothing, the least amount the CHECK allows, at both positions it may be returned at.
     { "name": "sale_digest, the latest sale paid nothing", "procedure": "flow.sale_digest", "setup": "nothing paid last" },
-    { "name": "sale_digest, brief, the latest sale paid nothing", "procedure": "flow.sale_digest", "parameters": { "@brief": true }, "setup": "nothing paid last" }
+    { "name": "sale_digest, brief, the latest sale paid nothing", "procedure": "flow.sale_digest", "parameters": { "@brief": true }, "setup": "nothing paid last" },
+    // Up to sale 11 the note before the last is sale 10's, NULL, and sale 11 carried NULL, since it paid nothing.
+    { "name": "sale_trail, the note before the last is null", "procedure": "flow.sale_trail", "parameters": { "@upto": 11 } },
+    { "name": "sale_trail, every sale", "procedure": "flow.sale_trail", "parameters": { "@upto": 15 } },
+    { "name": "sale_trail, no sale", "procedure": "flow.sale_trail", "parameters": { "@upto": 9 } }
   ]
 }

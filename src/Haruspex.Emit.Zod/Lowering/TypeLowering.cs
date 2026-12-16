@@ -47,7 +47,7 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
         IrImport import => new Name(import.Name),
 
         // What the text holds is JSON, even in a rowset.
-        IrJsonText { Content: { } content } => new Noted(new JsonText(Type(content, IrEncoding.Json, seen)), new ZodNote("A string holding JSON, checked against the schema inside.")),
+        IrJsonText { Content: { } content } => new Noted(new JsonText(Type(content, IrEncoding.Json, seen), Recursive(content)), new ZodNote("A string holding JSON, checked against the schema inside.")),
         IrJsonText => new Noted(Z("string"), new ZodNote("A string holding JSON.")),
 
         // z.json() accepts every value JSON.parse gives and nothing else (observed in the pinned Zod: ZodObservationTests).
@@ -55,6 +55,9 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
         IrAnyJson => new Noted(Z("json"), new ZodNote("Any JSON value.")),
         IrUnknownType unknown => new Noted(Z("unknown"), new ZodNote($"Not known ({IrWireNames.Of(unknown.Reason)}); the IR's unknowns say why.")),
     };
+
+    /// <summary>Whether <paramref name="content"/> reaches a type on a cycle, so that JSON text holding it is written with its function's type (<see cref="JsonText"/>).</summary>
+    private bool Recursive(IrType content) => IrTypeTree.References(content).Any(graph.IsRecursive);
 
     /// <summary>
     /// A field's schema. Presence and nullability are separate: a key that is left out when null is <c>.optional()</c>
@@ -183,7 +186,7 @@ internal sealed class TypeLowering(IReadOnlyDictionary<string, IrObjectType> typ
 
             case IrJsonText { Content: { } content }:
                 return Apart(content, [.. others.OfType<IrJsonText>().Select(t => t.Content).OfType<IrType>()], IrEncoding.Json, seen) is { } held
-                    ? new Noted(new JsonText(held), new ZodNote("A string holding JSON, checked against the schema inside."))
+                    ? new Noted(new JsonText(held, Recursive(content)), new ZodNote("A string holding JSON, checked against the schema inside."))
                     : null;
 
             default:

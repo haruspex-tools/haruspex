@@ -22,6 +22,72 @@ const jsonText = (content: () => z.ZodType): z.ZodString => {
   }, { error: 'Expected JSON text holding a value of its content type' })
 }
 
+// The JSON text a parameter's value is sent as, which must be the value checked. The schema copies each object and array it
+// knows, so only a value under an open key or of unknown content reaches JSON.stringify as the caller gave it. Any value with
+// a toJSON (its own, a Date's, a class's, one given to a primitive's prototype) would send JSON nothing checked, so it is
+// refused, as is a value JSON.stringify can't write: a bigint, a cycle, or nothing at all. fail says why and where; the text
+// is then empty.
+const sentJson = (value: unknown, fail: (message: string) => void): string => {
+  const shown = (path: readonly (string | number)[]): string =>
+    path.length === 0 ? 'the value' : `the value at ${path.map((key) => (typeof key === 'number' ? `[${String(key)}]` : `[${JSON.stringify(key)}]`)).join('')}`
+  // The path to the first value with a toJSON, looking only where JSON.stringify looks. A primitive counts too: JSON.stringify
+  // calls a toJSON its prototype is given, as a global BigInt.prototype.toJSON often is. Once JSON.stringify has written the
+  // value, no path it looks along has a cycle, and the walk stops at a toJSON, so it ends.
+  const toJsonAt = (item: unknown): (string | number)[] | undefined => {
+    if (item === null || item === undefined) return undefined
+    if (typeof (item as { toJSON?: unknown }).toJSON === 'function') return []
+    if (typeof item !== 'object') return undefined
+    if (Array.isArray(item)) {
+      for (let i = 0; i < item.length; i++) {
+        const path = toJsonAt(item[i])
+        if (path !== undefined) return [i, ...path]
+      }
+      return undefined
+    }
+    for (const key of Object.keys(item)) {
+      const path = toJsonAt((item as Record<string, unknown>)[key])
+      if (path !== undefined) return [key, ...path]
+    }
+    return undefined
+  }
+  let text: string | undefined
+  try {
+    text = JSON.stringify(value)
+  } catch (error) {
+    // JSON.stringify again, only on failure, to find a bigint's path; a cycle's message names its property.
+    const parents = new WeakMap<object, readonly [object, string]>()
+    let at: (string | number)[] | undefined
+    try {
+      JSON.stringify(value, function (this: Record<string, unknown>, key: string, item: unknown): unknown {
+        if (typeof item === 'object' && item !== null) parents.set(item, [this, key])
+        else if (typeof item === 'bigint' && at === undefined) {
+          at = []
+          for (let step: readonly [object, string] | undefined = [this, key]; step !== undefined && parents.has(step[0]); step = parents.get(step[0]))
+            at.unshift(Array.isArray(step[0]) ? Number(step[1]) : step[1])
+        }
+        return item
+      })
+    } catch {
+      // The same failure again.
+    }
+    fail(`Expected a value that can be sent as JSON: ${at === undefined ? (error instanceof Error ? error.message : 'JSON.stringify threw') : `${shown(at)} is a bigint, which JSON can't hold`}`)
+    return ''
+  }
+  let at: (string | number)[] | undefined
+  try {
+    at = toJsonAt(value)
+  } catch (error) {
+    // The walk reads again what JSON.stringify read, and a getter under an open key may throw only the second time.
+    fail(`Expected a value that can be sent as JSON: ${error instanceof Error ? error.message : 'reading it threw'}`)
+    return ''
+  }
+  if (text === undefined || at !== undefined) {
+    fail(`Expected a value that can be sent as JSON: ${at === undefined ? 'JSON.stringify writes nothing for it' : `${shown(at)} has a toJSON, which would send other JSON than the value checked`}`)
+    return ''
+  }
+  return text
+}
+
 /** A shape several types share, declared once; each is exported under its own name. */
 const shapea98af4 = z.object({
   day: z.date().nullable(),
@@ -46,7 +112,7 @@ export type BookSlotSlot = z.infer<typeof BookSlotSlotSchema>
 /** ship.book_slot: its parameters, checked before anything is sent. */
 export const BookSlotParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  slot: BookSlotSlotSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  slot: BookSlotSlotSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type BookSlotParams = z.input<typeof BookSlotParamsSchema>
 
@@ -71,7 +137,7 @@ export type ClosedRouteRoute = z.infer<typeof ClosedRouteRouteSchema>
 /** ship.closed_route: its parameters, checked before anything is sent. */
 export const ClosedRouteParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  route: ClosedRouteRouteSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  route: ClosedRouteRouteSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type ClosedRouteParams = z.input<typeof ClosedRouteParamsSchema>
 
@@ -103,7 +169,7 @@ export type CodedLinesLines = z.infer<typeof CodedLinesLinesSchema>
 /** ship.coded_lines: its parameters, checked before anything is sent. */
 export const CodedLinesParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: z.array(CodedLinesLinesSchema).transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  lines: z.array(CodedLinesLinesSchema).transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type CodedLinesParams = z.input<typeof CodedLinesParamsSchema>
 
@@ -132,7 +198,7 @@ export type CountBoxesLoad = z.infer<typeof CountBoxesLoadSchema>
 /** ship.count_boxes: its parameters, checked before anything is sent. */
 export const CountBoxesParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  load: CountBoxesLoadSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  load: CountBoxesLoadSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type CountBoxesParams = z.input<typeof CountBoxesParamsSchema>
 
@@ -159,7 +225,7 @@ export type DatedSlotSlot = z.infer<typeof DatedSlotSlotSchema>
 /** ship.dated_slot: its parameters, checked before anything is sent. */
 export const DatedSlotParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  slot: DatedSlotSlotSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  slot: DatedSlotSlotSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type DatedSlotParams = z.input<typeof DatedSlotParamsSchema>
 
@@ -195,7 +261,7 @@ export type DispatchOrder = z.infer<typeof DispatchOrderSchema>
 /** ship.dispatch: its parameters, checked before anything is sent. */
 export const DispatchParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  order: z.array(DispatchOrderSchema).transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  order: z.array(DispatchOrderSchema).transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type DispatchParams = z.input<typeof DispatchParamsSchema>
 
@@ -236,7 +302,7 @@ export type EarlyExitLines = z.infer<typeof EarlyExitLinesSchema>
 /** ship.early_exit: its parameters, checked before anything is sent. */
 export const EarlyExitParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: EarlyExitLinesSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  lines: EarlyExitLinesSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type EarlyExitParams = z.input<typeof EarlyExitParamsSchema>
 
@@ -265,7 +331,7 @@ export type FindParcelQuery = z.infer<typeof FindParcelQuerySchema>
 /** ship.find_parcel: its parameters, checked before anything is sent. */
 export const FindParcelParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  query: FindParcelQuerySchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  query: FindParcelQuerySchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type FindParcelParams = z.input<typeof FindParcelParamsSchema>
 
@@ -292,7 +358,7 @@ export const FirstDepotParamsSchema = z.strictObject({
    * JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type.
    * Any JSON value.
    */
-  depots: z.union([FirstDepotDepotsSchema, z.array(z.json())]).transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  depots: z.union([FirstDepotDepotsSchema, z.array(z.json())]).transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type FirstDepotParams = z.input<typeof FirstDepotParamsSchema>
 
@@ -327,7 +393,7 @@ export type ListStopsTrip = z.infer<typeof ListStopsTripSchema>
 /** ship.list_stops: its parameters, checked before anything is sent. */
 export const ListStopsParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  trip: ListStopsTripSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  trip: ListStopsTripSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type ListStopsParams = z.input<typeof ListStopsParamsSchema>
 
@@ -360,7 +426,7 @@ export type LoadLinesLines3 = z.infer<typeof LoadLinesLines3Schema>
 /** ship.load_lines: its parameters, checked before anything is sent. */
 export const LoadLinesParamsSchema = z.strictObject({
   /** JSON inferred from what the procedure reads: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: z.union([LoadLinesLinesSchema, z.array(LoadLinesLines3Schema), LoadLinesLines2Schema.extend({ sku: z.never().optional() })]).transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  lines: z.union([LoadLinesLinesSchema, z.array(LoadLinesLines3Schema), LoadLinesLines2Schema.extend({ sku: z.never().optional() })]).transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type LoadLinesParams = z.input<typeof LoadLinesParamsSchema>
 
@@ -395,7 +461,7 @@ export type MaybeManifestManifest = z.infer<typeof MaybeManifestManifestSchema>
 /** ship.maybe_manifest: its parameters, checked before anything is sent. */
 export const MaybeManifestParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  manifest: z.union([MaybeManifestManifestSchema, z.string()]).transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  manifest: z.union([MaybeManifestManifestSchema, z.string()]).transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
   check: z.boolean().nullable(),
 })
 export type MaybeManifestParams = z.input<typeof MaybeManifestParamsSchema>
@@ -427,7 +493,7 @@ export type MaybeRouteRoute = z.infer<typeof MaybeRouteRouteSchema>
 /** ship.maybe_route: its parameters, checked before anything is sent. */
 export const MaybeRouteParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  route: MaybeRouteRouteSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  route: MaybeRouteRouteSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
   check: z.boolean().nullable(),
 })
 export type MaybeRouteParams = z.input<typeof MaybeRouteParamsSchema>
@@ -463,7 +529,7 @@ export type NarrowLinesLines = z.infer<typeof NarrowLinesLinesSchema>
 /** ship.narrow_lines: its parameters, checked before anything is sent. */
 export const NarrowLinesParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: z.array(NarrowLinesLinesSchema).transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  lines: z.array(NarrowLinesLinesSchema).transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type NarrowLinesParams = z.input<typeof NarrowLinesParamsSchema>
 
@@ -482,7 +548,7 @@ export type OpenLinesLines = z.infer<typeof OpenLinesLinesSchema>
 /** ship.open_lines: its parameters, checked before anything is sent. */
 export const OpenLinesParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: z.array(OpenLinesLinesSchema).transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  lines: z.array(OpenLinesLinesSchema).transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type OpenLinesParams = z.input<typeof OpenLinesParamsSchema>
 
@@ -509,7 +575,7 @@ export type PatternedLinesLines = z.infer<typeof PatternedLinesLinesSchema>
 /** ship.patterned_lines: its parameters, checked before anything is sent. */
 export const PatternedLinesParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: z.array(PatternedLinesLinesSchema).transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  lines: z.array(PatternedLinesLinesSchema).transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type PatternedLinesParams = z.input<typeof PatternedLinesParamsSchema>
 
@@ -534,7 +600,7 @@ export type PlaceLinesLines = z.infer<typeof PlaceLinesLinesSchema>
 /** ship.place_lines: its parameters, checked before anything is sent. */
 export const PlaceLinesParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: z.array(PlaceLinesLinesSchema).transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  lines: z.array(PlaceLinesLinesSchema).transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type PlaceLinesParams = z.input<typeof PlaceLinesParamsSchema>
 
@@ -564,7 +630,7 @@ export type PriceParcelQuote = z.infer<typeof PriceParcelQuoteSchema>
 /** ship.price_parcel: its parameters, checked before anything is sent. */
 export const PriceParcelParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  quote: PriceParcelQuoteSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  quote: PriceParcelQuoteSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type PriceParcelParams = z.input<typeof PriceParcelParamsSchema>
 
@@ -589,7 +655,7 @@ export type ReadManifestManifest = z.infer<typeof ReadManifestManifestSchema>
 /** ship.read_manifest: its parameters, checked before anything is sent. */
 export const ReadManifestParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  manifest: z.union([ReadManifestManifestSchema, z.string()]).transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  manifest: z.union([ReadManifestManifestSchema, z.string()]).transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type ReadManifestParams = z.input<typeof ReadManifestParamsSchema>
 
@@ -614,7 +680,7 @@ export type ReassignedRoute = z.infer<typeof ReassignedRouteSchema>
 /** ship.reassigned: its parameters, checked before anything is sent. */
 export const ReassignedParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  route: ReassignedRouteSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  route: ReassignedRouteSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type ReassignedParams = z.input<typeof ReassignedParamsSchema>
 
@@ -650,7 +716,7 @@ export type RegisterParcelParcel = z.infer<typeof RegisterParcelParcelSchema>
 /** ship.register_parcel: its parameters, checked before anything is sent. */
 export const RegisterParcelParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  parcel: RegisterParcelParcelSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  parcel: RegisterParcelParcelSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type RegisterParcelParams = z.input<typeof RegisterParcelParamsSchema>
 
@@ -671,7 +737,7 @@ export type SetRouteRoute = z.infer<typeof SetRouteRouteSchema>
 /** ship.set_route: its parameters, checked before anything is sent. */
 export const SetRouteParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  route: SetRouteRouteSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  route: SetRouteRouteSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type SetRouteParams = z.input<typeof SetRouteParamsSchema>
 
@@ -703,7 +769,7 @@ export type TagParcelLabels = z.infer<typeof TagParcelLabelsSchema>
 /** ship.tag_parcel: its parameters, checked before anything is sent. */
 export const TagParcelParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  labels: TagParcelLabelsSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  labels: TagParcelLabelsSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type TagParcelParams = z.input<typeof TagParcelParamsSchema>
 
@@ -724,7 +790,7 @@ export type TopLineLines = z.infer<typeof TopLineLinesSchema>
 /** ship.top_line: its parameters, checked before anything is sent. */
 export const TopLineParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  lines: z.array(TopLineLinesSchema).transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  lines: z.array(TopLineLinesSchema).transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type TopLineParams = z.input<typeof TopLineParamsSchema>
 
@@ -751,7 +817,7 @@ export type WeighParcel = z.infer<typeof WeighParcelSchema>
 /** ship.weigh: its parameters, checked before anything is sent. */
 export const WeighParamsSchema = z.strictObject({
   /** JSON the parameter is declared to hold: the value is checked against its schema, then sent as its JSON text, which must fit the parameter's type. */
-  parcel: WeighParcelSchema.transform((value) => JSON.stringify(value)).pipe(z.string()).nullable(),
+  parcel: WeighParcelSchema.transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable(),
 })
 export type WeighParams = z.input<typeof WeighParamsSchema>
 

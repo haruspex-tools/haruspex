@@ -56,7 +56,10 @@ public class ValibotCycleTests
         ["Loop"] = new([Maybe("loop", Int), Maybe("tied", Either(To("Knot"), new IrArray(Either(To("Loop"), To("Leaf")))))]),
     };
 
-    /// <summary>The same through JSON text, whose Zod module is right and has no type TypeScript can infer (TS7023), so only this one is run.</summary>
+    /// <summary>
+    /// The same through JSON text. Its Zod module writes the text's function with its type, <c>(): z.ZodType =&gt;</c>, without which
+    /// TypeScript can't infer the getter's (TS7023); <c>EmitCheckTests</c> compiles it.
+    /// </summary>
     private static readonly Dictionary<string, IrObjectType> Texts = new(StringComparer.Ordinal)
     {
         ["Note"] = new([Maybe("note", Int), Maybe("text", new IrJsonText(Either(To("Note"), To("Leaf"))))]),
@@ -64,6 +67,9 @@ public class ValibotCycleTests
     };
 
     internal static IrDocument Document { get; } = Returning(Types);
+
+    /// <summary>The document of <see cref="Texts"/>, whose cycle runs through JSON text.</summary>
+    internal static IrDocument TextDocument { get; } = Returning(Texts);
 
     /// <summary>A document whose procedures each return one of the types or a leaf.</summary>
     private static IrDocument Returning(Dictionary<string, IrObjectType> types) => new(
@@ -113,6 +119,29 @@ public class ValibotCycleTests
     [Fact]
     public void A_cycle_through_json_text_keeps_them_too() =>
         ZodVerdictTests.Verdicts("module.ts", ValibotEmitter.Emit(Returning(Texts)).Expected(), Verdicts(TextCases));
+
+    [Fact]
+    public void The_zod_module_of_a_cycle_through_json_text_decides_the_same() =>
+        ZodVerdictTests.Verdicts("module.ts", ZodEmitter.Emit(TextDocument).Expected(), Verdicts(TextCases));
+
+    /// <summary>
+    /// Only JSON text whose content reaches a type on a cycle is written with its function's type, which is the type the helper takes, so
+    /// no other module changes.
+    /// </summary>
+    [Fact]
+    public void Json_text_is_written_with_its_function_s_type_only_where_its_content_is_recursive()
+    {
+        var module = ZodEmitter.Emit(TextDocument).Expected();
+        var plain = ZodEmitter.Emit(Returning(new Dictionary<string, IrObjectType>(StringComparer.Ordinal)
+        {
+            ["Memo"] = new([Maybe("text", new IrJsonText(To("Leaf")))]),
+            ["Leaf"] = Types["Leaf"],
+        })).Expected();
+
+        Assert.Contains("get text() { return jsonText((): z.ZodType => z.union([NoteSchema.extend(", module, StringComparison.Ordinal);
+        Assert.Contains("text: jsonText(() => LeafSchema).optional(),", plain, StringComparison.Ordinal);
+        Assert.DoesNotContain("(): z.ZodType", plain, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void The_zod_module_decides_the_same_and_keeps_the_same() =>

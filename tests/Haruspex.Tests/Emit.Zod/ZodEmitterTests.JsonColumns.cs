@@ -29,7 +29,7 @@ public partial class ZodEmitterTests
         var vectors = Schemas(ts, "v");
         Assert.Equal(2, vectors.Length);
         Assert.Equal(vectors[1], vectors[0]);
-        Assert.EndsWith(".transform((value) => JSON.stringify(value)).pipe(z.string()).nullable()", vectors[0], StringComparison.Ordinal);
+        Assert.EndsWith(".transform((value, ctx) => sentJson(value, (message) => ctx.issues.push({ code: 'custom', message, input: value }))).pipe(z.string()).nullable()", vectors[0], StringComparison.Ordinal);
         Assert.Equal([vectors[0][..^".nullable()".Length]], Schemas(ts, "w"));
 
         // A json column's text is checked as a json parameter's is.
