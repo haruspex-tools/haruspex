@@ -155,7 +155,7 @@ public class AwkwardNamesTests
     [InlineData("""request.execute('o\'shop.it\'s */ a "tree"')""" + "\n")]
     [InlineData("""new ResultError('o\'shop.it\'s */ a "tree"', 'the results'""")]
     [InlineData("""new ResultError('o\'shop.it\'s */ a "tree"', 'the OUTPUT parameters'""")]
-    [InlineData("""'SELECT 1 AS [a "card"] /* it\'s */ WHERE @odd\'#id > 0;\n')""" + "\n")]
+    [InlineData("""'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; SELECT 1 AS [a "card"] /* it\'s */ WHERE @odd\'#id > 0;\n')""" + "\n")]
     [InlineData("""  request.input('params', sql.NVarChar(sql.MAX), '@odd\'#id int')""" + "\n")]
     public void A_module_of_functions_quotes_each_name_where_it_writes_it(string written) =>
         Assert.Contains(written, Modules["mssql"], StringComparison.Ordinal);

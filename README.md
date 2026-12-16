@@ -248,14 +248,14 @@ export type GetOrderLines = z.infer<typeof GetOrderLinesSchema>
 
 `@OrderID` is declared nowhere: compared with `ol.OrderID`, it takes that column's type, `int`. `brand` is nullable here
 rather than optional: a row holds a NULL as `null`, where `FOR JSON` leaves the key out. The function sends the file's text through
-`sp_executesql`, declaring the parameter as it was typed:
+`sp_executesql`, after the two options it was read with, declaring the parameter as it was typed:
 
 ```ts haruspex-mssql
 /** Runs the query file sql/getOrderLines.sql. */
 export async function getOrderLines(db: Queryable, params: types.GetOrderLinesParams): Promise<types.GetOrderLines> {
   const p = await checked(GetOrderLinesParamsSchema, params, (issues) => new ParameterError('sql/getOrderLines.sql', issues))
   const request = db.request()
-  request.input('stmt', sql.NVarChar(sql.MAX), 'SELECT ol.OrderLineID AS id,\n       ol.Description AS description,\n       ol.Quantity AS quantity,\n       si.Brand AS brand\nFROM Sales.OrderLines AS ol\nJOIN Warehouse.StockItems AS si ON si.StockItemID = ol.StockItemID\nWHERE ol.OrderID = @OrderID\nORDER BY ol.OrderLineID;\n')
+  request.input('stmt', sql.NVarChar(sql.MAX), 'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; SELECT ol.OrderLineID AS id,\n       ol.Description AS description,\n       ol.Quantity AS quantity,\n       si.Brand AS brand\nFROM Sales.OrderLines AS ol\nJOIN Warehouse.StockItems AS si ON si.StockItemID = ol.StockItemID\nWHERE ol.OrderID = @OrderID\nORDER BY ol.OrderLineID;\n')
   request.input('params', sql.NVarChar(sql.MAX), '@OrderID int')
   request.input('OrderID', sql.Int, p.OrderID)
   const response = await request.execute('sys.sp_executesql')
@@ -473,8 +473,9 @@ fails loudly, with an error saying which, rather than reaching the application's
   ([the guide](docs/internals/02-the-inputs-and-the-model.md#a-script-becomes-the-model-in-three-steps)).
 - **A query file runs with `ANSI_NULLS` and `QUOTED_IDENTIFIER` on.** It is no module, so it keeps no setting from a creation:
   its text runs under the session's options. It is read with both on, so `"code"` is a column, not the text `'code'`, and
-  `c = @x` is never true of a NULL. The `mssql` driver sets both on unless a pool turns them off (`enableAnsiNull`,
-  `enableQuotedIdentifier`); with either off a query file's claims may not hold ([query files](docs/database-module.md#query-files)).
+  `c = @x` is never true of a NULL. Its generated function sets both on before the text, whatever the pool's options; a caller
+  that sends the text itself must set them, or the claims may not hold
+  ([decision 0221](docs/decisions/0221-a-query-file-s-function-sets-ansi-nulls-and-quoted-identifier.md)).
 - **A DACPAC named in `builds` was built from a project**, so its primary keys and unique constraints are enforced. Without it,
   only a package Microsoft.Build.Sql or SSDT built keeps them: an extract can't say whether a constraint's index is disabled
   ([decision 0120](docs/decisions/0120-an-extract-s-key-constraints-are-no-key.md)). A package built for a warehouse (Azure

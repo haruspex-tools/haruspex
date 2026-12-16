@@ -217,11 +217,14 @@ const card = await getOrderCard(pool, { order_id: 42 })
 
 The function sends the file's text, as it is written, through `sp_executesql`, declaring each parameter with the type haruspex
 inferred for it, or the one a comment in the file declares (`-- @param @label nvarchar(40)`), so the query runs with the types
-it was typed with. It runs under the session's `ANSI_NULLS` and `QUOTED_IDENTIFIER`, since a query file, unlike a procedure,
-keeps none from a creation, and it is typed as if both are on, as the `mssql` driver sets them unless a pool turns them off
-([what haruspex assumes](../README.md#what-it-guarantees-and-what-it-cant-see)). Each value is checked and sent as a
-procedure's is, and the server converts it to that declared type, so a date sent as its ISO 8601 string is a `date` in the
-query, not text. A parameter whose type nothing decides can't be declared, and stops the run until the file declares it ([HAR5202](diagnostics/HAR5202.md)). Every parameter accepts `null`.
+it was typed with. A query file, unlike a procedure, keeps no `ANSI_NULLS` or `QUOTED_IDENTIFIER` from a creation, so it would
+run under the session's. It is typed with both on, and the function sends `SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; ` before
+the text, on its first line, so that it runs so whatever the pool sets, and an error names the file's own line. Neither lasts
+past the call. A file that begins with a statement the server runs only first in a batch, such as `CREATE VIEW`, is refused
+([HAR1027](diagnostics/HAR1027.md); [decision 0221](decisions/0221-a-query-file-s-function-sets-ansi-nulls-and-quoted-identifier.md)).
+Each value is checked and sent as a procedure's is, and the server converts it to that declared type, so a date sent as its
+ISO 8601 string is a `date` in the query, not text. A parameter whose type nothing decides can't be declared, and stops the run
+until the file declares it ([HAR5202](diagnostics/HAR5202.md)). Every parameter accepts `null`.
 
 What can fail is what a procedure's call can, with a query file's path where a procedure's name would be: a `ParameterError`'s
 and a `ResultError`'s `procedure`, and their messages, name the file (`sql/get_order_card.sql: @order_id: …`). The database's
@@ -406,6 +409,20 @@ Such an application uses the schemas alone (`"emit": ["zod"]`). It parses
 each result with the procedure's schema before using it, so that data which breaks a claim fails at the boundary, loudly,
 rather than deep in the code. The parameters' schema (`GetOrderParamsSchema`) checks what it sends, as the functions do. A decimal of more than 15 digits,
 or `money`, that passes it should be sent as text with no exponent, as the functions send it, since the driver may change the number on the way.
+
+A query file's schema holds when its text runs with `ANSI_NULLS` and `QUOTED_IDENTIFIER` on. The driver sets both unless the pool
+turns one off (`enableAnsiNull`, `enableQuotedIdentifier`), and a query file keeps neither from a creation, as a procedure does.
+Send it as the functions do, after `SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; ` on the same line, so that an error's line is
+the file's:
+
+```ts
+const text = 'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; ' + await readFile('sql/stock_of.sql', 'utf8')
+const result = await pool.request()
+  .input('stmt', sql.NVarChar(sql.MAX), text)
+  .input('params', sql.NVarChar(sql.MAX), '@sku char(4)')
+  .input('sku', sql.Char(4), sku)
+  .execute('sys.sp_executesql')
+```
 
 SQL Server splits `FOR JSON` output over rows of about 2,000 characters, and the driver joins them back into one row. With the
 driver's `parseJSON` option on, as many applications set it, that row is the parsed document, or `null` when no rows matched,

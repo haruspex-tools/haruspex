@@ -58,7 +58,7 @@ internal static class ValibotSplit
                 imports.Add(new TypeScriptImport(sharedModule, [.. elsewhere]));
             var folds = expressions.OfType<ValibotExpression.Canonical>().Select(c => c.Fold).ToHashSet(StringComparer.Ordinal);
             var leavesOutNullKeys = ValibotLowering.LeavesOutNullKeys(plan.Document, placed.Where(p => p.Home == file).SelectMany(p => p.Types));
-            var header = ValibotLowering.Header(plan.Document.Source, plan.Document.Version, declarations, leavesOutNullKeys).ToList();
+            var header = ValibotLowering.Header(plan.Document.Source, plan.Document.Version, modules.ObjectsOf(file), declarations, leavesOutNullKeys).ToList();
             if (isShared)
                 header.Insert(1, SharedHeader);
             return new ValibotModule(

@@ -27,7 +27,7 @@ public partial class MssqlEmitterTests
             "export async function ordersOf(db: Queryable, params: types.OrdersOfParams): Promise<types.OrdersOf> {\n" +
             "  const p = await checked(OrdersOfParamsSchema, params, (issues) => new ParameterError('sql/OrdersOf.sql', issues))\n" +
             "  const request = db.request()\n" +
-            "  request.input('stmt', sql.NVarChar(sql.MAX), 'SELECT o.order_id FROM shop.orders AS o\\nWHERE o.customer_id = @customer_id AND o.note = N\\'it\\'\\'s\\';\\n')\n" +
+            "  request.input('stmt', sql.NVarChar(sql.MAX), 'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; SELECT o.order_id FROM shop.orders AS o\\nWHERE o.customer_id = @customer_id AND o.note = N\\'it\\'\\'s\\';\\n')\n" +
             "  request.input('params', sql.NVarChar(sql.MAX), '@customer_id int, @note nvarchar(40)')\n" +
             "  request.input('customer_id', sql.Int, p.customer_id)\n" +
             "  request.input('note', sql.NVarChar(40), p.note)\n" +
@@ -37,11 +37,22 @@ public partial class MssqlEmitterTests
     }
 
     [Fact]
+    public void A_query_file_s_function_sends_the_options_it_was_read_with_on_the_text_s_first_line()
+    {
+        // On the first line, so every line an error names is the file's own (decision 0221); the IR's text is the file as written.
+        var query = Query("Lines", [], "SELECT 1 AS one;\nSELECT 2 AS two;\n", Rows);
+        var ts = Emitted(query);
+
+        Assert.Contains("request.input('stmt', sql.NVarChar(sql.MAX), 'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; SELECT 1 AS one;\\nSELECT 2 AS two;\\n')\n", ts, StringComparison.Ordinal);
+        Assert.Equal("SELECT 1 AS one;\nSELECT 2 AS two;\n", query.Text);
+    }
+
+    [Fact]
     public void A_query_file_without_parameters_sends_its_text_alone() =>
         Assert.Contains(
             "export async function listOrders(db: Queryable): Promise<types.ListOrders> {\n" +
             "  const request = db.request()\n" +
-            "  request.input('stmt', sql.NVarChar(sql.MAX), 'SELECT 1 AS one;')\n" +
+            "  request.input('stmt', sql.NVarChar(sql.MAX), 'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; SELECT 1 AS one;')\n" +
             "  const response = await request.execute('sys.sp_executesql')\n",
             Emitted(Query("ListOrders", [], "SELECT 1 AS one;", Rows)),
             StringComparison.Ordinal);

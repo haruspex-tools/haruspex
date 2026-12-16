@@ -287,8 +287,9 @@ for every procedure but for its names, its bindings (`DriverTypes`, from the IR'
 spelling), how each result set is read, and how many sets must arrive: those before the first whose statement may not run,
 and under strict objects no more than it lists
 ([decision 0063](../decisions/0063-a-function-ignores-result-sets-after-those-it-knows.md)). A query file's differs in one place: it executes `sp_executesql` with the text the IR
-holds and its parameters declared by their types' `sql`, the one place the emitter writes a type's spelling, since it is what
-the server must declare. Each module writes its own error classes and helpers, only those its functions use,
+holds, after `SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; ` on its first line (`MssqlPrinter.QueryOptions`,
+[decision 0221](../decisions/0221-a-query-file-s-function-sets-ansi-nulls-and-quoted-identifier.md)), and its parameters declared
+by their types' `sql`, the one place the emitter writes a type's spelling, since it is what the server must declare. Each module writes its own error classes and helpers, only those its functions use,
 since a linter reports one nothing calls, and only TypeScript a type stripper erases, so Node runs it as it is
 ([decision 0058](../decisions/0058-the-functions-are-a-file-of-their-own-named-for-their-driver.md)).
 

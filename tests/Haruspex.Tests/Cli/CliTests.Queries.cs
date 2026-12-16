@@ -49,13 +49,16 @@ public partial class CliTests
     public void What_a_query_file_may_change_is_read_with_the_project_before_the_procedures_are_typed()
     {
         // The application may run it before the procedure is called, so the procedure's definition may not be the one that runs.
+        // The definition is in an EXEC of its own: a query file that begins with one is refused (HAR1027).
         using var folder = Shop(
             "\"queries\": \"sql\", \"schemas\": { \"shop\": { \"include\": [\"*\"] } }",
-            ("sql/patch.sql", "CREATE OR ALTER PROCEDURE shop.get_order @order_id int AS SELECT 'x' AS order_id;"));
+            ("sql/patch.sql", "EXEC (N'CREATE OR ALTER PROCEDURE shop.get_order @order_id int AS SELECT ''x'' AS order_id;');"));
 
         var (exitCode, _, error) = RunIn(folder.Path, "generate");
 
-        Assert.Equal((0, ""), (exitCode, error));
+        // The EXEC's result sets aren't known, which is said of the file and is no matter here.
+        Assert.Equal(0, exitCode);
+        Assert.Equal("haruspex.json: warning HAR4204: sql/patch.sql:", error.Split(" its", 2)[0]);
         Assert.Contains(Written(folder).Unknowns, u => u.Object == "shop.get_order" && u.Reason == IrUnknownReason.Redefined);
     }
 

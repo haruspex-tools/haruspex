@@ -55,6 +55,34 @@ public partial class QueryFileTests
             [$"q.sql:{line}:{(line == 2 && text.StartsWith("IF", StringComparison.Ordinal) ? 3 : 1)}: error HAR1017: a batch run through sp_executesql may RETURN, but SQL Server refuses RETURN with a value there (error 178), so every call would fail; write RETURN alone."],
             Refused(text));
 
+    [Theory]
+    [InlineData("CREATE VIEW shop.recent AS SELECT 1 AS one;", "CREATE VIEW", 1, 1)]
+    [InlineData("CREATE OR ALTER VIEW shop.recent AS SELECT 1 AS one;", "CREATE OR ALTER VIEW", 1, 1)]
+    [InlineData("ALTER VIEW shop.recent AS SELECT 1 AS one;", "ALTER VIEW", 1, 1)]
+    [InlineData("CREATE PROC shop.p AS SELECT 1 AS one;", "CREATE PROC", 1, 1)]
+    [InlineData("-- the order's lines\ncreate procedure shop.p AS SELECT 1 AS one;", "CREATE PROCEDURE", 2, 1)]
+    [InlineData("CREATE OR ALTER PROCEDURE shop.p AS SELECT 1 AS one;", "CREATE OR ALTER PROCEDURE", 1, 1)]
+    [InlineData("CREATE FUNCTION shop.f() RETURNS TABLE AS RETURN SELECT 1 AS one;", "CREATE FUNCTION", 1, 1)]
+    [InlineData("CREATE TRIGGER shop.t ON shop.customers AFTER INSERT AS SELECT 1 AS one;", "CREATE TRIGGER", 1, 1)]
+    [InlineData("CREATE TRIGGER t ON DATABASE FOR CREATE_TABLE AS SELECT 1 AS one;", "CREATE TRIGGER", 1, 1)]
+    [InlineData("/* a schema */ CREATE SCHEMA archive;", "CREATE SCHEMA", 1, 16)]
+    [InlineData("CREATE DEFAULT shop.zero AS 0;", "CREATE DEFAULT", 1, 1)]
+    [InlineData("CREATE RULE shop.positive AS @x > 0;", "CREATE RULE", 1, 1)]
+    public void A_file_that_begins_with_a_statement_that_must_start_a_batch_is_refused_with_what_to_do(string text, string starts, int line, int column) =>
+        // Its function sends it after SET ANSI_NULLS ON and SET QUOTED_IDENTIFIER ON, after which the server refuses each of these
+        // (A_statement_that_must_start_a_batch_is_refused_after_the_options, error 111). Such a file used to be read, and its function ran.
+        Assert.Equal(
+            [$"q.sql:{line}:{column}: error HAR1027: q.sql begins with {starts}, which SQL Server runs only as the first statement of a batch (error 111), but a query file's function sends the file after SET ANSI_NULLS ON and SET QUOTED_IDENTIFIER ON, so every call would fail. Move the definition into the project, or run it some other way than as a query file."],
+            Refused(text));
+
+    [Theory]
+    [InlineData("CREATE TABLE #recent (id int NOT NULL); SELECT r.id FROM #recent AS r;")]
+    [InlineData("CREATE TYPE shop.code FROM char(4); SELECT 1 AS one;")]
+    [InlineData("CREATE SYNONYM shop.clients FOR shop.customers; SELECT 1 AS one;")]
+    public void A_file_that_begins_with_a_definition_the_server_runs_anywhere_in_a_batch_is_read(string text) =>
+        // Observed by hand: after the two SET statements each of these runs.
+        Assert.IsType<Succeeded<SqlServer.Model.QueryFile>>(QueryFileReader.Parse(text, "q.sql"));
+
     [Fact]
     public void A_bare_return_is_read() =>
         Assert.Equal(["@id int"], InferQuery.Infer(Shop, "SELECT 1 AS one FROM shop.customers AS c WHERE c.customer_id = @id; RETURN;").Parameters());

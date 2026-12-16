@@ -431,6 +431,14 @@ internal static class MssqlPrinter
     }
 
     /// <summary>
+    /// What a query file's function sends before the file's text, on its first line: the two options the file was read with, which
+    /// a query file, unlike a module, keeps none of from a creation. Each holds only for the call (observed:
+    /// <c>The_options_a_query_file_is_sent_with_decide_its_parse_last_only_for_the_call_and_move_no_line</c>), and on the first line
+    /// it moves no line an error names (docs/decisions/0221-a-query-file-s-function-sets-ansi-nulls-and-quoted-identifier.md).
+    /// </summary>
+    internal const string QueryOptions = "SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; ";
+
+    /// <summary>
     /// One function: check the parameters before the connection is touched, bind each, execute, and check what comes back. The
     /// driver's own error, a <c>RequestError</c>, passes through as it is. When every parameter may be left out, so may the
     /// parameters' object.
@@ -475,9 +483,10 @@ internal static class MssqlPrinter
 
         // A query file runs through sp_executesql: its text, and its parameters' declarations, are sp_executesql's own first
         // two parameters, and each of the query's is passed beside them by name, converted by the server to its declared type.
+        // The text is sent after QueryOptions, which sets the two options it was read with, whatever the pool's are.
         if (function.Batch is var (text, declaration))
         {
-            output.Append("  request.input('stmt', sql.NVarChar(sql.MAX), ").Append(SingleQuoted(text)).Append(")\n");
+            output.Append("  request.input('stmt', sql.NVarChar(sql.MAX), ").Append(SingleQuoted(QueryOptions + text)).Append(")\n");
             if (declaration.Length > 0)
                 output.Append("  request.input('params', sql.NVarChar(sql.MAX), ").Append(SingleQuoted(declaration)).Append(")\n");
         }

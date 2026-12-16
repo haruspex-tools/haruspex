@@ -45,7 +45,9 @@ public static partial class QueryFileReader
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(relative);
 
-        // QUOTED_IDENTIFIER on, as every client library sets it, so "x" is a name, as it is when the application runs it.
+        // QUOTED_IDENTIFIER on, as the file's function sets it before the file's text, so "x" is a name, as it is when the function
+        // runs it; ANSI_NULLS too is set on, as the walk takes it
+        // (docs/decisions/0221-a-query-file-s-function-sets-ansi-nulls-and-quoted-identifier.md).
         using var reader = new StringReader(text);
         if (new TSql170Parser(initialQuotedIdentifiers: true).Parse(reader, out var errors) is not TSqlScript script || errors.Count > 0)
             return new Failed<QueryFile>([.. errors.Select(e => new Diagnostic(SourceCodes.ParseError, e.Message, new SourceLocation(relative, e.Line, e.Column)))]);
@@ -63,6 +65,12 @@ public static partial class QueryFileReader
             statements.Statements.Add(statement);
 
         var problems = new List<Diagnostic>();
+        if (batch.Statements is [var first, ..] && MustStartBatch(first) is { } starts)
+        {
+            problems.Add(SourceCodes.QueryMustStartBatch.At(new SourceLocation(relative, first.StartLine, first.StartColumn),
+                $"{relative} begins with {starts}, which SQL Server runs only as the first statement of a batch (error 111), but a query file's function sends the file after SET ANSI_NULLS ON and SET QUOTED_IDENTIFIER ON, so every call would fail. Move the definition into the project, or run it some other way than as a query file."));
+        }
+
         foreach (var early in BatchVariables.UsedBeforeDeclared(statements))
         {
             problems.Add(SourceCodes.UsedBeforeDeclared.At(new SourceLocation(relative, early.StartLine, early.StartColumn),
@@ -85,6 +93,34 @@ public static partial class QueryFileReader
         var end = SyntaxReader.Span(relative, batch);
         var span = new SourceSpan(relative, 1, 1, end.EndLine, end.EndColumn);
         return new Succeeded<QueryFile>(new QueryFile(relative, span, text, statements, [.. declared]) { Sets = sets?.Names, SetsAt = sets?.At, Module = module?.Name, ModuleAt = module?.At });
+    }
+
+    /// <summary>
+    /// The words that begin <paramref name="statement"/> up to the kind of object it makes (<c>CREATE OR ALTER VIEW</c>), when it is
+    /// one SQL Server runs only first in a batch, and so not after the two SET statements a query file's function sends before the
+    /// file (observed, error 111: <c>A_statement_that_must_start_a_batch_is_refused_after_the_options</c>); null for any other.
+    /// </summary>
+    private static string? MustStartBatch(TSqlStatement statement)
+    {
+        if (statement is not (ViewStatementBody or ProcedureStatementBody or FunctionStatementBody or TriggerStatementBody
+            or CreateSchemaStatement or CreateDefaultStatement or CreateRuleStatement))
+        {
+            return null;
+        }
+
+        var words = new List<string>();
+        for (var i = statement.FirstTokenIndex; i <= statement.LastTokenIndex; i++)
+        {
+            var token = statement.ScriptTokenStream[i];
+            if (token.TokenType is TSqlTokenType.WhiteSpace or TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment)
+                continue;
+            var word = token.Text.ToUpperInvariant();
+            words.Add(word);
+            if (word is "VIEW" or "PROCEDURE" or "PROC" or "FUNCTION" or "TRIGGER" or "SCHEMA" or "DEFAULT" or "RULE")
+                break;
+        }
+
+        return string.Join(' ', words);
     }
 
     /// <summary>

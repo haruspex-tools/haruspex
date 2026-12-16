@@ -8,7 +8,8 @@
 //   { "setup": ["<batch>", …],
 //     "calls": [{ "name", "function", "params" (or absent), "parseJson", "db": "transaction" or "untouchable", "timeZone" (or absent), "sets" }],
 //     "functions": ["<functions file>", …] (haruspex.mssql.ts when absent),
-//     "useUTC": the pool's setting (the driver's own, true, when absent) }
+//     "useUTC": the pool's setting (the driver's own, true, when absent),
+//     "options": more of the pool's options, such as { "enableAnsiNull": false } (the driver's own when absent) }
 //
 // Everything runs in one transaction, which is rolled back at the end, and each call is given the transaction as its
 // connection, or, with "untouchable", an object whose request() throws, to prove nothing touched it. A call with a "timeZone" runs
@@ -24,7 +25,8 @@
 // Buffer { "$bytes": "<base64>" }, "minutesEast" the offset of the
 // zone the call ran in on 1 July 2026, "past" the ten-millionths of a second past a millisecond of each date in the value, which its ISO
 // string leaves out, by its path ("output.at"), and an error as { "name", "kind", "message",
-// "procedure", "part", "issues", "number", "code", "procName", "isRequestError", "preceding" }: "preceding" the numbers of the server's
+// "procedure", "part", "issues", "number", "code", "procName", "isRequestError", "preceding", "lineNumber" }: "lineNumber" the line
+// of the batch the server named, and "preceding" the numbers of the server's
 // errors the driver's error carries before it (precedingErrors), as for a row a table-valued parameter's type refuses.
 import { register } from 'node:module'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -35,7 +37,7 @@ import sql from 'mssql'
 register('./ts-resolve.mjs', import.meta.url)
 
 const folder = process.argv[2]
-const { setup, calls, functions: files = ['haruspex.mssql.ts'], useUTC } = JSON.parse(await readFile(path.join(folder, 'functions.json'), 'utf8'))
+const { setup, calls, functions: files = ['haruspex.mssql.ts'], useUTC, options } = JSON.parse(await readFile(path.join(folder, 'functions.json'), 'utf8'))
 const functions = {}
 for (const file of files) Object.assign(functions, await import(pathToFileURL(path.resolve(folder, file)).href))
 
@@ -116,6 +118,7 @@ const inZone = (timeZone) => {
 
 const config = JSON.parse(process.env.HARUSPEX_DRIVER_CONFIG)
 if (typeof useUTC === 'boolean') config.options.useUTC = useUTC
+if (options) Object.assign(config.options, options)
 const pool = await new sql.ConnectionPool(config).connect()
 const transaction = new sql.Transaction(pool)
 await transaction.begin()
@@ -152,6 +155,7 @@ try {
         procName: error.procName ?? null,
         isRequestError: error instanceof sql.RequestError,
         preceding: Array.isArray(error.precedingErrors) ? error.precedingErrors.map((e) => e.number) : [],
+        lineNumber: typeof error.lineNumber === 'number' ? error.lineNumber : null,
       }
     }
 

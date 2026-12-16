@@ -140,4 +140,12 @@ public static class SourceCodes
     /// package doesn't say so in a form haruspex reads and a Fabric build accepts a key not declared <c>NOT ENFORCED</c>.
     /// </summary>
     public static DiagnosticCode OtherPlatform { get; } = new(1026, DiagnosticSeverity.Warning, "A source built for a platform other than SQL Server");
+
+    /// <summary>
+    /// A query file that begins with a statement SQL Server runs only first in a batch (<c>CREATE VIEW</c>, <c>CREATE PROCEDURE</c>
+    /// and the like), which its function sends after the two <c>SET</c> statements it runs the file with, so every call would fail
+    /// (error 111, observed: <c>A_statement_that_must_start_a_batch_is_refused_after_the_options</c>). Such a file used to be read,
+    /// its results unknown, and its function ran (docs/decisions/0221-a-query-file-s-function-sets-ansi-nulls-and-quoted-identifier.md).
+    /// </summary>
+    public static DiagnosticCode QueryMustStartBatch { get; } = new(1027, DiagnosticSeverity.Error, "A query file begins with a statement that must start a batch");
 }

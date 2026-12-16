@@ -9,7 +9,7 @@ namespace Haruspex.DifferentialTests;
 /// NULL only when ANSI_WARNINGS and ARITHABORT are both off; either on makes each an error, which fails the call. The options
 /// the decision leaves out are observed here too, for the reason each changes no claim. Observed on SQL Server 2025 RTM-CU10.
 /// </summary>
-public class SessionObservationTests(SqlServerFixture server)
+public partial class SessionObservationTests(SqlServerFixture server)
 {
     /// <summary>
     /// The four combinations, ANSI_WARNINGS then ARITHABORT, each set in that order: ANSI_WARNINGS ON also sets ARITHABORT ON

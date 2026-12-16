@@ -22,6 +22,38 @@ public partial class MssqlFunctionTests
     private async Task<IReadOnlyList<GeneratedFunctions.Response>> RunQueries(IrDocument module, params GeneratedFunctions.Call[] calls) =>
         await GeneratedFunctions.RunAsync(server, module, [Schema, Stock, Stocked], calls, TestContext.Current.CancellationToken);
 
+    [Theory]
+    [InlineData("enableAnsiNull", "SELECT s.sku, s.note FROM outlet.stock AS s WHERE s.note = @note;", "note", null, "[]")]
+    [InlineData("enableQuotedIdentifier", "SELECT s.sku, \"note\" AS n FROM outlet.stock AS s WHERE s.sku = @sku;", "sku", "CD34", """[{"sku":"CD34","n":null}]""")]
+    public async Task A_query_file_s_function_returns_what_its_schema_says_on_a_pool_that_turns_an_option_off(string option, string query, string parameter, string? value, string expected)
+    {
+        // With ANSI_NULLS off, note = NULL is true of the row whose note is NULL, which the schema says can't come back; with
+        // QUOTED_IDENTIFIER off, "note" is the text 'note', not the column. The function sets both on before the text (decision 0221).
+        var module = Queries(("sql/stock_note.sql", query));
+
+        var response = Assert.Single(await GeneratedFunctions.RunAsync(
+            server,
+            module,
+            [Schema, Stock, Stocked],
+            [new GeneratedFunctions.Call("call", "stockNote", Params((parameter, value)))],
+            TestContext.Current.CancellationToken,
+            poolOptions: new Dictionary<string, object> { [option] = false }));
+
+        Assert.Null(response.Error);
+        Assert.Equal(expected, JsonSerializer.Serialize(response.Value));
+    }
+
+    [Fact]
+    public async Task An_error_in_a_query_file_names_the_file_s_own_line()
+    {
+        // The options are sent on the text's first line, so they move no line (decision 0221); the row CD34 holds qty 0.
+        var module = Queries(("sql/per_unit.sql", "SELECT s.sku FROM outlet.stock AS s;\nSELECT 10 / s.qty AS per FROM outlet.stock AS s;"));
+
+        var error = Assert.Single(await RunQueries(module, new GeneratedFunctions.Call("call", "perUnit"))).Error;
+
+        Assert.Equal((8134, 2), (error!.Number, error.LineNumber));
+    }
+
     [Fact]
     public async Task A_query_file_s_function_runs_its_text_with_its_parameters_and_returns_its_rows()
     {

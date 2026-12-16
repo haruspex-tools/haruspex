@@ -89,19 +89,20 @@ public class QueryFileChangeTests
     }
 
     [Theory]
-    [InlineData("CREATE TRIGGER loft.box_says ON loft.box AFTER INSERT AS SELECT 1 AS said;")]
-    [InlineData("CREATE TRIGGER box_says ON box AFTER INSERT AS SELECT 1 AS said;")]
+    [InlineData("EXEC (N'CREATE TRIGGER loft.box_says ON loft.box AFTER INSERT AS SELECT 1 AS said;');")]
+    [InlineData("EXEC (N'CREATE TRIGGER box_says ON box AFTER INSERT AS SELECT 1 AS said;');")]
     public void A_trigger_a_query_file_may_create_counts(string query)
     {
-        // It may be there when the procedure runs, and it returns a result set (decision 0216 counts what can be seen).
+        // It may be there when the procedure runs, and it returns a result set (decision 0216 counts what can be seen). A query file
+        // that begins with the definition itself is refused (HAR1027), so it is made through an EXEC.
         var doc = Infer(query);
 
         Assert.Contains(doc.Unknowns, u => u.Object == "loft.fire" && u.Reason == IrUnknownReason.TriggerResults);
     }
 
     [Theory]
-    [InlineData("CREATE OR ALTER PROCEDURE loft.box_n AS SELECT 'x' AS n;")]
-    [InlineData("CREATE OR ALTER PROCEDURE box_n AS SELECT 'x' AS n;")]
+    [InlineData("EXEC (N'CREATE OR ALTER PROCEDURE loft.box_n AS SELECT ''x'' AS n;');")]
+    [InlineData("EXEC (N'CREATE OR ALTER PROCEDURE box_n AS SELECT ''x'' AS n;');")]
     [InlineData("DROP PROCEDURE loft.box_n;")]
     public void A_procedure_a_query_file_may_change_is_not_typed_from_its_definition(string query)
     {

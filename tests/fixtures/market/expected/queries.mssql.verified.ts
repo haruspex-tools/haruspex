@@ -96,7 +96,7 @@ function readRows(set: unknown): unknown {
 export async function orderCount(db: Queryable, params: types.OrderCountParams): Promise<types.OrderCount> {
   const p = await checked(OrderCountParamsSchema, params, (issues) => new ParameterError('queries/order_count.sql', issues))
   const request = db.request()
-  request.input('stmt', sql.NVarChar(sql.MAX), 'SELECT COUNT_BIG(*) AS orders FROM sales.orders AS o WHERE o.placed >= @since;\n')
+  request.input('stmt', sql.NVarChar(sql.MAX), 'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; SELECT COUNT_BIG(*) AS orders FROM sales.orders AS o WHERE o.placed >= @since;\n')
   request.input('params', sql.NVarChar(sql.MAX), '@since date')
   request.input('since', sql.VarChar(sql.MAX), p.since)
   const response = await request.execute('sys.sp_executesql')

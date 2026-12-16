@@ -82,8 +82,10 @@ chapter 2 says why each is so, and `DacpacEquivalenceTests` proves a package of 
 
 A query file of the application is read apart from the project, by `QueryFileReader`, into a `QueryFile` that is read against
 the project's model rather than added to it. It is one batch, as `sp_executesql` runs it: one that `GO` splits, or that holds no
-statement, is refused (HAR1014), and so is one that uses a variable before its `DECLARE` (HAR1016) or `RETURN`s a value (HAR1017), each of which the server refuses. Its text is kept as written but for its line endings, CR and CRLF, which become LF (a form feed, NEL, U+2028 and U+2029 are kept: SQL Server ends no line or comment at one), parsed so, and parsed with `QUOTED_IDENTIFIER` on, as
-every client library sets it; no SQLCMD variable is replaced, since the application sends the text as it is. A line comment
+statement, is refused (HAR1014), and so is one that uses a variable before its `DECLARE` (HAR1016) or `RETURN`s a value (HAR1017), each of which the server refuses. Its function sends it after `SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; `, on its first line, so one
+that begins with a statement the server runs only first in a batch, such as `CREATE VIEW`, is refused too (HAR1027)
+([decision 0221](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0221-a-query-file-s-function-sets-ansi-nulls-and-quoted-identifier.md)). Its text is kept as written but for its line endings, CR and CRLF, which become LF (a form feed, NEL, U+2028 and U+2029 are kept: SQL Server ends no line or comment at one), parsed so, and parsed with `QUOTED_IDENTIFIER` on, as
+its function sets it; no SQLCMD variable is replaced, since the application sends the text as it is. A line comment
 `-- @param @name type` declares a parameter's type, read as a `DECLARE` of it reads, and one that can't be taken is refused
 with why (HAR1015): it doesn't read, it names a parameter twice, or it names a variable the file declares itself or doesn't use
 ([decision 0059](https://github.com/haruspex-tools/haruspex/blob/main/docs/decisions/0059-a-query-file-s-parameters-are-typed-from-their-uses.md)).

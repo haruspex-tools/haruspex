@@ -44,7 +44,7 @@ internal static class TypesSplit
                 .ToList();
             if (elsewhere.Count > 0)
                 imports.Add(new TypeScriptImport(sharedModule, [.. elsewhere]));
-            var header = TypesLowering.Header(plan.Document, TypesLowering.LeavesOutNullKeys(plan.Document, placed.Where(p => p.Home == file).SelectMany(p => p.Types))).ToList();
+            var header = TypesLowering.Header(plan.Document, modules.ObjectsOf(file), TypesLowering.LeavesOutNullKeys(plan.Document, placed.Where(p => p.Home == file).SelectMany(p => p.Types))).ToList();
             if (isShared)
                 header.Insert(1, "The definitions two or more modules of this config share, each written once; the modules import them from here.");
             return new TypesModule([.. header], [.. imports], [.. declarations], jsonValue);

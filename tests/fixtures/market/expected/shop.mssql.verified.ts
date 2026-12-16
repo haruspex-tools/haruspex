@@ -100,7 +100,7 @@ function readRows(set: unknown): unknown {
 export async function topProducts(db: Queryable, params: types.TopProductsParams): Promise<types.TopProducts> {
   const p = await checked(TopProductsParamsSchema, params, (issues) => new ParameterError('queries/top_products.sql', issues))
   const request = db.request()
-  request.input('stmt', sql.NVarChar(sql.MAX), '-- @module shop\nSELECT TOP (@take) p.product_id, p.name FROM shop.products AS p ORDER BY p.price DESC;\n')
+  request.input('stmt', sql.NVarChar(sql.MAX), 'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; -- @module shop\nSELECT TOP (@take) p.product_id, p.name FROM shop.products AS p ORDER BY p.price DESC;\n')
   request.input('params', sql.NVarChar(sql.MAX), '@take bigint')
   request.input('take', sql.BigInt, p.take)
   const response = await request.execute('sys.sp_executesql')

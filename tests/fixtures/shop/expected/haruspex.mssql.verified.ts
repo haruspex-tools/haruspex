@@ -144,7 +144,7 @@ function decimalText(value: number | null | undefined): string | null {
 export async function basketCard(db: Queryable, params: types.BasketCardParams): Promise<types.BasketCard> {
   const p = await checked(BasketCardParamsSchema, params, (issues) => new ParameterError('queries/basket_card.sql', issues))
   const request = db.request()
-  request.input('stmt', sql.NVarChar(sql.MAX), '-- A basket and its lines as one JSON document, headed by a label the caller chooses, which nothing in the query types.\n-- @param @label nvarchar(40)\nSELECT\n    @label AS label,\n    b.basket_id,\n    (SELECT l.line_no, l.quantity FROM shop.basket_line AS l WHERE l.basket_id = b.basket_id ORDER BY l.line_no FOR JSON PATH) AS lines\nFROM shop.basket AS b\nWHERE b.basket_id = @basket_id\nFOR JSON PATH, WITHOUT_ARRAY_WRAPPER;\n')
+  request.input('stmt', sql.NVarChar(sql.MAX), 'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; -- A basket and its lines as one JSON document, headed by a label the caller chooses, which nothing in the query types.\n-- @param @label nvarchar(40)\nSELECT\n    @label AS label,\n    b.basket_id,\n    (SELECT l.line_no, l.quantity FROM shop.basket_line AS l WHERE l.basket_id = b.basket_id ORDER BY l.line_no FOR JSON PATH) AS lines\nFROM shop.basket AS b\nWHERE b.basket_id = @basket_id\nFOR JSON PATH, WITHOUT_ARRAY_WRAPPER;\n')
   request.input('params', sql.NVarChar(sql.MAX), '@label nvarchar(40), @basket_id int')
   request.input('label', sql.NVarChar(40), p.label)
   request.input('basket_id', sql.Int, p.basket_id)
@@ -159,7 +159,7 @@ export async function basketCard(db: Queryable, params: types.BasketCardParams):
 export async function productsUnder(db: Queryable, params: types.ProductsUnderParams): Promise<{ products: types.ProductsUnder['products'] }> {
   const p = await checked(ProductsUnderParamsSchema, params, (issues) => new ParameterError('queries/products_under.sql', issues))
   const request = db.request()
-  request.input('stmt', sql.NVarChar(sql.MAX), '-- Products at or under a price, cheapest first, a page at a time; every status when @status is NULL. Its one set is named,\n-- so its function returns { products }.\n-- @sets products\nSELECT p.product_id, p.sku, p.name, p.price\nFROM shop.product AS p\nWHERE p.price <= @max_price AND (p.status = @status OR @status IS NULL)\nORDER BY p.price, p.product_id\nOFFSET @skip ROWS FETCH NEXT @take ROWS ONLY;\n')
+  request.input('stmt', sql.NVarChar(sql.MAX), 'SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; -- Products at or under a price, cheapest first, a page at a time; every status when @status is NULL. Its one set is named,\n-- so its function returns { products }.\n-- @sets products\nSELECT p.product_id, p.sku, p.name, p.price\nFROM shop.product AS p\nWHERE p.price <= @max_price AND (p.status = @status OR @status IS NULL)\nORDER BY p.price, p.product_id\nOFFSET @skip ROWS FETCH NEXT @take ROWS ONLY;\n')
   request.input('params', sql.NVarChar(sql.MAX), '@max_price decimal(38,19), @status varchar(8), @skip bigint, @take bigint')
   request.input('max_price', sql.VarChar(41), decimalText(p.max_price))
   request.input('status', sql.VarChar(8), p.status)

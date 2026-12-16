@@ -10,8 +10,9 @@ what haruspex claimed before 0.17, but for a loss of precision, which it didn't 
 function's domain are errors, which fail the call, so the reasons `arithmetic-overflow`, `count-overflow` and `domain-error`
 are not given. With `CONCAT_NULL_YIELDS_NULL` declared off, string `+` is null only when both sides may be. The IR records
 what was declared (`source.session`, 0.17), and the Zod module's header says it. Options a module keeps from its creation
-(`ANSI_NULLS`, `QUOTED_IDENTIFIER`) are still read from its source. A query file is no module and has no creation, so it runs
-under the session's own (corrected below).
+(`ANSI_NULLS`, `QUOTED_IDENTIFIER`) are still read from its source. A query file is no module and has no creation, so its
+function sets both on before its text (corrected below; amended by
+[decision 0221](0221-a-query-file-s-function-sets-ansi-nulls-and-quoted-identifier.md)).
 
 **Context.** These options belong to the session that calls a procedure, not to the procedure: a procedure created with both
 off still raises the error when its caller has `ANSI_WARNINGS` on
@@ -116,5 +117,5 @@ session its own test driver sets. The observations are
 **Corrected** (16 Dec 2026). This decision said `ANSI_NULLS` and `QUOTED_IDENTIFIER` are read from a module's source, as if
 every object had one. A query file has none: its function sends the text through `sp_executesql`, which parses and runs it
 under the session's options, so with `QUOTED_IDENTIFIER` off `"code"` is the text `'code'`, and with `ANSI_NULLS` off
-`c = @x` is true when both are NULL (observed through `sp_executesql`). A query file is read with both on, an assumption
-README.md's list of what haruspex assumes states.
+`c = @x` is true when both are NULL (observed through `sp_executesql`). A query file is read with both on, and its function
+sets both on before its text ([decision 0221](0221-a-query-file-s-function-sets-ansi-nulls-and-quoted-identifier.md)).

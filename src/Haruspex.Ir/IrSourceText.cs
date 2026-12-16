@@ -61,4 +61,19 @@ public static class IrSourceText
             levels.Add(string.Create(CultureInfo.InvariantCulture, $"the baseline's compatibility level is {baseline}"));
         return levels.Count == 0 ? null : $"Its types assume that {string.Join(" and ", levels)}, as the config file declares.";
     }
+
+    /// <summary>
+    /// For a document with a query file (<see cref="IrObjectKind.Query"/>), the options its text is read with: <c>A query file's
+    /// types assume that its text runs with ANSI_NULLS and QUOTED_IDENTIFIER on, as its generated function sets them.</c> A query
+    /// file keeps no option from a creation, as a module does, so a caller that sends the text itself must set both. Null for a
+    /// document without one.
+    /// </summary>
+    /// <remarks>docs/decisions/0221-a-query-file-s-function-sets-ansi-nulls-and-quoted-identifier.md.</remarks>
+    public static string? QueryOptions(IEnumerable<IrObject> objects)
+    {
+        ArgumentNullException.ThrowIfNull(objects);
+        return objects.Any(o => o.Kind == IrObjectKind.Query)
+            ? "A query file's types assume that its text runs with ANSI_NULLS and QUOTED_IDENTIFIER on, as its generated function sets them."
+            : null;
+    }
 }
