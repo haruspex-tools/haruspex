@@ -72,6 +72,24 @@ public partial class DmlObservationTests
         Assert.Equal(4421, (await Run(setup, "UPDATE p SET x = 1 FROM (VALUES (1)) AS p (x);")).Error);
     }
 
+    [Theory]
+    [InlineData("UPDATE c SET label = N'x' OUTPUT inserted.label;", "ALL", 4406)]
+    [InlineData("UPDATE c SET label = N'x';", "AS OF '2026-01-01'", 4406)]
+    [InlineData("DELETE c;", "ALL", 4426)]
+    [InlineData("DELETE c OUTPUT deleted.label;", "AS OF '2026-01-01'", 4426)]
+    public async Task A_write_through_a_source_read_for_system_time_is_refused(string write, string time, int error)
+    {
+        // On a system-versioned table, so FOR SYSTEM_TIME is taken; Binder.WriteThrough refuses each such write as the server does.
+        // Through TABLESAMPLE the write runs, and its columns are the table's.
+        string[] setup =
+        [
+            "CREATE TABLE dbo.obs_timed (id int NOT NULL PRIMARY KEY, label nvarchar(10) NULL, vf datetime2 GENERATED ALWAYS AS ROW START HIDDEN NOT NULL, vt datetime2 GENERATED ALWAYS AS ROW END HIDDEN NOT NULL, PERIOD FOR SYSTEM_TIME (vf, vt)) WITH (SYSTEM_VERSIONING = ON);",
+            "INSERT INTO dbo.obs_timed (id, label) VALUES (1, N'a');",
+        ];
+        Assert.Equal(error, (await Run(setup, $"WITH c AS (SELECT id, label FROM dbo.obs_timed FOR SYSTEM_TIME {time}) {write}")).Error);
+        Assert.Equal("label: x", (await Run(setup, "WITH c AS (SELECT id, label FROM dbo.obs_timed TABLESAMPLE (100 PERCENT)) UPDATE c SET label = N'x' OUTPUT inserted.label;")).ToString());
+    }
+
     [Fact]
     public async Task Top_1_caps_the_output_of_a_write_and_of_an_update_or_delete_through_a_cte_but_not_an_insert_or_merge_through_it()
     {

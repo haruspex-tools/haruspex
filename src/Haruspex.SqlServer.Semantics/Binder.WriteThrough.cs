@@ -90,10 +90,13 @@ public sealed partial class Binder
         {
             var text = FragmentText.OneLine(named.SchemaObject);
 
-            // FOR SYSTEM_TIME is refused as a caution, not observed: a history table's columns have the table's types, so where
-            // the server takes such a write the type would hold, and where it refuses it nothing is returned.
-            if (named.TemporalClause is not null || named.TableSampleClause is not null)
-                return Level.Not($"its source reads {text} FOR SYSTEM_TIME or TABLESAMPLE, which is not followed");
+            // The server refuses every write through a source read FOR SYSTEM_TIME, ALL and AS OF alike: an UPDATE with 4406, a
+            // DELETE with 4426 (A_write_through_a_source_read_for_system_time_is_refused). One through TABLESAMPLE runs, and its
+            // columns are the table's, but it is not followed: refusing it claims less.
+            if (named.TemporalClause is not null)
+                return Level.Not($"its source reads {text} FOR SYSTEM_TIME, and SQL Server refuses a write through such a source (error 4406 or 4426)");
+            if (named.TableSampleClause is not null)
+                return Level.Not($"its source reads {text} TABLESAMPLE, which is not followed");
             if (Temporary(named.SchemaObject) is { } temporary)
                 return Level.Not($"its source reads the temporary table {temporary}, which is not followed");
             if (ResolveWritten(named.SchemaObject) is not [var name] || Model.FindTableRedefinition(name) is not null || Model.FindTable(name) is not { } table)

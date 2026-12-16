@@ -116,7 +116,7 @@ public partial class DmlTests
         CREATE TABLE dbo.timed (
             id int NOT NULL PRIMARY KEY, label nvarchar(10) NULL,
             vf datetime2 GENERATED ALWAYS AS ROW START HIDDEN NOT NULL, vt datetime2 GENERATED ALWAYS AS ROW END HIDDEN NOT NULL,
-            PERIOD FOR SYSTEM_TIME (vf, vt));
+            PERIOD FOR SYSTEM_TIME (vf, vt)) WITH (SYSTEM_VERSIONING = ON);
         GO
         CREATE TABLE dbo.sparse (id int NOT NULL PRIMARY KEY, label nvarchar(10) SPARSE NULL, every xml COLUMN_SET FOR ALL_SPARSE_COLUMNS);
         """;
@@ -124,14 +124,18 @@ public partial class DmlTests
     [Theory]
     [InlineData("WITH c AS (SELECT * FROM dbo.timed) UPDATE c SET label = N'x' OUTPUT inserted.*;", "dbo.timed has columns a star leaves out or adds")]
     [InlineData("WITH c AS (SELECT * FROM dbo.timed) UPDATE c SET label = N'x' OUTPUT inserted.vf;", "dbo.timed has columns a star leaves out or adds")]
-    [InlineData("WITH c AS (SELECT * FROM dbo.sparse) UPDATE c SET label = N'x' OUTPUT inserted.*;", "dbo.sparse has columns a star leaves out or adds")]
-    [InlineData("WITH c AS (SELECT id, label FROM dbo.timed FOR SYSTEM_TIME ALL) UPDATE c SET label = N'x' OUTPUT inserted.label;", "dbo.timed FOR SYSTEM_TIME or TABLESAMPLE")]
+    [InlineData("WITH c AS (SELECT * FROM dbo.sparse) UPDATE c SET id = id OUTPUT inserted.*;", "dbo.sparse has columns a star leaves out or adds")]
+    [InlineData("WITH c AS (SELECT id, label FROM dbo.timed FOR SYSTEM_TIME ALL) UPDATE c SET label = N'x' OUTPUT inserted.label;", "dbo.timed FOR SYSTEM_TIME, and SQL Server refuses a write through such a source (error 4406 or 4426)")]
+    [InlineData("WITH c AS (SELECT id, label FROM dbo.timed FOR SYSTEM_TIME AS OF '2026-01-01') DELETE c OUTPUT deleted.label;", "dbo.timed FOR SYSTEM_TIME, and SQL Server refuses a write through such a source (error 4406 or 4426)")]
+    [InlineData("WITH c AS (SELECT id, label FROM dbo.item TABLESAMPLE (100 PERCENT)) UPDATE c SET label = N'x' OUTPUT inserted.label;", "dbo.item TABLESAMPLE, which is not followed")]
     [InlineData("WITH c AS (SELECT id, label FROM dbo.item) UPDATE c SET id = id OUTPUT inserted.label;", "dbo.item, which is not one table of the project")]
     public void Output_through_a_table_whose_columns_a_star_or_a_script_may_change_is_unknown_with_why(string write, string why)
     {
-        // A star leaves a HIDDEN period column out and lists a column set in place of its sparse columns, so neither table's
-        // declared columns are the CTE's; a history table read FOR SYSTEM_TIME is not followed (a caution, unobserved, since a
-        // history table's columns have the table's types); and a loose ALTER TABLE makes dbo.item's columns other than declared.
+        // A star leaves a HIDDEN period column out and lists a column set in place of its sparse columns, so neither table's star
+        // is its declared columns (the sparse case runs, returning id and every; OUTPUT inserted.vf runs too and returns vf, as
+        // OUTPUT reads the target's own columns, so that case holds only the reason). A write through a source read FOR
+        // SYSTEM_TIME is refused by the server (A_write_through_a_source_read_for_system_time_is_refused); one through TABLESAMPLE
+        // runs but is not followed; and a loose ALTER TABLE makes dbo.item's columns other than declared.
         var doc = Doc(
             ("unseen", Unseen),
             ("alter", "ALTER TABLE dbo.item ALTER COLUMN label int NULL;"),
