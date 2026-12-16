@@ -34,8 +34,12 @@ SQL Server's rule only for a case-insensitive collation and names without traili
   nearest scope has in another case is read where a scope further out has the name only in another case too: either the
   collation ignores case and the nearest is read, or it counts case and the statement is refused (207). This holds of columns
   that one collation compares, not of a temporary table's beside a table's, whose collations need not agree.
-- A pair with a character outside ASCII is not settled where the collation's linguistic rules may equate it with the other name,
-  each such character standing for any run of characters; where they can't, the pair is different.
+- A pair with a character outside ASCII is not settled where the collation's linguistic rules may equate it with the other name;
+  where they can't, the pair is different. A character that some collation outside the 40 designators takes for ASCII characters
+  or for nothing (observed over the Basic Multilingual Plane, `NameComparison.MayStandForAscii`: `ß`, `æ`, accented letters,
+  ligatures, a soft hyphen, and every character added to Unicode after a version 80 collation) stands for any run of characters;
+  every other one stands for one or more characters outside ASCII and never for ASCII ones. So `нет` is never `id`, and a column
+  written in another script than any of its table's is reported missing.
 - The assumption is one switch, `NameComparison.AssumePlainWhereNotKnown`. Off, a name in a project with no collation is settled
   only where it is spelt exactly as the one it matches.
 - A namespace that reading keeps free of names that differ only in case (a table's columns, a schema's objects, a body's local

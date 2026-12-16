@@ -14,6 +14,10 @@
     <ProjectReference Include="..\Haruspex.Diagnostics\Haruspex.Diagnostics.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Haruspex.Tests" />
+    <InternalsVisibleTo Include="Haruspex.DifferentialTests" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 </Project>

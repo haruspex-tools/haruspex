@@ -110,7 +110,7 @@ it gives a `Resolution`:
 - **Names are compared as the collation compares them.** `NameComparison` answers same, different or not settled, from the
   database's collation for columns, aliases, CTEs and objects and from the server's for variables, temporary tables and table
   variables; only a space at a name's end counts for nothing. A settled match in the nearest scope binds; a match that is not
-  settled binds only where nothing further out may match, and is otherwise an `AmbiguousColumn`, or an unresolved source, naming
+  settled binds only where nothing beside it or further out may match, and is otherwise an `AmbiguousColumn`, or an unresolved source, naming
   the collation ([decision 0220](../decisions/0220-names-are-compared-as-the-collation-compares-them.md)). Reading refuses two names
   that differ only in case in a table, a table type, or a body's variables and temporary tables
   ([decision 0119](../decisions/0119-names-that-differ-only-in-case-are-an-error.md)), and those namespaces are looked up ignoring

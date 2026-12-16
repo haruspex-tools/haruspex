@@ -316,11 +316,11 @@ overrides:
   - filename: "**/src/Haruspex.SqlServer.Model/NameComparison.cs"
     ignoreWords: [straße, strasse, Mapudungan, Uighur]
   - filename: "**/tests/Haruspex.DifferentialTests/BindingObservationTests.Collations.cs"
-    ignoreWords: [códe, strasse, straße, cscs]
+    ignoreWords: [códe, strasse, straße, cscs, сafe, FFIX]
   - filename: "**/tests/Haruspex.Tests/Inference/ConstructTests.Collations.cs"
     ignoreWords: [códe]
   - filename: "**/tests/Haruspex.Tests/Model/NameComparisonTests.cs"
-    ignoreWords: [cscs, straße, strasse, Größe, groesse]
+    ignoreWords: [cscs, straße, strasse, Größe, groesse, FFIX, сafe, ёлка, елка, нетx]
   - filename: "**/tests/Haruspex.DifferentialTests/CaseObservationTests.cs"
     ignoreWords: [cneg, cnull, cdec]
   # The base64 text FOR JSON writes for the bytes it is given.

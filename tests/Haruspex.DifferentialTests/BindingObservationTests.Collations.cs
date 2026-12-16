@@ -83,6 +83,13 @@ public partial class BindingObservationTests
     [InlineData("Turkish_100_CI_AS", "SELECT d.CODE FROM (SELECT 1 AS code) AS d;", "1")]
     // And where case counts: Hungarian takes a doubled cs written ccs for cscs, two names of different lengths.
     [InlineData("Hungarian_100_CS_AS", "SELECT d.cscs FROM (SELECT 1 AS ccs) AS d;", "1")]
+    // A soft hyphen counts for nothing, a zero-width space counts, and a letter of another script than ASCII's never stands for
+    // ASCII letters (NameComparison.MayStandForAscii).
+    [InlineData("Latin1_General_100_CS_AS", "SELECT d.ab FROM (SELECT 1 AS [a\u00ADb]) AS d;", "1")]
+    [InlineData("Latin1_General_100_CI_AS", "SELECT d.ab FROM (SELECT 1 AS [a\u200Bb]) AS d;", "! 207")]
+    [InlineData("Latin1_General_100_CI_AI", "SELECT d.нет FROM (SELECT 1 AS id) AS d;", "! 207")]
+    [InlineData("Latin1_General_100_CI_AI", "SELECT d.cafe FROM (SELECT 1 AS [сafe]) AS d;", "! 207")]
+    [InlineData("Latin1_General_100_CI_AS", "SELECT d.FFIX FROM (SELECT 1 AS [ﬃx]) AS d;", "1")]
     public async Task A_name_the_database_decides_is_compared_by_its_collations_rules(string collation, string query, string outcome) =>
         Assert.Equal(outcome, await OnCollation(collation, query, Spellings));
 
@@ -179,6 +186,120 @@ public partial class BindingObservationTests
         // designator's, and they take longer names for one too (Hungarian_100_CS_AS's ccs, above).
         Assert.NotEmpty(observed);
         Assert.Equal(observed, modelled);
+    }
+
+    [Fact]
+    public async Task The_characters_outside_ascii_that_may_stand_for_ascii_are_exactly_these()
+    {
+        // Every character of the Basic Multilingual Plane outside ASCII (surrogates aside), under the coarsest collation of each
+        // designator outside NotPlain (ignoring case, accents, kana type and width wherever it has such a collation, since what a
+        // finer one takes for one so does the coarser): which it takes for the empty string, for one or two printable ASCII
+        // characters or for three letters, and which sort among the strings that begin with an ASCII letter or digit, as one that
+        // stood for such a string would. NameComparison lets only these stand for ASCII; every other character outside ASCII may
+        // stand only for characters outside ASCII (Cyrillic н is never i, under any collation).
+        await server.RequireAsync();
+        var token = TestContext.Current.CancellationToken;
+        await using var scratch = await server.ScratchAsync();
+        await using var connection = await scratch.OpenAsync(token);
+        var collations = new List<string>();
+        await using (var list = new SqlCommand("SELECT name FROM sys.fn_helpcollations() WHERE name NOT LIKE '%[_]BIN' AND name NOT LIKE '%[_]BIN2';", connection))
+        {
+            await using var reader = await list.ExecuteReaderAsync(token);
+            while (await reader.ReadAsync(token))
+                collations.Add(reader.GetString(0));
+        }
+
+        var coarsest = collations
+            .Where(name => NameComparison.For(name).SettlesAsciiNames)
+            .GroupBy(BareDesignator, StringComparer.Ordinal)
+            .Select(each => each.OrderBy(Sensitivities).ThenBy(name => name.Length).ThenBy(name => name, StringComparer.Ordinal).First())
+            .ToList();
+        Assert.NotEmpty(coarsest);
+        var batch = new StringBuilder("""
+            SET NOCOUNT ON;
+            CREATE TABLE #c (cp int PRIMARY KEY, ch nchar(1) NOT NULL);
+            WITH n AS (SELECT TOP (65536) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) - 1 AS i FROM sys.all_columns AS a CROSS JOIN sys.all_columns AS b)
+            INSERT INTO #c SELECT i, NCHAR(i) FROM n WHERE i >= 128 AND (i < 55296 OR i > 57343);
+            CREATE TABLE #a (cp int PRIMARY KEY, ch nchar(1) NOT NULL);
+            WITH n AS (SELECT TOP (95) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) + 31 AS i FROM sys.all_columns)
+            INSERT INTO #a SELECT i, NCHAR(i) FROM n;
+            CREATE TABLE #s (v nvarchar(3) NOT NULL);
+            INSERT INTO #s SELECT ch FROM #a;
+            INSERT INTO #s SELECT x.ch + y.ch FROM #a AS x CROSS JOIN #a AS y;
+            INSERT INTO #s SELECT x.ch + y.ch + z.ch FROM #a AS x CROSS JOIN #a AS y CROSS JOIN #a AS z
+            WHERE x.cp BETWEEN 97 AND 122 AND y.cp BETWEEN 97 AND 122 AND z.cp BETWEEN 97 AND 122;
+            CREATE TABLE #found (cp int NOT NULL);
+            CREATE TABLE #chosen (name sysname PRIMARY KEY);
+
+            """);
+        foreach (var chunk in coarsest.Chunk(500))
+            batch.Append("INSERT INTO #chosen VALUES ").AppendJoin(",", chunk.Select(name => $"(N'{name}')")).Append(';');
+        batch.Append("""
+
+            DECLARE @name sysname, @sql nvarchar(max);
+            DECLARE each CURSOR LOCAL FAST_FORWARD FOR SELECT name FROM #chosen;
+            OPEN each; FETCH NEXT FROM each INTO @name;
+            WHILE @@FETCH_STATUS = 0
+            BEGIN
+                -- Ranks rather than a join: some legacy collations refuse a hash join on a collated key. Each test is a statement
+                -- of its own: joined by OR they take minutes a collation.
+                SET @sql = N'DECLARE @top nvarchar(8) = REPLICATE((SELECT TOP (1) ch FROM #c ORDER BY ch COLLATE ' + @name + N' DESC), 8);
+                    SELECT cp, kind, DENSE_RANK() OVER (ORDER BY v COLLATE ' + @name + N') AS k INTO #r
+                    FROM (SELECT cp, 0 AS kind, CAST(ch AS nvarchar(3)) AS v FROM #c UNION ALL SELECT NULL, 1, v FROM #s) AS u;
+                    INSERT INTO #found SELECT cp FROM #c WHERE ch COLLATE ' + @name + N' = N'''';
+                    INSERT INTO #found SELECT cp FROM #r WHERE kind = 0 AND k IN (SELECT k FROM #r WHERE kind = 1);
+                    INSERT INTO #found SELECT cp FROM #c WHERE EXISTS (SELECT 1 FROM #a
+                        WHERE (#a.cp BETWEEN 48 AND 57 OR #a.cp BETWEEN 65 AND 90 OR #a.cp BETWEEN 97 AND 122)
+                        AND #c.ch COLLATE ' + @name + N' >= #a.ch AND #c.ch COLLATE ' + @name + N' <= #a.ch + @top);
+                    DROP TABLE #r;';
+                EXEC (@sql);
+                FETCH NEXT FROM each INTO @name;
+            END;
+            CLOSE each; DEALLOCATE each;
+            SELECT DISTINCT cp FROM #found ORDER BY cp;
+            """);
+#pragma warning disable CA2100 // The test's own batch.
+        await using var command = new SqlCommand(batch.ToString(), connection) { CommandTimeout = 1200 };
+#pragma warning restore CA2100
+        var observed = new List<int>();
+        await using (var reader = await command.ExecuteReaderAsync(token))
+        {
+            while (await reader.ReadAsync(token))
+                observed.Add(reader.GetInt32(0));
+        }
+
+        var modelled = Enumerable.Range(128, 65536 - 128).Where(cp => !char.IsSurrogate((char)cp) && NameComparison.MayStandForAscii((char)cp)).ToList();
+        Assert.NotEmpty(observed);
+        Assert.True(observed.SequenceEqual(modelled), $"observed, as ranges: {Ranges(observed)}");
+    }
+
+    /// <summary>A collation's designator and version, without any of its options: <c>Japanese_XJIS_140</c> of <c>Japanese_XJIS_140_CI_AI_KS</c>.</summary>
+    private static string BareDesignator(string collation)
+    {
+        var at = collation.IndexOf("_CI_", StringComparison.Ordinal);
+        if (at < 0)
+            at = collation.IndexOf("_CS_", StringComparison.Ordinal);
+        return at < 0 ? collation : collation[..at];
+    }
+
+    /// <summary>How many of case, accents, kana type, width and variation selectors a collation tells apart.</summary>
+    private static int Sensitivities(string collation) =>
+        ((string[])["_CS", "_AS", "_KS", "_WS", "_VSS"]).Count(option => collation.Contains(option, StringComparison.Ordinal));
+
+    /// <summary>Sorted code points as inclusive ranges, <c>0x0080, 0x01B7,</c> each, as NameComparison's table holds them.</summary>
+    private static string Ranges(List<int> points)
+    {
+        var text = new StringBuilder();
+        for (var i = 0; i < points.Count;)
+        {
+            var j = i;
+            while (j + 1 < points.Count && points[j + 1] == points[j] + 1)
+                j++;
+            text.Append(CultureInfo.InvariantCulture, $"0x{points[i]:X4}, 0x{points[j]:X4}, ");
+            i = j + 1;
+        }
+
+        return text.ToString();
     }
 
     /// <summary>A collation's designator and version, without its options: <c>Hungarian_100</c> of <c>Hungarian_100_CS_AS</c>.</summary>

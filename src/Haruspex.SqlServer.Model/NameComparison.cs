@@ -19,15 +19,17 @@ namespace Haruspex.SqlServer.Model;
 /// <item>Under every other collation, two names of ASCII characters alone are one exactly when they are one ignoring the case of
 /// ASCII letters (<c>_CI</c>) or as they are (<c>_CS</c>, <c>_BIN</c>, <c>_BIN2</c>).</item>
 /// <item>A character outside ASCII may stand for none or several others: <c>straße</c> is <c>strasse</c> and <c>æ</c> is
-/// <c>ae</c> under <c>_CI_AS</c>, <c>é</c> is <c>e</c> under <c>_AI</c>, and some characters are ignored.</item>
+/// <c>ae</c> under <c>_CI_AS</c>, <c>é</c> is <c>e</c> under <c>_AI</c>, and some characters are ignored. Only the characters of
+/// <see cref="MayStandForAscii"/> ever stand for ASCII ones, or for nothing; every other one stands only for characters outside
+/// ASCII, at least one (Cyrillic <c>н</c> is never <c>i</c>).</item>
 /// </list>
 /// <para>
 /// So two names are <see cref="NameMatch.Unsure"/> when the rules above don't settle them: a pair with a character outside ASCII
-/// that could match if each such character stood for any run of characters, empty included; under a collation of those
+/// that could match if each such character stood for what it may (<see cref="MayMatch"/>); under a collation of those
 /// designators, every pair that isn't the same as written; and where the collation isn't known, a pair that differs only in case.
 /// </para>
 /// </remarks>
-public sealed class NameComparison
+public sealed partial class NameComparison
 {
     /// <summary>
     /// Whether a collation that isn't known (a folder of scripts whose config file names none, and the server's, which no source
@@ -188,37 +190,83 @@ public sealed class NameComparison
     private static char Fold(char c) => c is >= 'a' and <= 'z' ? (char)(c - 32) : c;
 
     /// <summary>
-    /// Whether the two could be one if every character outside ASCII in either stood for any run of characters, empty included, and
-    /// ASCII letters matched ignoring case: a star-pattern on each side, which match when some string matches both.
+    /// Whether the two could be one if every character of <see cref="MayStandForAscii"/> (or a control character, or half of a
+    /// surrogate pair, which weren't observed) stood for any run of characters, empty included, every other character outside ASCII
+    /// for any run of one or more characters outside ASCII, and ASCII letters matched ignoring case: a pattern on each side, which
+    /// match when some string matches both.
     /// </summary>
     private static bool MayMatch(ReadOnlySpan<char> x, ReadOnlySpan<char> y)
     {
-        // reachable[i][j]: x[i..] and y[j..] may match.
-        var reachable = new bool[x.Length + 1][];
-        for (var i = 0; i <= x.Length; i++)
-            reachable[i] = new bool[y.Length + 1];
-        reachable[x.Length][y.Length] = true;
-        for (var i = x.Length; i >= 0; i--)
+        var p = Pattern(x);
+        var q = Pattern(y);
+
+        // reachable[i][j]: p[i..] and q[j..] may match. A run on either side may match nothing, or take the other side's next single
+        // character if their classes meet; a character shared by two runs may as well be left out, so two runs never meet.
+        var reachable = new bool[p.Count + 1][];
+        for (var i = 0; i <= p.Count; i++)
+            reachable[i] = new bool[q.Count + 1];
+        reachable[p.Count][q.Count] = true;
+        for (var i = p.Count; i >= 0; i--)
         {
-            for (var j = y.Length; j >= 0; j--)
+            for (var j = q.Count; j >= 0; j--)
             {
-                if (i == x.Length && j == y.Length)
+                if (i == p.Count && j == q.Count)
                     continue;
-                var starX = i < x.Length && !Settled(x[i]);
-                var starY = j < y.Length && !Settled(y[j]);
                 var may = false;
-                if (starX)
-                    may = reachable[i + 1][j] || (j < y.Length && reachable[i][j + 1]);
-                if (!may && starY)
-                    may = reachable[i][j + 1] || (i < x.Length && reachable[i + 1][j]);
-                if (!may && !starX && !starY && i < x.Length && j < y.Length)
-                    may = Fold(x[i]) == Fold(y[j]) && reachable[i + 1][j + 1];
+                if (i < p.Count && p[i].Run)
+                    may = reachable[i + 1][j] || (j < q.Count && !q[j].Run && Meet(p[i], q[j]) && reachable[i][j + 1]);
+                if (!may && j < q.Count && q[j].Run)
+                    may = reachable[i][j + 1] || (i < p.Count && !p[i].Run && Meet(p[i], q[j]) && reachable[i + 1][j]);
+                if (!may && i < p.Count && j < q.Count && !p[i].Run && !q[j].Run)
+                    may = Meet(p[i], q[j]) && reachable[i + 1][j + 1];
                 reachable[i][j] = may;
             }
         }
 
         return reachable[0][0];
     }
+
+    /// <summary>
+    /// A name as a pattern: each ASCII character one that matches it ignoring case; each character that may stand for ASCII a run of
+    /// any characters; each other one a character outside ASCII followed by a run of them.
+    /// </summary>
+    private static List<Step> Pattern(ReadOnlySpan<char> name)
+    {
+        var steps = new List<Step>(name.Length);
+        foreach (var c in name)
+        {
+            if (Settled(c))
+            {
+                steps.Add(new Step(Fold(c), Run: false));
+            }
+            else if (c < 128 || char.IsSurrogate(c) || MayStandForAscii(c))
+            {
+                steps.Add(new Step(Any, Run: true));
+            }
+            else
+            {
+                steps.Add(new Step(Outside, Run: false));
+                steps.Add(new Step(Outside, Run: true));
+            }
+        }
+
+        return steps;
+    }
+
+    /// <summary>Whether some character is of both steps' classes.</summary>
+    private static bool Meet(Step a, Step b) => a.Class == Any || b.Class == Any || a.Class == b.Class;
+
+    /// <summary>The class of every character, in a <see cref="Step"/>.</summary>
+    private const char Any = '\0';
+
+    /// <summary>The class of the characters outside ASCII, in a <see cref="Step"/>.</summary>
+    private const char Outside = '\u0001';
+
+    /// <summary>
+    /// One step of a pattern: one character of a class (an ASCII character folded, <see cref="Outside"/> or <see cref="Any"/>), or
+    /// any run of them.
+    /// </summary>
+    private readonly record struct Step(char Class, bool Run);
 
     /// <summary>Compares ignoring case and trailing spaces.</summary>
     private sealed class FoldedComparer : StringComparer

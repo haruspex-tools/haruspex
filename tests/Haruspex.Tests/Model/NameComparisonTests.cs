@@ -57,9 +57,19 @@ public class NameComparisonTests
     [InlineData("Latin1_General_100_CI_AI", "résumé", "resume", NameMatch.Unsure)]
     [InlineData("Latin1_General_100_CS_AS", "Größe", "id", NameMatch.Different)]
     [InlineData("Latin1_General_100_CI_AS", "Größe", "groesse", NameMatch.Unsure)]
-    [InlineData("Latin1_General_100_CI_AS", "a​b", "ab", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_CS_AS", "a\u00ADb", "ab", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_CI_AS", "a\u200Bb", "ab", NameMatch.Different)]
     [InlineData("Latin1_General_100_CI_AS", "naïve", "naïve", NameMatch.Same)]
-    public void A_name_with_a_character_outside_ascii_is_unsure_only_where_it_could_match(string collation, string a, string b, NameMatch match)
+    [InlineData("Latin1_General_100_CI_AS", "ﬃx", "FFIX", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_CI_AS", "нет", "id", NameMatch.Different)]
+    [InlineData(null, "нет", "id", NameMatch.Different)]
+    [InlineData("Latin1_General_100_CI_AS", "сafe", "cafe", NameMatch.Different)]
+    [InlineData("Latin1_General_100_CI_AS", "нет", "НЕТ", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_CI_AS", "ёлка", "елка", NameMatch.Unsure)]
+    [InlineData("Latin1_General_100_CI_AS", "нетx", "нет", NameMatch.Different)]
+    [InlineData("Latin1_General_100_CI_AS", "нет", "", NameMatch.Different)]
+    [InlineData("Latin1_General_CI_AS", "Ѐx", "x", NameMatch.Unsure)]
+    public void A_name_with_a_character_outside_ascii_is_unsure_only_where_it_could_match(string? collation, string a, string b, NameMatch match)
     {
         var names = NameComparison.For(collation);
 
