@@ -439,6 +439,9 @@ haruspex: error HAR5205: s.p has a parameter named @__proto__, which the mssql d
 HAR5206
 haruspex: warning HAR5206: shop.describe_product has an xml OUTPUT parameter, @spec, which the mssql driver (12.7.14) can't receive: the call fails with error 257 however it is bound, so the module has no function for it. Return the XML in a result set instead, or convert it to nvarchar(max) in the procedure.
 
+HAR5207
+haruspex: error HAR5207: lab.[get can't be split into the parts of a procedure's name, so its function can't execute it: write a part that holds a dot or a bracket in brackets, each ] in it doubled, as in shop.[order.v2].
+
 HAR6001
 haruspex: error HAR6001: --colour is not an option of haruspex generate; the nearest is --color.
 

@@ -131,7 +131,7 @@ export async function uspGetBillOfMaterials(db: Queryable, params: types.UspGetB
   const request = db.request()
   request.input('StartProductID', sql.Int, p.StartProductID)
   request.input('CheckDate', sql.VarChar(sql.MAX), p.CheckDate)
-  const response = await request.execute('dbo.uspGetBillOfMaterials')
+  const response = await request.execute('[dbo].[uspGetBillOfMaterials]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('dbo.uspGetBillOfMaterials', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
   const result = await checked(UspGetBillOfMaterialsSchema, readRows(sets[0]), (issues) => new ResultError('dbo.uspGetBillOfMaterials', 'the results', issues))

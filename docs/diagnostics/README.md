@@ -212,6 +212,7 @@ field whose sides the IR couldn't say, removed when a side could say `optional`
 | [HAR5204](HAR5204.md) | error | A table type's column can't be declared to the driver |
 | [HAR5205](HAR5205.md) | error | A parameter the driver can't send |
 | [HAR5206](HAR5206.md) | warning | An OUTPUT parameter no driver type receives |
+| [HAR5207](HAR5207.md) | error | A procedure's name can't be sent |
 
 ## The command line and files
 

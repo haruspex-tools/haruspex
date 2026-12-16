@@ -121,7 +121,7 @@ export async function getPlant(db: Queryable, params: types.GetPlantParams): Pro
   const p = await checked(GetPlantParamsSchema, params, (issues) => new ParameterError('garden.get_plant', issues))
   const request = db.request()
   request.input('plant_id', sql.Int, p.plant_id)
-  const response = await request.execute('garden.get_plant')
+  const response = await request.execute('[garden].[get_plant]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('garden.get_plant', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
   const result = await checked(GetPlantSchema, readJson(sets[0]), (issues) => new ResultError('garden.get_plant', 'the results', issues))
@@ -131,7 +131,7 @@ export async function getPlant(db: Queryable, params: types.GetPlantParams): Pro
 /** Calls garden.list_plants. */
 export async function listPlants(db: Queryable): Promise<types.ListPlants> {
   const request = db.request()
-  const response = await request.execute('garden.list_plants')
+  const response = await request.execute('[garden].[list_plants]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('garden.list_plants', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
   const result = await checked(ListPlantsSchema, readRows(sets[0]), (issues) => new ResultError('garden.list_plants', 'the results', issues))

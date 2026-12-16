@@ -489,7 +489,7 @@ internal static class MssqlPrinter
         foreach (var binding in function.Bindings)
             output.Append("  ").Append(Bind(binding)).Append('\n');
         var counted = SetCount(function, refusesExtraSets);
-        output.Append(function.ReturnsNothing && counted is null ? "  await" : "  const response = await").Append(" request.execute(").Append(function.Batch is null ? id : "'sys.sp_executesql'").Append(")\n");
+        output.Append(function.ReturnsNothing && counted is null ? "  await" : "  const response = await").Append(" request.execute(").Append(function.Batch is null ? SingleQuoted(function.Executed ?? procedure.Id) : "'sys.sp_executesql'").Append(")\n");
 
         if (function.Results is not [] || counted is not null)
             output.Append("  const sets = response.recordsets as unknown as readonly unknown[]\n");

@@ -26,8 +26,10 @@ public readonly record struct ObjectName(string Schema, string Name, string? Dat
         HashCode.Combine(Comparer.GetHashCode(Schema ?? ""), Comparer.GetHashCode(Name ?? ""), Comparer.GetHashCode(Database ?? ""));
 
     /// <summary>
-    /// The name as written in T-SQL, bracketing a part only where it must be (a dot or bracket in it), and a database's where it
-    /// is a SQLCMD variable too, as a body must write one.
+    /// The name as the IR writes it, bracketing a part only where the IR's rule needs it (a dot or bracket in it), and a database's where
+    /// it is a SQLCMD variable too, as a body must write one. T-SQL needs brackets for more (a space, a hyphen, a quote, a semicolon), so
+    /// this is the IR's id, not a name to send: the database module brackets every part itself
+    /// (docs/decisions/0222-a-procedure-is-executed-by-its-name-with-every-part-bracketed.md).
     /// </summary>
     public override string ToString() => DatabasePrefix + Quote(Schema) + "." + Quote(Name);
 

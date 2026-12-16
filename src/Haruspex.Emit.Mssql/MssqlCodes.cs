@@ -42,4 +42,10 @@ public static class MssqlCodes
     /// a refusal: with a default the parameter is left out of the function, and without one only that procedure's function is left out.
     /// </summary>
     public static DiagnosticCode OutputCannotBeReceived { get; } = new(5206, DiagnosticSeverity.Warning, "An OUTPUT parameter no driver type receives");
+
+    /// <summary>
+    /// A procedure whose id doesn't split by the IR's bracket rule into the parts of a name, so that its function has no name to execute
+    /// it by (<see cref="Planning.ProcedureNames"/>). Only a hand-written IR holds one.
+    /// </summary>
+    public static DiagnosticCode ProcedureNameUnsplit { get; } = new(5207, DiagnosticSeverity.Error, "A procedure's name can't be sent");
 }

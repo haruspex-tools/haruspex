@@ -117,7 +117,7 @@ export async function getOrder(db: Queryable, params: types.GetOrderParams): Pro
   const p = await checked(GetOrderParamsSchema, params, (issues) => new ParameterError('sales.get_order', issues))
   const request = db.request()
   request.input('order_id', sql.Int, p.order_id)
-  const response = await request.execute('sales.get_order')
+  const response = await request.execute('[sales].[get_order]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('sales.get_order', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
   const result = await checked(GetOrderSchema, readRows(sets[0]), (issues) => new ResultError('sales.get_order', 'the results', issues))
@@ -129,7 +129,7 @@ export async function listOrders(db: Queryable, params: types.ListOrdersParams):
   const p = await checked(ListOrdersParamsSchema, params, (issues) => new ParameterError('sales.list_orders', issues))
   const request = db.request()
   request.input('placed', sql.VarChar(sql.MAX), p.placed)
-  const response = await request.execute('sales.list_orders')
+  const response = await request.execute('[sales].[list_orders]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('sales.list_orders', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
   const result = await checked(ListOrdersSchema, readRows(sets[0]), (issues) => new ResultError('sales.list_orders', 'the results', issues))
@@ -143,7 +143,7 @@ export async function listOrders(db: Queryable, params: types.ListOrdersParams):
  */
 export async function orderFeed(db: Queryable): Promise<types.OrderFeed> {
   const request = db.request()
-  const response = await request.execute('sales.order_feed')
+  const response = await request.execute('[sales].[order_feed]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('sales.order_feed', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
   const result = await checked(OrderFeedSchema, readJson(sets[0]), (issues) => new ResultError('sales.order_feed', 'the results', issues))

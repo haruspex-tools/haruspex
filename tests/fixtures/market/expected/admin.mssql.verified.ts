@@ -99,7 +99,7 @@ export async function getPrefs(db: Queryable, params: types.GetPrefsParams): Pro
   const p = await checked(GetPrefsParamsSchema, params, (issues) => new ParameterError('admin.get_prefs', issues))
   const request = db.request()
   request.input('user_id', sql.Int, p.user_id)
-  const response = await request.execute('admin.get_prefs')
+  const response = await request.execute('[admin].[get_prefs]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('admin.get_prefs', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
   const result = await checked(GetPrefsSchema, readRows(sets[0]), (issues) => new ResultError('admin.get_prefs', 'the results', issues))
@@ -109,7 +109,7 @@ export async function getPrefs(db: Queryable, params: types.GetPrefsParams): Pro
 /** Calls admin.list_retired_users. */
 export async function listRetiredUsers(db: Queryable): Promise<types.ListRetiredUsers> {
   const request = db.request()
-  const response = await request.execute('admin.list_retired_users')
+  const response = await request.execute('[admin].[list_retired_users]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('admin.list_retired_users', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
   const result = await checked(ListRetiredUsersSchema, readRows(sets[0]), (issues) => new ResultError('admin.list_retired_users', 'the results', issues))
@@ -119,7 +119,7 @@ export async function listRetiredUsers(db: Queryable): Promise<types.ListRetired
 /** Calls admin.list_users. */
 export async function listUsers(db: Queryable): Promise<types.ListUsers> {
   const request = db.request()
-  const response = await request.execute('admin.list_users')
+  const response = await request.execute('[admin].[list_users]')
   const sets = response.recordsets as unknown as readonly unknown[]
   if (sets.length < 1) throw new ResultError('admin.list_users', 'the results', [{ message: `Expected at least one result set, received ${String(sets.length)}` }])
   const result = await checked(ListUsersSchema, readRows(sets[0]), (issues) => new ResultError('admin.list_users', 'the results', issues))

@@ -399,8 +399,9 @@ Endjin
 Noda
 
 # The mssql driver's names: its result sets (recordset, recordsets), its error code for JSON it can't parse (EJSON), for a
-# value its check of a type refuses (EPARAM), and for the server's error (EREQUEST); and the property of its error that names
-# the procedure that raised it (procName)
+# value its check of a type refuses (EPARAM), for a procedure's name its check refuses (EINJECT), and for the server's error
+# (EREQUEST); and the property of its error that names the procedure that raised it (procName)
+EINJECT
 EJSON
 ENOTBEGUN
 EPARAM

@@ -152,7 +152,7 @@ public class AwkwardNamesTests
     [InlineData("""  request.input('odd\'#name', sql.Int, p['odd\'#name'])""" + "\n")]
     [InlineData("""table('o\'shop', 'it\'s a "list"', [['it\'s a "column"', sql.Int]], p.lines))""" + "\n")]
     [InlineData("""'odd\'#out': fromDecimalText(response.output['odd\'#out'])""")]
-    [InlineData("""request.execute('o\'shop.it\'s */ a "tree"')""" + "\n")]
+    [InlineData("""request.execute('[o\'shop].[it\'s */ a "tree"]')""" + "\n")]
     [InlineData("""new ResultError('o\'shop.it\'s */ a "tree"', 'the results'""")]
     [InlineData("""new ResultError('o\'shop.it\'s */ a "tree"', 'the OUTPUT parameters'""")]
     [InlineData("""'SELECT 1 AS [a "card"] /* it\'s */ WHERE @odd\'#id > 0;\n')""" + "\n")]
