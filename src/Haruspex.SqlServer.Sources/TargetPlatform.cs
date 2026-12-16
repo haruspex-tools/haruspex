@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Haruspex.SqlServer.Model;
 
 namespace Haruspex.SqlServer.Sources;
 
@@ -15,9 +16,21 @@ internal static partial class TargetPlatform
     /// </summary>
     public static bool IsSqlServer(string dsp) => SqlServer().IsMatch(dsp);
 
+    /// <summary>
+    /// <paramref name="table"/> as a platform other than SQL Server holds it: no key holds, each kept with its own place as where it
+    /// stops (<see cref="UniqueKey.DisabledAt"/>), and no column is proved non-null by the primary key. A warehouse checks no key: a
+    /// dedicated pool's build refuses any that isn't <c>NOT ENFORCED</c> (SQL70643, SQL70644), Fabric Warehouse's takes one
+    /// written as enforced, and neither package records which, so what the source says can't be told from what the engine does.
+    /// </summary>
+    public static Table WithoutKeys(Table table)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        return table with { PrimaryKey = [], UniqueKeys = [.. table.UniqueKeys.Select(k => k with { DisabledAt = k.DisabledAt ?? k.At })] };
+    }
+
     /// <summary>Why a source built for another platform is read with SQL Server's rules, for HAR1026; <paramref name="source"/> names it.</summary>
     public static string Warning(string source, string dsp) =>
-        $"{source} is built for {dsp}, which isn't SQL Server or Azure SQL Database. It is read with SQL Server's rules, which were observed on SQL Server alone, so what is claimed of it may not hold there. Build it for SQL Server, or check each claim against the platform.";
+        $"{source} is built for {dsp}, which isn't SQL Server or Azure SQL Database. It is read with SQL Server's rules, which were observed on SQL Server alone, so what is claimed of it may not hold there, and its keys are read as not holding. Build it for SQL Server, or check each claim against the platform.";
 
     /// <summary>A DSP of SQL Server (<c>….Sql160DatabaseSchemaProvider</c>) or of Azure SQL Database (<c>….SqlAzureV12DatabaseSchemaProvider</c>).</summary>
     [GeneratedRegex(@"\.Sql(\d+|AzureV12)DatabaseSchemaProvider$", RegexOptions.CultureInvariant)]

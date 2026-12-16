@@ -137,8 +137,9 @@ runs after the `NOCHECK` on it: both are statements of batches (not inside a bod
 the re-enable comes later, names the table with its schema, and names the check, or `ALL`. The model records where a check or
 key may be disabled (`CheckConstraint.DisabledAt`, `UniqueKey.DisabledAt`), and the schema's rules claim nothing from it. A key
 declared `NOT ENFORCED`, a warehouse's form that SQL Server refuses (error 40514), is never checked at all, so it is kept with its
-own place as where it stops holding; so is every key of a package built for another platform
-([HAR1026](../diagnostics/HAR1026.md)), whose model doesn't say so in a form read.
+own place as where it stops holding; so is every key of a project or package built for another platform
+([HAR1026](../diagnostics/HAR1026.md)), since a package doesn't say so in a form read and a Fabric build accepts a key without
+the clause.
 
 Two settings are read in order within a file. SQL Server keeps the `ANSI_NULLS` in force when a procedure, function,
 view or table is created, and it changes what `= NULL` means in its body or its computed columns, so a `SET ANSI_NULLS OFF`

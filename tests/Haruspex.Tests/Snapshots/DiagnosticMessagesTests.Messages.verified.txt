@@ -68,7 +68,7 @@ HAR1025
 db/p2.sql:1:1: warning HAR1025: lib.get_book;2 isn't read: haruspex reads only number 1 of a numbered procedure, the one a call of lib.get_book runs. Give it a name of its own.
 
 HAR1026
-db/db.sqlproj:1:2: warning HAR1026: db.sqlproj is built for Microsoft.Data.Tools.Schema.Sql.SqlDwDatabaseSchemaProvider, which isn't SQL Server or Azure SQL Database. It is read with SQL Server's rules, which were observed on SQL Server alone, so what is claimed of it may not hold there. Build it for SQL Server, or check each claim against the platform.
+db/db.sqlproj:1:2: warning HAR1026: db.sqlproj is built for Microsoft.Data.Tools.Schema.Sql.SqlDwDatabaseSchemaProvider, which isn't SQL Server or Azure SQL Database. It is read with SQL Server's rules, which were observed on SQL Server alone, so what is claimed of it may not hold there, and its keys are read as not holding. Build it for SQL Server, or check each claim against the platform.
 
 HAR2001
 db/p1.sql:1:27: note HAR2001: lib.p results: SET is not modelled yet, so the procedure's result sets cannot be listed.

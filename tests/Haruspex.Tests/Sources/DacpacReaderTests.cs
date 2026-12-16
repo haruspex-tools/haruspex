@@ -567,8 +567,9 @@ public partial class DacpacReaderTests
 
         var warning = Assert.Single(read.Diagnostics, d => d.Code == SourceCodes.OtherPlatform);
         Assert.Equal(new FileLocation(path), warning.At);
-        Assert.EndsWith("Its keys are read as not holding.", warning.Message, StringComparison.Ordinal);
+        Assert.Contains("its keys are read as not holding.", warning.Message, StringComparison.Ordinal);
         Assert.All(KeysHeld(read).Values, Assert.False);
+        Assert.All(read.Model.Tables, t => Assert.Empty(t.PrimaryKey));
         Assert.Contains(true, KeysHeld(Atelier.Value).Values);
         Assert.DoesNotContain(Atelier.Value.Diagnostics, d => d.Code == SourceCodes.OtherPlatform);
     }

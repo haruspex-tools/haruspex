@@ -40,7 +40,7 @@ namespace Haruspex.SqlServer.Sources.Dacpacs;
 /// <param name="diagnostics">Where an expression that doesn't parse is reported.</param>
 /// <param name="sqlServer">
 /// Whether the package is built for SQL Server or Azure SQL Database (<see cref="TargetPlatform"/>). When it isn't, no key of a
-/// table holds, unique indexes included: a warehouse checks none, and the package says so in no property read here.
+/// table holds, unique indexes included (<see cref="TargetPlatform.WithoutKeys"/>).
 /// </param>
 internal sealed class TableReader(string package, PackageOrigin origin, bool keysHold, ICollection<Diagnostic> diagnostics, bool sqlServer = true)
 {
@@ -92,7 +92,7 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
                     break;
                 case ModelXml.SqlIndex when ModelXml.IsTrue(part, ModelXml.IsUnique) && ModelXml.Property(part, ModelXml.FilterPredicate) is null:
                     // A filtered index is unique only among the rows its filter keeps.
-                    keys.Add(new UniqueKey(PartName(part), KeyColumns(part), false, at) { DisabledAt = !sqlServer || ModelXml.IsTrue(part, ModelXml.IsDisabled) ? at : null });
+                    keys.Add(new UniqueKey(PartName(part), KeyColumns(part), false, at) { DisabledAt = ModelXml.IsTrue(part, ModelXml.IsDisabled) ? at : null });
                     break;
                 case ModelXml.SqlFullTextIndex when ModelXml.References(part, ModelXml.KeyName).FirstOrDefault() is { } key:
                     // KeyName names the key index as schema and name for a constraint, and as schema, table and name for an index
@@ -108,7 +108,7 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
         // Column constraints first, then the table's, each in the order read: the order a folder's reader gives them.
         checks = [.. checks.Where(c => c.Column is not null), .. checks.Where(c => c.Column is null)];
         var primaryKey = keys.FirstOrDefault(k => k.IsPrimaryKey)?.Columns ?? [];
-        var table = new Table(name, PackageLocation.Whole(file, columnElements.Count + parts.Count), [.. columns], primaryKey, [.. checks], [.. keys])
+        var read = new Table(name, PackageLocation.Whole(file, columnElements.Count + parts.Count), [.. columns], primaryKey, [.. checks], [.. keys])
         {
             Graph = ModelXml.IsTrue(element, ModelXml.IsNode) ? GraphKind.Node : ModelXml.IsTrue(element, ModelXml.IsEdge) ? GraphKind.Edge : GraphKind.None,
 
@@ -116,6 +116,7 @@ internal sealed class TableReader(string package, PackageOrigin origin, bool key
             AnsiNullsOff = !ModelXml.IsTrue(element, ModelXml.IsAnsiNullsOn),
             FullTextKeys = [.. fullText],
         };
+        var table = sqlServer ? read : TargetPlatform.WithoutKeys(read);
         return (table, cascading);
     }
 

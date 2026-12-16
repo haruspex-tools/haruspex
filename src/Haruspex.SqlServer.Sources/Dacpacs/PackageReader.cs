@@ -56,7 +56,7 @@ internal static class PackageReader
         // A package built for a warehouse holds keys the engine never checks, and no property haruspex reads says so, so none holds.
         var sqlServer = package.Dsp.Length == 0 || TargetPlatform.IsSqlServer(package.Dsp);
         if (!sqlServer)
-            into.Diagnostics.Add(SourceCodes.OtherPlatform.At(new FileLocation(package.Path), TargetPlatform.Warning(package.Name, package.Dsp) + " Its keys are read as not holding."));
+            into.Diagnostics.Add(SourceCodes.OtherPlatform.At(new FileLocation(package.Path), TargetPlatform.Warning(package.Name, package.Dsp)));
         var tables = new TableReader(package.Name, package.Origin, sqlServer && (declaredBuild || package.Origin == PackageOrigin.Built), into.Diagnostics, sqlServer);
         var modules = new List<XElement>();
         var ddlTriggers = new List<XElement>();

@@ -81,6 +81,13 @@ internal static partial class ProjectSettings
         }
     }
 
+    /// <summary>
+    /// Whether the project names a DSP of a platform other than SQL Server or Azure SQL Database (<see cref="TargetPlatform"/>), which
+    /// <see cref="Level"/> reports (HAR1026). One that is doubted is reported as not read, and not taken for another platform.
+    /// </summary>
+    public static bool IsOtherPlatform(EvaluatedProject project) =>
+        project.Properties[ProjectXml.DSP] is { IsSure: true } dsp && dsp.Text.Trim() is { Length: > 0 } named && !TargetPlatform.IsSqlServer(named);
+
     /// <summary>A property's text, empty when it isn't set; null, reported, when it is doubted.</summary>
     private static string? Text(EvaluatedProject project, string name, ICollection<Diagnostic> diagnostics)
     {
@@ -110,7 +117,6 @@ internal static partial class ProjectSettings
         }
         else if (dsp is { Length: > 0 } && !TargetPlatform.IsSqlServer(dsp))
         {
-            // Its scripts say NOT ENFORCED where a key is, as a warehouse requires, so SyntaxReader already reads no such key as holding.
             diagnostics.Add(SourceCodes.OtherPlatform.At(project.File.At(project.File.Root), TargetPlatform.Warning(Path.GetFileName(project.File.Path), dsp)));
         }
 

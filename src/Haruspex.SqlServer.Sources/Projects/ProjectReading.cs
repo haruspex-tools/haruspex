@@ -88,6 +88,7 @@ internal sealed class ProjectReading
         string? collation = null;
         int? level = null;
         var rooted = false;
+        var otherPlatform = false;
         for (var i = 0; i < queue.Count; i++)
         {
             var (next, referrer, reference) = queue[i];
@@ -113,6 +114,7 @@ internal sealed class ProjectReading
                 settings = project.Settings;
                 collation = project.Collation;
                 level = project.Level;
+                otherPlatform = project.OtherPlatform;
             }
 
             scripts.AddRange(project.Scripts.Select(s => new ScriptFile(s.Path, Path.GetRelativePath(folder, s.Path).Replace('\\', '/'), s.Settings)));
@@ -154,7 +156,7 @@ internal sealed class ProjectReading
             .GroupBy(u => u.Name, StringComparer.OrdinalIgnoreCase)
             .Select(g => new UnreadPart(g.First().Name, string.Join(", ", g.Select(u => u.ReferredToBy).Distinct(StringComparer.OrdinalIgnoreCase))))
             .ToList();
-        return new DatabaseRead(declarations, settings, collation, level, lacks, rooted);
+        return new DatabaseRead(declarations, settings, collation, level, lacks, rooted) { OtherPlatform = otherPlatform };
     }
 
     /// <summary>
@@ -299,7 +301,7 @@ internal sealed class ProjectReading
         var settings = ProjectSettings.Read(project, into, out var collation, out var level);
         var scripts = ProjectFiles.Read(project, listings, into);
         var references = ProjectReferences.Read(project, cache, into, noted);
-        return new ProjectRead([.. scripts], settings, collation, level, references, project.Targets, ProjectFiles.DeploymentScripts(project));
+        return new ProjectRead([.. scripts], settings, collation, level, references, project.Targets, ProjectFiles.DeploymentScripts(project)) { OtherPlatform = ProjectSettings.IsOtherPlatform(project) };
     }
 
     /// <summary>What differs between two reads of one project, in words; null when nothing does.</summary>
@@ -342,10 +344,13 @@ internal sealed class ProjectReading
         /// <summary>Whether its root project was read.</summary>
         public bool Rooted { get; } = rooted;
 
+        /// <summary>Whether its root project is built for a platform other than SQL Server or Azure SQL Database, where no key holds.</summary>
+        public bool OtherPlatform { get; init; }
+
         /// <summary>The model, holding <paramref name="databases"/> as the other databases it refers to.</summary>
         public DatabaseModel ToModel(IReadOnlyDictionary<string, DatabaseModel>? databases = null)
         {
-            var model = declarations.ToModel(settings, unread, databases);
+            var model = declarations.ToModel(settings, unread, databases, OtherPlatform);
             return settings is null ? model.WithDeclaredCollation(collation).WithLevel(level) : model;
         }
     }
@@ -356,6 +361,9 @@ internal sealed class ProjectReading
     {
         /// <summary>Its pre- and post-deployment scripts' items.</summary>
         public IReadOnlyList<ProjectItem> Deployment { get; } = deployment;
+
+        /// <summary>Whether it is built for a platform other than SQL Server or Azure SQL Database, where no key holds (<see cref="TargetPlatform.WithoutKeys"/>).</summary>
+        public bool OtherPlatform { get; init; }
 
         public EquatableArray<ProjectScript> Scripts { get; } = scripts;
 

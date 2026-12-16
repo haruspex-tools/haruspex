@@ -499,20 +499,27 @@ public partial class SqlProjectReaderTests
     [Theory]
     [InlineData("SqlDwDatabaseSchemaProvider")]
     [InlineData("SqlDwUnifiedDatabaseSchemaProvider")]
-    public void A_project_built_for_a_warehouse_is_read_with_a_warning_and_its_keys_not_enforced_hold_nothing(string provider)
+    public void A_project_built_for_a_warehouse_is_read_with_a_warning_and_none_of_its_keys_holds(string provider)
     {
-        // On a warehouse every key is NOT ENFORCED, so its scripts say so, and the key is read as one that need not hold.
+        // A warehouse checks no key. A Fabric build accepts one not declared NOT ENFORCED, so neither key below is read as holding.
         using var folder = new TempDirectory();
         var read = Read(
             folder,
             Sdk(properties: $"<DSP>Microsoft.Data.Tools.Schema.Sql.{provider}</DSP>"),
-            ("p/t.sql", "CREATE TABLE dbo.gadget (id int NOT NULL, CONSTRAINT pk_gadget PRIMARY KEY NONCLUSTERED (id) NOT ENFORCED);"));
+            ("p/t.sql", "CREATE TABLE dbo.gadget (id int NOT NULL, CONSTRAINT pk_gadget PRIMARY KEY NONCLUSTERED (id) NOT ENFORCED);"),
+            ("p/u.sql", "CREATE TABLE dbo.widget (id int NOT NULL, CONSTRAINT pk_widget PRIMARY KEY NONCLUSTERED (id));"));
 
         var warning = Assert.Single(read.Diagnostics);
         Assert.Equal(SourceCodes.OtherPlatform, warning.Code);
         Assert.Equal(new SourceLocation("p.sqlproj", 1, 2), warning.At);
         Assert.Contains($"p.sqlproj is built for Microsoft.Data.Tools.Schema.Sql.{provider}, which isn't SQL Server", warning.Message, StringComparison.Ordinal);
-        Assert.NotNull(Assert.Single(read.Model.FindTable(new ObjectName("dbo", "gadget"))!.UniqueKeys).DisabledAt);
+        Assert.Contains("its keys are read as not holding.", warning.Message, StringComparison.Ordinal);
+        foreach (var name in (string[])["gadget", "widget"])
+        {
+            var table = read.Model.FindTable(new ObjectName("dbo", name))!;
+            Assert.NotNull(Assert.Single(table.UniqueKeys).DisabledAt);
+            Assert.Empty(table.PrimaryKey);
+        }
     }
 
     [Fact]

@@ -136,8 +136,8 @@ public static class SourceCodes
 
     /// <summary>
     /// A project or package built for a platform other than SQL Server or Azure SQL Database, by its DSP (<see cref="TargetPlatform"/>):
-    /// it is read with SQL Server's rules, which may not hold there. A package's keys are read as not holding, since on a warehouse
-    /// every key is <c>NOT ENFORCED</c> and a package doesn't say so in a form haruspex reads.
+    /// it is read with SQL Server's rules, which may not hold there. Its keys are read as not holding, since a warehouse checks none, a
+    /// package doesn't say so in a form haruspex reads and a Fabric build accepts a key not declared <c>NOT ENFORCED</c>.
     /// </summary>
     public static DiagnosticCode OtherPlatform { get; } = new(1026, DiagnosticSeverity.Warning, "A source built for a platform other than SQL Server");
 }

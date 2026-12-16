@@ -365,13 +365,17 @@ internal sealed class SchemaDeclarations
     /// <param name="settings">The database's settings, when the source records them (<see cref="DatabaseModel.Settings"/>).</param>
     /// <param name="unread">What the source refers to but couldn't read (<see cref="DatabaseModel.Unread"/>).</param>
     /// <param name="databases">The other databases the source holds the schema of (<see cref="DatabaseModel.Databases"/>).</param>
-    public DatabaseModel ToModel(DatabaseSettings? settings = null, IEnumerable<UnreadPart>? unread = null, IReadOnlyDictionary<string, DatabaseModel>? databases = null)
+    /// <param name="keysNotEnforced">
+    /// Whether the database is built for a platform other than SQL Server or Azure SQL Database, so that no table's key holds,
+    /// whatever its scripts declare (<see cref="TargetPlatform.WithoutKeys"/>).
+    /// </param>
+    public DatabaseModel ToModel(DatabaseSettings? settings = null, IEnumerable<UnreadPart>? unread = null, IReadOnlyDictionary<string, DatabaseModel>? databases = null, bool keysNotEnforced = false)
     {
         var deployed = DefinitionsInEffect.Deployed(Deployed, UnreadDeployments);
         var changed = TablesChangedAnywhere();
         var (enforcement, disables) = RenamedConstraints();
         return new(
-            [.. Tables.Values.Select(t => WithFullTextKeys(ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(t, MaskChanges), AddedKeys), enforcement, disables)))],
+            [.. Tables.Values.Select(t => WithFullTextKeys(ConstraintTrust.Trusted(AddedKey.Into(MaskChange.Applied(t, MaskChanges), AddedKeys), enforcement, disables))).Select(t => keysNotEnforced ? TargetPlatform.WithoutKeys(t) : t)],
             UserTypes.Values,
             ProceduresInEffect()
                 .Select(p => p.Redefinition is null && deployed(p.Name) is { } why ? p with { Redefinition = why } : p),
