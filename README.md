@@ -471,9 +471,15 @@ fails loudly, with an error saying which, rather than reaching the application's
 - **In a folder of scripts, a definition is created with `ANSI_NULLS` on**, unless its own script sets it off before it (a
   DACPAC records the setting for each definition, and it is read)
   ([the guide](docs/internals/02-the-inputs-and-the-model.md#a-script-becomes-the-model-in-three-steps)).
+- **A query file runs with `ANSI_NULLS` and `QUOTED_IDENTIFIER` on.** It is no module, so it keeps no setting from a creation:
+  its text runs under the session's options. It is read with both on, so `"code"` is a column, not the text `'code'`, and
+  `c = @x` is never true of a NULL. The `mssql` driver sets both on unless a pool turns them off (`enableAnsiNull`,
+  `enableQuotedIdentifier`); with either off a query file's claims may not hold ([query files](docs/database-module.md#query-files)).
 - **A DACPAC named in `builds` was built from a project**, so its primary keys and unique constraints are enforced. Without it,
   only a package Microsoft.Build.Sql or SSDT built keeps them: an extract can't say whether a constraint's index is disabled
-  ([decision 0120](docs/decisions/0120-an-extract-s-key-constraints-are-no-key.md)).
+  ([decision 0120](docs/decisions/0120-an-extract-s-key-constraints-are-no-key.md)). A package built for a warehouse (Azure
+  Synapse, Fabric Warehouse) enforces none, `builds` or not, so none of its keys is claimed, and a key a script declares
+  `NOT ENFORCED` is none either ([HAR1026](docs/diagnostics/HAR1026.md)).
 - **SQL Server 2025.** The rules are observed on the version the tests run, and an earlier one may differ
   ([which versions and compatibility levels, and what differs](docs/sql-server-versions.md)).
 - **No query reads 2^63 rows**, which is why a `SUM` of a decimal of at most 19 digits is claimed never to overflow

@@ -217,9 +217,11 @@ const card = await getOrderCard(pool, { order_id: 42 })
 
 The function sends the file's text, as it is written, through `sp_executesql`, declaring each parameter with the type haruspex
 inferred for it, or the one a comment in the file declares (`-- @param @label nvarchar(40)`), so the query runs with the types
-it was typed with. Each value is checked and sent as a procedure's is, and the server converts it to that declared type, so a date
-sent as its ISO 8601 string is a `date` in the query, not text. A parameter whose type nothing decides can't be declared, and
-stops the run until the file declares it ([HAR5202](diagnostics/HAR5202.md)). Every parameter accepts `null`.
+it was typed with. It runs under the session's `ANSI_NULLS` and `QUOTED_IDENTIFIER`, since a query file, unlike a procedure,
+keeps none from a creation, and it is typed as if both are on, as the `mssql` driver sets them unless a pool turns them off
+([what haruspex assumes](../README.md#what-it-guarantees-and-what-it-cant-see)). Each value is checked and sent as a
+procedure's is, and the server converts it to that declared type, so a date sent as its ISO 8601 string is a `date` in the
+query, not text. A parameter whose type nothing decides can't be declared, and stops the run until the file declares it ([HAR5202](diagnostics/HAR5202.md)). Every parameter accepts `null`.
 
 What can fail is what a procedure's call can, with a query file's path where a procedure's name would be: a `ParameterError`'s
 and a `ResultError`'s `procedure`, and their messages, name the file (`sql/get_order_card.sql: @order_id: …`). The database's
