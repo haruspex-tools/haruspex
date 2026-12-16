@@ -336,10 +336,12 @@ public partial class RefinementObservationTests(SqlServerFixture server)
     [Theory]
     [InlineData("WITH a AS (SELECT 1 AS x), a AS (SELECT 2 AS y) SELECT * FROM a;")]
     [InlineData("WITH a AS (SELECT 1 AS x), A AS (SELECT 2 AS y) SELECT * FROM a;")]
+    [InlineData("WITH a AS (SELECT 1 AS x), [a ] AS (SELECT 2 AS y) SELECT * FROM a;")]
     [InlineData("CREATE TABLE #w (id int); WITH a AS (SELECT id FROM #w), a AS (SELECT id FROM #w) UPDATE a SET id = id;")]
-    // SQL Server refuses a WITH that names a CTE twice ("Duplicate common table expression name"), under the test database's
-    // collation, which compares names without case. Under one that compares by case it takes a and A for two CTEs (observed by
-    // hand on a database of Latin1_General_CS_AS), which CommonTables refuses too, claiming less.
+    // SQL Server refuses a WITH that names a CTE twice ("Duplicate common table expression name"), trailing spaces ignored, under
+    // the test database's collation, which compares names without case. Observed by hand: under Latin1_General_CS_AS it takes a
+    // and A for two CTEs, and still refuses a and [a ]; under a collation that ignores accents it refuses a and á. CommonTables
+    // refuses a pair the collation surely takes for one, and leaves the reader unknown where it may not.
     public async Task A_with_that_names_a_cte_twice_is_refused(string batch) =>
         Assert.Equal(239, (await Run([], batch)).Error);
 
