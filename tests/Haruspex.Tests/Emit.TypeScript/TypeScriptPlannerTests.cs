@@ -245,7 +245,8 @@ public class TypeScriptPlannerTests
             "default" => new(name, Number, true, new IrPassedIn()),
             "output" => new(name, Number, false, new IrPassedOut()),
             "output with a default" => new(name, Number, true, new IrPassedOut()),
-            _ => new(name, new IrArray(new IrRef("LinesRow")), true, new IrPassedTable("s.lines")),
+            // A table-valued parameter may always be left out, default or not: the server reads no rows.
+            _ => new(name, new IrArray(new IrRef("LinesRow")), false, new IrPassedTable("s.lines")),
         };
         var row = new IrObjectType([new IrField("n", Number, IrPresence.Always, [])]) { Identity = new IrTypeIdentity(IrTypeOwner.TableType, "s.lines", "<s.lines>") };
         var document = Document(new() { ["LinesRow"] = row }, new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [parameter], []));
@@ -256,13 +257,21 @@ public class TypeScriptPlannerTests
     }
 
     [Theory]
-    [InlineData("@constructor")]
-    [InlineData("@toString")]
-    [InlineData("@prototype")]
-    public void A_parameter_that_must_be_given_named_as_a_member_every_object_inherits_is_an_ordinary_key(string name)
+    [InlineData("@constructor", "no default")]
+    [InlineData("@toString", "no default")]
+    [InlineData("@constructor", "a NULL default the procedure refuses")]
+    [InlineData("@prototype", "a default")]
+    public void A_parameter_that_must_be_given_named_as_a_member_every_object_inherits_is_an_ordinary_key(string name, string kind)
     {
-        // Given, the key is an own key of the parameters' object; prototype is no inherited member, so it may be left out too.
-        var document = Document([], new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [new IrParameter(name, Number, name == "@prototype", new IrPassedIn())], []));
+        // Given, the key is an own key of the parameters' object. A NULL default the procedure refuses must be given too (decision
+        // 0161), so its key is required; prototype is no inherited member, so it may be left out.
+        IrParameter parameter = kind switch
+        {
+            "no default" => new(name, Number, false, new IrPassedIn()),
+            "a NULL default the procedure refuses" => new(name, Number, true, new IrPassedIn(new IrNullRefused([new IrRefusal("p.sql:2:1", "50001")], defaultRefused: true))),
+            _ => new(name, Number, true, new IrPassedIn()),
+        };
+        var document = Document([], new IrObject("s.p", "P", IrObjectKind.Procedure, "p.sql:1:1", [parameter], []));
 
         Assert.Equal(["s.p"], Order(Plan(document)));
     }
